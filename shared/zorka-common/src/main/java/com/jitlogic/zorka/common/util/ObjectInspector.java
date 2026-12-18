@@ -34,6 +34,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -46,6 +47,14 @@ import java.util.regex.Pattern;
 public final class ObjectInspector {
 
     private static final Logger log = LoggerFactory.getLogger(ObjectInspector.class);
+
+    /** Lookups of the static methods; warnings (inaccessible members) go to the log. */
+    private static final ReflectionCache CACHE = new ReflectionCache(new Consumer<String>() {
+        @Override
+        public void accept(String msg) {
+            log.warn(msg);
+        }
+    });
 
     /**
      * Special attribute name that will extract stack trace from throwable objects.
@@ -68,10 +77,18 @@ public final class ObjectInspector {
      * @return final result
      */
     public static <T> T get(Object obj, Object... keys) {
+        return get(CACHE, obj, keys);
+    }
+
+    /**
+     * Same as {@link #get(Object, Object...)}, with member lookups cached in (and warnings sent through)
+     * the given cache.
+     */
+    public static <T> T get(ReflectionCache cache, Object obj, Object... keys) {
         Object cur = obj;
 
         for (Object key : keys) {
-            cur = getAttr(cur, key);
+            cur = getAttr(cache, cur, key);
         }
 
         return (T) cur;
@@ -88,6 +105,14 @@ public final class ObjectInspector {
      * @return attribute value or null if no matching attribute has been found
      */
     public static Object getAttr(Object obj, Object key) {
+        return getAttr(CACHE, obj, key);
+    }
+
+    /**
+     * Same as {@link #getAttr(Object, Object)}, with member lookups cached in (and warnings sent through)
+     * the given cache.
+     */
+    public static Object getAttr(ReflectionCache cache, Object obj, Object key) {
         if (obj == null) {
             return null;
         }
@@ -99,18 +124,12 @@ public final class ObjectInspector {
             // Explicit method call for attributes ending with '()'
             String name = key.toString();
             name = name.substring(0, name.length() - 2);
-            Method method = lookupMethod(clazz, name);
-
-            if (method == null && obj instanceof Class) {
-                method = lookupMethod((Class) obj, name);
-            }
-
-            return fetchViaMethod(obj, method);
+            return fetchViaMethod(obj, findGetter(cache, obj, name));
         }
 
         if (key instanceof String && key.toString().startsWith(".")) {
             // Explicit field accesses for attributes starting with '.'
-            return fetchFieldVal(obj, key.toString().substring(1));
+            return fetchFieldVal(cache, obj, key.toString().substring(1));
         }
 
         if (obj instanceof Throwable && STACK_TRACE_KEY.equals(key)) {
@@ -149,33 +168,23 @@ public final class ObjectInspector {
         if (key instanceof String) {
             String name = (String) key;
 
-            Method method = lookupMethod(clazz, "get" + name.substring(0, 1).toUpperCase() + name.substring(1));
+            String cap = name.substring(0, 1).toUpperCase() + name.substring(1);
 
-            if (method == null && obj instanceof Class) {
-                method = lookupMethod((Class) obj, "get" + name.substring(0, 1).toUpperCase() + name.substring(1));
+            Method method = findGetter(cache, obj, "get" + cap);
+
+            if (method == null) {
+                method = findGetter(cache, obj, "is" + cap);
             }
 
             if (method == null) {
-                method = lookupMethod(clazz, "is" + name.substring(0, 1).toUpperCase() + name.substring(1));
-            }
-
-            if (method == null && obj instanceof Class) {
-                method = lookupMethod((Class) obj, "is" + name.substring(0, 1).toUpperCase() + name.substring(1));
-            }
-
-            if (method == null) {
-                method = lookupMethod(clazz, name);
-            }
-
-            if (method == null && obj instanceof Class) {
-                method = lookupMethod((Class) obj, name);
+                method = findGetter(cache, obj, name);
             }
 
             if (method != null) {
                 return fetchViaMethod(obj, method);
             }
 
-            return fetchFieldVal(obj, name);
+            return fetchFieldVal(cache, obj, name);
         }
 
         return null;
@@ -300,28 +309,15 @@ public final class ObjectInspector {
 
 
     /**
-     * Fetches attribute value by calling getter method from non-public class.
-     *
-     * @param obj    source object
-     * @param method target method (method object)
-     * @return result of calling target method
+     * Usable getter of the object's class, or (for Class receivers) of the class itself.
+     * Misses are silent; inaccessible members have been reported by the cache.
      */
-    private static Object fetchViaNonPublicMethod(Object obj, Method method) {
-        Object ret = null;
-        synchronized (method) {
-            method.setAccessible(true);
-            try {
-                if (Modifier.isStatic(method.getModifiers())) {
-                    obj = obj.getClass();
-                }
-                ret = method.invoke(obj);
-            } catch (Exception e) {
-                log.debug("Method '" + method.getName() + "' invocation failed", e);
-            } finally {
-                method.setAccessible(false);
-            }
+    private static Method findGetter(ReflectionCache cache, Object obj, String name) {
+        ReflectionCache.Entry e = cache.getter(obj.getClass(), name);
+        if (!e.usable() && obj instanceof Class) {
+            e = cache.getter((Class<?>) obj, name);
         }
-        return ret;
+        return e.usable() ? e.method() : null;
     }
 
 
@@ -329,23 +325,15 @@ public final class ObjectInspector {
      * Fetches attribute value by calling getter method.
      *
      * @param obj    source object
-     * @param method target method (method object)
+     * @param method target method (method object), already accessible; null gives null
      * @return result of calling target method
      */
     private static Object fetchViaMethod(Object obj, Method method) {
         if (method != null) {
-            if (!method.isAccessible()) {
-                return fetchViaNonPublicMethod(obj, method);
-            }
             try {
-                if (Modifier.isStatic(method.getModifiers())) {
-                    obj = obj.getClass();
-                }
-                Object ret = method.invoke(obj);
-                return ret;
+                return method.invoke(Modifier.isStatic(method.getModifiers()) ? null : obj);
             } catch (Exception e) {
                 log.debug("Method '" + method.getName() + "' invocation failed", e);
-                return null;
             }
         }
         return null;
@@ -353,29 +341,20 @@ public final class ObjectInspector {
 
 
     /**
-     * Fetches attribute value by accessing field directly (and unlocking it
-     * for a moment if this is private field).
+     * Fetches attribute value by accessing field directly.
      *
      * @param obj  source object
      * @param name field name
      * @return obtained value
      */
-    private static Object fetchFieldVal(Object obj, String name) {
+    private static Object fetchFieldVal(ReflectionCache cache, Object obj, String name) {
         try {
-            Class<?> clazz = obj.getClass();
             name = name.startsWith(".") ? name.substring(1) : name;
-            Field field = lookupField(clazz, name);
-            if (field == null && obj instanceof Class) {
-                field = lookupField((Class) obj, name);
+            ReflectionCache.Entry e = cache.field(obj.getClass(), name);
+            if (!e.usable() && obj instanceof Class) {
+                e = cache.field((Class<?>) obj, name);
             }
-            if (field == null) {
-                return null;
-            }
-            boolean accessible = field.isAccessible();
-            if (!accessible) field.setAccessible(true);
-            Object ret = field.get(obj);
-            if (!accessible) field.setAccessible(accessible);
-            return ret;
+            return e.usable() ? e.field().get(obj) : null;
         } catch (Exception e) {
             return null;
         }
@@ -390,22 +369,7 @@ public final class ObjectInspector {
      * @return field object of null if no such field exists
      */
     public static Field lookupField(Class<?> clazz, String name) {
-        try {
-            Field field = clazz.getDeclaredField(name);
-            if (field != null) {
-                return field;
-            } else if (clazz.getSuperclass() != Object.class && clazz.getSuperclass() != null) {
-                return lookupField(clazz.getSuperclass(), name);
-            } else {
-                return null;
-            }
-        } catch (NoSuchFieldException e) {
-            if (clazz.getSuperclass() != Object.class && clazz.getSuperclass() != null) {
-                return lookupField(clazz.getSuperclass(), name);
-            } else {
-                return null;
-            }
-        }
+        return CACHE.field(clazz, name).field();
     }
 
 
@@ -418,24 +382,7 @@ public final class ObjectInspector {
      * @return method object of null if no such method exists
      */
     public static Method lookupMethod(Class<?> clazz, String name) {
-        try {
-            return name != null ? clazz.getMethod(name) : null;
-        } catch (NoSuchMethodException e) {
-            for (Class<?> icl : clazz.getInterfaces()) {
-                Method m = lookupMethod(icl, name);
-                if (m != null) {
-                    return m;
-                }
-            }
-            Class<?> mcl = clazz;
-            while ((mcl = mcl.getSuperclass()) != null && mcl != clazz) {
-                Method m = lookupMethod(mcl, name);
-                if (m != null) {
-                    return m;
-                }
-            }
-        }
-        return null;
+        return name != null ? CACHE.getter(clazz, name).method() : null;
     }
 
     /**
@@ -612,63 +559,40 @@ public final class ObjectInspector {
 
     public static Object getField(Object obj, String fieldName) {
         if (obj != null) {
-            Field field = lookupField(obj instanceof Class ? (Class) obj : obj.getClass(), fieldName);
+            ReflectionCache.Entry e = CACHE.field(obj instanceof Class ? (Class) obj : obj.getClass(), fieldName);
 
-            if (field == null) {
+            if (!e.usable()) {
                 return null;
             }
 
-            boolean accessible = field.isAccessible();
-
-            if (!accessible) {
-                field.setAccessible(true);
-            }
-
-            Object ret = null;
-
             try {
-                ret = field.get(obj);
-            } catch (IllegalAccessException e) {
+                return e.field().get(obj);
+            } catch (IllegalAccessException ex) {
+                CACHE.warnOnce(e, "Cannot read field " + fieldName + " of " + obj.getClass().getName() + ": " + ex);
             }
-
-            if (!accessible) {
-                field.setAccessible(false);
-            }
-
-            return ret;
-        } else {
-            return null;
         }
+
+        return null;
     }
 
 
     public static boolean setField(Object obj, String fieldName, Object value) {
         if (obj != null) {
-            Field field = lookupField(obj instanceof Class ? (Class) obj : obj.getClass(), fieldName);
+            ReflectionCache.Entry e = CACHE.field(obj instanceof Class ? (Class) obj : obj.getClass(), fieldName);
 
-            if (field == null) {
+            if (!e.usable()) {
                 return false;
             }
 
-            boolean accessible = field.isAccessible();
-
-            if (!accessible) {
-                field.setAccessible(true);
-            }
-
+            Field field = e.field();
             Class<?> t = field.getType();
 
             try {
                 field.set(obj, t.isInstance(value) ? value : ZorkaUtil.coerce(value, t));
-            } catch (IllegalAccessException e) {
-                e.printStackTrace();
+                return true;
+            } catch (IllegalAccessException ex) {
+                CACHE.warnOnce(e, "Cannot set field " + fieldName + " of " + obj.getClass().getName() + ": " + ex);
             }
-
-            if (!accessible) {
-                field.setAccessible(accessible);
-            }
-
-            return true;
         }
 
         return false;

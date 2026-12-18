@@ -18,6 +18,7 @@ package com.jitlogic.zorka.common.test;
 import com.jitlogic.zorka.common.test.support.*;
 import com.jitlogic.zorka.common.util.JmxObject;
 import com.jitlogic.zorka.common.util.ObjectInspector;
+import com.jitlogic.zorka.common.util.ReflectionCache;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import org.junit.Assert;
@@ -27,6 +28,7 @@ import org.junit.Test;
 import javax.management.ObjectName;
 import javax.management.j2ee.statistics.TimeStatistic;
 import java.io.ByteArrayInputStream;
+import java.lang.reflect.Method;
 import java.util.*;
 
 import static org.junit.Assert.*;
@@ -239,6 +241,118 @@ public class ObjectInspectorUnitTest extends CommonFixture {
         byte[] b2 = ObjectInspector.get(bis, "buf");
 
         assertSame(b1, b2);
+    }
+
+
+    private static void assumeStrongEncapsulation() {
+        // no --add-opens in zorka-common tests: private members of java.* are closed since JDK 16
+        Assume.assumeTrue(Double.parseDouble(System.getProperty("java.specification.version")) >= 16);
+    }
+
+
+    @Test
+    public void testInaccessibleJdkMemberYieldsNullAndOneWarning() {
+        assumeStrongEncapsulation();
+        List<String> warnings = new ArrayList<String>();
+        ReflectionCache cache = new ReflectionCache(warnings::add);
+        ByteArrayInputStream bis = new ByteArrayInputStream(new byte[]{1, 2});
+
+        for (int i = 0; i < 3; i++) {
+            assertNull(ObjectInspector.get(cache, bis, "buf"));
+            assertNull(ObjectInspector.get(cache, bis, ".buf"));
+        }
+
+        // "buf" probes the getters first (silent misses), then the field; ".buf" shares the field entry
+        assertEquals(1, warnings.size());
+        assertTrue(warnings.get(0), warnings.get(0).contains("buf"));
+    }
+
+
+    @Test
+    public void testStaticAccessorsOnInaccessibleJdkMemberDoNotThrow() {
+        assumeStrongEncapsulation();
+        ByteArrayInputStream bis = new ByteArrayInputStream(new byte[]{1, 2});
+
+        assertNull(ObjectInspector.get(bis, "buf"));
+        assertNull(ObjectInspector.getField(bis, "buf"));
+        assertFalse(ObjectInspector.setField(bis, "buf", new byte[0]));
+    }
+
+
+    @Test
+    public void testGetterOfNonPublicClassIsReadWithoutSetAccessible() throws Exception {
+        Object hidden = ReflectionFixtures.hidden();
+
+        assertEquals("hidden", ObjectInspector.get(hidden, "name"));
+        assertEquals("hidden", ObjectInspector.get(hidden, "getName()"));
+
+        Method m = ObjectInspector.lookupMethod(hidden.getClass(), "getName");
+        assertEquals(Named.class, m.getDeclaringClass());
+        assertFalse(m.isAccessible());
+    }
+
+
+    @Test
+    public void testPrivateFieldOfNonPublicClassAndStaticOfClass() {
+        Object hidden = ReflectionFixtures.hidden();
+
+        assertEquals("s3cret", ObjectInspector.get(hidden, ".secret"));
+        assertEquals("s3cret", ObjectInspector.getField(hidden, "secret"));
+        assertTrue(ObjectInspector.setField(hidden, "secret", "other"));
+        assertEquals("other", ObjectInspector.getField(hidden, "secret"));
+        assertEquals((Integer) 7, ObjectInspector.get(ReflectionFixtures.hiddenClass(), "total"));
+    }
+
+
+    public static class PubFinal {
+        public final String fin = "a";
+        public static final String STAT = "s";
+    }
+
+
+    public interface WithStatic {
+        static String getStat() {
+            return "stat";
+        }
+    }
+
+
+    public static class ImplementsWithStatic implements WithStatic {
+    }
+
+
+    @Test
+    public void testSetPublicFinalInstanceFieldWritesAndStaticFinalFailsOnce() {
+        PubFinal p = new PubFinal();
+
+        assertEquals("a", ObjectInspector.getField(p, "fin"));
+        assertTrue(ObjectInspector.setField(p, "fin", "b"));
+        assertEquals("b", ObjectInspector.getField(p, "fin"));
+
+        assertFalse(ObjectInspector.setField(PubFinal.class, "STAT", "x"));
+        assertEquals("s", PubFinal.STAT);
+    }
+
+
+    @Test
+    public void testGetterOfStaticMethodDeclaredByImplementedInterface() {
+        assertEquals("stat", ObjectInspector.get(new ImplementsWithStatic(), "stat"));
+    }
+
+
+    @Test
+    public void testMissesAreSilentAndCached() {
+        List<String> warnings = new ArrayList<String>();
+        ReflectionCache cache = new ReflectionCache(warnings::add);
+        Object hidden = ReflectionFixtures.hidden();
+
+        for (int i = 0; i < 3; i++) {
+            assertNull(ObjectInspector.get(cache, hidden, "nothing"));
+        }
+        assertTrue(warnings.isEmpty());
+        assertNull(ObjectInspector.lookupMethod(hidden.getClass(), "nothing"));
+        assertNull(ObjectInspector.lookupMethod(hidden.getClass(), null));
+        assertNull(ObjectInspector.lookupField(hidden.getClass(), "nothing"));
     }
 
 

@@ -66,12 +66,22 @@ public interface Dyn {
     Iterable<Object> each(Object obj);
 
     /**
-     * Presents an application object as an interface of the API or the JDK, without linking to the object's
-     * class.
+     * Presents an application object as an interface, without linking to the object's class.
+     *
+     * <p>{@code iface} must be a public local interface (declared by a Module or an Extension, built-in or not,
+     * or by the API or the JDK). Its methods take only primitives and JDK types ({@code java.*}, {@code javax.*},
+     * {@code Object}) as parameters, and return primitives, JDK types, {@code void} or another such interface;
+     * the check runs once per interface. The result is generated glue that calls the same-named methods of
+     * {@code obj} directly; {@link java.lang.reflect.Proxy} over {@link #call} is only the fallback when no glue
+     * can be defined. A method the object does not have returns {@code null}, or {@code 0} / {@code false} for a
+     * primitive, and is reported once; a result that is an application object is wrapped in turn when the method
+     * returns an interface.</p>
      *
      * @param iface interface to implement
-     * @param obj   object to present
-     * @return a proxy whose methods call the same-named methods of {@code obj}
+     * @param obj   object to present; returned as is if it already implements {@code iface}
+     * @return an implementation of {@code iface} forwarding to {@code obj}, or {@code null} for a null {@code obj}
+     * @throws IllegalArgumentException if {@code iface} is not a public interface or has a method with an
+     *                                  unsupported type (a programming error)
      */
     <T> T as(Class<T> iface, Object obj);
 }

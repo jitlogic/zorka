@@ -278,8 +278,8 @@ public class ModuleContextUnitTest extends ZorkaFixture {
         assertEquals(Collections.singletonList("late"), TestModules.events());
     }
 
-    @Test(expected = UnsupportedOperationException.class)
-    public void dynIsNotAvailableYet() {
-        context("c").dyn();
+    @Test
+    public void dynIsTheSharedDynImpl() {
+        assertSame(com.jitlogic.zorka.core.dyn.DynImpl.instance(), context("c").dyn());
     }
 }

@@ -26,6 +26,7 @@ import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.TaskHandle;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.core.AgentInstance;
+import com.jitlogic.zorka.core.dyn.DynImpl;
 
 import java.util.Map;
 
@@ -81,7 +82,7 @@ public class ModuleContextImpl implements ModuleContext {
 
     @Override
     public Dyn dyn() {
-        throw new UnsupportedOperationException("Dyn is not available yet");
+        return DynImpl.instance();
     }
 
     @Override
