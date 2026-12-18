@@ -17,6 +17,8 @@ public final class ParityTestModules {
         return ModuleCatalog.of(
             entry("paritytest/base", ParityBaseTestModule.class.getName(),
                 ctx -> new ParityBaseTestModule(ctx)),
+            entry("paritytest/attrs", ParityAttrsTestModule.class.getName(),
+                ctx -> new ParityAttrsTestModule(ctx)),
             entry("paritytest/sample", ParitySampleTestModule.class.getName(),
                 ctx -> new ParitySampleTestModule(ctx), SAMPLE_TRIGGER));
     }

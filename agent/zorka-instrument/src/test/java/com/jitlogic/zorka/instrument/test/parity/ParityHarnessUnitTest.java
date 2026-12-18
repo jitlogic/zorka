@@ -290,4 +290,23 @@ public class ParityHarnessUnitTest {
         assertFalse(r.ok());
         assertTrue(r.failures().toString(), r.failures().get(0).contains("not a catalog id"));
     }
+
+    @Test
+    public void bshSideDefinesAgentAttrsWithoutLoadingJvm() {
+        try (InstrumentFixture f = InstrumentFixture.builder().catalog(ParityTestModules.catalog())
+            .tracer(true).dtrace(true).prop("agent.attrs.pt.env", "selftest").start()) {
+            ParityHarness.defineScriptGlobals(f);
+            Object attrs = f.agent().getZorkaAgent().get("_agent_attrs");
+            assertEquals("selftest", ((Map<?, ?>) attrs).get("pt.env"));
+            assertEquals(f.agent().getConfig().mapCfg("agent.attrs"), attrs);
+            assertFalse(f.agent().getZorkaAgent().getLoadedScripts().contains("jvm.bsh"));
+        }
+    }
+
+    @Test
+    public void scriptUsingAgentAttrsHasNoDiff() {
+        ParityResult r = harness(ParityHarness.classpathSource(SELFTEST)).run("paritytest/attrs");
+        assertTrue(r.message(), r.ok());
+        assertTrue(r.diff().toString(), r.diff().isEmpty());
+    }
 }

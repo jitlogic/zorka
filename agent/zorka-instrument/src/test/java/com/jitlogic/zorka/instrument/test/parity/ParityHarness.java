@@ -90,6 +90,7 @@ public final class ParityHarness {
 
         List<String> bsh;
         try (InstrumentFixture f = fixture(own, false, null)) {
+            defineScriptGlobals(f);
             String rslt = f.agent().getZorkaAgent().require(id + ".bsh");
             if (rslt != null && rslt.startsWith("Error")) {
                 return result.failure("BSH side: " + rslt);
@@ -146,6 +147,15 @@ public final class ParityHarness {
         }
         result.diff(diff, unexplained, stale);
         return result;
+    }
+
+    /**
+     * Defines the globals that scripts take for granted in production. init.bsh requires jvm.bsh, which sets
+     * {@code _agent_attrs} (jvm.bsh:167) and which scripts building definitions use. Only the global is defined:
+     * loading jvm.bsh would put its own definitions and excludes into the BSH snapshot.
+     */
+    static void defineScriptGlobals(InstrumentFixture f) {
+        f.agent().getZorkaAgent().put("_agent_attrs", f.agent().getConfig().mapCfg("agent.attrs"));
     }
 
     private Explanations explanations(String id) {
