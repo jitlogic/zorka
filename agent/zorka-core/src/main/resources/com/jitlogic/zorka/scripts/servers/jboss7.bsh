@@ -153,7 +153,7 @@ __jboss7() {
   mcreg = __mcreg();
 
   spy.add(spy.instance("JBOSS7_MC_REGISTER")
-    .onEnter(spy.fetchArg("THIS", 0), (com.jitlogic.zorka.core.spy.SpyProcessor)mcreg)
+    .onEnter(spy.fetchArg("THIS", 0), (com.jitlogic.zorka.api.SpyProcessor)mcreg)
     .include(
       spy.byMethod(0, "org.jboss.as.controller.ModelControllerImpl", "finshBoot", "void"),   // nasty typo in 7.0.2
       spy.byMethod(0, "org.jboss.as.controller.ModelControllerImpl", "finishBoot", "void")
@@ -253,7 +253,7 @@ __jboss7() {
   }
 
   spy.add(spy.instance("JBOSS7_MBS_REGISTER")
-    .onReturn((com.jitlogic.zorka.core.spy.SpyProcessor)__mbsRegister())
+    .onReturn((com.jitlogic.zorka.api.SpyProcessor)__mbsRegister())
     .include(spy.byMethod(spy.AC_STATIC, "org.jboss.modules.ModuleLoader", "installMBeanServer", "void")));
 
 

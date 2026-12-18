@@ -18,7 +18,7 @@ package com.jitlogic.zorka.core.spy.plugins;
 
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.common.util.ObjectInspector;
-import com.jitlogic.zorka.core.spy.SpyProcessor;
+import com.jitlogic.zorka.api.SpyProcessor;
 
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;

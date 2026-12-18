@@ -36,7 +36,7 @@ import java.util.regex.Pattern;
  *
  * @author rafal.lewczuk@jitlogic.com
  */
-public class QueryDef {
+public class QueryDef implements com.jitlogic.zorka.api.JmxQuery {
 
     /** Empty query segment list. Used as initial value. */
     private static final List<QuerySegment> EMPTY_SEG
@@ -125,6 +125,7 @@ public class QueryDef {
      *
      * @return augmented query
      */
+    @Override
     public QueryDef get(Object...args) {
         QueryDef qdef = this;
 
@@ -161,6 +162,7 @@ public class QueryDef {
      *
      * @return augmented query definition
      */
+    @Override
     public QueryDef getValueAs(Object arg, String name) {
         return withSegs(new QuerySegment(arg, name, true));
     }
@@ -189,6 +191,7 @@ public class QueryDef {
      *
      * @return augmented query definition
      */
+    @Override
     public QueryDef listAs(String regex, String name) {
         Pattern pattern = regex.startsWith("~") ? Pattern.compile(regex.substring(1))
                 : Pattern.compile("^"+regex.replace("**", ".+").replace("*", "[^\\.]+")+"$");

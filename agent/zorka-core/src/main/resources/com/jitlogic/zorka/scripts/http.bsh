@@ -106,7 +106,7 @@ __http() {
           return rec;
       }
 
-      return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+      return (com.jitlogic.zorka.api.SpyProcessor)this;
   }
 
 
@@ -157,7 +157,7 @@ __http() {
           return rec;
       }
 
-      return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+      return (com.jitlogic.zorka.api.SpyProcessor)this;
   }
 
 
@@ -205,7 +205,7 @@ __http() {
           return rec;
       }
 
-      return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+      return (com.jitlogic.zorka.api.SpyProcessor)this;
   }
 
 
@@ -214,7 +214,7 @@ __http() {
       rec.put(".STAGES", (rec.get(".STAGES")|(1<<spy.ON_ERROR))&(~(1<<spy.ON_RETURN)));
       return rec;
     }
-    return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+    return (com.jitlogic.zorka.api.SpyProcessor)this;
   }
 
   _tags_chain = null;

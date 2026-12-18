@@ -1,6 +1,6 @@
 package com.jitlogic.zorka.core.spy.plugins;
 
-import com.jitlogic.zorka.core.spy.SpyProcessor;
+import com.jitlogic.zorka.api.SpyProcessor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

@@ -16,6 +16,7 @@
 
 package com.jitlogic.zorka.core.spy;
 
+import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.common.ZorkaSubmitter;
 import com.jitlogic.zorka.common.tracedata.*;
 import com.jitlogic.zorka.common.util.ZorkaAsyncThread;
@@ -35,7 +36,7 @@ import java.util.*;
 
 import static com.jitlogic.zorka.common.cbor.TraceAttributes.*;
 
-public abstract class TracerLib {
+public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
 
     private static final Logger log = LoggerFactory.getLogger(TracerLib.class);
 
@@ -432,7 +433,7 @@ public abstract class TracerLib {
      */
     public abstract ZorkaAsyncThread<SymbolicRecord> toCbor(Map<String, String> config);
 
-    public SpyProcessor filterBy(String srcField, Boolean defval, Set<Object> yes, Set<Object> no, Set<Object> maybe) {
+    public SpyProcessor filterBy(String srcField, Boolean defval, Set<?> yes, Set<?> no, Set<?> maybe) {
         return new TraceFilterProcessor(tracer, srcField, defval, yes, no, maybe);
     }
 

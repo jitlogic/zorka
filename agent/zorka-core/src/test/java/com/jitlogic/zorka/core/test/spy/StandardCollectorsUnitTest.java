@@ -21,7 +21,7 @@ import com.jitlogic.zorka.core.spy.SpyLib;
 import com.jitlogic.zorka.core.spy.*;
 
 import com.jitlogic.zorka.core.spy.plugins.GetterPresentingCollector;
-import com.jitlogic.zorka.core.spy.SpyProcessor;
+import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import org.junit.Before;
 import org.junit.Test;
@@ -72,7 +72,7 @@ public class StandardCollectorsUnitTest extends ZorkaFixture {
     public void testCollectRecordViaBshFuncManual() throws Exception {
         zorkaAgent.eval("process(obj) { test.result(obj); }");
         SpyProcessor col = (SpyProcessor) zorkaAgent.eval(
-                "(com.jitlogic.zorka.core.spy.SpyProcessor)this");
+                "(com.jitlogic.zorka.api.SpyProcessor)this");
 
         col.process(record);
 

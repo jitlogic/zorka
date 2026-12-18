@@ -10,6 +10,11 @@
     </parent>
     <dependencies>
         <dependency>
+            <groupId>com.jitlogic.zorka</groupId>
+            <artifactId>zorka-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
             <groupId>org.ow2.asm</groupId>
             <artifactId>asm</artifactId>
             <version>${asm.version}</version>

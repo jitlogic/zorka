@@ -17,7 +17,7 @@
 package com.jitlogic.zorka.core.spy.plugins;
 
 import com.jitlogic.zorka.common.tracedata.TraceMarker;
-import com.jitlogic.zorka.core.spy.SpyProcessor;
+import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.core.spy.Tracer;
 
 import java.util.HashSet;
@@ -34,10 +34,10 @@ public class TraceFilterProcessor implements SpyProcessor {
 
     private Boolean defaultVal = null;
 
-    private Set<Object> yes = new HashSet<Object>(), no = new HashSet<Object>(), maybe = new HashSet<Object>();
+    private Set<?> yes = new HashSet<Object>(), no = new HashSet<Object>(), maybe = new HashSet<Object>();
 
 
-    public TraceFilterProcessor(Tracer tracer, String srcField, Boolean defaultVal, Set<Object> yes, Set<Object> no, Set<Object> maybe) {
+    public TraceFilterProcessor(Tracer tracer, String srcField, Boolean defaultVal, Set<?> yes, Set<?> no, Set<?> maybe) {
         this.srcField = srcField;
         this.defaultVal = defaultVal;
         this.yes = yes != null ? yes : this.yes;

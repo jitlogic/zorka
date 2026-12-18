@@ -17,7 +17,7 @@
 
 package com.jitlogic.zorka.core.test.spy.support;
 
-import com.jitlogic.zorka.core.spy.SpyProcessor;
+import com.jitlogic.zorka.api.SpyProcessor;
 
 import java.util.ArrayList;
 import java.util.List;

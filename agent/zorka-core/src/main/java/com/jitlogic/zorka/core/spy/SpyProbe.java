@@ -25,7 +25,7 @@ import static org.objectweb.asm.Opcodes.INVOKESTATIC;
  *
  * @author rafal.lewczuk@jitlogic.com
  */
-public abstract class SpyProbe implements SpyDefArg {
+public abstract class SpyProbe implements com.jitlogic.zorka.api.SpyProbe {
 
 
     /** Field name fetched value will be saved in spy record */

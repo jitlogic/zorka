@@ -16,6 +16,8 @@
  */
 package com.jitlogic.zorka.core.spy;
 
+import com.jitlogic.zorka.api.SpyDefArg;
+import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 
 import java.util.*;
@@ -34,7 +36,7 @@ import static com.jitlogic.zorka.core.spy.SpyLib.*;
  *
  * @author rafal.lewczuk@jitlogic.com
  */
-public class SpyDefinition {
+public class SpyDefinition implements com.jitlogic.zorka.api.SpyDefinition {
 
     private static final List<SpyProcessor> EMPTY_XF =
             Collections.unmodifiableList(Arrays.asList(new SpyProcessor[0]));
@@ -183,9 +185,14 @@ public class SpyDefinition {
      * @param matchers
      * @return
      */
-    public SpyDefinition include(SpyMatcher... matchers) {
+    @Override
+    public SpyDefinition include(com.jitlogic.zorka.api.SpyMatcher... matchers) {
+        SpyMatcher[] coreMatchers = new SpyMatcher[matchers.length];
+        for (int i = 0; i < matchers.length; i++) {
+            coreMatchers[i] = (SpyMatcher) matchers[i];
+        }
         SpyDefinition sdef = new SpyDefinition(this);
-        sdef.matcherSet = new PatternMatcherSet(sdef.matcherSet, matchers);
+        sdef.matcherSet = new PatternMatcherSet(sdef.matcherSet, coreMatchers);
         return sdef;
     }
 

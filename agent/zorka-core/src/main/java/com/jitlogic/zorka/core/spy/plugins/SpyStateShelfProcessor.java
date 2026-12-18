@@ -15,7 +15,7 @@
  */
 package com.jitlogic.zorka.core.spy.plugins;
 
-import com.jitlogic.zorka.core.spy.SpyProcessor;
+import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.core.spy.SpyStateShelf;
 import com.jitlogic.zorka.core.spy.SpyStateShelfData;
 import org.slf4j.Logger;

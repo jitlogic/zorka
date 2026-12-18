@@ -17,6 +17,7 @@
 
 package com.jitlogic.zorka.core.spy;
 
+import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import org.slf4j.Logger;

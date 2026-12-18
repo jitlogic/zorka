@@ -17,6 +17,8 @@
 
 package com.jitlogic.zorka.core.spy;
 
+import com.jitlogic.zorka.api.SpyDefArg;
+import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.util.*;
 import com.jitlogic.zorka.core.mbeans.MBeanServerRegistry;
@@ -34,7 +36,7 @@ import java.util.regex.Matcher;
  * Spy library contains functions for configuring instrumentation engine. Spy definitions, matchers, probes, processors
  * and collectors can be created using functions from this library. Spy library is registered as 'spy' namespace in BSH.
  */
-public class SpyLib {
+public class SpyLib implements com.jitlogic.zorka.api.Spy {
 
     private static final Logger log = LoggerFactory.getLogger(SpyLib.class);
 
@@ -195,9 +197,10 @@ public class SpyLib {
      *
      * @param sdefs one or more spy definitions (created using spy.instance() or spy.instrument())
      */
-    public void add(SpyDefinition... sdefs) {
-        for (SpyDefinition sdef : sdefs) {
-            classTransformer.add(sdef);
+    @Override
+    public void add(com.jitlogic.zorka.api.SpyDefinition... sdefs) {
+        for (com.jitlogic.zorka.api.SpyDefinition sdef : sdefs) {
+            classTransformer.add((SpyDefinition) sdef);
         }
     }
 

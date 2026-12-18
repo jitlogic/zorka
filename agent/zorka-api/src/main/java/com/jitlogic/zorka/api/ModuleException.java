@@ -8,16 +8,26 @@
  * <p/>
  * This software is distributed in the hope that it will be useful, but WITHOUT ANY
  * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
- * FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
+ * details.
  * <p/>
  * You should have received a copy of the GNU General Public License
  * along with this software. If not, see <http://www.gnu.org/licenses/>.
  */
-package com.jitlogic.zorka.core.spy;
+
+package com.jitlogic.zorka.api;
 
 /**
- * This is marker interface used to identify objects that can be used as augmenting
- * arguments to spy definitions (spy probes, processors and collectors).
+ * Thrown by the agent to a Module that asks for something it cannot have: a required Module that is unknown,
+ * failed to start or is part of a dependency cycle ({@link ModuleContext#require(Class)}).
  */
-public interface SpyDefArg {
+public class ModuleException extends RuntimeException {
+
+    public ModuleException(String message) {
+        super(message);
+    }
+
+    public ModuleException(String message, Throwable cause) {
+        super(message, cause);
+    }
 }

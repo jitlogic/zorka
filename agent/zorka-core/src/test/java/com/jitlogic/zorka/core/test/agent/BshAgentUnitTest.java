@@ -68,6 +68,27 @@ public class BshAgentUnitTest extends ZorkaFixture {
 
 
     @Test
+    public void testBshClosureCastToApiSpyProcessor() throws Exception {
+        zorkaAgent.eval("mkproc() { process(r) { r.put(\"seen\", \"yes\"); return r; } "
+                + "return (com.jitlogic.zorka.api.SpyProcessor)this; }");
+        Object proc = zorkaAgent.eval("mkproc()");
+        assertTrue("closure should be an API SpyProcessor", proc instanceof com.jitlogic.zorka.api.SpyProcessor);
+
+        Map<String, Object> rec = new java.util.HashMap<String, Object>();
+        Map<String, Object> out = ((com.jitlogic.zorka.api.SpyProcessor) proc).process(rec);
+        assertEquals("yes", out.get("seen"));
+    }
+
+
+    @Test
+    public void testBshSpyDefinitionChainRegistersDefinition() throws Exception {
+        zorkaAgent.eval("spy.add(spy.instrument(\"BSH_DSL\").onEnter(spy.fetchArg(\"A\", 1))"
+                + ".include(spy.byMethod(\"a.B\", \"c\")))");
+        assertNotNull("definition built by BSH calls should be registered", spyTransformer.getSdef("BSH_DSL"));
+    }
+
+
+    @Test
     public void testNewBshEllipsis() throws Exception {
         zorkaAgent.put("test", new SomeTestLib());
         String rslt = zorkaAgent.query("test.join(\"a\", \"b\", \"c\")");

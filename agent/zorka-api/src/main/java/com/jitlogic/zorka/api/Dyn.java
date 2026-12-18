@@ -1,0 +1,77 @@
+/*
+ * Copyright 2012-2020 Rafal Lewczuk <rafal.lewczuk@jitlogic.com>
+ * <p/>
+ * This is free software. You can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software
+ * Foundation, either version 3 of the License, or (at your option) any later
+ * version.
+ * <p/>
+ * This software is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
+ * details.
+ * <p/>
+ * You should have received a copy of the GNU General Public License
+ * along with this software. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.jitlogic.zorka.api;
+
+/**
+ * Safe access to the members of application objects, for Modules that must not link against application
+ * classes. Everything is by name, resolved on the runtime class of the object the application handed over.
+ *
+ * <ul>
+ *   <li>No method throws {@code Exception} or {@code LinkageError} to the caller. A null {@code obj} gives
+ *       {@code null} ({@link #each} gives an empty {@code Iterable}).</li>
+ *   <li>Lookups are cached per class and member, misses included. Only instance members are found.</li>
+ *   <li>A method declared by a public supertype is preferred, so non-public receiver classes work without
+ *       changing accessibility; otherwise the declared method up the class chain is made accessible once.</li>
+ *   <li>One warning per class and member is logged when a member is not found or inaccessible, a lookup hits a
+ *       {@code LinkageError}, or a target method throws for the first time ({@link #call} then returns
+ *       {@code null}). {@link #get} does not warn about misses: paths probe the way {@code ${...}} does.</li>
+ * </ul>
+ */
+public interface Dyn {
+
+    /**
+     * Calls a public or non-public instance method.
+     *
+     * @param obj  receiver
+     * @param name method name
+     * @param args arguments; the first method of that name and arity that accepts them is called
+     * @return the result, or {@code null} when there is none or the call failed
+     */
+    Object call(Object obj, String name, Object... args);
+
+    /**
+     * Reads an instance field, declared in the class of {@code obj} or up its superclass chain.
+     *
+     * @return the value, or {@code null}
+     */
+    Object field(Object obj, String name);
+
+    /**
+     * Follows a path of fields, getters, map keys and indexes, with the semantics of {@code ${A.b.c}} in
+     * Spy format expressions.
+     *
+     * @return the value at the end of the path, or {@code null} when any step is missing
+     */
+    Object get(Object obj, String... path);
+
+    /**
+     * Iterates over {@code Iterable}, {@code Iterator}, {@code Enumeration}, object arrays, primitive arrays
+     * (boxed) and {@code Map}s (their entry set). Any other object is a single element; {@code null} is empty.
+     */
+    Iterable<Object> each(Object obj);
+
+    /**
+     * Presents an application object as an interface of the API or the JDK, without linking to the object's
+     * class.
+     *
+     * @param iface interface to implement
+     * @param obj   object to present
+     * @return a proxy whose methods call the same-named methods of {@code obj}
+     */
+    <T> T as(Class<T> iface, Object obj);
+}

@@ -49,7 +49,7 @@ __apache_httpclient() {
           }
           return rec;
       }
-      return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+      return (com.jitlogic.zorka.api.SpyProcessor)this;
   }
 
 
@@ -65,7 +65,7 @@ __apache_httpclient() {
         }
         return rec;
       }
-      return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+      return (com.jitlogic.zorka.api.SpyProcessor)this;
   }
 
   // For Apache HTTP Client 3.x
@@ -103,7 +103,7 @@ __apache_httpclient() {
           }
           return rec;
       }
-      return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+      return (com.jitlogic.zorka.api.SpyProcessor)this;
   }
 
   dtrace_req_4x() {
@@ -119,7 +119,7 @@ __apache_httpclient() {
         }
         return rec;
       }
-      return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+      return (com.jitlogic.zorka.api.SpyProcessor)this;
   }
 
   // For Apache HTTP Client 4.x

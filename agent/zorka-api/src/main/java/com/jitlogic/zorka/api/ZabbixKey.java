@@ -15,24 +15,24 @@
  * along with this software. If not, see <http://www.gnu.org/licenses/>.
  */
 
-package com.jitlogic.zorka.core.spy;
+package com.jitlogic.zorka.api;
 
-import java.util.Map;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 
 /**
- * Spy Argument Processor interface. All argument processors must implement it.
- * Note that beanshell scripts can also make use of it with interface creation
- * feature. See documentation for more details.
+ * Marks a public method of a {@link AgentModule} as the provider of a Zabbix key. The agent scans Modules for
+ * annotated methods and answers Zabbix requests for the key by calling the method; the key space is the old
+ * {@code jvm.memutil}-style one.
  */
-public interface SpyProcessor extends SpyDefArg {
+@Retention(RetentionPolicy.RUNTIME)
+@Target(ElementType.METHOD)
+public @interface ZabbixKey {
 
     /**
-     * Transforms record passed by instrumentation engine.
-     *
-     * @param record record to be processed
-     *
-     * @return processed record (can be the same as passed with record argument)
-     *         or null to indicate that record should be dropped by instrumentation engine.
+     * @return the full key name, for example {@code jvm.memutil}.
      */
-    public Map<String,Object> process(Map<String,Object> record);
+    String value();
 }

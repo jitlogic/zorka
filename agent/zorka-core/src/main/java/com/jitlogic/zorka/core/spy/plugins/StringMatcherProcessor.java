@@ -17,7 +17,7 @@ package com.jitlogic.zorka.core.spy.plugins;
 
 
 import com.jitlogic.zorka.common.util.StringMatcher;
-import com.jitlogic.zorka.core.spy.SpyProcessor;
+import com.jitlogic.zorka.api.SpyProcessor;
 
 import java.util.List;
 import java.util.Map;

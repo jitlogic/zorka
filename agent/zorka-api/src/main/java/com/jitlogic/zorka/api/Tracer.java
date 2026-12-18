@@ -1,0 +1,152 @@
+/*
+ * Copyright 2012-2020 Rafal Lewczuk <rafal.lewczuk@jitlogic.com>
+ * <p/>
+ * This is free software. You can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software
+ * Foundation, either version 3 of the License, or (at your option) any later
+ * version.
+ * <p/>
+ * This software is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
+ * details.
+ * <p/>
+ * You should have received a copy of the GNU General Public License
+ * along with this software. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.jitlogic.zorka.api;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The tracer DSL: processors that start traces and attach attributes to them, usable in the stages of a
+ * {@link SpyDefinition}, and the calls a processor of your own makes at run time.
+ */
+public interface Tracer {
+
+    // Trace flags
+
+    /** Trace flag: submit the trace. */
+    int SUBMIT_TRACE = 0x02;
+    /** Trace flag: the trace has an error. */
+    int ERROR_MARK = 0x1000;
+
+    // Span kinds
+
+    /** Span kind: client request. */
+    int DFK_CLIENT = 0x100000;
+    /** Span kind: server request handling. */
+    int DFK_SERVER = 0x200000;
+    /** Span kind: message send. */
+    int DFK_PRODUCER = 0x300000;
+    /** Span kind: message receive and handling. */
+    int DFK_CONSUMER = 0x400000;
+    /** Span kind: job. */
+    int DFK_JOB = 0x500000;
+    /** Span kind: component. */
+    int DFK_COMPONENT = 0x700000;
+
+    // Context propagation
+
+    /** Prefix of header names carrying baggage in the Uber trace context. */
+    String DH_UBER_CTX = "uberctx-";
+
+    /** Names of the headers that carry trace context (B3, Uber, W3C), in lower case. */
+    Set<String> CTX_HEADERS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
+            "x-b3-traceid", "x-b3-spanid", "x-b3-parentspanid", "x-b3-flags", "x-b3-sampled", "b3",
+            "uber-trace-id", "traceparent", "tracestate")));
+
+    // Attribute processing flags of procAttr
+
+    /** {@link #procAttr}: the value is a map; keep its values as they are. */
+    int PA_MAP_OF_ANY = 0x0001;
+    /** {@link #procAttr}: the value is a map of lists; keep the first element of each list. */
+    int PA_MAP_OF_LISTS_1 = 0x0002;
+
+    // Processors
+
+    /** Attaches the record field {@code srcField} to the current trace as attribute {@code attrName}. */
+    SpyProcessor attr(String attrName, String srcField);
+
+    /** Starts a trace named {@code name}. */
+    SpyProcessor begin(String name);
+
+    /** Starts a trace named {@code name}, kept only when it takes at least {@code minimumTraceTime} milliseconds. */
+    SpyProcessor begin(String name, long minimumTraceTime);
+
+    /** Reads the distributed trace context from the incoming headers in the record; {@code defFlags} are the flags of a context started here, {@code addFlags} are added to the flags. */
+    SpyProcessor dtraceInput(int defFlags, int addFlags);
+
+    /** Writes the distributed trace context of the current trace to the outgoing headers; {@code delFlags} are removed from and {@code addFlags} added to its flags. */
+    SpyProcessor dtraceOutput(int delFlags, int addFlags);
+
+    /** Excludes methods matching the patterns from tracing. */
+    void exclude(String... matchers);
+
+    /**
+     * Decides about submitting or dropping the current trace from a record field: a value in {@code yes} submits,
+     * a value in {@code no} drops, a value in {@code maybe} leaves the decision as it is; any other value
+     * decides as {@code defval} (null: no decision).
+     */
+    SpyProcessor filterBy(String srcField, Boolean defval, Set<?> yes, Set<?> no, Set<?> maybe);
+
+    /** Sets trace flags of the current trace. */
+    SpyProcessor flags(int flags);
+
+    /** Attaches a formatted string as trace attribute {@code attrName}; {@code ${field}} references the record. */
+    SpyProcessor formatAttr(String attrName, String srcFormat);
+
+    /**
+     * Attaches several attributes: the constant ones of {@code cattrs} (name to format), and the record fields
+     * named in {@code eattrs}.
+     */
+    SpyProcessor formatAttrs(Map<String, String> cattrs, String... eattrs);
+
+    /** Marks the current trace as erroneous (flags {@link #SUBMIT_TRACE} and {@link #ERROR_MARK}). */
+    SpyProcessor markError();
+
+    /**
+     * Attaches attributes from a record field holding a map or a list, as {@code flags} (the {@code PA_*}
+     * constants) tell.
+     *
+     * @param flags  how to process the value
+     * @param prefix attribute name prefix
+     * @param src    record field
+     * @param path   path into the field value
+     */
+    SpyProcessor procAttr(int flags, String prefix, String src, String... path);
+
+    /** Sets flags of the trace named {@code traceName} when the processor runs. */
+    SpyProcessor traceFlags(String traceName, int flags);
+
+    // Calls from processors of your own
+
+    /** Attaches an attribute to the current trace. */
+    void newAttr(String attrName, Object value);
+
+    /** Sets flags of the current trace. */
+    void newFlags(int flags);
+
+    /**
+     * Starts a trace; the call form for processors of your own. Unlike {@link #begin(String, long)}, which takes
+     * milliseconds, {@code minimumTraceTime} is in nanoseconds.
+     */
+    void traceBegin(String name, long minimumTraceTime);
+
+    /**
+     * Handles one request or response header: attaches it as trace attribute (for the first value) and, when
+     * it carries trace context ({@link #CTX_HEADERS}, {@link #DH_UBER_CTX}), copies it to the record.
+     *
+     * @param rec    record to fill
+     * @param name   header name
+     * @param index  index of the value
+     * @param value  header value
+     * @param prefix trace attribute name prefix
+     */
+    void procHeader(Map<String, Object> rec, String name, int index, String value, String prefix);
+}

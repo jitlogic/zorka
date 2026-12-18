@@ -67,6 +67,7 @@
                                 <include>com.jitlogic.zorka:zorka-net</include>
                                 <include>com.jitlogic.zorka:zorka-bsh-core</include>
                                 <include>com.jitlogic.zorka:zorka-snmp</include>
+                                <include>com.jitlogic.zorka:zorka-api</include>
                                 <include>com.jitlogic.zorka:zorka-core</include>
                                 <include>org.slf4j:slf4j-api</include>
                             </includes>

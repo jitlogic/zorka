@@ -103,7 +103,7 @@ __jboss() {
 
 
   spy.add(spy.instance("JBOSS_MBS_REGISTER")
-    .onReturn(spy.fetchArg("THIS", 0), (com.jitlogic.zorka.core.spy.SpyProcessor)__mbsRegister())
+    .onReturn(spy.fetchArg("THIS", 0), (com.jitlogic.zorka.api.SpyProcessor)__mbsRegister())
     .include(spy.byMethod(0, "org.jboss.naming.NamingService", "startService", null)));
 
 

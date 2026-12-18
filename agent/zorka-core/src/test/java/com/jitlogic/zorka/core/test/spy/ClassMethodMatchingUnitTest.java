@@ -201,7 +201,7 @@ public class ClassMethodMatchingUnitTest extends ZorkaFixture {
         );
 
         assertTrue(sms.classMatch("java.lang.Integer"));
-        assertFalse(sms.classMatch("com.jitlogic.zorka.core.spy.SpyProcessor"));
+        assertFalse(sms.classMatch("com.jitlogic.zorka.core.spy.SpyLib"));
         assertTrue(sms.classMatch("com.jitlogic.TestClazz"));
     }
 

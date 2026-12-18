@@ -57,6 +57,7 @@
     </build>
 
     <modules>
+        <module>zorka-api</module>
         <module>zorka-bsh-core</module>
         <module>zorka-bsh-shell</module>
         <module>zorka-core</module>

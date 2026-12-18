@@ -32,7 +32,7 @@ import static com.jitlogic.zorka.core.spy.SpyLib.SM_NOARGS;
  *
  * @author rafal.lewczuk@jitlogic.com
  */
-public class SpyMatcher {
+public class SpyMatcher implements com.jitlogic.zorka.api.SpyMatcher {
 
 
     /**

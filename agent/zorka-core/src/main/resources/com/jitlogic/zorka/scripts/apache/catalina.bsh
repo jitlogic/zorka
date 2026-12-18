@@ -42,7 +42,7 @@ __catalina() {
             }
             return rec;
         }
-        return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+        return (com.jitlogic.zorka.api.SpyProcessor)this;
     }
 
     headers_out() {
@@ -68,7 +68,7 @@ __catalina() {
             }
             return rec;
         }
-        return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+        return (com.jitlogic.zorka.api.SpyProcessor)this;
     }
 
   if (zorka.boolCfg("http.instrument.catalina", true))

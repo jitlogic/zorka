@@ -18,7 +18,7 @@ package com.jitlogic.zorka.core.test.tracer;
 
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.core.spy.SpyLib;
-import com.jitlogic.zorka.core.spy.SpyProcessor;
+import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.core.spy.plugins.SpyFlagsProcessor;
 import com.jitlogic.zorka.core.spy.plugins.TraceAttrProcessor;
 import com.jitlogic.zorka.core.test.support.BytecodeInstrumentationFixture;

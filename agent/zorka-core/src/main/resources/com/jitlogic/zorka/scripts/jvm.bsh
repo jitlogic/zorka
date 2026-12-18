@@ -37,7 +37,7 @@ __jvm() {
           autoregister();
           return rec;
       }
-      return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+      return (com.jitlogic.zorka.api.SpyProcessor)this;
   }
 
 
@@ -87,7 +87,7 @@ __jvm() {
       }
       return rec;
     }
-    return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+    return (com.jitlogic.zorka.api.SpyProcessor)this;
   }
 
   _trace_enabled = zorka.boolCfg("tracer");

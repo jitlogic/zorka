@@ -81,7 +81,7 @@ __javax_jms() {
         }
         return rec;
       }
-      return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+      return (com.jitlogic.zorka.api.SpyProcessor)this;
     }
 
     _fetchMap = zorka.boolCfg("jms.fetch.map") ? spy.subchain(
@@ -102,7 +102,7 @@ __javax_jms() {
         }
         return rec;
       }
-      return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+      return (com.jitlogic.zorka.api.SpyProcessor)this;
     }
 
     _fetchProps = zorka.boolCfg("jms.fetch.props") ? _fetchPropsProcessor() : null;
@@ -120,7 +120,7 @@ __javax_jms() {
         }
         return rec;
       }
-      return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+      return (com.jitlogic.zorka.api.SpyProcessor)this;
     }
 
     dtrace_resp() {
@@ -136,7 +136,7 @@ __javax_jms() {
         }
         return rec;
       }
-      return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+      return (com.jitlogic.zorka.api.SpyProcessor)this;
     }
 
     _jms_dtrace = zorka.boolCfg("jms.trace") && _dtrace_enabled;

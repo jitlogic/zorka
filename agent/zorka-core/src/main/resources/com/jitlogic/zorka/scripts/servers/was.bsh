@@ -133,7 +133,7 @@ __was() {
           }
           return rec;
       }
-      return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+      return (com.jitlogic.zorka.api.SpyProcessor)this;
   }
 
   spy.add(spy.instance("WAS_MBS_REGISTER")
@@ -148,7 +148,7 @@ __was() {
           super.super.class_loader = cl;
           return rec;
       }
-      return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+      return (com.jitlogic.zorka.api.SpyProcessor)this;
   }
 
   spy.add(spy.instance("WAS_CATCH_CLASS_LOADER")
@@ -223,7 +223,7 @@ __was() {
       .onReturn(
           ejb._params ? spy.fetchRetVal("RET") : spy.put("RET", ""))
       .onSubmit(
-          ejb._params ? (com.jitlogic.zorka.core.spy.SpyProcessor)(ejb.arg_processor()) : spy.put("PARAMS", ""),
+          ejb._params ? (com.jitlogic.zorka.api.SpyProcessor)(ejb.arg_processor()) : spy.put("PARAMS", ""),
           ejb._trace ? tracer.attr("ejb.result", "RET") : null,
           ejb._stats ? spy.zorkaStats("java", ejb._mbean, "byMethod", "${CLASS}.${METHOD}") : null,
           ejb._stats ? spy.zorkaStats("java", ejb._mbean, "stats", "ALL") : null,

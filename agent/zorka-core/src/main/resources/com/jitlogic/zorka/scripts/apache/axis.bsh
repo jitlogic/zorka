@@ -36,7 +36,7 @@ __axis() {
       }
       return rec;
     }
-    return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+    return (com.jitlogic.zorka.api.SpyProcessor)this;
   }
 
   spy.add(
@@ -76,7 +76,7 @@ __axis() {
       }
       return rec;
     }
-    return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+    return (com.jitlogic.zorka.api.SpyProcessor)this;
   }
 
 

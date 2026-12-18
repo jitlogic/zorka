@@ -46,7 +46,7 @@ __spring() {
       }
       return rec;
     }
-    return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+    return (com.jitlogic.zorka.api.SpyProcessor)this;
   }
 
 
@@ -94,7 +94,7 @@ __spring() {
         }
         return rec;
       }
-      return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+      return (com.jitlogic.zorka.api.SpyProcessor)this;
     }
 
     proc_headers(hattr, prefix) {
@@ -111,7 +111,7 @@ __spring() {
         }
         return rec;
       }
-      return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+      return (com.jitlogic.zorka.api.SpyProcessor)this;
     }
 
     if (zorka.boolCfg("spring.http.client", true)) {
@@ -163,7 +163,7 @@ __spring() {
             }
             return rec;
           }
-          return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+          return (com.jitlogic.zorka.api.SpyProcessor)this;
         }
 
         spy.add(
@@ -204,7 +204,7 @@ __spring() {
             }
             return rec;
           }
-          return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+          return (com.jitlogic.zorka.api.SpyProcessor)this;
         }
 
         spy.add(

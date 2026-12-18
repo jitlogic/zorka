@@ -79,7 +79,7 @@ __cxf() {
       return rec;
     }
 
-    return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+    return (com.jitlogic.zorka.api.SpyProcessor)this;
   }
 
   // TODO unstable, to be fixed
@@ -137,7 +137,7 @@ __cxf() {
 
       return rec;
     }
-    return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+    return (com.jitlogic.zorka.api.SpyProcessor)this;
   }
 
 
@@ -222,7 +222,7 @@ __cxf() {
 
       return rec;
     }
-    return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+    return (com.jitlogic.zorka.api.SpyProcessor)this;
   }
 
 
@@ -267,7 +267,7 @@ __cxf() {
       return rec;
     }
 
-    return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+    return (com.jitlogic.zorka.api.SpyProcessor)this;
   }
 
 
@@ -286,7 +286,7 @@ __cxf() {
       _check_xml_taps(rec, null);
       return rec;
     }
-    return (com.jitlogic.zorka.core.spy.SpyProcessor)this;
+    return (com.jitlogic.zorka.api.SpyProcessor)this;
   }
 
 

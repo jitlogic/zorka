@@ -125,6 +125,8 @@ public class AgentInstance implements ZorkaService {
 
     private UtilLib utilLib;
 
+    private JmxLib jmxLib;
+
     /**
      * Reference to ranking and metrics processing library.
      */
@@ -423,6 +425,14 @@ public class AgentInstance implements ZorkaService {
             zabbixLib = new ZabbixLib(getMBeanServerRegistry(), config);
         }
         return zabbixLib;
+    }
+
+
+    public synchronized JmxLib getJmxLib() {
+        if (jmxLib == null) {
+            jmxLib = new JmxLib(getZorkaLib(), getZabbixLib());
+        }
+        return jmxLib;
     }
 
 
