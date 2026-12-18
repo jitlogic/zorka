@@ -43,13 +43,16 @@ final class MethodTable {
         final String name;
         final String desc;
         final int arity;
+        /** Compiler-generated bridge (covariant return or visibility), not written in the source. */
+        final boolean bridge;
 
-        Entry(String owner, boolean ownerIsInterface, String name, String desc) {
+        Entry(String owner, boolean ownerIsInterface, String name, String desc, boolean bridge) {
             this.owner = owner;
             this.ownerIsInterface = ownerIsInterface;
             this.name = name;
             this.desc = desc;
             this.arity = Type.getArgumentTypes(desc).length;
+            this.bridge = bridge;
         }
     }
 
@@ -110,7 +113,7 @@ final class MethodTable {
                 public MethodVisitor visitMethod(int access, String name, String desc, String sig, String[] ex) {
                     if ((access & Opcodes.ACC_PUBLIC) != 0 && (access & Opcodes.ACC_STATIC) == 0
                             && name.charAt(0) != '<') {
-                        entries.add(new Entry(self, itf, name, desc));
+                        entries.add(new Entry(self, itf, name, desc, (access & Opcodes.ACC_BRIDGE) != 0));
                     }
                     return null;
                 }

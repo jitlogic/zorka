@@ -300,7 +300,10 @@ final class GlueBuilder {
         if (candidates.isEmpty()) {
             return new Bound(null, "no public method " + m.getName() + "/" + m.getParameterTypes().length);
         }
+        // Rank by (cost, bridge): a compiler bridge ties with the method it bridges (covariant return through a JDK
+        // supertype, both one CHECKCAST), so on a cost tie the non-bridge wins and bridges only tie with bridges.
         Binding best = null;
+        boolean bestBridge = false;
         boolean tie = false;
         List<String> tied = new ArrayList<String>();
         for (MethodTable.Entry e : candidates) {
@@ -311,12 +314,13 @@ final class GlueBuilder {
             if (b == null) {
                 continue;
             }
-            if (best == null || b.cost < best.cost) {
+            if (best == null || b.cost < best.cost || (b.cost == best.cost && bestBridge && !e.bridge)) {
                 best = b;
+                bestBridge = e.bridge;
                 tie = false;
                 tied.clear();
                 tied.add(e.desc);
-            } else if (b.cost == best.cost) {
+            } else if (b.cost == best.cost && e.bridge == bestBridge) {
                 tie = true;
                 tied.add(e.desc);
             }

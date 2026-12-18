@@ -223,6 +223,22 @@ public class DynGlueUnitTest {
     }
 
     @Test
+    public void testCovariantOverrideBindsDirectlyNotToItsBridge() {
+        CovariantSupplier s = new CovariantSupplier();
+
+        CharSequenceGet g = dyn.as(CharSequenceGet.class, s);
+        for (int i = 0; i < 3; i++) {
+            assertEquals("cov", g.get());
+        }
+        VoidGet v = dyn.as(VoidGet.class, s);
+        v.get();
+
+        assertFalse(Proxy.isProxyClass(g.getClass()));
+        assertEquals(4, s.calls);
+        assertWarnings(0);   // a reflective binding warns once at build time: no warning means a direct call
+    }
+
+    @Test
     public void testObjectMethodsGoToTheReceiver() {
         PlainNamed plain = new PlainNamed();
         PickNamed n = dyn.as(PickNamed.class, plain);

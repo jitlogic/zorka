@@ -266,6 +266,25 @@ public final class GlueFixtures {
         }
     }
 
+    /** Covariant override of a JDK method: the compiler adds a bridge {@code Object get()} next to {@code String get()}. */
+    public static class CovariantSupplier implements java.util.function.Supplier<String> {
+        public int calls;
+
+        @Override
+        public String get() {
+            calls++;
+            return "cov";
+        }
+    }
+
+    public interface CharSequenceGet {
+        CharSequence get();
+    }
+
+    public interface VoidGet {
+        void get();
+    }
+
     public static Object hiddenChild() {
         return new HiddenChild();
     }
