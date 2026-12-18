@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <artifactId>zorka-agent-parent</artifactId>
+        <groupId>com.jitlogic.zorka</groupId>
+        <version>3.0.0-SNAPSHOT</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+
+    <artifactId>zorka-agent</artifactId>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.jitlogic.zorka</groupId>
+            <artifactId>zorka-core</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>${compiler.plugin.version}</version>
+                <configuration>
+                    <source>${jdk.version}</source>
+                    <target>${jdk.version}</target>
+                    <encoding>UTF-8</encoding>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>${jar.plugin.version}</version>
+                <configuration>
+                    <archive>
+                        <manifestEntries>
+                            <Main-Class>com.jitlogic.zorka.util.ZorkaUtilMain</Main-Class>
+                            <Premain-Class>com.jitlogic.zorka.agent.AgentMain</Premain-Class>
+                            <Boot-Class-Path>zorka.jar</Boot-Class-Path>
+                            <Can-Redefine-Classes>true</Can-Redefine-Classes>
+                            <Can-Retransform-Classes>true</Can-Retransform-Classes>
+                            <Can-Set-Native-Method-Prefix>true</Can-Set-Native-Method-Prefix>
+                        </manifestEntries>
+                    </archive>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.sonatype.plugins</groupId>
+                <artifactId>jarjar-maven-plugin</artifactId>
+                <version>${jarjar.plugin.version}</version>
+                <executions>
+                    <execution>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>jarjar</goal>
+                        </goals>
+                        <configuration>
+                            <includes>
+                                <include>org.ow2.asm:asm</include>
+                                <include>com.jitlogic.zorka:zorka-slf4j</include>
+                                <include>com.jitlogic.zorka:zorka-cbor</include>
+                                <include>com.jitlogic.zorka:zorka-common</include>
+                                <include>com.jitlogic.zorka:zorka-net</include>
+                                <include>com.jitlogic.zorka:zorka-bsh-core</include>
+                                <include>com.jitlogic.zorka:zorka-snmp</include>
+                                <include>com.jitlogic.zorka:zorka-core</include>
+                                <include>org.slf4j:slf4j-api</include>
+                            </includes>
+                            <rules>
+                                <rule>
+                                    <pattern>org.objectweb.asm.**</pattern>
+                                    <result>com.jitlogic.zorka.deps.asm.@1</result>
+                                </rule>
+                                <rule>
+                                    <pattern>bsh.**</pattern>
+                                    <result>com.jitlogic.zorka.deps.bsh.@1</result>
+                                </rule>
+                                <rule>
+                                    <pattern>com.jitlogic.contrib.**</pattern>
+                                    <result>com.jitlogic.zorka.deps.@1</result>
+                                </rule>
+                                <rule>
+                                    <pattern>org.slf4j.**</pattern>
+                                    <result>com.jitlogic.zorka.deps.slf4j.@1</result>
+                                </rule>
+                                <keep>
+                                    <pattern>com.jitlogic.zorka.**</pattern>
+                                </keep>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!--
+                Guards against jarjar's two silent failures (must stay declared after jarjar, so that
+                check-agent-jar runs after it in the package phase):
+                - jarjar skips with "Already processed" when target/original-<jar> exists, leaving the plain
+                  12-entry jar: remove both files before jar:jar runs;
+                - a jar with too few entries means classes were lost: fail the build.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>${antrun.plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>delete-agent-jar</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <delete file="${project.build.directory}/${project.build.finalName}.jar"/>
+                                <delete file="${project.build.directory}/original-${project.build.finalName}.jar"/>
+                            </target>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>check-agent-jar</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <fail message="${project.build.directory}/${project.build.finalName}.jar has fewer than 600 entries: jarjar did not bundle the dependencies">
+                                    <condition>
+                                        <resourcecount when="lt" count="600">
+                                            <zipfileset src="${project.build.directory}/${project.build.finalName}.jar"/>
+                                        </resourcecount>
+                                    </condition>
+                                </fail>
+                            </target>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>${surefire.plugin.version}</version>
+                <configuration>
+                    <includes>
+                        <include>**/*UnitTest.java</include>
+                    </includes>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

@@ -1,0 +1,56 @@
+<project>
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.jitlogic.zorka</groupId>
+        <artifactId>zorka</artifactId>
+        <version>3.0.0-SNAPSHOT</version>
+    </parent>
+    <artifactId>zorka-shared-parent</artifactId>
+    <packaging>pom</packaging>
+    <name>zorka: shared parent</name>
+
+    <properties>
+        <!-- Java 8 block: keep identical in agent/pom.xml -->
+        <jdk.version>1.8</jdk.version>
+
+        <compiler.plugin.version>3.13.0</compiler.plugin.version>
+        <surefire.plugin.version>3.5.4</surefire.plugin.version>
+        <jar.plugin.version>2.4</jar.plugin.version>
+        <source.plugin.version>2.4</source.plugin.version>
+
+        <junit.version>4.11</junit.version>
+        <slf4j.version>1.7.25</slf4j.version>
+    </properties>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>${compiler.plugin.version}</version>
+                    <configuration>
+                        <release>8</release>
+                        <encoding>UTF-8</encoding>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <version>${surefire.plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-source-plugin</artifactId>
+                    <version>${source.plugin.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
+
+    <modules>
+        <module>zorka-slf4j</module>
+        <module>zorka-common</module>
+    </modules>
+
+</project>

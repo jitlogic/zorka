@@ -1,0 +1,67 @@
+<project>
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.jitlogic.zorka</groupId>
+        <artifactId>zorka</artifactId>
+        <version>3.0.0-SNAPSHOT</version>
+    </parent>
+    <artifactId>zorka-agent-parent</artifactId>
+    <packaging>pom</packaging>
+    <name>zorka: agent parent</name>
+
+    <properties>
+        <!-- Java 8 block: keep identical in shared/pom.xml -->
+        <jdk.version>1.8</jdk.version>
+
+        <compiler.plugin.version>3.13.0</compiler.plugin.version>
+        <surefire.plugin.version>3.5.4</surefire.plugin.version>
+        <jar.plugin.version>2.4</jar.plugin.version>
+        <source.plugin.version>2.4</source.plugin.version>
+
+        <junit.version>4.11</junit.version>
+        <asm.version>9.7</asm.version>
+
+        <!-- agent extras -->
+        <antrun.plugin.version>3.1.0</antrun.plugin.version>
+        <jarjar.plugin.version>1.9</jarjar.plugin.version>
+    </properties>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>${compiler.plugin.version}</version>
+                    <configuration>
+                        <release>8</release>
+                        <encoding>UTF-8</encoding>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <version>${surefire.plugin.version}</version>
+                    <configuration>
+                        <!-- tests run on JDK 21; open what the agent's reflective tests need -->
+                        <argLine>--add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.xml/com.sun.org.apache.xerces.internal.jaxp=ALL-UNNAMED</argLine>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-source-plugin</artifactId>
+                    <version>${source.plugin.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
+
+    <modules>
+        <module>zorka-bsh-core</module>
+        <module>zorka-bsh-shell</module>
+        <module>zorka-core</module>
+        <module>zorka-agent</module>
+        <module>zorka-dist</module>
+    </modules>
+
+</project>
