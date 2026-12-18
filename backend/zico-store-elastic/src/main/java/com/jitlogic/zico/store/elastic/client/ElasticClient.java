@@ -9,6 +9,7 @@ import java.security.GeneralSecurityException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Objects;
 import java.util.regex.Pattern;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManager;
@@ -17,6 +18,7 @@ import org.apache.commons.logging.LogFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
@@ -35,19 +37,36 @@ public final class ElasticClient implements AutoCloseable {
     private static final int RAW_REASON_LIMIT = 500;
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
+    /** The HTTP client this instance built and closes; null with a caller-supplied request factory. */
     private final HttpClient httpClient;
     private final RestClient rest;
     private final String base;
 
+    /**
+     * A client on its own JDK {@link HttpClient}: connect and read timeouts, TLS context and {@code insecure} of
+     * {@code config} are applied. {@link #close()} closes the {@code HttpClient}.
+     */
     public ElasticClient(ElasticConfig config) {
-        this.httpClient = HttpClient.newBuilder()
-                .version(HttpClient.Version.HTTP_1_1)
-                .connectTimeout(config.connectTimeout())
-                .sslContext(sslContextOf(config))
-                .build();
-        var factory = new JdkClientHttpRequestFactory(httpClient);
-        factory.setReadTimeout(config.readTimeout());
-        var builder = RestClient.builder().requestFactory(factory);
+        this(config, httpClientOf(config));
+    }
+
+    private ElasticClient(ElasticConfig config, HttpClient httpClient) {
+        this(config, jdkFactoryOf(httpClient, config), httpClient);
+    }
+
+    /**
+     * A client that sends its requests through {@code requestFactory} (tests plug an in-memory Elasticsearch in
+     * here). Base URL and {@code Authorization} header come from {@code config}; its {@code connectTimeout},
+     * {@code readTimeout}, {@code sslContext} and {@code insecure} are <em>not</em> applied, they belong to the
+     * factory. {@link #close()} does nothing: the factory stays the caller's.
+     */
+    public ElasticClient(ElasticConfig config, ClientHttpRequestFactory requestFactory) {
+        this(config, Objects.requireNonNull(requestFactory, "requestFactory"), null);
+    }
+
+    private ElasticClient(ElasticConfig config, ClientHttpRequestFactory requestFactory, HttpClient owned) {
+        this.httpClient = owned;
+        var builder = RestClient.builder().requestFactory(requestFactory);
         var auth = authorizationOf(config);
         if (auth != null) {
             builder.defaultHeader(HttpHeaders.AUTHORIZATION, auth);
@@ -55,6 +74,20 @@ public final class ElasticClient implements AutoCloseable {
         this.rest = builder.build();
         var url = config.url().toString();
         this.base = url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+    }
+
+    private static HttpClient httpClientOf(ElasticConfig config) {
+        return HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
+                .connectTimeout(config.connectTimeout())
+                .sslContext(sslContextOf(config))
+                .build();
+    }
+
+    private static JdkClientHttpRequestFactory jdkFactoryOf(HttpClient httpClient, ElasticConfig config) {
+        var factory = new JdkClientHttpRequestFactory(httpClient);
+        factory.setReadTimeout(config.readTimeout());
+        return factory;
     }
 
     private static SSLContext sslContextOf(ElasticConfig config) {
@@ -195,7 +228,9 @@ public final class ElasticClient implements AutoCloseable {
 
     @Override
     public void close() {
-        httpClient.close();
+        if (httpClient != null) {
+            httpClient.close();
+        }
     }
 
     // ---- plumbing ----
