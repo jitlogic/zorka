@@ -1,0 +1,4 @@
+# Self-test explanations of the parity harness: the Module sets another LEVEL than the script.
+- sdef PT_BASE chain ENTER: ConstValProcessor{dst="LEVEL", val="1"}
++ sdef PT_BASE chain ENTER: ConstValProcessor{dst="LEVEL", val="2"}
+= the Module deliberately uses level 2 (core processor argument differs)

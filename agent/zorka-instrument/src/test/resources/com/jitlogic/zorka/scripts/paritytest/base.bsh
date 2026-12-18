@@ -1,0 +1,24 @@
+// Self-test script of the parity harness (ParityHarnessUnitTest); paired with ParityBaseTestModule.
+
+__paritytest_base() {
+
+  tracer.exclude("com.example.paritytest.**");
+
+  spy.add(
+    spy.instrument("PT_BASE")
+    .onEnter(spy.fetchArg("A", 0), spy.put("LEVEL", "1"))
+    .include(spy.byMethod("com.example.paritytest.Base", "run")));
+
+  // The two attributes are registered A then B here, B then A in the Module: their symbol ids differ.
+  spy.add(
+    spy.instrument("PT_ATTR_A")
+    .onEnter(spy.fetchArg("A", 0), tracer.attr("pt.attr.a", "A"))
+    .include(spy.byMethod("com.example.paritytest.Attr", "a")));
+
+  spy.add(
+    spy.instrument("PT_ATTR_B")
+    .onEnter(spy.fetchArg("A", 0), tracer.attr("pt.attr.b", "A"))
+    .include(spy.byMethod("com.example.paritytest.Attr", "b")));
+}
+
+__paritytest_base();
