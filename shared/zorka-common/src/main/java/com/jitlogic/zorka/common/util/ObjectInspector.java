@@ -168,6 +168,10 @@ public final class ObjectInspector {
         if (key instanceof String) {
             String name = (String) key;
 
+            if (name.isEmpty()) {
+                return null;
+            }
+
             String cap = name.substring(0, 1).toUpperCase() + name.substring(1);
 
             Method method = findGetter(cache, obj, "get" + cap);

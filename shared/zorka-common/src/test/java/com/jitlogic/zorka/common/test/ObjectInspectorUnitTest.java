@@ -473,6 +473,19 @@ public class ObjectInspectorUnitTest extends CommonFixture {
     }
 
 
+    @Test
+    public void testGetAttrEmptyKeyIsUnknownAttribute() {
+        Map<String, Object> map = new HashMap<String, Object>();
+        map.put("a", 11);
+
+        Object[] receivers = {map, new TestInspectorClass(), new Object(), TestInspectorClass.class};
+
+        for (Object receiver : receivers) {
+            Object unknown = ObjectInspector.getAttr(receiver, "noSuchAttribute");
+            assertEquals("receiver: " + receiver, unknown, ObjectInspector.getAttr(receiver, ""));
+        }
+    }
+
     // TODO tests for tabular data
 
 }
