@@ -7,6 +7,9 @@ import com.jitlogic.zorka.instrument.agent.MetricsModule;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 import com.jitlogic.zorka.instrument.apache.CamelModule;
+import com.jitlogic.zorka.instrument.apache.CatalinaModule;
+import com.jitlogic.zorka.instrument.apache.TomcatModule;
+import com.jitlogic.zorka.instrument.http.HttpModule;
 import com.jitlogic.zorka.instrument.lang.ClojureModule;
 import com.jitlogic.zorka.instrument.lang.GroovyModule;
 import com.jitlogic.zorka.instrument.ldap.LdapModule;
@@ -31,6 +34,9 @@ public final class BuiltinModules {
         return ModuleCatalog.of(
             // entries go here, one per line, sorted by id
             ModuleCatalog.entry("apache/camel", "com.jitlogic.zorka.instrument.apache.CamelModule", ctx -> new CamelModule(ctx), "org.apache.camel"),
+            ModuleCatalog.entry("apache/catalina", "com.jitlogic.zorka.instrument.apache.CatalinaModule", ctx -> new CatalinaModule(ctx), "org.apache.catalina", "org.apache.coyote"),
+            ModuleCatalog.entry("apache/tomcat", "com.jitlogic.zorka.instrument.apache.TomcatModule", ctx -> new TomcatModule(ctx), "org.apache.tomcat"),
+            ModuleCatalog.entry("http", "com.jitlogic.zorka.instrument.http.HttpModule", ctx -> new HttpModule(ctx), "javax.servlet"),
             ModuleCatalog.entry("init", "com.jitlogic.zorka.instrument.agent.InitModule", ctx -> new InitModule(ctx)),
             ModuleCatalog.entry("jvm", "com.jitlogic.zorka.instrument.agent.JvmModule", ctx -> new JvmModule(ctx)),
             ModuleCatalog.entry("lang/clojure", "com.jitlogic.zorka.instrument.lang.ClojureModule", ctx -> new ClojureModule(ctx), "clojure"),

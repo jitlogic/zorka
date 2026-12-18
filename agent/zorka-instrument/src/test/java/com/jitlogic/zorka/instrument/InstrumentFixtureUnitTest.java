@@ -5,10 +5,14 @@ import com.jitlogic.zorka.core.spy.SpyMatcher;
 import com.jitlogic.zorka.instrument.test.modules.GoodTestModule;
 import com.jitlogic.zorka.instrument.test.modules.TestModules;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
+import com.jitlogic.zorka.core.spy.SpyLib;
+import com.jitlogic.zorka.core.spy.TracerLib;
 import org.junit.Test;
 
 import java.io.File;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 
 import static org.junit.Assert.*;
 
@@ -85,6 +89,35 @@ public class InstrumentFixtureUnitTest {
         try (InstrumentFixture f = InstrumentFixture.builder().start()) {
             assertFalse(f.agent().getConfig().boolCfg("tracer", true));
             assertFalse(f.agent().getConfig().boolCfg("tracer.distributed", true));
+        }
+    }
+
+    @Test
+    public void runExecutesStagesInsideATraceAndExposesItsAttributes() {
+        try (InstrumentFixture f = InstrumentFixture.builder().tracer(true).start()) {
+            SpyLib spy = f.agent().getSpyLib();
+            TracerLib tracer = f.agent().getTracerLib();
+            spy.add(spy.instrument("TEST_RUN")
+                .onEnter(tracer.begin("test", 0), tracer.attr("a", "A"))
+                .onSubmit(spy.format("S", "${A}-submitted"), tracer.attr("s", "S"))
+                .include(spy.byMethod("com.example.fakeapp.FakeAppClass", "run")));
+
+            Map<String, Object> rec = new HashMap<String, Object>();
+            rec.put("A", "x");
+            Map<String, Object> out = f.run("TEST_RUN", rec, SpyLib.ON_ENTER, SpyLib.ON_SUBMIT);
+
+            assertEquals("x-submitted", out.get("S"));
+            assertNotNull(out.get(".CTX"));
+            assertEquals((1 << SpyLib.ON_ENTER) | (1 << SpyLib.ON_SUBMIT), out.get(".STAGES"));
+            assertEquals("x", f.traceAttrs().get("a"));
+            assertEquals("x-submitted", f.traceAttrs().get("s"));
+        }
+    }
+
+    @Test
+    public void zabbixAnswersAKeyOfACreatedModule() {
+        try (InstrumentFixture f = InstrumentFixture.builder().modules("zabbix").start()) {
+            assertEquals(1, f.zabbix("agent.ping"));
         }
     }
 }

@@ -32,6 +32,9 @@ Zorka 3.0.0 (unreleased): monorepo
 * the agent's HTTP server (e.g. Prometheus `/metrics`) sent malformed responses after the first one on a kept-alive
   connection (a 404 had no `Content-Length` and never ended its headers, so clients waited for the read timeout);
   every response on a connection is complete now, and a 404 has its reason phrase;
+* Modules `http`, `apache/catalina` and `apache/tomcat`: generic servlets record `STATUS`/`USER` (status, user and error
+  marking work), `REDIRECT` is set, outgoing catalina headers keep their first value, `http.headers.include`/`.exclude`/
+  `.maxlen` apply, `http.threads` and `tomcat.thread_util` return numbers; `http.sla` is gone;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

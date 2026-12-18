@@ -8,13 +8,20 @@ import com.jitlogic.zorka.common.util.ZorkaConfig;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.core.AgentConfig;
 import com.jitlogic.zorka.core.AgentInstance;
+import com.jitlogic.zorka.core.ZorkaCallback;
 import com.jitlogic.zorka.core.mod.ModuleRegistry;
 import com.jitlogic.zorka.core.spy.SpyClassLookup;
+import com.jitlogic.zorka.core.spy.SpyContext;
 import com.jitlogic.zorka.core.spy.SpyDefinition;
 import com.jitlogic.zorka.core.spy.SpyMatcher;
+import com.jitlogic.zorka.core.spy.ltracer.LTraceHandler;
+import com.jitlogic.zorka.core.spy.ltracer.LTracer;
 import com.jitlogic.zorka.core.test.spy.support.TestSpyRetransformer;
 import com.jitlogic.zorka.instrument.BuiltinModules;
 
+import javax.management.MBeanServer;
+import javax.management.MalformedObjectNameException;
+import javax.management.ObjectName;
 import java.io.File;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
@@ -22,14 +29,15 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
-
-import javax.management.JMException;
-import javax.management.MBeanServer;
-import javax.management.ObjectName;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * A fresh agent with given Module Catalogs, for tests of Modules. Uses no JUnit or other test-framework class: it
@@ -145,13 +153,16 @@ public final class InstrumentFixture implements AutoCloseable {
     private final File home;
     private final AgentInstance agent;
     private final long configErrorsBefore;
+    private final Set<ObjectName> zorkaMBeansBefore;
     private boolean closed;
+    private Map<String, Object> traceAttrs = Collections.emptyMap();
 
     private InstrumentFixture(File home, Properties props, List<ModuleCatalog> catalogs) {
         this.home = home;
         AgentConfig.persistent = false;
         SpyClassLookup.INSTANCE = new SpyClassLookup();
         this.configErrorsBefore = AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS);
+        this.zorkaMBeansBefore = platformZorkaMBeans();
         this.agent = new AgentInstance(new AgentConfig(props), new TestSpyRetransformer(), catalogs);
         try {
             agent.start();
@@ -203,6 +214,99 @@ public final class InstrumentFixture implements AutoCloseable {
         return registry != null ? registry.get(moduleClass) : null;
     }
 
+    /**
+     * Runs the processor chains of a spy definition, as the agent does when an instrumented method runs: the given
+     * stages in order, each until a processor returns null, inside one synthetic local trace that is not begun in
+     * advance (the chain's own {@code tracer.begin} sets the marker). Sets {@code .CTX} when absent and adds each
+     * stage to {@code .STAGES}. Needs the local tracer.
+     *
+     * @param sdef   name of a registered spy definition
+     * @param rec    the record as the probes would have filled it; processors change it
+     * @param stages stages to run ({@code SpyLib.ON_*})
+     * @return the record after the last stage, or null when a chain dropped it
+     * @throws IllegalArgumentException when there is no such definition
+     */
+    public Map<String, Object> run(String sdef, Map<String, Object> rec, int... stages) {
+        SpyDefinition def = sdefs().get(sdef);
+        if (def == null) {
+            throw new IllegalArgumentException("No spy definition " + sdef + " in " + sdefs().keySet());
+        }
+        SymbolRegistry symbols = agent.getSymbolRegistry();
+        LTraceHandler h = ((LTracer) agent.getTracer()).getLtHandler();
+        Map<String, Object> attrs = new LinkedHashMap<String, Object>();
+        Map<String, Object> r = rec;
+        if (!r.containsKey(".CTX")) {
+            r.put(".CTX", new SpyContext(def, "fake.Class", "method", "()V", 1));
+        }
+        h.traceEnter(symbols.methodId(InstrumentFixture.class.getName(), "run", "()V"), System.nanoTime());
+        try {
+            for (int stage : stages) {
+                Object st = r.get(".STAGES");
+                r.put(".STAGES", (st instanceof Integer ? (Integer) st : 0) | (1 << stage));
+                for (com.jitlogic.zorka.api.SpyProcessor p : def.getProcessors(stage)) {
+                    r = p.process(r);
+                    if (r == null) {
+                        break;
+                    }
+                }
+                if (r == null) {
+                    break;
+                }
+            }
+            Map<Integer, Object> top = h.realTop().getAttrs();
+            if (top != null) {
+                for (Map.Entry<Integer, Object> e : top.entrySet()) {
+                    attrs.put(symbols.symbolName(e.getKey()), e.getValue());
+                }
+            }
+        } finally {
+            h.traceReturn(System.nanoTime());
+        }
+        traceAttrs = Collections.unmodifiableMap(attrs);
+        return r;
+    }
+
+    /** @return attributes (by name) of the trace of the last {@link #run}; empty before any run */
+    public Map<String, Object> traceAttrs() {
+        return traceAttrs;
+    }
+
+    /**
+     * Answers a Zabbix request with the agent's key dispatcher, e.g. {@code http.calls["stats","ALL"]}.
+     *
+     * @return the key's result
+     * @throws IllegalStateException on an error or when there is no answer in 5 s
+     */
+    public Object zabbix(String query) {
+        final Object[] ret = new Object[2];
+        final CountDownLatch done = new CountDownLatch(1);
+        agent.getZabbixKeyDispatcher().dispatch(query, new ZorkaCallback() {
+            @Override
+            public void handleResult(Object rslt) {
+                ret[0] = rslt;
+                done.countDown();
+            }
+
+            @Override
+            public void handleError(Throwable e) {
+                ret[1] = e;
+                done.countDown();
+            }
+        });
+        try {
+            if (!done.await(5, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("no answer to " + query);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("interrupted while waiting for " + query, e);
+        }
+        if (ret[1] != null) {
+            throw new IllegalStateException(query + ": " + ret[1], (Throwable) ret[1]);
+        }
+        return ret[0];
+    }
+
     public SymbolRegistry symbols() {
         return agent.getSymbolRegistry();
     }
@@ -222,7 +326,7 @@ public final class InstrumentFixture implements AutoCloseable {
         try {
             agent.shutdown();
         } finally {
-            unregisterZorkaBeans();
+            unregisterNewZorkaMBeans();
             try {
                 ZorkaUtil.rmrf(home);
             } catch (IOException e) {
@@ -231,23 +335,31 @@ public final class InstrumentFixture implements AutoCloseable {
         }
     }
 
-    /**
-     * Removes the {@code zorka:*} MBeans the agent registered in the platform MBean server (the {@code java} server
-     * of {@code zorka.mbs.autoregister}), which outlives the agent: a later agent, or one started by another class
-     * loader, would find statistics of the wrong class under the same name.
-     */
-    private static void unregisterZorkaBeans() {
-        MBeanServer mbs = ManagementFactory.getPlatformMBeanServer();
+    private static final String ZORKA_MBEANS = "zorka:*";
+
+    private static Set<ObjectName> platformZorkaMBeans() {
         try {
-            for (ObjectName name : mbs.queryNames(new ObjectName("zorka:*"), null)) {
+            return ManagementFactory.getPlatformMBeanServer().queryNames(new ObjectName(ZORKA_MBEANS), null);
+        } catch (MalformedObjectNameException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Unregisters the {@code zorka:*} MBeans this agent left in the platform MBean server (registered as {@code java},
+     * e.g. Zorka stats). The agent does not unregister them on shutdown; a later fixture in another class loader (the
+     * class loading safety tests) would find them and fail to cast their value.
+     */
+    private void unregisterNewZorkaMBeans() {
+        MBeanServer mbs = ManagementFactory.getPlatformMBeanServer();
+        for (ObjectName on : platformZorkaMBeans()) {
+            if (!zorkaMBeansBefore.contains(on)) {
                 try {
-                    mbs.unregisterMBean(name);
-                } catch (JMException e) {
+                    mbs.unregisterMBean(on);
+                } catch (Exception e) {
                     // already gone
                 }
             }
-        } catch (JMException e) {
-            throw new IllegalStateException(e);
         }
     }
 
