@@ -23,6 +23,10 @@ Zorka 3.0.0 (unreleased): monorepo
   `Extensions` and `ModuleErrors` (errors per Module, built-in Modules included);
 * sample Extension `zorka-ext-sample` (`sample.request` span attribute, `sample.requests` key; takes over from `sample.bsh`)
   and `zorka-ext-testkit` for testing Extension Modules against the real agent core without instrumentation;
+* Modules `init`, `jvm`, `zabbix`, `tracer` and `metrics` stop what they start (Zabbix listeners, hiccup meter,
+  thread monitor, tracer and metrics outputs, `/metrics`) on reload: no more duplicates after `zorka.reload[]`;
+* metrics outputs carry `local.pid` and `local.host` labels (drop them with `metrics.attr.exclude`);
+* `tracer.propagation = jaeger` works (it aborted `tracer.bsh`);
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

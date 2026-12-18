@@ -1,0 +1,193 @@
+/*
+ * Copyright 2012-2020 Rafal Lewczuk <rafal.lewczuk@jitlogic.com>
+ * <p/>
+ * This is free software. You can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software
+ * Foundation, either version 3 of the License, or (at your option) any later
+ * version.
+ * <p/>
+ * This software is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
+ * details.
+ * <p/>
+ * You should have received a copy of the GNU General Public License
+ * along with this software. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.jitlogic.zorka.instrument.agent;
+
+import com.jitlogic.zorka.api.AgentModule;
+import com.jitlogic.zorka.api.ModuleConfig;
+import com.jitlogic.zorka.api.ModuleContext;
+import com.jitlogic.zorka.common.ZorkaSubmitter;
+import com.jitlogic.zorka.common.http.HttpTextOutput;
+import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
+import com.jitlogic.zorka.common.util.ZorkaAsyncThread;
+import com.jitlogic.zorka.core.AgentInstance;
+import com.jitlogic.zorka.core.spy.TracerLib;
+import com.jitlogic.zorka.core.spy.ltracer.LTracerLib;
+
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Tracer setup (was {@code tracer.bsh}): matchers, outputs and settings when {@code tracer} is on, the Zipkin output
+ * when {@code tracer.output.zipkin} is on. Other Modules read the tracer flags through its accessors.
+ */
+public class TracerModule extends AgentModule {
+
+    private final boolean traceEnabled;
+    private final boolean dtraceEnabled;
+    private final int dtraceInputFlags;
+    private final long minTraceTime;
+
+    public TracerModule(ModuleContext ctx) {
+        super(ctx);
+        ModuleConfig cfg = ctx.config();
+        AgentInstance agent = AgentModules.agent(ctx);
+        TracerLib tracer = agent.getTracerLib();
+
+        traceEnabled = cfg.bool("tracer", false);
+        dtraceEnabled = traceEnabled && cfg.bool("tracer.distributed", false);
+        dtraceInputFlags = propagation(cfg.string("tracer.propagation", "zipkin"));
+        minTraceTime = cfg.longValue("tracer.min.trace.time", 1000);
+
+        if (traceEnabled) {
+            ctx.log().info("Enabling and configuring Zorka tracer ...");
+
+            for (String pkg : cfg.list("tracer.include")) {
+                tracer.include(pkg);
+            }
+            for (String pkg : cfg.list("tracer.exclude")) {
+                tracer.exclude(pkg);
+            }
+
+            tracer.exclude("100:com.jitlogic.zorka.**");
+            tracer.exclude("java.**", "sun.reflect.**", "sun.awt.**", "com.sun.beans.**", "$Proxy*", "**$$Lambda$**",
+                "sun.security.**");
+            tracer.exclude("com.sun.proxy.$Proxy*");
+            tracer.include(agent.getSpyLib().byClass("**").forTrace().priority(1000));
+
+            if (cfg.bool("tracer.net", true) && "cbor".equalsIgnoreCase(cfg.string("tracer.net.protocol", "cbor"))) {
+                ctx.log().info("Configuring CBOR output for tracer ...");
+                Map<String, String> netCfg = new HashMap<String, String>();
+                netCfg.put("http.url", "http://127.0.0.1:8640");
+                netCfg.put("http.retries", "10");
+                netCfg.put("http.retry.time", "125");
+                netCfg.put("http.retry.exp", "2");
+                netCfg.put("http.timeout", "60000");
+                netCfg.put("qlen", "64");
+                netCfg.putAll(cfg.map("tracer.net"));
+                ZorkaAsyncThread<SymbolicRecord> output = tracer.toCbor(netCfg);
+                output.start();
+                AgentModules.output(ctx, output, output);
+            }
+
+            if (cfg.bool("tracer.zabbix", false)) {
+                zabbixOutput(ctx, cfg, agent, tracer);
+            }
+
+            long mmt = cfg.longValue("tracer.min.method.time", 250000);
+            ctx.log().info("Setting tracer minimum method time to " + mmt + " ns");
+            tracer.setTracerMinMethodTime(mmt);
+
+            ctx.log().info("Setting tracer minimum trace time to " + minTraceTime + " ms");
+            tracer.setTracerMinTraceTime(minTraceTime);
+
+            int mtr = cfg.intValue("tracer.max.trace.records", 4096);
+            ctx.log().info("Setting maximum records per trace to " + mtr + ".");
+            tracer.setTracerMaxTraceRecords(mtr);
+
+            int mtc = cfg.intValue("tracer.min.trace.calls", 262144);
+            ctx.log().info("Setting minimum calls to force trace submission to " + mtc + ".");
+            tracer.setTracerMinTraceCalls(mtc);
+
+            if (cfg.has("tracer.flags")) {
+                int zfl = cfg.intValue("tracer.flags", Integer.MIN_VALUE);
+                if (zfl != Integer.MIN_VALUE) {
+                    ctx.log().info("Setting tracer flags: " + zfl);
+                    tracer.setDefaultTraceFlags(zfl);
+                }
+            }
+
+            if (cfg.bool("tracer.tuner", true)) {
+                ctx.log().info("Enabling tracer tuner ...");
+                tracer.setTuningEnabled(true);
+            }
+
+            tracer.setTraceSpyMethods(true);
+        } else {
+            tracer.setTraceSpyMethods(false);
+        }
+
+        if (cfg.bool("tracer.output.zipkin", false) && "json".equals(cfg.string("tracer.output.zipkin.format", "json"))) {
+            Map<String, String> headers = Collections.singletonMap("Content-Type", "application/json");
+            HttpTextOutput http = agent.getPerfMonLib().httpTextOutput("ZIPKIN-HTTP",
+                cfg.map("tracer.output.zipkin"), null, headers);
+            ZorkaSubmitter<SymbolicRecord> zipkin = tracer.toDtraceOutput(
+                tracer.zipkinJsonFormatter(TracerLib.OPENTRACING_TAGS), http);
+            AgentModules.output(ctx, zipkin, http);
+        }
+    }
+
+    private static int propagation(String name) {
+        switch (name.trim().toLowerCase()) {
+            case "jaeger":
+                return TracerLib.DJM_JAEGER;
+            case "w3c":
+                return TracerLib.DFM_W3C;
+            default:
+                return TracerLib.DFM_ZIPKIN;
+        }
+    }
+
+    private static void zabbixOutput(ModuleContext ctx, ModuleConfig cfg, AgentInstance agent, TracerLib tracer) {
+        if (!(tracer instanceof LTracerLib)) {
+            ctx.log().warn("tracer.zabbix needs the local tracer (tracer.type = local): Zabbix trace output skipped.");
+            return;
+        }
+        int interval = cfg.intValue("tracer.zabbix.send.interval", 15);
+        try {
+            ZorkaAsyncThread<SymbolicRecord> output = ((LTracerLib) tracer).toZabbix(
+                cfg.string("tracer.zabbix.addr", "127.0.0.1"),
+                cfg.intValue("tracer.zabbix.port", 10050),
+                cfg.string("tracer.net.host", agent.getZorkaLib().getHostname()),
+                cfg.intValue("tracer.net.qlen", 64),
+                cfg.intValue("tracer.zabbix.batch.size", 100),
+                cfg.intValue("tracer.net.retries", 10),
+                cfg.longValue("tracer.net.retry.time", 125L),
+                cfg.longValue("tracer.net.retry.exp", 2L),
+                cfg.intValue("tracer.net.timeout", 60000),
+                interval);
+            AgentModules.output(ctx, output, output);
+            ctx.log().debug("Setting tracer.zabbix.send.interval to " + interval);
+        } catch (Exception e) {
+            ctx.log().error("Cannot create Zabbix trace output: " + e);
+        }
+    }
+
+    /** @return true when the tracer is on ({@code tracer}, default no) */
+    public boolean traceEnabled() {
+        return traceEnabled;
+    }
+
+    /** @return true when the tracer and distributed tracing ({@code tracer.distributed}, default no) are on */
+    public boolean dtraceEnabled() {
+        return dtraceEnabled;
+    }
+
+    /**
+     * @return context propagation flags of {@code tracer.propagation}: zipkin (default, also for unknown values),
+     *         jaeger or w3c
+     */
+    public int dtraceInputFlags() {
+        return dtraceInputFlags;
+    }
+
+    /** @return {@code tracer.min.trace.time} in ms (default 1000) */
+    public long minTraceTime() {
+        return minTraceTime;
+    }
+}

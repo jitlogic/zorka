@@ -102,6 +102,24 @@ public abstract class Tracer implements ZorkaService, ZorkaSubmitter<SymbolicRec
         outputs.set(newOutputs);
     }
 
+    /**
+     * Removes an output added by {@link #addOutput}, matched by identity. Does not shut it down.
+     *
+     * @param output output to remove
+     * @return true when the output was there
+     */
+    public synchronized boolean removeOutput(ZorkaSubmitter<SymbolicRecord> output) {
+        List<ZorkaSubmitter<SymbolicRecord>> newOutputs = new ArrayList<ZorkaSubmitter<SymbolicRecord>>(outputs.get());
+        for (int i = 0; i < newOutputs.size(); i++) {
+            if (newOutputs.get(i) == output) {
+                newOutputs.remove(i);
+                outputs.set(newOutputs);
+                return true;
+            }
+        }
+        return false;
+    }
+
     public List<ZorkaSubmitter<SymbolicRecord>> getOutputs() {
         return Collections.unmodifiableList(outputs.get());
     }

@@ -53,7 +53,7 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 
 
 	/* Thread */
-	private Thread thread;
+	private volatile Thread thread;
 	private volatile boolean running;
 
 
@@ -91,6 +91,7 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 	private HashMap<ActiveCheckQueryItem, ScheduledFuture<?>> runningTasks;
 	private ConcurrentLinkedQueue<ActiveCheckResult> resultsQueue;
 	private ScheduledFuture<?> senderTask;
+	private ScheduledFuture<?> cleanerTask;
 
 	/* Zabbix Key dispatcher */
 	private ZabbixKeyDispatcher dispatcher;
@@ -174,46 +175,48 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 	}
 
 
-	@SuppressWarnings("deprecation")
+	/**
+	 * Stops the main thread (waits for it up to 1 s) and cancels every task it scheduled.
+	 */
 	public void stop() {
 		log.debug("ZabbixActive stop...");
 		if (running) {
 			running = false;
-			try {
-				log.debug("ZabbixActive cancelling sender task...");
-				senderTask.cancel(true);
-				
-				log.debug("ZabbixActive cancelling all ZorkaBsh tasks...");
-                for (Map.Entry<ActiveCheckQueryItem,ScheduledFuture<?>> e : runningTasks.entrySet()) {
-                    e.getValue().cancel(true);
-                }
-                runningTasks.clear();
-
-				log.debug("ZabbixActive clearing dataQueue...");
-				resultsQueue.clear();
-				
-				log.debug("ZabbixActive closing socket...");
-				if (socket != null) {
-					socket.close();
-					socket = null;
+			synchronized (this) {
+				log.debug("ZabbixActive cancelling sender and cleaner tasks...");
+				if (senderTask != null) {
+					senderTask.cancel(true);
+					senderTask = null;
 				}
-				for (int i = 0; i < 100; i++) {
-					try {
-						Thread.sleep(10);
-					} catch (InterruptedException e) {
-						e.printStackTrace();
-					}
-					if (thread == null) {
-						return;
-					}
+				if (cleanerTask != null) {
+					cleanerTask.cancel(true);
+					cleanerTask = null;
 				}
 
-				log.warn("ZORKA-{} thread didn't stop after 1000 milliseconds. Shutting down forcibly.", prefix);
+				log.debug("ZabbixActive cancelling all active check tasks...");
+				for (Map.Entry<ActiveCheckQueryItem,ScheduledFuture<?>> e : runningTasks.entrySet()) {
+					e.getValue().cancel(true);
+				}
+				runningTasks.clear();
+			}
 
-				thread.stop();
-				thread = null;
-			} catch (IOException e) {
-				log.error("I/O error in zabbix core main loop: {}", e.getMessage());
+			log.debug("ZabbixActive clearing dataQueue...");
+			resultsQueue.clear();
+
+			log.debug("ZabbixActive closing socket...");
+			close();
+
+			Thread t = thread;
+			if (t != null && t != Thread.currentThread()) {
+				t.interrupt();
+				try {
+					t.join(1000);
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+				if (t.isAlive()) {
+					log.warn("ZORKA-{} thread didn't stop after 1000 milliseconds.", prefix);
+				}
 			}
 		}
 	}
@@ -247,13 +250,42 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 
 	@Override
 	public void run() {
+		try {
+			runLoop();
+		} finally {
+			if (thread == Thread.currentThread()) {
+				thread = null;
+			}
+		}
+	}
+
+	/**
+	 * True while the calling thread is the agent's current main thread. A thread that outlived stop()
+	 * (stuck in a connect that ignores interrupts) is no longer the owner after a restart and must quit.
+	 */
+	private boolean owns() {
+		return running && thread == Thread.currentThread();
+	}
+
+	/** Milliseconds the main thread waits before it first connects (tests lower it). */
+	protected long startDelay() {
+		return 10000;
+	}
+
+	private void runLoop() {
 		log.debug("ZabbixActive run ... ");
 
         try {
             log.debug("Waiting for rest of script to start ...");
-            Thread.sleep(10000);  // TODO initFinished method should be implemented here ...
+            Thread.sleep(startDelay());  // TODO initFinished method should be implemented here ...
         } catch (InterruptedException e) {
-            log.error("Interrupted when sleeping.");
+            if (owns()) {
+                log.error("Interrupted when sleeping.");
+            }
+        }
+
+        if (!owns()) {
+            return;
         }
 
 
@@ -269,7 +301,7 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 		log.debug("ZabbixActive Scheduling sender task");
 		scheduleTasks();
 
-		while (running) {
+		while (owns()) {
 			try {
 				log.debug("ZabbixActive Refreshing Active Check");
 
@@ -297,12 +329,18 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 			try {
 				Thread.sleep(activeCheckInterval * 1000L);
 			} catch (InterruptedException e) {
-				log.error("Failed to sleep", e);
+				if (owns()) {
+					log.error("Failed to sleep", e);
+				}
 			}
 		}
 	}
 
-	private void scheduleTasks(ActiveCheckResponse checkData) {
+	private synchronized void scheduleTasks(ActiveCheckResponse checkData) {
+		if (!owns()) {
+			return;
+		}
+
 		Set<ActiveCheckQueryItem> newTasks = new HashSet<ActiveCheckQueryItem>(checkData.getData());
 		Set<ActiveCheckQueryItem> tasksToInsert = new HashSet<ActiveCheckQueryItem>(checkData.getData());
 		Set<ActiveCheckQueryItem> tasksToDelete = new HashSet<ActiveCheckQueryItem>(runningTasks.keySet());
@@ -335,11 +373,20 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 		
 	}
 
-	private void scheduleTasks() {
+	private synchronized void scheduleTasks() {
+		if (!owns()) {
+			return;
+		}
+		if (senderTask != null) {
+			senderTask.cancel(true);
+		}
+		if (cleanerTask != null) {
+			cleanerTask.cancel(true);
+		}
 		ZabbixActiveSenderTask sender = new ZabbixActiveSenderTask(activeAddr, activePort, resultsQueue, maxBatchSize, config);
 		senderTask = scheduler.scheduleAtFixedRate(sender, senderInterval, senderInterval, TimeUnit.SECONDS);
 		
 		ZabbixActiveCleanerTask cleaner = new ZabbixActiveCleanerTask(resultsQueue, maxCacheSize);
-		senderTask = scheduler.scheduleAtFixedRate(cleaner, senderInterval*2, senderInterval*2, TimeUnit.SECONDS);
+		cleanerTask = scheduler.scheduleAtFixedRate(cleaner, senderInterval*2, senderInterval*2, TimeUnit.SECONDS);
 	}
 }

@@ -1,6 +1,11 @@
 package com.jitlogic.zorka.instrument;
 
 import com.jitlogic.zorka.api.ModuleCatalog;
+import com.jitlogic.zorka.instrument.agent.InitModule;
+import com.jitlogic.zorka.instrument.agent.JvmModule;
+import com.jitlogic.zorka.instrument.agent.MetricsModule;
+import com.jitlogic.zorka.instrument.agent.TracerModule;
+import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 
 /**
  * Catalog of the Modules built into the agent. {@code AgentMain} passes it to {@code AgentInstance}.
@@ -18,6 +23,11 @@ public final class BuiltinModules {
     public static ModuleCatalog catalog() {
         return ModuleCatalog.of(
             // entries go here, one per line, sorted by id
+            ModuleCatalog.entry("init", "com.jitlogic.zorka.instrument.agent.InitModule", ctx -> new InitModule(ctx)),
+            ModuleCatalog.entry("jvm", "com.jitlogic.zorka.instrument.agent.JvmModule", ctx -> new JvmModule(ctx)),
+            ModuleCatalog.entry("metrics", "com.jitlogic.zorka.instrument.agent.MetricsModule", ctx -> new MetricsModule(ctx)),
+            ModuleCatalog.entry("tracer", "com.jitlogic.zorka.instrument.agent.TracerModule", ctx -> new TracerModule(ctx)),
+            ModuleCatalog.entry("zabbix", "com.jitlogic.zorka.instrument.agent.ZabbixModule", ctx -> new ZabbixModule(ctx))
         );
     }
 }

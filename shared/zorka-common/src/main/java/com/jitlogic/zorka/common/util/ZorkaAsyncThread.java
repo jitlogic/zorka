@@ -121,10 +121,16 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
     }
 
     /**
-     * This method causes thread to stop (soon).
+     * This method causes thread to stop (soon): it also wakes it up when it waits for items or sleeps. An item being
+     * processed at that moment may be cut short.
      */
     public void stop() {
         running.set(false);
+        synchronized (this) {
+            if (thread != null) {
+                thread.interrupt();
+            }
+        }
     }
 
     @Override
@@ -136,7 +142,9 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
             try {
                 Thread.sleep(interval);
             } catch (InterruptedException e) {
-                log.error("Interrupted sleeping", e);
+                if (running.get()) {
+                    log.error("Interrupted sleeping", e);
+                }
             }
         }
 
@@ -165,7 +173,9 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
                 flush();
             }
         } catch (InterruptedException e) {
-            log.error("Cannot perform run cycle", e);
+            if (running.get()) {
+                log.error("Cannot perform run cycle", e);
+            }
         }
     }
 

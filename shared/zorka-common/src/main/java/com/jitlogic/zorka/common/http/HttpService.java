@@ -50,6 +50,13 @@ public class HttpService implements ZorkaService, HttpHandler {
         endpoints.put(path, handler);
     }
 
+    /** Removes the endpoint of a path; requests to it get 404 again. Removing an unknown path does nothing. */
+    public synchronized void removeEndpoint(String path) {
+        if (endpoints.remove(path) != null) {
+            log.info("Removed HTTP endpoint: " + path);
+        }
+    }
+
     public synchronized void clearEndpoints() {
         endpoints.clear();
     }
