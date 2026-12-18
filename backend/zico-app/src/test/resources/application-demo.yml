@@ -1,0 +1,10 @@
+# Demo console (TestZicoApplication): memory Store, one local user, demo data loaded at startup.
+zico:
+  store:
+    type: memory
+  security:
+    users:
+      # password: demo
+      - username: demo
+        password: "{bcrypt}$2a$10$6UHKgrTEs0DbK22R9dKIhuKe6ql6OxZIfVB6xlVoS.1XBoL66xUIq"
+        roles: [USER]

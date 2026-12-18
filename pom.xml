@@ -15,6 +15,7 @@
     <modules>
         <module>shared</module>
         <module>agent</module>
+        <module>backend</module>
     </modules>
 
 </project>

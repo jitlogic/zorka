@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.jitlogic.zorka</groupId>
+        <artifactId>zorka-backend-parent</artifactId>
+        <version>3.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>zico-testkit</artifactId>
+    <name>zico-testkit</name>
+    <description>Spring-free test kit: CBOR trace builder, raw dump, replay client, fake agent.</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.jitlogic.zorka</groupId>
+            <artifactId>zorka-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <!-- zico-app uses this module at compile scope: no test libraries may leak into it. -->
+                    <execution>
+                        <id>ban-test-libs</id>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <bannedDependencies>
+                                    <excludes>
+                                        <exclude>junit:*:*:*:compile</exclude>
+                                        <exclude>junit:*:*:*:runtime</exclude>
+                                        <exclude>org.junit*:*:*:*:compile</exclude>
+                                        <exclude>org.junit*:*:*:*:runtime</exclude>
+                                        <exclude>org.assertj:*:*:*:compile</exclude>
+                                        <exclude>org.assertj:*:*:*:runtime</exclude>
+                                        <exclude>org.mockito:*:*:*:compile</exclude>
+                                        <exclude>org.mockito:*:*:*:runtime</exclude>
+                                        <exclude>org.testcontainers:*:*:*:compile</exclude>
+                                        <exclude>org.testcontainers:*:*:*:runtime</exclude>
+                                    </excludes>
+                                    <searchTransitive>true</searchTransitive>
+                                    <message>zico-testkit is a compile-scope library: test libraries are allowed only at test scope.</message>
+                                </bannedDependencies>
+                            </rules>
+                            <fail>true</fail>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -7,3 +7,6 @@ target
 /leiame.txt
 pom.xml.versionsBackup
 _*.sh
+.vscode/
+.factorypath
+*.log

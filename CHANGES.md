@@ -1,3 +1,13 @@
+Zorka 3.0.0 (unreleased): monorepo
+----------------------------------
+
+* one repository and Maven build for the agent, the shared libraries and zico (`agent/`, `shared/`, `backend/`;
+  zico was the zico-spring repository);
+* built and tested on JDK 21 with `./mvnw verify`; agent classes are still Java 8 bytecode;
+* every module is `com.jitlogic.zorka` at 3.0.0-SNAPSHOT (zico modules moved from `com.jitlogic.zico`, Java
+  packages unchanged);
+* zico uses zorka-common from the build (no vendored jar);
+
 Zorka 2.0.2 (2023-12-18)
 ------------------------
 

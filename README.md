@@ -8,4 +8,32 @@ It is designed to integrate seamlessly your Java applications with popular monit
 
 For more information see [Zorka project page](http://zorka.io).
 
+Repository layout
+-----------------
 
+| Directory | Contents |
+|---|---|
+| `agent/` | the Zorka agent modules (Java 8 bytecode) and the distribution |
+| `shared/` | libraries shared by agent and backend: `zorka-slf4j`, `zorka-common` |
+| `backend/` | zico, the trace collector and web console, see [backend/README.md](backend/README.md) |
+| `docs/dev/` | developer documentation, e.g. [docs/dev/files-format.md](docs/dev/files-format.md) |
+
+Build
+-----
+
+Requires JDK 21; the Maven Wrapper downloads Maven.
+
+```sh
+./mvnw verify                  # builds and tests agent, shared libraries and backend
+./mvnw package -DskipTests     # builds the artifacts only
+```
+
+Artifacts: `agent/zorka-dist/target/zorka-3.0.0-SNAPSHOT.zip` (agent distribution) and
+`backend/zico-app/target/zico.jar` (zico).
+
+End-to-end tests (real applications, Elasticsearch in Docker) live in the separate `zorka-e2e` repository.
+
+License
+-------
+
+GNU General Public License v3.0, see [COPYING](COPYING).
