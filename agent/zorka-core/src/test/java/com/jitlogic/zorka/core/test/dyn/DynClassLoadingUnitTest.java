@@ -18,6 +18,7 @@ package com.jitlogic.zorka.core.test.dyn;
 
 import com.jitlogic.zorka.common.util.ReflectionCache;
 import com.jitlogic.zorka.core.dyn.DynImpl;
+import com.jitlogic.zorka.core.spy.plugins.AttrCopyProcessor;
 import org.junit.Test;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
@@ -292,6 +293,23 @@ public class DynClassLoadingUnitTest {
         }
     }
 
+    /** Class lookups by name found in {@code anchor} and its nested classes; {@code seen} gets the classes read. */
+    private static List<String> scanWithNested(Class<?> anchor, Set<String> seen) throws IOException {
+        List<String> found = new ArrayList<String>();
+        String root = anchor.getName().replace('.', '/');
+        ArrayDeque<String> queue = new ArrayDeque<String>();
+        queue.add(root);
+        while (!queue.isEmpty()) {
+            String name = queue.poll();
+            if (seen.add(name)) {
+                Set<String> inner = new HashSet<String>();
+                found.addAll(lookups(read(anchor, name), inner, root + "$"));
+                queue.addAll(inner);
+            }
+        }
+        return found;
+    }
+
     /** Class lookups by name found in the whole {@code com/jitlogic/zorka/core/dyn} directory and in ReflectionCache. */
     private static List<String> scanDynClasses() throws Exception {
         List<String> found = new ArrayList<String>();
@@ -309,19 +327,13 @@ public class DynClassLoadingUnitTest {
             found.addAll(lookups(Files.readAllBytes(p), null, null));
         }
 
-        String rc = ReflectionCache.class.getName().replace('.', '/');
-        ArrayDeque<String> queue = new ArrayDeque<String>();
         Set<String> seen = new HashSet<String>();
-        queue.add(rc);
-        while (!queue.isEmpty()) {
-            String name = queue.poll();
-            if (seen.add(name)) {
-                Set<String> inner = new HashSet<String>();
-                found.addAll(lookups(read(ReflectionCache.class, name), inner, rc + "$"));
-                queue.addAll(inner);
-            }
-        }
+        found.addAll(scanWithNested(ReflectionCache.class, seen));
         assertTrue("scan covers the nested classes of ReflectionCache: " + seen, seen.size() > 1);
+
+        seen.clear();
+        found.addAll(scanWithNested(AttrCopyProcessor.class, seen));
+        assertTrue("scan covers AttrCopyProcessor: " + seen, seen.contains(AttrCopyProcessor.class.getName().replace('.', '/')));
         return found;
     }
 

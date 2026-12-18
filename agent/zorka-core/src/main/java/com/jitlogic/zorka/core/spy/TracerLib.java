@@ -16,12 +16,14 @@
 
 package com.jitlogic.zorka.core.spy;
 
+import com.jitlogic.zorka.api.AttrCopy;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.common.ZorkaSubmitter;
 import com.jitlogic.zorka.common.tracedata.*;
 import com.jitlogic.zorka.common.util.ZorkaAsyncThread;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
+import com.jitlogic.zorka.core.dyn.DynImpl;
 import com.jitlogic.zorka.core.spy.ltracer.TraceHandler;
 import com.jitlogic.zorka.core.spy.output.DTraceFormatter;
 import com.jitlogic.zorka.core.spy.output.DTraceFormatterZJ;
@@ -360,6 +362,11 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
      */
     public void newTraceAttr(String traceName, String attrName, Object value) {
         tracer.getHandler().newAttr(symbolRegistry.symbolId(traceName), symbolRegistry.symbolId(attrName), value);
+    }
+
+    @Override
+    public SpyProcessor copyAttrs(AttrCopy spec) {
+        return new AttrCopyProcessor(spec, DynImpl.instance(), this::newAttr);
     }
 
     public SpyProcessor procAttr(int flags, String prefix, String src, String...path) {

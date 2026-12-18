@@ -79,6 +79,12 @@ public interface Tracer {
     /** Starts a trace named {@code name}, kept only when it takes at least {@code minimumTraceTime} milliseconds. */
     SpyProcessor begin(String name, long minimumTraceTime);
 
+    /**
+     * Copies name/value entries of an application object (parameter maps, headers, cookies, JMS properties) into
+     * trace attributes, as {@code spec} describes.
+     */
+    SpyProcessor copyAttrs(AttrCopy spec);
+
     /** Reads the distributed trace context from the incoming headers in the record; {@code defFlags} are the flags of a context started here, {@code addFlags} are added to the flags. */
     SpyProcessor dtraceInput(int defFlags, int addFlags);
 
