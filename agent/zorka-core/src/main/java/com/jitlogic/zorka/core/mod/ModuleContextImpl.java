@@ -38,6 +38,7 @@ public class ModuleContextImpl implements ModuleContext {
     private final ModuleRegistry registry;
     private final ModuleSlot slot;
     private final ModuleLog log;
+    private volatile Spy spy;
 
     public ModuleContextImpl(ModuleRegistry registry, ModuleSlot slot) {
         this.registry = registry;
@@ -67,7 +68,12 @@ public class ModuleContextImpl implements ModuleContext {
 
     /** The only way the Module reaches {@link Spy}: the place to wrap its spy definitions. */
     protected Spy spyFacade() {
-        return registry.spyLib();
+        Spy s = spy;
+        if (s == null) {
+            s = slot.faults().guard(registry.spyLib());
+            spy = s;
+        }
+        return s;
     }
 
     @Override
@@ -115,7 +121,7 @@ public class ModuleContextImpl implements ModuleContext {
 
     /** Every task the Module schedules passes here: the place to guard it. */
     protected Runnable wrapTask(Runnable task) {
-        return task;
+        return slot.faults().guard(task);
     }
 
     /** @return the agent instance behind this context (for agent-internal Modules only) */

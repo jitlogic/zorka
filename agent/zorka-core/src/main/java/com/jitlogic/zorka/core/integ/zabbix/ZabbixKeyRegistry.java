@@ -18,6 +18,8 @@ package com.jitlogic.zorka.core.integ.zabbix;
 
 import com.jitlogic.zorka.api.ZabbixKey;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
+import com.jitlogic.zorka.core.ext.Extension;
+import com.jitlogic.zorka.core.ext.ModuleFaults;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -48,12 +50,23 @@ public class ZabbixKeyRegistry {
 
     /** Registers the keys of a core lib. */
     public void registerCore(Object target) {
-        register(CORE, target);
+        register(CORE, target, null);
     }
 
-    /** Registers the keys of a Module. */
+    /** Registers the keys of a built-in Module. */
     public void registerModule(String moduleId, Object module) {
-        register(moduleId, module);
+        registerModule(moduleId, module, null);
+    }
+
+    /**
+     * Registers the keys of a Module. Keys of an Extension Module must start with {@code <extId>.} and may not take
+     * a name already registered; a built-in Module's key replaces an Extension's key of the same name. Refused keys
+     * are logged and counted in {@code CONFIG_ERRORS} and the Extension's configuration errors.
+     *
+     * @param faults the Module's error accounting (calls of an Extension Module's keys are counted), or null
+     */
+    public void registerModule(String moduleId, Object module, ModuleFaults faults) {
+        register(moduleId, module, faults != null && faults.extension() != null ? faults : null);
     }
 
     /** Removes every key that is not a core key. */
@@ -76,7 +89,8 @@ public class ZabbixKeyRegistry {
     }
 
 
-    private void register(String owner, Object target) {
+    private void register(String owner, Object target, ModuleFaults faults) {
+        Extension ext = faults != null ? faults.extension() : null;
         Map<String, List<Method>> byName = new LinkedHashMap<String, List<Method>>();
         Set<String> seen = new HashSet<String>();
 
@@ -96,6 +110,7 @@ public class ZabbixKeyRegistry {
                 String problem = check(ann.value(), m);
                 if (problem != null) {
                     reject(owner, target, m, problem);
+                    configError(ext);
                     continue;
                 }
                 List<Method> lst = byName.get(ann.value());
@@ -113,6 +128,14 @@ public class ZabbixKeyRegistry {
                 log.error("Zabbix key '{}' is defined by more than one method of {}: ignored.", name,
                         target.getClass().getName());
                 AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
+                configError(ext);
+                continue;
+            }
+            if (ext != null && !name.startsWith(ext.id() + ".")) {
+                log.error("Zabbix key '{}' of {} refused: keys of extension {} must start with '{}.'.", name, owner,
+                        ext.id(), ext.id());
+                AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
+                configError(ext);
                 continue;
             }
             Method m = e.getValue().get(0);
@@ -121,13 +144,29 @@ public class ZabbixKeyRegistry {
             } catch (RuntimeException ex) {
                 // invoke() will report the problem when the key is called
             }
-            ZabbixKeyInfo info = new ZabbixKeyInfo(name, owner, target, m);
+            ZabbixKeyInfo info = new ZabbixKeyInfo(name, owner, target, m, faults);
             ZabbixKeyInfo prev = keys.putIfAbsent(name, info);
-            if (prev != null) {
-                log.error("Zabbix key '{}' of {} ({}) is already registered by {}: ignored.", name, owner,
-                        target.getClass().getName(), prev.owner());
-                AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
+            if (prev == null) {
+                continue;
             }
+            if (ext == null && !CORE.equals(owner) && prev.extension() != null && keys.replace(name, prev, info)) {
+                // Built-in Modules win over Extensions, whatever the creation order.
+                log.error("Zabbix key '{}' of {} (extension {}) refused: built-in module {} has it.", name,
+                        prev.owner(), prev.extension().id(), owner);
+                AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
+                configError(prev.extension());
+                continue;
+            }
+            log.error("Zabbix key '{}' of {} ({}) is already registered by {}: ignored.", name, owner,
+                    target.getClass().getName(), prev.owner());
+            AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
+            configError(ext);
+        }
+    }
+
+    private static void configError(Extension ext) {
+        if (ext != null) {
+            ext.configError();
         }
     }
 

@@ -134,7 +134,8 @@ public class ZabbixKeyRegistryUnitTest extends ZorkaFixture {
     public void testAgentInstanceRegistersCoreKeys() {
         ZabbixKeyRegistry r = agentInstance.getZabbixKeyRegistry();
         assertEquals(new TreeSet<String>(Arrays.asList("perfmon.threadRankCpu", "perfmon.threadRankName",
-                "zabbix.advertise", "zabbix.discovery", "zorka.jmx", "zorka.rate", "zorka.reload", "zorka.version")),
+                "zabbix.advertise", "zabbix.discovery", "zorka.extensions", "zorka.jmx", "zorka.rate", "zorka.reload",
+                "zorka.version")),
                 r.names());
         assertEquals("core", r.lookup("zorka.version").owner());
         assertEquals(0, r.lookup("zorka.version").maxArgs());

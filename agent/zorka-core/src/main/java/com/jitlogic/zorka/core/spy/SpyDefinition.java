@@ -19,6 +19,7 @@ package com.jitlogic.zorka.core.spy;
 import com.jitlogic.zorka.api.SpyDefArg;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
+import com.jitlogic.zorka.core.ext.ModuleFaults;
 
 import java.util.*;
 
@@ -59,6 +60,9 @@ public class SpyDefinition implements com.jitlogic.zorka.api.SpyDefinition {
      * List of matchers defining that classes/methods this sdef looks for
      */
     private PatternMatcherSet matcherSet = new PatternMatcherSet();
+
+    /** Error accounting of the built-in Module that registered this definition, or null (BSH, core). */
+    private ModuleFaults faults;
 
     /**
      * Creates partially configured spy definition that is suitable for measuring
@@ -105,6 +109,7 @@ public class SpyDefinition implements com.jitlogic.zorka.api.SpyDefinition {
         this.probes = ZorkaUtil.copyArray(orig.probes);
         this.processors = ZorkaUtil.copyArray(orig.processors);
         this.matcherSet = new PatternMatcherSet(orig.matcherSet);
+        this.faults = orig.faults;
     }
 
 
@@ -129,6 +134,18 @@ public class SpyDefinition implements com.jitlogic.zorka.api.SpyDefinition {
         return processors[stage];
     }
 
+
+    /** @return error accounting of the Module that registered this definition, or null */
+    public ModuleFaults getFaults() {
+        return faults;
+    }
+
+    /** @return a copy of this definition whose processor errors count in the given Module's faults */
+    public SpyDefinition withFaults(ModuleFaults faults) {
+        SpyDefinition sdef = new SpyDefinition(this);
+        sdef.faults = faults;
+        return sdef;
+    }
 
     public PatternMatcherSet getMatcherSet() {
         return matcherSet;
@@ -247,6 +264,24 @@ public class SpyDefinition implements com.jitlogic.zorka.api.SpyDefinition {
         sdef.processors = ZorkaUtil.copyArray(processors);
         sdef.processors[curStage] = Collections.unmodifiableList(newProcessors);
 
+        return sdef;
+    }
+
+
+    /**
+     * @return a copy of this definition (same name, probes and matchers) with every processor of every stage
+     * replaced by what the function returns for it
+     */
+    public SpyDefinition mapProcessors(java.util.function.Function<SpyProcessor, SpyProcessor> f) {
+        SpyDefinition sdef = new SpyDefinition(this);
+        sdef.processors = ZorkaUtil.copyArray(processors);
+        for (int i = 0; i < sdef.processors.length; i++) {
+            List<SpyProcessor> lst = new ArrayList<SpyProcessor>(processors[i].size());
+            for (SpyProcessor p : processors[i]) {
+                lst.add(f.apply(p));
+            }
+            sdef.processors[i] = Collections.unmodifiableList(lst);
+        }
         return sdef;
     }
 

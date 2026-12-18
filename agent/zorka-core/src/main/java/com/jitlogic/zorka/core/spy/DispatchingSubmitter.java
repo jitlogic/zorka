@@ -20,6 +20,7 @@ package com.jitlogic.zorka.core.spy;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
+import com.jitlogic.zorka.core.ext.ModuleFaults;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -183,6 +184,11 @@ public class DispatchingSubmitter implements SpySubmitter {
                 }
             } catch (Throwable e) {
                 // This has to catch everything, even OOM.
+                ModuleFaults faults = sdef.getFaults();
+                if (faults != null) {
+                    faults.error(e, processor);
+                    continue;
+                }
                 log.error("Error processing record %s (on processor %s, stage=%s)", e, record, processor, stage);
             }
         }

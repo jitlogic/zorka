@@ -254,7 +254,9 @@ public class ModuleContextUnitTest extends ZorkaFixture {
         ModuleContextImpl ctx = context("c");
         assertEquals("c", ctx.moduleId());
         assertSame(agentInstance, ctx.agentInstance());
-        assertSame(agentInstance.getSpyLib(), ctx.spy());
+        // The Module's Spy is a facade over the agent's SpyLib that tags or guards its spy definitions.
+        assertSame(ctx.spy(), ctx.spy());
+        assertTrue(ctx.spy().instrument("x") instanceof com.jitlogic.zorka.core.spy.SpyDefinition);
         assertSame(agentInstance.getTracerLib(), ctx.tracer());
         assertSame(agentInstance.getJmxLib(), ctx.jmx());
         assertEquals("test", ctx.config().string("agent.attrs.env", null));

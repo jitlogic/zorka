@@ -18,6 +18,7 @@ package com.jitlogic.zorka.core.mod;
 
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.ModuleCatalog;
+import com.jitlogic.zorka.core.ext.ModuleFaults;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -35,6 +36,7 @@ public class ModuleSlot {
     private final ModuleCatalog.Entry entry;
     private final ModuleCatalog catalog;
     private ModuleContextImpl context;
+    private ModuleFaults faults;
     private volatile AgentModule module;
 
     private final List<AutoCloseable> onStop = new ArrayList<AutoCloseable>();
@@ -67,6 +69,15 @@ public class ModuleSlot {
     /** @return the Module, or null while it is being created or when its creation failed */
     public AgentModule module() {
         return module;
+    }
+
+    /** @return error accounting of this Module (set before its factory runs) */
+    public ModuleFaults faults() {
+        return faults;
+    }
+
+    void setFaults(ModuleFaults faults) {
+        this.faults = faults;
     }
 
     void setContext(ModuleContextImpl context) {

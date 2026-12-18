@@ -16,6 +16,9 @@
 
 package com.jitlogic.zorka.core.integ.zabbix;
 
+import com.jitlogic.zorka.core.ext.Extension;
+import com.jitlogic.zorka.core.ext.ModuleFaults;
+
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
@@ -30,9 +33,14 @@ public final class ZabbixKeyInfo {
     private final Method method;
     private final int minArgs;
     private final int maxArgs;
+    private final ModuleFaults faults;
 
-    ZabbixKeyInfo(String name, String owner, Object target, Method method) {
+    /**
+     * @param faults error accounting of an Extension Module's key, null for core and built-in keys
+     */
+    ZabbixKeyInfo(String name, String owner, Object target, Method method, ModuleFaults faults) {
         this.name = name;
+        this.faults = faults;
         this.owner = owner;
         this.target = target;
         this.method = method;
@@ -53,6 +61,11 @@ public final class ZabbixKeyInfo {
     /** @return Module id or {@code core} */
     public String owner() {
         return owner;
+    }
+
+    /** @return the Extension owning this key, or null for a core or built-in key */
+    public Extension extension() {
+        return faults != null ? faults.extension() : null;
     }
 
     public int minArgs() {
@@ -77,13 +90,16 @@ public final class ZabbixKeyInfo {
      *
      * @param args converted arguments, as {@link ZabbixKeyArgs#convert} returns them
      * @return what the method returned
-     * @throws Exception what the method threw (unwrapped)
+     * @throws Exception what the method threw (unwrapped); for an Extension key it is counted first
      */
     public Object invoke(Object[] args) throws Exception {
         try {
             return method.invoke(target, args);
         } catch (InvocationTargetException e) {
             Throwable c = e.getCause();
+            if (faults != null) {
+                faults.error(c, "Zabbix key " + name);
+            }
             if (c instanceof Exception) {
                 throw (Exception) c;
             }

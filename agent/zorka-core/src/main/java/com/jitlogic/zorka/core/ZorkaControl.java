@@ -15,6 +15,11 @@
  */
 package com.jitlogic.zorka.core;
 
+import com.jitlogic.zorka.common.util.JSONWriter;
+import com.jitlogic.zorka.core.mod.ModuleRegistry;
+
+import java.util.LinkedHashMap;
+
 
 public class ZorkaControl implements ZorkaControlMBean {
 
@@ -84,6 +89,19 @@ public class ZorkaControl implements ZorkaControlMBean {
     @Override
     public String listTracerIncludes() {
         return instance.getTracerLib().listIncludes();
+    }
+
+
+    @Override
+    public String getExtensions() {
+        return instance.getExtensionManager().extensionsJson();
+    }
+
+
+    @Override
+    public String getModuleErrors() {
+        ModuleRegistry r = instance.getModuleManager().registry();
+        return new JSONWriter().write(r != null ? r.moduleErrors() : new LinkedHashMap<String, Long>());
     }
 
 

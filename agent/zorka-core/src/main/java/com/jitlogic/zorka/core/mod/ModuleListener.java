@@ -30,6 +30,14 @@ public interface ModuleListener {
     default void created(String id, AgentModule module) {
     }
 
+    /**
+     * Called right after the constructor of a Module succeeded (what the registry calls); delegates to
+     * {@link #created(String, AgentModule)}. Runs under the registry lock.
+     */
+    default void created(ModuleSlot slot) {
+        created(slot.id(), slot.module());
+    }
+
     /** Called after a registry stopped all its Modules. */
     default void stopped(ModuleRegistry registry) {
     }

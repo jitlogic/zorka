@@ -16,6 +16,11 @@ Zorka 3.0.0 (unreleased): monorepo
 * Zabbix Keys (preview): Zabbix queries call `@ZabbixKey` methods before BSH; core keys `zorka.jmx`, `zorka.rate`,
   `zorka.version`, `zorka.reload`, `perfmon.threadRankCpu`, `perfmon.threadRankName`, `zabbix.discovery`,
   `zabbix.advertise`; key errors reply `ZBX_NOTSUPPORTED` with a reason (`unknown key`, `wrong number of arguments`, …);
+* Extensions (preview, with `modules`): jars in `zorka.ext.dir` (default `$ZORKA_HOME/ext`) listed in `extensions`
+  load in their own class loader after the Policy Check (`ext.<id>.policy = strict|warn`); their errors are
+  contained, and an Extension reaching `ext.error.limit` errors (default 100, 0 = never) is tripped until reload;
+* Extension diagnostics: Zabbix Key `zorka.extensions[]`, counter `ExtErrors`, `ZorkaControl` attributes
+  `Extensions` and `ModuleErrors` (errors per Module, built-in Modules included);
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

@@ -44,10 +44,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.jitlogic.zorka.api.ModuleCatalog;
-import com.jitlogic.zorka.api.AgentModule;
+import com.jitlogic.zorka.core.ext.ExtensionManager;
 import com.jitlogic.zorka.core.mod.ModuleListener;
 import com.jitlogic.zorka.core.mod.ModuleManager;
 import com.jitlogic.zorka.core.mod.ModuleRegistry;
+import com.jitlogic.zorka.core.mod.ModuleSlot;
 
 import java.io.File;
 import java.util.Collections;
@@ -172,6 +173,9 @@ public class AgentInstance implements ZorkaService {
 
     private final ModuleManager moduleManager;
 
+    /** Extensions: loaded in registry mode, their catalogs read by every registry build after the built-in ones. */
+    private final ExtensionManager extensionManager;
+
     /** Zabbix Keys: core ones registered by {@link #getZabbixKeyRegistry()}, Module ones by a Module listener. */
     private final ZabbixKeyRegistry zabbixKeyRegistry = new ZabbixKeyRegistry();
 
@@ -190,11 +194,22 @@ public class AgentInstance implements ZorkaService {
         this.config = config;
         this.retransformer = retransformer;
         this.moduleManager = new ModuleManager(this, catalogs);
+        this.extensionManager = new ExtensionManager(config, catalogs);
+        this.moduleManager.setExtraCatalogs(extensionManager::catalogs);
+        // Runs on the ZORKA-ext thread. The registry is read before the status: a reload sets the Extension back to
+        // LOADED before it builds the new registry, so a stop racing a reload stops the old registry's Modules (which
+        // the reload stops anyway) or nothing, never the new registry's.
+        this.extensionManager.setStopAction(ext -> {
+            ModuleRegistry r = moduleManager.registry();
+            if (r != null && ext.isTripped()) {
+                r.stop(ext);
+            }
+        });
         // Uses the final registry only: Modules are created under the Module Registry lock.
         this.moduleManager.addListener(new ModuleListener() {
             @Override
-            public void created(String id, AgentModule module) {
-                zabbixKeyRegistry.registerModule(id, module);
+            public void created(ModuleSlot slot) {
+                zabbixKeyRegistry.registerModule(slot.id(), slot.module(), slot.faults());
             }
 
             @Override
@@ -220,8 +235,10 @@ public class AgentInstance implements ZorkaService {
         if (moduleManager.refreshMode()) {
             log.info("Registry mode: creating modules, no BSH scripts loaded.");
             zorkaAgent.markInitialized();
+            extensionManager.start();
             moduleManager.start();
         } else {
+            warnExtensionsWithoutModules();
             zorkaAgent.initialize();
         }
 
@@ -285,6 +302,21 @@ public class AgentInstance implements ZorkaService {
 
     public AgentConfig getConfig() {
         return config;
+    }
+
+
+    private void warnExtensionsWithoutModules() {
+        if (!config.listCfg(EXTENSIONS_PROP).isEmpty()) {
+            log.warn("'{}' is set but '{}' is not: Extensions load only with Modules.", EXTENSIONS_PROP, MODULES_PROP);
+        }
+    }
+
+
+    /**
+     * @return Extensions of this agent (one manager for the life of the JVM)
+     */
+    public ExtensionManager getExtensionManager() {
+        return extensionManager;
     }
 
 
@@ -453,6 +485,7 @@ public class AgentInstance implements ZorkaService {
             zabbixKeyRegistry.registerCore(getZorkaLib());
             zabbixKeyRegistry.registerCore(getPerfMonLib());
             zabbixKeyRegistry.registerCore(getZabbixLib());
+            zabbixKeyRegistry.registerCore(extensionManager);
         }
         return zabbixKeyRegistry;
     }
@@ -723,8 +756,10 @@ public class AgentInstance implements ZorkaService {
         initBshLibs();
         if (moduleManager.refreshMode()) {
             AgentDiagnostics.clear(AgentDiagnostics.CONFIG_ERRORS);
+            extensionManager.reload();
             moduleManager.start();
         } else {
+            warnExtensionsWithoutModules();
             getZorkaAgent().reloadScripts();
         }
         long l = AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS);

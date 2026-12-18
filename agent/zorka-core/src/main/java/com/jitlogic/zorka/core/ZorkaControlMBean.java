@@ -34,6 +34,12 @@ public interface ZorkaControlMBean {
 
     String listTracerIncludes();
 
+    /** @return JSON array of Extensions with status and error counts (as the {@code zorka.extensions} key) */
+    String getExtensions();
+
+    /** @return JSON object of Module ids (built-in and Extension) with their error counts, for Modules with errors */
+    String getModuleErrors();
+
     void reload();
 
 }

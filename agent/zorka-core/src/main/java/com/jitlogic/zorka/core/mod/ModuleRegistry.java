@@ -26,6 +26,9 @@ import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.core.AgentConfig;
 import com.jitlogic.zorka.core.AgentInstance;
+import com.jitlogic.zorka.core.ext.Extension;
+import com.jitlogic.zorka.core.ext.ExtensionCatalog;
+import com.jitlogic.zorka.core.ext.ModuleFaults;
 
 import static com.jitlogic.zorka.core.AgentConfigProps.MODULES_AUTO_DVAL;
 import static com.jitlogic.zorka.core.AgentConfigProps.MODULES_AUTO_PROP;
@@ -291,7 +294,16 @@ public class ModuleRegistry {
             throw new ModuleException("Module dependency cycle: " + path.append(id));
         }
 
-        ModuleSlot slot = new ModuleSlot(entry, sources.get(id));
+        ModuleCatalog source = sources.get(id);
+        Extension extension = source instanceof ExtensionCatalog ? ((ExtensionCatalog) source).extension() : null;
+        if (extension != null && extension.isTripped()) {
+            // Not counted: the trip was. Marked failed so that its triggers stop firing until the next registry.
+            failed.add(id);
+            log.warn("Module " + id + " not created: extension " + extension.id() + " tripped.");
+            throw new ModuleException("Cannot create module " + id + ": extension " + extension.id() + " tripped");
+        }
+        ModuleSlot slot = new ModuleSlot(entry, source);
+        slot.setFaults(new ModuleFaults(id, extension));
         slot.setContext(newContext(slot));
         AgentModule module;
         creating.add(id);
@@ -308,6 +320,9 @@ public class ModuleRegistry {
             failed.add(id);
             log.error("Error creating module " + id, e);
             AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
+            if (extension != null) {
+                extension.configError();
+            }
             slot.runStopActions();
             throw new ModuleException("Cannot create module " + id + ": " + e.getMessage(), e);
         } finally {
@@ -321,7 +336,7 @@ public class ModuleRegistry {
 
         for (ModuleListener l : listeners) {
             try {
-                l.created(id, module);
+                l.created(slot);
             } catch (Throwable e) {
                 log.error("Error in module listener " + l + " (created " + id + ")", e);
             }
@@ -364,6 +379,40 @@ public class ModuleRegistry {
             } catch (Throwable e) {
                 log.error("Error in module listener " + l + " (stopped)", e);
             }
+        }
+    }
+
+    /** @return errors of created Modules that have any, by Module id in creation order */
+    public Map<String, Long> moduleErrors() {
+        Map<String, Long> rslt = new LinkedHashMap<String, Long>();
+        for (ModuleSlot slot : slots()) {
+            long n = slot.faults().errors();
+            if (n > 0) {
+                rslt.put(slot.id(), n);
+            }
+        }
+        return rslt;
+    }
+
+    /**
+     * Stops the Modules of one Extension (a tripped one) in reverse creation order; the registry stays usable and
+     * its later {@link #stop()} does not stop them again.
+     */
+    public void stop(Extension extension) {
+        lock.lock();
+        try {
+            for (int i = order.size() - 1; i >= 0; i--) {
+                ModuleSlot slot = order.get(i);
+                if (slot.faults().extension() == extension) {
+                    try {
+                        slot.stop();
+                    } catch (Throwable e) {
+                        log.error("Error stopping module " + slot.id(), e);
+                    }
+                }
+            }
+        } finally {
+            lock.unlock();
         }
     }
 

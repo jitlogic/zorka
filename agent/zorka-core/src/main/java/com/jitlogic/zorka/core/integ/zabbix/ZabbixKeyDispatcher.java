@@ -17,6 +17,7 @@
 package com.jitlogic.zorka.core.integ.zabbix;
 
 import com.jitlogic.zorka.core.ZorkaCallback;
+import com.jitlogic.zorka.core.ext.Extension;
 
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
@@ -89,6 +90,12 @@ public class ZabbixKeyDispatcher {
             } else {
                 cb.handleError(new ZabbixKeyException("unknown key"));
             }
+            return;
+        }
+
+        Extension ext = key.extension();
+        if (ext != null && ext.isTripped()) {
+            cb.handleError(new ZabbixKeyException("extension " + ext.id() + " tripped"));
             return;
         }
 

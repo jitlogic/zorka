@@ -18,6 +18,23 @@ public class AgentConfigProps {
     public static final String MODULES_AUTO_PROP = "modules.auto";
     public static final boolean MODULES_AUTO_DVAL = true;
 
+    /** Extension ids to load, in order (comma list); jars of other ids are ignored. */
+    public static final String EXTENSIONS_PROP = "extensions";
+
+    /** Directory scanned for Extension jars; default {@code <zorka.home.dir>/ext}. */
+    public static final String EXT_DIR_PROP = "zorka.ext.dir";
+    public static final String EXT_DIR_DVAL = "ext";
+
+    /** {@code ext.<id>.policy}: Policy Check enforcement of one Extension, {@code strict} or {@code warn}. */
+    public static final String EXT_POLICY_PREFIX = "ext.";
+    public static final String EXT_POLICY_SUFFIX = ".policy";
+    public static final String EXT_POLICY_STRICT = "strict";
+    public static final String EXT_POLICY_WARN = "warn";
+
+    /** Errors after which an Extension is tripped; 0 = never. */
+    public static final String EXT_ERROR_LIMIT_PROP = "ext.error.limit";
+    public static final long EXT_ERROR_LIMIT_DVAL = 100;
+
     public static final String SCRIPTS_DIR_PROP = "zorka.scripts.dir";
     public static final String SCRIPTS_DIR_DVAL = "scripts";
 

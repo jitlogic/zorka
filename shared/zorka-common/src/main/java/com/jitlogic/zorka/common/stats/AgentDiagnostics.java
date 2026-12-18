@@ -64,6 +64,8 @@ public class AgentDiagnostics {
     public static final int TUNER_LCALLS     = 38;
     public static final int TUNER_CYCLES     = 39;
     public static final int TUNER_EXCLUSIONS = 40;
+    /** Errors of Extension Modules (processors, Zabbix Keys, scheduled tasks); not reset on reload. */
+    public static final int EXT_ERRORS       = 41;
 
 
     private static final String[] counterNames = {
@@ -108,6 +110,7 @@ public class AgentDiagnostics {
             "TunerLCalls",          // 38
             "TunerCycles",          // 39
             "TunerExclusions",      // 40
+            "ExtErrors",            // 41
     };
 
 
