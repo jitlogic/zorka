@@ -50,16 +50,6 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>org.testcontainers</groupId>
-            <artifactId>testcontainers-elasticsearch</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.testcontainers</groupId>
-            <artifactId>testcontainers-junit-jupiter</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
             <groupId>ch.qos.logback</groupId>
             <artifactId>logback-classic</artifactId>
             <scope>test</scope>
@@ -68,8 +58,8 @@
 
     <build>
         <plugins>
-            <!-- Exports ElasticContainerSupport and FakeElastic (with its nested classes) only, so zico-app tests can reuse
-                 them; FakeElasticTest and the other tests stay out. -->
+            <!-- Exports FakeElastic (with its nested classes) only, so zico-app tests can reuse it; FakeElasticTest and
+                 the other tests stay out. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
@@ -80,7 +70,6 @@
                         </goals>
                         <configuration>
                             <includes>
-                                <include>com/jitlogic/zico/store/elastic/client/ElasticContainerSupport.class</include>
                                 <include>com/jitlogic/zico/store/elastic/client/FakeElastic.class</include>
                                 <include>com/jitlogic/zico/store/elastic/client/FakeElastic$*.class</include>
                             </includes>

@@ -80,20 +80,10 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <!-- ElasticContainerSupport for ElasticStoreWiringTest, FakeElastic for ElasticStoreFakeWiringTest -->
+            <!-- FakeElastic for ElasticStoreFakeWiringTest -->
             <groupId>com.jitlogic.zorka</groupId>
             <artifactId>zico-store-elastic</artifactId>
             <type>test-jar</type>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.testcontainers</groupId>
-            <artifactId>testcontainers-elasticsearch</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.testcontainers</groupId>
-            <artifactId>testcontainers-junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

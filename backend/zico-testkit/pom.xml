@@ -59,8 +59,6 @@
                                         <exclude>org.assertj:*:*:*:runtime</exclude>
                                         <exclude>org.mockito:*:*:*:compile</exclude>
                                         <exclude>org.mockito:*:*:*:runtime</exclude>
-                                        <exclude>org.testcontainers:*:*:*:compile</exclude>
-                                        <exclude>org.testcontainers:*:*:*:runtime</exclude>
                                     </excludes>
                                     <searchTransitive>true</searchTransitive>
                                     <message>zico-testkit is a compile-scope library: test libraries are allowed only at test scope.</message>

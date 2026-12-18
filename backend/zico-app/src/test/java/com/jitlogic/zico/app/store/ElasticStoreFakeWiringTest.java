@@ -27,7 +27,7 @@ import org.springframework.test.annotation.DirtiesContext;
 
 /**
  * {@code zico.store.type=elastic} on an in-memory {@link FakeElastic}: agent traffic is found by
- * {@link TraceStore#search} after {@code flush()}. The fast counterpart of {@link ElasticStoreWiringTest}, minus its
+ * {@link TraceStore#search} after {@code flush()}. It replaces the former container wiring test, without its
  * HTTPS and SSL bundle (the {@code elastic.invalid} URL is never contacted: the primary client uses the fake).
  */
 @ExtendWith(ElasticStoreFakeWiringTest.NoUnsupportedRequestsAfterShutdown.class)

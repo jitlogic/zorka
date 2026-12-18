@@ -5,9 +5,6 @@
         </encoder>
     </appender>
     <logger name="com.jitlogic.zico.store.elastic.client" level="DEBUG"/>
-    <!-- Testcontainers logs harmless stream-close stack traces while a container starts. -->
-    <logger name="org.testcontainers" level="WARN"/>
-    <logger name="com.github.dockerjava" level="WARN"/>
     <root level="INFO">
         <appender-ref ref="STDOUT"/>
     </root>

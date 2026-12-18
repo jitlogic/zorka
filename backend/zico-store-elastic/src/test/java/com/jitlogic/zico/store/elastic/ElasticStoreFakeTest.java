@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * {@link ElasticStoreTest}'s writer timing, rotation, retention, attribute values and status on {@link FakeElastic}:
+ * {@code ElasticStoreTest}'s writer timing, rotation, retention, attribute values and status on {@link FakeElastic}:
  * the same tests and assertions, with no Docker. A new fake per test.
  */
 class ElasticStoreFakeTest {

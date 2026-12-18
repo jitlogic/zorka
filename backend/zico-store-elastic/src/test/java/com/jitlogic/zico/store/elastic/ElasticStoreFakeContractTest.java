@@ -8,7 +8,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import org.junit.jupiter.api.AfterAll;
 
-/** {@link ElasticStoreContractTest} on {@link FakeElastic}: the Elasticsearch Store gives the memory Store's results. */
+/** {@code ElasticStoreContractTest} on {@link FakeElastic}: the Elasticsearch Store gives the memory Store's results. */
 class ElasticStoreFakeContractTest extends TraceStoreContractTest {
 
     static final FakeElastic FAKE = new FakeElastic();

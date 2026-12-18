@@ -32,8 +32,8 @@ Maven Wrapper downloads Maven):
 java -jar backend/zico-app/target/zico.jar --version
 ```
 
-The second command prints the version (`zico 3.0.0-SNAPSHOT`). Without `-DskipTests` the build also runs the tests (the Elasticsearch ones
-need Docker and are skipped without it).
+The second command prints the version (`zico 3.0.0-SNAPSHOT`). Without `-DskipTests` the build also runs the tests (no Docker needed:
+Elasticsearch is simulated in memory).
 
 ## Running
 

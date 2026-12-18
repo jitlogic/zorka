@@ -11,7 +11,7 @@ Requires JDK 21. The Maven Wrapper downloads Maven; no other tool is needed. Com
 
 ```sh
 ./mvnw package -pl backend/zico-app -am   # builds the single executable backend/zico-app/target/zico.jar
-./mvnw verify    # builds and tests the whole repository; Elasticsearch tests need Docker and are skipped without it
+./mvnw verify    # builds and runs the unit and integration tests; Elasticsearch is simulated in memory, no Docker needed
 ```
 
 `./mvnw install -DskipTests && ./mvnw -pl backend/zico-app spring-boot:test-run` starts a demo console on port 8640
