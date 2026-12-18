@@ -1,0 +1,49 @@
+package com.jitlogic.zorka.instrument.test.modules;
+
+import com.jitlogic.zorka.api.ModuleCatalog;
+
+import static com.jitlogic.zorka.api.ModuleCatalog.entry;
+
+/** Catalogs of the test Modules: all of them, and one entry each (so a load check reports one Module). */
+public final class TestModules {
+
+    private TestModules() {
+    }
+
+    public static ModuleCatalog catalog() {
+        return ModuleCatalog.of(
+            entry("test/failing", "com.jitlogic.zorka.instrument.test.modules.FailingTestModule",
+                ctx -> new FailingTestModule(ctx)),
+            entry("test/forname", "com.jitlogic.zorka.instrument.test.modules.ForNameTestModule",
+                ctx -> new ForNameTestModule(ctx)),
+            entry("test/good", "com.jitlogic.zorka.instrument.test.modules.GoodTestModule",
+                ctx -> new GoodTestModule(ctx)),
+            entry("test/literal", "com.jitlogic.zorka.instrument.test.modules.ClassLiteralTestModule",
+                ctx -> new ClassLiteralTestModule(ctx)));
+    }
+
+    public static ModuleCatalog good() {
+        return only("test/good");
+    }
+
+    public static ModuleCatalog failing() {
+        return only("test/failing");
+    }
+
+    public static ModuleCatalog forname() {
+        return only("test/forname");
+    }
+
+    public static ModuleCatalog literal() {
+        return only("test/literal");
+    }
+
+    private static ModuleCatalog only(String id) {
+        for (ModuleCatalog.Entry e : catalog().entries()) {
+            if (e.id().equals(id)) {
+                return ModuleCatalog.of(e);
+            }
+        }
+        throw new IllegalArgumentException(id);
+    }
+}

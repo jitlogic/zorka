@@ -17,6 +17,11 @@
             <artifactId>zorka-core</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <dependency>
+            <groupId>com.jitlogic.zorka</groupId>
+            <artifactId>zorka-instrument</artifactId>
+            <version>${project.version}</version>
+        </dependency>
     </dependencies>
 
     <build>
@@ -48,6 +53,32 @@
                     </archive>
                 </configuration>
             </plugin>
+            <!-- Copy of the zorka-instrument jar: check-instrument-classes compares the agent jar with it. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>${dependency.plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>copy-instrument-jar</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>copy</goal>
+                        </goals>
+                        <configuration>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>com.jitlogic.zorka</groupId>
+                                    <artifactId>zorka-instrument</artifactId>
+                                    <version>${project.version}</version>
+                                    <destFileName>zorka-instrument.jar</destFileName>
+                                </artifactItem>
+                            </artifactItems>
+                            <outputDirectory>${project.build.directory}</outputDirectory>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.sonatype.plugins</groupId>
                 <artifactId>jarjar-maven-plugin</artifactId>
@@ -69,6 +100,7 @@
                                 <include>com.jitlogic.zorka:zorka-snmp</include>
                                 <include>com.jitlogic.zorka:zorka-api</include>
                                 <include>com.jitlogic.zorka:zorka-core</include>
+                                <include>com.jitlogic.zorka:zorka-instrument</include>
                                 <include>org.slf4j:slf4j-api</include>
                             </includes>
                             <rules>
@@ -134,6 +166,36 @@
                                         <resourcecount when="lt" count="600">
                                             <zipfileset src="${project.build.directory}/${project.build.finalName}.jar"/>
                                         </resourcecount>
+                                    </condition>
+                                </fail>
+                            </target>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>check-instrument-classes</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <!-- every class of zorka-instrument (all built-in Modules) must be in the agent jar -->
+                                <resourcecount property="zorka.instrument.agentjar.count">
+                                    <zipfileset src="${project.build.directory}/${project.build.finalName}.jar"
+                                                includes="com/jitlogic/zorka/instrument/**/*.class"/>
+                                </resourcecount>
+                                <resourcecount property="zorka.instrument.modjar.count">
+                                    <zipfileset src="${project.build.directory}/zorka-instrument.jar"
+                                                includes="com/jitlogic/zorka/instrument/**/*.class"/>
+                                </resourcecount>
+                                <fail message="${project.build.directory}/${project.build.finalName}.jar has ${zorka.instrument.agentjar.count} zorka-instrument classes, zorka-instrument.jar has ${zorka.instrument.modjar.count}: built-in Module classes are missing (is zorka-instrument in the jarjar includes?)">
+                                    <condition>
+                                        <or>
+                                            <equals arg1="${zorka.instrument.agentjar.count}" arg2="0"/>
+                                            <not>
+                                                <equals arg1="${zorka.instrument.agentjar.count}" arg2="${zorka.instrument.modjar.count}"/>
+                                            </not>
+                                        </or>
                                     </condition>
                                 </fail>
                             </target>

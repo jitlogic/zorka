@@ -24,10 +24,12 @@ import com.jitlogic.zorka.core.ZorkaControl;
 import com.jitlogic.zorka.core.spy.MainSubmitter;
 import com.jitlogic.zorka.core.spy.RealSpyRetransformer;
 import com.jitlogic.zorka.core.spy.SpyClassLookup;
+import com.jitlogic.zorka.instrument.BuiltinModules;
 
 import java.io.File;
 import java.io.IOException;
 import java.lang.instrument.Instrumentation;
+import java.util.Collections;
 import java.util.jar.JarFile;
 
 /**
@@ -76,7 +78,8 @@ public class AgentMain {
             SpyClassLookup.INSTANCE = new SpyClassLookup(instrumentation);
         }
 
-        AgentInstance instance = new AgentInstance(config, new RealSpyRetransformer(instrumentation, config));
+        AgentInstance instance = new AgentInstance(config, new RealSpyRetransformer(instrumentation, config),
+                Collections.singletonList(BuiltinModules.catalog()));
 
         instance.start();
 

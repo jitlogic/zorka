@@ -24,6 +24,7 @@
         <!-- agent extras -->
         <antrun.plugin.version>3.1.0</antrun.plugin.version>
         <jarjar.plugin.version>1.9</jarjar.plugin.version>
+        <dependency.plugin.version>3.8.1</dependency.plugin.version>
     </properties>
 
     <build>
@@ -61,6 +62,7 @@
         <module>zorka-bsh-core</module>
         <module>zorka-bsh-shell</module>
         <module>zorka-core</module>
+        <module>zorka-instrument</module>
         <module>zorka-agent</module>
         <module>zorka-dist</module>
     </modules>
