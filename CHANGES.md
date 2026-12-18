@@ -27,6 +27,8 @@ Zorka 3.0.0 (unreleased): monorepo
   thread monitor, tracer and metrics outputs, `/metrics`) on reload: no more duplicates after `zorka.reload[]`;
 * metrics outputs carry `local.pid` and `local.host` labels (drop them with `metrics.attr.exclude`);
 * `tracer.propagation = jaeger` works (it aborted `tracer.bsh`);
+* LDAP searches with filter arguments (`InitialDirContext.search(String, String, Object[], SearchControls)`) record
+  the formatted filter as `db.statement` (it went to an attribute `FILTER`);
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

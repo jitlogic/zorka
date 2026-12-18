@@ -1,0 +1,103 @@
+/*
+ * Copyright 2012-2020 Rafal Lewczuk <rafal.lewczuk@jitlogic.com>
+ * <p/>
+ * This is free software. You can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software
+ * Foundation, either version 3 of the License, or (at your option) any later
+ * version.
+ * <p/>
+ * This software is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
+ * details.
+ * <p/>
+ * You should have received a copy of the GNU General Public License
+ * along with this software. If not, see <http://www.gnu.org/licenses/>.
+ */
+package com.jitlogic.zorka.instrument.ldap;
+
+import com.jitlogic.zorka.api.AgentModule;
+import com.jitlogic.zorka.api.ModuleConfig;
+import com.jitlogic.zorka.api.ModuleContext;
+import com.jitlogic.zorka.api.Spy;
+import com.jitlogic.zorka.api.SpyProcessor;
+import com.jitlogic.zorka.api.Tracer;
+import com.jitlogic.zorka.instrument.agent.TracerModule;
+import com.jitlogic.zorka.instrument.agent.ZabbixModule;
+
+import java.text.MessageFormat;
+
+/** JNDI LDAP tracing (was {@code ldap.bsh}): {@code LDAP_SEARCH} and {@code LDAP_SEARCH_ATTRS}. */
+public class LdapModule extends AgentModule {
+
+    public LdapModule(ModuleContext ctx) {
+        super(ctx);
+        TracerModule tm = ctx.require(TracerModule.class);
+        ModuleConfig cfg = ctx.config();
+        boolean trace = cfg.bool("ldap.trace", tm.traceEnabled());
+        long traceTime = cfg.longValue("ldap.trace.time", tm.minTraceTime());
+        String mbean = "zorka:type=ZorkaStats,name=Ldap";
+        boolean dtrace = tm.dtraceEnabled();
+        Spy spy = ctx.spy();
+        Tracer tracer = ctx.tracer();
+
+        ZabbixModule.tagMetadata(ctx, "LDAP");
+
+        spy.add(spy.instrument("LDAP_SEARCH")
+            .onEnter(spy.fetchArg("NAME", 1), spy.fetchArg("FILTER", 2),
+                trace ? spy.subchain(
+                    tracer.begin("db", traceTime),
+                    dtrace ? tracer.dtraceOutput(0, Tracer.DFK_CLIENT) : null,
+                    tracer.formatAttrs(ctx.agentAttrs(), "db.type", "ldap",
+                        "db.instance", "${NAME}", "db.statement", "${FILTER}")
+                ) : null)
+            .onError(trace ? tracer.flags(Tracer.SUBMIT_TRACE) : null)
+            .onSubmit(spy.zorkaStats("java", mbean, "stats", "ALL"))
+            .include(
+                spy.byMethod(0, "javax.naming.directory.InitialDirContext", "search", null,
+                    "javax.naming.Name"),
+                spy.byMethod(0, "javax.naming.directory.InitialDirContext", "search", null,
+                    "String", "javax.naming.directory.Attributes"),
+                spy.byMethod(0, "javax.naming.directory.InitialDirContext", "search", null,
+                    "String", "String", "javax.naming.directory.SearchControls")
+            ));
+
+        spy.add(spy.instrument("LDAP_SEARCH_ATTRS")
+            .onEnter(spy.fetchArg("NAME", 1), spy.fetchArg("FILTER", 2), spy.fetchArg("ARGS", 3),
+                trace ? spy.subchain(
+                    tracer.begin("db", traceTime),
+                    dtrace ? tracer.dtraceOutput(0, Tracer.DFK_CLIENT) : null,
+                    tracer.formatAttrs(ctx.agentAttrs(), "db.type", "ldap", "db.instance", "${NAME}"),
+                    argsFormatter(tracer)
+                ) : null)
+            .onSubmit(spy.zorkaStats("java", mbean, "stats", "ALL"))
+            .include(
+                spy.byMethod(0, "javax.naming.directory.InitialDirContext", "search", null,
+                    "String", "String", "Object[]", "javax.naming.directory.SearchControls")
+            ));
+    }
+
+    /**
+     * Formats the search filter with its arguments ({@link MessageFormat}) into the {@code db.statement} attribute;
+     * when that fails, records {@code <err> '<filter>' [arg, arg, ]} there instead.
+     */
+    static SpyProcessor argsFormatter(final Tracer tracer) {
+        return rec -> {
+            try {
+                tracer.newAttr("db.statement", MessageFormat.format((String) rec.get("FILTER"), (Object[]) rec.get("ARGS")));
+            } catch (Exception e) {
+                StringBuilder sb = new StringBuilder();
+                sb.append("<err> '").append(rec.get("FILTER")).append("' [");
+                Object[] args = (Object[]) rec.get("ARGS");
+                if (args != null) {
+                    for (Object arg : args) {
+                        sb.append(arg).append(", ");
+                    }
+                }
+                sb.append("]");
+                tracer.newAttr("db.statement", sb.toString());
+            }
+            return rec;
+        };
+    }
+}

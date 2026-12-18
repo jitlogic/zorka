@@ -17,6 +17,7 @@ import com.jitlogic.zorka.instrument.BuiltinModules;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -25,6 +26,10 @@ import java.util.List;
 import java.util.Properties;
 import java.util.SortedMap;
 import java.util.TreeMap;
+
+import javax.management.JMException;
+import javax.management.MBeanServer;
+import javax.management.ObjectName;
 
 /**
  * A fresh agent with given Module Catalogs, for tests of Modules. Uses no JUnit or other test-framework class: it
@@ -217,11 +222,32 @@ public final class InstrumentFixture implements AutoCloseable {
         try {
             agent.shutdown();
         } finally {
+            unregisterZorkaBeans();
             try {
                 ZorkaUtil.rmrf(home);
             } catch (IOException e) {
                 throw new IllegalStateException("Cannot delete " + home, e);
             }
+        }
+    }
+
+    /**
+     * Removes the {@code zorka:*} MBeans the agent registered in the platform MBean server (the {@code java} server
+     * of {@code zorka.mbs.autoregister}), which outlives the agent: a later agent, or one started by another class
+     * loader, would find statistics of the wrong class under the same name.
+     */
+    private static void unregisterZorkaBeans() {
+        MBeanServer mbs = ManagementFactory.getPlatformMBeanServer();
+        try {
+            for (ObjectName name : mbs.queryNames(new ObjectName("zorka:*"), null)) {
+                try {
+                    mbs.unregisterMBean(name);
+                } catch (JMException e) {
+                    // already gone
+                }
+            }
+        } catch (JMException e) {
+            throw new IllegalStateException(e);
         }
     }
 
