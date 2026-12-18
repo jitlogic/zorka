@@ -12,6 +12,8 @@ public class TestSpyRetransformer implements SpyRetransformer {
 
     public static boolean enabled = false;
 
+    private Class[] allLoadedClasses = new Class[0];
+
     @Override
     public boolean retransform(SpyMatcherSet oldSet, SpyMatcherSet newSet, boolean isSdef) {
         return enabled;
@@ -30,7 +32,11 @@ public class TestSpyRetransformer implements SpyRetransformer {
 
     @Override
     public Class[] getAllLoadedClasses() {
-        return new Class[0];
+        return allLoadedClasses;
+    }
+
+    public void setAllLoadedClasses(Class... classes) {
+        this.allLoadedClasses = classes;
     }
 
     public Set<String> getClassNames() {

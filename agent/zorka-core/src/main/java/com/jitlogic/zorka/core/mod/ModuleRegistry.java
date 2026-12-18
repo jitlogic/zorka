@@ -1,0 +1,462 @@
+/*
+ * Copyright 2012-2020 Rafal Lewczuk <rafal.lewczuk@jitlogic.com>
+ * <p/>
+ * This is free software. You can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software
+ * Foundation, either version 3 of the License, or (at your option) any later
+ * version.
+ * <p/>
+ * This software is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * <p/>
+ * You should have received a copy of the GNU General Public License
+ * along with this software. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.jitlogic.zorka.core.mod;
+
+import com.jitlogic.zorka.api.AgentModule;
+import com.jitlogic.zorka.api.Jmx;
+import com.jitlogic.zorka.api.ModuleCatalog;
+import com.jitlogic.zorka.api.ModuleConfig;
+import com.jitlogic.zorka.api.ModuleException;
+import com.jitlogic.zorka.api.Spy;
+import com.jitlogic.zorka.api.Tracer;
+import com.jitlogic.zorka.common.stats.AgentDiagnostics;
+import com.jitlogic.zorka.core.AgentConfig;
+import com.jitlogic.zorka.core.AgentInstance;
+
+import static com.jitlogic.zorka.core.AgentConfigProps.MODULES_AUTO_DVAL;
+import static com.jitlogic.zorka.core.AgentConfigProps.MODULES_AUTO_PROP;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.lang.management.ManagementFactory;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
+
+/**
+ * Modules of one agent (re)start: catalog entries, created Modules (slots, in creation order), failed ids and
+ * Module Triggers. Creation, slow-path probing and stop run under one reentrant lock.
+ *
+ * <p>Code holding the {@code AgentInstance} monitor must never call into the registry under its lock: Module
+ * constructors run under the registry lock and may call synchronized {@code AgentInstance} getters.</p>
+ */
+public class ModuleRegistry {
+
+    private static final Logger log = LoggerFactory.getLogger(ModuleRegistry.class);
+
+    private final AgentInstance instance;
+    private final List<ModuleListener> listeners;
+
+    /** Entries by id, first catalog wins; immutable after construction. */
+    private final Map<String, ModuleCatalog.Entry> entries = new LinkedHashMap<String, ModuleCatalog.Entry>();
+    private final Map<String, ModuleCatalog> sources = new HashMap<String, ModuleCatalog>();
+    /** Entries by Module class name, first entry wins; immutable after construction. */
+    private final Map<String, ModuleCatalog.Entry> byClassName = new HashMap<String, ModuleCatalog.Entry>();
+
+    private final ReentrantLock lock = new ReentrantLock();
+
+    /** Created Modules by id: read without the lock. */
+    private final Map<String, ModuleSlot> created = new ConcurrentHashMap<String, ModuleSlot>();
+    /** Created Modules in creation order (guarded by lock). */
+    private final List<ModuleSlot> order = new ArrayList<ModuleSlot>();
+    /** Ids that failed (guarded by lock). */
+    private final Set<String> failed = new HashSet<String>();
+    /** Ids being created, outermost first (guarded by lock). */
+    private final List<String> creating = new ArrayList<String>();
+
+    private volatile boolean stopped;
+
+    private static final String[] NO_PREFIXES = new String[0];
+
+    /** Pending Module Triggers: class name prefix to Module ids (guarded by lock). */
+    private final TreeMap<String, List<String>> triggers = new TreeMap<String, List<String>>();
+    /** Snapshot of the prefixes in {@link #triggers}, read without the lock by {@link #probe(String)}. */
+    private volatile String[] pending = NO_PREFIXES;
+
+    private final ModuleConfig configView;
+    private final Map<String, String> agentAttrs;
+    private final Spy spyLib;
+    private final Tracer tracerLib;
+    private final Jmx jmxLib;
+
+    /**
+     * Builds a registry. Resolves the agent libraries (which takes the {@code AgentInstance} monitor), so it must
+     * not be called under the lock of another registry.
+     *
+     * @param catalogs  built-in catalogs, then Extension catalogs
+     * @param listeners notified of created Modules and of stop
+     */
+    public ModuleRegistry(AgentInstance instance, List<ModuleCatalog> catalogs, List<ModuleListener> listeners) {
+        this.instance = instance;
+        this.listeners = listeners;
+
+        AgentConfig config = instance.getConfig();
+        this.configView = new AgentConfigView(config);
+        this.agentAttrs = buildAgentAttrs(config);
+
+        // Same order as initBshLibs: tracer lib type depends on the tracer created via the class transformer.
+        this.spyLib = instance.getSpyLib();
+        this.tracerLib = instance.getTracerLib();
+        this.jmxLib = instance.getJmxLib();
+
+        for (ModuleCatalog catalog : catalogs) {
+            addCatalog(catalog);
+        }
+
+        if (config.boolCfg(MODULES_AUTO_PROP, MODULES_AUTO_DVAL)) {
+            buildTriggers(config);
+        }
+    }
+
+    /** Catalog triggers, then {@code auto.<prefix> = <module id>} rules (replacing a prefix's ids). */
+    private void buildTriggers(AgentConfig config) {
+        for (ModuleCatalog.Entry e : entries.values()) {
+            for (String prefix : e.triggers()) {
+                List<String> ids = triggers.get(prefix);
+                if (ids == null) {
+                    ids = new ArrayList<String>();
+                    triggers.put(prefix, ids);
+                }
+                if (!ids.contains(e.id())) {
+                    ids.add(e.id());
+                }
+            }
+        }
+
+        for (String key : new TreeSet<String>(config.getProperties().stringPropertyNames())) {
+            if (!key.startsWith("auto.")) {
+                continue;
+            }
+            String prefix = key.substring(5);
+            String id = config.stringCfg(key, "");
+            if (id.endsWith(".bsh")) {
+                continue;
+            }
+            if (prefix.isEmpty() || !entries.containsKey(id)) {
+                log.error("Invalid module trigger rule '" + key + " = " + id + "': unknown module or empty prefix.");
+                AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
+                continue;
+            }
+            List<String> ids = new ArrayList<String>();
+            ids.add(id);
+            triggers.put(prefix, ids);
+        }
+
+        pending = triggers.keySet().toArray(new String[0]);
+    }
+
+    private void addCatalog(ModuleCatalog catalog) {
+        List<ModuleCatalog.Entry> list;
+        try {
+            list = catalog.entries();
+        } catch (Throwable e) {
+            log.error("Error reading module catalog " + catalog, e);
+            AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
+            return;
+        }
+        for (ModuleCatalog.Entry e : list) {
+            if (entries.containsKey(e.id())) {
+                log.error("Duplicate module id '" + e.id() + "' in catalog " + catalog + ": entry ignored.");
+                AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
+                continue;
+            }
+            entries.put(e.id(), e);
+            sources.put(e.id(), catalog);
+            if (!byClassName.containsKey(e.className())) {
+                byClassName.put(e.className(), e);
+            }
+        }
+    }
+
+    private static Map<String, String> buildAgentAttrs(AgentConfig config) {
+        Map<String, String> attrs = new HashMap<String, String>(config.mapCfg("agent.attrs"));
+        String name = ManagementFactory.getRuntimeMXBean().getName();
+        int ix = name.indexOf('@');
+        if (!attrs.containsKey("local.pid")) {
+            attrs.put("local.pid", ix > 0 ? name.substring(0, ix) : name);
+        }
+        if (!attrs.containsKey("local.host")) {
+            attrs.put("local.host", ix > 0 ? name.substring(ix + 1) : "localhost");
+        }
+        return Collections.unmodifiableMap(attrs);
+    }
+
+    /** @return the catalog entry of a Module id, or null when no catalog has it */
+    public ModuleCatalog.Entry entry(String id) {
+        return entries.get(id);
+    }
+
+    /**
+     * Returns the Module of the given id, creating it (and, depth first, what it requires) when it does not exist.
+     *
+     * @throws ModuleException when the id is unknown, failed, part of a cycle, or the registry is stopped
+     */
+    public AgentModule create(String id) {
+        ModuleSlot slot = created.get(id);
+        if (slot != null && !stopped) {
+            return slot.module();
+        }
+        lock.lock();
+        try {
+            return doCreate(id);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Returns the Module whose catalog entry names the given class, creating it when it does not exist.
+     *
+     * @throws ModuleException as {@link #create(String)}
+     */
+    public <T extends AgentModule> T require(Class<T> moduleClass) {
+        ModuleCatalog.Entry e = byClassName.get(moduleClass.getName());
+        if (e == null) {
+            throw new ModuleException("No module of class " + moduleClass.getName() + " in module catalogs");
+        }
+        return moduleClass.cast(create(e.id()));
+    }
+
+    /** @return the created Module whose entry names this class, or null; never creates */
+    public <T extends AgentModule> T get(Class<T> moduleClass) {
+        ModuleCatalog.Entry e = byClassName.get(moduleClass.getName());
+        AgentModule m = e != null ? get(e.id()) : null;
+        return m != null ? moduleClass.cast(m) : null;
+    }
+
+    /** @return the created Module of this id, or null; never creates */
+    public AgentModule get(String id) {
+        ModuleSlot slot = created.get(id);
+        return slot != null ? slot.module() : null;
+    }
+
+    /** @return ids of created Modules, in creation order (a copy) */
+    public List<String> ids() {
+        lock.lock();
+        try {
+            List<String> ids = new ArrayList<String>(order.size());
+            for (ModuleSlot s : order) {
+                ids.add(s.id());
+            }
+            return ids;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** @return slots of created Modules, in creation order (a copy) */
+    public List<ModuleSlot> slots() {
+        lock.lock();
+        try {
+            return new ArrayList<ModuleSlot>(order);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private AgentModule doCreate(String id) {
+        if (stopped) {
+            throw new ModuleException("Module registry is stopped: cannot create module " + id);
+        }
+        ModuleSlot existing = created.get(id);
+        if (existing != null) {
+            return existing.module();
+        }
+        ModuleCatalog.Entry entry = entries.get(id);
+        if (entry == null) {
+            throw new ModuleException("Unknown module: " + id);
+        }
+        if (failed.contains(id)) {
+            throw new ModuleException("Module " + id + " failed to start");
+        }
+        if (creating.contains(id)) {
+            StringBuilder path = new StringBuilder();
+            for (String c : creating.subList(creating.indexOf(id), creating.size())) {
+                path.append(c).append(" -> ");
+            }
+            throw new ModuleException("Module dependency cycle: " + path.append(id));
+        }
+
+        ModuleSlot slot = new ModuleSlot(entry, sources.get(id));
+        slot.setContext(newContext(slot));
+        AgentModule module;
+        creating.add(id);
+        try {
+            module = entry.factory().create(slot.context());
+            if (module == null) {
+                throw new ModuleException("factory returned null");
+            }
+            if (!entry.className().equals(module.getClass().getName())) {
+                throw new ModuleException("created " + module.getClass().getName()
+                        + " but catalog entry names " + entry.className());
+            }
+        } catch (Throwable e) {
+            failed.add(id);
+            log.error("Error creating module " + id, e);
+            AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
+            slot.runStopActions();
+            throw new ModuleException("Cannot create module " + id + ": " + e.getMessage(), e);
+        } finally {
+            creating.remove(creating.size() - 1);
+        }
+
+        slot.setModule(module);
+        order.add(slot);
+        created.put(id, slot);
+        log.info("Module created: " + id);
+
+        for (ModuleListener l : listeners) {
+            try {
+                l.created(id, module);
+            } catch (Throwable e) {
+                log.error("Error in module listener " + l + " (created " + id + ")", e);
+            }
+        }
+
+        return module;
+    }
+
+    /** Creates the context of a new Module. */
+    protected ModuleContextImpl newContext(ModuleSlot slot) {
+        return new ModuleContextImpl(this, slot);
+    }
+
+    /**
+     * Stops all created Modules in reverse creation order, then notifies listeners. Errors are logged and the
+     * remaining Modules still stop. After stop, nothing can be created. Stopping twice does nothing.
+     */
+    public void stop() {
+        lock.lock();
+        try {
+            if (stopped) {
+                return;
+            }
+            stopped = true;
+            pending = NO_PREFIXES;
+            for (int i = order.size() - 1; i >= 0; i--) {
+                ModuleSlot slot = order.get(i);
+                try {
+                    slot.stop();
+                } catch (Throwable e) {
+                    log.error("Error stopping module " + slot.id(), e);
+                }
+            }
+        } finally {
+            lock.unlock();
+        }
+        for (ModuleListener l : listeners) {
+            try {
+                l.stopped(this);
+            } catch (Throwable e) {
+                log.error("Error in module listener " + l + " (stopped)", e);
+            }
+        }
+    }
+
+    /**
+     * Fires Module Triggers for a class being loaded.
+     *
+     * @param className dotted class name
+     */
+    public void probe(String className) {
+        String[] prefixes = pending;
+        for (String prefix : prefixes) {
+            if (className.startsWith(prefix)) {
+                fireTriggers(className);
+                return;
+            }
+        }
+    }
+
+    private void fireTriggers(String className) {
+        lock.lock();
+        try {
+            if (stopped) {
+                return;
+            }
+            List<String> ids = new ArrayList<String>();
+            for (Map.Entry<String, List<String>> e : triggers.entrySet()) {
+                if (className.startsWith(e.getKey())) {
+                    for (String id : e.getValue()) {
+                        if (!ids.contains(id)) {
+                            ids.add(id);
+                        }
+                    }
+                }
+            }
+            for (String id : ids) {
+                if (created.containsKey(id) || failed.contains(id) || creating.contains(id)) {
+                    continue;
+                }
+                try {
+                    doCreate(id);
+                } catch (ModuleException e) {
+                    // Already logged and counted.
+                }
+            }
+            boolean changed = false;
+            for (Iterator<List<String>> it = triggers.values().iterator(); it.hasNext(); ) {
+                if (allDone(it.next())) {
+                    it.remove();
+                    changed = true;
+                }
+            }
+            if (changed) {
+                pending = triggers.keySet().toArray(new String[0]);
+            }
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private boolean allDone(List<String> ids) {
+        for (String id : ids) {
+            if (!created.containsKey(id) && !failed.contains(id)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public boolean isStopped() {
+        return stopped;
+    }
+
+    ModuleConfig configView() {
+        return configView;
+    }
+
+    Map<String, String> agentAttrs() {
+        return agentAttrs;
+    }
+
+    Spy spyLib() {
+        return spyLib;
+    }
+
+    Tracer tracerLib() {
+        return tracerLib;
+    }
+
+    Jmx jmxLib() {
+        return jmxLib;
+    }
+
+    AgentInstance agentInstance() {
+        return instance;
+    }
+}

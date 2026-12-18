@@ -60,8 +60,14 @@ public class AgentConfig extends ZorkaConfig {
         setBaseProps();
     }
 
+    /**
+     * Reloads configuration from the agent home. A configuration built from {@link Properties} (no agent home)
+     * keeps its properties object and only reloads includes and base properties.
+     */
     public void reload() {
-        loadProperties(agentHome, "zorka.properties", DEFAULT_CONF_PATH);
+        if (agentHome != null) {
+            loadProperties(agentHome, "zorka.properties", DEFAULT_CONF_PATH);
+        }
         loadIncludes();
         setBaseProps();
     }

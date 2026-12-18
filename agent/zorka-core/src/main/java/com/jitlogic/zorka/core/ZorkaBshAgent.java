@@ -288,6 +288,12 @@ public class ZorkaBshAgent implements ZorkaAgent, ZorkaService {
     }
 
 
+    /** Marks the agent initialized without loading scripts (registry mode). */
+    public void markInitialized() {
+        initialized = true;
+    }
+
+
     public boolean isInitialized() {
         return initialized;
     }

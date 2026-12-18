@@ -8,6 +8,9 @@ Zorka 3.0.0 (unreleased): monorepo
   packages unchanged);
 * zico uses zorka-common from the build (no vendored jar);
 * new `java -jar zorka.jar ext-check <jar>`: checks an Extension jar against the Policy Check;
+* agent Modules (preview, replacing BSH scripts): the key `modules` (comma list of Module ids) switches the agent
+  from BSH scripts to Modules, `modules.auto` (default yes) enables Module Triggers, and `auto.<prefix> = <module id>`
+  adds or overrides a trigger; agent attributes of Modules always carry `local.pid` and `local.host`;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

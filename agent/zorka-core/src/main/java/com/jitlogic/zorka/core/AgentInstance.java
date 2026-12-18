@@ -43,7 +43,12 @@ import com.jitlogic.zorka.core.integ.TcpSessionFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.jitlogic.zorka.api.ModuleCatalog;
+import com.jitlogic.zorka.core.mod.ModuleManager;
+
 import java.io.File;
+import java.util.Collections;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.*;
 
@@ -162,9 +167,19 @@ public class AgentInstance implements ZorkaService {
 
     private HttpService httpsService;
 
+    private final ModuleManager moduleManager;
+
     public AgentInstance(AgentConfig config, SpyRetransformer retransformer) {
+        this(config, retransformer, Collections.<ModuleCatalog>emptyList());
+    }
+
+    /**
+     * @param catalogs built-in Module Catalogs, in order
+     */
+    public AgentInstance(AgentConfig config, SpyRetransformer retransformer, List<ModuleCatalog> catalogs) {
         this.config = config;
         this.retransformer = retransformer;
+        this.moduleManager = new ModuleManager(this, catalogs);
     }
 
 
@@ -177,7 +192,13 @@ public class AgentInstance implements ZorkaService {
 
         initBshLibs();
 
-        zorkaAgent.initialize();
+        if (moduleManager.refreshMode()) {
+            log.info("Registry mode: creating modules, no BSH scripts loaded.");
+            zorkaAgent.markInitialized();
+            moduleManager.start();
+        } else {
+            zorkaAgent.initialize();
+        }
 
         if (config.boolCfg("zorka.diagnostics", true)) {
             createZorkaDiagMBean();
@@ -239,6 +260,14 @@ public class AgentInstance implements ZorkaService {
 
     public AgentConfig getConfig() {
         return config;
+    }
+
+
+    /**
+     * @return Module side of the agent: registry mode, current Module Registry, listeners
+     */
+    public ModuleManager getModuleManager() {
+        return moduleManager;
     }
 
 
@@ -364,6 +393,7 @@ public class AgentInstance implements ZorkaService {
                 getZorkaAgent(),
                 getConfig(),
                 stats, getRetransformer());
+            classTransformer.setModuleManager(moduleManager);
         }
         return classTransformer;
     }
@@ -557,9 +587,20 @@ public class AgentInstance implements ZorkaService {
 
 
     @Override
-    public synchronized void shutdown() {
+    public void shutdown() {
 
         log.info("Shutting down agent ...");
+
+        // Before taking this monitor: Module constructors hold the registry lock and call synchronized getters.
+        moduleManager.stop();
+
+        synchronized (this) {
+            shutdownServices();
+        }
+    }
+
+
+    private void shutdownServices() {
 
         tracer.clearMatchers();
         tracer.shutdown();
@@ -611,7 +652,12 @@ public class AgentInstance implements ZorkaService {
         
         getZorkaAgent().restart();
         initBshLibs();
-        getZorkaAgent().reloadScripts();
+        if (moduleManager.refreshMode()) {
+            AgentDiagnostics.clear(AgentDiagnostics.CONFIG_ERRORS);
+            moduleManager.start();
+        } else {
+            getZorkaAgent().reloadScripts();
+        }
         long l = AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS);
         log.info("Agent configuration scripts executed ({} errors).", l);
         log.info("Number of matchers in tracer configuration: {}", tracer.getMatcherSet().getMatchers().size());
@@ -636,8 +682,16 @@ public class AgentInstance implements ZorkaService {
 
         ZorkaBshAgent bsh = getZorkaAgent();
 
-        // Check for scripts to load automatically
-        if (getConfig().boolCfg("scripts.auto", false)) {
+        if (moduleManager.isEnabled()) {
+            if (config.boolCfg(MODULES_AUTO_PROP, MODULES_AUTO_DVAL)) {
+                Class[] allLoadedClasses = getRetransformer().getAllLoadedClasses();
+                log.info("Probing for Module Triggers ({} classes to be probed).", allLoadedClasses.length);
+                for (Class c : allLoadedClasses) {
+                    moduleManager.probe(c.getName());
+                }
+            }
+        } else if (getConfig().boolCfg("scripts.auto", false)) {
+            // Check for scripts to load automatically
             if (log.isDebugEnabled()) {
                 log.debug("Loaded scripts (before): {}", bsh.getLoadedScripts());
             }

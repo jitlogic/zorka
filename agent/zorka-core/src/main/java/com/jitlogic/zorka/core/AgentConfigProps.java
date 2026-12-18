@@ -11,6 +11,13 @@ public class AgentConfigProps {
     public static final String SCRIPTS_AUTO_PROP = "scripts.auto";
     public static final boolean SCRIPTS_AUTO_DVAL = false;
 
+    /** Module ids created at start; its presence switches the agent to registry mode. */
+    public static final String MODULES_PROP = "modules";
+
+    /** Enables Module Triggers. */
+    public static final String MODULES_AUTO_PROP = "modules.auto";
+    public static final boolean MODULES_AUTO_DVAL = true;
+
     public static final String SCRIPTS_DIR_PROP = "zorka.scripts.dir";
     public static final String SCRIPTS_DIR_DVAL = "scripts";
 

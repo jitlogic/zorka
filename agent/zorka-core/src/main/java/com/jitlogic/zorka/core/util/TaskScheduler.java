@@ -17,6 +17,7 @@ package com.jitlogic.zorka.core.util;
 
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -49,8 +50,10 @@ public class TaskScheduler {
      *
      * @param interval interval
      * @param delay
+     *
+     * @return future of the scheduled task (cancel it to stop the task)
      */
-    public void schedule(Runnable runnable, long interval, long delay) {
-        executor.scheduleAtFixedRate(runnable, delay, interval, TimeUnit.MILLISECONDS);
+    public ScheduledFuture<?> schedule(Runnable runnable, long interval, long delay) {
+        return executor.scheduleAtFixedRate(runnable, delay, interval, TimeUnit.MILLISECONDS);
     }
 }

@@ -40,7 +40,11 @@ import org.junit.After;
 import org.junit.Before;
 
 import javax.management.ObjectName;
+import com.jitlogic.zorka.api.ModuleCatalog;
+
 import java.io.File;
+import java.util.Collections;
+import java.util.List;
 import java.util.Properties;
 
 import static org.junit.Assert.*;
@@ -104,7 +108,7 @@ public class ZorkaFixture extends CommonFixture {
 
         config = new AgentConfig(configProperties);
         spyRetransformer = new TestSpyRetransformer();
-        agentInstance = new AgentInstance(config, spyRetransformer);
+        agentInstance = new AgentInstance(config, spyRetransformer, catalogs());
         agentInstance.start();
 
         // Get all agent components used by tests
@@ -142,6 +146,14 @@ public class ZorkaFixture extends CommonFixture {
         httpClient = new TestHttpClient();
 
         SpyClassLookup.INSTANCE = new SpyClassLookup();
+    }
+
+
+    /**
+     * Built-in Module Catalogs passed to the agent instance; tests with Modules override it.
+     */
+    protected List<ModuleCatalog> catalogs() {
+        return Collections.emptyList();
     }
 
 

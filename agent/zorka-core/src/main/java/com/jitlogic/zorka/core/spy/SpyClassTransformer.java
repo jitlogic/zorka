@@ -22,6 +22,7 @@ import com.jitlogic.zorka.common.stats.MethodCallStatistics;
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
 import com.jitlogic.zorka.core.ZorkaBshAgent;
+import com.jitlogic.zorka.core.mod.ModuleManager;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import org.slf4j.Logger;
@@ -93,6 +94,8 @@ public class SpyClassTransformer implements ClassFileTransformer {
     private boolean scriptsAuto;
 
     private ZorkaBshAgent bshAgent;
+
+    private volatile ModuleManager moduleManager;
 
     /**
      * Reference to tracer instance.
@@ -278,6 +281,13 @@ public class SpyClassTransformer implements ClassFileTransformer {
         return ret;
     }
 
+    /**
+     * Sets the Module Manager probed for Module Triggers in registry mode (BSH probing is used otherwise).
+     */
+    public void setModuleManager(ModuleManager moduleManager) {
+        this.moduleManager = moduleManager;
+    }
+
     @Override
     public byte[] transform(ClassLoader classLoader, String className, Class<?> classBeingRedefined,
                             ProtectionDomain protectionDomain, byte[] cbf) throws IllegalClassFormatException {
@@ -309,7 +319,10 @@ public class SpyClassTransformer implements ClassFileTransformer {
 
         String clazzName = className.replace('/', '.');
 
-        if (scriptsAuto) {
+        ModuleManager mm = moduleManager;
+        if (mm != null && mm.isEnabled()) {
+            mm.probe(clazzName);
+        } else if (scriptsAuto) {
             bshAgent.probe(clazzName);
         }
 

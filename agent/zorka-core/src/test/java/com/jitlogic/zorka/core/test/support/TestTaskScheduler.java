@@ -21,6 +21,9 @@ import com.jitlogic.zorka.core.util.TaskScheduler;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Delayed;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 
 public class TestTaskScheduler extends TaskScheduler {
 
@@ -31,8 +34,64 @@ public class TestTaskScheduler extends TaskScheduler {
 
     private List<Runnable> scheduled = new ArrayList<Runnable>();
 
-    public void schedule(Runnable runnable, long interval, long delay) {
+    public ScheduledFuture<?> schedule(Runnable runnable, long interval, long delay) {
         scheduled.add(runnable);
+        return new TestFuture(runnable);
+    }
+
+    /** Scheduled tasks, in scheduling order (cancelled ones removed). */
+    public List<Runnable> getScheduled() {
+        return scheduled;
+    }
+
+    /** Future of a test task: cancelling it removes the task from the scheduled list. */
+    private class TestFuture implements ScheduledFuture<Object> {
+        private final Runnable runnable;
+        private volatile boolean cancelled;
+
+        TestFuture(Runnable runnable) {
+            this.runnable = runnable;
+        }
+
+        @Override
+        public long getDelay(TimeUnit unit) {
+            return 0;
+        }
+
+        @Override
+        public int compareTo(Delayed o) {
+            return 0;
+        }
+
+        @Override
+        public boolean cancel(boolean mayInterruptIfRunning) {
+            if (cancelled) {
+                return false;
+            }
+            cancelled = true;
+            scheduled.remove(runnable);
+            return true;
+        }
+
+        @Override
+        public boolean isCancelled() {
+            return cancelled;
+        }
+
+        @Override
+        public boolean isDone() {
+            return cancelled;
+        }
+
+        @Override
+        public Object get() {
+            return null;
+        }
+
+        @Override
+        public Object get(long timeout, TimeUnit unit) {
+            return null;
+        }
     }
 
     /**
