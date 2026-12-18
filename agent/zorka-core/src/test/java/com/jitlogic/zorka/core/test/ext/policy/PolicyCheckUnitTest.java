@@ -408,7 +408,7 @@ public class PolicyCheckUnitTest {
         line(mv, 11);
         mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "[Lx/ArrOwner;", "clone", "()Ljava/lang/Object;", false);
         line(mv, 12);
-        mv.visitInvokeDynamicInsn("run", "()Ljava/lang/Runnable;",
+        mv.visitInvokeDynamicInsn("run", "()Lx/IndyType;",
             new Handle(Opcodes.H_INVOKESTATIC, "x/IndyBsm", "bsm", "()V", false),
             Type.getMethodType("()V"), new Handle(Opcodes.H_INVOKESTATIC, "x/IndyImpl", "impl", "()V", false));
         line(mv, 13);
@@ -460,6 +460,7 @@ public class PolicyCheckUnitTest {
             code + " line 11: not allowed x.ArrOwner",
             code + " line 12: not allowed x.IndyBsm",
             code + " line 12: not allowed x.IndyImpl",
+            code + " line 12: not allowed x.IndyType",
             code + " line 13: forbidden java.security.SecureClassLoader.loadClass",
             code + " line 14: forbidden java.net.URLClassLoader.getURLs",
             code + " line 15: forbidden java.lang.reflect.AccessibleObject.setAccessible",
@@ -476,6 +477,55 @@ public class PolicyCheckUnitTest {
         Label l = new Label();
         mv.visitLabel(l);
         mv.visitLineNumber(line, l);
+    }
+
+    // ---- invokedynamic call-site descriptor -----------------------------------------------------------------
+
+    /**
+     * A class {@code code()V} with one {@code invokedynamic} per call-site descriptor, at line 12 + index. Only the
+     * call-site descriptors name the types under test: the bootstrap is {@code LambdaMetafactory.metafactory}, and
+     * its arguments use {@code Object} and an own method. The class is never loaded, so the operand stack need not
+     * match the descriptors.
+     */
+    private static byte[] indyClass(String internalName, String... callSiteDescriptors) {
+        ClassWriter cw = new ClassWriter(0);
+        cw.visit(Opcodes.V11, Opcodes.ACC_PUBLIC, internalName, null, "java/lang/Object", null);
+        MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "code", "()V", null, null);
+        mv.visitCode();
+        Handle metafactory = new Handle(Opcodes.H_INVOKESTATIC, "java/lang/invoke/LambdaMetafactory", "metafactory",
+            "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;"
+                + "Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)"
+                + "Ljava/lang/invoke/CallSite;", false);
+        Handle impl = new Handle(Opcodes.H_INVOKESTATIC, internalName, "lambda$0", "()Ljava/lang/Object;", false);
+        Type objectMethod = Type.getMethodType("()Ljava/lang/Object;");
+        for (int i = 0; i < callSiteDescriptors.length; i++) {
+            line(mv, 12 + i);
+            mv.visitInvokeDynamicInsn("get", callSiteDescriptors[i], metafactory, objectMethod, impl, objectMethod);
+            mv.visitInsn(Opcodes.POP);
+        }
+        mv.visitInsn(Opcodes.RETURN);
+        mv.visitMaxs(8, 8);
+        mv.visitEnd();
+        cw.visitEnd();
+        return cw.toByteArray();
+    }
+
+    @Test
+    public void testInvokeDynamicCallSiteDescriptorIsChecked() {
+        List<String> got = new ArrayList<String>();
+        for (PolicyViolation v : checkBytes(indyClass("gen/Indy", "(Lsun/misc/Unsafe;)Lx/IndyFn;"))) {
+            got.add(v.toString());
+        }
+        assertEquals(Arrays.asList(
+            "gen.Indy method code()V line 12: forbidden sun.misc.Unsafe",
+            "gen.Indy method code()V line 12: not allowed x.IndyFn"), got);
+    }
+
+    @Test
+    public void testInvokeDynamicWithAllowedTypesPasses() {
+        List<PolicyViolation> vs = checkBytes(indyClass("gen/IndyOk",
+            "()Lcom/jitlogic/zorka/api/SpyProcessor;", "(Ljava/lang/String;I)Ljava/lang/Runnable;"));
+        assertTrue(vs.toString(), vs.isEmpty());
     }
 
     // ---- checkJar, checkDirectory ---------------------------------------------------------------------------
