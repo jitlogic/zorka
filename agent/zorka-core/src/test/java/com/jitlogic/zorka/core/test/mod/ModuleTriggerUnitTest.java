@@ -128,4 +128,46 @@ public class ModuleTriggerUnitTest extends ZorkaFixture {
         load(TPROBE1);
         assertEquals(Collections.emptyList(), registry().ids());
     }
+
+    @Test
+    public void nestedTriggerRequiringOuterModuleIsCreatedAfterIt() throws Exception {
+        long errors = configErrors();
+        registry().create("nest/outer");
+        assertEquals(Arrays.asList("nest/outer", "nest/inner", "nest/free"), registry().ids());
+        assertEquals(errors, configErrors());
+        TestModules.NestInner inner = (TestModules.NestInner) registry().get("nest/inner");
+        assertSame(registry().get("nest/outer"), inner.outer);
+    }
+
+    @Test
+    public void nestedTriggerFromTriggeredModuleIsCreatedAfterIt() throws Exception {
+        long errors = configErrors();
+        registry().probe("com.example.nest.outer.X");
+        assertEquals(Arrays.asList("nest/outer", "nest/inner", "nest/free"), registry().ids());
+        assertEquals(errors, configErrors());
+        TestModules.NestInner inner = (TestModules.NestInner) registry().get("nest/inner");
+        assertSame(registry().get("nest/outer"), inner.outer);
+    }
+
+    @Test
+    public void queuedTriggerIsPrunedOnceCreated() throws Exception {
+        long errors = configErrors();
+        registry().create("nest/outer");
+        TestModules.EVENTS.clear();
+        registry().probe("com.example.nest.inner.Y");
+        assertEquals(Collections.emptyList(), TestModules.events());
+        assertEquals(3, registry().ids().size());
+        assertEquals(errors, configErrors());
+    }
+
+    @Test
+    public void triggeredRealCycleStillFailsAsCycle() throws Exception {
+        long errors = configErrors();
+        configProperties.setProperty("auto.com.example.cyc.", "cyc1");
+        rebuild();
+        registry().probe("com.example.cyc.X");
+        assertEquals(errors + 2, configErrors());
+        assertNull(registry().get("cyc1"));
+        assertNull(registry().get("cyc2"));
+    }
 }

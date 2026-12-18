@@ -20,6 +20,7 @@ import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.ModuleCatalog;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.TaskHandle;
+import com.jitlogic.zorka.core.mod.ModuleContextImpl;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -149,6 +150,32 @@ public class TestModules {
         }
     }
 
+    /** Simulates a class load (as the class transformer does) while it is being created. */
+    public static class NestOuter extends Base {
+        public NestOuter(ModuleContext ctx) {
+            super(ctx);
+            ((ModuleContextImpl) ctx).agentInstance().getModuleManager().probe("com.example.nest.inner.Cls");
+            event("created-body:" + ctx.moduleId());
+        }
+    }
+
+    /** Triggered during the creation of {@link NestOuter}, which it requires. */
+    public static class NestInner extends Base {
+        public final NestOuter outer;
+
+        public NestInner(ModuleContext ctx) {
+            super(ctx);
+            outer = ctx.require(NestOuter.class);
+        }
+    }
+
+    /** Triggered together with {@link NestInner}; requires nothing. */
+    public static class NestFree extends Base {
+        public NestFree(ModuleContext ctx) {
+            super(ctx);
+        }
+    }
+
     public static final ModuleCatalog CATALOG = ModuleCatalog.of(
             entry("a", ModA.class.getName(), ctx -> new ModA(ctx)),
             entry("b", ModB.class.getName(), ctx -> new ModB(ctx)),
@@ -168,7 +195,10 @@ public class TestModules {
             entry("badstop", BadStop.class.getName(), ctx -> new BadStop(ctx)),
             entry("sched", Sched.class.getName(), ctx -> new Sched(ctx)),
             entry("trig", Trig.class.getName(), ctx -> new Trig(ctx), PROBE_PREFIX),
-            entry("trig2", Trig2.class.getName(), ctx -> new Trig2(ctx))
+            entry("trig2", Trig2.class.getName(), ctx -> new Trig2(ctx)),
+            entry("nest/outer", NestOuter.class.getName(), ctx -> new NestOuter(ctx), "com.example.nest.outer."),
+            entry("nest/inner", NestInner.class.getName(), ctx -> new NestInner(ctx), "com.example.nest.inner."),
+            entry("nest/free", NestFree.class.getName(), ctx -> new NestFree(ctx), "com.example.nest.inner.")
     );
 
     /** Second catalog: a duplicate of {@code b} and one new Module. */

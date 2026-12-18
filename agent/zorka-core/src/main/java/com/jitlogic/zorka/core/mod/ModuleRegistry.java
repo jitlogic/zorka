@@ -42,6 +42,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -56,6 +57,12 @@ import java.util.concurrent.locks.ReentrantLock;
  *
  * <p>Code holding the {@code AgentInstance} monitor must never call into the registry under its lock: Module
  * constructors run under the registry lock and may call synchronized {@code AgentInstance} getters.</p>
+ *
+ * <p>Module Triggers that fire while a Module is being created (a class load inside a constructor) are queued and
+ * run when the outermost creation returns, still under the lock, so that only a real {@code require} cycle is
+ * reported as a cycle. The class whose load fired a queued Trigger is transformed before the queued Module exists:
+ * Module constructors never load application classes, so that class is an agent or JDK class, not an
+ * instrumentation target.</p>
  */
 public class ModuleRegistry {
 
@@ -80,6 +87,9 @@ public class ModuleRegistry {
     private final Set<String> failed = new HashSet<String>();
     /** Ids being created, outermost first (guarded by lock). */
     private final List<String> creating = new ArrayList<String>();
+
+    /** Ids of Trigger-driven creations that arrived during a creation, in match order (guarded by lock). */
+    private final Set<String> queued = new LinkedHashSet<String>();
 
     private volatile boolean stopped;
 
@@ -215,9 +225,20 @@ public class ModuleRegistry {
         }
         lock.lock();
         try {
-            return doCreate(id);
+            return createOuter(id);
         } finally {
             lock.unlock();
+        }
+    }
+
+    /** Creates a Module (lock held); when the outermost creation returns, runs the queued Trigger creations. */
+    private AgentModule createOuter(String id) {
+        try {
+            return doCreate(id);
+        } finally {
+            if (creating.isEmpty()) {
+                runQueued();
+            }
         }
     }
 
@@ -362,6 +383,7 @@ public class ModuleRegistry {
             }
             stopped = true;
             pending = NO_PREFIXES;
+            queued.clear();
             for (int i = order.size() - 1; i >= 0; i--) {
                 ModuleSlot slot = order.get(i);
                 try {
@@ -417,7 +439,8 @@ public class ModuleRegistry {
     }
 
     /**
-     * Fires Module Triggers for a class being loaded.
+     * Fires Module Triggers for a class being loaded. During a creation the matching Modules are queued and
+     * created when the outermost creation returns (see the class description).
      *
      * @param className dotted class name
      */
@@ -447,8 +470,13 @@ public class ModuleRegistry {
                     }
                 }
             }
+            boolean nested = !creating.isEmpty();
             for (String id : ids) {
                 if (created.containsKey(id) || failed.contains(id) || creating.contains(id)) {
+                    continue;
+                }
+                if (nested) {
+                    queued.add(id);
                     continue;
                 }
                 try {
@@ -457,18 +485,49 @@ public class ModuleRegistry {
                     // Already logged and counted.
                 }
             }
-            boolean changed = false;
-            for (Iterator<List<String>> it = triggers.values().iterator(); it.hasNext(); ) {
-                if (allDone(it.next())) {
-                    it.remove();
-                    changed = true;
-                }
-            }
-            if (changed) {
-                pending = triggers.keySet().toArray(new String[0]);
+            if (!nested) {
+                runQueued();
             }
         } finally {
             lock.unlock();
+        }
+    }
+
+    /**
+     * Creates the queued Modules (lock held, nothing being created). Constructors that fire Triggers add to the
+     * queue, which this loop picks up; it never recurses.
+     */
+    private void runQueued() {
+        while (!queued.isEmpty()) {
+            Iterator<String> it = queued.iterator();
+            String id = it.next();
+            it.remove();
+            if (stopped) {
+                queued.clear();
+                break;
+            }
+            if (created.containsKey(id) || failed.contains(id)) {
+                continue;
+            }
+            try {
+                doCreate(id);
+            } catch (ModuleException e) {
+                // Already logged and counted.
+            }
+        }
+        pruneTriggers();
+    }
+
+    private void pruneTriggers() {
+        boolean changed = false;
+        for (Iterator<List<String>> it = triggers.values().iterator(); it.hasNext(); ) {
+            if (allDone(it.next())) {
+                it.remove();
+                changed = true;
+            }
+        }
+        if (changed && !stopped) {
+            pending = triggers.keySet().toArray(new String[0]);
         }
     }
 
