@@ -337,7 +337,7 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
             newAttr(prefix + name + "." + index, value);
         }
 
-        name = name.toLowerCase();
+        name = name.toLowerCase(Locale.ROOT);
 
         if (rec != null && (CTX_HEADERS.contains(name) || name.startsWith(DH_UBER_CTX))) {
             rec.put(name, value);

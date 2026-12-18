@@ -13,6 +13,7 @@ import static com.jitlogic.zorka.core.spy.TracerLib.*;
 import static org.junit.Assert.*;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 public class DTraceComponentsUnitTest extends ZorkaFixture {
@@ -153,5 +154,20 @@ public class DTraceComponentsUnitTest extends ZorkaFixture {
 //    }
 
     // TODO dokładniejsze testowanie
+
+    @Test
+    public void testProcHeaderLowerCasesIndependentOfDefaultLocale() {
+        Locale saved = Locale.getDefault();
+        try {
+            Locale.setDefault(new Locale("tr", "TR"));
+            Map<String, Object> rec = new HashMap<String, Object>();
+
+            tracer.procHeader(rec, "X-B3-TraceId", 1, "abc", "H.");
+
+            assertEquals("abc", rec.get("x-b3-traceid"));
+        } finally {
+            Locale.setDefault(saved);
+        }
+    }
 
 }

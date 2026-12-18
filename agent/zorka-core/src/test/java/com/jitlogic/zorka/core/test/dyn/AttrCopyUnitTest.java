@@ -30,6 +30,7 @@ import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 
@@ -378,6 +379,21 @@ public class AttrCopyUnitTest {
         run(AttrCopy.named("headerNames", "getHeaders", "SRC"), new Req().add("traceparent", "x"));
 
         assertFalse(rec.containsKey("traceparent"));
+    }
+
+    @Test
+    public void testCtxHeadersLowerCasedIndependentOfDefaultLocale() {
+        Locale saved = Locale.getDefault();
+        try {
+            Locale.setDefault(new Locale("tr", "TR"));
+
+            run(AttrCopy.named("headerNames", "getHeaders", "SRC").ctxHeaders(),
+                    new Req().add("X-B3-TraceId", "abc"));
+
+            assertEquals("abc", rec.get("x-b3-traceid"));
+        } finally {
+            Locale.setDefault(saved);
+        }
     }
 
     // ---- query ------------------------------------------------------------------------------------------------

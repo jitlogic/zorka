@@ -28,6 +28,7 @@ import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.BiConsumer;
 
@@ -144,7 +145,7 @@ public class AttrCopyProcessor implements SpyProcessor {
             List<String> values = e.getValue();
 
             if (spec.isCtxHeaders() && !values.isEmpty()) {
-                String lname = name.toLowerCase();
+                String lname = name.toLowerCase(Locale.ROOT);
                 if (TracerLib.CTX_HEADERS.contains(lname) || lname.startsWith(TracerLib.DH_UBER_CTX)) {
                     rec.put(lname, values.get(0));
                 }
