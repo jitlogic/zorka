@@ -8,6 +8,8 @@ doc-idx-1: 10
 doc-idx-2: 50
 doc-idx-3: 51
 ---
+__Superseded by ZICO 3:__ this page covers an older collector; see [Installing ZICO 3.x collector](zico3.md).
+
 
 In order to log into collector, open browser go to `http://zico-server:8642`. After installation collector has default
 account `admin` with password `admin` that has administrators privileges.

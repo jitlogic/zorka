@@ -33,6 +33,13 @@ Artifacts: `agent/zorka-dist/target/zorka-3.0.0-SNAPSHOT.zip` (agent distributio
 
 End-to-end tests (real applications, Elasticsearch in Docker) live in the separate `zorka-e2e` repository.
 
+Documentation
+-------------
+
+User documentation lives in `docs/` as markdown; `python3 docs/build.py` renders it to `docs/target/html/` (`-o DIR`
+for another place; Python 3 standard library only). To install the collector, see
+[Installing ZICO 3.x collector](docs/install/monitor/zico3.md).
+
 License
 -------
 

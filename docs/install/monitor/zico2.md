@@ -8,6 +8,8 @@ doc-idx-1: 10
 doc-idx-2: 50
 doc-idx-3: 60
 ---
+__Superseded by ZICO 3:__ this page covers an older collector; see [Installing ZICO 3.x collector](zico3.md).
+
 
 
 ZICO collects and presents trace data from agents. New version brings:
