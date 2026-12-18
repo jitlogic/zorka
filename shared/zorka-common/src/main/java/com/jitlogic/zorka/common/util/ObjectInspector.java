@@ -580,9 +580,25 @@ public final class ObjectInspector {
     }
 
 
+    /**
+     * Sets a field of an object (or a static field, if obj is a class), converting the value to the field type
+     * when needed. Never throws: returns false and leaves the field unchanged when the field is missing or not
+     * accessible, or the value cannot be converted to the field type (null for a primitive field included);
+     * a failure on an existing field is reported through a warning (once per class and field).
+     *
+     * @return true if the field has been set
+     */
     public static boolean setField(Object obj, String fieldName, Object value) {
+        return setField(CACHE, obj, fieldName, value);
+    }
+
+    /**
+     * Same as {@link #setField(Object, String, Object)}, with member lookups cached in (and warnings sent through)
+     * the given cache.
+     */
+    public static boolean setField(ReflectionCache cache, Object obj, String fieldName, Object value) {
         if (obj != null) {
-            ReflectionCache.Entry e = CACHE.field(obj instanceof Class ? (Class) obj : obj.getClass(), fieldName);
+            ReflectionCache.Entry e = cache.field(obj instanceof Class ? (Class) obj : obj.getClass(), fieldName);
 
             if (!e.usable()) {
                 return false;
@@ -592,10 +608,17 @@ public final class ObjectInspector {
             Class<?> t = field.getType();
 
             try {
-                field.set(obj, t.isInstance(value) ? value : ZorkaUtil.coerce(value, t));
+                Object v = t.isInstance(value) ? value : ZorkaUtil.coerce(value, t);
+                if (v == null && (value != null || t.isPrimitive())) {
+                    cache.warnOnce(e, "Cannot set field " + fieldName + " of " + obj.getClass().getName()
+                            + ": cannot convert " + (value != null ? value.getClass().getName() : "null")
+                            + " to " + t.getName());
+                    return false;
+                }
+                field.set(obj, v);
                 return true;
-            } catch (IllegalAccessException ex) {
-                CACHE.warnOnce(e, "Cannot set field " + fieldName + " of " + obj.getClass().getName() + ": " + ex);
+            } catch (IllegalAccessException | RuntimeException ex) {
+                cache.warnOnce(e, "Cannot set field " + fieldName + " of " + obj.getClass().getName() + ": " + ex);
             }
         }
 

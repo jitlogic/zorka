@@ -279,6 +279,55 @@ public class ObjectInspectorUnitTest extends CommonFixture {
     }
 
 
+    public static class Typed {
+        public byte b = 1;
+        public int n = 5;
+        public Map<String, String> m = new HashMap<String, String>();
+    }
+
+
+    @Test
+    public void testSetFieldWithIncompatibleValueKeepsOldValue() {
+        Typed t = new Typed();
+        Map<String, String> m = t.m;
+
+        assertFalse(ObjectInspector.setField(t, "b", "x"));
+        assertFalse(ObjectInspector.setField(t, "n", null));
+        assertFalse(ObjectInspector.setField(t, "n", "abc"));
+        assertFalse(ObjectInspector.setField(t, "n", new Object()));
+        assertFalse(ObjectInspector.setField(t, "m", "str"));
+
+        assertEquals(1, t.b);
+        assertEquals(5, t.n);
+        assertSame(m, t.m);
+
+        // compatible values still work
+        assertTrue(ObjectInspector.setField(t, "n", "7"));
+        assertEquals(7, t.n);
+        assertTrue(ObjectInspector.setField(t, "m", null));
+        assertNull(t.m);
+    }
+
+
+    @Test
+    public void testSetFieldMismatchWarnsOnceThroughCache() {
+        List<String> warnings = new ArrayList<String>();
+        ReflectionCache cache = new ReflectionCache(warnings::add);
+        Typed t = new Typed();
+
+        for (int i = 0; i < 3; i++) {
+            assertFalse(ObjectInspector.setField(cache, t, "b", "x"));
+            assertFalse(ObjectInspector.setField(cache, t, "n", "abc"));
+        }
+
+        assertEquals(1, t.b);
+        assertEquals(5, t.n);
+        assertEquals(warnings.toString(), 2, warnings.size());
+        assertTrue(warnings.get(0), warnings.get(0).contains("field b"));
+        assertTrue(warnings.get(1), warnings.get(1).contains("field n"));
+    }
+
+
     @Test
     public void testGetterOfNonPublicClassIsReadWithoutSetAccessible() throws Exception {
         Object hidden = ReflectionFixtures.hidden();
