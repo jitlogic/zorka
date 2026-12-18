@@ -122,6 +122,25 @@ public class ZorkaLoggerUnitTest {
     }
 
     @Test
+    public void testFormatSlfArgsLiteral() {
+        assertEquals("a x$y b c:\\d", ZorkaTrapperLogger.format("a {} b {}", new Object[]{"x$y", "c:\\d"}));
+        assertEquals("$1", ZorkaTrapperLogger.format("{}", new Object[]{"$1"}));
+        assertEquals("end\\", ZorkaTrapperLogger.format("{}", new Object[]{"end\\"}));
+        assertEquals("com.foo:type=Outer$Inner", ZorkaTrapperLogger.format("{}", new Object[]{"com.foo:type=Outer$Inner"}));
+        assertEquals("null", ZorkaTrapperLogger.format("{}", new Object[]{null}));
+    }
+
+    @Test
+    public void testFormattedLogsLiteralArgs() {
+        ZorkaLoggerFactory lf = ZorkaLoggerFactory.getInstance();
+        ZorkaTrapperLogger l1 = (ZorkaTrapperLogger)lf.getLogger("org.myapp.SomeClass");
+        MemoryTrapper mt = (MemoryTrapper)lf.getTrapper();
+
+        l1.error("x {}", "a$b");
+        assertEquals("x a$b", mt.drain().get(0).getMsg());
+    }
+
+    @Test
     public void testFormattedLogs() {
         ZorkaLoggerFactory lf = ZorkaLoggerFactory.getInstance();
         ZorkaTrapperLogger l1 = (ZorkaTrapperLogger)lf.getLogger("org.myapp.SomeClass");

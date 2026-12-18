@@ -111,7 +111,7 @@ public class ZabbixKeyRegistry {
             String name = e.getKey();
             if (e.getValue().size() > 1) {
                 log.error("Zabbix key '{}' is defined by more than one method of {}: ignored.", name,
-                        cname(target));
+                        target.getClass().getName());
                 AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
                 continue;
             }
@@ -125,15 +125,10 @@ public class ZabbixKeyRegistry {
             ZabbixKeyInfo prev = keys.putIfAbsent(name, info);
             if (prev != null) {
                 log.error("Zabbix key '{}' of {} ({}) is already registered by {}: ignored.", name, owner,
-                        cname(target), prev.owner());
+                        target.getClass().getName(), prev.owner());
                 AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
             }
         }
-    }
-
-    /** Class name for log lines: the slf4j shim of the agent chokes on '$' in arguments. */
-    private static String cname(Object o) {
-        return o.getClass().getName().replace('$', '.');
     }
 
     private static String signature(Method m) {
@@ -165,7 +160,7 @@ public class ZabbixKeyRegistry {
     }
 
     private static void reject(String owner, Object target, Method m, String problem) {
-        log.error("Zabbix key of {} ignored: {}.{}: {}", owner, cname(target), m.getName(), problem);
+        log.error("Zabbix key of {} ignored: {}.{}: {}", owner, target.getClass().getName(), m.getName(), problem);
         AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
     }
 }

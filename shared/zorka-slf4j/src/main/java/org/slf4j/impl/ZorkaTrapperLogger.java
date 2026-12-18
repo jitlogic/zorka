@@ -18,8 +18,6 @@ package org.slf4j.impl;
 import org.slf4j.helpers.MarkerIgnoringBase;
 
 import java.util.Arrays;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import static org.slf4j.spi.LocationAwareLogger.*;
 
@@ -260,19 +258,23 @@ public class ZorkaTrapperLogger extends MarkerIgnoringBase implements ZorkaLogge
         }
     }
 
-    private static final Pattern RE = Pattern.compile("\\{}");
-
     public static String format(String msg, Object[] args) {
-        Matcher m = RE.matcher(msg);
+        StringBuilder sb = new StringBuilder();
+        int from = 0;
+        int pos;
         int i = 0;
-        StringBuffer sb = new StringBuffer();
 
-        while (m.find()) {
-            m.appendReplacement(sb, i < args.length ? ""+args[i] : "");
+        // Arguments are appended literally: no regex replacement semantics, so '$' and '\' are plain characters.
+        while ((pos = msg.indexOf("{}", from)) >= 0) {
+            sb.append(msg, from, pos);
+            if (i < args.length) {
+                sb.append(String.valueOf(args[i]));
+            }
             i++;
+            from = pos + 2;
         }
 
-        m.appendTail(sb);
+        sb.append(msg, from, msg.length());
 
         return sb.toString();
     }
