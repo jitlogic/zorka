@@ -18,9 +18,17 @@
 package com.jitlogic.zorka.core.test.integ;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.Socket;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
-import com.jitlogic.zorka.core.integ.zabbix.ZabbixQueryTranslator;
+import com.jitlogic.zorka.core.integ.zabbix.ZabbixConnectionHandler;
+import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyDispatcher;
+import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyRegistry;
+import com.jitlogic.zorka.core.test.integ.support.ZabbixKeyTestObjects;
 import org.junit.Test;
 
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixRequestHandler;
@@ -58,5 +66,74 @@ public class ZabbixAgentUnitTest {
 		// Check if header and length field is really honoured
 		InputStream is1 = mkIS("ZBXD", 1, 0x0b, 0,0,0,0,0,0,0, "system.loadxxx");
 		assertEquals("system.load", ZabbixRequestHandler.decode(is1));
+	}
+
+
+	/** A socket reading a prepared request and collecting the reply. */
+	private static class FakeSocket extends Socket {
+		private final InputStream in;
+		final ByteArrayOutputStream out = new ByteArrayOutputStream();
+
+		FakeSocket(InputStream in) {
+			this.in = in;
+		}
+
+		@Override
+		public InputStream getInputStream() {
+			return in;
+		}
+
+		@Override
+		public OutputStream getOutputStream() {
+			return out;
+		}
+	}
+
+	private static byte[] reply(String request) throws Exception {
+		ZabbixKeyRegistry registry = new ZabbixKeyRegistry();
+		registry.registerCore(new ZabbixKeyTestObjects.Sample());
+		ExecutorService main = Executors.newSingleThreadExecutor();
+		try {
+			ZabbixKeyDispatcher d = new ZabbixKeyDispatcher(registry, null, Runnable::run, main, 1000, null);
+			byte[] hdr = {'Z', 'B', 'X', 'D', 1, (byte) request.length(), 0, 0, 0, 0, 0, 0, 0};
+			byte[] req = new byte[hdr.length + request.length()];
+			System.arraycopy(hdr, 0, req, 0, hdr.length);
+			System.arraycopy(request.getBytes("ISO-8859-1"), 0, req, hdr.length, request.length());
+			FakeSocket socket = new FakeSocket(new ByteArrayInputStream(req));
+			new ZabbixConnectionHandler(d).getSession(socket).run();
+			return socket.out.toByteArray();
+		} finally {
+			main.shutdownNow();
+		}
+	}
+
+	private static byte[] frame(String body) throws Exception {
+		byte[] b = body.getBytes("ISO-8859-1");
+		byte[] rslt = new byte[13 + b.length];
+		byte[] hdr = {'Z', 'B', 'X', 'D', 1, (byte) b.length, 0, 0, 0, 0, 0, 0, 0};
+		System.arraycopy(hdr, 0, rslt, 0, hdr.length);
+		System.arraycopy(b, 0, rslt, 13, b.length);
+		return rslt;
+	}
+
+	@Test
+	public void testUnknownKeyRepliesNotSupportedWithReason() throws Exception {
+		assertArrayEquals(frame("ZBX_NOTSUPPORTED\0unknown key"), reply("nosuch.key"));
+	}
+
+	@Test
+	public void testKnownKeyReply() throws Exception {
+		assertArrayEquals(frame("str:abc"), reply("t.str[abc]"));
+	}
+
+	@Test
+	public void testWrongArgumentsReplyReason() throws Exception {
+		assertArrayEquals(frame("ZBX_NOTSUPPORTED\0wrong number of arguments"), reply("t.two[abc]"));
+	}
+
+	@Test
+	public void testNullResultAndKeyErrorReplyPlainNotSupported() throws Exception {
+		assertArrayEquals(frame("ZBX_NOTSUPPORTED"), reply("t.null"));
+		assertArrayEquals(frame("ZBX_NOTSUPPORTED"), reply("t.fail"));
 	}
 }

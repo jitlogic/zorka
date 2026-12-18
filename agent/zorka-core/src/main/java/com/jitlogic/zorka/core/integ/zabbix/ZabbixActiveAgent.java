@@ -35,16 +35,14 @@ import java.util.concurrent.TimeUnit;
 
 import com.jitlogic.zorka.common.ZorkaService;
 import com.jitlogic.zorka.common.util.ZorkaRuntimeException;
-import com.jitlogic.zorka.core.integ.QueryTranslator;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
-import com.jitlogic.zorka.core.ZorkaBshAgent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * Zabbix Active Agent integrates Zorka with Zabbix server. It handles incoming zabbix
- * requests and forwards to BSH agent.
+ * requests and answers them through the Zabbix Key dispatcher.
  *
  * @author 
  */
@@ -94,18 +92,15 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 	private ConcurrentLinkedQueue<ActiveCheckResult> resultsQueue;
 	private ScheduledFuture<?> senderTask;
 
-	/* BSH agent */
-	private ZorkaBshAgent agent;
-
-	/* Query translator */
-	protected QueryTranslator translator;
+	/* Zabbix Key dispatcher */
+	private ZabbixKeyDispatcher dispatcher;
 
 
 
 	/**
 	 * Creates zabbix active agent.
 	 */
-	public ZabbixActiveAgent(ZorkaConfig config, ZorkaBshAgent agent, QueryTranslator translator, ScheduledExecutorService scheduledExecutorService) {
+	public ZabbixActiveAgent(ZorkaConfig config, ZabbixKeyDispatcher dispatcher, ScheduledExecutorService scheduledExecutorService) {
 		this.prefix = "zabbix.active";
 		this.config = config;
 		this.defaultPort = 10051;
@@ -113,8 +108,7 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 
 		this.scheduler = scheduledExecutorService;
 
-		this.agent = agent;
-		this.translator = translator;
+		this.dispatcher = dispatcher;
 
 
 		if (null != config.stringCfg(prefix + ".host_metadata", null)) {
@@ -329,8 +323,8 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 
 		// Insert Tasks
 		for (ActiveCheckQueryItem task : tasksToInsert) {
-			if (translator.translate(task.key) != null) {
-				ZabbixActiveTask zabbixActiveTask = new ZabbixActiveTask(agentHost, task, agent, translator, resultsQueue);
+			if (dispatcher.accepts(task.key)) {
+				ZabbixActiveTask zabbixActiveTask = new ZabbixActiveTask(agentHost, task, dispatcher, resultsQueue);
 				ScheduledFuture<?> taskHandler = scheduler.scheduleAtFixedRate(zabbixActiveTask, 5, task.getDelay(), TimeUnit.SECONDS);
 				log.debug("ZabbixActive - task: {}", task.toString());
 				runningTasks.put(task, taskHandler);

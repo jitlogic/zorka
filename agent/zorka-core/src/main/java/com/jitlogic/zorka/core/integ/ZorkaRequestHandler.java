@@ -30,7 +30,7 @@ public interface ZorkaRequestHandler extends ZorkaCallback {
     /**
      * Reads, parses and returns request string
      *
-     * @return request (translated to BSH)
+     * @return request
      *
      * @throws IOException if I/O error occurs
      */

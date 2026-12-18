@@ -18,8 +18,6 @@
 package com.jitlogic.zorka.core.integ.zabbix;
 
 import com.jitlogic.zorka.common.util.ZorkaUtil;
-import com.jitlogic.zorka.core.ZorkaBshAgent;
-import com.jitlogic.zorka.core.integ.QueryTranslator;
 import com.jitlogic.zorka.core.integ.TcpSessionFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,20 +29,18 @@ public class ZabbixConnectionHandler implements TcpSessionFactory {
 
     private static final Logger log = LoggerFactory.getLogger(ZabbixConnectionHandler.class);
 
-    private ZorkaBshAgent agent;
-    private QueryTranslator translator;
+    private final ZabbixKeyDispatcher dispatcher;
 
-    public ZabbixConnectionHandler(ZorkaBshAgent agent, QueryTranslator translator) {
-        this.agent = agent;
-        this.translator = translator;
+    public ZabbixConnectionHandler(ZabbixKeyDispatcher dispatcher) {
+        this.dispatcher = dispatcher;
     }
 
     private void handleRequest(Socket socket) {
         try {
-            ZabbixRequestHandler zch = new ZabbixRequestHandler(socket, translator);
+            ZabbixRequestHandler zch = new ZabbixRequestHandler(socket);
             String req = zch.getReq();
             if (req != null) {
-                agent.exec(req, zch);
+                dispatcher.dispatch(req, zch);
             } else {
                 zch.handleResult(null);
             }

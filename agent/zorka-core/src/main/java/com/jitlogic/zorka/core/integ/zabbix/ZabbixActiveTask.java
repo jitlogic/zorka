@@ -21,8 +21,6 @@ import java.io.IOException;
 import java.util.Date;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
-import com.jitlogic.zorka.core.integ.QueryTranslator;
-import com.jitlogic.zorka.core.ZorkaBshAgent;
 import com.jitlogic.zorka.core.integ.ZorkaRequestHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,17 +32,15 @@ public class ZabbixActiveTask implements Runnable, ZorkaRequestHandler {
 	
 	private String agentHost;
 	private ActiveCheckQueryItem item;
-	private ZorkaBshAgent agent;
-	private QueryTranslator translator;
+	private ZabbixKeyDispatcher dispatcher;
 	private ConcurrentLinkedQueue<ActiveCheckResult> responseQueue;
 	
 	private long clock;
 	
-	public ZabbixActiveTask(String agentHost, ActiveCheckQueryItem item, ZorkaBshAgent agent, QueryTranslator translator, ConcurrentLinkedQueue<ActiveCheckResult> responseQueue){
+	public ZabbixActiveTask(String agentHost, ActiveCheckQueryItem item, ZabbixKeyDispatcher dispatcher, ConcurrentLinkedQueue<ActiveCheckResult> responseQueue){
 		this.agentHost = agentHost;
 		this.item = item;
-		this.agent = agent;
-		this.translator = translator;
+		this.dispatcher = dispatcher;
 		this.responseQueue = responseQueue;
 	}
 	
@@ -53,16 +49,9 @@ public class ZabbixActiveTask implements Runnable, ZorkaRequestHandler {
 		String key = item.getKey();
 		log.debug("Running task: {}", key);
 		try {
-			
-			String expr = translator.translate(key);
-			log.debug("Translated task: {}", expr);
-			
+
 			clock = (new Date()).getTime() / 1000L;
-			if (expr != null) {
-				agent.exec(expr, this);
-			} else {
-				this.handleResult(null);
-			}
+			dispatcher.dispatch(key, this);
 		}
 		catch (Exception ex ) {
 			log.error("Failed to run ZabbixActiveTask key : {}", key, ex);
@@ -99,7 +88,7 @@ public class ZabbixActiveTask implements Runnable, ZorkaRequestHandler {
 	
 	@Override
 	public void handleError(Throwable e) {
-		//
+		log.debug("Task error: {}: {}", item.getKey(), e.getMessage());
 	}
 
 }

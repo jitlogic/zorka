@@ -17,6 +17,7 @@
 
 package com.jitlogic.zorka.core;
 
+import com.jitlogic.zorka.api.ZabbixKey;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -101,6 +102,7 @@ public class ZorkaLib implements ZorkaService {
      *
      * @return string containing agent version
      */
+    @ZabbixKey("zorka.version")
     public String version() {
         return version;
     }
@@ -206,6 +208,7 @@ public class ZorkaLib implements ZorkaService {
      * @param args attribute chain (as in ObjectInspector.get() function)
      * @return retrieved obejct
      */
+    @ZabbixKey("zorka.jmx")
     public Object jmx(Object... args) {
 
         List<Object> argList = Arrays.asList(args);
@@ -504,6 +507,7 @@ public class ZorkaLib implements ZorkaService {
      *             containing statistic
      * @return calculated rate
      */
+    @ZabbixKey("zorka.rate")
     public Double rate(Object... args) {
 
         if (args.length < 5) {
@@ -606,6 +610,7 @@ public class ZorkaLib implements ZorkaService {
      *
      * @return
      */
+    @ZabbixKey("zorka.reload")
     public String reload() {
         instance.reload();
         long l = AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS);

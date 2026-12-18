@@ -17,6 +17,7 @@
 
 package com.jitlogic.zorka.core.integ.zabbix;
 
+import com.jitlogic.zorka.api.ZabbixKey;
 import com.jitlogic.zorka.common.ZorkaService;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
@@ -122,6 +123,7 @@ public class ZabbixLib implements ZorkaService {
      * @param attrs  attribute chain
      * @return JSON string describing discovered objects.
      */
+    @ZabbixKey("zabbix.discovery")
     public String discovery(String mbs, String filter, String... attrs) {
         return new JSONWriter().write(_discovery(mbs, filter, attrs));
     }
@@ -131,6 +133,7 @@ public class ZabbixLib implements ZorkaService {
         return _discovery(QueryDef.NO_NULL_ATTRS, new QueryDef(mbs, filter, attrs));
     }
 
+    @ZabbixKey("zabbix.advertise")
     public String advertise(String...args) {
         return advertisement;
     }

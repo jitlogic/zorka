@@ -24,7 +24,6 @@ import java.io.OutputStream;
 import java.net.Socket;
 
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
-import com.jitlogic.zorka.core.integ.QueryTranslator;
 import com.jitlogic.zorka.core.integ.ZorkaRequestHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,8 +49,6 @@ public class ZabbixRequestHandler implements ZorkaRequestHandler {
      */
     private String req;
 
-    private QueryTranslator translator;
-
     /**
      * Timestamps of beginning and end of request handling.
      */
@@ -68,9 +65,8 @@ public class ZabbixRequestHandler implements ZorkaRequestHandler {
      *
      * @param socket open socket (result from ServerSocket.accept())
      */
-    public ZabbixRequestHandler(Socket socket, QueryTranslator translator) {
+    public ZabbixRequestHandler(Socket socket) {
         this.socket = socket;
-        this.translator = translator;
         this.tStart = System.nanoTime();
 
         AgentDiagnostics.inc(AgentDiagnostics.ZABBIX_REQUESTS);
@@ -186,7 +182,7 @@ public class ZabbixRequestHandler implements ZorkaRequestHandler {
     public String getReq() throws IOException {
         if (req == null) {
             String s = decode(socket.getInputStream());
-            req = translator.translate(s);
+            req = s != null ? s.trim() : null;
         }
         return req;
     } // getReq()
@@ -229,9 +225,15 @@ public class ZabbixRequestHandler implements ZorkaRequestHandler {
         AgentDiagnostics.inc(AgentDiagnostics.ZABBIX_ERRORS);
         try {
             this.tStop = System.nanoTime();
-            log.error("ERROR [t={}ms] + '{}'", (tStop - tStart) / 1000000L, req, e);
+            String reply = ZBX_NOTSUPPORTED;
+            if (e instanceof ZabbixKeyException) {
+                log.debug("ERROR [t={}ms] '{}': {}", (tStop - tStart) / 1000000L, req, e.getMessage());
+                reply += "\0" + e.getMessage();
+            } else {
+                log.error("ERROR [t={}ms] + '{}'", (tStop - tStart) / 1000000L, req, e);
+            }
             AgentDiagnostics.inc(AgentDiagnostics.ZABBIX_TIME, tStop - tStart);
-            send(ZBX_NOTSUPPORTED);
+            send(reply);
         } catch (IOException e1) {
             log.error("I/O Error returning (error) result: {}", e.getMessage());
         } finally {

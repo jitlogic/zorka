@@ -16,6 +16,7 @@
 
 package com.jitlogic.zorka.core.perfmon;
 
+import com.jitlogic.zorka.api.ZabbixKey;
 import com.jitlogic.zorka.common.ZorkaSubmitter;
 import com.jitlogic.zorka.common.http.HttpTextOutput;
 import com.jitlogic.zorka.common.stats.MethodCallStatistics;
@@ -213,11 +214,13 @@ public class PerfMonLib {
         }
     }
 
+    @ZabbixKey("perfmon.threadRankCpu")
     public double threadRankCpu(int avg, int nth) {
         List<ThreadMonitorRankItem> lst = avgList(avg);
         return nth < lst.size() ? lst.get(nth).getAvg() : 0.0;
     }
 
+    @ZabbixKey("perfmon.threadRankName")
     public String threadRankName(int avg, int nth) {
         List<ThreadMonitorRankItem> lst = avgList(avg);
         return nth < lst.size() ? lst.get(nth).getName() : "<N/A>";

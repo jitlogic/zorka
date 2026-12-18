@@ -44,7 +44,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.jitlogic.zorka.api.ModuleCatalog;
+import com.jitlogic.zorka.api.AgentModule;
+import com.jitlogic.zorka.core.mod.ModuleListener;
 import com.jitlogic.zorka.core.mod.ModuleManager;
+import com.jitlogic.zorka.core.mod.ModuleRegistry;
 
 import java.io.File;
 import java.util.Collections;
@@ -169,6 +172,13 @@ public class AgentInstance implements ZorkaService {
 
     private final ModuleManager moduleManager;
 
+    /** Zabbix Keys: core ones registered by {@link #getZabbixKeyRegistry()}, Module ones by a Module listener. */
+    private final ZabbixKeyRegistry zabbixKeyRegistry = new ZabbixKeyRegistry();
+
+    private boolean coreZabbixKeysRegistered;
+
+    private ZabbixKeyDispatcher zabbixKeyDispatcher;
+
     public AgentInstance(AgentConfig config, SpyRetransformer retransformer) {
         this(config, retransformer, Collections.<ModuleCatalog>emptyList());
     }
@@ -180,6 +190,18 @@ public class AgentInstance implements ZorkaService {
         this.config = config;
         this.retransformer = retransformer;
         this.moduleManager = new ModuleManager(this, catalogs);
+        // Uses the final registry only: Modules are created under the Module Registry lock.
+        this.moduleManager.addListener(new ModuleListener() {
+            @Override
+            public void created(String id, AgentModule module) {
+                zabbixKeyRegistry.registerModule(id, module);
+            }
+
+            @Override
+            public void stopped(ModuleRegistry registry) {
+                zabbixKeyRegistry.dropModuleKeys();
+            }
+        });
     }
 
 
@@ -191,6 +213,9 @@ public class AgentInstance implements ZorkaService {
         config.initLoggers();
 
         initBshLibs();
+
+        // Core keys first, so that a Module can never take a core name.
+        getZabbixKeyRegistry();
 
         if (moduleManager.refreshMode()) {
             log.info("Registry mode: creating modules, no BSH scripts loaded.");
@@ -419,16 +444,60 @@ public class AgentInstance implements ZorkaService {
     }
 
 
+    /**
+     * @return the Zabbix Keys of this agent; core keys (ZorkaLib, PerfMonLib, ZabbixLib) are registered
+     */
+    public synchronized ZabbixKeyRegistry getZabbixKeyRegistry() {
+        if (!coreZabbixKeysRegistered) {
+            coreZabbixKeysRegistered = true;
+            zabbixKeyRegistry.registerCore(getZorkaLib());
+            zabbixKeyRegistry.registerCore(getPerfMonLib());
+            zabbixKeyRegistry.registerCore(getZabbixLib());
+        }
+        return zabbixKeyRegistry;
+    }
+
+    /**
+     * @return dispatcher of Zabbix requests: Zabbix Keys first, BSH for what they do not know (until BSH is removed)
+     */
+    public synchronized ZabbixKeyDispatcher getZabbixKeyDispatcher() {
+        if (zabbixKeyDispatcher == null) {
+            long timeout = config.longCfg(ZORKA_REQ_TIMEOUT_PROP, ZORKA_REQ_TIMEOUT_DEFV);
+            final QueryTranslator tr = getTranslator();
+            final ZorkaBshAgent bsh = getZorkaAgent();
+            ZabbixKeyDispatcher.Fallback fallback = new ZabbixKeyDispatcher.Fallback() {
+                @Override
+                public void exec(String request, ZorkaCallback callback) {
+                    String expr;
+                    try {
+                        expr = tr.translate(request);
+                    } catch (RuntimeException e) {
+                        callback.handleError(e);
+                        return;
+                    }
+                    if (expr != null) {
+                        bsh.exec(expr, callback);
+                    } else {
+                        callback.handleResult(null);
+                    }
+                }
+            };
+            zabbixKeyDispatcher = new ZabbixKeyDispatcher(getZabbixKeyRegistry(),
+                    config.stringCfg(ZORKA_PREFIX_PROP, null), getConnExecutor(), getMainExecutor(), timeout, fallback);
+        }
+        return zabbixKeyDispatcher;
+    }
+
     public synchronized ZabbixActiveAgent getZabbixActiveAgent() {
         if (zabbixActiveAgent == null) {
-            zabbixActiveAgent = new ZabbixActiveAgent(config, getZorkaAgent(), getTranslator(), getScheduledExecutor());
+            zabbixActiveAgent = new ZabbixActiveAgent(config, getZabbixKeyDispatcher(), getScheduledExecutor());
         }
         return zabbixActiveAgent;
     }
 
     public synchronized TcpSessionFactory getZabbixAgentConnectionHandler() {
         if (zabbixAgentConnectionHandler == null) {
-            zabbixAgentConnectionHandler = new ZabbixConnectionHandler(getZorkaAgent(), getTranslator());
+            zabbixAgentConnectionHandler = new ZabbixConnectionHandler(getZabbixKeyDispatcher());
         }
         return zabbixAgentConnectionHandler;
     }

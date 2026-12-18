@@ -13,6 +13,9 @@ Zorka 3.0.0 (unreleased): monorepo
   adds or overrides a trigger; agent attributes of Modules always carry `local.pid` and `local.host`;
 * `${...}` paths and attribute lookups no longer fail on inaccessible members on JDK 16+ (null and one warning) and
   cache their lookups;
+* Zabbix Keys (preview): Zabbix queries call `@ZabbixKey` methods before BSH; core keys `zorka.jmx`, `zorka.rate`,
+  `zorka.version`, `zorka.reload`, `perfmon.threadRankCpu`, `perfmon.threadRankName`, `zabbix.discovery`,
+  `zabbix.advertise`; key errors reply `ZBX_NOTSUPPORTED` with a reason (`unknown key`, `wrong number of arguments`, …);
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------
