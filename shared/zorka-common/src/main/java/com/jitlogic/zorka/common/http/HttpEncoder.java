@@ -84,6 +84,9 @@ public class HttpEncoder implements HttpHandler {
     }
 
     private void responseLine(String httpVersion, int status, String statusMessage) {
+        if (statusMessage == null) {
+            statusMessage = HttpStatus.valueOf(status).getReasonPhrase();
+        }
         String respLine = httpVersion + " " + status + " " + statusMessage;
         write(respLine + CRLF);
         if (log.isDebugEnabled()) {
@@ -162,6 +165,9 @@ public class HttpEncoder implements HttpHandler {
 
     @Override
     public HttpMessage handle(HttpMessage m) {
+        // Per-message state: a kept-alive connection reuses this encoder for the next message.
+        state = 0;
+
         if (m.isResponse()) {
             responseLine(m.getVersion(), m.getStatus(), m.getStatusLine());
         } else {

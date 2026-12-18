@@ -54,8 +54,7 @@ public class AgentModulesLifecycleUnitTest {
     static int httpGet(int port, String path) throws IOException {
         HttpURLConnection conn = (HttpURLConnection) new URL("http://127.0.0.1:" + port + path).openConnection();
         conn.setConnectTimeout(2000);
-        // The agent's server leaves the connection open after a 404; the client then reads its body until timeout.
-        conn.setReadTimeout(1000);
+        conn.setReadTimeout(10000);
         try {
             return conn.getResponseCode();
         } finally {

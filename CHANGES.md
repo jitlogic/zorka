@@ -29,6 +29,9 @@ Zorka 3.0.0 (unreleased): monorepo
 * `tracer.propagation = jaeger` works (it aborted `tracer.bsh`);
 * LDAP searches with filter arguments (`InitialDirContext.search(String, String, Object[], SearchControls)`) record
   the formatted filter as `db.statement` (it went to an attribute `FILTER`);
+* the agent's HTTP server (e.g. Prometheus `/metrics`) sent malformed responses after the first one on a kept-alive
+  connection (a 404 had no `Content-Length` and never ended its headers, so clients waited for the read timeout);
+  every response on a connection is complete now, and a 404 has its reason phrase;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------
