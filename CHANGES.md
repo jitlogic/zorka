@@ -7,6 +7,7 @@ Zorka 3.0.0 (unreleased): monorepo
 * every module is `com.jitlogic.zorka` at 3.0.0-SNAPSHOT (zico modules moved from `com.jitlogic.zico`, Java
   packages unchanged);
 * zico uses zorka-common from the build (no vendored jar);
+* new `java -jar zorka.jar ext-check <jar>`: checks an Extension jar against the Policy Check;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

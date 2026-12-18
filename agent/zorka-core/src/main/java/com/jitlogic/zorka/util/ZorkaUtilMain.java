@@ -30,6 +30,7 @@ public class ZorkaUtilMain {
         err.println("Available commands: ");
         err.println(" ztx <args> - process and filter ZTX files");
         err.println(" zico <args> - ZICO collector connection handling");
+        err.println(" ext-check <jar> - check an Extension jar against the Policy Check");
     }
 
     public static void main(String[] args) throws IOException {
@@ -41,6 +42,8 @@ public class ZorkaUtilMain {
             ZtxProcCommand.main(args);
         } else if ("zico".equalsIgnoreCase(args[0])) {
             ZtxZicoCommand.main(args);
+        } else if ("ext-check".equalsIgnoreCase(args[0])) {
+            System.exit(ExtCheckCommand.run(args, System.out, System.err));
         } else if ("help".equals(args[0])) {
             help(null);
         } else {
