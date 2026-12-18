@@ -21,6 +21,8 @@ Zorka 3.0.0 (unreleased): monorepo
   contained, and an Extension reaching `ext.error.limit` errors (default 100, 0 = never) is tripped until reload;
 * Extension diagnostics: Zabbix Key `zorka.extensions[]`, counter `ExtErrors`, `ZorkaControl` attributes
   `Extensions` and `ModuleErrors` (errors per Module, built-in Modules included);
+* sample Extension `zorka-ext-sample` (`sample.request` span attribute, `sample.requests` key; takes over from `sample.bsh`)
+  and `zorka-ext-testkit` for testing Extension Modules against the real agent core without instrumentation;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------
