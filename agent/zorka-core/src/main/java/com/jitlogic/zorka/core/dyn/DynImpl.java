@@ -79,7 +79,13 @@ public final class DynImpl implements Dyn {
         }
     };
 
-    private final boolean glue;
+    /** Builds the glue factory of one (interface, receiver class); a seam of the fallback to the Proxy. */
+    interface GlueMaker {
+        GlueFactory build(DynImpl dyn, Class<?> iface, Class<?> receiver) throws Exception;
+    }
+
+    /** Null: no glue, the Proxy only. */
+    private final GlueMaker glueMaker;
 
     /** Glue factories per interface, each a {@link ClassValue} of the receiver class. */
     private final ConcurrentMap<Class<?>, ClassValue<GlueFactory>> glues =
@@ -97,9 +103,14 @@ public final class DynImpl implements Dyn {
      * @param glue     false: {@link #as} always answers with the reflective Proxy, never with generated glue
      */
     public DynImpl(Consumer<String> warnings, boolean glue) {
+        this(warnings, glue ? GlueBuilder::build : null);
+    }
+
+    /** @param glueMaker builds the glue factories; null: {@link #as} always answers with the Proxy */
+    DynImpl(Consumer<String> warnings, GlueMaker glueMaker) {
         this.sink = warnings;
         this.cache = new ReflectionCache(warnings);
-        this.glue = glue;
+        this.glueMaker = glueMaker;
     }
 
     /** The warning sink; glue classes report through it too. */
@@ -289,7 +300,7 @@ public final class DynImpl implements Dyn {
      * the check: generated glue, or the {@link Proxy} when glue is off or cannot be built.
      */
     Object glue(Class<?> iface, Object obj) {
-        if (!glue) {
+        if (glueMaker == null) {
             return proxy(iface, obj);
         }
         ClassValue<GlueFactory> factories = glues.get(iface);
@@ -312,7 +323,7 @@ public final class DynImpl implements Dyn {
         @Override
         protected GlueFactory computeValue(Class<?> receiver) {
             try {
-                return GlueBuilder.build(DynImpl.this, iface, receiver);
+                return glueMaker.build(DynImpl.this, iface, receiver);
             } catch (Exception | LinkageError e) {
                 warn("Cannot generate glue of " + iface.getName() + " for " + receiver.getName() + ", using a proxy: " + e);
                 return new GlueFactory() {

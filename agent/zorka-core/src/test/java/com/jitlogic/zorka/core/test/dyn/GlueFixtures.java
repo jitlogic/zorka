@@ -259,6 +259,17 @@ public final class GlueFixtures {
         String over(Object o);
     }
 
+    /** Declares {@code wrap(Object)}, the method {@code GlueFactory} used to put on every glue class. */
+    public interface Wrapper {
+        Object wrap(Object o);
+    }
+
+    public static class Boxer {
+        public Object wrap(Object o) {
+            return "[" + o + "]";
+        }
+    }
+
     /** Has the {@code greet} of the Extension-like interface {@code ext.Greeter}. */
     public static class Greets {
         public String greet(String who) {

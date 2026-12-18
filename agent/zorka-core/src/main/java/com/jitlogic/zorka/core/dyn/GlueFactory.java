@@ -18,8 +18,8 @@
 package com.jitlogic.zorka.core.dyn;
 
 /**
- * Implemented by every generated glue class: {@link #wrap} makes a glue instance forwarding to another receiver of
- * the same class. Public because the generated classes live in their own loader.
+ * Implemented by the factory class generated next to every glue class: {@link #wrap} makes a glue instance
+ * forwarding to a receiver of the class the glue was built for. Public because the generated classes live in their own loader.
  */
 public interface GlueFactory {
 

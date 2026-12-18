@@ -112,7 +112,7 @@ final class GlueBuilder {
         this.self = PACKAGE + (simple.isEmpty() ? "Glue" : simple) + "$G" + SEQ.incrementAndGet();
     }
 
-    /** A prototype of the glue class for receivers of class {@code receiver}; its {@code wrap} makes the glue objects. */
+    /** A factory of glue objects for receivers of class {@code receiver}: an instance of the class generated next to the glue class. */
     static GlueFactory build(DynImpl dyn, Class<?> iface, Class<?> receiver) throws Exception {
         return new GlueBuilder(dyn, iface, receiver).build();
     }
@@ -358,11 +358,10 @@ final class GlueBuilder {
             }
         };
         cw.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL | Opcodes.ACC_SUPER | Opcodes.ACC_SYNTHETIC,
-                self, null, OBJECT, new String[]{Type.getInternalName(iface), FACTORY});
+                self, null, OBJECT, new String[]{Type.getInternalName(iface)});
         cw.visitField(Opcodes.ACC_PRIVATE | Opcodes.ACC_FINAL, "ctx", CTX_DESC, null, null).visitEnd();
         cw.visitField(Opcodes.ACC_PRIVATE | Opcodes.ACC_FINAL, "r", "Ljava/lang/Object;", null, null).visitEnd();
         constructor(cw);
-        wrap(cw);
         objectMethods(cw);
 
         Method[] ms = methods.toArray(new Method[0]);
@@ -388,8 +387,9 @@ final class GlueBuilder {
             }
         }
         GlueLoader loader = new GlueLoader(receiver.getClassLoader(), bridged);
-        Class<?> g = loader.define(self.replace('/', '.'), cw.toByteArray());
-        return (GlueFactory) g.getConstructor(GlueContext.class, Object.class).newInstance(ctx, null);
+        loader.define(self.replace('/', '.'), cw.toByteArray());
+        Class<?> f = loader.define(self.replace('/', '.') + "$F", factory());
+        return (GlueFactory) f.getConstructor(GlueContext.class).newInstance(ctx);
     }
 
     private static void bridge(Map<String, Class<?>> map, Class<?> c) {
@@ -412,18 +412,46 @@ final class GlueBuilder {
         mv.visitEnd();
     }
 
-    private void wrap(ClassWriter cw) {
+    /**
+     * The class of the factory: it sits next to the glue class instead of being it, so no interface method can
+     * clash with {@code wrap} and glue objects do not show {@link GlueFactory}.
+     */
+    private byte[] factory() {
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS) {
+            @Override
+            protected String getCommonSuperClass(String a, String b) {
+                throw new IllegalStateException("glue must not need common super classes: " + a + ", " + b);
+            }
+        };
+        String f = self + "$F";
+        cw.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL | Opcodes.ACC_SUPER | Opcodes.ACC_SYNTHETIC,
+                f, null, OBJECT, new String[]{FACTORY});
+        cw.visitField(Opcodes.ACC_PRIVATE | Opcodes.ACC_FINAL, "ctx", CTX_DESC, null, null).visitEnd();
+
+        MethodVisitor init = cw.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "(" + CTX_DESC + ")V", null, null);
+        init.visitCode();
+        init.visitVarInsn(Opcodes.ALOAD, 0);
+        init.visitMethodInsn(Opcodes.INVOKESPECIAL, OBJECT, "<init>", "()V", false);
+        init.visitVarInsn(Opcodes.ALOAD, 0);
+        init.visitVarInsn(Opcodes.ALOAD, 1);
+        init.visitFieldInsn(Opcodes.PUTFIELD, f, "ctx", CTX_DESC);
+        init.visitInsn(Opcodes.RETURN);
+        init.visitMaxs(0, 0);
+        init.visitEnd();
+
         MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PUBLIC, "wrap", "(Ljava/lang/Object;)Ljava/lang/Object;", null, null);
         mv.visitCode();
         mv.visitTypeInsn(Opcodes.NEW, self);
         mv.visitInsn(Opcodes.DUP);
         mv.visitVarInsn(Opcodes.ALOAD, 0);
-        mv.visitFieldInsn(Opcodes.GETFIELD, self, "ctx", CTX_DESC);
+        mv.visitFieldInsn(Opcodes.GETFIELD, f, "ctx", CTX_DESC);
         mv.visitVarInsn(Opcodes.ALOAD, 1);
         mv.visitMethodInsn(Opcodes.INVOKESPECIAL, self, "<init>", "(" + CTX_DESC + "Ljava/lang/Object;)V", false);
         mv.visitInsn(Opcodes.ARETURN);
         mv.visitMaxs(0, 0);
         mv.visitEnd();
+        cw.visitEnd();
+        return cw.toByteArray();
     }
 
     /** {@code equals}, {@code hashCode} and {@code toString} go to the receiver, as with the Proxy fallback. */

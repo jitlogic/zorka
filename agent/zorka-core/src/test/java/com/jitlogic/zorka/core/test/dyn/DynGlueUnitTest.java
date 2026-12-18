@@ -18,6 +18,7 @@
 package com.jitlogic.zorka.core.test.dyn;
 
 import com.jitlogic.zorka.core.dyn.DynImpl;
+import com.jitlogic.zorka.core.dyn.GlueFactory;
 import com.jitlogic.zorka.core.test.dyn.GlueFixtures.*;
 import org.junit.Test;
 import org.objectweb.asm.ClassWriter;
@@ -60,6 +61,16 @@ public class DynGlueUnitTest {
 
         assertFalse(Proxy.isProxyClass(n.getClass()));
         assertEquals("plain", n.name());
+        assertWarnings(0);
+    }
+
+    @Test
+    public void testInterfaceMethodWrapGetsGlue() {
+        Wrapper w = dyn.as(Wrapper.class, new Boxer());
+
+        assertFalse(Proxy.isProxyClass(w.getClass()));
+        assertEquals("[x]", w.wrap("x"));
+        assertFalse(w instanceof GlueFactory);
         assertWarnings(0);
     }
 
