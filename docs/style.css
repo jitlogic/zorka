@@ -1,0 +1,100 @@
+/* zorka docs: colours after the zorka website theme */
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: #333;
+  color: #aaa;
+  font-family: "PT Sans", sans-serif;
+  line-height: 1.5;
+}
+
+body {
+  display: flex;
+  align-items: flex-start;
+}
+
+nav.toc {
+  flex: 0 0 18em;
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 1em;
+  background: #3a3a3a;
+  font-size: 0.9em;
+}
+
+nav.toc ul {
+  list-style: none;
+  margin: 0;
+  padding-left: 1em;
+}
+
+nav.toc > ul {
+  padding-left: 0;
+}
+
+nav.toc a.current {
+  color: #ff7800;
+  font-weight: bold;
+}
+
+main {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 60em;
+  padding: 1em 2em;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  color: #ddd;
+}
+
+a {
+  color: #d84e00;
+  text-decoration: none;
+}
+
+a:hover {
+  color: #ff7800;
+  text-decoration: underline;
+}
+
+strong {
+  color: #f46800;
+}
+
+code {
+  color: #fff;
+  font-family: monospace;
+}
+
+pre {
+  background: #3a3a3a;
+  border: 1px solid #555;
+  border-radius: 0.25em;
+  padding: 0.5em 0.75em;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+img {
+  max-width: 100%;
+}
+
+br.small-screen {
+  display: none;
+}
+
+@media (max-width: 50em) {
+  body {
+    display: block;
+  }
+
+  nav.toc {
+    min-height: 0;
+  }
+
+  br.small-screen {
+    display: inline;
+  }
+}
