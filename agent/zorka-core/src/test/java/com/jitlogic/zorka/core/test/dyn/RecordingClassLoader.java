@@ -16,16 +16,21 @@
 
 package com.jitlogic.zorka.core.test.dyn;
 
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Class loader of the Dyn class loading tests: defines fake classes from bytes, records every class name
- * requested through {@code loadClass}, and refuses (ClassNotFoundException) the names it was told to.
+ * requested through {@code loadClass}, and refuses (ClassNotFoundException) the names it was told to. The bytes of
+ * the classes it defines are served as resources, like a real application loader does.
  */
 public class RecordingClassLoader extends ClassLoader {
 
@@ -38,8 +43,26 @@ public class RecordingClassLoader extends ClassLoader {
         this.refused = new HashSet<String>(Arrays.asList(refused));
     }
 
+    private final Map<String, byte[]> defined = new ConcurrentHashMap<String, byte[]>();
+
     public Class<?> define(String name, byte[] bytes) {
+        defined.put(name.replace('.', '/') + ".class", bytes);
         return defineClass(name, bytes, 0, bytes.length);
+    }
+
+    /** Binary names of the classes defined here. */
+    public Set<String> definedNames() {
+        Set<String> r = new HashSet<String>();
+        for (String res : defined.keySet()) {
+            r.add(res.substring(0, res.length() - ".class".length()).replace('/', '.'));
+        }
+        return r;
+    }
+
+    @Override
+    public InputStream getResourceAsStream(String name) {
+        byte[] b = defined.get(name);
+        return b != null ? new ByteArrayInputStream(b) : super.getResourceAsStream(name);
     }
 
     @Override

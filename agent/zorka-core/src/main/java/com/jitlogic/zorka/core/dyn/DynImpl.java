@@ -37,6 +37,8 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.function.Consumer;
 
 /**
@@ -77,12 +79,27 @@ public final class DynImpl implements Dyn {
         }
     };
 
+    private final boolean glue;
+
+    /** Glue factories per interface, each a {@link ClassValue} of the receiver class. */
+    private final ConcurrentMap<Class<?>, ClassValue<GlueFactory>> glues =
+            new ConcurrentHashMap<Class<?>, ClassValue<GlueFactory>>();
+
     /**
      * @param warnings receives each warning (see {@link Dyn})
      */
     public DynImpl(Consumer<String> warnings) {
+        this(warnings, true);
+    }
+
+    /**
+     * @param warnings receives each warning (see {@link Dyn})
+     * @param glue     false: {@link #as} always answers with the reflective Proxy, never with generated glue
+     */
+    public DynImpl(Consumer<String> warnings, boolean glue) {
         this.sink = warnings;
         this.cache = new ReflectionCache(warnings);
+        this.glue = glue;
     }
 
     /** The warning sink; glue classes report through it too. */
@@ -94,6 +111,11 @@ public final class DynImpl implements Dyn {
 
     @Override
     public Object call(Object obj, String name, Object... args) {
+        return invoke(obj, name, args, true);
+    }
+
+    /** {@link #call}; {@code warnMisses} false keeps silent about a missing method (glue has warned already). */
+    Object invoke(Object obj, String name, Object[] args, boolean warnMisses) {
         if (obj == null || name == null) {
             return null;
         }
@@ -103,7 +125,7 @@ public final class DynImpl implements Dyn {
             Class<?> clazz = obj.getClass();
             e = cache.methods(clazz, name, a.length);
             if (!e.usable()) {
-                if (e.reason() == ReflectionCache.Reason.MISSING) {
+                if (warnMisses && e.reason() == ReflectionCache.Reason.MISSING) {
                     cache.warnOnce(e, "No method " + name + "/" + a.length + " in " + clazz.getName());
                 }
                 return null;
@@ -264,10 +286,43 @@ public final class DynImpl implements Dyn {
 
     /**
      * Last step of {@link #as}: an object of {@code iface} that forwards to {@code obj}. The interface has passed
-     * the check. Here a {@link Proxy}; generated glue replaces it and keeps the proxy as its fallback.
+     * the check: generated glue, or the {@link Proxy} when glue is off or cannot be built.
      */
     Object glue(Class<?> iface, Object obj) {
-        return proxy(iface, obj);
+        if (!glue) {
+            return proxy(iface, obj);
+        }
+        ClassValue<GlueFactory> factories = glues.get(iface);
+        if (factories == null) {
+            glues.putIfAbsent(iface, new GlueFactories(iface));
+            factories = glues.get(iface);
+        }
+        return factories.get(obj.getClass()).wrap(obj);
+    }
+
+    /** Builds the factory of one (interface, receiver class), once; a Proxy factory when no glue can be built. */
+    private final class GlueFactories extends ClassValue<GlueFactory> {
+
+        private final Class<?> iface;
+
+        GlueFactories(Class<?> iface) {
+            this.iface = iface;
+        }
+
+        @Override
+        protected GlueFactory computeValue(Class<?> receiver) {
+            try {
+                return GlueBuilder.build(DynImpl.this, iface, receiver);
+            } catch (Exception | LinkageError e) {
+                warn("Cannot generate glue of " + iface.getName() + " for " + receiver.getName() + ", using a proxy: " + e);
+                return new GlueFactory() {
+                    @Override
+                    public Object wrap(Object o) {
+                        return proxy(iface, o);
+                    }
+                };
+            }
+        }
     }
 
     Object proxy(Class<?> iface, Object obj) {
@@ -304,7 +359,7 @@ public final class DynImpl implements Dyn {
         }
     }
 
-    private Object convert(Class<?> rt, Object r) {
+    Object convert(Class<?> rt, Object r) {
         if (rt == void.class) {
             return null;
         }
@@ -331,7 +386,7 @@ public final class DynImpl implements Dyn {
     // ---- interface check --------------------------------------------------------------------------------------
 
     /** {@code java.*} and {@code javax.*} types of the bootstrap or platform loader (and primitives). */
-    private static boolean isJdk(Class<?> c) {
+    static boolean isJdk(Class<?> c) {
         while (c.isArray()) {
             c = c.getComponentType();
         }

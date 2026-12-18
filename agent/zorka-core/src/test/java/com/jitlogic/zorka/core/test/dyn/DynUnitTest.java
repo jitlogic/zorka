@@ -44,7 +44,7 @@ public class DynUnitTest {
 
     private final List<String> warnings = new ArrayList<String>();
 
-    private final DynImpl dyn = new DynImpl(warnings::add);
+    private final DynImpl dyn = new DynImpl(warnings::add, false);
 
     private void assertWarnings(int expected) {
         assertEquals(warnings.toString(), expected, warnings.size());
