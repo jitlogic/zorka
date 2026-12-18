@@ -99,6 +99,10 @@ public class ZorkaUtil {
             return castDouble(val);
         } else if (c == Short.class || c == Short.TYPE) {
             return castShort(val);
+        } else if (c == Byte.class || c == Byte.TYPE) {
+            return castByte(val);
+        } else if (c == Character.class || c == Character.TYPE) {
+            return castChar(val);
         } else if (c == Float.class || c == Float.TYPE) {
             return castFloat(val);
         }
@@ -124,6 +128,27 @@ public class ZorkaUtil {
         return (val instanceof String)
                 ? Short.parseShort(val.toString().trim())
                 : ((Number) val).shortValue();
+    }
+
+    private static byte castByte(Object val) {
+        return (val instanceof String)
+                ? Byte.parseByte(val.toString().trim())
+                : ((Number) val).byteValue();
+    }
+
+    /** A char is text or a code unit: a string must be exactly one character long (not trimmed). */
+    private static char castChar(Object val) {
+        if (val instanceof Character) {
+            return (Character) val;
+        }
+        if (val instanceof String) {
+            String s = (String) val;
+            if (s.length() != 1) {
+                throw new IllegalArgumentException("cannot convert string of length " + s.length() + " to char");
+            }
+            return s.charAt(0);
+        }
+        return (char) ((Number) val).intValue();
     }
 
     private static double castDouble(Object val) {

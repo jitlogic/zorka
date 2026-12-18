@@ -328,6 +328,45 @@ public class ObjectInspectorUnitTest extends CommonFixture {
     }
 
 
+    public static class Narrow {
+        public byte b;
+        public Byte bb;
+        public char c;
+        public Character cc;
+    }
+
+
+    @Test
+    public void testSetFieldOnByteAndCharFields() {
+        List<String> warnings = new ArrayList<String>();
+        ReflectionCache cache = new ReflectionCache(warnings::add);
+        Narrow n = new Narrow();
+
+        assertTrue(ObjectInspector.setField(cache, n, "b", Byte.valueOf((byte) 2)));
+        assertTrue(ObjectInspector.setField(cache, n, "bb", Byte.valueOf((byte) 3)));
+        assertTrue(ObjectInspector.setField(cache, n, "c", Character.valueOf('x')));
+        assertTrue(ObjectInspector.setField(cache, n, "cc", Character.valueOf('y')));
+
+        // JSON-like values: numbers arrive as Long, strings as String
+        assertTrue(ObjectInspector.setField(cache, n, "b", 7L));
+        assertTrue(ObjectInspector.setField(cache, n, "bb", 8L));
+        assertTrue(ObjectInspector.setField(cache, n, "c", "z"));
+
+        assertEquals(7, n.b);
+        assertEquals(Byte.valueOf((byte) 8), n.bb);
+        assertEquals('z', n.c);
+        assertEquals(Character.valueOf('y'), n.cc);
+        assertTrue(warnings.toString(), warnings.isEmpty());
+
+        // a value that cannot be converted is rejected, the field keeps its value and one warning is logged
+        assertFalse(ObjectInspector.setField(cache, n, "c", "xy"));
+        assertFalse(ObjectInspector.setField(cache, n, "c", "xy"));
+        assertEquals('z', n.c);
+        assertEquals(1, warnings.size());
+        assertTrue(warnings.get(0), warnings.get(0).contains("field c"));
+    }
+
+
     @Test
     public void testGetterOfNonPublicClassIsReadWithoutSetAccessible() throws Exception {
         Object hidden = ReflectionFixtures.hidden();

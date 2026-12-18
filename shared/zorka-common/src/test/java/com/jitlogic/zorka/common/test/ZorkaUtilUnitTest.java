@@ -87,6 +87,43 @@ public class ZorkaUtilUnitTest {
     }
 
     @Test
+    public void testCoerceToByte() {
+        assertEquals(Byte.valueOf((byte) 2), ZorkaUtil.coerce((byte) 2, Byte.TYPE));
+        assertEquals(Byte.valueOf((byte) 7), ZorkaUtil.coerce(7L, Byte.class));
+        assertEquals(Byte.valueOf((byte) 3), ZorkaUtil.coerce(3.9, Byte.TYPE));
+        assertEquals(Byte.valueOf((byte) 12), ZorkaUtil.coerce(" 12 ", Byte.class));
+    }
+
+    @Test(expected = NumberFormatException.class)
+    public void testCoerceOutOfRangeStringToByteIsRejected() {
+        ZorkaUtil.coerce("300", Byte.TYPE);
+    }
+
+    @Test(expected = NumberFormatException.class)
+    public void testCoerceNonNumericStringToByteIsRejected() {
+        ZorkaUtil.coerce("x", Byte.TYPE);
+    }
+
+    @Test
+    public void testCoerceToChar() {
+        assertEquals(Character.valueOf('a'), ZorkaUtil.coerce('a', Character.TYPE));
+        assertEquals(Character.valueOf('a'), ZorkaUtil.coerce('a', Character.class));
+        assertEquals(Character.valueOf('z'), ZorkaUtil.coerce("z", Character.TYPE));
+        assertEquals(Character.valueOf(' '), ZorkaUtil.coerce(" ", Character.class));
+        assertEquals(Character.valueOf('A'), ZorkaUtil.coerce(65, Character.TYPE));
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testCoerceLongStringToCharIsRejected() {
+        ZorkaUtil.coerce("ab", Character.TYPE);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testCoerceEmptyStringToCharIsRejected() {
+        ZorkaUtil.coerce("", Character.TYPE);
+    }
+
+    @Test
     public void testIpv4Normalization() throws Exception {
         assertEquals("127.0.0.1", ipv4("127.0.0.1", "1.2.3.4"));
         assertEquals("127.0.0.1", ipv4("/127.0.0.1", "1.2.3.4"));
