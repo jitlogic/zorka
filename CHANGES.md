@@ -35,6 +35,12 @@ Zorka 3.0.0 (unreleased): monorepo
 * Modules `http`, `apache/catalina` and `apache/tomcat`: generic servlets record `STATUS`/`USER` (status, user and error
   marking work), `REDIRECT` is set, outgoing catalina headers keep their first value, `http.headers.include`/`.exclude`/
   `.maxlen` apply, `http.threads` and `tomcat.thread_util` return numbers; `http.sla` is gone;
+* fixed in the web service Modules (`soap`, `rest`, `apache/cxf`, `apache/axis2`, `libs/jersey`): Jersey traces carried the
+  literal `SERVICE` as `rest.service`; Axis2 took the service name only with `soap.fetch.xml.in` and captured the SOAP
+  envelope regardless of it; CXF SOAP/REST server traces ignored `soap.trace.time`/`rest.trace.time` (milliseconds taken
+  as nanoseconds);
+* removed from the web service Modules: unused CXF XML capture code and the keys without effect `soap.fetch.xml.out`,
+  `soap.fetch.xml.limit`, `rest.fetch.args`, `rest.fetch.limit`;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------
