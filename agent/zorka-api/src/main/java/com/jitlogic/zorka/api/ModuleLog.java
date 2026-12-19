@@ -21,8 +21,9 @@ package com.jitlogic.zorka.api;
  * Logging of a Module: messages go to the agent's own log, so a Module never touches the logging library of the
  * application or the agent's relocated one.
  *
- * <p>A message is a format string, filled from {@code args} as the agent log does. When the last argument is a
- * {@link Throwable}, it is not used for formatting: its stack trace is logged with the message.</p>
+ * <p>A message may contain {@code {}} placeholders, filled in order from {@code args} as slf4j does; {@code %} has no
+ * special meaning. When the last argument is a {@link Throwable}, it is not used for formatting: its stack trace is
+ * logged with the message.</p>
  */
 public interface ModuleLog {
 

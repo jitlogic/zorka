@@ -22,11 +22,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.impl.ZorkaLogLevel;
 import org.slf4j.impl.ZorkaLoggerFactory;
+import org.slf4j.impl.ZorkaTrapperLogger;
 
 /**
  * {@link ModuleLog} of one Module: traps messages into the agent log with the Module id as tag, as
  * {@code ZorkaLib.log} does. Debug messages follow the level of logger {@code com.jitlogic.zorka.mod.<id>}
- * ({@code log} and {@code log.<prefix>} keys).
+ * ({@code log} and {@code log.<prefix>} keys). {@code {}} placeholders of a message are filled from the arguments
+ * (as the agent's slf4j loggers do) before it is trapped, so the trapper gets a finished text and no arguments.
  */
 public class ModuleLogImpl implements ModuleLog {
 
@@ -74,6 +76,7 @@ public class ModuleLogImpl implements ModuleLog {
             ex = (Throwable) args[args.length - 1];
             args = args.length > 1 ? ZorkaUtil.clipArray(args, -1) : new Object[0];
         }
-        ZorkaLoggerFactory.getInstance().getTrapper().trap(level, tag, message, ex, args);
+        String text = ZorkaTrapperLogger.format(message != null ? message : "null", args);
+        ZorkaLoggerFactory.getInstance().getTrapper().trap(level, tag, text, ex);
     }
 }

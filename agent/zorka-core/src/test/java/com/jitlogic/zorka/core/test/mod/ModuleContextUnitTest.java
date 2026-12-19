@@ -197,13 +197,14 @@ public class ModuleContextUnitTest extends ZorkaFixture {
         assertEquals(3, msgs.size());
         assertEquals(ZorkaLogLevel.INFO, msgs.get(0).getLogLevel());
         assertEquals("my/mod", msgs.get(0).getTag());
-        assertEquals("hello {}", msgs.get(0).getMsg());
-        assertArrayEquals(new Object[]{"world"}, msgs.get(0).getArgs());
+        assertEquals("hello world", msgs.get(0).getMsg());
+        assertArrayEquals(new Object[0], msgs.get(0).getArgs());
         assertNull(msgs.get(0).getE());
         assertEquals(ZorkaLogLevel.WARN, msgs.get(1).getLogLevel());
         assertEquals(ZorkaLogLevel.ERROR, msgs.get(2).getLogLevel());
         assertSame(ex, msgs.get(2).getE());
-        assertArrayEquals(new Object[]{1}, msgs.get(2).getArgs());
+        assertEquals("failed 1", msgs.get(2).getMsg());
+        assertArrayEquals(new Object[0], msgs.get(2).getArgs());
     }
 
     @Test
@@ -268,7 +269,7 @@ public class ModuleContextUnitTest extends ZorkaFixture {
         ctx.log().warn("careful {}", 1);
         List<MemoryTrapper.TrapperMessage> msgs = traps("c");
         assertEquals(1, msgs.size());
-        assertEquals("careful {}", msgs.get(0).getMsg());
+        assertEquals("careful 1", msgs.get(0).getMsg());
     }
 
     @Test
