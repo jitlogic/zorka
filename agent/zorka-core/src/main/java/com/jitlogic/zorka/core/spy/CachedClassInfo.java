@@ -23,12 +23,20 @@ public class CachedClassInfo {
     private final int flags;
     private final String name, superclassName;
     private final String[] interfaceNames;
+    private final String[] classAnnotations, methodAnnotations;
 
     CachedClassInfo(int flags, String name, String superclassName, String[] interfaceNames) {
+        this(flags, name, superclassName, interfaceNames, null, null);
+    }
+
+    CachedClassInfo(int flags, String name, String superclassName, String[] interfaceNames,
+                    String[] classAnnotations, String[] methodAnnotations) {
         this.name = name;
         this.superclassName = superclassName;
         this.interfaceNames = interfaceNames;
         this.flags = flags;
+        this.classAnnotations = classAnnotations;
+        this.methodAnnotations = methodAnnotations;
     }
 
     public String getClassName() {
@@ -41,6 +49,22 @@ public class CachedClassInfo {
 
     public String[] getInterfaceNames() {
         return interfaceNames;
+    }
+
+    /**
+     * @return descriptors ({@code Lpkg.Name;}) of annotations of the class itself, or null if the class file was
+     * not read (the entry comes from a resident class)
+     */
+    public String[] getClassAnnotations() {
+        return classAnnotations;
+    }
+
+    /**
+     * @return descriptors of annotations of its methods (constructors and static initialisers excluded), or null
+     * if the class file was not read
+     */
+    public String[] getMethodAnnotations() {
+        return methodAnnotations;
     }
 
     public boolean isInterface() {

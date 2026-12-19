@@ -30,8 +30,27 @@ public interface SpyMatcherSet {
      * @param methodAnnotations list of class names of method annotations
      * @return true if method matches
      */
-    boolean methodMatch(String className, List<String> superclasses,
-                        List<String> classAnnotations, List<String> classInterfaces,
+    default boolean methodMatch(String className, List<String> superclasses,
+                                List<String> classAnnotations, List<String> classInterfaces,
+                                int access, String methodName,
+                                String methodSignature, List<String> methodAnnotations) {
+        return methodMatch(className, superclasses, superclasses, classAnnotations, classInterfaces, classInterfaces,
+                access, methodName, methodSignature, methodAnnotations);
+    }
+
+    /**
+     * As {@link #methodMatch(String, List, List, List, int, String, String, List)}, with the transitive lists too:
+     * each matcher with {@link SpyMatcher#RECURSIVE} flag looks for superclass and interface in the transitive list,
+     * other matchers in the direct one. A null transitive list stands for the direct one.
+     *
+     * @param superclasses      direct superclass name
+     * @param allSuperclasses   all superclasses, nearest first (null: only direct)
+     * @param classInterfaces   interfaces declared by this class
+     * @param allInterfaces     interfaces declared by this class, any superclass or any super-interface (null: only
+     *                          direct)
+     */
+    boolean methodMatch(String className, List<String> superclasses, List<String> allSuperclasses,
+                        List<String> classAnnotations, List<String> classInterfaces, List<String> allInterfaces,
                         int access, String methodName,
                         String methodSignature, List<String> methodAnnotations);
 

@@ -333,14 +333,14 @@ public class SpyLib implements com.jitlogic.zorka.api.Spy {
     }
 
     /**
-     * Creates new matcher that will match methods by method annotation.
+     * Creates new matcher that will match methods (of any access, but constructors) by method annotation.
      *
      * @param classPattern     class name pattern
      * @param methodAnnotation method annotation patten
      * @return spy matcher object
      */
     public SpyMatcher byMethodAnnotation(String classPattern, String methodAnnotation) {
-        return new SpyMatcher(SpyMatcher.BY_CLASS_NAME | SpyMatcher.BY_METHOD_ANNOTATION, 1,
+        return new SpyMatcher(SpyMatcher.BY_CLASS_NAME | SpyMatcher.BY_METHOD_ANNOTATION | SpyMatcher.NO_CONSTRUCTORS, 0,
                 classPattern, "L" + methodAnnotation + ";", null);
     }
 
@@ -388,14 +388,42 @@ public class SpyLib implements com.jitlogic.zorka.api.Spy {
                 access, iClassPattern, methodPattern, retType, argTypes);
     }
 
+    /**
+     * Creates new matcher object that will match public methods by name of any superclass (at any level) and method name.
+     *
+     * @param classPattern  superclass name mask or regular expression (if starts with '~' character);
+     * @param methodPattern method name mask or regular expression (if starts with '~' character);
+     * @return new matcher object
+     */
     public SpyMatcher bySuperclassAndMethod(String classPattern, String methodPattern) {
-        return new SpyMatcher(SpyMatcher.BY_SUPERCLASS | SpyMatcher.BY_METHOD_NAME,
+        return new SpyMatcher(SpyMatcher.BY_SUPERCLASS | SpyMatcher.BY_METHOD_NAME | SpyMatcher.RECURSIVE,
                 1, classPattern, methodPattern, null);
     }
 
     public SpyMatcher bySuperclassAndMethod(int access, String classPattern, String methodPattern, String retType, String...argTypes) {
-        return new SpyMatcher(SpyMatcher.BY_SUPERCLASS | SpyMatcher.BY_METHOD_NAME | SpyMatcher.BY_METHOD_SIGNATURE,
-                access, classPattern, methodPattern, retType, argTypes);
+        return new SpyMatcher(SpyMatcher.BY_SUPERCLASS | SpyMatcher.BY_METHOD_NAME | SpyMatcher.BY_METHOD_SIGNATURE
+                | SpyMatcher.RECURSIVE, access, classPattern, methodPattern, retType, argTypes);
+    }
+
+    /**
+     * Creates new matcher object that will match public methods by name of any interface of the class (declared by
+     * the class, any superclass or any super-interface) and method name.
+     *
+     * @param iClassPattern interface name mask or regular expression (if starts with '~' character);
+     * @param methodPattern method name mask or regular expression (if starts with '~' character);
+     * @return new matcher object
+     */
+    public SpyMatcher byAnyInterfaceAndMethod(String iClassPattern, String methodPattern) {
+        return new SpyMatcher(SpyMatcher.BY_INTERFACE | SpyMatcher.BY_METHOD_NAME | SpyMatcher.RECURSIVE,
+                1, iClassPattern, methodPattern, null);
+    }
+
+    /**
+     * As {@link #byAnyInterfaceAndMethod(String, String)}, with access flags, return type and argument types.
+     */
+    public SpyMatcher byAnyInterfaceAndMethod(int access, String iClassPattern, String methodPattern, String retType, String... argTypes) {
+        return new SpyMatcher(SpyMatcher.BY_INTERFACE | SpyMatcher.BY_METHOD_NAME | SpyMatcher.BY_METHOD_SIGNATURE
+                | SpyMatcher.RECURSIVE, access, iClassPattern, methodPattern, retType, argTypes);
     }
 
     /**

@@ -313,4 +313,40 @@ public class ClassMethodMatchingUnitTest extends ZorkaFixture {
         assertTrue(sms.classMatch(TestClass2.class, true));
     }
 
+    @Test
+    public void testEachMatcherChoosesDirectOrTransitiveInterfaces() {
+        java.util.List<String> direct = Arrays.asList("pkg.I2"), all = Arrays.asList("pkg.I2", "pkg.I1");
+
+        PatternMatcherSet directSet = new PatternMatcherSet(spy.byInterfaceAndMethod("pkg.I1", "x"));
+        PatternMatcherSet transitiveSet = new PatternMatcherSet(spy.byInterfaceAndMethod("pkg.I1", "x").recursive());
+        PatternMatcherSet mixedSet = new PatternMatcherSet(directSet, spy.byInterfaceAndMethod("pkg.I1", "y").recursive());
+
+        assertFalse(directSet.methodMatch("pkg.C", null, null, null, direct, all, 1, "x", "()V", null));
+        assertTrue(transitiveSet.methodMatch("pkg.C", null, null, null, direct, all, 1, "x", "()V", null));
+        assertFalse("direct matcher stays direct next to a transitive one",
+                mixedSet.methodMatch("pkg.C", null, null, null, direct, all, 1, "x", "()V", null));
+        assertTrue(mixedSet.methodMatch("pkg.C", null, null, null, direct, all, 1, "y", "()V", null));
+    }
+
+    @Test
+    public void testEachMatcherChoosesDirectOrTransitiveSuperclasses() {
+        java.util.List<String> direct = Arrays.asList("pkg.B"), all = Arrays.asList("pkg.B", "pkg.A");
+
+        SpyMatcher dm = new SpyMatcher(SpyMatcher.BY_SUPERCLASS | SpyMatcher.BY_METHOD_NAME, 1, "pkg.A", "m", null);
+        PatternMatcherSet directSet = new PatternMatcherSet(dm);
+        PatternMatcherSet transitiveSet = new PatternMatcherSet(dm.recursive());
+
+        assertFalse(directSet.methodMatch("pkg.C", direct, all, null, null, null, 1, "m", "()V", null));
+        assertTrue(transitiveSet.methodMatch("pkg.C", direct, all, null, null, null, 1, "m", "()V", null));
+    }
+
+    @Test
+    public void testNullTransitiveListsFallBackToDirectOnes() {
+        PatternMatcherSet set = new PatternMatcherSet(spy.byInterfaceAndMethod("pkg.I2", "x").recursive());
+
+        assertTrue(set.methodMatch("pkg.C", null, null, null, Arrays.asList("pkg.I2"), null, 1, "x", "()V", null));
+        assertTrue("8-arg form is the direct lists as transitive ones",
+                set.methodMatch("pkg.C", null, null, Arrays.asList("pkg.I2"), 1, "x", "()V", null));
+    }
+
 }

@@ -110,10 +110,10 @@ public class ZtxMatcherSet implements SpyMatcherSet {
     }
 
     @Override
-    public boolean methodMatch(String cn, List<String> sc, List<String> ca, List<String> ci, int acc,
-                               String mn, String ms, List<String> ma) {
+    public boolean methodMatch(String cn, List<String> sc, List<String> asc, List<String> ca, List<String> ci,
+                               List<String> aci, int acc, String mn, String ms, List<String> ma) {
 
-        if (!patternMatcherSet.methodMatch(cn, sc, ca, ci, acc, mn, ms, ma)) return false;
+        if (!patternMatcherSet.methodMatch(cn, sc, asc, ca, ci, aci, acc, mn, ms, ma)) return false;
 
         synchronized (this) {
             return !mids.get(registry.methodId(cn, mn, ms));

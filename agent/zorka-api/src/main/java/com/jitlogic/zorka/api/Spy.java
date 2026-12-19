@@ -99,6 +99,65 @@ public interface Spy {
     SpyMatcher byInterfaceAndMethod(int access, String interfacePattern, String methodPattern, String retType,
                                     String... argTypes);
 
+    /**
+     * Matches methods declared in classes that have a superclass, at any level ({@code java.lang.Object} excluded),
+     * whose name matches. Only methods declared in the matched class are instrumented, not those of the named
+     * superclass (use {@link #byMethod(String, String)} for them). Matches public methods. The hierarchy is read
+     * from class bytes: matching loads no class. A superclass whose class bytes are not available ends its branch.
+     *
+     * @param superclassPattern class name, mask ({@code *}, {@code **}) or regular expression after {@code ~}
+     * @param methodPattern     method name pattern
+     */
+    SpyMatcher bySuperclassAndMethod(String superclassPattern, String methodPattern);
+
+    /**
+     * As {@link #bySuperclassAndMethod(String, String)}, with access, return type and argument types as in
+     * {@link #byMethod(int, String, String, String, String...)}.
+     */
+    SpyMatcher bySuperclassAndMethod(int access, String superclassPattern, String methodPattern, String retType,
+                                     String... argTypes);
+
+    /**
+     * Matches methods declared in classes that have an interface whose name matches: declared by the class itself,
+     * by any superclass or by any super-interface of those (as opposed to {@link #byInterfaceAndMethod(String,
+     * String)}, which matches interfaces the class declares itself). Only methods declared in the matched class are
+     * instrumented. Matches public methods. The hierarchy is read from class bytes: matching loads no class. A
+     * supertype whose class bytes are not available ends its branch.
+     *
+     * @param interfacePattern interface name, mask ({@code *}, {@code **}) or regular expression after {@code ~}
+     * @param methodPattern    method name pattern
+     */
+    SpyMatcher byAnyInterfaceAndMethod(String interfacePattern, String methodPattern);
+
+    /**
+     * As {@link #byAnyInterfaceAndMethod(String, String)}, with access, return type and argument types as in
+     * {@link #byMethod(int, String, String, String, String...)}.
+     */
+    SpyMatcher byAnyInterfaceAndMethod(int access, String interfacePattern, String methodPattern, String retType,
+                                       String... argTypes);
+
+    /**
+     * Matches public methods of classes that carry an annotation, by method name pattern. The annotation is the one
+     * recorded in the class file of the class itself (runtime and class retention); annotations of superclasses and
+     * meta-annotations are not considered, so register each annotation (for example {@code @RestController} and
+     * {@code @Controller}) separately. Reading annotations loads no class, neither the annotated nor the annotation
+     * one.
+     *
+     * @param annotation    annotation class name, or mask ({@code *}, {@code **}); no regular expressions
+     * @param methodPattern method name pattern
+     */
+    SpyMatcher byClassAnnotation(String annotation, String methodPattern);
+
+    /**
+     * Matches methods that carry an annotation, in classes whose name matches. Takes methods of any access (public,
+     * protected, package and private), but no constructors and no static initialisers. Annotation rules as in
+     * {@link #byClassAnnotation(String, String)}.
+     *
+     * @param classPattern class name, mask or regular expression after {@code ~}
+     * @param annotation   annotation class name, or mask ({@code *}, {@code **}); no regular expressions
+     */
+    SpyMatcher byMethodAnnotation(String classPattern, String annotation);
+
     // Probes
 
     /**

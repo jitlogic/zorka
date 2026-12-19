@@ -684,7 +684,7 @@ public class BytecodeInstrumentationUnitTest extends BytecodeInstrumentationFixt
     }
 
     @Test
-    public void testInstrumentByNonRecursiveIndirectSuperclassAndMethod() throws Exception {
+    public void testInstrumentByTransitiveIndirectSuperclassAndMethod() throws Exception {
         engine.add(spy.instrument("x").include(
                 spy.bySuperclassAndMethod(TCLASS+6, "foobar")));
 
@@ -692,7 +692,7 @@ public class BytecodeInstrumentationUnitTest extends BytecodeInstrumentationFixt
         Object rslt = invoke(obj, "foobar");
         assertEquals("FOOBAR", rslt);
 
-        assertEquals(0, submitter.size());
+        assertEquals("bySuperclassAndMethod is transitive", 2, submitter.size());
 
     }
 

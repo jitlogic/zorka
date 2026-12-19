@@ -119,9 +119,9 @@ public class SpyClassTransformer implements ClassFileTransformer {
         this.retransformer = retransformer;
         this.expandedFrames = config.boolCfg("zorka.spy.expanded.frames", false);
 
-        if (useCustomResolver) {
-            this.resolver = new SpyClassResolver(statistics);
-        }
+        // Resolver also reads class hierarchy for matchers, so it exists even if the custom class writer is off.
+        this.resolver = new SpyClassResolver(statistics);
+        SpyClassResolver.setInstance(resolver);
 
         this.spyLookups = statistics.getMethodCallStatistic("SpyLookups");
         this.tracerLookups = statistics.getMethodCallStatistic("TracerLookups");
@@ -145,6 +145,23 @@ public class SpyClassTransformer implements ClassFileTransformer {
         if (!computeFrames) {
             log.info("Disabling COMPUTE_FRAMES. Remeber to add -XX:-UseSplitVerifier JVM option in JDK7 or -noverify in JDK8.");
         }
+    }
+
+
+    /**
+     * Returns resolver used to read class hierarchy and annotations from class bytes.
+     */
+    public SpyClassResolver getResolver() {
+        return resolver;
+    }
+
+
+    /**
+     * Returns loader to read class bytes through: the loader of a class, or a loader above the application ones
+     * for classes of the bootstrap loader.
+     */
+    static ClassLoader effectiveLoader(ClassLoader classLoader) {
+        return classLoader != null ? classLoader : ClassLoader.getSystemClassLoader().getParent();
     }
 
 
@@ -365,7 +382,7 @@ public class SpyClassTransformer implements ClassFileTransformer {
             boolean doComputeFrames = computeFrames && (cbf[7] >= (byte) 0x32);
 
             ClassReader cr = new ClassReader(cbf);
-            ClassLoader cl = classLoader != null ? classLoader : ClassLoader.getSystemClassLoader().getParent();
+            ClassLoader cl = effectiveLoader(classLoader);
             int flags = doComputeFrames ? SpyClassWriter.COMPUTE_FRAMES : 0;
             ClassWriter cw = useCustomResolver ? new SpyClassWriter(cr, flags, cl, resolver) : new ClassWriter(cr, flags);
             SpyClassVisitor scv = createVisitor(classLoader, clazzName, found, tracer, cw);

@@ -62,7 +62,21 @@ public class SpyClassVisitor extends ClassVisitor {
      */
     private String className;
 
+    /**
+     * Interfaces declared by the class itself.
+     */
     private List<String> classInterfaces;
+
+    /**
+     * Interfaces declared by the class, by any superclass and by any super-interface. Filled only if any matcher
+     * applied to the class is transitive (null otherwise: matchers then use the direct list).
+     */
+    private List<String> allInterfaces;
+
+    /**
+     * Superclass of the class (direct), and all superclasses (only if any matcher is transitive).
+     */
+    private List<String> superclasses = new ArrayList<String>(1), allSuperclasses;
 
     /**
      * List of class annotations encountered when traversing class
@@ -71,11 +85,12 @@ public class SpyClassVisitor extends ClassVisitor {
 
     private SymbolRegistry symbolRegistry;
 
-    private boolean recursive;
+    /**
+     * True if any matcher applied to this class looks for superclasses or interfaces transitively.
+     */
+    private boolean transitive;
 
     private boolean bytecodeWasModified = false;
-
-    private List<String> superclasses;
 
     /**
      * Creates Spy class visitor.
@@ -97,15 +112,22 @@ public class SpyClassVisitor extends ClassVisitor {
         this.tracer = tracer;
 
         for (SpyDefinition sdef : sdefs) {
-            for (SpyMatcher matcher : sdef.getMatcherSet().getMatchers()) {
-                if (matcher.hasFlags(SpyMatcher.RECURSIVE)) {
-                    recursive = true;
-                }
-                if (matcher.hasFlags(SpyMatcher.BY_SUPERCLASS)) {
-                    superclasses = new ArrayList<String>();
-                }
+            transitive |= hasTransitiveMatcher(sdef.getMatcherSet());
+        }
+
+        if (tracer != null) {
+            transitive |= hasTransitiveMatcher(tracer.getMatcherSet());
+        }
+    }
+
+
+    private static boolean hasTransitiveMatcher(SpyMatcherSet matcherSet) {
+        for (SpyMatcher matcher : matcherSet.getMatchers()) {
+            if (matcher.hasFlags(SpyMatcher.RECURSIVE) && matcher.hasFlags(SpyMatcher.BY_SUPERCLASS | SpyMatcher.BY_INTERFACE)) {
+                return true;
             }
         }
+        return false;
     }
 
 
@@ -113,63 +135,23 @@ public class SpyClassVisitor extends ClassVisitor {
     public void visit(int version, int access, String name, String signature, String superName, String[] interfaces) {
         cv.visit(version, access, name, signature, superName, interfaces);
 
-        this.classInterfaces = new ArrayList(interfaces.length);
-
-
-        if (superclasses != null) {
-            String superclass = superName.replace('/', '.');
-            superclasses.add(superclass);
-
-            if (recursive) {
-                try {
-                    Class<?> clazz = classLoader.loadClass(superclass);
-                    while (!"java.lang.Object".equals(clazz.getName())) {
-                        clazz = clazz.getSuperclass();
-                        superclasses.add(clazz.getName());
-                    }
-                } catch (Exception e) {
-                    log.error("Cannot (recursively) load class: " + superclass, e);
-                }
-            }
-
-        }
+        classInterfaces = new ArrayList<String>(interfaces.length);
 
         for (String ifname : interfaces) {
-            String interfaceClass = ifname.replace('/', '.');
-            this.classInterfaces.add(interfaceClass);
-            if (recursive) {
-
-                try {
-                    recursiveInterfaceScan(interfaceClass);
-                } catch (Exception e) {
-                    log.error("Cannot (recursively) load class: " + interfaceClass, e);
-                }
-
-            }
+            classInterfaces.add(ifname.replace('/', '.'));
         }
 
-        if ((recursive) && !"java/lang/Object".equals(superName)) {
-            try {
-                recursiveInterfaceScan(superName.replace('/', '.'));
-            } catch (Exception e) {
-                log.error("Cannot (recursively) load class: " + superName, e);
-            }
+        if (superName != null) {
+            superclasses.add(superName.replace('/', '.'));
         }
 
-    }
-
-
-    private void recursiveInterfaceScan(String className) throws ClassNotFoundException {
-        Class<?> clazz = classLoader.loadClass(className);
-        for (Class<?> ifc : clazz.getInterfaces()) {
-            String ifname = ifc.getName();
-            if (!classInterfaces.contains(ifname)) {
-                classInterfaces.add(ifname);
-                recursiveInterfaceScan(ifname);
-            }
-        }
-        if (!clazz.isInterface() && clazz.getSuperclass() != Object.class) {
-            recursiveInterfaceScan(clazz.getSuperclass().getName());
+        if (transitive) {
+            allSuperclasses = new ArrayList<String>();
+            allInterfaces = new ArrayList<String>();
+            // Hierarchy is read from class bytes, no class is loaded here.
+            transformer.getResolver().collectSupertypes(SpyClassTransformer.effectiveLoader(classLoader),
+                    superName != null ? superName.replace('/', '.') : null, classInterfaces,
+                    allSuperclasses, allInterfaces);
         }
     }
 
@@ -200,8 +182,8 @@ public class SpyClassVisitor extends ClassVisitor {
         boolean m = true;
 
         for (SpyDefinition sdef : sdefs) {
-            if (sdef.getMatcherSet().methodMatch(className, superclasses, classAnnotations, classInterfaces,
-                    access, methodName, methodDesc, null)) {
+            if (sdef.getMatcherSet().methodMatch(className, superclasses, allSuperclasses, classAnnotations,
+                    classInterfaces, allInterfaces, access, methodName, methodDesc, null)) {
                 if (sdef.getLastArgIndex() > lastArgIndex(access, methodDesc)) {
                     log.error("Cannot instrument method " + className + "." + methodName
                         + "(). SpyDef " + sdef.getName() + " refers to argument(s) beyond method argument list.");
@@ -217,17 +199,16 @@ public class SpyClassVisitor extends ClassVisitor {
             }
         }
 
-        boolean doTrace = tracer.getMatcherSet().methodMatch(className, superclasses, classAnnotations, classInterfaces,
-                access, methodName, methodDesc, null) || (tracer.isTraceSpyMethods() && ctxs.size() > 0);
+        boolean tracerMatched = tracer.getMatcherSet().methodMatch(className, superclasses, allSuperclasses,
+                classAnnotations, classInterfaces, allInterfaces, access, methodName, methodDesc, null);
+        boolean traceSpyMethods = tracer.isTraceSpyMethods() && ctxs.size() > 0;
 
-        if (doTrace && log.isDebugEnabled()) {
-            log.debug("Instrumenting method (for trace): " + className + "." + methodName + " " + methodDesc);
-        }
-
-        if (ctxs.size() > 0 || doTrace) {
+        if (ctxs.size() > 0 || tracerMatched) {
             bytecodeWasModified = true;
-            return new SpyMethodVisitor(m, doTrace ? symbolRegistry : null, className, superclasses,
-                    classAnnotations, classInterfaces, access, methodName, methodDesc, ctxs, mv);
+            // Method annotations are not known yet: SpyMethodVisitor makes the final trace decision in its prolog.
+            return new SpyMethodVisitor(m, symbolRegistry, tracerMatched, traceSpyMethods, className, superclasses,
+                    allSuperclasses, classAnnotations, classInterfaces, allInterfaces, access, methodName, methodDesc,
+                    ctxs, mv);
         }
 
         return mv;

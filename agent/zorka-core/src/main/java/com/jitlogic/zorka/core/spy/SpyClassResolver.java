@@ -19,7 +19,11 @@ package com.jitlogic.zorka.core.spy;
 import com.jitlogic.zorka.common.stats.MethodCallStatistic;
 import com.jitlogic.zorka.common.stats.MethodCallStatistics;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
+import org.objectweb.asm.AnnotationVisitor;
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
+import org.objectweb.asm.MethodVisitor;
+import org.objectweb.asm.Opcodes;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,13 +35,39 @@ public class SpyClassResolver {
 
     private static final Logger log = LoggerFactory.getLogger(SpyClassResolver.class);
 
+    private static volatile SpyClassResolver instance;
+
     private Map<String,CachedClassInfo> cache = new HashMap<String, CachedClassInfo>();
 
     public final static String OBJECT_CLAZZ = "java.lang.Object";
 
     private MethodCallStatistic numCalls, classGets;
     private MethodCallStatistic cacheHits, cacheMisses;
-    private MethodCallStatistic residentGets, bytecodeGets;
+    private MethodCallStatistic residentGets, bytecodeGets, bytecodeMisses;
+
+    /**
+     * Returns resolver of the agent (the one of the latest class transformer created), for code that has no
+     * reference to the transformer, as retransform selection. Creates one if there is none.
+     */
+    public static SpyClassResolver instance() {
+        SpyClassResolver r = instance;
+        if (r == null) {
+            synchronized (SpyClassResolver.class) {
+                if (instance == null) {
+                    instance = new SpyClassResolver(new MethodCallStatistics());
+                }
+                r = instance;
+            }
+        }
+        return r;
+    }
+
+    /**
+     * Sets resolver returned by {@link #instance()}.
+     */
+    static void setInstance(SpyClassResolver resolver) {
+        instance = resolver;
+    }
 
     public SpyClassResolver(MethodCallStatistics stats) {
         numCalls = stats.getMethodCallStatistic("CrvCalls");
@@ -46,6 +76,7 @@ public class SpyClassResolver {
         cacheMisses = stats.getMethodCallStatistic("CrvCacheMisses");
         residentGets = stats.getMethodCallStatistic("CrvResidentGets");
         bytecodeGets = stats.getMethodCallStatistic("CrvBytecodeGets");
+        bytecodeMisses = stats.getMethodCallStatistic("CrvBytecodeMisses");
     }
 
     public String getCommonSuperClass(ClassLoader loader, String type1, String type2) {
@@ -180,44 +211,187 @@ public class SpyClassResolver {
             return rslt;
         }
 
-        InputStream is = loader.getResourceAsStream(type.replace(".", "/") + ".class");
-        byte[] classBytes = null;
-        if (is != null) {
-            try {
-                classBytes = ZorkaUtil.slurp(is);
-            } catch (Exception e) {
-                log.error("Error reading class bytecode: ", e);
-            } finally {
-                try {
-                    is.close();
-                } catch (IOException e) {
-                    log.error("Cannot close stream: ", e);
-                }
+        return readAndCache(loader, type);
+    }
+
+
+    /**
+     * Reads class info from class bytes and caches it (counting the read).
+     *
+     * @return class info or null if bytes are missing or cannot be parsed
+     */
+    private CachedClassInfo readAndCache(ClassLoader loader, String type) {
+        CachedClassInfo ci = readClassInfo(loader, type);
+
+        if (ci != null) {
+            setCached(type, ci);
+            bytecodeGets.logCall();
+        }
+
+        return ci;
+    }
+
+
+    /**
+     * Returns class info with annotations, read from class bytes (cached). Never looks for loaded classes and
+     * never loads any.
+     *
+     * @return class info, or null if class bytes are not available
+     */
+    public CachedClassInfo getBytecodeInfo(ClassLoader loader, String type) {
+        CachedClassInfo ci = getCached(type);
+
+        if (ci != null && ci.getClassAnnotations() != null) {
+            cacheHits.logCall();
+            return ci;
+        }
+
+        return readAndCache(loader, type);
+    }
+
+
+    /**
+     * Collects all superclasses (nearest first, {@code java.lang.Object} excluded) and all interfaces of a class
+     * (declared by the class, any superclass or any super-interface) from class bytes. A supertype whose bytes are
+     * not available is listed but nothing above it is known.
+     *
+     * @param loader         loader to read class bytes through
+     * @param superName      name of the class's superclass
+     * @param interfaces     names of interfaces declared by the class
+     * @param allSuperclasses output: superclass names
+     * @param allInterfaces  output: interface names
+     */
+    public void collectSupertypes(ClassLoader loader, String superName, List<String> interfaces,
+                                  List<String> allSuperclasses, List<String> allInterfaces) {
+
+        Set<String> seen = new HashSet<String>();
+        List<String> ifcQueue = new ArrayList<String>(interfaces);
+
+        String cur = superName;
+
+        while (cur != null && !OBJECT_CLAZZ.equals(cur) && seen.add(cur)) {
+            allSuperclasses.add(cur);
+            CachedClassInfo ci = getHierarchyInfo(loader, cur);
+            if (ci == null) {
+                break;
             }
-        } else {
-            log.error("Bytecode for class not found: " + type + " (using class loader: " + loader + ")");
+            ifcQueue.addAll(Arrays.asList(ci.getInterfaceNames()));
+            cur = ci.getSuperclassName();
         }
 
-        if (classBytes == null) return null;
+        Set<String> seenIfcs = new HashSet<String>();
 
-        ClassReader reader = new ClassReader(classBytes);
-        String[] ifcs = reader.getInterfaces();
+        for (int i = 0; i < ifcQueue.size(); i++) {
+            String ifc = ifcQueue.get(i);
+            if (!seenIfcs.add(ifc)) {
+                continue;
+            }
+            allInterfaces.add(ifc);
+            CachedClassInfo ci = getHierarchyInfo(loader, ifc);
+            if (ci != null) {
+                ifcQueue.addAll(Arrays.asList(ci.getInterfaceNames()));
+            }
+        }
+    }
 
-        for (int i = 0; i < ifcs.length; i++) {
-            ifcs[i] = ifcs[i].replace('/', '.').intern();
+
+    private CachedClassInfo getHierarchyInfo(ClassLoader loader, String type) {
+        classGets.logCall(1);
+
+        CachedClassInfo ci = getCached(type);
+
+        if (ci != null) {
+            cacheHits.logCall();
+            return ci;
         }
 
-        rslt = new CachedClassInfo(
-            0 != (0x00000200 & reader.getAccess()) ? CachedClassInfo.IS_INTERFACE : 0,
-            reader.getClassName().replace('/', '.').intern(),
-            reader.getSuperName() != null ? reader.getSuperName().replace('/', '.').intern() : null,
-            ifcs);
+        cacheMisses.logCall();
 
-        setCached(type, rslt);
-        bytecodeGets.logCall();
+        return readAndCache(loader, type);
+    }
 
-        return rslt;
 
+    /**
+     * Reads class header and annotations from class bytes found through loader's resources.
+     *
+     * @return class info or null if bytes are missing or cannot be parsed
+     */
+    private CachedClassInfo readClassInfo(ClassLoader loader, String type) {
+        byte[] classBytes = readClassBytes(loader, type);
+
+        if (classBytes == null) {
+            bytecodeMisses.logCall();
+            if (log.isDebugEnabled()) {
+                log.debug("Bytecode for class not found: " + type + " (using class loader: " + loader + ")");
+            }
+            return null;
+        }
+
+        try {
+            ClassReader reader = new ClassReader(classBytes);
+            String[] ifcs = reader.getInterfaces();
+
+            for (int i = 0; i < ifcs.length; i++) {
+                ifcs[i] = ifcs[i].replace('/', '.').intern();
+            }
+
+            final Set<String> classAnns = new LinkedHashSet<String>(), methodAnns = new LinkedHashSet<String>();
+
+            reader.accept(new ClassVisitor(Opcodes.ASM9) {
+                @Override
+                public AnnotationVisitor visitAnnotation(String desc, boolean visible) {
+                    classAnns.add(desc.replace('/', '.').intern());
+                    return null;
+                }
+
+                @Override
+                public MethodVisitor visitMethod(int access, String name, String desc, String sig, String[] exs) {
+                    if ("<init>".equals(name) || "<clinit>".equals(name)) {
+                        return null;
+                    }
+                    return new MethodVisitor(Opcodes.ASM9) {
+                        @Override
+                        public AnnotationVisitor visitAnnotation(String desc, boolean visible) {
+                            methodAnns.add(desc.replace('/', '.').intern());
+                            return null;
+                        }
+                    };
+                }
+            }, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+
+            return new CachedClassInfo(
+                    0 != (Opcodes.ACC_INTERFACE & reader.getAccess()) ? CachedClassInfo.IS_INTERFACE : 0,
+                    reader.getClassName().replace('/', '.').intern(),
+                    reader.getSuperName() != null ? reader.getSuperName().replace('/', '.').intern() : null,
+                    ifcs,
+                    classAnns.toArray(new String[0]), methodAnns.toArray(new String[0]));
+        } catch (RuntimeException e) {
+            bytecodeMisses.logCall();
+            log.debug("Cannot parse bytecode of class " + type + ": " + e);
+            return null;
+        }
+    }
+
+
+    private byte[] readClassBytes(ClassLoader loader, String type) {
+        InputStream is = loader.getResourceAsStream(type.replace('.', '/') + ".class");
+
+        if (is == null) {
+            return null;
+        }
+
+        try {
+            return ZorkaUtil.slurp(is);
+        } catch (Exception e) {
+            log.error("Error reading class bytecode: ", e);
+            return null;
+        } finally {
+            try {
+                is.close();
+            } catch (IOException e) {
+                log.error("Cannot close stream: ", e);
+            }
+        }
     }
 
     private synchronized CachedClassInfo getCached(String type) {

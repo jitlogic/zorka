@@ -74,6 +74,38 @@ final class GuardedSpy implements Spy {
     }
 
     @Override
+    public SpyMatcher bySuperclassAndMethod(String superclassPattern, String methodPattern) {
+        return spy.bySuperclassAndMethod(superclassPattern, methodPattern);
+    }
+
+    @Override
+    public SpyMatcher bySuperclassAndMethod(int access, String superclassPattern, String methodPattern,
+                                            String retType, String... argTypes) {
+        return spy.bySuperclassAndMethod(access, superclassPattern, methodPattern, retType, argTypes);
+    }
+
+    @Override
+    public SpyMatcher byAnyInterfaceAndMethod(String interfacePattern, String methodPattern) {
+        return spy.byAnyInterfaceAndMethod(interfacePattern, methodPattern);
+    }
+
+    @Override
+    public SpyMatcher byAnyInterfaceAndMethod(int access, String interfacePattern, String methodPattern,
+                                              String retType, String... argTypes) {
+        return spy.byAnyInterfaceAndMethod(access, interfacePattern, methodPattern, retType, argTypes);
+    }
+
+    @Override
+    public SpyMatcher byClassAnnotation(String annotation, String methodPattern) {
+        return spy.byClassAnnotation(annotation, methodPattern);
+    }
+
+    @Override
+    public SpyMatcher byMethodAnnotation(String classPattern, String annotation) {
+        return spy.byMethodAnnotation(classPattern, annotation);
+    }
+
+    @Override
     public SpyProbe fetchArg(String dst, int arg) {
         return spy.fetchArg(dst, arg);
     }

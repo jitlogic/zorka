@@ -69,8 +69,54 @@ them to `SpyDefinition.include`.
   and argument types.
 
 * `spy.byInterfaceAndMethod(...)` in the same two forms matches the methods of classes that implement an interface
-  whose name matches the first pattern; only direct implementations are matched. It matches every method of the
+  whose name matches the first pattern; only interfaces the class declares itself are matched (see `byAnyInterfaceAndMethod`
+  for the whole hierarchy). It matches every method of the
   class that fits the method pattern, not only the methods of the interface, so a marker interface works.
+
+* `spy.bySuperclassAndMethod(superclassPattern, methodPattern)` matches the public methods declared in a class that
+  has a superclass, at any level, whose name matches the first pattern (`java.lang.Object` does not count). The long
+  form `bySuperclassAndMethod(access, superclassPattern, methodPattern, retType, argTypes...)` selects by access flags,
+  return type and argument types, as `byMethod` does.
+
+* `spy.byAnyInterfaceAndMethod(...)` in the same two forms matches the public methods declared in a class that has
+  an interface whose name matches the first pattern, whether the class declares it itself, inherits it from any
+  superclass or reaches it through any super-interface.
+
+* `spy.byClassAnnotation(annotation, methodPattern)` matches the public methods whose name matches the method pattern
+  in classes that carry the annotation.
+
+* `spy.byMethodAnnotation(classPattern, annotation)` matches the methods that carry the annotation in classes whose
+  name matches the class pattern. It takes methods of any access (public, protected, package and private), but no
+  constructors and no static initialisers.
+
+### Direct and transitive matching
+
+* Every matcher selects the methods declared in the class being instrumented. The methods of the superclass or
+  interface you name are not matched: use `byMethod` for them.
+
+* Direct or transitive is a property of the matcher. `byInterfaceAndMethod` looks only at the interfaces the class
+  declares itself; `bySuperclassAndMethod` and `byAnyInterfaceAndMethod` look at the whole hierarchy. A transitive
+  matcher in one definition does not widen a direct matcher in another definition that applies to the same class.
+
+* The hierarchy is read from the class files of the supertypes, through the resources of the class loader of the
+  instrumented class. A supertype whose class file cannot be found (a generated class, for example) ends its branch:
+  the agent writes a debug line and counts it in the statistic `CrvBytecodeMisses`, and everything else still matches.
+
+### Annotations
+
+* The annotation is named as a class (`org.springframework.stereotype.Controller`) or with a mask (`*`, `**`);
+  regular expressions with `~` are not accepted. The agent compares the descriptor `Lname;` that the class file holds.
+
+* Only annotations recorded in the class file of the class or method itself count, with runtime and class retention.
+  Annotations are not inherited from superclasses and meta-annotations are not followed, so register
+  `@RestController` and `@Controller` as two matchers.
+
+### Matching loads no class
+
+Matching never loads a class and never asks the class loader for a loaded one: the hierarchy and the annotations
+come from class files, so instrumenting a class does not change the order in which the application loads its classes.
+This holds for retransformation too: the agent selects the loaded classes to retransform from names and from
+annotations it reads from class files, never through `Class.getAnnotations()`.
 
 ### Name patterns
 

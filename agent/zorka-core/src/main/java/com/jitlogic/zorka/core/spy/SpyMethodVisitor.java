@@ -72,7 +72,7 @@ public class SpyMethodVisitor extends MethodVisitor {
 
     private final String className;
 
-    private final List<String> superclasses;
+    private final List<String> superclasses, allSuperclasses;
 
     /**
      * Name of (instrumented) metod
@@ -135,15 +135,30 @@ public class SpyMethodVisitor extends MethodVisitor {
     private boolean matches = false;
 
     /**
-     * Boolean flag indicating if tracer code should be injected.
+     * Symbol registry for trace calls (null: tracing is not available for this method).
      */
     private SymbolRegistry symbolRegistry;
+
+    /**
+     * True if the tracer matcher set matched this method.
+     */
+    private final boolean tracerMatched;
+
+    /**
+     * True if spy-instrumented methods are traced (tracer option) and some context was found for this method.
+     */
+    private final boolean traceSpyMethods;
+
+    /**
+     * Final decision, made in prolog once method annotations are known: tracer code is injected.
+     */
+    private boolean tracing = false;
 
     private List<String> annotations = new ArrayList<String>();
 
     private List<String> classAnnotations;
 
-    private List<String> classInterfaces;
+    private List<String> classInterfaces, allInterfaces;
 
     private List<Boolean> ctxMatches = new ArrayList<Boolean>();
 
@@ -164,19 +179,25 @@ public class SpyMethodVisitor extends MethodVisitor {
      * @param methodSignature method descriptor
      * @param ctxs            spy contexts interested in receiving data from this visitor
      * @param mv              method visitor (next in processing chain)
-     *                        TODO add explicit doTrace argument
+     * @param tracerMatched   tracer matcher set matched this method (decided without method annotations)
+     * @param traceSpyMethods spy-instrumented methods are traced: trace if any context matches once annotations are known
      */
-    public SpyMethodVisitor(boolean matches, SymbolRegistry symbolRegistry,
-                            String className, List<String> superclasses, List<String> classAnnotations, List<String> classInterfaces,
+    public SpyMethodVisitor(boolean matches, SymbolRegistry symbolRegistry, boolean tracerMatched, boolean traceSpyMethods,
+                            String className, List<String> superclasses, List<String> allSuperclasses,
+                            List<String> classAnnotations, List<String> classInterfaces, List<String> allInterfaces,
                             int access, String methodName, String methodSignature,
                             List<SpyContext> ctxs, MethodVisitor mv) {
         super(Opcodes.ASM9, mv);
         this.matches = matches;
         this.symbolRegistry = symbolRegistry;
+        this.tracerMatched = tracerMatched;
+        this.traceSpyMethods = traceSpyMethods;
         this.className = className;
         this.superclasses = superclasses;
+        this.allSuperclasses = allSuperclasses;
         this.classAnnotations = classAnnotations;
         this.classInterfaces = classInterfaces;
+        this.allInterfaces = allInterfaces;
         this.access = access;
         this.methodName = methodName;
         this.methodSignature = methodSignature;
@@ -259,13 +280,20 @@ public class SpyMethodVisitor extends MethodVisitor {
         for (SpyContext ctx : ctxs) {
             PatternMatcherSet sms = ctx.getSpyDefinition().getMatcherSet();
             ctxMatches.add((!sms.hasMethodAnnotations()) ||
-                    sms.methodMatch(className, superclasses, classAnnotations, classInterfaces,
-                    access, methodName, methodSignature, annotations));
+                    sms.methodMatch(className, superclasses, allSuperclasses, classAnnotations,
+                    classInterfaces, allInterfaces, access, methodName, methodSignature, annotations));
         }
 
 
+        boolean anyCtxMatches = false;
+        for (boolean ctxMatch : ctxMatches) {
+            anyCtxMatches |= ctxMatch;
+        }
+
+        tracing = symbolRegistry != null && (tracerMatched || (traceSpyMethods && anyCtxMatches));
+
         // Emit trace probe if required
-        if (symbolRegistry != null) {
+        if (tracing) {
             log.debug("Will trace method: %s.%s", className, methodName);
             stackDelta = max(stackDelta, emitTraceEnter(
                     symbolRegistry.symbolId(className),
@@ -304,7 +332,7 @@ public class SpyMethodVisitor extends MethodVisitor {
             emitProbes(ON_RETURN);
 
             // Emit trace probe at the end
-            if (symbolRegistry != null) {
+            if (tracing) {
                 stackDelta = max(stackDelta, emitTraceReturn());
             }
         }
@@ -356,7 +384,7 @@ public class SpyMethodVisitor extends MethodVisitor {
         emitProbes(ON_ERROR);
 
         // Emit trace probe at the end
-        if (symbolRegistry != null) {
+        if (tracing) {
             stackDelta = max(stackDelta, emitTraceError());
         }
 

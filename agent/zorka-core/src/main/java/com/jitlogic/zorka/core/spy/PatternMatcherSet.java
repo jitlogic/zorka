@@ -25,6 +25,7 @@ import static com.jitlogic.zorka.core.spy.SpyMatcher.*;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -114,6 +115,29 @@ public class PatternMatcherSet implements SpyMatcherSet {
     }
 
 
+    /**
+     * Checks superclasses of a loaded class (only the direct one for a non-recursive matcher). Looks at names
+     * of superclasses, so it loads no class.
+     */
+    private boolean superclassMatch(Class<?> clazz, SpyMatcher matcher) {
+        boolean recursive = matcher.hasFlags(RECURSIVE);
+
+        for (Class<?> c = clazz.getSuperclass(); c != null; c = c.getSuperclass()) {
+            if (recursive && c == Object.class) {
+                break;
+            }
+            if (match(matcher.getClassPattern(), c.getName())) {
+                return true;
+            }
+            if (!recursive) {
+                break;
+            }
+        }
+
+        return false;
+    }
+
+
     @Override
     public boolean classMatch(Class<?> clazz, boolean matchMethods) {
         try {
@@ -124,15 +148,19 @@ public class PatternMatcherSet implements SpyMatcherSet {
                     continue;
                 }
 
+                if (matcher.hasFlags(BY_SUPERCLASS) && !superclassMatch(clazz, matcher)) {
+                    continue;
+                }
+
                 if (matcher.hasFlags(BY_INTERFACE) && !ZorkaUtil.instanceOf(clazz, matcher.getClassPattern())) {
                     continue;
                 }
 
-                if (matcher.hasFlags(BY_CLASS_ANNOTATION) && !matchesAnnotation(clazz.getAnnotations(), matcher.getClassPattern())) {
+                if (matcher.hasFlags(BY_CLASS_ANNOTATION | BY_METHOD_ANNOTATION) && !annotationMatch(clazz, matcher, matchMethods)) {
                     continue;
                 }
 
-                if ((matchMethods && !methodMatch(clazz, matcher)) || (!matchMethods && matcher.hasFlags(BY_METHOD_ANNOTATION))) {
+                if (matchMethods && !methodMatch(clazz, matcher)) {
                     continue;
                 }
 
@@ -144,6 +172,32 @@ public class PatternMatcherSet implements SpyMatcherSet {
         }
 
         return false;
+    }
+
+
+    /**
+     * Checks class annotations (and method annotations unless methods are matched one by one) of a loaded class.
+     * Annotations are read from class bytes, so neither annotated nor annotation classes get loaded. If class bytes
+     * are not available, annotations cannot be checked and only a matcher that also matched by class name selects
+     * the class.
+     */
+    private boolean annotationMatch(Class<?> clazz, SpyMatcher matcher, boolean matchMethods) {
+        boolean byMethods = matcher.hasFlags(BY_METHOD_ANNOTATION) && !matchMethods;
+        boolean byClass = matcher.hasFlags(BY_CLASS_ANNOTATION);
+
+        if (!byMethods && !byClass) {
+            return true;
+        }
+
+        CachedClassInfo ci = SpyClassResolver.instance().getBytecodeInfo(
+                SpyClassTransformer.effectiveLoader(clazz.getClassLoader()), clazz.getName());
+
+        if (ci == null) {
+            return matcher.hasFlags(BY_CLASS_NAME);
+        }
+
+        return (!byClass || match(matcher.getClassPattern(), Arrays.asList(ci.getClassAnnotations())))
+                && (!byMethods || match(matcher.getMethodPattern(), Arrays.asList(ci.getMethodAnnotations())));
     }
 
 
@@ -193,8 +247,8 @@ public class PatternMatcherSet implements SpyMatcherSet {
 
 
     @Override
-    public boolean methodMatch(String className, List<String> superclasses,
-                               List<String> classAnnotations, List<String> classInterfaces,
+    public boolean methodMatch(String className, List<String> superclasses, List<String> allSuperclasses,
+                               List<String> classAnnotations, List<String> classInterfaces, List<String> allInterfaces,
                                int access, String methodName,
                                String methodSignature, List<String> methodAnnotations) {
 
@@ -202,9 +256,11 @@ public class PatternMatcherSet implements SpyMatcherSet {
             int flags = matcher.getFlags();
 
             if ((0 != (flags & BY_CLASS_NAME) && match(matcher.getClassPattern(), className))
-                    || (0 != (flags & BY_SUPERCLASS) && match(matcher.getClassPattern(), superclasses))
+                    || (0 != (flags & BY_SUPERCLASS) && match(matcher.getClassPattern(),
+                            transitive(flags, superclasses, allSuperclasses)))
                     || (0 != (flags & BY_CLASS_ANNOTATION) && match(matcher.getClassPattern(), classAnnotations))
-                    || (0 != (flags & BY_INTERFACE) && match(matcher.getClassPattern(), classInterfaces))) {
+                    || (0 != (flags & BY_INTERFACE) && match(matcher.getClassPattern(),
+                            transitive(flags, classInterfaces, allInterfaces)))) {
 
                 if ((0 != (flags & NO_CONSTRUCTORS) && ("<init>".equals(methodName) || "<clinit>".equals(methodName)))
                         || (0 != (flags & NO_ACCESSORS) && isAccessor(methodName, methodSignature))
@@ -231,6 +287,15 @@ public class PatternMatcherSet implements SpyMatcherSet {
         }
 
         return false;
+    }
+
+
+    /**
+     * Picks the list a matcher looks into: the transitive one for a recursive matcher (if there is one), the direct
+     * one otherwise.
+     */
+    private static List<String> transitive(int flags, List<String> direct, List<String> all) {
+        return 0 != (flags & RECURSIVE) && all != null ? all : direct;
     }
 
 
@@ -272,6 +337,9 @@ public class PatternMatcherSet implements SpyMatcherSet {
      * @return true if any candidate matches
      */
     private boolean match(Pattern pattern, List<String> candidates) {
+        if (candidates == null) {
+            return false;
+        }
         for (String candidate : candidates) {
             if (pattern.matcher(candidate).matches()) {
                 return true;
