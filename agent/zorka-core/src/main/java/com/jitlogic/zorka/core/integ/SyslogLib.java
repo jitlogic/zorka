@@ -23,7 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Syslog library manages syslog trappers and contains set of syslog-specific constants.
- * Syslog library is visible for zorka scripts as 'syslog' namespace.
+ * The agent creates one instance, available through AgentInstance.getSyslogLib().
  *
  * @author rafal.lewczuk@jitlogic.com
  */

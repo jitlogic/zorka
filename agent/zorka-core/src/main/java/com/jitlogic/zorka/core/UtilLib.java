@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
 public class UtilLib {
 
     /**
-     * Recursively accesses object. This is just a ObjectInspector.get() method facade for configuration scripts.
+     * Recursively accesses object. This is a facade for ObjectInspector.get().
      *
      * @param obj  source object
      * @param args attribute chain
