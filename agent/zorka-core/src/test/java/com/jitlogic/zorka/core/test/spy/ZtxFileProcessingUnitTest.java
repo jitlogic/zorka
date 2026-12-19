@@ -6,17 +6,21 @@ import com.jitlogic.zorka.core.test.support.CoreTestUtil;
 import com.jitlogic.zorka.util.ZorkaUtilMain;
 import com.jitlogic.zorka.util.ztx.ZtxProcReader;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import com.jitlogic.zorka.core.spy.tuner.AbstractZtxReader;
 
 import java.io.File;
 import java.io.StringReader;
 import java.util.*;
 
-import static com.jitlogic.zorka.common.util.ZorkaUtil.rmrf;
 import static org.junit.Assert.*;
 
 public class ZtxFileProcessingUnitTest {
+
+    @Rule
+    public TemporaryFolder tmp = new TemporaryFolder();
 
     private List<String> lst = new ArrayList<String>();
     private File tmpDir;
@@ -25,9 +29,7 @@ public class ZtxFileProcessingUnitTest {
 
     @Before
     public void setUp() throws Exception {
-        tmpDir = new File("/tmp/zorka-unit-test");
-        rmrf(tmpDir);
-        tmpDir.mkdirs();
+        tmpDir = tmp.getRoot();
         ztxLog = new File(tmpDir, "_log.ztx");
 
     }

@@ -41,7 +41,9 @@ import org.junit.Before;
 import javax.management.ObjectName;
 import com.jitlogic.zorka.api.ModuleCatalog;
 
-import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.util.Collections;
 import java.util.List;
 import java.util.Properties;
@@ -77,12 +79,18 @@ public class ZorkaFixture extends CommonFixture {
 
     protected HttpHandler httpClient;
 
+    /** Per-test agent home directory, created in the constructor and deleted after the test. */
     protected String tmpDir;
 
     public ZorkaFixture() {
+        try {
+            tmpDir = Files.createTempDirectory("zorka-unit-test").toString();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot create test home directory", e);
+        }
         configProperties = CommonTestUtil.setProps(
                 ZorkaConfig.defaultProperties(AgentConfig.DEFAULT_CONF_PATH),
-                "zorka.home.dir", "/tmp",
+                "zorka.home.dir", tmpDir,
                 "zabbix.enabled", "no",
                 "zorka.hostname", "test",
                 "zorka.log.file", "no",
@@ -133,10 +141,6 @@ public class ZorkaFixture extends CommonFixture {
 
         symbols = agentInstance.getSymbolRegistry();
 
-        tmpDir = "/tmp" + File.separatorChar + "zorka-unit-test";
-        ZorkaUtil.rmrf(tmpDir);
-        assertTrue(new File(tmpDir).mkdirs());
-
         httpClient = new TestHttpClient();
 
         SpyClassLookup.INSTANCE = new SpyClassLookup();
@@ -153,19 +157,22 @@ public class ZorkaFixture extends CommonFixture {
 
     @After
     public void tearDownFixture() throws Exception {
+        try {
+            // Uninstall test MBean server
+            mBeanServerRegistry.unregister("test");
 
-        // Uninstall test MBean server
-        mBeanServerRegistry.unregister("test");
+            MainSubmitter.setTracer(null);
+            MainSubmitter.setSubmitter(null);
 
-        MainSubmitter.setTracer(null);
-        MainSubmitter.setSubmitter(null);
+            TraceHandler.setMinMethodTime(TraceHandler.DEFAULT_MIN_METHOD_TIME);
+            TraceHandler.setTuningEnabled(false);
+            TraceHandler.setTuningLongThreshold(TraceHandler.TUNING_DEFAULT_LCALL_THRESHOLD);
+            TraceHandler.setTuningDefaultExchInterval(TraceHandler.TUNING_DEFAULT_EXCH_INTERVAL);
 
-        TraceHandler.setMinMethodTime(TraceHandler.DEFAULT_MIN_METHOD_TIME);
-        TraceHandler.setTuningEnabled(false);
-        TraceHandler.setTuningLongThreshold(TraceHandler.TUNING_DEFAULT_LCALL_THRESHOLD);
-        TraceHandler.setTuningDefaultExchInterval(TraceHandler.TUNING_DEFAULT_EXCH_INTERVAL);
-
-        TraceHandler.setTuningExchangeMinCalls(TraceHandler.TUNING_EXCHANGE_CALLS_DEFV);
+            TraceHandler.setTuningExchangeMinCalls(TraceHandler.TUNING_EXCHANGE_CALLS_DEFV);
+        } finally {
+            ZorkaUtil.rmrf(tmpDir);
+        }
     }
 
 
