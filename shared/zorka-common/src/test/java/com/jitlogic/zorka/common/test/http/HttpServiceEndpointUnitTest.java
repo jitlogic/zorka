@@ -5,6 +5,8 @@ import com.jitlogic.zorka.common.http.HttpMessage;
 import com.jitlogic.zorka.common.http.HttpService;
 import org.junit.Test;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.util.HashMap;
 
 import static org.junit.Assert.assertEquals;
@@ -36,6 +38,30 @@ public class HttpServiceEndpointUnitTest {
 
         assertEquals(404, svc.handle(HttpMessage.GET("/metrics")).getStatus());
         assertEquals("o", svc.handle(HttpMessage.GET("/other")).getBodyAsString());
+    }
+
+    @Test
+    public void matchedRequestWritesNothingToStdoutOrStderr() {
+        HttpService svc = service();
+        svc.addEndpoint("/metrics", ok("m"));
+
+        PrintStream origOut = System.out;
+        PrintStream origErr = System.err;
+        ByteArrayOutputStream capturedOut = new ByteArrayOutputStream();
+        ByteArrayOutputStream capturedErr = new ByteArrayOutputStream();
+        HttpMessage resp;
+        try {
+            System.setOut(new PrintStream(capturedOut, true));
+            System.setErr(new PrintStream(capturedErr, true));
+            resp = svc.handle(HttpMessage.GET("/metrics"));
+        } finally {
+            System.setOut(origOut);
+            System.setErr(origErr);
+        }
+
+        assertEquals(200, resp.getStatus());
+        assertEquals("", capturedOut.toString());
+        assertEquals("", capturedErr.toString());
     }
 
     @Test
