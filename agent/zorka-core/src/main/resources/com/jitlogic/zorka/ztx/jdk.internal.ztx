@@ -1,3 +1,8 @@
+jdk.internal.event|SocketReadEvent|enabled|()Z
+jdk.internal.misc
+ VirtualThreads
+  park|()V
+  unpark|(Ljava/lang/Thread;)V
 jdk.internal.org.objectweb.asm
  ByteVector
   putByte|(I)Ljdk/internal/org/objectweb/asm/ByteVector;

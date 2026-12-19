@@ -122,6 +122,15 @@ sun.net
   get|(Ljava/lang/String;)Ljava/lang/String;
  ResourceManager
   afterUdpClose|()V
+sun.net.httpserver
+ Request
+  inputStream|()Ljava/io/InputStream;
+  outputStream|()Ljava/io/OutputStream;
+  requestLine|()Ljava/lang/String;
+ Request$ReadStream
+  read|([BII)I
+ Utils
+  isValidName|(Ljava/lang/String;)Z
 sun.net.spi
  DefaultProxySelector$3
   run

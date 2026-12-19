@@ -164,7 +164,9 @@ public class LTraceHandler extends TraceHandler {
             tuningProbe(ttop.getMid(), tstamp, tstamp - ttop.getTstart());
         }
 
-        pop();
+        if (pop() && tunStats != null) {
+            tuningRelease(tstamp);
+        }
     }
 
 
@@ -198,7 +200,9 @@ public class LTraceHandler extends TraceHandler {
             tunStats.markRank(ttop.getMid(), ERROR_PENALTY);
         }
 
-        pop();
+        if (pop() && tunStats != null) {
+            tuningRelease(tstamp);
+        }
     }
 
 
@@ -373,12 +377,16 @@ public class LTraceHandler extends TraceHandler {
      * trace record from top of stack but it also implements quite a bit of logic handling
      * various aspects of handling trace records (filtering, limiting number of records in one
      * frame, reusing trace record if suitable etc.).
+     *
+     * @return true if the popped record was the outermost Span (the handler is back at its empty root)
      */
-    private void pop() {
+    private boolean pop() {
 
         boolean clean = true;
 
         TraceRecord parent = ttop.getParent();
+
+        boolean traceEnd = parent == null && ttop.hasFlag(TraceRecord.TRACE_BEGIN);
 
         popException();
 
@@ -441,6 +449,7 @@ public class LTraceHandler extends TraceHandler {
             }
         }
 
+        return traceEnd;
     }
 
 

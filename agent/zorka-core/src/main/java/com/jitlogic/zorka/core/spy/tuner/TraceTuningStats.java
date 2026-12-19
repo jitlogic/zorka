@@ -16,9 +16,19 @@
 
 package com.jitlogic.zorka.core.spy.tuner;
 
+import java.util.Arrays;
 
+/**
+ * Per-thread method call ranks: an open-addressing table that starts at {@link #INITIAL_SIZE} slots and doubles
+ * (rehashing) up to {@link #STATS_SIZE} when a mid finds no free or own slot within {@link #IMAX} probes. Only at the
+ * maximum size are entries replaced and misses counted.
+ */
 public class TraceTuningStats {
 
+    /** Initial table size. */
+    public static final int INITIAL_SIZE = 64;
+
+    /** Maximum table size. */
     public static final int STATS_SIZE = 2048;
     public static final int STATS_MASK = STATS_SIZE-1;
 
@@ -41,17 +51,22 @@ public class TraceTuningStats {
 
     private long[] stats;
 
+    private int mask;
+
     public TraceTuningStats() {
-        this.stats = new long[STATS_SIZE];
+        this.stats = new long[INITIAL_SIZE];
+        this.mask = INITIAL_SIZE - 1;
     }
 
+    /** Clears ranks and counters; the table keeps its current size. */
     public void clear() {
         tstamp = calls = 0;
-        for (int i = 0; i < STATS_SIZE; i++) stats[i] = 0;
+        Arrays.fill(stats, 0L);
     }
 
+    /** Current table size (number of slots). */
     public int getSize() {
-        return STATS_SIZE;
+        return stats.length;
     }
 
     public long[] getStats() {
@@ -60,19 +75,30 @@ public class TraceTuningStats {
 
     public boolean markRank(int mid, int delta) {
 
-        int x0 = mid & STATS_MASK;
+        for (;;) {
+            int x0 = mid & mask;
 
-        for (int i = 0; i < IMAX; i++) {
-            int x1 = (x0+i) & STATS_MASK;
-            long s1 = stats[x1];
-            long m1 = s1 & MID_MASK;
-            if (m1 == 0 || m1 == mid) {
-                long v1 = (s1 >>> 32) + delta;
-                stats[x1] = v1 > 0 ? ((v1 << 32) | mid) : 0;
-                return true;
+            for (int i = 0; i < IMAX; i++) {
+                int x1 = (x0+i) & mask;
+                long s1 = stats[x1];
+                long m1 = s1 & MID_MASK;
+                if (m1 == 0 || m1 == mid) {
+                    long v1 = (s1 >>> 32) + delta;
+                    stats[x1] = v1 > 0 ? ((v1 << 32) | mid) : 0;
+                    return true;
 
+                }
             }
+
+            if (stats.length >= STATS_SIZE) break;
+
+            // A penalty for a mid that has no slot would store nothing: no reason to grow for it.
+            if (delta <= 0) return true;
+
+            grow();
         }
+
+        int x0 = mid & STATS_MASK;
 
         misses0++;
         if (delta <= 0) return true;
@@ -104,18 +130,61 @@ public class TraceTuningStats {
         return misses2 < MMAX;
     }
 
+    /** Rank of {@code mid} (found by probing), or 0 if it has none. */
     public long getRank(int mid) {
-        return mid < STATS_SIZE ? (stats[mid] & MID_MASK) : 0;
+        int x0 = mid & mask;
+        for (int i = 0; i < IMAX; i++) {
+            long s1 = stats[(x0+i) & mask];
+            if ((s1 & MID_MASK) == mid) {
+                return s1 >>> 32;
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * Doubles the table and reinserts every entry. An entry that finds no slot within {@link #IMAX} probes doubles
+     * the table again; at {@link #STATS_SIZE} such an entry is dropped.
+     */
+    private void grow() {
+        long[] ns = null;
+        for (int size = stats.length * 2; ns == null; size *= 2) {
+            ns = rehash(stats, size);
+        }
+        stats = ns;
+        mask = ns.length - 1;
+    }
+
+    private static long[] rehash(long[] old, int size) {
+        long[] ns = new long[size];
+        int m = size - 1;
+        for (long s : old) {
+            if (s == 0) continue;
+            int x0 = (int) (s & MID_MASK) & m;
+            boolean placed = false;
+            for (int i = 0; i < IMAX; i++) {
+                int x1 = (x0+i) & m;
+                if (ns[x1] == 0) {
+                    ns[x1] = s;
+                    placed = true;
+                    break;
+                }
+            }
+            if (!placed && size < STATS_SIZE) {
+                return null;
+            }
+        }
+        return ns;
     }
 
     @Override
     public String toString() {
         int used = 0;
 
-        for (int i = 0; i < STATS_SIZE; i++)
+        for (int i = 0; i < stats.length; i++)
             if (stats[i] != 0) used++;
 
-        return "TS: " + "tid=" + threadId + " calls=" + calls + " size=" + STATS_SIZE + " used=" + used +
+        return "TS: " + "tid=" + threadId + " calls=" + calls + " size=" + stats.length + " used=" + used +
                 " misses.0=" + misses0 + " misses.1=" + misses1 + " misses.2=" + misses2 + ")";
     }
 
@@ -141,6 +210,18 @@ public class TraceTuningStats {
 
     public void setCalls(long calls) {
         this.calls = calls;
+    }
+
+    public int getMisses0() {
+        return misses0;
+    }
+
+    public int getMisses1() {
+        return misses1;
+    }
+
+    public int getMisses2() {
+        return misses2;
     }
 
 }

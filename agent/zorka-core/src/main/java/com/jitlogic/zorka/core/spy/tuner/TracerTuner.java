@@ -26,6 +26,7 @@ import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.core.spy.SpyRetransformer;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentLinkedDeque;
 
 import static com.jitlogic.zorka.core.AgentConfigProps.*;
 import static com.jitlogic.zorka.common.stats.AgentDiagnostics.*;
@@ -72,7 +73,8 @@ public class TracerTuner extends ZorkaAsyncThread<TraceTuningStats> {
 
     private int statCacheMax = 16;
 
-    private Deque<TraceTuningStats> statCache = new LinkedList<TraceTuningStats>();
+    /** Cleared stats for reuse: the tuner thread adds, application threads poll (in {@link #exchange}). */
+    private final Deque<TraceTuningStats> statCache = new ConcurrentLinkedDeque<TraceTuningStats>();
 
     public TracerTuner(ZorkaConfig config, SymbolRegistry registry, SpyRetransformer retransformer, ZtxMatcherSet tracerMatcherSet) {
         super("TRACER-TUNER", config.intCfg(TRACER_TUNER_QLEN_PROP, TRACER_TUNER_QLEN_DEFV), 2);
@@ -285,6 +287,20 @@ public class TracerTuner extends ZorkaAsyncThread<TraceTuningStats> {
         TraceTuningStats s  = statCache.pollLast();
 
         return s != null ? s : new TraceTuningStats();
+    }
+
+    /**
+     * Hands stats back to the tuner without waiting (at the end of a trace): with the queue full they are dropped
+     * and counted as {@code TunerDrops}. The caller keeps no reference to them.
+     */
+    public void release(TraceTuningStats stats) {
+        if (qlen > 0) {
+            if (!submitQueue.offer(stats)) {
+                AgentDiagnostics.inc(TUNER_DROPS);
+            }
+        } else {
+            process(Collections.singletonList(stats));
+        }
     }
 
     public long getLastCalls() {

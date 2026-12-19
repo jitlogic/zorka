@@ -138,6 +138,19 @@ public abstract class TraceHandler {
         }
     }
 
+    /**
+     * Hands the stats back to the tuner without waiting when a trace ends and drops them: an idle or parked thread
+     * holds none. The next {@link #tuningProbe} takes fresh stats.
+     */
+    protected void tuningRelease(long tstamp) {
+        tunStats.setThreadId(Thread.currentThread().getId());
+        tunStats.setCalls(tunCalls);
+        tunStats.setTstamp(tstamp);
+        tuner.release(tunStats);
+        tunStats = null;
+        tunCalls = 0;
+    }
+
     private void tuningExchange(long tstamp) {
 
         if (tunStats != null) {

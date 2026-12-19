@@ -441,6 +441,16 @@ com.sun.jndi.ldap
   add|(Ljava/lang/Object;)Z
 com.sun.media.jai.codecimpl|PNGChunk|getByte|(I)B
 com.sun.media.jai.util|CaselessStringArrayTable|indexOf|(Ljavax/media/jai/util/CaselessStringKey;)I
+com.sun.net.httpserver
+ Headers
+  add|(Ljava/lang/String;Ljava/lang/String;)V
+  containsKey|(Ljava/lang/Object;)Z
+  entrySet|()Ljava/util/Set;
+  get|(Ljava/lang/Object;)Ljava/util/List;
+  getFirst|(Ljava/lang/String;)Ljava/lang/String;
+  keySet|()Ljava/util/Set;
+  put|(Ljava/lang/String;Ljava/util/List;)Ljava/util/List;
+  size|()I
 com.sun.org.apache.regexp.internal
  StringCharacterIterator
   charAt|(I)C
