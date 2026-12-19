@@ -53,6 +53,10 @@ Zorka 3.0.0 (unreleased): monorepo
   handler bean type (were all under `null`), repeated httpclient header names keep their first value in the header
   attributes, and `spring.version` other than 5 disables Spring instrumentation with a warning (Spring 3 support is
   dropped);
+* Modules `ejb`, `servers/jbossejb`, `servers/wls` and `servers/glassfish`: the Zabbix keys `ejb.threads`, `ejb.avg5` and
+  `ejb.avg15` work (they used undefined variables, and `ejb.threads` returned nothing); EJB calls on JBoss EJB3,
+  WebLogic and GlassFish fill the per-method statistics, the EJB tags and the `ejb.params.include.beans`/`.exclude.beans`
+  filter (the script never set `CLASS` and `METHOD` there);
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

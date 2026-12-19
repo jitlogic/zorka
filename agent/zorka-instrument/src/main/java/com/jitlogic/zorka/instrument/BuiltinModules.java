@@ -6,12 +6,14 @@ import com.jitlogic.zorka.instrument.agent.JvmModule;
 import com.jitlogic.zorka.instrument.agent.MetricsModule;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
+import com.jitlogic.zorka.instrument.apache.ActiveMqModule;
 import com.jitlogic.zorka.instrument.apache.Axis2Module;
 import com.jitlogic.zorka.instrument.apache.CamelModule;
 import com.jitlogic.zorka.instrument.apache.CatalinaModule;
 import com.jitlogic.zorka.instrument.apache.CxfModule;
 import com.jitlogic.zorka.instrument.apache.HttpClientModule;
 import com.jitlogic.zorka.instrument.apache.TomcatModule;
+import com.jitlogic.zorka.instrument.ejb.EjbModule;
 import com.jitlogic.zorka.instrument.http.HttpModule;
 import com.jitlogic.zorka.instrument.jdbc.Db2Module;
 import com.jitlogic.zorka.instrument.jdbc.H2Module;
@@ -21,6 +23,7 @@ import com.jitlogic.zorka.instrument.jdbc.MysqlModule;
 import com.jitlogic.zorka.instrument.jdbc.OracleModule;
 import com.jitlogic.zorka.instrument.jdbc.PgsqlModule;
 import com.jitlogic.zorka.instrument.jdbc.WasjdbcModule;
+import com.jitlogic.zorka.instrument.jms.JmsModule;
 import com.jitlogic.zorka.instrument.lang.ClojureModule;
 import com.jitlogic.zorka.instrument.lang.GroovyModule;
 import com.jitlogic.zorka.instrument.ldap.LdapModule;
@@ -31,9 +34,12 @@ import com.jitlogic.zorka.instrument.libs.Spring5Module;
 import com.jitlogic.zorka.instrument.libs.SpringModule;
 import com.jitlogic.zorka.instrument.libs.UnboundidModule;
 import com.jitlogic.zorka.instrument.rest.RestModule;
+import com.jitlogic.zorka.instrument.servers.GlassfishModule;
 import com.jitlogic.zorka.instrument.servers.GrizzlyModule;
+import com.jitlogic.zorka.instrument.servers.JbossEjbModule;
 import com.jitlogic.zorka.instrument.servers.JettyModule;
 import com.jitlogic.zorka.instrument.servers.UndertowModule;
+import com.jitlogic.zorka.instrument.servers.WlsModule;
 import com.jitlogic.zorka.instrument.soap.SoapModule;
 import com.jitlogic.zorka.instrument.sql.SqlModule;
 
@@ -53,12 +59,14 @@ public final class BuiltinModules {
     public static ModuleCatalog catalog() {
         return ModuleCatalog.of(
             // entries go here, one per line, sorted by id
+            ModuleCatalog.entry("apache/activemq", "com.jitlogic.zorka.instrument.apache.ActiveMqModule", ctx -> new ActiveMqModule(ctx), "org.apache.activemq"),
             ModuleCatalog.entry("apache/axis2", "com.jitlogic.zorka.instrument.apache.Axis2Module", ctx -> new Axis2Module(ctx), "org.apache.axis2"),
             ModuleCatalog.entry("apache/camel", "com.jitlogic.zorka.instrument.apache.CamelModule", ctx -> new CamelModule(ctx), "org.apache.camel"),
             ModuleCatalog.entry("apache/catalina", "com.jitlogic.zorka.instrument.apache.CatalinaModule", ctx -> new CatalinaModule(ctx), "org.apache.catalina", "org.apache.coyote"),
             ModuleCatalog.entry("apache/cxf", "com.jitlogic.zorka.instrument.apache.CxfModule", ctx -> new CxfModule(ctx), "org.apache.cxf"),
             ModuleCatalog.entry("apache/httpclient", "com.jitlogic.zorka.instrument.apache.HttpClientModule", ctx -> new HttpClientModule(ctx), "org.apache.commons.httpclient", "org.apache.http"),
             ModuleCatalog.entry("apache/tomcat", "com.jitlogic.zorka.instrument.apache.TomcatModule", ctx -> new TomcatModule(ctx), "org.apache.tomcat"),
+            ModuleCatalog.entry("ejb", "com.jitlogic.zorka.instrument.ejb.EjbModule", ctx -> new EjbModule(ctx)),
             ModuleCatalog.entry("http", "com.jitlogic.zorka.instrument.http.HttpModule", ctx -> new HttpModule(ctx), "javax.servlet"),
             ModuleCatalog.entry("init", "com.jitlogic.zorka.instrument.agent.InitModule", ctx -> new InitModule(ctx)),
             ModuleCatalog.entry("jdbc/db2", "com.jitlogic.zorka.instrument.jdbc.Db2Module", ctx -> new Db2Module(ctx), "com.ibm.db2"),
@@ -69,6 +77,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("jdbc/oracle", "com.jitlogic.zorka.instrument.jdbc.OracleModule", ctx -> new OracleModule(ctx), "oracle.jdbc"),
             ModuleCatalog.entry("jdbc/pgsql", "com.jitlogic.zorka.instrument.jdbc.PgsqlModule", ctx -> new PgsqlModule(ctx), "org.postgresql"),
             ModuleCatalog.entry("jdbc/wasjdbc", "com.jitlogic.zorka.instrument.jdbc.WasjdbcModule", ctx -> new WasjdbcModule(ctx), "com.ibm.ws.rsadapter.jdbc"),
+            ModuleCatalog.entry("jms", "com.jitlogic.zorka.instrument.jms.JmsModule", ctx -> new JmsModule(ctx), "javax.jms"),
             ModuleCatalog.entry("jvm", "com.jitlogic.zorka.instrument.agent.JvmModule", ctx -> new JvmModule(ctx)),
             ModuleCatalog.entry("lang/clojure", "com.jitlogic.zorka.instrument.lang.ClojureModule", ctx -> new ClojureModule(ctx), "clojure"),
             ModuleCatalog.entry("lang/groovy", "com.jitlogic.zorka.instrument.lang.GroovyModule", ctx -> new GroovyModule(ctx), "groovy", "org.codehaus.groovy"),
@@ -81,9 +90,12 @@ public final class BuiltinModules {
             ModuleCatalog.entry("libs/unboundid", "com.jitlogic.zorka.instrument.libs.UnboundidModule", ctx -> new UnboundidModule(ctx), "com.unboundid.ldap"),
             ModuleCatalog.entry("metrics", "com.jitlogic.zorka.instrument.agent.MetricsModule", ctx -> new MetricsModule(ctx)),
             ModuleCatalog.entry("rest", "com.jitlogic.zorka.instrument.rest.RestModule", ctx -> new RestModule(ctx)),
+            ModuleCatalog.entry("servers/glassfish", "com.jitlogic.zorka.instrument.servers.GlassfishModule", ctx -> new GlassfishModule(ctx), "com.sun.enterprise", "org.glassfish"),
             ModuleCatalog.entry("servers/grizzly", "com.jitlogic.zorka.instrument.servers.GrizzlyModule", ctx -> new GrizzlyModule(ctx), "org.glassfish.grizzly"),
+            ModuleCatalog.entry("servers/jbossejb", "com.jitlogic.zorka.instrument.servers.JbossEjbModule", ctx -> new JbossEjbModule(ctx)),
             ModuleCatalog.entry("servers/jetty", "com.jitlogic.zorka.instrument.servers.JettyModule", ctx -> new JettyModule(ctx), "org.eclipse.jetty"),
             ModuleCatalog.entry("servers/undertow", "com.jitlogic.zorka.instrument.servers.UndertowModule", ctx -> new UndertowModule(ctx), "io.undertow"),
+            ModuleCatalog.entry("servers/wls", "com.jitlogic.zorka.instrument.servers.WlsModule", ctx -> new WlsModule(ctx), "com.bea", "weblogic"),
             ModuleCatalog.entry("soap", "com.jitlogic.zorka.instrument.soap.SoapModule", ctx -> new SoapModule(ctx)),
             ModuleCatalog.entry("sql", "com.jitlogic.zorka.instrument.sql.SqlModule", ctx -> new SqlModule(ctx)),
             ModuleCatalog.entry("tracer", "com.jitlogic.zorka.instrument.agent.TracerModule", ctx -> new TracerModule(ctx)),
