@@ -182,8 +182,9 @@ File `agent/zorka-ext-sample/src/test/java/com/jitlogic/zorka/ext/sample/SampleE
             // ...
 ```
 
-The same test builds a copy of the jar with a class that calls `System.exit` and checks that the kit's Extension is
-`refused` and that `ext-check` exits with 1. That is a good test to have for any Extension whose build bundles
-libraries: it proves that the jar you ship passes the check.
+The `LOADED` check on the real jar proves that the jar you ship passes the Policy Check, bundled libraries included.
+Another test in the same class builds a copy of the jar with a class that calls `System.exit` and checks that the kit's
+Extension is `refused` and that `ext-check` exits with 1: that proves the check rejects violations. Keep both for any
+Extension whose build bundles libraries.
 
 For tests of class loading safety, see [Class Loading Safety](classloading.md).

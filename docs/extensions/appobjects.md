@@ -29,7 +29,9 @@ next segment is one step on the value reached so far:
 * a segment that ends with `()` calls the method of that name (`size()`), a segment that starts with `.` reads the
   field of that name (`.value`).
 
-A missing step gives `null` and never an exception. These lookups are cached for each class and member.
+A missing key, member or `null` on the way gives `null`. An index out of range throws in `spy.get`, `spy.format` and
+`Tracer.formatAttr` (in an Extension Module it counts as an error of the Extension, which can trip it), while `Dyn.get`
+and `AttrCopy` give `null`. These lookups are cached for each class and member.
 
 ```java
 spy.format("URI", "${REQ.requestURI}")

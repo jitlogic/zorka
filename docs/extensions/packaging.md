@@ -99,8 +99,9 @@ It exits with 0 when the jar passes, 1 when there are violations and 2 when the 
   `extensions = sample`. Only the listed ids are loaded. The jars of other ids are logged and ignored, and so are jars
   without an id. The catalogs of the listed Extensions come after the agent's built-in catalog, in the order of the list.
 
-* An Extension's Modules are created like the others: by Module Triggers in its catalog (when `modules.auto` is on), by
-  the key `modules`, or by `auto.<prefix> = <Module id>` rules, which may name Extension Module ids.
+* An Extension's Modules are created like the others: by Module Triggers in its catalog or by
+  `auto.<prefix> = <Module id>` rules, which may name Extension Module ids (both only when `modules.auto` is on), or by
+  the key `modules`.
 
 * Optional keys: `ext.<id>.policy` (`strict`, the default, or `warn`) and `ext.error.limit` (default 100; 0 never
   trips an Extension). See [Policy Check and Protections](policy.md).
@@ -115,19 +116,19 @@ so deploy only jars you trust.
   `zorka:type=ZorkaControl,name=ZorkaControl` return a JSON array with one object per Extension listed in
   `extensions` (in that order): `id`, `version` (when known), `status`, `errors` (the errors of its Modules since the
   last start or reload), `configErrors` (refusals, refused entries and keys, failed Modules) and `reason` (when
-  there is one).
+  there is one). An id taken out of `extensions` leaves the array.
 
 * The status is `loaded` (the catalog is loaded, its Modules can be created), `refused` (the jar was not loaded:
   missing from the directory, duplicated, with a bad manifest, an incompatible API version or Policy Check
-  violations), `disabled` (the catalog could not be loaded, or the id is no longer listed in `extensions`) or
-  `tripped` (see [Policy Check and Protections](policy.md)).
+  violations), `disabled` (the catalog could not be loaded) or `tripped` (see
+  [Policy Check and Protections](policy.md)).
 
 * The attribute `ModuleErrors` of the same MBean is a JSON object of the Module ids (built-in and Extension) that have
   errors, with their error counts.
 
 * The agent's diagnostics counters `ConfigErrors` and `ExtErrors` (the MBean `zorka:type=ZorkaStats,name=Diagnostic`,
-  unless `zorka.diagnostics.mbean` says otherwise) count configuration errors and the errors of Extension Modules. The
-  Extension's errors are not reset on reload.
+  unless `zorka.diagnostics.mbean` says otherwise) count configuration errors and the errors of Extension Modules.
+  `ConfigErrors` starts again from 0 on each reload; `ExtErrors` is not reset on reload.
 
 * The agent log has one line for each refusal, violation and failed Module, with the Extension id.
 
@@ -136,10 +137,11 @@ so deploy only jars you trust.
 The agent reloads its configuration on `zorka.reload[]` (a Zabbix Key) or the operation `reload()` of `ZorkaControl`.
 
 * A reload reads `extensions` again. An id that is newly listed is loaded, and an Extension that was refused is tried
-  again. An id that is no longer listed becomes `disabled`, and its Modules are stopped and not created again. An
-  id that is listed again uses the class loader it already has.
+  again. An id that is no longer listed is left out of `zorka.extensions[]`, and its Modules are stopped and not created
+  again. An id that is listed again uses the class loader it already has.
 
-* A reload recreates the Modules, resets the error counters, and loads a tripped Extension again.
+* A reload recreates the Modules, resets the `errors` and `configErrors` of each Extension and `ConfigErrors`, and
+  loads a tripped Extension again.
 
 * A jar that has been loaded stays as it was until the JVM restarts. The agent loads a jar and creates its class loader
   once per JVM; a jar replaced on disk is not noticed, and neither is a catalog that failed to load. After you change

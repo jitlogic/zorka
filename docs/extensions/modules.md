@@ -161,8 +161,9 @@ the agent or of other Extensions.
 `ModuleLog` is the Module's log: `debug`, `info`, `warn` and `error`, each with a message and arguments, and
 `isDebugEnabled()`. Messages go to the agent's own log, so a Module never uses the logging library of the application.
 The message is a format string with `{}` placeholders filled from the arguments. When the last argument is a
-`Throwable` it is not used for formatting: its stack trace is logged with the message. The logger name is
-`com.jitlogic.zorka.mod.<Module id>`, so the level can be set per Module.
+`Throwable` it is not used for formatting: its stack trace is logged with the message. Debug messages follow the level
+of the logger `com.jitlogic.zorka.mod.<Module id>` (key `log.com.jitlogic.zorka.mod.<Module id> = DEBUG`), so debug
+logging can be turned on per Module; that logger does not filter `info`, `warn` and `error`.
 
 ## Lifecycle
 
