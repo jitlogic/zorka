@@ -265,10 +265,11 @@ public class ZorkaTrapperLogger extends MarkerIgnoringBase implements ZorkaLogge
         int i = 0;
 
         // Arguments are appended literally: no regex replacement semantics, so '$' and '\' are plain characters.
+        // An argument whose toString() throws becomes a marker, so formatting never throws into the caller.
         while ((pos = msg.indexOf("{}", from)) >= 0) {
             sb.append(msg, from, pos);
             if (i < args.length) {
-                sb.append(String.valueOf(args[i]));
+                sb.append(safeToString(args[i]));
             }
             i++;
             from = pos + 2;
@@ -277,5 +278,13 @@ public class ZorkaTrapperLogger extends MarkerIgnoringBase implements ZorkaLogge
         sb.append(msg, from, msg.length());
 
         return sb.toString();
+    }
+
+    private static String safeToString(Object o) {
+        try {
+            return String.valueOf(o);
+        } catch (Throwable t) {
+            return "[toString() failed: " + t.getClass().getName() + "]";
+        }
     }
 }

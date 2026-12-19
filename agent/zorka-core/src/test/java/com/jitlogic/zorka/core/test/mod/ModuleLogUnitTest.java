@@ -116,6 +116,31 @@ public class ModuleLogUnitTest extends ZorkaFixture {
         assertEquals(0, trapper.argLists.get(1).length);
     }
 
+    private static class ThrowingToString {
+        @Override
+        public String toString() {
+            throw new IllegalStateException("boom");
+        }
+    }
+
+    @Test
+    public void argumentWhoseToStringThrowsIsReplacedByAMarker() {
+        log.info("got {} and {}", new ThrowingToString(), 2);
+        assertEquals(1, trapper.texts.size());
+        assertEquals(ZorkaLogLevel.INFO, trapper.levels.get(0));
+        assertEquals("got [toString() failed: java.lang.IllegalStateException] and 2", trapper.texts.get(0));
+        assertEquals(0, trapper.argLists.get(0).length);
+    }
+
+    @Test
+    public void throwingToStringKeepsTheTrailingThrowable() {
+        RuntimeException ex = new RuntimeException("boom");
+        log.error("x {}", new ThrowingToString(), ex);
+        assertEquals("x [toString() failed: java.lang.IllegalStateException]", trapper.texts.get(0));
+        assertSame(ex, trapper.exceptions.get(0));
+        assertEquals(0, trapper.argLists.get(0).length);
+    }
+
     @Test
     public void nullMessageDoesNotThrow() {
         log.info(null);

@@ -130,6 +130,19 @@ public class ZorkaLoggerUnitTest {
         assertEquals("null", ZorkaTrapperLogger.format("{}", new Object[]{null}));
     }
 
+    private static class ThrowingToString {
+        @Override
+        public String toString() {
+            throw new IllegalStateException("boom");
+        }
+    }
+
+    @Test
+    public void testFormatArgWhoseToStringThrows() {
+        assertEquals("a [toString() failed: java.lang.IllegalStateException] b 2",
+                ZorkaTrapperLogger.format("a {} b {}", new Object[]{new ThrowingToString(), 2}));
+    }
+
     @Test
     public void testFormattedLogsLiteralArgs() {
         ZorkaLoggerFactory lf = ZorkaLoggerFactory.getInstance();
