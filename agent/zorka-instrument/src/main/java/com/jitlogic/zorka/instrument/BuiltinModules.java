@@ -28,6 +28,9 @@ import com.jitlogic.zorka.instrument.libs.JerseyModule;
 import com.jitlogic.zorka.instrument.libs.QuartzModule;
 import com.jitlogic.zorka.instrument.libs.UnboundidModule;
 import com.jitlogic.zorka.instrument.rest.RestModule;
+import com.jitlogic.zorka.instrument.servers.GrizzlyModule;
+import com.jitlogic.zorka.instrument.servers.JettyModule;
+import com.jitlogic.zorka.instrument.servers.UndertowModule;
 import com.jitlogic.zorka.instrument.soap.SoapModule;
 import com.jitlogic.zorka.instrument.sql.SqlModule;
 
@@ -72,6 +75,9 @@ public final class BuiltinModules {
             ModuleCatalog.entry("libs/unboundid", "com.jitlogic.zorka.instrument.libs.UnboundidModule", ctx -> new UnboundidModule(ctx), "com.unboundid.ldap"),
             ModuleCatalog.entry("metrics", "com.jitlogic.zorka.instrument.agent.MetricsModule", ctx -> new MetricsModule(ctx)),
             ModuleCatalog.entry("rest", "com.jitlogic.zorka.instrument.rest.RestModule", ctx -> new RestModule(ctx)),
+            ModuleCatalog.entry("servers/grizzly", "com.jitlogic.zorka.instrument.servers.GrizzlyModule", ctx -> new GrizzlyModule(ctx), "org.glassfish.grizzly"),
+            ModuleCatalog.entry("servers/jetty", "com.jitlogic.zorka.instrument.servers.JettyModule", ctx -> new JettyModule(ctx), "org.eclipse.jetty"),
+            ModuleCatalog.entry("servers/undertow", "com.jitlogic.zorka.instrument.servers.UndertowModule", ctx -> new UndertowModule(ctx), "io.undertow"),
             ModuleCatalog.entry("soap", "com.jitlogic.zorka.instrument.soap.SoapModule", ctx -> new SoapModule(ctx)),
             ModuleCatalog.entry("sql", "com.jitlogic.zorka.instrument.sql.SqlModule", ctx -> new SqlModule(ctx)),
             ModuleCatalog.entry("tracer", "com.jitlogic.zorka.instrument.agent.TracerModule", ctx -> new TracerModule(ctx)),

@@ -45,6 +45,9 @@ Zorka 3.0.0 (unreleased): monorepo
   connection), and it honours a client's `Connection: close` and HTTP/1.0 without keep-alive;
 * Modules `sql` and `jdbc/*` (db2, h2, jtds, mssql, mysql, oracle, pgsql, wasjdbc): the Zabbix key `sql.threads` returns
   `maxThreadsCLR` (it returned nothing), and H2 2.x prepared statements report `db.statement` (it was `null`);
+* Modules `servers/undertow`, `servers/jetty` and `servers/grizzly`: undertow records request and response header
+  attributes and dtrace context headers (header names were never resolved), sets `REDIRECT`, and applies
+  `http.headers.include`/`.exclude`/`.maxlen`;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------
