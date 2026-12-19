@@ -27,6 +27,22 @@ and `tracer`; this is automatic and needs no configuration.
 Modules marked "no Module Trigger" are created only by one of the last two ways. Additional rules can be added or
 changed with `auto.<prefix> = <module id>`.
 
+### Probe Groups
+
+A Module that instruments more than one thing can put its Probes into Probe Groups. A group has a name, such as
+`http.server`, and one switch for all its Probes:
+
+* `<group>.instrument = yes|no` switches a group on or off. When it is not set a group is on, except an Optional
+  Probe Group, which is off by default;
+
+* `instrument.optional = no` is the default of every Optional Probe Group that has no key of its own; set it to `yes`
+  to switch all of them on;
+
+* Modules that share a group share its key: `http.server.instrument = no` switches the group off in every Module
+  that joined it.
+
+The groups of each Module, with their keys and defaults, are on the pages of the Modules.
+
 ### Agent
 
 * `init` - base setup, the only Module listed in `modules` by default; creates `zabbix` (unless `zabbix = no` and
@@ -133,10 +149,11 @@ driver Module or listed in `modules`; options: [SQL](sql.md);
 
 ### Libraries and languages
 
-* `libs/spring` - chooses Spring support by `spring.version` (only Spring 5 is supported, it is the default) and
-creates `libs/spring5`; Module Trigger: `org.springframework`; options: [Spring](../libs/spring.md);
+* `libs/spring` - creates `libs/spring5`, which registers the hooks for Spring 5, 6 and 7 (the key `spring.version`
+is obsolete: it is ignored, with one warning when set); Module Trigger: `org.springframework`;
+options: [Spring](../libs/spring.md);
 
-* `libs/spring5` - Spring 5: MVC handlers, `RestTemplate` clients, RabbitMQ; no Module Trigger, created by
+* `libs/spring5` - Spring MVC handlers, `RestTemplate` clients, RabbitMQ; no Module Trigger, created by
 `libs/spring`; options: [Spring](../libs/spring.md);
 
 * `libs/quartz` - Quartz job tracing and statistics; Module Trigger: `org.quartz`; options: [Quartz](../libs/quartz.md);

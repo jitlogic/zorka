@@ -51,6 +51,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.regex.Pattern;
 
 /**
  * Modules of one agent (re)start: catalog entries, created Modules (slots, in creation order), failed ids and
@@ -78,6 +79,14 @@ public class ModuleRegistry {
     /** Entries by Module class name, first entry wins; immutable after construction. */
     private final Map<String, ModuleCatalog.Entry> byClassName = new HashMap<String, ModuleCatalog.Entry>();
 
+    /** Valid aliases (old id to new id), first catalog wins; immutable after construction. */
+    private final Map<String, String> aliases = new LinkedHashMap<String, String>();
+    /** Old ids already warned about (guarded by itself). */
+    private final Set<String> warnedAliases = new HashSet<String>();
+
+    /** The shape of a Module id, as of {@code ModuleCatalog.Entry}. */
+    private static final Pattern ID = Pattern.compile("[a-z0-9]+([./_-][a-z0-9]+)*");
+
     private final ReentrantLock lock = new ReentrantLock();
 
     /** Created Modules by id: read without the lock. */
@@ -91,6 +100,10 @@ public class ModuleRegistry {
 
     /** Ids of Trigger-driven creations that arrived during a creation, in match order (guarded by lock). */
     private final Set<String> queued = new LinkedHashSet<String>();
+
+    /** Probe Group names declared so far: name to optional, and the Module that declared it first (guarded by itself). */
+    private final Map<String, Boolean> groupKinds = new HashMap<String, Boolean>();
+    private final Map<String, String> groupDeclarers = new HashMap<String, String>();
 
     private volatile boolean stopped;
 
@@ -130,6 +143,9 @@ public class ModuleRegistry {
         for (ModuleCatalog catalog : catalogs) {
             addCatalog(catalog);
         }
+        for (ModuleCatalog catalog : catalogs) {
+            addAliases(catalog);
+        }
 
         if (config.boolCfg(MODULES_AUTO_PROP, MODULES_AUTO_DVAL)) {
             buildTriggers(config);
@@ -160,6 +176,7 @@ public class ModuleRegistry {
             if (LegacyConfig.isLegacyRule(id)) {
                 continue; // warned about by LegacyConfig
             }
+            id = resolve(id);
             if (prefix.isEmpty() || !entries.containsKey(id)) {
                 log.error("Invalid module trigger rule '" + key + " = " + id + "': unknown module or empty prefix.");
                 AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
@@ -194,6 +211,60 @@ public class ModuleRegistry {
                 byClassName.put(e.className(), e);
             }
         }
+    }
+
+    /** Collects the aliases of a catalog; each one that cannot hold is logged, counted and ignored. */
+    private void addAliases(ModuleCatalog catalog) {
+        Map<String, String> declared;
+        try {
+            declared = catalog.aliases();
+        } catch (Throwable e) {
+            log.error("Error reading module aliases of catalog " + catalog, e);
+            AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
+            return;
+        }
+        if (declared == null) {
+            return;
+        }
+        for (Map.Entry<String, String> a : new ArrayList<Map.Entry<String, String>>(declared.entrySet())) {
+            String old = a.getKey(), id = a.getValue();
+            String problem = null;
+            if (old == null || !ID.matcher(old).matches()) {
+                problem = "malformed old id";
+            } else if (entries.containsKey(old)) {
+                problem = "old id is a module id";
+            } else if (aliases.containsKey(old)) {
+                problem = "old id is already an alias";
+            } else if (id == null || !entries.containsKey(id)) {
+                problem = "'" + id + "' is not a module id";
+            }
+            if (problem != null) {
+                log.error("Invalid module alias '" + old + "' -> '" + id + "' in catalog " + catalog
+                        + ": " + problem + ", alias ignored.");
+                AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
+                continue;
+            }
+            aliases.put(old, id);
+        }
+    }
+
+    /**
+     * Resolves a Module id named by the configuration ({@code modules}, {@code auto.<prefix>}): the id of the Module
+     * that replaced an old id, with one WARN per old id and registry; any other id as it is.
+     */
+    public String resolve(String id) {
+        String now = aliases.get(id);
+        if (now == null) {
+            return id;
+        }
+        boolean first;
+        synchronized (warnedAliases) {
+            first = warnedAliases.add(id);
+        }
+        if (first) {
+            log.warn("Module id '" + id + "' is obsolete, using '" + now + "'");
+        }
+        return now;
     }
 
     private static Map<String, String> buildAgentAttrs(AgentConfig config) {
@@ -365,6 +436,25 @@ public class ModuleRegistry {
         }
 
         return module;
+    }
+
+    /**
+     * Fixes whether a Probe Group name is optional, on its first declaration in this registry.
+     *
+     * @throws ModuleException when the name was declared with the other kind
+     */
+    void declareGroup(String name, boolean optional, String moduleId) {
+        synchronized (groupKinds) {
+            Boolean known = groupKinds.get(name);
+            if (known == null) {
+                groupKinds.put(name, optional);
+                groupDeclarers.put(name, moduleId);
+            } else if (known != optional) {
+                throw new ModuleException("Probe Group '" + name + "' declared as "
+                        + (optional ? "optional" : "not optional") + " by " + moduleId + ", but as "
+                        + (known ? "optional" : "not optional") + " by " + groupDeclarers.get(name));
+            }
+        }
     }
 
     /** Creates the context of a new Module. */

@@ -198,6 +198,85 @@ The processors that `Spy` creates cover the common work, so that most Modules ne
   what is counted); `shelve` and `unshelve` pass record fields between two methods; `subchain` runs processors in
   order and, when one returns `null`, skips the rest and lets the record go on as it was.
 
+## Re-entry guard
+
+`SpyDefinition.guard(name)` returns a copy of the definition with a re-entry guard. It keeps a Probe from counting a
+call twice when the instrumented method is reached through wrappers, for example a JDBC statement that is wrapped by
+a pool and then runs on the driver.
+
+* On one thread, a call that starts while a call of a Probe with the same guard name is still active is an inner
+  call. All stages of an inner call skip their processors, so nothing is fetched or counted for it.
+
+* The guard is shared by name: it works across definitions and across Modules, and a different name is a separate
+  guard. The state is per thread, so two threads calling at the same time each get their own outermost call.
+
+* One guard name per method invocation: a second definition with the same guard on the same method counts as an inner
+  call, so only the first one runs its processors. Put processors that must all run into one definition.
+
+* The guard releases when the outer call returns or throws, also when a processor threw or when the entry chain
+  dropped the record, so one failing call never leaves the guard stuck.
+
+* The tracer is not affected: an inner call stays a plain Method Call in the Call Tree, only the processors of the
+  guarded Probe skip it.
+
+* A definition with a guard is always processed at entry and at exit, even when it has processors in one stage only.
+  `guard(null)` and `guard("")` throw `IllegalArgumentException`.
+
+* The guard allocates nothing per call: an unguarded Probe pays one integer compare at entry and a few field reads at
+  each exit; a guarded call also updates a per-thread counter.
+
+## Probe Groups
+
+A Probe Group is a named set of definitions that the configuration switches on and off as one. A Module declares a
+group with `ctx.group(name)` or `ctx.optionalGroup(name)` and registers its definitions with `group.add(definitions...)`
+in place of `spy.add(...)`.
+
+* The name is lower case letters and digits in parts separated by one of `.`, `_` or `-`, for example `http.server`
+  or `jdbc.rows`; any other name throws `IllegalArgumentException`.
+
+* `enabled()` reads the configuration at call time. The key is `<name>.instrument`. When it is not set, a group is on,
+  and an optional group is on only when `instrument.optional` is on (default `no`).
+
+* `add` registers the definitions through `ctx.spy()` when the group is on, so the processor guard of an Extension
+  Module applies as for any other registration; when the group is off it registers nothing and logs one DEBUG line.
+
+* A group is shared by name. Every Module that declares the same name gets the same key and the same state, so
+  several server Modules can join `http.server`.
+
+* A name is optional or not for the whole agent start: the first declaration fixes it. A Module that declares the same
+  name the other way fails to start with a `ModuleException` that names the group, and the failure is counted as a
+  configuration error.
+
+* A definition belongs to at most one group. `add` of a definition that already belongs to another group throws
+  `IllegalArgumentException`, whether the group is on or off. Adding it again to the same group changes nothing.
+
+* Definitions registered with `ctx.spy().add` belong to no group.
+
+* `name()` and `optional()` return what was declared.
+
+## Obsolete keys and Module aliases
+
+Two calls retire what the configuration used to say.
+
+* `ctx.config().obsolete(key, hint)` declares a configuration key that no longer has any effect. When the
+  configuration has the key (a blank value too) the agent logs one WARN,
+  `Configuration key '<key>' is obsolete and ignored: <hint>`, once per key at each agent start or reload, however
+  many Modules call it. It is not a configuration error and the value is not read.
+
+* `ModuleCatalog.withAlias(oldId, newId)` returns a catalog with the same entries and an alias from a Module id that
+  existed to the id of the Module that replaces it. The catalog that owns the new Module declares it. `aliases()`
+  returns the map, empty by default.
+
+* Aliases are resolved only where the configuration names Module ids: the key `modules` and the rules
+  `auto.<prefix> = <id>`. An old id creates the new Module and logs one WARN,
+  `Module id '<old>' is obsolete, using '<new>'`, per old id and agent start; listing both ids creates the Module
+  once. `entry` and `create` of the registry stay exact.
+
+* The agent ignores an alias, with one configuration error and a log line, when its old id is the id of an entry or
+  already an alias (the first catalog wins) or is malformed, or when its new id is not the id of an entry, so aliases
+  never chain. The aliases of an Extension must have both ids under `<extId>/`; others are refused like entries
+  outside the namespace.
+
 ## Tracer
 
 `ctx.tracer()` returns the `Tracer`. Its processors go into the stages of a `SpyDefinition`; they start traces and

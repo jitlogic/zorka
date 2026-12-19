@@ -7,7 +7,9 @@ import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -23,6 +25,7 @@ public final class ExtensionCatalog implements ModuleCatalog {
     private final Extension extension;
     private final List<Entry> entries;
     private final Supplier<Set<String>> builtinIds;
+    private final Map<String, String> aliases;
 
     /**
      * Reads the entries of the Extension's catalog.
@@ -38,6 +41,10 @@ public final class ExtensionCatalog implements ModuleCatalog {
             throw new IllegalStateException("entries() returned null");
         }
         this.entries = Collections.unmodifiableList(new ArrayList<Entry>(lst));
+        Map<String, String> declared = delegate.aliases();
+        this.aliases = declared != null
+                ? Collections.unmodifiableMap(new LinkedHashMap<String, String>(declared))
+                : Collections.<String, String>emptyMap();
     }
 
     /** @return the Extension owning the entries */
@@ -63,6 +70,22 @@ public final class ExtensionCatalog implements ModuleCatalog {
             }
         }
         return rslt;
+    }
+
+    /** @return the aliases of the Extension whose old and new id are both in its namespace */
+    @Override
+    public Map<String, String> aliases() {
+        String prefix = extension.id() + "/";
+        Map<String, String> rslt = new LinkedHashMap<String, String>();
+        for (Map.Entry<String, String> a : aliases.entrySet()) {
+            if (a.getKey() == null || a.getValue() == null
+                    || !a.getKey().startsWith(prefix) || !a.getValue().startsWith(prefix)) {
+                refuse("alias '" + a.getKey() + "' -> '" + a.getValue() + "' is not in '" + prefix + "'");
+            } else {
+                rslt.put(a.getKey(), a.getValue());
+            }
+        }
+        return Collections.unmodifiableMap(rslt);
     }
 
     private void refuse(String why) {

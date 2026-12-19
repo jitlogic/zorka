@@ -11,17 +11,20 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-/** {@code libs/spring} chooses by {@code spring.version}: 5 loads {@code libs/spring5}, anything else only warns. */
+/**
+ * {@code libs/spring} always creates {@code libs/spring5}; {@code spring.version} is obsolete: set to anything (blank
+ * too), it only draws one warning.
+ */
 public class SpringModuleUnitTest {
 
-    private final List<String> lines = new ArrayList<String>();
+    private final List<String> warnings = new ArrayList<String>();
     private ZorkaTrapper previous;
 
     @Before
@@ -29,15 +32,16 @@ public class SpringModuleUnitTest {
         previous = ZorkaLoggerFactory.getInstance().swapTrapper(new ZorkaTrapper() {
             @Override
             public void trap(ZorkaLogLevel level, String tag, String msg, Throwable e, Object... args) {
-                if ("libs/spring".equals(tag)) {
-                    lines.add(level + " " + ZorkaTrapperLogger.format(msg, args != null ? args : new Object[0]));
+                String text = ZorkaTrapperLogger.format(msg, args != null ? args : new Object[0]);
+                if (level == ZorkaLogLevel.WARN && text.contains("spring.version")) {
+                    warnings.add(text);
                 }
                 if (previous != null) {
                     previous.trap(level, tag, msg, e, args);
                 }
             }
         });
-        lines.clear(); // the swap replays the lines the old trapper held, those of earlier tests included
+        warnings.clear(); // the swap replays the lines the old trapper held, those of earlier tests included
     }
 
     @After
@@ -53,38 +57,34 @@ public class SpringModuleUnitTest {
         return b.start();
     }
 
-    @Test
-    public void version5IsTheDefaultAndCreatesSpring5Module() {
-        try (InstrumentFixture f = start(null)) {
-            assertNotNull(f.module(Spring5Module.class));
+    private Set<String> sdefNames(String version) {
+        try (InstrumentFixture f = start(version)) {
+            assertNotNull(version, f.module(Spring5Module.class));
             assertTrue(f.createdModules().toString(), f.createdModules().indexOf("libs/spring5")
                 < f.createdModules().indexOf("libs/spring"));
-            assertTrue(f.sdefs().containsKey("SPRING_WEB_INVOCABLE_HANDLER"));
-            assertTrue(lines.toString(), lines.contains("INFO Configuring for Spring 5.x"));
-            assertEquals(lines.toString(), 1, lines.size());
+            assertEquals(version, 0, f.configErrors());
+            return new TreeSet<String>(f.sdefs().keySet());
         }
     }
 
     @Test
-    public void version5WithBlanksIsAccepted() {
-        try (InstrumentFixture f = start(" 5 ")) {
-            assertNotNull(f.module(Spring5Module.class));
-        }
+    public void unsetKeyCreatesSpring5ModuleWithoutWarning() {
+        Set<String> names = sdefNames(null);
+
+        assertTrue(names.toString(), names.contains("SPRING_WEB_INVOCABLE_HANDLER"));
+        assertEquals(warnings.toString(), 0, warnings.size());
     }
 
     @Test
-    public void otherVersionsWarnOnceAndRegisterNothing() {
-        for (String v : new String[]{"3", "x", "6"}) {
-            lines.clear();
-            try (InstrumentFixture f = start(v)) {
-                assertNull(v, f.module(Spring5Module.class));
-                assertFalse(v, f.sdefs().containsKey("SPRING_WEB_INVOCABLE_HANDLER"));
-                assertTrue(v, f.sdefs().isEmpty() || f.sdefs().keySet().stream().noneMatch(n -> n.startsWith("SPRING_")));
-                assertEquals(lines.toString(), 1, lines.size());
-                assertEquals("WARN spring.version=" + v + " not supported, Spring instrumentation disabled",
-                    lines.get(0));
-                assertEquals(0, f.configErrors());
-            }
+    public void anyValueOfTheObsoleteKeyWarnsOnceAndChangesNothing() {
+        Set<String> unset = sdefNames(null);
+
+        for (String v : new String[]{"3", "5", "x", "", "  "}) {
+            warnings.clear();
+            assertEquals("spring.version='" + v + "'", unset, sdefNames(v));
+            assertEquals("spring.version='" + v + "': " + warnings, 1, warnings.size());
+            assertEquals("Configuration key 'spring.version' is obsolete and ignored: "
+                + "Spring 5, 6 and 7 hooks are always registered", warnings.get(0));
         }
     }
 }

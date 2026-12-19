@@ -10,6 +10,7 @@ import com.jitlogic.zorka.core.AgentConfig;
 import com.jitlogic.zorka.core.AgentInstance;
 import com.jitlogic.zorka.core.ZorkaCallback;
 import com.jitlogic.zorka.core.mod.ModuleRegistry;
+import com.jitlogic.zorka.core.mod.ModuleSlot;
 import com.jitlogic.zorka.core.spy.SpyClassLookup;
 import com.jitlogic.zorka.core.spy.SpyContext;
 import com.jitlogic.zorka.core.spy.SpyDefinition;
@@ -217,6 +218,15 @@ public final class InstrumentFixture implements AutoCloseable {
     public List<String> createdModules() {
         ModuleRegistry registry = registry();
         return registry != null ? registry.ids() : Collections.<String>emptyList();
+    }
+
+    /**
+     * @return slots of the created Modules, in creation order (their context, declared Probe Groups)
+     * @throws IllegalStateException after {@link #close()}
+     */
+    public List<ModuleSlot> slots() {
+        ModuleRegistry registry = registry();
+        return registry != null ? registry.slots() : Collections.<ModuleSlot>emptyList();
     }
 
     /**

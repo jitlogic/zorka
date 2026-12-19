@@ -18,6 +18,7 @@
 package com.jitlogic.zorka.api;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * The catalog {@link ModuleCatalog#of(ModuleCatalog.Entry...)} returns. A named class and not a lambda: the agent
@@ -28,10 +29,20 @@ import java.util.List;
 final class ListModuleCatalog implements ModuleCatalog {
 
     private final List<Entry> entries;
+    private final Map<String, String> aliases;
 
-    /** @param entries the unmodifiable list of entries */
-    ListModuleCatalog(List<Entry> entries) {
+    /**
+     * @param entries the unmodifiable list of entries
+     * @param aliases the unmodifiable map of aliases
+     */
+    ListModuleCatalog(List<Entry> entries, Map<String, String> aliases) {
         this.entries = entries;
+        this.aliases = aliases;
+    }
+
+    @Override
+    public Map<String, String> aliases() {
+        return aliases;
     }
 
     @Override

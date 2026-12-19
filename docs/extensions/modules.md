@@ -56,6 +56,12 @@ never name yourself) and `ModuleCatalog.entry(id, className, factory, triggers..
 
 The entry has the getters `id()`, `className()`, `factory()` and `triggers()`.
 
+`aliases()` returns the aliases of the catalog, a map from an old Module id to the id of the Module that replaced it;
+it is empty unless the catalog was built with `withAlias(oldId, newId)`, which returns a new catalog with the alias
+added and refuses a null id with `IllegalArgumentException`. The configuration may still name the old id in `modules`
+and `auto.<prefix>`; the agent creates the new Module and warns once. The rules are in
+[Instrumentation](instrument.md).
+
 A catalog never loads Module classes: it names them as strings and creates them with lambdas, so the agent can
 resolve `require(Class)` before the class of a Module is loaded.
 
@@ -153,6 +159,9 @@ the requested type is reported in the agent log and also gives the default. Valu
   is a regular expression, any other item must equal the string. An exclude wins over an include, and when there are
   no includes everything that is not excluded matches.
 
+* `obsolete(key, hint)` declares a key that no longer has any effect: when the configuration has it, the agent logs
+  one WARN per key and agent start. See [Instrumentation](instrument.md).
+
 A Module reads its own keys with its own defaults. Choose key names that start with the Extension id, so that they do not clash with the keys of
 the agent or of other Extensions.
 
@@ -191,7 +200,7 @@ logging can be turned on per Module; that logger does not filter `info`, `warn` 
 message-and-cause constructor.
 
 `ApiVersion` holds the version of the Extension API of the running agent: the constants `MAJOR` and `MINOR` and
-`string()`, which gives `"MAJOR.MINOR"`, for example `1.0`. The manifest entry `Zorka-Api-Version` of an Extension
+`string()`, which gives `"MAJOR.MINOR"`, for example `1.1`. The manifest entry `Zorka-Api-Version` of an Extension
 says which version it was built against. The major version changes when the API changes incompatibly, the minor
 version grows when types or members are added. The agent loads an Extension whose major version equals its own and
 whose minor version is not higher than its own.

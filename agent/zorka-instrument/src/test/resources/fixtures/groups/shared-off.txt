@@ -1,0 +1,3 @@
+prop fx.shared.instrument = no
+group fx.shared optional=no enabled=no
+requires test/shared-b

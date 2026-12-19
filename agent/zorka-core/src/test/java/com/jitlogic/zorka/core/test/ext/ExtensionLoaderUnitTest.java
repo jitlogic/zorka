@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 
 import static com.jitlogic.zorka.core.test.ext.support.TestExtJar.FIXTURES;
@@ -234,12 +235,14 @@ public class ExtensionLoaderUnitTest {
     @Test
     public void incompatibleApiVersionsAreRefused() throws Exception {
         okJar("major.jar", "major", "1", OK_CATALOG, "2.0");
-        okJar("minor.jar", "minor", "1", OK_CATALOG, "1.1");
-        okJar("same.jar", "same", "1", OK_CATALOG, "1.0");
-        ExtensionManager m = start("major, minor, same");
+        okJar("minor.jar", "minor", "1", OK_CATALOG, "1.2");
+        okJar("same.jar", "same", "1", OK_CATALOG, "1.1");
+        okJar("older.jar", "older", "1", OK_CATALOG, "1.0");
+        ExtensionManager m = start("major, minor, same, older");
         assertRefused(m, "major", "incompatible Zorka-Api-Version 2.0");
-        assertRefused(m, "minor", "incompatible Zorka-Api-Version 1.1");
+        assertRefused(m, "minor", "incompatible Zorka-Api-Version 1.2");
         assertEquals(ExtensionStatus.LOADED, m.extension("same").status());
+        assertEquals(ExtensionStatus.LOADED, m.extension("older").status());
     }
 
     @Test
@@ -379,5 +382,23 @@ public class ExtensionLoaderUnitTest {
         // Every registry build reads the entries again, after the counters were reset.
         m.catalogs().get(0).entries();
         assertEquals(4, ext.configErrors());
+    }
+
+    @Test
+    public void aliasesOutsideNamespaceAreRefusedAtEachRead() throws Exception {
+        TestExtJar.extension(dir, "nsext.jar", "nsext", "nsext", "NsAliasCatalog");
+        props.setProperty("extensions", "nsext");
+        ExtensionManager m = new ExtensionManager(new AgentConfig(props),
+                Collections.singletonList(BuiltinTestModules.CATALOG));
+        m.start();
+
+        Extension ext = m.extension("nsext");
+        assertEquals(ExtensionStatus.LOADED, ext.status());
+        Map<String, String> aliases = m.catalogs().get(0).aliases();
+        assertEquals(Collections.singletonMap("nsext/old", "nsext/a"), aliases);
+        assertEquals(2, ext.configErrors());
+        assertEquals(2, configErrors());
+        assertEquals(1, logs(ZorkaLogLevel.ERROR, "alias 'other/old' -> 'nsext/a' is not in 'nsext/'").size());
+        assertEquals(1, logs(ZorkaLogLevel.ERROR, "alias 'nsext/o2' -> 'other/b' is not in 'nsext/'").size());
     }
 }

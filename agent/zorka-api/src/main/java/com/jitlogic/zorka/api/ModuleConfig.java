@@ -73,4 +73,14 @@ public interface ModuleConfig {
      * @return predicate over the string to match
      */
     Predicate<String> matcher(String includesKey, String excludesKey);
+
+    /**
+     * Declares a key obsolete: when the configuration has it (a blank value too), logs one WARN
+     * {@code Configuration key '<key>' is obsolete and ignored: <hint>} per key and agent start or reload, however
+     * many Modules declare it. It is not a configuration error and the value is not read.
+     *
+     * @param key  configuration key that no longer has any effect
+     * @param hint what happens instead, in a few words
+     */
+    void obsolete(String key, String hint);
 }

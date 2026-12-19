@@ -309,7 +309,8 @@ public class SpyMethodVisitor extends MethodVisitor {
             }
             SpyContext ctx = ctxs.get(i);
             SpyDefinition sdef = ctx.getSpyDefinition();
-            if (!sdef.getProbes(ON_ENTER).isEmpty() || !sdef.getProcessors(ON_ENTER).isEmpty()) {
+            if (!sdef.getProbes(ON_ENTER).isEmpty() || !sdef.getProcessors(ON_ENTER).isEmpty()
+                    || sdef.getGuardId() != 0) {
                 stackDelta = max(stackDelta, emitProbes(ON_ENTER, ctx));
             }
         }
@@ -405,6 +406,8 @@ public class SpyMethodVisitor extends MethodVisitor {
      * processed immediately or needs to wait for more data to come.
      * <p/>
      * TODO this is propably useless as submitter has reference to spy context, so can determine it by itself
+     * <p/>
+     * A definition with a re-entry guard always needs both its entry and its exit, as if it had work in both.
      *
      * @param sdef  spy definition
      * @param stage whether it is method entry, return or error handling
@@ -412,14 +415,18 @@ public class SpyMethodVisitor extends MethodVisitor {
      */
     public static int getSubmitFlags(SpyDefinition sdef, int stage) {
 
+        boolean guarded = sdef.getGuardId() != 0;
+
         if (stage == ON_ENTER) {
-            return (sdef.getProbes(ON_RETURN).isEmpty()
+            return (!guarded
+                    && sdef.getProbes(ON_RETURN).isEmpty()
                     && sdef.getProcessors(ON_RETURN).isEmpty()
                     && sdef.getProbes(ON_ERROR).isEmpty()
                     && sdef.getProcessors(ON_ERROR).isEmpty())
                     ? SF_IMMEDIATE : SF_NONE;
         } else {
-            return (sdef.getProbes(ON_ENTER).isEmpty()
+            return (!guarded
+                    && sdef.getProbes(ON_ENTER).isEmpty()
                     && sdef.getProcessors(ON_ENTER).isEmpty())
                     ? SF_IMMEDIATE : SF_FLUSH;
         }

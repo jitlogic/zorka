@@ -1,0 +1,8 @@
+prop fx.plain.instrument = no
+group fx.opt optional=yes enabled=no
+group fx.plain optional=no enabled=no
+sdef FX_NONE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef FX_NONE match 500: com.example.fakeapp.FakeAppClass/run  (**)**, [a=0x0001,f=0x0009]
+sdef FX_NONE probe ENTER SpyTimeProbe(T1)
+sdef FX_NONE probe ERROR SpyTimeProbe(T2)
+sdef FX_NONE probe RETURN SpyTimeProbe(T2)

@@ -93,7 +93,8 @@ public class ModuleManager {
         registry = r;
 
         AgentConfig config = instance.getConfig();
-        for (String id : config.listCfg(MODULES_PROP)) {
+        for (String listed : config.listCfg(MODULES_PROP)) {
+            String id = r.resolve(listed);
             if (r.entry(id) == null) {
                 log.error("Unknown module in '" + MODULES_PROP + "': " + id);
                 AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);

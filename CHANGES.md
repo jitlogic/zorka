@@ -85,8 +85,8 @@ Zorka 3.0.0 (unreleased)
 * Spring Modules `libs/spring`, `libs/spring5` and `apache/httpclient`: with distributed tracing `RestTemplate`
   requests now carry the trace context headers (`libs/spring5.bsh` never added them), `mvcRenders` stats are keyed by
   handler bean type (were all under `null`), repeated httpclient header names keep their first value in the header
-  attributes, and `spring.version` other than 5 disables Spring instrumentation with a warning (Spring 3 support is
-  dropped);
+  attributes, and `spring.version` is obsolete (the agent ignores it with one warning, and the Spring 5 hooks are
+  always registered; Spring 3 support is dropped);
 * Modules `ejb`, `servers/jbossejb`, `servers/wls` and `servers/glassfish`: the Zabbix keys `ejb.threads`, `ejb.avg5` and
   `ejb.avg15` work (they used undefined variables, and `ejb.threads` returned nothing); EJB calls on JBoss EJB3,
   WebLogic and GlassFish fill the per-method statistics, the EJB tags and the `ejb.params.include.beans`/`.exclude.beans`

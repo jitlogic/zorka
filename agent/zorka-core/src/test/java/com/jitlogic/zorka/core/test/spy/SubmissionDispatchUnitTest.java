@@ -17,6 +17,7 @@
 
 package com.jitlogic.zorka.core.test.spy;
 
+import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.core.test.spy.support.TestCollector;
 import com.jitlogic.zorka.core.test.spy.support.TestSpyTransformer;
 import com.jitlogic.zorka.core.test.support.ZorkaFixture;
@@ -29,6 +30,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.*;
 import static com.jitlogic.zorka.core.spy.SpyLib.*;
@@ -102,6 +104,78 @@ public class SubmissionDispatchUnitTest extends ZorkaFixture {
         Map<String, Object> sr = collector.get(0);
 
         assertEquals(6, sr.size());
+    }
+
+
+    @Test
+    public void testExitOfCallWhoseEntryChainDroppedTheRecordDoesNotPopOuterFrame() throws Exception {
+        SpyProcessor dropRecord = record -> null;
+        SpyDefinition outer = engine.add(spy.instance("outer").onEnter(spy.fetchTime("E0")).onReturn(spy.fetchTime("R0"))
+                .onSubmit(collector));
+        SpyDefinition inner = engine.add(spy.instance("inner").onEnter(dropRecord).onReturn(spy.fetchTime("R0")));
+        SpyContext octx = engine.lookup(new SpyContext(outer, "Class", "outer", "()V", 1));
+        SpyContext ictx = engine.lookup(new SpyContext(inner, "Class", "inner", "()V", 1));
+
+        submitter.submit(ON_ENTER, octx.getId(), SF_NONE, new Object[]{1L});
+        submitter.submit(ON_ENTER, ictx.getId(), SF_NONE, null);
+        submitter.submit(ON_RETURN, ictx.getId(), SF_FLUSH, new Object[]{2L});
+        submitter.submit(ON_RETURN, octx.getId(), SF_FLUSH, new Object[]{3L});
+
+        assertEquals(1, collector.size());
+        assertEquals("outer record keeps what its entry fetched", 1L, collector.get(0).get("E0"));
+        assertEquals(3L, collector.get(0).get("R0"));
+    }
+
+
+    private static SpyProcessor count(AtomicInteger counter) {
+        return record -> {
+            counter.incrementAndGet();
+            return record;
+        };
+    }
+
+
+    /** Runs entry/exit pairs of the given context. */
+    private void pairs(SpyContext ctx, int times) {
+        for (int i = 0; i < times; i++) {
+            submitter.submit(ON_ENTER, ctx.getId(), SF_NONE, new Object[0]);
+            submitter.submit(ON_RETURN, ctx.getId(), SF_FLUSH, new Object[0]);
+        }
+    }
+
+
+    @Test
+    public void testExitReleasesTheGuardItsEntryRaisedWhenReloadChangedTheGuardMidCall() throws Exception {
+        AtomicInteger runs = new AtomicInteger();
+        SpyDefinition d = engine.add(spy.instance("d").onEnter(count(new AtomicInteger())).guard("g2"));
+        SpyDefinition other = engine.add(spy.instance("other").onEnter(count(runs)).guard("g2"));
+        SpyContext dctx = engine.lookup(new SpyContext(d, "Class", "d", "()V", 1));
+        SpyContext octx = engine.lookup(new SpyContext(other, "Class", "other", "()V", 1));
+
+        submitter.submit(ON_ENTER, dctx.getId(), SF_NONE, new Object[0]);
+        dctx.setSpyDefinition(spy.instance("d").onEnter(count(new AtomicInteger())));   // reload: guard removed
+        submitter.submit(ON_RETURN, dctx.getId(), SF_FLUSH, new Object[0]);
+
+        pairs(octx, 5);
+        assertEquals("guard g2 released by the exit", 5, runs.get());
+    }
+
+
+    @Test
+    public void testExitOfRemovedContextDropsItsFrameAndReleasesItsGuard() throws Exception {
+        AtomicInteger runs = new AtomicInteger();
+        SpyDefinition d3 = engine.add(spy.instance("d3").onEnter(count(new AtomicInteger())).guard("g3"));
+        SpyContext dctx = engine.lookup(new SpyContext(d3, "Class", "d3", "()V", 1));
+        int oldId = dctx.getId();
+
+        submitter.submit(ON_ENTER, oldId, SF_NONE, new Object[0]);
+        engine.remove(d3);
+        submitter.submit(ON_RETURN, oldId, SF_FLUSH, new Object[0]);
+
+        SpyDefinition other = engine.add(spy.instance("other3").onEnter(count(runs)).guard("g3"));
+        SpyContext octx = engine.lookup(new SpyContext(other, "Class", "other3", "()V", 1));
+        pairs(octx, 5);
+        assertEquals("orphaned frame dropped, guard g3 released", 5, runs.get());
     }
 
 

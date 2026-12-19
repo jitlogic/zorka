@@ -18,6 +18,9 @@ package com.jitlogic.zorka.core.spy;
 
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 
+import java.util.Collections;
+import java.util.Map;
+
 /**
  * Spy context links instrumented methods with spy definitions. New spy context
  * is created for each spy def for each instrumented method. Spy probes send
@@ -69,6 +72,12 @@ public class SpyContext {
     private final int access;
 
     /**
+     * Stack entry pushed in place of a record that is not processed at exit (inner call of a re-entry guard,
+     * entry chain that dropped the record). Holds only the context.
+     */
+    private final Map<String, Object> skipMarker = Collections.singletonMap(".CTX", (Object) this);
+
+    /**
      * Creates new spy context
      *
      * @param spyDefinition   spy definition
@@ -89,6 +98,11 @@ public class SpyContext {
         String[] segs = className.split("\\.");
         this.shortClassName = segs[segs.length - 1];
         this.packageName = segs.length > 1 ? ZorkaUtil.join(".", ZorkaUtil.clipArray(segs, segs.length - 1)) : "";
+    }
+
+    /** @return the stack entry that makes the exit of this context's method skip its processing */
+    public Map<String, Object> skipMarker() {
+        return skipMarker;
     }
 
     /**

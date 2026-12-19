@@ -22,6 +22,7 @@ import com.jitlogic.zorka.api.Jmx;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.ModuleLog;
+import com.jitlogic.zorka.api.ProbeGroup;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.TaskHandle;
 import com.jitlogic.zorka.api.Tracer;
@@ -74,6 +75,22 @@ public class ModuleContextImpl implements ModuleContext {
             spy = s;
         }
         return s;
+    }
+
+    @Override
+    public ProbeGroup group(String name) {
+        return declareGroup(name, false);
+    }
+
+    @Override
+    public ProbeGroup optionalGroup(String name) {
+        return declareGroup(name, true);
+    }
+
+    private ProbeGroup declareGroup(String name, boolean optional) {
+        ProbeGroupImpl.checkName(name);
+        registry.declareGroup(name, optional, slot.id());
+        return slot.declareGroup(new ProbeGroupImpl(this, name, optional));
     }
 
     @Override

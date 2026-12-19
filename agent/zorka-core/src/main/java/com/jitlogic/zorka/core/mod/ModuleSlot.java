@@ -23,7 +23,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * One Module of a {@link ModuleRegistry}: its catalog entry, source catalog, context, instance and stop actions.
@@ -38,6 +40,8 @@ public class ModuleSlot {
     private ModuleContextImpl context;
     private ModuleFaults faults;
     private volatile AgentModule module;
+
+    private final Map<String, ProbeGroupImpl> groups = new LinkedHashMap<String, ProbeGroupImpl>();
 
     private final List<AutoCloseable> onStop = new ArrayList<AutoCloseable>();
     private boolean stopping;
@@ -64,6 +68,21 @@ public class ModuleSlot {
 
     public ModuleContextImpl context() {
         return context;
+    }
+
+    /** Records a declared group, unless this Module declared one of that name before; returns the one that counts. */
+    synchronized ProbeGroupImpl declareGroup(ProbeGroupImpl group) {
+        ProbeGroupImpl known = groups.get(group.name());
+        if (known != null) {
+            return known;
+        }
+        groups.put(group.name(), group);
+        return group;
+    }
+
+    /** @return the Probe Groups this Module declared, in declaration order, one per name (a copy) */
+    public synchronized List<ProbeGroupImpl> groups() {
+        return new ArrayList<ProbeGroupImpl>(groups.values());
     }
 
     /** @return the Module, or null while it is being created or when its creation failed */

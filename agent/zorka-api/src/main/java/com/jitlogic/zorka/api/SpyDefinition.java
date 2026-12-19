@@ -71,4 +71,17 @@ public interface SpyDefinition {
      * @return new definition
      */
     SpyDefinition include(SpyMatcher... matchers);
+
+    /**
+     * Sets the re-entry guard of this definition. On one thread, a call that starts while a call of a Probe with the
+     * same guard name is still active is an inner call: all stages of the inner call skip their processors. The
+     * guard is shared by name across definitions and Modules; the tracer is not affected, so an inner call stays a
+     * plain Method Call. One guard name per method invocation: a second definition with the same guard on the same
+     * method counts as an inner call, so only the first one runs its processors.
+     *
+     * @param name guard name, not null or empty
+     * @return new definition
+     * @throws IllegalArgumentException if the name is null or empty
+     */
+    SpyDefinition guard(String name);
 }

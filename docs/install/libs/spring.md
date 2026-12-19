@@ -9,8 +9,8 @@ doc-idx-2: 40
 doc-idx-3: 40
 ---
 
-Spring support is provided by Modules `libs/spring` and `libs/spring5` distributed with zorka agent. Only Spring 5.x
-is supported. The Modules provide monitoring of the following Spring components:
+Spring support is provided by Modules `libs/spring` and `libs/spring5` distributed with zorka agent. The hooks of
+Spring 5, 6 and 7 are always registered. The Modules provide monitoring of the following Spring components:
 
 * Spring Web MVC - handler (controller) invocations (trace attributes, statistics);
 
@@ -21,8 +21,8 @@ is supported. The Modules provide monitoring of the following Spring components:
 ### Basic agent configuration
 
 Module `libs/spring` is created automatically when Spring classes are loaded (its Module Trigger is
-`org.springframework`). It chooses the Spring support by `spring.version` setting (default `5`; other values disable
-Spring instrumentation) and creates Module `libs/spring5`. To create it explicitly, list it in `modules`, eg:
+`org.springframework`). It creates Module `libs/spring5`, which registers the hooks. The `spring.version` setting
+is obsolete: the agent ignores it and logs one warning when it is set. To create it explicitly, list it in `modules`, eg:
 
     modules = init, apache/tomcat, libs/spring
 
@@ -40,7 +40,7 @@ defines new traces (in addition to collecting attributes).
 
 The following spring-related properties in `zorka.properties` can be set (along with default values):
 
-* `spring.version = 5` - Spring version; only 5 is supported;
+* `spring.version` - obsolete, ignored (one warning when set): the hooks of Spring 5, 6 and 7 are always registered;
 
 * `spring.trace = ${tracer}` - enables or disables tracing and basic trace attributes for instrumented
 methods from Spring library;

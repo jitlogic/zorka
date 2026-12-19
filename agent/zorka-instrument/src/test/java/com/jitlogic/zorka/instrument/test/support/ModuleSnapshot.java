@@ -2,6 +2,8 @@ package com.jitlogic.zorka.instrument.test.support;
 
 import com.jitlogic.zorka.api.ModuleCatalog;
 import com.jitlogic.zorka.api.SpyProcessor;
+import com.jitlogic.zorka.core.mod.ModuleSlot;
+import com.jitlogic.zorka.core.mod.ProbeGroupImpl;
 import com.jitlogic.zorka.core.spy.SpyDefinition;
 import com.jitlogic.zorka.core.spy.SpyLib;
 import com.jitlogic.zorka.core.spy.SpyMatcher;
@@ -9,8 +11,10 @@ import com.jitlogic.zorka.core.spy.SpyMatcher;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * What a created Module registered in an agent, as canonical sorted lines (a sorted list is a multiset):
@@ -18,6 +22,9 @@ import java.util.Map;
  * <pre>
  * requires &lt;id&gt;                                   another Module created with it
  * trigger &lt;class prefix&gt;                          a Module Trigger of its catalog entry
+ * group &lt;name&gt; optional=&lt;yes|no&gt; enabled=&lt;yes|no&gt;   a Probe Group a created Module declared (once per name)
+ * sdef &lt;name&gt; group &lt;group&gt;                    the Probe Group a definition was registered through (when any)
+ * sdef &lt;name&gt; guard &lt;guard&gt;                    the re-entry guard of a definition (when any)
  * sdef &lt;name&gt; match &lt;matcher&gt;                   a matcher of a spy definition
  * sdef &lt;name&gt; probe &lt;STAGE&gt; &lt;probe&gt;             a probe
  * sdef &lt;name&gt; chain &lt;STAGE&gt;: &lt;p1&gt; | &lt;p2&gt; ...    a processor chain ({@link ProcessorShape})
@@ -53,8 +60,22 @@ public final class ModuleSnapshot {
         for (String t : e.triggers()) {
             lines.add("trigger " + t);
         }
+        Set<String> groups = new HashSet<String>();
+        for (ModuleSlot slot : f.slots()) {
+            for (ProbeGroupImpl g : slot.groups()) {
+                if (groups.add(g.name())) {
+                    lines.add("group " + g.name() + " optional=" + yesNo(g.optional()) + " enabled=" + yesNo(g.enabled()));
+                }
+            }
+        }
         for (SpyDefinition sdef : f.sdefs().values()) {
             String n = sdef.getName();
+            if (sdef.getGroup() != null) {
+                lines.add("sdef " + n + " group " + sdef.getGroup());
+            }
+            if (sdef.getGuard() != null) {
+                lines.add("sdef " + n + " guard " + sdef.getGuard());
+            }
             for (SpyMatcher m : sdef.getMatcherSet().getMatchers()) {
                 lines.add("sdef " + n + " match " + m);
             }
@@ -78,6 +99,10 @@ public final class ModuleSnapshot {
         }
         Collections.sort(lines);
         return lines;
+    }
+
+    private static String yesNo(boolean b) {
+        return b ? "yes" : "no";
     }
 
     /**

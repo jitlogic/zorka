@@ -24,6 +24,7 @@ import com.jitlogic.zorka.core.ext.ModuleFaults;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Stack;
@@ -49,15 +50,50 @@ public class DispatchingSubmitter implements SpySubmitter {
     private SpyClassTransformer transformer;
 
     /**
-     * Submission stack is used to associate results from method entry probes with results from return/error probes.
+     * Per-thread state: the submission stack associates results from method entry probes with results from
+     * return/error probes; next to it, the guard stack holds the re-entry guard id each stacked entry raised (0 for
+     * none), so an exit releases exactly what its entry raised; the guard depths count active calls by guard id.
      */
-    private ThreadLocal<Stack<Map<String, Object>>> submissionStack =
-            new ThreadLocal<Stack<Map<String, Object>>>() {
-                @Override
-                public Stack<Map<String, Object>> initialValue() {
-                    return new Stack<Map<String, Object>>();
-                }
-            };
+    private static final class ThreadState {
+        final Stack<Map<String, Object>> stack = new Stack<Map<String, Object>>();
+        int[] guardStack = new int[16];
+        int[] guardDepth = new int[8];
+
+        /** @return depth before the increment */
+        int enter(int guardId) {
+            if (guardId >= guardDepth.length) {
+                guardDepth = Arrays.copyOf(guardDepth, Math.max(guardId + 1, guardDepth.length * 2));
+            }
+            return guardDepth[guardId]++;
+        }
+
+        /** Stacks an entry's record with the guard id the entry raised (0 for none). */
+        void push(Map<String, Object> record, int guardId) {
+            int top = stack.size();
+            if (top >= guardStack.length) {
+                guardStack = Arrays.copyOf(guardStack, guardStack.length * 2);
+            }
+            guardStack[top] = guardId;
+            stack.push(record);
+        }
+
+        /** Unstacks the top record and releases the guard its entry raised. */
+        Map<String, Object> pop() {
+            Map<String, Object> record = stack.pop();
+            int guardId = guardStack[stack.size()];
+            if (guardId != 0) {
+                guardDepth[guardId]--;
+            }
+            return record;
+        }
+    }
+
+    private final ThreadLocal<ThreadState> threadState = new ThreadLocal<ThreadState>() {
+        @Override
+        protected ThreadState initialValue() {
+            return new ThreadState();
+        }
+    };
 
 
     /**
@@ -81,19 +117,32 @@ public class DispatchingSubmitter implements SpySubmitter {
         SpyContext ctx = transformer.getContext(id);
 
         if (ctx == null) {
+            if (submitFlags == SF_FLUSH) {
+                dropOrphanedFrame(id);
+            }
             return;
         }
-
-        Map<String, Object> record = getRecord(stage, ctx, submitFlags, vals);
 
         SpyDefinition sdef = ctx.getSpyDefinition();
+        Map<String, Object> record;
 
-        if (null == (record = process(stage, sdef, record))) {
-            return;
+        switch (submitFlags) {
+            case SF_NONE:
+                submitEntry(stage, ctx, sdef, vals);
+                return;
+            case SF_FLUSH:
+                record = popFrame(stage, ctx, vals);
+                break;
+            case SF_IMMEDIATE:
+                record = fill(stage, newRecord(ctx), vals);
+                break;
+            default:
+                log.error("Illegal submission flag: " + submitFlags + ". Creating empty records.");
+                record = fill(stage, newRecord(ctx), vals);
+                break;
         }
 
-        if (submitFlags == SF_NONE) {
-            submissionStack.get().push(record);
+        if (record == null || null == (record = process(stage, sdef, record))) {
             return;
         }
 
@@ -102,45 +151,78 @@ public class DispatchingSubmitter implements SpySubmitter {
         if (sdef.getProcessors(ON_SUBMIT).size() > 0) {
             process(ON_SUBMIT, sdef, record);
         }
-
     }
 
 
     /**
-     * Retrieves or creates spy record for probe submission purposes.
-     *
-     * @param stage       method bytecode point where probe has been installed (entry, return, error)
-     * @param ctx         spy context associated with submitting probe
-     * @param submitFlags controls whether SUBMIT chain should be immediately processed or record should be
-     *                    stored in thread local stack (and wait for another probe submission)
-     * @param vals        submitted values
-     * @return spy record
+     * Entry of a method whose exit will flush the record: processes the entry chain and stacks the record. Every call
+     * leaves exactly one stack entry, so the exit always pops its own: the skip marker stands for a record that is
+     * not to be processed at exit (inner call of an active re-entry guard, entry chain that dropped the record).
      */
-    private Map<String, Object> getRecord(int stage, SpyContext ctx, int submitFlags, Object[] vals) {
+    private void submitEntry(int stage, SpyContext ctx, SpyDefinition sdef, Object[] vals) {
+        ThreadState ts = threadState.get();
+        int guardId = sdef.getGuardId();
 
-        Map<String, Object> record;
-
-        switch (submitFlags) {
-            case SF_IMMEDIATE:
-            case SF_NONE:
-                record = ZorkaUtil.map(".CTX", ctx, ".STAGE", 0, ".STAGES", 0);
-                break;
-            case SF_FLUSH:
-                Stack<Map<String, Object>> stack = submissionStack.get();
-                if (stack.size() > 0) {
-                    record = stack.pop();
-                    // TODO check if record belongs to proper frame, warn if not
-                } else {
-                    log.error("Submission thread local stack mismatch (ctx=" + ctx
-                            + ", stage=" + stage + ", submitFlags=" + submitFlags + ")");
-                    record = ZorkaUtil.map(".CTX", ctx, ".STAGE", 0, ".STAGES", 0);
-                }
-                break;
-            default:
-                log.error("Illegal submission flag: " + submitFlags + ". Creating empty records.");
-                record = ZorkaUtil.map(".CTX", ctx, ".STAGE", 0, ".STAGES", 0);
-                break;
+        if (guardId != 0 && ts.enter(guardId) > 0) {
+            ts.push(ctx.skipMarker(), guardId);
+            return;
         }
+
+        Map<String, Object> record = process(stage, sdef, fill(stage, newRecord(ctx), vals));
+        ts.push(record != null ? record : ctx.skipMarker(), guardId);
+    }
+
+
+    /**
+     * Pops the record stacked by the entry of the same call, releasing the re-entry guard it entered.
+     *
+     * @return the record with the exit's values, or null when the exit has nothing to process
+     */
+    private Map<String, Object> popFrame(int stage, SpyContext ctx, Object[] vals) {
+        ThreadState ts = threadState.get();
+
+        if (ts.stack.isEmpty()) {
+            log.error("Submission thread local stack mismatch (ctx=" + ctx + ", stage=" + stage + ", submitFlags=" + SF_FLUSH + ")");
+            return fill(stage, newRecord(ctx), vals);
+        }
+
+        // TODO check if record belongs to proper frame, warn if not
+        Map<String, Object> record = ts.pop();
+        SpyContext frameCtx = (SpyContext) record.get(".CTX");
+
+        return record == frameCtx.skipMarker() ? null : fill(stage, record, vals);
+    }
+
+
+    /**
+     * Exit submitted for a context that has been removed meanwhile (Module stopped or reloaded): its entry frame, if
+     * it is on top of the stack, is dropped and the guard it entered is released.
+     */
+    private void dropOrphanedFrame(int id) {
+        ThreadState ts = threadState.get();
+        if (!ts.stack.isEmpty()) {
+            SpyContext frameCtx = (SpyContext) ts.stack.peek().get(".CTX");
+            if (frameCtx.getId() == id) {
+                ts.pop();
+            }
+        }
+    }
+
+
+    private static Map<String, Object> newRecord(SpyContext ctx) {
+        return ZorkaUtil.map(".CTX", ctx, ".STAGE", 0, ".STAGES", 0);
+    }
+
+
+    /**
+     * Stores values fetched by the probes of the given stage in the record.
+     *
+     * @param stage  method bytecode point where probe has been installed (entry, return, error)
+     * @param record spy record of the call
+     * @param vals   submitted values
+     * @return the record
+     */
+    private Map<String, Object> fill(int stage, Map<String, Object> record, Object[] vals) {
 
         SpyContext context = ((SpyContext) record.get(".CTX"));
         List<SpyProbe> probes = context.getSpyDefinition().getProbes(stage);

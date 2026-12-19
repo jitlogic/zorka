@@ -1,0 +1,21 @@
+prop fx.opt.instrument = yes
+group fx.opt optional=yes enabled=yes
+group fx.plain optional=no enabled=yes
+sdef FX_NONE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef FX_NONE match 500: com.example.fakeapp.FakeAppClass/run  (**)**, [a=0x0001,f=0x0009]
+sdef FX_NONE probe ENTER SpyTimeProbe(T1)
+sdef FX_NONE probe ERROR SpyTimeProbe(T2)
+sdef FX_NONE probe RETURN SpyTimeProbe(T2)
+sdef FX_OPT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef FX_OPT group fx.opt
+sdef FX_OPT match 500: com.example.fakeapp.FakeAppClass/run  (**)**, [a=0x0001,f=0x0009]
+sdef FX_OPT probe ENTER SpyTimeProbe(T1)
+sdef FX_OPT probe ERROR SpyTimeProbe(T2)
+sdef FX_OPT probe RETURN SpyTimeProbe(T2)
+sdef FX_PLAIN chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef FX_PLAIN group fx.plain
+sdef FX_PLAIN guard fx.g
+sdef FX_PLAIN match 500: com.example.fakeapp.FakeAppClass/run  (**)**, [a=0x0001,f=0x0009]
+sdef FX_PLAIN probe ENTER SpyTimeProbe(T1)
+sdef FX_PLAIN probe ERROR SpyTimeProbe(T2)
+sdef FX_PLAIN probe RETURN SpyTimeProbe(T2)

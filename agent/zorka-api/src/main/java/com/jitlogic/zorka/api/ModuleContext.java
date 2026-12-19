@@ -40,6 +40,24 @@ public interface ModuleContext {
     /** @return the Spy instrumentation DSL. */
     Spy spy();
 
+    /**
+     * Declares a Probe Group that is on by default (switch: {@code <name>.instrument}). Calling it again with the
+     * same name returns the same group.
+     *
+     * @param name lower case letters and digits, parts separated by {@code .}, {@code _} or {@code -}
+     *             (e.g. {@code http.server})
+     * @throws IllegalArgumentException when the name is invalid
+     * @throws ModuleException when the name was declared as an optional group (or the other way round) by any Module
+     *                         of this agent start
+     */
+    ProbeGroup group(String name);
+
+    /**
+     * Declares an Optional Probe Group, off by default (switches: {@code <name>.instrument},
+     * {@code instrument.optional}). Otherwise as {@link #group(String)}.
+     */
+    ProbeGroup optionalGroup(String name);
+
     /** @return the tracer DSL. */
     Tracer tracer();
 

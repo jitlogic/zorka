@@ -1,0 +1,14 @@
+group fx.shared optional=no enabled=yes
+requires test/shared-b
+sdef FX_SHARED_A chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef FX_SHARED_A group fx.shared
+sdef FX_SHARED_A match 500: com.example.fakeapp.FakeAppClass/run  (**)**, [a=0x0001,f=0x0009]
+sdef FX_SHARED_A probe ENTER SpyTimeProbe(T1)
+sdef FX_SHARED_A probe ERROR SpyTimeProbe(T2)
+sdef FX_SHARED_A probe RETURN SpyTimeProbe(T2)
+sdef FX_SHARED_B chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef FX_SHARED_B group fx.shared
+sdef FX_SHARED_B match 500: com.example.fakeapp.FakeAppClass/run  (**)**, [a=0x0001,f=0x0009]
+sdef FX_SHARED_B probe ENTER SpyTimeProbe(T1)
+sdef FX_SHARED_B probe ERROR SpyTimeProbe(T2)
+sdef FX_SHARED_B probe RETURN SpyTimeProbe(T2)

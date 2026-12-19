@@ -43,8 +43,8 @@ public class ApiSurfaceUnitTest {
     private static final String API_PACKAGE = "com.jitlogic.zorka.api.";
 
     @Test
-    public void testApiVersionIsOnePointZero() {
-        assertEquals("1.0", ApiVersion.string());
+    public void testApiVersionIsOnePointOne() {
+        assertEquals("1.1", ApiVersion.string());
     }
 
     @Test

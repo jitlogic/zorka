@@ -64,6 +64,14 @@ public class SpyDefinition implements com.jitlogic.zorka.api.SpyDefinition {
     /** Error accounting of the built-in Module that registered this definition, or null (core). */
     private ModuleFaults faults;
 
+    /** Re-entry guard name, or null; guardId is its id in {@link ReentryGuards} (0 = no guard). */
+    private String guard;
+    private int guardId;
+
+    /** Name of the Probe Group this definition was registered through, or null. */
+    private String group;
+    private boolean optionalGroup;
+
     /**
      * Creates partially configured spy definition that is suitable for measuring
      * method execution times.
@@ -110,6 +118,10 @@ public class SpyDefinition implements com.jitlogic.zorka.api.SpyDefinition {
         this.processors = ZorkaUtil.copyArray(orig.processors);
         this.matcherSet = new PatternMatcherSet(orig.matcherSet);
         this.faults = orig.faults;
+        this.guard = orig.guard;
+        this.guardId = orig.guardId;
+        this.group = orig.group;
+        this.optionalGroup = orig.optionalGroup;
     }
 
 
@@ -144,6 +156,45 @@ public class SpyDefinition implements com.jitlogic.zorka.api.SpyDefinition {
     public SpyDefinition withFaults(ModuleFaults faults) {
         SpyDefinition sdef = new SpyDefinition(this);
         sdef.faults = faults;
+        return sdef;
+    }
+
+    /** @return re-entry guard name, or null */
+    public String getGuard() {
+        return guard;
+    }
+
+    /** @return id of the re-entry guard in {@link ReentryGuards}, 0 when there is none */
+    public int getGuardId() {
+        return guardId;
+    }
+
+    @Override
+    public SpyDefinition guard(String name) {
+        if (name == null || name.isEmpty()) {
+            throw new IllegalArgumentException("Re-entry guard name must not be null or empty.");
+        }
+        SpyDefinition sdef = new SpyDefinition(this);
+        sdef.guard = name;
+        sdef.guardId = ReentryGuards.idOf(name);
+        return sdef;
+    }
+
+    /** @return name of the Probe Group this definition was registered through, or null */
+    public String getGroup() {
+        return group;
+    }
+
+    /** @return true when {@link #getGroup()} is an Optional Probe Group */
+    public boolean isOptionalGroup() {
+        return optionalGroup;
+    }
+
+    /** @return a copy of this definition that belongs to the named Probe Group */
+    public SpyDefinition withGroup(String name, boolean optional) {
+        SpyDefinition sdef = new SpyDefinition(this);
+        sdef.group = name;
+        sdef.optionalGroup = optional;
         return sdef;
     }
 
@@ -287,6 +338,9 @@ public class SpyDefinition implements com.jitlogic.zorka.api.SpyDefinition {
 
 
     public boolean sameProbes(SpyDefinition sdef) {
+        if (this.guardId != sdef.guardId) {
+            return false;
+        }
         for (int i = 0; i < 4; i++) {
             if (!ZorkaUtil.objEquals(this.getProbes(i), sdef.getProbes(i))) {
                 return false;

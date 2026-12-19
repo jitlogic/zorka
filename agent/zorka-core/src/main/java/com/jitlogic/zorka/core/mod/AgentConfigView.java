@@ -20,6 +20,9 @@ import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.common.util.StringMatcher;
 import com.jitlogic.zorka.core.AgentConfig;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -33,10 +36,28 @@ import java.util.function.Predicate;
  */
 public class AgentConfigView implements ModuleConfig {
 
+    private static final Logger log = LoggerFactory.getLogger(AgentConfigView.class);
+
     private final AgentConfig config;
+
+    /** Obsolete keys warned about so far: once per key for the lifetime of this view (one per registry). */
+    private final Set<String> warnedObsolete = new HashSet<String>();
 
     public AgentConfigView(AgentConfig config) {
         this.config = config;
+    }
+
+    @Override
+    public void obsolete(String key, String hint) {
+        if (config.get(key) == null) {
+            return;
+        }
+        synchronized (warnedObsolete) {
+            if (!warnedObsolete.add(key)) {
+                return;
+            }
+        }
+        log.warn("Configuration key '" + key + "' is obsolete and ignored: " + hint);
     }
 
     @Override

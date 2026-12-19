@@ -24,6 +24,11 @@ public final class TestModules {
                 ctx -> new ClassLiteralTestModule(ctx)));
     }
 
+    /** Modules declaring Probe Groups; a separate catalog, so that the catalog-wide runs of {@link #catalog()} stay. */
+    public static ModuleCatalog groups() {
+        return GroupTestModules.catalog();
+    }
+
     public static ModuleCatalog good() {
         return only("test/good");
     }

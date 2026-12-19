@@ -20,7 +20,9 @@ package com.jitlogic.zorka.api;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
@@ -38,6 +40,37 @@ public interface ModuleCatalog {
     List<Entry> entries();
 
     /**
+     * Module ids that used to exist and now mean another Module: old id to new id. The catalog that owns the new Module
+     * declares them. Where the configuration names a Module ({@code modules}, {@code auto.<prefix>}), the agent creates
+     * the new Module for an old id and logs one warning. The agent ignores, as a configuration error, an alias whose
+     * old id is a Module id or already an alias (the first catalog wins) or is malformed, and one whose new id is not
+     * a Module id (so aliases do not chain).
+     *
+     * @return the aliases, unmodifiable; empty by default.
+     */
+    default Map<String, String> aliases() {
+        return Collections.emptyMap();
+    }
+
+    /**
+     * @param oldId id that used to exist
+     * @param newId id of the Module that replaces it
+     * @return a catalog with the same entries and aliases plus this one; an alias for an old id this catalog already
+     *         has is ignored (the first one wins)
+     * @throws IllegalArgumentException when an id is null
+     */
+    default ModuleCatalog withAlias(String oldId, String newId) {
+        if (oldId == null || newId == null) {
+            throw new IllegalArgumentException("alias id is null");
+        }
+        Map<String, String> merged = new LinkedHashMap<String, String>(aliases());
+        if (!merged.containsKey(oldId)) {
+            merged.put(oldId, newId);
+        }
+        return new ListModuleCatalog(entries(), Collections.unmodifiableMap(merged));
+    }
+
+    /**
      * @param entries entries of the catalog
      * @return a catalog of the given entries, in the given order; the list of its entries is unmodifiable
      * @throws IllegalArgumentException when the entries or any of them is null
@@ -52,7 +85,7 @@ public interface ModuleCatalog {
             }
         }
         final List<Entry> list = Collections.unmodifiableList(new ArrayList<Entry>(Arrays.asList(entries)));
-        return new ListModuleCatalog(list);
+        return new ListModuleCatalog(list, Collections.<String, String>emptyMap());
     }
 
     /**
