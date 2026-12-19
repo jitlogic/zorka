@@ -611,7 +611,9 @@ public class SpyLib implements com.jitlogic.zorka.api.Spy {
      * @return asynchronous queued collector
      */
     public SpyProcessor asyncCollector(String... attrs) {
-        return new AsyncQueueCollector(attrs);
+        AsyncQueueCollector collector = new AsyncQueueCollector(attrs);
+        collector.start();
+        return collector;
     }
 
 
