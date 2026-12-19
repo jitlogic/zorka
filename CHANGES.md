@@ -43,6 +43,8 @@ Zorka 3.0.0 (unreleased): monorepo
   `soap.fetch.xml.limit`, `rest.fetch.args`, `rest.fetch.limit`;
 * the agent's HTTP server answers a malformed request with 400 and a handler error with 500 (it dropped the
   connection), and it honours a client's `Connection: close` and HTTP/1.0 without keep-alive;
+* Modules `sql` and `jdbc/*` (db2, h2, jtds, mssql, mysql, oracle, pgsql, wasjdbc): the Zabbix key `sql.threads` returns
+  `maxThreadsCLR` (it returned nothing), and H2 2.x prepared statements report `db.statement` (it was `null`);
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

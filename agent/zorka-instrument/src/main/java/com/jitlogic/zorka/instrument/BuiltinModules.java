@@ -12,6 +12,14 @@ import com.jitlogic.zorka.instrument.apache.CatalinaModule;
 import com.jitlogic.zorka.instrument.apache.CxfModule;
 import com.jitlogic.zorka.instrument.apache.TomcatModule;
 import com.jitlogic.zorka.instrument.http.HttpModule;
+import com.jitlogic.zorka.instrument.jdbc.Db2Module;
+import com.jitlogic.zorka.instrument.jdbc.H2Module;
+import com.jitlogic.zorka.instrument.jdbc.JtdsModule;
+import com.jitlogic.zorka.instrument.jdbc.MssqlModule;
+import com.jitlogic.zorka.instrument.jdbc.MysqlModule;
+import com.jitlogic.zorka.instrument.jdbc.OracleModule;
+import com.jitlogic.zorka.instrument.jdbc.PgsqlModule;
+import com.jitlogic.zorka.instrument.jdbc.WasjdbcModule;
 import com.jitlogic.zorka.instrument.lang.ClojureModule;
 import com.jitlogic.zorka.instrument.lang.GroovyModule;
 import com.jitlogic.zorka.instrument.ldap.LdapModule;
@@ -21,6 +29,7 @@ import com.jitlogic.zorka.instrument.libs.QuartzModule;
 import com.jitlogic.zorka.instrument.libs.UnboundidModule;
 import com.jitlogic.zorka.instrument.rest.RestModule;
 import com.jitlogic.zorka.instrument.soap.SoapModule;
+import com.jitlogic.zorka.instrument.sql.SqlModule;
 
 /**
  * Catalog of the Modules built into the agent. {@code AgentMain} passes it to {@code AgentInstance}.
@@ -45,6 +54,14 @@ public final class BuiltinModules {
             ModuleCatalog.entry("apache/tomcat", "com.jitlogic.zorka.instrument.apache.TomcatModule", ctx -> new TomcatModule(ctx), "org.apache.tomcat"),
             ModuleCatalog.entry("http", "com.jitlogic.zorka.instrument.http.HttpModule", ctx -> new HttpModule(ctx), "javax.servlet"),
             ModuleCatalog.entry("init", "com.jitlogic.zorka.instrument.agent.InitModule", ctx -> new InitModule(ctx)),
+            ModuleCatalog.entry("jdbc/db2", "com.jitlogic.zorka.instrument.jdbc.Db2Module", ctx -> new Db2Module(ctx), "com.ibm.db2"),
+            ModuleCatalog.entry("jdbc/h2", "com.jitlogic.zorka.instrument.jdbc.H2Module", ctx -> new H2Module(ctx), "org.h2"),
+            ModuleCatalog.entry("jdbc/jtds", "com.jitlogic.zorka.instrument.jdbc.JtdsModule", ctx -> new JtdsModule(ctx), "net.sourceforge.jtds"),
+            ModuleCatalog.entry("jdbc/mssql", "com.jitlogic.zorka.instrument.jdbc.MssqlModule", ctx -> new MssqlModule(ctx), "com.microsoft.sqlserver.jdbc"),
+            ModuleCatalog.entry("jdbc/mysql", "com.jitlogic.zorka.instrument.jdbc.MysqlModule", ctx -> new MysqlModule(ctx), "com.mysql.jdbc"),
+            ModuleCatalog.entry("jdbc/oracle", "com.jitlogic.zorka.instrument.jdbc.OracleModule", ctx -> new OracleModule(ctx), "oracle.jdbc"),
+            ModuleCatalog.entry("jdbc/pgsql", "com.jitlogic.zorka.instrument.jdbc.PgsqlModule", ctx -> new PgsqlModule(ctx), "org.postgresql"),
+            ModuleCatalog.entry("jdbc/wasjdbc", "com.jitlogic.zorka.instrument.jdbc.WasjdbcModule", ctx -> new WasjdbcModule(ctx), "com.ibm.ws.rsadapter.jdbc"),
             ModuleCatalog.entry("jvm", "com.jitlogic.zorka.instrument.agent.JvmModule", ctx -> new JvmModule(ctx)),
             ModuleCatalog.entry("lang/clojure", "com.jitlogic.zorka.instrument.lang.ClojureModule", ctx -> new ClojureModule(ctx), "clojure"),
             ModuleCatalog.entry("lang/groovy", "com.jitlogic.zorka.instrument.lang.GroovyModule", ctx -> new GroovyModule(ctx), "groovy", "org.codehaus.groovy"),
@@ -56,6 +73,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("metrics", "com.jitlogic.zorka.instrument.agent.MetricsModule", ctx -> new MetricsModule(ctx)),
             ModuleCatalog.entry("rest", "com.jitlogic.zorka.instrument.rest.RestModule", ctx -> new RestModule(ctx)),
             ModuleCatalog.entry("soap", "com.jitlogic.zorka.instrument.soap.SoapModule", ctx -> new SoapModule(ctx)),
+            ModuleCatalog.entry("sql", "com.jitlogic.zorka.instrument.sql.SqlModule", ctx -> new SqlModule(ctx)),
             ModuleCatalog.entry("tracer", "com.jitlogic.zorka.instrument.agent.TracerModule", ctx -> new TracerModule(ctx)),
             ModuleCatalog.entry("zabbix", "com.jitlogic.zorka.instrument.agent.ZabbixModule", ctx -> new ZabbixModule(ctx))
         );

@@ -3,6 +3,10 @@ package com.jitlogic.zorka.instrument.test.support;
 import com.jitlogic.zorka.api.ModuleCatalog;
 import com.jitlogic.zorka.core.spy.SpyDefinition;
 
+import javax.management.JMException;
+import javax.management.MBeanServer;
+import javax.management.ObjectName;
+import java.lang.management.ManagementFactory;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -103,8 +107,28 @@ public final class ModuleLoadCheck {
                     reasons.add("close failed: " + e);
                 }
             }
+            // also when start() failed (f == null): it may have registered a stats MBean before it failed
+            removeStatsMBeans();
         }
         return reasons;
+    }
+
+    /**
+     * Stats MBeans (for example {@code SqlStats} of {@code sql}) live in the platform MBean server, which outlives
+     * the agent. One a run left in a recording class loader would make the next run, in the test's own class loader,
+     * fail with a {@code ClassCastException} when it reads it back: remove them after each run, whether it started
+     * or not. The removal is deliberately not limited to the MBeans the run registered: one left by an earlier test
+     * class (also in its own class loader) is just as stale.
+     */
+    private static void removeStatsMBeans() {
+        try {
+            MBeanServer mbs = ManagementFactory.getPlatformMBeanServer();
+            for (ObjectName name : mbs.queryNames(new ObjectName("zorka:type=ZorkaStats,*"), null)) {
+                mbs.unregisterMBean(name);
+            }
+        } catch (JMException e) {
+            // best effort: a stale MBean only makes a later run report it
+        }
     }
 
     private static List<String> sdefProblems(String name, SpyDefinition sdef) {
