@@ -17,6 +17,7 @@
 
 package com.jitlogic.zorka.core.integ;
 
+import com.jitlogic.zorka.common.util.AgentThread;
 import com.jitlogic.zorka.common.ZorkaService;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.util.TlsContextBuilder;
@@ -113,7 +114,7 @@ public class TcpService implements Runnable, ZorkaService {
             try {
                 socket = createSocket();
                 running = true;
-                thread = new Thread(this);
+                thread = new AgentThread(this);
                 thread.setName("ZORKA-" + prefix + "-main");
                 thread.setDaemon(true);
                 thread.start();

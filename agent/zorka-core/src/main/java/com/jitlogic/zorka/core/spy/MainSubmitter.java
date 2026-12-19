@@ -17,6 +17,7 @@
 
 package com.jitlogic.zorka.core.spy;
 
+import com.jitlogic.zorka.common.util.AgentThread;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.core.spy.stracer.STracer;
 import org.slf4j.Logger;
@@ -66,6 +67,10 @@ public class MainSubmitter {
      */
     public static void submit(int stage, int id, int submitFlags, Object[] vals) {
 
+        if (Thread.currentThread() instanceof AgentThread) {
+            return; // the agent's own traffic is not traced
+        }
+
         if (logTrace) {
             if (log.isTraceEnabled()) {
                 log.trace("Submit: id=" + id + ", stage=" + stage);
@@ -102,6 +107,10 @@ public class MainSubmitter {
      */
     public static void traceEnter(int mid) {
 
+        if (Thread.currentThread() instanceof AgentThread) {
+            return;
+        }
+
         if (logTrace) {
             if (log.isTraceEnabled()) {
                 log.trace("TraceEnter: id=" + mid);
@@ -127,6 +136,10 @@ public class MainSubmitter {
      * This method is called by tracer probes at method exit.
      */
     public static void traceReturn() {
+
+        if (Thread.currentThread() instanceof AgentThread) {
+            return;
+        }
 
         if (logTrace) {
             if (log.isTraceEnabled()) {
@@ -154,6 +167,10 @@ public class MainSubmitter {
      * @param exception exception thrown
      */
     public static void traceError(Throwable exception) {
+
+        if (Thread.currentThread() instanceof AgentThread) {
+            return;
+        }
 
         if (logTrace) {
             if (log.isTraceEnabled()) {

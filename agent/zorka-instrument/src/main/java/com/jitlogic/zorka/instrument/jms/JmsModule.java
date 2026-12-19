@@ -18,6 +18,7 @@ package com.jitlogic.zorka.instrument.jms;
 
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.AttrCopy;
+import com.jitlogic.zorka.api.CarrierAccess;
 import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
@@ -27,7 +28,6 @@ import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 
-import java.util.Map;
 
 /**
  * Generic JMS monitoring (Module {@code jms}): listeners ({@code JAVAX_JMS_LISTENER}), producers
@@ -117,7 +117,7 @@ public class JmsModule extends AgentModule {
     private void instrument() {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
-        SpyProcessor dtraceReq = dtraceReq(ctx.dyn());
+        SpyProcessor injectCtx = dtrace ? tracer.injectContext(Tracer.DFK_PRODUCER, "MSG", new JmsCarrier(ctx.dyn())) : null;
         SpyProcessor dtraceResp = dtraceResp(ctx.dyn());
 
         // Chains as in the jms script, null slots included (the agent skips them).
@@ -143,8 +143,7 @@ public class JmsModule extends AgentModule {
                     tracer.formatAttrs(ctx.agentAttrs())
                 ) : null,
                 spy.fetchArg("MSG", 1),
-                dtrace ? tracer.dtraceOutput(0, Tracer.DFK_PRODUCER) : null,
-                dtrace ? dtraceReq : null,
+                injectCtx,
                 fetchAttrs, fetchText, fetchMap, fetchProps)
             .onSubmit(stats ? spy.zorkaStats(MBS, mbean, "sent", "ALL") : null)
             .include(spy.byInterfaceAndMethod(0, "javax.jms.MessageProducer", "send", "void",
@@ -157,8 +156,7 @@ public class JmsModule extends AgentModule {
                     tracer.formatAttrs(ctx.agentAttrs())
                 ) : null,
                 spy.fetchArg("MSG", 2),
-                dtrace ? tracer.dtraceOutput(0, Tracer.DFK_PRODUCER) : null,
-                dtrace ? dtraceReq : null,
+                injectCtx,
                 fetchAttrs, fetchText, fetchMap, fetchProps)
             .onSubmit(stats ? spy.zorkaStats(MBS, mbean, "sent", "ALL") : null)
             .include(spy.byInterfaceAndMethod(0, "javax.jms.MessageProducer", "send", "void",
@@ -177,21 +175,27 @@ public class JmsModule extends AgentModule {
             .include(spy.byInterfaceAndMethod(0, "javax.jms.MessageConsumer", "~receive.*", "javax.jms.Message")));
     }
 
-    /** Sets the trace context headers of the record (when {@code DTRACE} is set) as string properties of {@code MSG}. */
-    private static SpyProcessor dtraceReq(final Dyn dyn) {
-        return rec -> {
-            JmsMessage m = dyn.as(JmsMessage.class, rec.get("MSG"));
-            if (rec.get("DTRACE") != null && m != null) {
-                for (Map.Entry<String, Object> e : rec.entrySet()) {
-                    String key = e.getKey();
-                    if ((Tracer.CTX_HEADERS.contains(key) || key.startsWith(Tracer.DH_UBER_CTX))
-                        && e.getValue() instanceof String) {
-                        m.setStringProperty(key, (String) e.getValue());
-                    }
-                }
-            }
-            return rec;
-        };
+    /**
+     * String properties of a {@code javax.jms.Message}. A message that was already sent is read-only: its
+     * {@code setStringProperty} fails, and the agent skips the carrier.
+     */
+    private static final class JmsCarrier implements CarrierAccess {
+        private final Dyn dyn;
+
+        JmsCarrier(Dyn dyn) {
+            this.dyn = dyn;
+        }
+
+        @Override
+        public String get(Object carrier, String name) {
+            JmsMessage m = dyn.as(JmsMessage.class, carrier);
+            return m != null && m.propertyExists(name) ? m.getStringProperty(name) : null;
+        }
+
+        @Override
+        public void set(Object carrier, String name, String value) {
+            dyn.callOrThrow(carrier, "setStringProperty", name, value);
+        }
     }
 
     /** Copies the trace context headers found among the string properties of {@code MSG} into the record. */

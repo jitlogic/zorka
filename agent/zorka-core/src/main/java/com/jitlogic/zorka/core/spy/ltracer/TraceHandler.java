@@ -87,6 +87,18 @@ public abstract class TraceHandler {
      */
     public abstract void newAttr(int traceId, int attrId, Object attrVal);
 
+    /**
+     * Adds a link to the current Span (attributes {@code zorka.links} and {@code zorka.links.dropped}). Does nothing
+     * by default: the streaming tracer has no distributed context. Like {@link #newAttr} it works while the handler
+     * is disabled (processors run so).
+     *
+     * @param linksAttr   id of attribute {@code zorka.links}
+     * @param droppedAttr id of attribute {@code zorka.links.dropped}
+     * @param link        {@code <traceId>-<spanId>}
+     */
+    public void addLink(int linksAttr, int droppedAttr, String link) {
+    }
+
     /** Shortens a string attribute value to the maximum attribute length (with an ellipsis). */
     public static Object truncAttr(Object attrVal) {
         if (attrVal instanceof String && ((String) attrVal).length() > maxAttrLen) {

@@ -106,7 +106,7 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
                 try {
                     open();
                     if (qlen > 0) {
-                        thread = new Thread(this);
+                        thread = new AgentThread(this);
                         thread.setName(name);
                         thread.setDaemon(true);
                         running.set(true);

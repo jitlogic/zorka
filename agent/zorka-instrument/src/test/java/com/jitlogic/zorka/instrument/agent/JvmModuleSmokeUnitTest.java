@@ -1,6 +1,12 @@
 package com.jitlogic.zorka.instrument.agent;
 
-import com.jitlogic.zorka.api.SpyProcessor;
+import com.jitlogic.zorka.common.tracedata.DTraceContext;
+import com.jitlogic.zorka.core.spy.SpyLib;
+import com.jitlogic.zorka.core.spy.TracerLib;
+import com.jitlogic.zorka.instrument.test.support.ContextHeaders;
+import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
+import com.jitlogic.zorka.instrument.test.support.ReadOnlyCarriers;
+import org.junit.After;
 import com.jitlogic.zorka.core.dyn.DynImpl;
 import org.junit.Test;
 
@@ -17,14 +23,20 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 
-/** Header copy processor of {@code jvm.httpclient.trace}, without instrumentation. */
+/** {@code jvm.httpclient.trace}: header processor and carrier, and the chain on fake connections. */
 public class JvmModuleSmokeUnitTest {
 
     /** Stands in for {@code sun.net.www.MessageHeader}. */
     public static class Headers {
         final List<String> added = new ArrayList<String>();
+        boolean readOnly;
+        int writes;
 
         public void add(String k, String v) {
+            writes++;
+            if (readOnly) {
+                throw new IllegalStateException("Already connected");
+            }
             added.add(k + "=" + v);
         }
     }
@@ -75,54 +87,128 @@ public class JvmModuleSmokeUnitTest {
     private static Map<String, Object> record(Object conn) {
         Map<String, Object> rec = new HashMap<String, Object>();
         rec.put("THIS", conn);
-        rec.put("x-b3-traceid", "abc");
         rec.put("unrelated", "zzz");
         return rec;
     }
 
+    private static DTraceContext dtraceContext() {
+        return new DTraceContext(42L, 24L, 44L, 64L, System.currentTimeMillis(), TracerLib.DFM_ZIPKIN);
+    }
+
+    private InstrumentFixture fixture;
+
+    @After
+    public void tearDown() {
+        if (fixture != null) {
+            fixture.close();
+        }
+    }
+
+    private InstrumentFixture start(boolean dtrace) {
+        fixture = InstrumentFixture.builder().tracer(true).dtrace(dtrace).modules("jvm")
+            .prop("jvm.httpclient.trace", "yes").prop(ReadOnlyCarriers.DEBUG_LOG, "DEBUG").start();
+        return fixture;
+    }
+
     @Test
-    public void copiesTraceHeadersIntoTheConnectionWithDtrace() throws Exception {
+    public void headersProcessorPutsRequestPropertiesIntoHdrOut() throws Exception {
         FakeHttpURLConnection conn = new FakeHttpURLConnection();
         conn.setRequestProperty("Accept", "text/plain");
-        SpyProcessor p = JvmModule.httpClientHeaders(DynImpl.instance(), true);
 
-        Map<String, Object> rec = p.process(record(conn));
+        Map<String, Object> rec = JvmModule.httpClientHeaders().process(record(conn));
 
         assertEquals(conn.getRequestProperties(), rec.get("HDR_OUT"));
+        assertEquals(Collections.emptyList(), conn.requests.added);
+    }
+
+    @Test
+    public void recordWithoutConnectionPassesUnchanged() {
+        Map<String, Object> in = record("not a connection");
+
+        assertSame(in, JvmModule.httpClientHeaders().process(in));
+        assertEquals(null, in.get("HDR_OUT"));
+    }
+
+    @Test
+    public void carrierReadsRequestPropertyAndWritesTheInternalHeaderFields() throws Exception {
+        FakeHttpURLConnection conn = new FakeHttpURLConnection();
+        conn.setRequestProperty("Traceparent", "tp");
+        JvmModule.HttpUrlConnectionCarrier carrier = new JvmModule.HttpUrlConnectionCarrier(DynImpl.instance());
+
+        carrier.set(conn, "x-b3-traceid", "abc");
+
+        assertEquals("tp", carrier.get(conn, "traceparent"));
+        assertEquals(null, carrier.get(conn, "b3"));
         assertEquals(Collections.singletonList("x-b3-traceid=abc"), conn.requests.added);
         assertEquals(Collections.singletonList("x-b3-traceid=abc"), conn.userHeaders.added);
     }
 
     @Test
-    public void copiesNothingWithoutDtrace() throws Exception {
+    public void connectionWithoutTheFieldsIsLeftAlone() throws Exception {
+        PlainHttpURLConnection conn = new PlainHttpURLConnection();
+
+        new JvmModule.HttpUrlConnectionCarrier(DynImpl.instance()).set(conn, "x-b3-traceid", "abc"); // no exception
+        assertEquals(null, conn.getRequestProperty("x-b3-traceid"));
+    }
+
+    @Test
+    public void chainWritesContextToAnEmptyConnection() throws Exception {
+        start(true);
         FakeHttpURLConnection conn = new FakeHttpURLConnection();
-        SpyProcessor p = JvmModule.httpClientHeaders(DynImpl.instance(), false);
+        Map<String, Object> rec = record(conn);
+        rec.put("DTRACE", dtraceContext());
 
-        Map<String, Object> rec = p.process(record(conn));
+        fixture.run("SUN_HTTP_CLIENT_CONNECT", rec, SpyLib.ON_ENTER);
 
-        assertNotNull(rec.get("HDR_OUT"));
+        List<String> expected = new ArrayList<String>();
+        for (Map.Entry<String, String> e : ContextHeaders.expected(rec).entrySet()) {
+            expected.add(e.getKey() + "=" + e.getValue());
+        }
+        assertEquals(expected.toString(), 3, expected.size()); // traceid, spanid, parentspanid
+        assertEquals(expected, conn.requests.added);
+        assertEquals(expected, conn.userHeaders.added);
+        assertEquals("CLIENT", fixture.traceAttrs().get("span.kind"));
+    }
+
+    @Test
+    public void chainKeepsAnExistingTraceparentAndLinksIt() throws Exception {
+        start(true);
+        FakeHttpURLConnection conn = new FakeHttpURLConnection();
+        conn.setRequestProperty("traceparent", "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01");
+        Map<String, Object> rec = record(conn);
+        rec.put("DTRACE", dtraceContext());
+
+        fixture.run("SUN_HTTP_CLIENT_CONNECT", rec, SpyLib.ON_ENTER);
+
         assertEquals(Collections.emptyList(), conn.requests.added);
+        assertEquals("0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331", fixture.traceAttrs().get("zorka.links"));
+    }
+
+    @Test
+    public void chainSkipsAConnectionThatCannotBeWrittenWithOneDebugLineAndNoAgentError() throws Exception {
+        start(true);
+        final FakeHttpURLConnection conn = new FakeHttpURLConnection();
+        conn.requests.readOnly = true;
+
+        ReadOnlyCarriers.assertSkipped(fixture, "SUN_HTTP_CLIENT_CONNECT", () -> {
+            Map<String, Object> rec = record(conn);
+            rec.put("DTRACE", dtraceContext());
+            return rec;
+        }, () -> conn.requests.writes);
+
         assertEquals(Collections.emptyList(), conn.userHeaders.added);
     }
 
     @Test
-    public void connectionWithoutTheFieldsIsLeftAlone() throws Exception {
-        PlainHttpURLConnection conn = new PlainHttpURLConnection();
-        SpyProcessor p = JvmModule.httpClientHeaders(DynImpl.instance(), true);
-        Map<String, Object> in = record(conn);
+    public void chainWritesNothingWithoutDtrace() throws Exception {
+        start(false);
+        FakeHttpURLConnection conn = new FakeHttpURLConnection();
+        Map<String, Object> rec = record(conn);
+        rec.put("DTRACE", dtraceContext());
 
-        Map<String, Object> rec = p.process(in);
+        fixture.run("SUN_HTTP_CLIENT_CONNECT", rec, SpyLib.ON_ENTER);
 
-        assertSame(in, rec);
+        assertEquals(Collections.emptyList(), conn.requests.added);
         assertNotNull(rec.get("HDR_OUT"));
-    }
-
-    @Test
-    public void recordWithoutConnectionPassesUnchanged() {
-        SpyProcessor p = JvmModule.httpClientHeaders(DynImpl.instance(), true);
-        Map<String, Object> in = record("not a connection");
-
-        assertSame(in, p.process(in));
-        assertEquals(null, in.get("HDR_OUT"));
     }
 }

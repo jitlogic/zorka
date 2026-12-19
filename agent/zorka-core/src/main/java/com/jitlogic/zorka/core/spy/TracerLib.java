@@ -17,6 +17,7 @@
 package com.jitlogic.zorka.core.spy;
 
 import com.jitlogic.zorka.api.AttrCopy;
+import com.jitlogic.zorka.api.CarrierAccess;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.common.ZorkaSubmitter;
 import com.jitlogic.zorka.common.tracedata.*;
@@ -121,6 +122,9 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
     /** Warned once: Async Spans are not supported by the streaming tracer. */
     private static final AtomicBoolean asyncWarned = new AtomicBoolean();
 
+    /** Symbol ids of the link attributes, resolved once. */
+    private final int linksAttr, linksDroppedAttr;
+
     protected Tracer tracer;
     protected ZorkaConfig config;
     protected SymbolRegistry symbolRegistry;
@@ -151,6 +155,8 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
 
     public TracerLib(SymbolRegistry symbolRegistry, MetricsRegistry metricsRegistry, Tracer tracer, ZorkaConfig config) {
         this.symbolRegistry = symbolRegistry;
+        this.linksAttr = symbolRegistry.symbolId("zorka.links");
+        this.linksDroppedAttr = symbolRegistry.symbolId("zorka.links.dropped");
         this.metricsRegistry = metricsRegistry;
         this.tracer = tracer;
         this.config = config;
@@ -424,8 +430,32 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
         return new DTraceInputProcessor(tracer, this, defFlags, addFlags);
     }
 
+    /** @deprecated use {@link #injectContext} */
+    @Deprecated
     public SpyProcessor dtraceOutput(int delFlags, int addFlags) {
         return new DTraceOutputProcessor(tracer, this, delFlags, addFlags);
+    }
+
+    @Override
+    public SpyProcessor injectContext(int spanKind, String carrierField, CarrierAccess access) {
+        return new InjectContextProcessor(tracer, this, spanKind, carrierField, access);
+    }
+
+    @Override
+    public SpyProcessor linkFrom(String carrierField, CarrierAccess access) {
+        return new LinkProcessor(this, carrierField, access);
+    }
+
+    @Override
+    public void link(String traceId, String spanId) {
+        if (traceId != null && !traceId.isEmpty() && spanId != null && !spanId.isEmpty()) {
+            addLink(traceId.toLowerCase(Locale.ROOT) + "-" + spanId.toLowerCase(Locale.ROOT));
+        }
+    }
+
+    /** Adds {@code <traceId>-<spanId>} to the current Span's links (no-op on the streaming tracer). */
+    public void addLink(String link) {
+        tracer.getHandler().addLink(linksAttr, linksDroppedAttr, link);
     }
 
     public DTraceFormatter zipkinJsonFormatter(List<String> tagIncludes) {

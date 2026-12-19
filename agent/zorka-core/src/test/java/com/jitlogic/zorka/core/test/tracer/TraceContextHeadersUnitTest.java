@@ -1,0 +1,98 @@
+package com.jitlogic.zorka.core.test.tracer;
+
+import com.jitlogic.zorka.core.spy.plugins.TraceContextHeaders;
+import com.jitlogic.zorka.core.test.spy.support.MapCarrierAccess;
+import org.junit.Test;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import static com.jitlogic.zorka.core.spy.plugins.TraceContextHeaders.NO_CONTEXT;
+import static com.jitlogic.zorka.core.spy.plugins.TraceContextHeaders.UNPARSEABLE;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+
+public class TraceContextHeadersUnitTest {
+
+    private static final String TID = "0af7651916cd43dd8448eb211c80319c";
+    private static final String SID = "b7ad6b7169203331";
+
+    private static String existing(String... nameValue) {
+        Map<String, String> h = new HashMap<String, String>();
+        for (int i = 0; i < nameValue.length; i += 2) h.put(nameValue[i], nameValue[i + 1]);
+        return TraceContextHeaders.existingLink(new MapCarrierAccess(), h);
+    }
+
+    @Test
+    public void noContextHeaderIsNoContext() {
+        assertNull(NO_CONTEXT);
+        assertEquals(NO_CONTEXT, existing("accept", "*/*", "tracestate", "a=b"));
+    }
+
+    @Test
+    public void traceparentGivesTraceAndSpanIdOfTheHeader() {
+        assertEquals(TID + "-" + SID, existing("traceparent", "00-" + TID + "-" + SID + "-01"));
+    }
+
+    @Test
+    public void singleB3GivesTraceAndSpanId() {
+        assertEquals(TID + "-" + SID, existing("b3", TID + "-" + SID + "-1"));
+        assertEquals("463ac35c9f6413ad-" + SID, existing("b3", "463ac35c9f6413ad-" + SID + "-1"));
+    }
+
+    @Test
+    public void singleB3WithoutSamplingStateGivesTraceAndSpanId() {
+        assertEquals(TID + "-" + SID, existing("b3", TID + "-" + SID));
+        assertEquals("463ac35c9f6413ad-" + SID, existing("b3", "463ac35c9f6413ad-" + SID));
+    }
+
+    @Test
+    public void singleB3WithSamplingStateAndParentGivesTraceAndSpanId() {
+        assertEquals(TID + "-" + SID, existing("b3", TID + "-" + SID + "-d-" + "463ac35c9f6413ad"));
+    }
+
+    @Test
+    public void multiB3NeedsTraceIdAndSpanId() {
+        assertEquals(TID + "-" + SID, existing("x-b3-traceid", TID, "x-b3-spanid", SID));
+        assertEquals(UNPARSEABLE, existing("x-b3-traceid", TID));
+    }
+
+    @Test
+    public void uberGivesTraceAndSpanId() {
+        assertEquals(TID + "-" + SID, existing("uber-trace-id", TID + ":" + SID + ":0000000000000000:01"));
+    }
+
+    @Test
+    public void uberWithParentZeroAndOneDigitFlagsGivesTraceAndSpanId() {
+        assertEquals(TID + "-" + SID, existing("uber-trace-id", TID + ":" + SID + ":0:1"));
+    }
+
+    @Test
+    public void uberIdsWithoutLeadingZerosGiveTraceAndSpanIdAsFound() {
+        assertEquals("af7651916cd43dd-7ad6b7169203331",
+                existing("uber-trace-id", "af7651916cd43dd:7ad6b7169203331:0:1"));
+    }
+
+    @Test
+    public void idsAreLowerCased() {
+        assertEquals(TID + "-" + SID,
+                existing("traceparent", "00-" + TID.toUpperCase() + "-" + SID.toUpperCase() + "-01"));
+    }
+
+    @Test
+    public void unparseableHeaderIsAContextWithoutLink() {
+        assertEquals(UNPARSEABLE, existing("traceparent", "garbage"));
+        assertEquals(UNPARSEABLE, existing("b3", "0"));
+        assertEquals(UNPARSEABLE, existing("uber-trace-id", "x"));
+    }
+
+    @Test
+    public void firstHeaderInOrderWins() {
+        assertEquals(TID + "-" + SID, existing("uber-trace-id", "1111111111111111:2222222222222222:0000000000000000:01",
+                "b3", "3333333333333333-4444444444444444-1", "traceparent", "00-" + TID + "-" + SID + "-01"));
+        assertEquals("3333333333333333-4444444444444444", existing("uber-trace-id",
+                "1111111111111111:2222222222222222:0000000000000000:01", "b3", "3333333333333333-4444444444444444-1"));
+        // an unparseable earlier header still wins: the carrier has a context
+        assertEquals(UNPARSEABLE, existing("traceparent", "bad", "b3", "3333333333333333-4444444444444444-1"));
+    }
+}

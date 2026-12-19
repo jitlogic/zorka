@@ -88,8 +88,40 @@ public interface Tracer {
     /** Reads the distributed trace context from the incoming headers in the record; {@code defFlags} are the flags of a context started here, {@code addFlags} are added to the flags. */
     SpyProcessor dtraceInput(int defFlags, int addFlags);
 
-    /** Writes the distributed trace context of the current trace to the outgoing headers; {@code delFlags} are removed from and {@code addFlags} added to its flags. */
+    /**
+     * Writes the distributed trace context of the current trace to the outgoing headers; {@code delFlags} are removed from and {@code addFlags} added to its flags.
+     *
+     * @deprecated writes into the record and overwrites headers the application set; use {@link #injectContext}
+     */
+    @Deprecated
     SpyProcessor dtraceOutput(int delFlags, int addFlags);
+
+    /**
+     * Makes the context of an outbound call (a child of the current Span's context, with a new span id) and writes it
+     * into the carrier in record field {@code carrierField}, in the headers of the {@code tracer.propagation} mode;
+     * sets the {@code span.kind} attribute. Nothing happens without a current Span or distributed context.
+     * <p>
+     * A carrier that already has a trace context (any of {@code traceparent}, {@code b3}, {@code x-b3-traceid},
+     * {@code uber-trace-id}) is left as it is: its trace and span ids become a link of the current Span. A carrier
+     * that cannot be read or written (read-only headers, a message already sent) is skipped without an exception.
+     *
+     * @param spanKind     {@link #DFK_CLIENT} or {@link #DFK_PRODUCER}
+     * @param carrierField record field holding the carrier; {@code null} makes the context and {@code span.kind}
+     *                     only, with no carrier
+     * @param access       reads and writes the carrier's headers
+     * @since 1.1
+     */
+    SpyProcessor injectContext(int spanKind, String carrierField, CarrierAccess access);
+
+    /**
+     * Reads the trace context of the carrier in record field {@code carrierField} and adds its trace and span ids as a
+     * link of the current Span; a {@link java.util.Collection} or an array in the field gives one link per element
+     * (batch listeners). A carrier without a parseable context adds nothing. At most 16 links are kept per Span; the
+     * rest are counted in {@code zorka.links.dropped}.
+     *
+     * @since 1.1
+     */
+    SpyProcessor linkFrom(String carrierField, CarrierAccess access);
 
     /** Excludes methods matching the patterns from tracing. */
     void exclude(String... matchers);
@@ -163,6 +195,16 @@ public interface Tracer {
 
     /** Attaches an attribute to the current trace. */
     void newAttr(String attrName, Object value);
+
+    /**
+     * Adds a link to the current Span: a reference to a Span of another trace (a message producer, a batch member).
+     * Ignored without a current Span, and for a null or empty id.
+     *
+     * @param traceId hex trace id (16 or 32 digits)
+     * @param spanId  hex span id (16 digits)
+     * @since 1.1
+     */
+    void link(String traceId, String spanId);
 
     /** Sets flags of the current trace. */
     void newFlags(int flags);

@@ -80,7 +80,7 @@ ctx.tracer().copyAttrs(AttrCopy.map("REQ", "parameterMap").prefix("http.params."
 `ctx.dyn()` returns a `Dyn`, safe access to the members of application objects. Everything is by name, and is
 resolved on the runtime class of the object the application handed over. The rules that hold for all of its methods:
 
-* No method throws an `Exception` or a `LinkageError` to the caller. A `null` object gives `null` (`each` gives an
+* No method but `callOrThrow` throws an `Exception` or a `LinkageError` to the caller. A `null` object gives `null` (`each` gives an
   empty `Iterable`).
 
 * Lookups are cached for each class and member, misses included, and only instance members are found.
@@ -97,6 +97,12 @@ The methods:
 * `call(obj, name, args...)` calls an instance method, public or not. The first method of that name and number of
   arguments that accepts the arguments is called; `null` fits any reference type, a wrapper object fits its primitive
   type, and there is no widening. It returns the result, or `null` when there is none or the call failed.
+
+* `callOrThrow(obj, name, args...)` calls a method like `call`, but an exception thrown by the method itself reaches
+  the caller and is not logged: an unchecked one as it is, a checked one wrapped in
+  `java.lang.reflect.UndeclaredThrowableException`. A missing method still gives `null` and one warning. Use it for
+  writes whose failure your code handles, such as `CarrierAccess.set` (see Trace headers in
+  [Instrumentation](instrument.md)).
 
 * `field(obj, name)` reads an instance field of the class of the object or of a superclass.
 

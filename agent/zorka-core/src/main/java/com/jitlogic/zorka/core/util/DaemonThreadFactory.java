@@ -16,7 +16,8 @@
 
 package com.jitlogic.zorka.core.util;
 
-import java.util.concurrent.Executors;
+import com.jitlogic.zorka.common.util.AgentThread;
+
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -24,7 +25,6 @@ public class DaemonThreadFactory implements ThreadFactory {
 
     private String namePrefix;
     private AtomicInteger counter;
-    private ThreadFactory dtf = Executors.defaultThreadFactory();
 
     public DaemonThreadFactory(String namePrefix) {
         this.namePrefix = namePrefix;
@@ -33,9 +33,9 @@ public class DaemonThreadFactory implements ThreadFactory {
 
     @Override
     public Thread newThread(Runnable r) {
-        Thread t = dtf.newThread(r);
+        Thread t = new AgentThread(r, namePrefix + "-" + counter.incrementAndGet());
         t.setDaemon(true);
-        t.setName(namePrefix + "-" + counter.incrementAndGet());
+        t.setPriority(Thread.NORM_PRIORITY); // as Executors.defaultThreadFactory(): not the creating thread's
         return t;
     }
 }

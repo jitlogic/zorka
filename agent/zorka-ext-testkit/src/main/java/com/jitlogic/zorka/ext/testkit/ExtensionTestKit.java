@@ -1,5 +1,6 @@
 package com.jitlogic.zorka.ext.testkit;
 
+import com.jitlogic.zorka.core.util.DaemonThreadFactory;
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.ModuleCatalog;
 import com.jitlogic.zorka.api.Spy;
@@ -435,11 +436,7 @@ public final class ExtensionTestKit implements AutoCloseable {
     public synchronized String zabbix(String query) {
         AgentInstance a = agent();
         if (dispatcher == null) {
-            keyExecutor = Executors.newSingleThreadExecutor(r -> {
-                Thread t = new Thread(r, "ext-testkit-keys");
-                t.setDaemon(true);
-                return t;
-            });
+            keyExecutor = Executors.newSingleThreadExecutor(new DaemonThreadFactory("ext-testkit-keys"));
             dispatcher = new ZabbixKeyDispatcher(a.getZabbixKeyRegistry(), null, Runnable::run, keyExecutor, 5000);
         }
         final AtomicReference<Object> reply = new AtomicReference<Object>();

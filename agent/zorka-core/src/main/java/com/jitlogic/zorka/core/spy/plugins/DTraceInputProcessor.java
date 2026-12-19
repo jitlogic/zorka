@@ -19,14 +19,9 @@ import com.jitlogic.zorka.common.tracedata.DTraceContext;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.core.spy.Tracer;
 import com.jitlogic.zorka.core.spy.TracerLib;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-import java.math.BigInteger;
 import java.util.Map;
 import java.util.Random;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import static com.jitlogic.zorka.core.spy.TracerLib.*;
 
@@ -34,8 +29,6 @@ import static com.jitlogic.zorka.core.spy.TracerLib.*;
  *
  */
 public class DTraceInputProcessor implements SpyProcessor {
-
-    private static final Logger log = LoggerFactory.getLogger(DTraceInputProcessor.class);
 
     private Tracer tracer;
     private TracerLib tracerLib;
@@ -47,15 +40,6 @@ public class DTraceInputProcessor implements SpyProcessor {
 
     private int addFlags;
 
-    public final static Pattern RE_DIGIT  = Pattern.compile("\\d+");
-    public final static Pattern RE_HEX64  = Pattern.compile("([0-9a-zA-Z]{16})");
-    public final static Pattern RE_HEX128 = Pattern.compile("([0-9a-zA-Z]{16})([0-9a-zA-Z]{16})");
-    public final static Pattern RE_B3_64 = Pattern.compile("([0-9a-zA-Z]{16})-([0-9a-zA-Z]{16})-(?:([01d])(?:-([0-9a-zA-Z]{16}))?)?");
-    public final static Pattern RE_B3_128 = Pattern.compile("([0-9a-zA-Z]{32})-([0-9a-zA-Z]{16})-(?:([01d])(?:-([0-9a-zA-Z]{16}))?)?");
-    public final static Pattern RE_JG_64 = Pattern.compile("([0-9a-zA-Z]{16}):([0-9a-zA-Z]{16}):([0-9a-zA-Z]{16}):([0-9a-zA-Z]{2})");
-    public final static Pattern RE_JG_128 = Pattern.compile("([0-9a-zA-Z]{32}):([0-9a-zA-Z]{16}):([0-9a-zA-Z]{16}):([0-9a-zA-Z]{2})");
-    public final static Pattern RE_W3 = Pattern.compile("([0-9a-zA-Z]{2})-([0-9a-zA-Z]{32})-([0-9a-zA-Z]{16})-([0-9a-zA-Z]{2})");
-
     public DTraceInputProcessor(Tracer tracer, TracerLib tracerLib, int defFlags, int addFlags) {
         this.tracer = tracer;
         this.tracerLib = tracerLib;
@@ -64,137 +48,24 @@ public class DTraceInputProcessor implements SpyProcessor {
         this.rand = new Random();
     }
 
-    public static DTraceContext dtrace(String tidStr, String sidStr, String pidStr, int flags) {
-        //
-        long traceId1 = 0, traceId2 = 0;
-        if (tidStr != null) {
-            Matcher tidMatch = RE_HEX128.matcher(tidStr);
-            if (tidMatch.matches()) {
-                traceId1 = new BigInteger(tidMatch.group(1), 16).longValue(); // TODO do not use BigInteger here
-                traceId2 = new BigInteger(tidMatch.group(2), 16).longValue();
-            } else {
-                tidMatch = RE_HEX64.matcher(tidStr);
-                if (tidMatch.matches()) {
-                    traceId1 = new BigInteger(tidMatch.group(1), 16).longValue();
-                }
-            }
-        }
-
-        long spanId = 0;
-        if (sidStr != null) {
-            Matcher sidMatch = RE_HEX64.matcher(sidStr);
-            if (sidMatch.matches()) {
-                spanId = new BigInteger(sidMatch.group(1), 16).longValue();
-            }
-        }
-
-        long parentId = 0;
-        if (pidStr != null) {
-            Matcher pidMatch = RE_HEX64.matcher(pidStr);
-            if (pidMatch.matches()) {
-                parentId = new BigInteger(pidMatch.group(1), 16).longValue();
-            }
-        }
-
-        if (traceId1 == 0) {
-            log.warn("Incomplete trace context headers (zipkin, multiheader)");
-            return null;
-        }
-
-        return new DTraceContext(traceId1, traceId2, parentId, spanId, System.currentTimeMillis(), flags);
-    }
-
-    public static DTraceContext dropTrace() {
-        return new DTraceContext(0, 0, 0, 0, 0, F_DROP);
-    }
-
     /** Parses standard zipkin context (bunch of headers). */
     public static DTraceContext parseZipkinCtx(Map<String,Object> rec) {
-        String tidStr = (String)rec.get(DH_B3_TRACEID);
-        String sidStr = (String)rec.get(DH_B3_SPANID);
-        String pidStr = (String)rec.get(DH_B3_PARENTID);
-
-        int flags = DFM_ZIPKIN;
-        String smpStr = (String)rec.get(DH_B3_SAMPLED);
-        if ("true".equalsIgnoreCase(smpStr) || "1".equalsIgnoreCase(smpStr)) flags |= F_SAMPLE;
-        if ("false".equalsIgnoreCase(smpStr) || "0".equalsIgnoreCase(smpStr)) flags |= F_DROP;
-        String flgStr = (String)rec.get(DH_B3_FLAGS);
-        if ("true".equalsIgnoreCase(flgStr) || "1".equalsIgnoreCase(flgStr)) flags |= F_SAMPLE|F_DEBUG;
-
-        return dtrace(tidStr, sidStr, pidStr, flags);
+        return TraceContextHeaders.parseZipkin((String) rec.get(DH_B3_TRACEID), (String) rec.get(DH_B3_SPANID),
+                (String) rec.get(DH_B3_PARENTID), (String) rec.get(DH_B3_SAMPLED), (String) rec.get(DH_B3_FLAGS));
     }
-
-    public DTraceContext parseZipkinB3Ctx(Map<String,Object> rec) {
-        String b3Str = (String)rec.get(DH_B3);
-
-        if (b3Str != null) {
-            Matcher m = RE_B3_128.matcher(b3Str);
-            if (!m.matches()) m = RE_B3_64.matcher(b3Str);
-
-            if (m.matches()) {
-                int flags = DFM_ZIPKIN |F_B3_HDR;
-                if ("1".equals(m.group(3))) flags |= F_SAMPLE;
-                if ("0".equals(m.group(3))) flags |= F_DROP;
-                if ("d".equals(m.group(3))) flags |= F_SAMPLE|F_DEBUG;
-                return dtrace(m.group(1), m.group(2), m.group(4), flags);
-            } else if ("0".equals(b3Str)) {
-                return dropTrace();
-            }
-        }
-        return null;
-    }
-
 
     private DTraceContext parseJaegerCtx(Map<String,Object> rec) {
-        String uberStr = (String)rec.get(DH_UBER_TID);
-
-        if (uberStr != null) {
-            Matcher m = RE_JG_128.matcher(uberStr);
-            if (!m.matches()) m = RE_JG_64.matcher(uberStr);
-
-            if (m.matches()) {
-                int f = Integer.parseInt(m.group(4), 16);
-                int flags = DJM_JAEGER | ((0 != (f&1)) ? F_SAMPLE : F_DROP);
-                if (0 != (f & 2)) flags |= F_DEBUG;
-                DTraceContext ds = dtrace(m.group(1), m.group(2), m.group(3), flags);
-
-                for (Map.Entry<String,Object> e : rec.entrySet()) {
-                    String k = e.getKey();
-                    if (k.startsWith(DH_UBER_CTX) && e.getValue() != null && ds != null) {
-                        ds.getBaggage().put(k.substring(DH_UBER_CTX.length()), e.getValue().toString());
-                    }
+        DTraceContext ds = TraceContextHeaders.parseJaeger((String) rec.get(DH_UBER_TID));
+        if (ds != null) {
+            for (Map.Entry<String,Object> e : rec.entrySet()) {
+                String k = e.getKey();
+                if (k.startsWith(DH_UBER_CTX) && e.getValue() != null) {
+                    ds.getBaggage().put(k.substring(DH_UBER_CTX.length()), e.getValue().toString());
                 }
-                return ds;
             }
         }
-
-        log.warn("Cannot parse jaeger context ctx: " + uberStr);
-        return null;
+        return ds;
     }
-
-
-    private DTraceContext parseW3Ctx(Map<String,Object> rec) {
-        String pidStr = (String)rec.get(DH_W3_TRACEPARENT);
-
-        if (pidStr != null) {
-            Matcher m = RE_W3.matcher(pidStr);
-            if (m.matches()) {
-                int flags = DFM_W3C;
-                int f = Integer.parseInt(m.group(4), 16);
-                if (0 != (f & 0x01)) flags |= F_SAMPLE;
-                DTraceContext ds = dtrace(m.group(2), null, m.group(3), flags);
-                if (ds != null) {
-                    ds.setTraceState((String)rec.get(DH_W3_TRACESTATE));
-                    ds.setSpanId(rand.nextLong());
-                }
-                return ds;
-            }
-        }
-
-        log.warn("Cannot parse jaeger context ctx: " + pidStr);
-        return null;
-    }
-
 
     private DTraceContext newCtx() {
         return new DTraceContext(rand.nextLong(), rand.nextLong(), 0, rand.nextLong(),
@@ -214,11 +85,11 @@ public class DTraceInputProcessor implements SpyProcessor {
         } else if (rec.containsKey(DH_B3_TRACEID)) {
             ds = parseZipkinCtx(rec);
         } else if (rec.containsKey(DH_B3)) {
-            ds = parseZipkinB3Ctx(rec);
+            ds = TraceContextHeaders.parseZipkinB3((String) rec.get(DH_B3));
         } else if (rec.containsKey(DH_UBER_TID)) {
             ds = parseJaegerCtx(rec);
         } else if (rec.containsKey(DH_W3_TRACEPARENT)) {
-            ds = parseW3Ctx(rec);
+            ds = TraceContextHeaders.parseW3((String) rec.get(DH_W3_TRACEPARENT), (String) rec.get(DH_W3_TRACESTATE));
         }
 
         if (ds == null) {

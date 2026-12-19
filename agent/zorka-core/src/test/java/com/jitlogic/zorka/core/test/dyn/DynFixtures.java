@@ -128,6 +128,14 @@ class Impl implements DynFixtures.Named {
         throw new IllegalStateException("boom");
     }
 
+    public String checked() throws java.io.IOException {
+        throw new java.io.IOException("checked");
+    }
+
+    public String fatal() {
+        throw new AssertionError("fatal");
+    }
+
     public String same() {
         return "same";
     }

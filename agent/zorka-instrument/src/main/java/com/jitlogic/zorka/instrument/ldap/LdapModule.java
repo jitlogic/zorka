@@ -47,7 +47,7 @@ public class LdapModule extends AgentModule {
             .onEnter(spy.fetchArg("NAME", 1), spy.fetchArg("FILTER", 2),
                 trace ? spy.subchain(
                     tracer.begin("db", traceTime),
-                    dtrace ? tracer.dtraceOutput(0, Tracer.DFK_CLIENT) : null,
+                    dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, null, null) : null,
                     tracer.formatAttrs(ctx.agentAttrs(), "db.type", "ldap",
                         "db.instance", "${NAME}", "db.statement", "${FILTER}")
                 ) : null)
@@ -66,7 +66,7 @@ public class LdapModule extends AgentModule {
             .onEnter(spy.fetchArg("NAME", 1), spy.fetchArg("FILTER", 2), spy.fetchArg("ARGS", 3),
                 trace ? spy.subchain(
                     tracer.begin("db", traceTime),
-                    dtrace ? tracer.dtraceOutput(0, Tracer.DFK_CLIENT) : null,
+                    dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, null, null) : null,
                     tracer.formatAttrs(ctx.agentAttrs(), "db.type", "ldap", "db.instance", "${NAME}"),
                     argsFormatter(tracer)
                 ) : null)

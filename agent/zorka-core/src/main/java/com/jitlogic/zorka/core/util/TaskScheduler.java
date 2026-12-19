@@ -40,7 +40,7 @@ public class TaskScheduler {
 
     /** Hidden constructor. Use instance() method to get scheduler instance. */
     protected TaskScheduler() {
-        executor = Executors.newSingleThreadScheduledExecutor();
+        executor = Executors.newSingleThreadScheduledExecutor(new DaemonThreadFactory("ZORKA-scheduler"));
     }
 
     /**

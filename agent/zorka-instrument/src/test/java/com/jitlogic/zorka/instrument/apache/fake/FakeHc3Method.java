@@ -19,6 +19,16 @@ public class FakeHc3Method {
         return this;
     }
 
+    /** First request header of that name (case-insensitive), or null: httpclient 3.x {@code getRequestHeader}. */
+    public FakeHcHeader getRequestHeader(String name) {
+        for (FakeHcHeader h : requestHeaders) {
+            if (h.getName().equalsIgnoreCase(name)) {
+                return h;
+            }
+        }
+        return null;
+    }
+
     public String getURI() {
         return "http://shop/items";
     }
@@ -48,7 +58,25 @@ public class FakeHc3Method {
         requestHeaders.add(header);
     }
 
+    private boolean readOnly;
+    private int writes;
+
+    /** Makes {@code addRequestHeader(String, String)} throw. */
+    public FakeHc3Method readOnly() {
+        readOnly = true;
+        return this;
+    }
+
+    /** Calls of {@code addRequestHeader(String, String)}, failed ones included. */
+    public int writes() {
+        return writes;
+    }
+
     public void addRequestHeader(String name, String value) {
+        writes++;
+        if (readOnly) {
+            throw new IllegalStateException("read-only method");
+        }
         requestHeaders.add(new FakeHcHeader(name, value));
     }
 }

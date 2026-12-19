@@ -62,7 +62,7 @@ public class CxfModule extends AgentModule {
             .onEnter(spy.fetchArg("MDESC", 2),
                 soap.trace() ? spy.subchain(
                     tracer.begin("soap", soap.traceTime()),
-                    tm.dtraceEnabled() ? tracer.dtraceOutput(0, Tracer.DFK_CLIENT) : null,
+                    tm.dtraceEnabled() ? tracer.injectContext(Tracer.DFK_CLIENT, null, null) : null,
                     tracer.formatAttrs(ctx.agentAttrs(), "soap.method", "${MDESC.name}",
                         "soap.class.name", "${MDESC.declaringClass.name}")
                 ) : null)

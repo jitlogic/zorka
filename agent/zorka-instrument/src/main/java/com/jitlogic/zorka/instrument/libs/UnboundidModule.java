@@ -35,7 +35,6 @@ public class UnboundidModule extends AgentModule {
         long traceTime = cfg.longValue("ldap.trace.time", tm.minTraceTime());
         String mbean = "zorka:type=ZorkaStats,name=Ldap";
         boolean dtrace = tm.dtraceEnabled();
-        int dtraceFlags = tm.dtraceInputFlags();
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
 
@@ -43,7 +42,7 @@ public class UnboundidModule extends AgentModule {
             .onEnter(spy.fetchArg("HOST", 1), spy.fetchArg("PORT", 2),
                 trace ? spy.subchain(
                     tracer.begin("db", traceTime),
-                    dtrace ? tracer.dtraceOutput(dtraceFlags, Tracer.DFK_CLIENT) : null,
+                    dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, null, null) : null,
                     tracer.formatAttrs(ctx.agentAttrs(), "peer.port", "${PORT}", "peer.host", "${HOST}",
                         "db.type", "ldap")
                 ) : null)
@@ -54,7 +53,7 @@ public class UnboundidModule extends AgentModule {
             .onEnter(spy.fetchArg("REQ", 1),
                 trace ? spy.subchain(
                     tracer.begin("db", traceTime),
-                    dtrace ? tracer.dtraceOutput(dtraceFlags, Tracer.DFK_CLIENT) : null,
+                    dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, null, null) : null,
                     tracer.formatAttrs(ctx.agentAttrs(), "db.user", "${REQ.bindDN}", "db.type", "ldap")
                 ) : null)
             .onSubmit(spy.zorkaStats("java", mbean, "stats", "BIND"), spy.zorkaStats("java", mbean, "stats", "ALL"))
@@ -65,7 +64,7 @@ public class UnboundidModule extends AgentModule {
             .onEnter(spy.fetchArg("REQ", 1),
                 trace ? spy.subchain(
                     tracer.begin("db", traceTime),
-                    dtrace ? tracer.dtraceOutput(dtraceFlags, Tracer.DFK_CLIENT) : null,
+                    dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, null, null) : null,
                     tracer.formatAttrs(ctx.agentAttrs(), "ldap.base_dn", "${REQ.baseDN}", "db.type", "ldap",
                         "db.statement", "${REQ.filter}")
                 ) : null)

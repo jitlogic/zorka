@@ -300,8 +300,10 @@ attach attributes to the current trace.
   `traceName`. `markError()` marks the current trace as erroneous. `filterBy(srcField, defval, yes, no, maybe)`
   decides from a record field whether to submit or drop the current trace.
 
-* `dtraceInput(defFlags, addFlags)` reads the distributed trace context from the incoming headers in the record and
-  `dtraceOutput(delFlags, addFlags)` writes it to the outgoing ones.
+* `dtraceInput(defFlags, addFlags)` reads the distributed trace context from the incoming headers in the record.
+  `injectContext(spanKind, carrierField, access)` writes it to an outgoing carrier and `linkFrom(carrierField,
+  access)` links the Span to the context a carrier holds; see Trace headers below. `dtraceOutput(delFlags, addFlags)`
+  is deprecated in favour of `injectContext`.
 
 * `exclude(patterns...)` excludes classes and methods from tracing. A pattern is `my.package.MyClass`, optionally
   followed by `/` and a method name pattern (`my.package.MyClass/myMethod`), optionally preceded by a priority and a
@@ -317,7 +319,8 @@ A lambda processor can call the tracer directly: `newAttr(attrName, value)` atta
 trace, `newFlags(flags)` sets its flags, `traceBegin(name, minimumTraceTime)` starts a trace (the time here is in
 nanoseconds, unlike `begin`, which takes milliseconds) and `procHeader(rec, name, index, value, prefix)` handles one
 request or response header: it attaches the first value as an attribute and copies trace context headers into the
-record. These are for the code of your own processors, not for the stage declarations.
+record. `link(traceId, spanId)` adds a link to the current Span (see Trace headers). These are for the code of your
+own processors, not for the stage declarations.
 
 ### Async Span
 
@@ -421,3 +424,72 @@ spy.add(spy.instrument("TASK_RUN")
   records and have no `thread.name` attribute.
 
 * It needs `tracer = yes` and the local tracer; with `tracer = no` or `tracer.type = streaming` it does nothing.
+
+### Trace headers
+
+A client or producer Probe writes the trace context into the outgoing request or message with `injectContext`, and
+never overwrites a context the application put there itself. What it reads and writes is described by a
+`CarrierAccess`, which a Module implements for its client class.
+
+* `CarrierAccess` has two methods: `get(carrier, name)` returns the value of a header or `null` when it is absent, and
+  `set(carrier, name, value)` writes one. The names are lower case: those of `Tracer.CTX_HEADERS` (`traceparent`,
+  `tracestate`, `b3`, `x-b3-traceid`, `x-b3-spanid`, `x-b3-parentspanid`, `x-b3-sampled`, `x-b3-flags`,
+  `uber-trace-id`) and `Tracer.DH_UBER_CTX` followed by a baggage key. An implementation applies the case rules of its
+  carrier: HTTP header names are case-insensitive, message properties are not. Either method may throw. `CarrierAccess`
+  is new in API 1.1, as are `injectContext`, `linkFrom` and `link`.
+
+* `injectContext(spanKind, carrierField, access)` goes after `begin` and after the Probe has fetched the carrier into
+  `carrierField`. `spanKind` is `DFK_CLIENT` or `DFK_PRODUCER`. With a distributed context (from `dtraceInput` or an
+  earlier Span) it makes the context of the outbound call, with a new span id, sets it as the state of the current
+  Span, puts it into the record as `DTRACE` and sets the `span.kind` attribute. Then it writes the headers of the
+  `tracer.propagation` mode into the carrier. Without a current Span or distributed context it does nothing.
+  `dtraceOutput` (deprecated) wrote the headers into the record and overwrote those already there; use `injectContext`.
+
+* A carrier that already holds a trace context is left as it is. The agent looks for `traceparent`, `b3`,
+  `x-b3-traceid` (with `x-b3-spanid`) and `uber-trace-id`, in that order, and the first header found is the context of
+  the carrier: nothing is written, and its trace and span ids become a link of the current Span. A header that cannot
+  be parsed is kept without a link; for the link only the two ids must parse (a `b3` without sampling state, an
+  `uber-trace-id` with parent `0` give one). A carrier without a context gets only the headers it does not hold yet:
+  an `x-b3-sampled` or `tracestate` the application set is kept.
+
+* A carrier that cannot be written or read (read-only headers, a JMS message already sent, an
+  `UnsupportedOperationException` from the application's class) is skipped. The exception does not reach the
+  application, the Span is still recorded, and the first failure of a processor is logged at debug level only. It is
+  not counted as an agent error. An implementation built on `Dyn` writes with `Dyn.callOrThrow`, so that the failure
+  reaches the processor; `Dyn.call` would log it as a warning and the processor would go on writing.
+
+* `carrierField` may be `null` (with a `null` access): the processor then makes the context and `span.kind` and
+  writes nothing. Probes of calls that carry no headers, such as SQL and LDAP, use it so that the Span has a context.
+
+* `linkFrom(carrierField, access)` is for receivers of messages that were sent by other Spans, for example a batch
+  listener. It reads the context of the carrier in the field and adds its trace and span ids as a link of the
+  current Span. A `java.util.Collection` or an array in the field gives one link per element; an element without a
+  parseable context is skipped. `link(traceId, spanId)` is the direct call for processors of your own (hex ids; a null
+  or empty id is ignored).
+
+* A Span keeps its links in the attribute `zorka.links`: `<traceId>-<spanId>` pairs in lower case, separated by
+  spaces, in the order they were added. At most 16 are kept; `zorka.links.dropped` counts the rest and is absent when
+  nothing was dropped. Links need `tracer = yes` and the local tracer; with the streaming tracer, and without a
+  current Span, `link` and `linkFrom` do nothing. zico shows links as plain attributes.
+
+* The agent's own traffic is not traced. Every thread the agent creates is an `AgentThread`, and the tracer drops all
+  calls made on it, so the requests of the zico, Zipkin and Zabbix outputs, Prometheus push and the agent's HTTP service
+  produce no Span and no headers.
+
+```java
+Tracer tracer = ctx.tracer();
+Dyn dyn = ctx.dyn();
+CarrierAccess headers = new CarrierAccess() {
+    public String get(Object request, String name) {
+        Object v = dyn.call(request, "getHeader", name);
+        return v != null ? v.toString() : null;
+    }
+    public void set(Object request, String name, String value) {
+        dyn.callOrThrow(request, "setHeader", name, value);
+    }
+};
+spy.add(spy.instrument("CLIENT_SEND")
+    .include(spy.byMethod("com.example.Client", "send"))
+    .onEnter(spy.fetchArg("REQ", 1), tracer.begin("http"),
+        tracer.injectContext(Tracer.DFK_CLIENT, "REQ", headers)));
+```

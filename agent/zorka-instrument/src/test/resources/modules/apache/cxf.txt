@@ -9,7 +9,7 @@ sdef CXF_SERVICE probe ENTER SpyArgProbe(MSG, 1)
 sdef CXF_SERVICE probe ENTER SpyTimeProbe(T1)
 sdef CXF_SERVICE probe ERROR SpyTimeProbe(T2)
 sdef CXF_SERVICE probe RETURN SpyTimeProbe(T2)
-sdef CXF_WS_CLIENT chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="soap"}, DTraceOutputProcessor{addFlags=1048576, delFlags=0}, TraceAttrProcessor{attrs={"soap.class.name"="${MDESC.declaringClass.name}", "soap.method"="${MDESC.name}"}, traceId="<null>", type=2}]}
+sdef CXF_WS_CLIENT chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="soap"}, InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576}, TraceAttrProcessor{attrs={"soap.class.name"="${MDESC.declaringClass.name}", "soap.method"="${MDESC.name}"}, traceId="<null>", type=2}]}
 sdef CXF_WS_CLIENT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef CXF_WS_CLIENT match 500: org.apache.cxf.jaxws.JaxWsClientProxy/invoke  (**)**, [a=0x0001,f=0x0009]
 sdef CXF_WS_CLIENT probe ENTER SpyArgProbe(MDESC, 2)

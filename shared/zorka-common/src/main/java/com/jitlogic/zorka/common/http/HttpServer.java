@@ -1,5 +1,6 @@
 package com.jitlogic.zorka.common.http;
 
+import com.jitlogic.zorka.common.util.AgentThread;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -51,7 +52,7 @@ public class HttpServer implements Runnable {
                 } else {
                     socket = new ServerSocket(listenPort, 0, InetAddress.getByName(listenAddr));
                 }
-                thread = new Thread(this);
+                thread = new AgentThread(this);
                 thread.setName("ZORKA-" + name + "-http");
                 thread.setDaemon(true);
                 running = true;

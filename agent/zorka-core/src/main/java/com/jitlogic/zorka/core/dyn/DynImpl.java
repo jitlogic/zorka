@@ -28,6 +28,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Proxy;
+import java.lang.reflect.UndeclaredThrowableException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -122,11 +123,21 @@ public final class DynImpl implements Dyn {
 
     @Override
     public Object call(Object obj, String name, Object... args) {
-        return invoke(obj, name, args, true);
+        return invoke(obj, name, args, true, false);
+    }
+
+    @Override
+    public Object callOrThrow(Object obj, String name, Object... args) {
+        return invoke(obj, name, args, true, true);
     }
 
     /** {@link #call}; {@code warnMisses} false keeps silent about a missing method (glue has warned already). */
     Object invoke(Object obj, String name, Object[] args, boolean warnMisses) {
+        return invoke(obj, name, args, warnMisses, false);
+    }
+
+    /** {@code rethrow}: an exception of the target method goes to the caller (see {@link #callOrThrow}). */
+    private Object invoke(Object obj, String name, Object[] args, boolean warnMisses, boolean rethrow) {
         if (obj == null || name == null) {
             return null;
         }
@@ -148,6 +159,9 @@ public final class DynImpl implements Dyn {
             }
             cache.warnOnce(e, "No method " + name + " in " + clazz.getName() + " accepts arguments " + describe(a));
         } catch (InvocationTargetException ex) {
+            if (rethrow) {
+                throw unchecked(ex.getCause());
+            }
             warnOnce(e, "Method " + name + " of " + obj.getClass().getName() + " threw " + ex.getCause());
         } catch (Exception | LinkageError ex) {
             warnOnce(e, "Cannot call " + name + " of " + obj.getClass().getName() + ": " + ex);
@@ -156,6 +170,16 @@ public final class DynImpl implements Dyn {
     }
 
     private static final Object[] NO_ARGS = new Object[0];
+
+    private static RuntimeException unchecked(Throwable t) {
+        if (t instanceof RuntimeException) {
+            return (RuntimeException) t;
+        }
+        if (t instanceof Error) {
+            throw (Error) t;
+        }
+        return new UndeclaredThrowableException(t);
+    }
 
     private void warnOnce(ReflectionCache.Entry e, String msg) {
         if (e != null) {

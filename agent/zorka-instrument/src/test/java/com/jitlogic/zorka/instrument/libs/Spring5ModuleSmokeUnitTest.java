@@ -10,11 +10,14 @@ import com.jitlogic.zorka.instrument.libs.fake.FakeClientResponse;
 import com.jitlogic.zorka.instrument.libs.fake.FakeHandlerMethod;
 import com.jitlogic.zorka.instrument.libs.fake.FakeHttpHeaders;
 import com.jitlogic.zorka.instrument.libs.fake.FakeRabbit;
+import com.jitlogic.zorka.instrument.test.support.ContextHeaders;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
+import com.jitlogic.zorka.instrument.test.support.ReadOnlyCarriers;
 import org.junit.After;
 import org.junit.Test;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -30,6 +33,9 @@ import static org.junit.Assert.assertTrue;
 public class Spring5ModuleSmokeUnitTest {
 
     private static final String MBEAN = "zorka:type=ZorkaStats,name=Spring";
+
+    private static final String TRACEPARENT = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
+    private static final String LINK = "0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331";
 
     private InstrumentFixture fixture;
 
@@ -131,7 +137,7 @@ public class Spring5ModuleSmokeUnitTest {
     }
 
     @Test
-    public void httpClientAddsTraceContextHeadersWhenDtraceIsOn() {
+    public void httpClientWritesContextToEmptyHeaders() {
         start(true);
         FakeHttpHeaders out = new FakeHttpHeaders().with("Accept", "text/html");
         Map<String, Object> rec = clientRec(out, new FakeHttpHeaders());
@@ -139,24 +145,42 @@ public class Spring5ModuleSmokeUnitTest {
 
         fixture.run("SPRING_WEB_HTTP_CLIENT", rec, SpyLib.ON_ENTER);
 
-        assertNotNull(out.toString(), out.get("x-b3-traceid"));
-        assertEquals(1, out.get("x-b3-traceid").size());
-        assertEquals(rec.get("x-b3-traceid"), out.get("x-b3-traceid").get(0));
-        assertNotNull(out.toString(), out.get("x-b3-spanid"));
+        Map<String, String> expected = ContextHeaders.expected(rec);
+        assertTrue(expected.toString(), expected.containsKey("x-b3-traceid"));
+        for (Map.Entry<String, String> e : expected.entrySet()) {
+            assertEquals(e.getKey(), Collections.singletonList(e.getValue()), out.get(e.getKey()));
+        }
         assertEquals("text/html", out.get("Accept").get(0));
+        assertEquals(expected.size() + 1, out.size());
+        assertEquals("CLIENT", fixture.traceAttrs().get("span.kind"));
     }
 
     @Test
-    public void httpClientAddsUberContextHeaders() {
+    public void httpClientKeepsAnExistingTraceparentAndLinksIt() {
         start(true);
-        FakeHttpHeaders out = new FakeHttpHeaders();
+        FakeHttpHeaders out = new FakeHttpHeaders().with("Traceparent", TRACEPARENT);
         Map<String, Object> rec = clientRec(out, new FakeHttpHeaders());
         rec.put("DTRACE", dtraceContext());
-        rec.put("uberctx-user", "alice");
 
         fixture.run("SPRING_WEB_HTTP_CLIENT", rec, SpyLib.ON_ENTER);
 
-        assertEquals("[alice]", String.valueOf(out.get("uberctx-user")));
+        assertEquals(1, out.size());
+        assertEquals(Collections.singletonList(TRACEPARENT), out.get("Traceparent"));
+        assertEquals(LINK, fixture.traceAttrs().get("zorka.links"));
+    }
+
+    @Test
+    public void httpClientSkipsReadOnlyHeadersWithOneDebugLineAndNoAgentError() {
+        start(true, ReadOnlyCarriers.DEBUG_LOG, "DEBUG");
+        final FakeHttpHeaders out = new FakeHttpHeaders().readOnly();
+
+        ReadOnlyCarriers.assertSkipped(fixture, "SPRING_WEB_HTTP_CLIENT", () -> {
+            Map<String, Object> rec = clientRec(out, new FakeHttpHeaders());
+            rec.put("DTRACE", dtraceContext());
+            return rec;
+        }, out::writes);
+
+        assertTrue(out.isEmpty());
     }
 
     @Test
@@ -215,7 +239,6 @@ public class Spring5ModuleSmokeUnitTest {
         headers.put("app", "shop");
         Map<String, Object> rec = sendRec(headers);
         rec.put("DTRACE", dtraceContext());
-        rec.put("uberctx-user", "alice");
 
         fixture.run("SPRING_AMQP_RABBIT_SEND", rec, SpyLib.ON_ENTER, SpyLib.ON_SUBMIT);
         Map<String, Object> attrs = fixture.traceAttrs();
@@ -225,10 +248,50 @@ public class Spring5ModuleSmokeUnitTest {
         assertEquals("amqp", attrs.get("component"));
         assertEquals("amqp-1", attrs.get("message_bus.destination"));
         assertEquals("shop", attrs.get("message.header.out.app"));
-        assertNotNull(headers.toString(), headers.get("x-b3-traceid"));
-        assertEquals(rec.get("x-b3-traceid"), headers.get("x-b3-traceid"));
-        assertEquals("alice", headers.get("uberctx-user"));
+        assertEquals("PRODUCER", attrs.get("span.kind"));
+        Map<String, String> expected = ContextHeaders.expected(rec);
+        assertTrue(expected.toString(), expected.containsKey("x-b3-traceid"));
+        for (Map.Entry<String, String> e : expected.entrySet()) {
+            assertEquals(e.getKey(), e.getValue(), headers.get(e.getKey()));
+        }
+        assertEquals("shop", headers.get("app"));
         assertTrue(statKeys("rabbit").contains("SEND"));
+    }
+
+    @Test
+    public void rabbitSendKeepsAnExistingTraceparentAndLinksIt() {
+        start(true);
+        Map<String, Object> headers = new LinkedHashMap<String, Object>();
+        headers.put("traceparent", TRACEPARENT);
+        Map<String, Object> rec = sendRec(headers);
+        rec.put("DTRACE", dtraceContext());
+
+        fixture.run("SPRING_AMQP_RABBIT_SEND", rec, SpyLib.ON_ENTER);
+
+        assertEquals(1, headers.size());
+        assertEquals(TRACEPARENT, headers.get("traceparent"));
+        assertEquals(LINK, fixture.traceAttrs().get("zorka.links"));
+    }
+
+    @Test
+    public void rabbitSendSkipsUnmodifiableHeadersWithOneDebugLineAndNoAgentError() {
+        start(true, ReadOnlyCarriers.DEBUG_LOG, "DEBUG");
+        final int[] writes = new int[1];
+        final Map<String, Object> headers = new LinkedHashMap<String, Object>() {
+            @Override
+            public Object put(String key, Object value) {
+                writes[0]++;
+                throw new UnsupportedOperationException();
+            }
+        };
+
+        ReadOnlyCarriers.assertSkipped(fixture, "SPRING_AMQP_RABBIT_SEND", () -> {
+            Map<String, Object> rec = sendRec(headers);
+            rec.put("DTRACE", dtraceContext());
+            return rec;
+        }, () -> writes[0]);
+
+        assertTrue(headers.isEmpty());
     }
 
     @Test

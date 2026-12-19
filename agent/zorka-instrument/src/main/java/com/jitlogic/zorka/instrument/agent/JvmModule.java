@@ -18,6 +18,7 @@
 package com.jitlogic.zorka.instrument.agent;
 
 import com.jitlogic.zorka.api.AgentModule;
+import com.jitlogic.zorka.api.CarrierAccess;
 import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
@@ -37,8 +38,6 @@ import com.jitlogic.zorka.core.perfmon.ThreadMonitorDumper;
 
 import java.lang.management.ManagementFactory;
 import java.net.URLConnection;
-import java.util.ArrayList;
-import java.util.Map;
 
 /**
  * JVM monitoring (Module {@code jvm}): hiccup meter, thread monitor and dumper, HTTP client tracing of the JDK's
@@ -100,8 +99,8 @@ public class JvmModule extends AgentModule {
                     tracer.begin("http"),
                     tracer.formatAttrs(ctx.agentAttrs())
                 ) : null,
-                dtrace ? tracer.dtraceOutput(0, Tracer.DFK_CLIENT) : null,
-                httpClientHeaders(ctx.dyn(), dtrace),
+                httpClientHeaders(),
+                dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, "THIS", new HttpUrlConnectionCarrier(ctx.dyn())) : null,
                 tracer.procAttr(Tracer.PA_MAP_OF_LISTS_1, "http.header.out.", "HDR_OUT"))
             .onReturn(spy.fetchRetVal("STATUS"))
             .onError(tracer.markError())
@@ -113,36 +112,45 @@ public class JvmModule extends AgentModule {
             .include(spy.byMethod(0, "sun.net.www.protocol.http.HttpURLConnection", "plainConnect0", null)));
     }
 
-    /**
-     * Puts the request headers of the connection in {@code THIS} into {@code HDR_OUT}; with distributed tracing
-     * also adds the trace context headers of the record to the connection's JDK-internal header fields
-     * ({@code requests}, {@code userHeaders}). Best effort: a missing or inaccessible field is skipped.
-     */
-    static SpyProcessor httpClientHeaders(final Dyn dyn, final boolean dtrace) {
+    /** Puts the request headers of the connection in {@code THIS} into {@code HDR_OUT}. */
+    static SpyProcessor httpClientHeaders() {
         return rec -> {
             Object obj = rec.get("THIS");
-            if (!(obj instanceof URLConnection)) {
-                return rec;
-            }
-            URLConnection conn = (URLConnection) obj;
-            rec.put("HDR_OUT", conn.getRequestProperties());
-            if (dtrace) {
-                Object requests = dyn.field(conn, "requests");
-                Object userHeaders = dyn.field(conn, "userHeaders");
-                for (Map.Entry<String, Object> e : new ArrayList<Map.Entry<String, Object>>(rec.entrySet())) {
-                    String k = e.getKey();
-                    if (Tracer.CTX_HEADERS.contains(k) || k.startsWith(Tracer.DH_UBER_CTX)) {
-                        if (requests != null) {
-                            dyn.call(requests, "add", k, e.getValue());
-                        }
-                        if (userHeaders != null) {
-                            dyn.call(userHeaders, "add", k, e.getValue());
-                        }
-                    }
-                }
+            if (obj instanceof URLConnection) {
+                rec.put("HDR_OUT", ((URLConnection) obj).getRequestProperties());
             }
             return rec;
         };
+    }
+
+    /**
+     * Request headers of a {@code HttpURLConnection} before it connects: read with {@code getRequestProperty}, written
+     * to the JDK-internal header fields ({@code requests}, {@code userHeaders}). Best effort: a missing or
+     * inaccessible field is skipped; a connection that is already connected throws and is skipped by the agent.
+     */
+    static final class HttpUrlConnectionCarrier implements CarrierAccess {
+        private final Dyn dyn;
+
+        HttpUrlConnectionCarrier(Dyn dyn) {
+            this.dyn = dyn;
+        }
+
+        @Override
+        public String get(Object carrier, String name) {
+            return carrier instanceof URLConnection ? ((URLConnection) carrier).getRequestProperty(name) : null;
+        }
+
+        @Override
+        public void set(Object carrier, String name, String value) {
+            Object requests = dyn.field(carrier, "requests");
+            Object userHeaders = dyn.field(carrier, "userHeaders");
+            if (requests != null) {
+                dyn.callOrThrow(requests, "add", name, value);
+            }
+            if (userHeaders != null) {
+                dyn.callOrThrow(userHeaders, "add", name, value);
+            }
+        }
     }
 
     private void threadMonitor(ModuleConfig cfg, AgentInstance agent, PerfMonLib perfmon) {

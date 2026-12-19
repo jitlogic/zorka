@@ -8,7 +8,9 @@ import com.jitlogic.zorka.instrument.apache.fake.FakeHc4Host;
 import com.jitlogic.zorka.instrument.apache.fake.FakeHc4Request;
 import com.jitlogic.zorka.instrument.apache.fake.FakeHc4Response;
 import com.jitlogic.zorka.instrument.apache.fake.FakeHcHeader;
+import com.jitlogic.zorka.instrument.test.support.ContextHeaders;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
+import com.jitlogic.zorka.instrument.test.support.ReadOnlyCarriers;
 import org.junit.After;
 import org.junit.Test;
 
@@ -23,6 +25,9 @@ import static org.junit.Assert.assertTrue;
 
 /** Chains of {@code apache/httpclient} on fake httpclient 3.x and 4.x objects, tracer and distributed tracing on. */
 public class HttpClientModuleSmokeUnitTest {
+
+    private static final String TRACEPARENT = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
+    private static final String LINK = "0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331";
 
     private InstrumentFixture fixture;
 
@@ -82,20 +87,51 @@ public class HttpClientModuleSmokeUnitTest {
     }
 
     @Test
-    public void httpClient3AddsTraceContextHeadersWithDtrace() {
+    public void httpClient3WritesContextToAnEmptyMethod() {
         start(true);
         FakeHc3Method method = new FakeHc3Method();
         Map<String, Object> rec = new HashMap<String, Object>();
         rec.put("METHOD", method);
         rec.put("DTRACE", dtraceContext());
-        rec.put("uberctx-user", "alice");
 
         fixture.run("APACHE_HTTPCLIENT3_EXECUTE", rec, SpyLib.ON_ENTER);
 
-        assertNotNull(rec.get("x-b3-traceid"));
-        assertTrue(has(method.getRequestHeaders(), "x-b3-traceid", (String) rec.get("x-b3-traceid")));
-        assertTrue(has(method.getRequestHeaders(), "x-b3-spanid", (String) rec.get("x-b3-spanid")));
-        assertTrue(has(method.getRequestHeaders(), "uberctx-user", "alice"));
+        Map<String, String> expected = ContextHeaders.expected(rec);
+        assertTrue(expected.toString(), expected.containsKey("x-b3-traceid"));
+        assertEquals(expected.size(), method.getRequestHeaders().length);
+        for (Map.Entry<String, String> e : expected.entrySet()) {
+            assertTrue(e.toString(), has(method.getRequestHeaders(), e.getKey(), e.getValue()));
+        }
+    }
+
+    @Test
+    public void httpClient3KeepsAnExistingTraceparentAndLinksIt() {
+        start(true);
+        FakeHc3Method method = new FakeHc3Method().requestHeader("Traceparent", TRACEPARENT);
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("METHOD", method);
+        rec.put("DTRACE", dtraceContext());
+
+        fixture.run("APACHE_HTTPCLIENT3_EXECUTE", rec, SpyLib.ON_ENTER);
+
+        assertEquals(1, method.getRequestHeaders().length);
+        assertTrue(has(method.getRequestHeaders(), "Traceparent", TRACEPARENT));
+        assertEquals(LINK, fixture.traceAttrs().get("zorka.links"));
+    }
+
+    @Test
+    public void httpClient3SkipsAMethodThatCannotBeWrittenWithOneDebugLineAndNoAgentError() {
+        start(true, ReadOnlyCarriers.DEBUG_LOG, "DEBUG");
+        final FakeHc3Method method = new FakeHc3Method().readOnly();
+
+        ReadOnlyCarriers.assertSkipped(fixture, "APACHE_HTTPCLIENT3_EXECUTE", () -> {
+            Map<String, Object> rec = new HashMap<String, Object>();
+            rec.put("METHOD", method);
+            rec.put("DTRACE", dtraceContext());
+            return rec;
+        }, method::writes);
+
+        assertEquals(0, method.getRequestHeaders().length);
     }
 
     @Test
@@ -150,20 +186,54 @@ public class HttpClientModuleSmokeUnitTest {
     }
 
     @Test
-    public void httpClient4AddsTraceContextHeadersWithDtrace() {
+    public void httpClient4WritesContextToAnEmptyRequest() {
         start(true);
         FakeHc4Request req = new FakeHc4Request();
         Map<String, Object> rec = new HashMap<String, Object>();
         rec.put("REQ", req);
         rec.put("TGT", new FakeHc4Host());
         rec.put("DTRACE", dtraceContext());
-        rec.put("uberctx-user", "alice");
 
         fixture.run("APACHE_HTTPCLIENT_4_DO_EXECUTE", rec, SpyLib.ON_ENTER);
 
-        assertNotNull(rec.get("x-b3-traceid"));
-        assertTrue(has(req.getAllHeaders(), "x-b3-traceid", (String) rec.get("x-b3-traceid")));
-        assertTrue(has(req.getAllHeaders(), "uberctx-user", "alice"));
+        Map<String, String> expected = ContextHeaders.expected(rec);
+        assertTrue(expected.toString(), expected.containsKey("x-b3-traceid"));
+        assertEquals(expected.size(), req.getAllHeaders().length);
+        for (Map.Entry<String, String> e : expected.entrySet()) {
+            assertTrue(e.toString(), has(req.getAllHeaders(), e.getKey(), e.getValue()));
+        }
+    }
+
+    @Test
+    public void httpClient4SkipsARequestThatCannotBeWrittenWithOneDebugLineAndNoAgentError() {
+        start(true, ReadOnlyCarriers.DEBUG_LOG, "DEBUG");
+        final FakeHc4Request req = new FakeHc4Request().readOnly();
+
+        ReadOnlyCarriers.assertSkipped(fixture, "APACHE_HTTPCLIENT_4_DO_EXECUTE", () -> {
+            Map<String, Object> rec = new HashMap<String, Object>();
+            rec.put("REQ", req);
+            rec.put("TGT", new FakeHc4Host());
+            rec.put("DTRACE", dtraceContext());
+            return rec;
+        }, req::writes);
+
+        assertEquals(0, req.getAllHeaders().length);
+    }
+
+    @Test
+    public void httpClient4KeepsAnExistingTraceparentAndLinksIt() {
+        start(true);
+        FakeHc4Request req = new FakeHc4Request().header("traceparent", TRACEPARENT);
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("REQ", req);
+        rec.put("TGT", new FakeHc4Host());
+        rec.put("DTRACE", dtraceContext());
+
+        fixture.run("APACHE_HTTPCLIENT_4_DO_EXECUTE", rec, SpyLib.ON_ENTER);
+
+        assertEquals(1, req.getAllHeaders().length);
+        assertTrue(has(req.getAllHeaders(), "traceparent", TRACEPARENT));
+        assertEquals(LINK, fixture.traceAttrs().get("zorka.links"));
     }
 
     @Test

@@ -2,27 +2,20 @@ package com.jitlogic.zorka.instrument.apache;
 
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.AttrCopy;
+import com.jitlogic.zorka.api.CarrierAccess;
 import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
-import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.function.BiConsumer;
 
 /**
  * Apache HTTP clients (Module {@code apache/httpclient}): commons-httpclient 3.x ({@code APACHE_HTTPCLIENT3_EXECUTE})
  * and httpcomponents 4.x ({@code APACHE_HTTPCLIENT_4_DO_EXECUTE}) requests as {@code http} traces.
  */
 public class HttpClientModule extends AgentModule {
-
-    private static final String DTRACE = "DTRACE";
 
     public HttpClientModule(ModuleContext ctx) {
         super(ctx);
@@ -46,8 +39,7 @@ public class HttpClientModule extends AgentModule {
                 trace ? spy.subchain(
                     tracer.begin("http", traceTime),
                     tracer.formatAttrs(ctx.agentAttrs(), "http.url", "${METHOD.URI}", "http.method", "${METHOD.name}"),
-                    dtrace ? tracer.dtraceOutput(0, Tracer.DFK_CLIENT) : null,
-                    dtrace ? dtraceReq3x(ctx.dyn()) : null) : null)
+                    dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, "METHOD", new Http3Carrier(ctx.dyn())) : null) : null)
             .onReturn(spy.fetchRetVal("RET"), trace ? tracer.attr("RET", "RET") : null)
             .onError(tracer.flags(Tracer.SUBMIT_TRACE))
             .onSubmit(
@@ -73,8 +65,7 @@ public class HttpClientModule extends AgentModule {
                     tracer.formatAttrs(ctx.agentAttrs(),
                         "http.method", "${REQ.requestLine.method}", "http.url", "${REQ.requestLine.uri}",
                         "peer.host", "${TGT.hostName}", "peer.port", "${TGT.port}"),
-                    dtrace ? tracer.dtraceOutput(0, Tracer.DFK_CLIENT) : null,
-                    dtrace ? dtraceReq4x(ctx.dyn()) : null
+                    dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, "REQ", new Http4Carrier(ctx.dyn())) : null
                 ) : null)
             .onReturn(spy.fetchRetVal("RET"),
                 trace ? spy.subchain(
@@ -93,36 +84,45 @@ public class HttpClientModule extends AgentModule {
                 "org.apache.http.protocol.HttpContext")));
     }
 
-    /** Adds the trace context headers of the record to the 3.x method ({@code addRequestHeader(String, String)}). */
-    private static SpyProcessor dtraceReq3x(final Dyn dyn) {
-        return rec -> {
-            Object m = rec.get("METHOD");
-            if (m != null) {
-                copyCtx(rec, (k, v) -> dyn.call(m, "addRequestHeader", k, v));
-            }
-            return rec;
-        };
+    /** Headers of a commons-httpclient 3.x method ({@code getRequestHeader(String)}, {@code addRequestHeader(String, String)}). */
+    private static final class Http3Carrier implements CarrierAccess {
+        private final Dyn dyn;
+
+        Http3Carrier(Dyn dyn) {
+            this.dyn = dyn;
+        }
+
+        @Override
+        public String get(Object carrier, String name) {
+            Object h = dyn.call(carrier, "getRequestHeader", name);
+            Object v = h != null ? dyn.call(h, "getValue") : null;
+            return v != null ? v.toString() : null;
+        }
+
+        @Override
+        public void set(Object carrier, String name, String value) {
+            dyn.callOrThrow(carrier, "addRequestHeader", name, value);
+        }
     }
 
-    /** Adds the trace context headers of the record to the 4.x request ({@code addHeader(String, String)}). */
-    private static SpyProcessor dtraceReq4x(final Dyn dyn) {
-        return rec -> {
-            Object m = rec.get("REQ");
-            if (rec.get(DTRACE) != null && m != null) {
-                copyCtx(rec, (k, v) -> dyn.call(m, "addHeader", k, v));
-            }
-            return rec;
-        };
-    }
+    /** Headers of a httpcomponents 4.x request ({@code getFirstHeader(String)}, {@code addHeader(String, String)}). */
+    private static final class Http4Carrier implements CarrierAccess {
+        private final Dyn dyn;
 
-    /** Hands the trace context entries (names in {@code Tracer.CTX_HEADERS}, or {@code uberctx-*}) to a sink. */
-    private static void copyCtx(Map<String, Object> rec, BiConsumer<String, Object> sink) {
-        List<Map.Entry<String, Object>> entries = new ArrayList<Map.Entry<String, Object>>(rec.entrySet());
-        for (Map.Entry<String, Object> e : entries) {
-            String k = e.getKey();
-            if (e.getValue() != null && (Tracer.CTX_HEADERS.contains(k) || k.startsWith(Tracer.DH_UBER_CTX))) {
-                sink.accept(k, e.getValue());
-            }
+        Http4Carrier(Dyn dyn) {
+            this.dyn = dyn;
+        }
+
+        @Override
+        public String get(Object carrier, String name) {
+            Object h = dyn.call(carrier, "getFirstHeader", name);
+            Object v = h != null ? dyn.call(h, "getValue") : null;
+            return v != null ? v.toString() : null;
+        }
+
+        @Override
+        public void set(Object carrier, String name, String value) {
+            dyn.callOrThrow(carrier, "addHeader", name, value);
         }
     }
 }

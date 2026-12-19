@@ -16,6 +16,7 @@
 package com.jitlogic.zorka.core.spy;
 
 
+import com.jitlogic.zorka.core.util.DaemonThreadFactory;
 import com.jitlogic.zorka.core.AgentConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -79,7 +80,7 @@ public class RealSpyRetransformer implements SpyRetransformer {
         }
 
         if (executor == null) {
-            executor = Executors.newSingleThreadExecutor();
+            executor = Executors.newSingleThreadExecutor(new DaemonThreadFactory("ZORKA-retransform"));
         }
 
         if (classes.size() > 0) {

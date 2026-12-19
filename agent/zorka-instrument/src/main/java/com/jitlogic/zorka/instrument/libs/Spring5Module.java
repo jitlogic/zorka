@@ -1,6 +1,7 @@
 package com.jitlogic.zorka.instrument.libs;
 
 import com.jitlogic.zorka.api.AgentModule;
+import com.jitlogic.zorka.api.CarrierAccess;
 import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
@@ -20,8 +21,6 @@ import java.util.function.BiConsumer;
  * ({@code SPRING_AMQP_RABBIT_SEND}, {@code SPRING_AMQP_RABBIT_RECV}).
  */
 public class Spring5Module extends AgentModule {
-
-    private static final String DTRACE = "DTRACE";
 
     public Spring5Module(ModuleContext ctx) {
         super(ctx);
@@ -96,8 +95,7 @@ public class Spring5Module extends AgentModule {
                     procHeaders(tracer, "HDR_OUT", "http.header.out."),
                     tracer.begin("http", traceTime),
                     tracer.formatAttrs(ctx.agentAttrs(), "http.url", "${CONN.requestUri}"),
-                    dtrace ? tracer.dtraceOutput(0, Tracer.DFK_CLIENT) : null,
-                    dtrace ? dtraceReq(ctx.dyn()) : null)
+                    dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, "HDR_OUT", new HttpHeadersCarrier(ctx.dyn())) : null)
                 : null)
             .onReturn(spy.fetchRetVal("RESP"),
                 spy.get("HDR_IN", "RESP", "headers"),
@@ -135,18 +133,24 @@ public class Spring5Module extends AgentModule {
         };
     }
 
-    /**
-     * Adds the trace context headers of the record to the {@code HttpHeaders} in {@code HDR_OUT}, when distributed
-     * tracing produced a {@code DTRACE} context ({@code HttpHeaders#add(String, String)}).
-     */
-    private static SpyProcessor dtraceReq(final Dyn dyn) {
-        return rec -> {
-            final Object hdrs = rec.get("HDR_OUT");
-            if (rec.get(DTRACE) != null && hdrs != null) {
-                copyCtx(rec, (k, v) -> dyn.call(hdrs, "add", k, v));
-            }
-            return rec;
-        };
+    /** Spring's {@code HttpHeaders}: {@code getFirst(String)} (case-insensitive), {@code add(String, String)}. */
+    private static final class HttpHeadersCarrier implements CarrierAccess {
+        private final Dyn dyn;
+
+        HttpHeadersCarrier(Dyn dyn) {
+            this.dyn = dyn;
+        }
+
+        @Override
+        public String get(Object carrier, String name) {
+            Object v = dyn.call(carrier, "getFirst", name);
+            return v != null ? v.toString() : null;
+        }
+
+        @Override
+        public void set(Object carrier, String name, String value) {
+            dyn.callOrThrow(carrier, "add", name, value);
+        }
     }
 
     private void rabbit(boolean trace, boolean stats, String mbean, boolean dtrace, int dtraceFlags) {
@@ -166,9 +170,7 @@ public class Spring5Module extends AgentModule {
                         "message.content_type", "${PROPS.contentType}", "message.priority", "${PROPS.priority}",
                         "peer.port", "${CONN.port}", "peer.ipv4", "${CONN.address}",
                         "message_bus.destination", "${CONN.id}"),
-                    dtrace ? spy.subchain(
-                        tracer.dtraceOutput(0, Tracer.DFK_PRODUCER), dtraceSend()
-                    ) : null,
+                    dtrace ? tracer.injectContext(Tracer.DFK_PRODUCER, "HEADERS", new MessageHeadersCarrier()) : null,
                     tracer.procAttr(Tracer.PA_MAP_OF_ANY, "message.header.out.", "HEADERS"))
                 : null)
             .onError(tracer.flags(Tracer.SUBMIT_TRACE))
@@ -201,17 +203,21 @@ public class Spring5Module extends AgentModule {
                 "void", "com.rabbitmq.client.Channel", "org.springframework.amqp.core.Message")));
     }
 
-    /** Puts the trace context headers of the record into the message headers ({@code HEADERS}, a JDK map). */
-    @SuppressWarnings("unchecked")
-    private static SpyProcessor dtraceSend() {
-        return rec -> {
-            Object hdrs = rec.get("HEADERS");
-            if (rec.get(DTRACE) != null && hdrs instanceof Map) {
-                Map<Object, Object> m = (Map<Object, Object>) hdrs;
-                copyCtx(rec, m::put);
+    /** Message headers of a Spring AMQP message: a JDK map (names are case-sensitive keys). */
+    private static final class MessageHeadersCarrier implements CarrierAccess {
+        @Override
+        public String get(Object carrier, String name) {
+            Object v = carrier instanceof Map ? ((Map<?, ?>) carrier).get(name) : null;
+            return v != null ? v.toString() : null;
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public void set(Object carrier, String name, String value) {
+            if (carrier instanceof Map) {
+                ((Map<Object, Object>) carrier).put(name, value);
             }
-            return rec;
-        };
+        }
     }
 
     /** Puts the trace context headers of the message headers ({@code HEADERS}) into the record. */

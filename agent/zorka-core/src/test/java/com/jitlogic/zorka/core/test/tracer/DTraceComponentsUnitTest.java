@@ -155,6 +155,120 @@ public class DTraceComponentsUnitTest extends ZorkaFixture {
 
     // TODO dokładniejsze testowanie
 
+    // Header formats written by dtraceOutput, pinned from the child context it puts into the record
+
+    private Map<String, Object> outputOf(int modeFlags, int extraFlags) {
+        DTraceContext parent = new DTraceContext(0x0af7651916cd43ddL, 0x8448eb211c80319cL, 0x1111111111111111L,
+                0x2222222222222222L, 1L, modeFlags | extraFlags);
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put(DTRACE, parent);
+        LTraceHandler th = ((LTracer) (agentInstance.getTracer())).getLtHandler();
+        th.traceEnter(42, 42L);
+        th.traceBegin(sid("HTTP_CLI"), 42L, 0);
+        tracer.dtraceOutput(0, DFK_CLIENT).process(rec);
+        return rec;
+    }
+
+    @Test
+    public void testOutputZipkinMultiHeaders() {
+        Map<String, Object> rec = outputOf(DFM_ZIPKIN, F_SAMPLE);
+        DTraceContext ds = (DTraceContext) rec.get(DTRACE);
+
+        assertEquals("0af7651916cd43dd8448eb211c80319c", rec.get("x-b3-traceid"));
+        assertEquals(String.format("%016x", ds.getSpanId()), rec.get("x-b3-spanid"));
+        assertEquals("2222222222222222", ds.getParentIdHex());
+        assertEquals("2222222222222222", rec.get("x-b3-parentspanid"));
+        assertEquals("1", rec.get("x-b3-sampled"));
+        assertNull(rec.get("b3"));
+        assertEquals(DFM_ZIPKIN | F_SAMPLE | DFK_CLIENT, ds.getFlags() & ~F_B3_HDR);
+    }
+
+    @Test
+    public void testOutputZipkinSingleB3Header() {
+        Map<String, Object> rec = outputOf(DFM_ZIPKIN | F_B3_HDR, F_SAMPLE);
+        DTraceContext ds = (DTraceContext) rec.get(DTRACE);
+
+        assertEquals("0af7651916cd43dd8448eb211c80319c-2222222222222222-1-" + String.format("%016x", ds.getSpanId()),
+                rec.get("b3"));
+        assertNull(rec.get("x-b3-traceid"));
+    }
+
+    @Test
+    public void testOutputJaegerHeaderWithBaggage() {
+        DTraceContext parent = new DTraceContext(0x0af7651916cd43ddL, 0x8448eb211c80319cL, 0, 0x2222222222222222L, 1L,
+                DJM_JAEGER | F_SAMPLE);
+        parent.getBaggage().put("user", "bob");
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put(DTRACE, parent);
+        LTraceHandler th = ((LTracer) (agentInstance.getTracer())).getLtHandler();
+        th.traceEnter(42, 42L);
+        th.traceBegin(sid("HTTP_CLI"), 42L, 0);
+        tracer.dtraceOutput(0, DFK_CLIENT).process(rec);
+        DTraceContext ds = (DTraceContext) rec.get(DTRACE);
+
+        assertEquals("0af7651916cd43dd8448eb211c80319c:" + String.format("%016x", ds.getSpanId()) + ":"
+                + 0x2222222222222222L + ":" + String.format("%02x", (ds.getFlags() & 0xff)), rec.get("uber-trace-id"));
+        assertEquals("bob", rec.get("uberctx-user"));
+    }
+
+    @Test
+    public void testOutputW3cTraceparentAndTracestate() {
+        DTraceContext parent = new DTraceContext(0x0af7651916cd43ddL, 0x8448eb211c80319cL, 0, 0x2222222222222222L, 1L,
+                DFM_W3C | F_SAMPLE);
+        parent.setTraceState("vendor=x");
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put(DTRACE, parent);
+        LTraceHandler th = ((LTracer) (agentInstance.getTracer())).getLtHandler();
+        th.traceEnter(42, 42L);
+        th.traceBegin(sid("HTTP_CLI"), 42L, 0);
+        tracer.dtraceOutput(0, DFK_CLIENT).process(rec);
+        DTraceContext ds = (DTraceContext) rec.get(DTRACE);
+
+        assertEquals("00-0af7651916cd43dd8448eb211c80319c-2222222222222222-"
+                + String.format("%02x", ds.getFlags() & 0xff), rec.get("traceparent"));
+        assertEquals("vendor=x", rec.get("tracestate"));
+    }
+
+    // Inbound parsing per format
+
+    private DTraceContext inputOf(String name, String value) {
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put(name, value);
+        LTraceHandler th = ((LTracer) (agentInstance.getTracer())).getLtHandler();
+        th.traceEnter(42, 42L);
+        th.traceBegin(sid("HTTP"), 24L, 0);
+        tracer.dtraceInput(DFM_W3C, DFK_SERVER).process(rec);
+        return th.getDTraceState();
+    }
+
+    @Test
+    public void testInputZipkinSingleB3() {
+        DTraceContext ds = inputOf("b3", "0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-1");
+        assertEquals("0af7651916cd43dd8448eb211c80319c", ds.getTraceIdHex());
+        assertTrue(ds.hasFlags(F_SAMPLE | F_B3_HDR));
+    }
+
+    @Test
+    public void testInputW3cTraceparent() {
+        DTraceContext ds = inputOf("traceparent", "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01");
+        assertEquals("0af7651916cd43dd8448eb211c80319c", ds.getTraceIdHex());
+        assertTrue(ds.hasFlags(F_SAMPLE));
+    }
+
+    @Test
+    public void testInputUpperCaseHexIsAccepted() {
+        DTraceContext ds = inputOf("traceparent", "00-0AF7651916CD43DD8448EB211C80319C-B7AD6B7169203331-01");
+        assertEquals("0af7651916cd43dd8448eb211c80319c", ds.getTraceIdHex());
+    }
+
+    @Test
+    public void testInputNonHexLettersAreAnUnparseableHeaderNotAnException() {
+        // 'g' is not a hex digit: the header is skipped (a new context is started) instead of throwing
+        DTraceContext ds = inputOf("traceparent", "00-0af7651916cd43dd8448eb211c80319g-b7ad6b7169203331-01");
+        assertNotNull(ds);
+        assertNotEquals("0af7651916cd43dd8448eb211c80319g", ds.getTraceIdHex());
+    }
+
     @Test
     public void testProcHeaderLowerCasesIndependentOfDefaultLocale() {
         Locale saved = Locale.getDefault();

@@ -22,7 +22,7 @@ package com.jitlogic.zorka.api;
  * classes. Everything is by name, resolved on the runtime class of the object the application handed over.
  *
  * <ul>
- *   <li>No method throws {@code Exception} or {@code LinkageError} to the caller. A null {@code obj} gives
+ *   <li>No method but {@link #callOrThrow} throws {@code Exception} or {@code LinkageError} to the caller. A null {@code obj} gives
  *       {@code null} ({@link #each} gives an empty {@code Iterable}).</li>
  *   <li>Lookups are cached per class and member, misses included. Only instance members are found.</li>
  *   <li>A method declared by a public supertype is preferred, so non-public receiver classes work without
@@ -43,6 +43,21 @@ public interface Dyn {
      * @return the result, or {@code null} when there is none or the call failed
      */
     Object call(Object obj, String name, Object... args);
+
+    /**
+     * Calls a method like {@link #call}, but an exception thrown by the method itself reaches the caller, and is
+     * not logged: an unchecked exception or error as it is, a checked one wrapped in
+     * {@link java.lang.reflect.UndeclaredThrowableException}. A missing or inaccessible method still gives
+     * {@code null} with one warning. For writes whose failure the caller handles, such as {@link CarrierAccess#set}
+     * on a read-only carrier.
+     *
+     * @param obj  receiver
+     * @param name method name
+     * @param args arguments, as for {@link #call}
+     * @return the result, or {@code null} when there is none or the method was not found
+     * @since 1.1
+     */
+    Object callOrThrow(Object obj, String name, Object... args);
 
     /**
      * Reads an instance field, declared in the class of {@code obj} or up its superclass chain.

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Stands in for Spring's {@code HttpHeaders}: a {@code Map<String, List<String>>} with {@code add(String, String)}. */
 public class FakeHttpHeaders extends LinkedHashMap<String, List<String>> implements FakeMultiValueMap<String, String> {
@@ -13,8 +14,36 @@ public class FakeHttpHeaders extends LinkedHashMap<String, List<String>> impleme
         return this;
     }
 
+    /** First value of the header, name compared case-insensitively as in Spring's {@code HttpHeaders}. */
+    public String getFirst(String name) {
+        for (Map.Entry<String, List<String>> e : entrySet()) {
+            if (e.getKey().equalsIgnoreCase(name) && !e.getValue().isEmpty()) {
+                return e.getValue().get(0);
+            }
+        }
+        return null;
+    }
+
+    private boolean readOnly;
+    private int writes;
+
+    /** Makes {@code add} throw, as Spring's read-only {@code HttpHeaders} do. */
+    public FakeHttpHeaders readOnly() {
+        readOnly = true;
+        return this;
+    }
+
+    /** Calls of {@code add}, failed ones included. */
+    public int writes() {
+        return writes;
+    }
+
     @Override
     public void add(String key, String value) {
+        writes++;
+        if (readOnly) {
+            throw new UnsupportedOperationException();
+        }
         List<String> l = get(key);
         if (l == null) {
             l = new ArrayList<String>();

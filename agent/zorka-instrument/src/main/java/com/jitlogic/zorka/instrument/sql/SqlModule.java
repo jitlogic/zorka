@@ -108,7 +108,7 @@ public class SqlModule extends AgentModule {
      * @param dbFormat format of the database name or URL, for example {@code ${THIS.connection.url}}
      */
     public SpyDefinition instrumentStmt(String name, String dbFormat) {
-        return definition(name, spy.fetchArg("SQL", 1), dbFormat, tracerModule.dtraceInputFlags());
+        return definition(name, spy.fetchArg("SQL", 1), dbFormat);
     }
 
     /**
@@ -120,10 +120,10 @@ public class SqlModule extends AgentModule {
      * @param sqlFormat format of the SQL text, for example {@code ${THIS.sql}}
      */
     public SpyDefinition instrumentPStmt(String name, String dbFormat, String sqlFormat) {
-        return definition(name, spy.format("SQL", sqlFormat), dbFormat, 0);
+        return definition(name, spy.format("SQL", sqlFormat), dbFormat);
     }
 
-    private SpyDefinition definition(String name, SpyDefArg sqlArg, String dbFormat, int dtraceDelFlags) {
+    private SpyDefinition definition(String name, SpyDefArg sqlArg, String dbFormat) {
         List<SpyDefArg> enter = new ArrayList<SpyDefArg>();
         enter.add(spy.fetchArg("THIS", 0));
         enter.add(sqlArg);
@@ -133,7 +133,7 @@ public class SqlModule extends AgentModule {
             tr.add(tracer.begin("db", traceTime));
             tr.add(tracer.formatAttrs(ctx.agentAttrs(), "db.statement", "${SQL}", "db.url", "${DB}", "db.type", "sql"));
             if (tracerModule.dtraceEnabled()) {
-                tr.add(tracer.dtraceOutput(dtraceDelFlags, Tracer.DFK_CLIENT));
+                tr.add(tracer.injectContext(Tracer.DFK_CLIENT, null, null));
             }
             enter.add(spy.subchain(tr.toArray(new SpyProcessor[0])));
         }

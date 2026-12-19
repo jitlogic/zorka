@@ -9,7 +9,7 @@ sdef HYSTRIX_COMMAND_IN probe ENTER SpyArgProbe(THIS, 0)
 sdef HYSTRIX_COMMAND_IN probe ENTER SpyTimeProbe(T1)
 sdef HYSTRIX_COMMAND_IN probe ERROR SpyTimeProbe(T2)
 sdef HYSTRIX_COMMAND_IN probe RETURN SpyTimeProbe(T2)
-sdef HYSTRIX_COMMAND_OUT chain ENTER: TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=-1000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="breaker"} | DTraceOutputProcessor{addFlags=1048576, delFlags=0} | SpyStateShelfProcessor{keyAttr="THIS", shelve=true, timeout=120000L, useHashCode=true, vAttrs=["DTRACE"]}
+sdef HYSTRIX_COMMAND_OUT chain ENTER: TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=-1000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="breaker"} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | SpyStateShelfProcessor{keyAttr="THIS", shelve=true, timeout=120000L, useHashCode=true, vAttrs=["DTRACE"]}
 sdef HYSTRIX_COMMAND_OUT chain ERROR: TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
 sdef HYSTRIX_COMMAND_OUT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | TraceAttrProcessor{attrs={"breaker.group"="${THIS.commandGroup}", "breaker.key"="${THIS.commandKey}", "breaker.type"="hystrix"}, traceId="<null>", type=2}
 sdef HYSTRIX_COMMAND_OUT match 500: com.netflix.hystrix.HystrixCommand/execute  (**)**, [a=0x0001,f=0x0009]

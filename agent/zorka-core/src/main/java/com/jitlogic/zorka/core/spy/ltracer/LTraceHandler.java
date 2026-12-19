@@ -340,6 +340,34 @@ public class LTraceHandler extends TraceHandler {
 
 
 
+    /** Most links kept per Span; the rest are only counted. */
+    public static final int MAX_LINKS = 16;
+
+    @Override
+    public void addLink(int linksAttr, int droppedAttr, String link) {
+        for (TraceRecord tr = realTop(); tr != null; tr = tr.getParent()) {
+            if (tr.hasFlag(TraceRecord.TRACE_BEGIN)) {
+                Object cur = tr.getAttr(linksAttr);
+                int count = 0;
+                if (cur instanceof String) {
+                    String s = (String) cur;
+                    count = 1;
+                    for (int i = 0; i < s.length(); i++) {
+                        if (s.charAt(i) == ' ') count++;
+                    }
+                }
+                if (count < MAX_LINKS) {
+                    tr.setAttr(linksAttr, cur instanceof String ? cur + " " + link : link);
+                } else {
+                    Object d = tr.getAttr(droppedAttr);
+                    tr.setAttr(droppedAttr, d instanceof Integer ? (Integer) d + 1 : 1);
+                }
+                return;
+            }
+        }
+    }
+
+
     /**
      * This method it called at method return (normal or error). In general it pops current
      * trace record from top of stack but it also implements quite a bit of logic handling

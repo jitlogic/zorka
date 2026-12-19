@@ -36,6 +36,12 @@ Zorka supports several context propagation schemes, proper scheme can be selecte
 
 * `w3c` - W3C context propagation scheme (experimental, as W3C standard is not final yet);
 
+When an outgoing request or message already carries a trace context (the application or a library put a
+`traceparent`, `b3`, `x-b3-*` or `uber-trace-id` header there), the agent keeps it unchanged and does not add its own
+headers; the trace and span ids of that context are recorded as links in the `zorka.links` attribute of the span.
+The agent's own traffic (sending traces to Zico, Zipkin or Zabbix, Prometheus push, the agent's HTTP service) is
+never traced.
+
 ### Tracer tuner
 
 Zorka 1.90.04 has tracer self-tuning feature implemented. It is enabled by default, in order to enable tracer tuning,

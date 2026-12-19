@@ -26,6 +26,7 @@ import org.junit.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.lang.reflect.UndeclaredThrowableException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -140,6 +141,51 @@ public class DynUnitTest {
         assertWarnings(1);
         assertTrue(warnings.get(0), warnings.get(0).contains("boom"));
         assertEquals("the method keeps working", "same", dyn.call(impl, "same"));
+    }
+
+    @Test
+    public void testCallOrThrowPassesTheTargetExceptionOnWithoutWarning() {
+        Impl impl = new Impl();
+
+        for (int i = 0; i < 3; i++) {
+            try {
+                dyn.callOrThrow(impl, "boom");
+                fail("expected the target's exception");
+            } catch (IllegalStateException e) {
+                assertEquals("boom", e.getMessage());
+            }
+            try {
+                dyn.callOrThrow(impl, "fatal");
+                fail("expected the target's error");
+            } catch (AssertionError e) {
+                assertEquals("fatal", e.getMessage());
+            }
+            try {
+                dyn.callOrThrow(impl, "checked");
+                fail("expected the target's checked exception, wrapped");
+            } catch (UndeclaredThrowableException e) {
+                assertEquals("checked", e.getCause().getMessage());
+            }
+        }
+        assertWarnings(0);
+        assertEquals("the call itself is call's", "pp-x", dyn.callOrThrow(impl, "packagePrivate", "x"));
+    }
+
+    @Test
+    public void testCallOrThrowOfAMissingMethodIsNullWithOneWarningLikeCall() {
+        Impl impl = new Impl();
+
+        for (int i = 0; i < 3; i++) {
+            assertNull(dyn.callOrThrow(impl, "nothing"));
+        }
+        assertNull(dyn.callOrThrow(null, "x"));
+        assertWarnings(1);
+    }
+
+    @Test
+    public void testCallStillSwallowsWhatCallOrThrowPassesOn() {
+        assertNull(dyn.call(new Impl(), "checked"));
+        assertNull(dyn.call(new Impl(), "fatal"));
     }
 
     @Test

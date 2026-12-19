@@ -38,7 +38,7 @@ public class HystrixModule extends AgentModule {
             .onEnter(
                 spy.fetchArg("THIS", 0),
                 trace ? tracer.begin("breaker") : null,
-                dtrace ? tracer.dtraceOutput(0, Tracer.DFK_CLIENT) : null,
+                dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, null, null) : null,
                 dtrace ? spy.shelve("HYSTRIX", 120000, true, "THIS", "DTRACE") : null)
             .onError(tracer.markError())
             .onSubmit(
