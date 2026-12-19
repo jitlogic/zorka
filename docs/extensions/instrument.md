@@ -1,0 +1,191 @@
+---
+layout: docs
+title: "Instrumentation"
+short: "Instrument"
+comment: "Spy definitions, matchers, processors and the tracer"
+doc-level: 2
+doc-idx-1: 20
+doc-idx-2: 30
+---
+
+A Module instruments application methods with the Spy DSL: `ctx.spy()` returns a `Spy`, which builds
+`SpyDefinition`s from `SpyMatcher`s, `SpyProbe`s and `SpyProcessor`s, and `ctx.tracer()` returns a `Tracer`, whose
+processors start traces and attach attributes to them. This page describes these types: `Spy`, `SpyDefinition`,
+`SpyMatcher`, `SpyProbe`, `SpyProcessor`, `SpyDefArg` and `Tracer`. A typical use, inside a Module constructor:
+
+```java
+Spy spy = ctx.spy();
+SpyProcessor noop = rec -> rec;
+spy.add(spy.instrument("MY_HANDLER")
+    .include(spy.byMethod("com.example.Handler", "handle"))
+    .onEnter(spy.fetchArg("REQ", 1), noop));
+```
+
+## How the Spy works
+
+The agent inserts probes into instrumented methods at three points: method entry, normal return and exit with an
+exception. A probe fetches a value (an argument, the return value, the exception) into a record, a
+`Map<String, Object>`. The record is passed through the chain of processors of that stage, and when the method has
+finished, through the chain of the submit stage. The stages are the constants `Spy.ON_ENTER`, `Spy.ON_RETURN`,
+`Spy.ON_ERROR` and `Spy.ON_SUBMIT`.
+
+* All processing runs on the application thread that called the method, so a processor must be thread safe and
+  fast.
+
+* A processor that returns `null` drops the record: the rest of the chain does not run.
+
+* The Policy Check and the processor guard are described in [Policy Check and Protections](policy.md). In short, an
+  exception thrown by a processor of an Extension never reaches the application: the guard catches it, counts it and
+  the record goes on unchanged.
+
+## SpyDefinition
+
+`SpyDefinition` describes one instrumentation. `spy.instrument(name)` creates an empty one, `getName()` returns the
+name (shown in diagnostics), and the other methods configure it:
+
+* `include(matchers...)` selects the classes and methods to instrument; a method matching any of the matchers is
+  instrumented;
+
+* `onEnter(args...)`, `onReturn(args...)`, `onError(args...)` and `onSubmit(args...)` declare what is fetched and
+  processed at each stage, in the given order. The arguments are probes and processors; at the submit stage the
+  record already holds everything fetched by the other stages, so use processors there.
+
+A definition is immutable: every configuring method returns a new definition and leaves the receiver unchanged.
+Keep the result of the last call, as the chained style does. A definition instruments nothing until it is
+registered with `spy.add(definitions...)`.
+
+When you fetch the object an instrumented method belongs to (`this`) in a constructor, do it on return: at entry the
+object does not exist yet. The agent refuses to fetch `this` at the entry of a constructor: it stores `null` and logs
+a warning.
+
+## SpyMatcher
+
+A `SpyMatcher` selects classes and methods. It has no methods of its own; you create matchers with `Spy` and pass
+them to `SpyDefinition.include`.
+
+* `spy.byMethod(classPattern, methodPattern)` matches public methods whose class and method names match the patterns.
+
+* `spy.byMethod(access, classPattern, methodPattern, retType, argTypes...)` also selects by access flags, return type
+  and argument types.
+
+* `spy.byInterfaceAndMethod(...)` in the same two forms matches the methods of classes that implement an interface
+  whose name matches the first pattern; only direct implementations are matched. It matches every method of the
+  class that fits the method pattern, not only the methods of the interface, so a marker interface works.
+
+### Name patterns
+
+A class or method pattern is one of:
+
+* an exact name, where `.` is a dot and `$` a dollar sign: `org.apache.catalina.core.StandardHostValve`;
+
+* a mask: `*` stands for one or more letters, digits or underscores (it does not cross a dot, so `org.jboss.*` matches
+  the classes of one package), and `**` for any text including dots (`org.jboss.**` matches the classes of the package
+  and of its sub-packages). A pattern always matches the whole name;
+
+* a regular expression, when the pattern starts with `~`: `~.*Servlet`;
+
+* `null`, which matches every name.
+
+### Access flags, return types and argument types
+
+* `access` is 0 for any access or a combination of `Spy.AC_PUBLIC` and `Spy.AC_PROTECTED`, added with `|`: a method
+  matches when it has at least one of the flags. The short form of `byMethod` selects public methods.
+
+* `retType` and each argument type are written as in Java: `void`, `int`, `boolean`, `String` (the classes of
+  `java.lang` may be written without the package), `java.util.Map`, `byte[]`. `null` as the return type means any
+  type.
+
+* Without argument types the matcher accepts any arguments. Listed argument types must match the first arguments of
+  the method, and further arguments are allowed; to say that there are no more arguments, end the list with
+  `Spy.SM_NOARGS`. `SM_NOARGS` alone matches a method without arguments.
+
+## SpyProbe
+
+A probe fetches a value from the instrumented method into the record field `dst`. You create probes with `Spy` and
+pass them to a stage; you do not implement `SpyProbe`.
+
+* `fetchArg(dst, arg)` fetches an argument. In an instance method index 0 is `this` and the arguments start at 1; in
+  a static method the first argument is 0. Primitive arguments are boxed.
+
+* `fetchRetVal(dst)` fetches the return value, in `onReturn`.
+
+* `fetchError(dst)` fetches the exception, in `onError`.
+
+## SpyProcessor and SpyDefArg
+
+`SpyProcessor` is the interface of a processor: one method, `Map<String,Object> process(Map<String,Object> record)`.
+It returns the record (the same or another one) or `null` to drop it. It is a `@FunctionalInterface`, so a processor can be a
+lambda. The stage methods take `SpyDefArg`, which a lambda cannot be assigned to directly, so give the lambda the type
+`SpyProcessor` first, as the sample does, or cast it:
+
+```java
+SpyProcessor describe = rec -> {
+    // read rec.get("REQ"), put your own fields
+    return rec;
+};
+```
+
+`SpyDefArg` is the marker for everything the stage methods accept; it is implemented by `SpyProbe` and
+`SpyProcessor`. You do not implement it yourself.
+
+The processors that `Spy` creates cover the common work, so that most Modules need few lambdas:
+
+* `put(dst, value)` stores a constant; `get(dst, src, path...)` stores the value reached from a record field through a
+  path of fields, keys, indexes and getters; `format(dst, expr)` stores a formatted string, where `${field}` in
+  `expr` references a record field and `${A.b.c}` follows a path (see [Calling Application Objects](appobjects.md));
+  `transform(dst, src, regex, expr)` matches field `src` with `regex` and stores the template `expr`; no match leaves
+  the record unchanged.
+
+* Filters: `vcmp(field, op, value)` passes only records where `field op value` is true, with `op` one of `>`, `>=`,
+  `==`, `<=`, `<`, `!=`; `valSetFilter(field, candidates)` passes records where the value is one of the candidates;
+  `stringMatcher(srcField, includes, excludes)` passes records where the field matches an include and no exclude
+  (`~` starts a regular expression). A record that does not pass is dropped.
+
+* `strTime(dst)` formats the nanosecond time field `T` as a duration in `dst`; `strClock(dst, src)` formats a clock
+  value.
+
+* `markError()` marks the record as an error, as if the method had thrown; `markError(record)` does the same from a
+  processor of your own.
+
+* `zorkaStats(...)`, `shelve(...)`, `unshelve(...)` and `subchain(processors...)`. `zorkaStats` updates method call
+  statistics kept under an MBean attribute (the constants `ACTION_STATS`, `ACTION_ENTER` and `ACTION_EXIT` select
+  what is counted); `shelve` and `unshelve` pass record fields between two methods; `subchain` runs processors in
+  order and, when one returns `null`, skips the rest and lets the record go on as it was.
+
+## Tracer
+
+`ctx.tracer()` returns the `Tracer`. Its processors go into the stages of a `SpyDefinition`; they start traces and
+attach attributes to the current trace.
+
+* `begin(name)` and `begin(name, minimumTraceTime)` start a trace named `name`; with a time, the trace is kept only
+  when it takes at least that many milliseconds.
+
+* `attr(attrName, srcField)` attaches the record field `srcField` as the attribute `attrName`, like the sample's
+  `sample.request`. `formatAttr(attrName, srcFormat)` attaches a formatted string, with `${field}` referencing the
+  record, `formatAttrs(cattrs, eattrs...)` attaches several attributes at once and `procAttr(flags, prefix, src,
+  path...)` attaches the entries of a map or list held by a record field (the flags `PA_MAP_OF_ANY` and
+  `PA_MAP_OF_LISTS_1` say how to read it). `copyAttrs(AttrCopy)` copies the entries of an application object;
+  see [Calling Application Objects](appobjects.md).
+
+* `flags(flags)` sets flags of the current trace and `traceFlags(traceName, flags)` those of the trace named
+  `traceName`. `markError()` marks the current trace as erroneous. `filterBy(srcField, defval, yes, no, maybe)`
+  decides from a record field whether to submit or drop the current trace.
+
+* `dtraceInput(defFlags, addFlags)` reads the distributed trace context from the incoming headers in the record and
+  `dtraceOutput(delFlags, addFlags)` writes it to the outgoing ones.
+
+* `exclude(patterns...)` excludes classes and methods from tracing. A pattern is `my.package.MyClass`, optionally
+  followed by `/` and a method name pattern (`my.package.MyClass/myMethod`), optionally preceded by a priority and a
+  colon (`999:my.package.MyClass/myMethod`); class and method patterns follow the rules above.
+
+The constants of `Tracer` are the trace flags `SUBMIT_TRACE` and `ERROR_MARK`, the span kinds `DFK_CLIENT`,
+`DFK_SERVER`, `DFK_PRODUCER`, `DFK_CONSUMER`, `DFK_JOB` and `DFK_COMPONENT`, the header names of context propagation
+(`CTX_HEADERS` and the prefix `DH_UBER_CTX`) and the `PA_*` flags of `procAttr`.
+
+### Calls from processors of your own
+
+A lambda processor can call the tracer directly: `newAttr(attrName, value)` attaches an attribute to the current
+trace, `newFlags(flags)` sets its flags, `traceBegin(name, minimumTraceTime)` starts a trace (the time here is in
+nanoseconds, unlike `begin`, which takes milliseconds) and `procHeader(rec, name, index, value, prefix)` handles one
+request or response header: it attaches the first value as an attribute and copies trace context headers into the
+record. These are for the code of your own processors, not for the stage declarations.

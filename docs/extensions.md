@@ -1,7 +1,8 @@
 ---
 layout: docs-toc
-title: "Agent Scripting"
-short: "Scripting"
+title: "Agent Extensions"
+short: "Extensions"
+comment: "writing Extensions for the agent"
 doc-level: 1
 doc-idx-1: 20
 ---
