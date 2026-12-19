@@ -72,24 +72,27 @@ public final class TraceGroupRules {
      *
      * @param record    the member's finished record (already fixed up)
      * @param ownSubmit the member's own rule says submit
-     * @return true when the record was submitted now
+     * @return the group's decision: SUBMIT (done here), DROP and OVERFLOW (counted here, the record is garbage) or
+     * PENDING (the owner decides later: the record must be kept)
      */
-    public static boolean memberEnded(ZorkaSubmitter<SymbolicRecord> output, TraceRecord record, TraceGroup group,
+    public static TraceGroup.Decision memberEnded(ZorkaSubmitter<SymbolicRecord> output, TraceRecord record, TraceGroup group,
                                       boolean ownSubmit) {
-        switch (group.memberEnded(record, ownSubmit)) {
+        TraceGroup.Decision decision = group.memberEnded(record, ownSubmit);
+        switch (decision) {
             case SUBMIT:
                 submit(output, record);
-                return true;
+                break;
             case DROP:
                 AgentDiagnostics.inc(AgentDiagnostics.TRACES_DROPPED);
-                return false;
+                break;
             case OVERFLOW:
                 AgentDiagnostics.inc(AgentDiagnostics.TRACES_DROPPED);
                 AgentDiagnostics.inc(AgentDiagnostics.ASYNC_OVERFLOW);
-                return false;
+                break;
             default: // PENDING: the owner decides later
-                return false;
+                break;
         }
+        return decision;
     }
 
     private static void submit(ZorkaSubmitter<SymbolicRecord> output, TraceRecord record) {

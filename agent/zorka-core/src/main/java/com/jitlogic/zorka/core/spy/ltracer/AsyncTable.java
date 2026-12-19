@@ -154,6 +154,19 @@ public class AsyncTable {
         return e;
     }
 
+    /**
+     * Swaps the key's entry for a newer one of the same kind, restamping its creation time (so it expires from now).
+     * The table size does not change.
+     *
+     * @param old the entry the caller saw; nothing is replaced when the key holds another one (or none)
+     * @return true when the entry was replaced
+     */
+    public boolean replace(Object key, Entry old, Entry entry) {
+        drain();
+        entry.created = now();
+        return map.replace(new WeakIdentityKey(key, null), old, entry);
+    }
+
     /** @return the key's live entry, now removed (only one caller gets it), or null */
     public Entry remove(Object key) {
         drain();

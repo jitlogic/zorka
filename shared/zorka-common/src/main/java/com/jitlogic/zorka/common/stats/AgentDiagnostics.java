@@ -73,6 +73,12 @@ public class AgentDiagnostics {
     public static final int ASYNC_COLLECTED  = 42;
     /** Async table begins refused at {@code tracer.async.max}, and group members dropped beyond the pending limit. */
     public static final int ASYNC_OVERFLOW   = 43;
+    /** Context hand-off entries stored or rebound at a submit point. */
+    public static final int HAND_OFFS        = 44;
+    /** Child Spans begun by {@code resume}. */
+    public static final int RESUMES          = 45;
+    /** {@code resume} calls that found no live hand-off or Async Span entry for their key. */
+    public static final int RESUME_MISSES    = 46;
 
 
     private static final String[] counterNames = {
@@ -120,6 +126,9 @@ public class AgentDiagnostics {
             "AsyncExpired",         // 41
             "AsyncCollected",       // 42
             "AsyncOverflow",        // 43
+            "HandOffs",             // 44
+            "Resumes",              // 45
+            "ResumeMisses",         // 46
     };
 
 

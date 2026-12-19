@@ -238,3 +238,57 @@ spy.add(spy.instrument("LISTENER_END")
     .include(spy.byMethod("com.example.Listener", "onComplete"))
     .onEnter(spy.fetchArg("THIS", 0), spy.fetchArg("ERR", 1), tracer.asyncEnd("THIS", "ERR")));
 ```
+
+### Context hand-off
+
+Work that one thread submits and another runs, such as a task given to a pool or to a new thread, is not part of the
+Span that submitted it, because the worker thread has no trace of its own. Context hand-off connects them: at the
+submit point a Probe binds the current Span to the task, and at the start of the method that runs the task a second
+Probe resumes it as a child Span with a full Call Tree, ended when that method returns. zico shows the child under the
+Span that handed the work off, with the worker's thread.
+
+* The processors `handOff(keyField)` and `resume(keyField, traceType)` go into the stages of a `SpyDefinition`;
+  `handOffContext(key)` and `resumeContext(key, traceType)` are the same for a lambda processor. All four are new in
+  API 1.1. `handOff` goes at the submit point, with the task fetched into `keyField`. `resume` is the first processor
+  at entry of the receiving method, with `this` fetched into `keyField`; the receiving method must be traced, because
+  the child Span is begun on its frame. `resumeContext` is called only at method entry, as `traceBegin`.
+
+* An executor is covered by two Probes: `execute` with `handOff` on the `Runnable` argument, and `run` of the task
+  class with `resume` on `this`. Neither the executor, the `Runnable` nor the thread is wrapped or replaced; the task is
+  only looked up by identity.
+
+```java
+Tracer tracer = ctx.tracer();
+spy.add(spy.instrument("TASK_SUBMIT")
+    .include(spy.byMethod("com.example.Pool", "execute"))
+    .onEnter(spy.fetchArg("TASK", 1), tracer.handOff("TASK")));
+spy.add(spy.instrument("TASK_RUN")
+    .include(spy.byMethod("com.example.Task", "run"))
+    .onEnter(spy.fetchArg("THIS", 0), tracer.resume("THIS", "worker")));
+```
+
+* `handOff` does nothing for a null key or when the thread is in no Span. A later `handOff` on the same key rebinds it
+  to the newer Span. A task that stays bound makes one child Span per run: running it twice, or a periodic task,
+  gives one child Span per `resume`, each with its own span id.
+
+* A key that holds an open Async Span (see Async Span above) keeps it: `resume` on that key makes a child of the Async
+  Span, not of the Span that handed off, and a later `handOff` does not replace it. After `asyncEnd`, `resume` on that
+  key makes no Span.
+
+* `resume` does nothing when the thread is already inside a trace, for example when a caller-runs policy runs the
+  task on the submitting thread: the work is in a Call Tree already. It also does nothing, and counts a
+  `ResumeMisses`, when the key is not bound or its binding has expired.
+
+* Hand-offs live in the table of Async Spans: they are held weakly by the key object and expire after
+  `tracer.async.timeout`, and the table holds at most `tracer.async.max` entries (see Async Span above). The counters
+  `HandOffs`, `Resumes` and `ResumeMisses` of the agent diagnostics MBean count hand-offs stored or rebound, child
+  Spans begun and resumes that found nothing; `AsyncExpired`, `AsyncCollected` and `AsyncOverflow` count these
+  entries too.
+
+* A child Span is submitted or dropped together with the trace that handed off, by the same rule as an Async Span:
+  it is kept when it is longer than `tracer.min.trace.time` or marked with `markError()` or `SUBMIT_TRACE`, which
+  keeps the whole trace, and otherwise it follows the decision about its parent. An exception thrown from the
+  receiving method does not keep it by itself. `tracer.flags` does not apply to child Spans: they keep interim
+  records and have no `thread.name` attribute.
+
+* It needs `tracer = yes` and the local tracer; with `tracer = no` or `tracer.type = streaming` it does nothing.

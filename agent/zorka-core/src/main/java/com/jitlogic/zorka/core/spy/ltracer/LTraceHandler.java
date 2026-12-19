@@ -85,6 +85,22 @@ public class LTraceHandler extends TraceHandler {
     }
 
 
+    /**
+     * Begins a Span on the current frame that continues a context handed off from another thread: a Span with the
+     * context {@code ctx}, a member of {@code group}. The caller ({@link LTracer#resume}) checks that the frame is in
+     * no trace yet.
+     *
+     * @param ctx   context of the new Span (its parent is the handing-off Span)
+     * @param group group the Span joins as a member
+     */
+    public void resumeSpan(int traceTypeId, DTraceContext ctx, TraceGroup group) {
+        traceBegin(traceTypeId, System.currentTimeMillis(), 0);
+        TraceMarker marker = ttop.getMarker();
+        marker.setDstate(ctx);
+        marker.setGroup(group, false);
+    }
+
+
     public void traceEnter(int mid, long tstamp) {
 
         if (disabled) {
@@ -347,6 +363,11 @@ public class LTraceHandler extends TraceHandler {
             if (ttop.getMarker().isGroupOwner() && ttop.getMarker().getGroup() != null) {
                 // Async Spans of this trace decide with it, see TraceGroup
                 clean = !TraceGroupRules.ownerEnded(output, symbols, ttop, ownSubmit);
+            } else if (ttop.getMarker().getGroup() != null) {
+                // a resumed Span: a member of the group of the trace that handed the work off
+                ttop.fixup(symbols);
+                TraceGroup.Decision d = TraceGroupRules.memberEnded(output, ttop, ttop.getMarker().getGroup(), ownSubmit);
+                clean = d == TraceGroup.Decision.DROP || d == TraceGroup.Decision.OVERFLOW;
             } else if (ownSubmit) {
                 submit(ttop);
                 AgentDiagnostics.inc(AgentDiagnostics.TRACES_SUBMITTED);

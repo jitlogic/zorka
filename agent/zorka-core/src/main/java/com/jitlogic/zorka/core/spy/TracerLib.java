@@ -606,6 +606,32 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
         }
     }
 
+    @Override
+    public SpyProcessor handOff(String keyField) {
+        return new HandOffProcessor(this, keyField);
+    }
+
+    @Override
+    public SpyProcessor resume(String keyField, String traceType) {
+        return new ResumeProcessor(this, keyField, traceType);
+    }
+
+    @Override
+    public void handOffContext(Object key) {
+        LTracer lt = asyncTarget();
+        if (lt != null && key != null) {
+            lt.handOff(key);
+        }
+    }
+
+    @Override
+    public void resumeContext(Object key, String traceType) {
+        LTracer lt = asyncTarget();
+        if (lt != null && key != null) {
+            lt.resume(key, traceType);
+        }
+    }
+
     /** @return the local tracer when Async Spans are on; null when they do nothing (tracer off, streaming tracer) */
     private LTracer asyncTarget() {
         if (tracer instanceof LTracer) {
@@ -613,7 +639,7 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
             return lt.isAsyncEnabled() ? lt : null;
         }
         if (asyncWarned.compareAndSet(false, true)) {
-            log.warn("Async Spans need the local tracer (tracer.type = local); with the streaming tracer they do nothing.");
+            log.warn("Async Spans and context hand-off need the local tracer (tracer.type = local); with the streaming tracer they do nothing.");
         }
         return null;
     }

@@ -16,6 +16,7 @@
 
 package com.jitlogic.zorka.core.spy.ltracer;
 
+import com.jitlogic.zorka.common.tracedata.DTraceContext;
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
 import com.jitlogic.zorka.common.tracedata.TraceGroup;
 import com.jitlogic.zorka.common.tracedata.TraceMarker;
@@ -45,6 +46,11 @@ public final class AsyncSpan extends AsyncTable.Entry {
 
     public TraceGroup getGroup() {
         return group;
+    }
+
+    /** @return the Span's distributed trace context (set at begin, never changed) */
+    public DTraceContext getContext() {
+        return record.getMarker().getDstate();
     }
 
     public boolean isOwner() {

@@ -206,4 +206,40 @@ public interface Tracer {
      * @since 1.1
      */
     void asyncSpanEnd(Object key, Object error);
+
+    /**
+     * At a submit point (for example {@code execute(Runnable)}, with the task fetched into {@code keyField}): binds
+     * the object in {@code keyField} to the current Span's context, so that {@link #resume} on another thread makes
+     * a child Span. Does nothing without a current Span or for a null key. A key that holds an open Async Span keeps
+     * it; a key that holds an earlier hand-off is rebound to the newer context. Nothing is wrapped or replaced.
+     *
+     * @since 1.1
+     */
+    SpyProcessor handOff(String keyField);
+
+    /**
+     * First processor at entry of the receiving method (for example {@code run()}, with {@code this} fetched into
+     * {@code keyField}): when the key is bound by {@link #handOff} (or holds an open Async Span), begins on this
+     * method's frame a child Span of Trace Type {@code traceType}, as {@link #begin} does; it ends when the method
+     * returns. Does nothing when the thread is already inside a trace, or when the key is not bound. The receiving
+     * method must be traced.
+     *
+     * @since 1.1
+     */
+    SpyProcessor resume(String keyField, String traceType);
+
+    /**
+     * Direct-call form of {@link #handOff} for processors of your own.
+     *
+     * @since 1.1
+     */
+    void handOffContext(Object key);
+
+    /**
+     * Direct-call form of {@link #resume} for processors of your own; call it only at method entry, as
+     * {@code traceBegin}.
+     *
+     * @since 1.1
+     */
+    void resumeContext(Object key, String traceType);
 }

@@ -173,6 +173,75 @@ public class LTracer extends Tracer {
 
 
     /**
+     * Binds the key to the context of the calling thread's current Span (a hand-off). Does nothing for a null key,
+     * without a current Span, or with a dropped context. A key that holds an Async Span keeps it; one that holds an
+     * earlier hand-off is rebound to the newer context.
+     */
+    public void handOff(Object key) {
+        if (key == null || !asyncEnabled) {
+            return;
+        }
+        LTraceHandler handler = getLtHandler();
+        DTraceContext ctx = handler.currentSpanContext();
+        if (ctx == null || ctx.getSpanId() == 0) {
+            return;
+        }
+
+        AsyncTable table = asyncTable;
+        HandOff entry = new HandOff(ctx, handler.currentGroup());
+        switch (table.putIfAbsent(key, entry)) {
+            case ADDED:
+                AgentDiagnostics.inc(AgentDiagnostics.HAND_OFFS);
+                break;
+            case EXISTS:
+                AsyncTable.Entry old = table.get(key);
+                if (old instanceof HandOff && table.replace(key, old, entry)) {
+                    AgentDiagnostics.inc(AgentDiagnostics.HAND_OFFS);
+                }
+                break;
+            default: // OVERFLOW: counted by the table
+                break;
+        }
+    }
+
+
+    /**
+     * At entry of the receiving method: begins a child Span of the key's hand-off (or Async Span) on the current
+     * frame; it ends when the method returns. Does nothing for a null key or when the thread is already in a trace.
+     *
+     * @param traceType Trace Type of the child Span
+     */
+    public void resume(Object key, String traceType) {
+        if (key == null || !asyncEnabled) {
+            return;
+        }
+        LTraceHandler handler = getLtHandler();
+        if (handler.realTop().inTrace()) {
+            return; // the work is in a Call Tree already
+        }
+
+        DTraceContext parent;
+        TraceGroup group;
+        AsyncTable.Entry e = asyncTable.get(key);
+        if (e instanceof AsyncSpan) {
+            parent = ((AsyncSpan) e).getContext();
+            group = ((AsyncSpan) e).getGroup();
+        } else if (e instanceof HandOff) {
+            parent = ((HandOff) e).getContext();
+            group = ((HandOff) e).getGroup();
+        } else {
+            AgentDiagnostics.inc(AgentDiagnostics.RESUME_MISSES);
+            return;
+        }
+
+        handler.resumeSpan(symbolRegistry.symbolId(traceType), LTraceHandler.spanContext(parent), group);
+        handler.newAttr(-1, symbolRegistry.symbolId("component"), traceType);
+        handler.newAttr(-1, symbolRegistry.symbolId("thread.id"), "" + Thread.currentThread().getId());
+        AgentDiagnostics.inc(AgentDiagnostics.RESUMES);
+    }
+
+
+    /**
      * Returns trace even handler receiving events from local application thread.
      *
      * @return trace event handler (trace builder object)
