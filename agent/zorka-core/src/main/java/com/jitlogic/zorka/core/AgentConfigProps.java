@@ -6,12 +6,7 @@ import java.util.Set;
 
 public class AgentConfigProps {
 
-    public static final String SCRIPTS_PROP = "scripts";
-
-    public static final String SCRIPTS_AUTO_PROP = "scripts.auto";
-    public static final boolean SCRIPTS_AUTO_DVAL = false;
-
-    /** Module ids created at start; its presence switches the agent to registry mode. */
+    /** Module ids created at start (comma list). */
     public static final String MODULES_PROP = "modules";
 
     /** Enables Module Triggers. */
@@ -34,9 +29,6 @@ public class AgentConfigProps {
     /** Errors after which an Extension is tripped; 0 = never. */
     public static final String EXT_ERROR_LIMIT_PROP = "ext.error.limit";
     public static final long EXT_ERROR_LIMIT_DVAL = 100;
-
-    public static final String SCRIPTS_DIR_PROP = "zorka.scripts.dir";
-    public static final String SCRIPTS_DIR_DVAL = "scripts";
 
     /** Enables or disables spy instrumentation. */
     public static final String SPY_PROP = "spy";
@@ -187,8 +179,6 @@ public class AgentConfigProps {
     /** Request timeout. */
     public static final String ZORKA_REQ_TIMEOUT_PROP = "zorka.req.timeout";
     public static final long ZORKA_REQ_TIMEOUT_DEFV = 5000L;
-
-    public static final AgentConfigProps PROPS = new AgentConfigProps();
 
     private AgentConfigProps() {
     }

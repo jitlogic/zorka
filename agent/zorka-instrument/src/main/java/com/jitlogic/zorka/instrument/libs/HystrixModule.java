@@ -22,7 +22,7 @@ import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 
-/** Netflix Hystrix tracing (was {@code libs/hystrix.bsh}): {@code HYSTRIX_COMMAND_OUT} and {@code _IN}. */
+/** Netflix Hystrix tracing (Module {@code libs/hystrix}): {@code HYSTRIX_COMMAND_OUT} and {@code _IN}. */
 public class HystrixModule extends AgentModule {
 
     public HystrixModule(ModuleContext ctx) {

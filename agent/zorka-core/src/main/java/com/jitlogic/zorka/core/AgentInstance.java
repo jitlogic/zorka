@@ -84,7 +84,7 @@ public class AgentInstance implements ZorkaService {
     private Executor connExecutor;
 
     /**
-     * Handles BSH requests (called from connection handlers).
+     * Runs Zabbix requests (called from connection handlers).
      */
     private ExecutorService mainExecutor;
 
@@ -94,12 +94,7 @@ public class AgentInstance implements ZorkaService {
     private ScheduledExecutorService scheduledExecutor;
     
     /**
-     * Main zorka agent object - one that executes actual requests
-     */
-    private ZorkaBshAgent zorkaAgent;
-
-    /**
-     * Reference to zabbix active agent object - one that handles zabbix active requests and passes them to BSH agent
+     * Reference to zabbix active agent object - one that handles zabbix active requests and passes them to the key dispatcher
      */
     private ZabbixActiveAgent zabbixActiveAgent;
     
@@ -108,17 +103,17 @@ public class AgentInstance implements ZorkaService {
     private TcpService zabbixAgentService;
 
     /**
-     * Reference to zorka library - basic agent functions available to zorka scripts as 'zorka.*'
+     * Reference to zorka library - basic agent functions, core 'zorka.*' Zabbix Keys
      */
     private ZorkaLib zorkaLib;
 
     /**
-     * Reference to zabbix library - available to zorka scripts as 'zabbix.*' functions
+     * Reference to zabbix library - core 'zabbix.*' Zabbix Keys
      */
     private ZabbixLib zabbixLib;
 
     /**
-     * Reference to spy library - available to zorka scripts as 'spy.*' functions
+     * Reference to spy library - builds spy definitions
      */
     private SpyLib spyLib;
 
@@ -128,7 +123,7 @@ public class AgentInstance implements ZorkaService {
     private TracerLib tracerLib;
 
     /**
-     * Reference to syslog library - available to zorka scripts as 'syslog.*' functions
+     * Reference to syslog library
      */
     private SyslogLib syslogLib;
 
@@ -159,8 +154,6 @@ public class AgentInstance implements ZorkaService {
 
     private AgentConfig config;
 
-    private ZabbixQueryTranslator translator;
-
     private SpyRetransformer retransformer;
 
     private STraceBufManager bufManager;
@@ -173,7 +166,7 @@ public class AgentInstance implements ZorkaService {
 
     private final ModuleManager moduleManager;
 
-    /** Extensions: loaded in registry mode, their catalogs read by every registry build after the built-in ones. */
+    /** Extensions: loaded at start, their catalogs read by every registry build after the built-in ones. */
     private final ExtensionManager extensionManager;
 
     /** Zabbix Keys: core ones registered by {@link #getZabbixKeyRegistry()}, Module ones by a Module listener. */
@@ -227,48 +220,16 @@ public class AgentInstance implements ZorkaService {
 
         config.initLoggers();
 
-        initBshLibs();
-
         // Core keys first, so that a Module can never take a core name.
         getZabbixKeyRegistry();
 
-        if (moduleManager.refreshMode()) {
-            log.info("Registry mode: creating modules, no BSH scripts loaded.");
-            zorkaAgent.markInitialized();
-            extensionManager.start();
-            moduleManager.start();
-        } else {
-            warnExtensionsWithoutModules();
-            zorkaAgent.initialize();
-        }
+        LegacyConfig.warn(config);
+        extensionManager.start();
+        moduleManager.start();
 
         if (config.boolCfg("zorka.diagnostics", true)) {
             createZorkaDiagMBean();
         }
-    }
-
-
-    private void initBshLibs() {
-
-        ZorkaBshAgent bsh = getZorkaAgent();
-
-        bsh.put("zorka", getZorkaLib());
-
-        bsh.put("util", getUtilLib());
-
-        if (config.boolCfg(SPY_PROP, SPY_DEFV)) {
-            log.info("Enabling Zorka SPY");
-            bsh.put("spy", getSpyLib());
-            bsh.put("tracer", getTracerLib());
-        }
-
-        bsh.put("perfmon", getPerfMonLib());
-        
-        if (config.boolCfg(SYSLOG_PROP, SYSLOG_DEFV)) {
-            log.info("Enabling Syslog subsystem ....");
-            this.zorkaAgent.put("syslog", getSyslogLib());
-        }
-
     }
 
 
@@ -305,13 +266,6 @@ public class AgentInstance implements ZorkaService {
     }
 
 
-    private void warnExtensionsWithoutModules() {
-        if (!config.listCfg(EXTENSIONS_PROP).isEmpty()) {
-            log.warn("'{}' is set but '{}' is not: Extensions load only with Modules.", EXTENSIONS_PROP, MODULES_PROP);
-        }
-    }
-
-
     /**
      * @return Extensions of this agent (one manager for the life of the JVM)
      */
@@ -321,19 +275,10 @@ public class AgentInstance implements ZorkaService {
 
 
     /**
-     * @return Module side of the agent: registry mode, current Module Registry, listeners
+     * @return Module side of the agent: current Module Registry, listeners
      */
     public ModuleManager getModuleManager() {
         return moduleManager;
-    }
-
-
-    public synchronized QueryTranslator getTranslator() {
-        if (translator == null) {
-            String prefix = config.stringCfg(ZORKA_PREFIX_PROP, null);
-            translator = new ZabbixQueryTranslator(prefix);
-        }
-        return translator;
     }
 
 
@@ -447,7 +392,6 @@ public class AgentInstance implements ZorkaService {
             classTransformer = new SpyClassTransformer(
                 getSymbolRegistry(),
                 getTracer(),
-                getZorkaAgent(),
                 getConfig(),
                 stats, getRetransformer());
             classTransformer.setModuleManager(moduleManager);
@@ -461,20 +405,6 @@ public class AgentInstance implements ZorkaService {
         }
         return submitter;
     }
-
-    /**
-     * Returns reference to BSH agent.
-     *
-     * @return instance of Zorka BSH agent
-     */
-    public synchronized ZorkaBshAgent getZorkaAgent() {
-        if (zorkaAgent == null) {
-            long timeout = config.longCfg(ZORKA_REQ_TIMEOUT_PROP, ZORKA_REQ_TIMEOUT_DEFV);
-            zorkaAgent = new ZorkaBshAgent(getConnExecutor(), getMainExecutor(), timeout, config);
-        }
-        return zorkaAgent;
-    }
-
 
     /**
      * @return the Zabbix Keys of this agent; core keys (ZorkaLib, PerfMonLib, ZabbixLib) are registered
@@ -491,32 +421,13 @@ public class AgentInstance implements ZorkaService {
     }
 
     /**
-     * @return dispatcher of Zabbix requests: Zabbix Keys first, BSH for what they do not know (until BSH is removed)
+     * @return dispatcher of Zabbix requests to Zabbix Keys
      */
     public synchronized ZabbixKeyDispatcher getZabbixKeyDispatcher() {
         if (zabbixKeyDispatcher == null) {
             long timeout = config.longCfg(ZORKA_REQ_TIMEOUT_PROP, ZORKA_REQ_TIMEOUT_DEFV);
-            final QueryTranslator tr = getTranslator();
-            final ZorkaBshAgent bsh = getZorkaAgent();
-            ZabbixKeyDispatcher.Fallback fallback = new ZabbixKeyDispatcher.Fallback() {
-                @Override
-                public void exec(String request, ZorkaCallback callback) {
-                    String expr;
-                    try {
-                        expr = tr.translate(request);
-                    } catch (RuntimeException e) {
-                        callback.handleError(e);
-                        return;
-                    }
-                    if (expr != null) {
-                        bsh.exec(expr, callback);
-                    } else {
-                        callback.handleResult(null);
-                    }
-                }
-            };
             zabbixKeyDispatcher = new ZabbixKeyDispatcher(getZabbixKeyRegistry(),
-                    config.stringCfg(ZORKA_PREFIX_PROP, null), getConnExecutor(), getMainExecutor(), timeout, fallback);
+                    config.stringCfg(ZORKA_PREFIX_PROP, null), getConnExecutor(), getMainExecutor(), timeout);
         }
         return zabbixKeyDispatcher;
     }
@@ -546,7 +457,7 @@ public class AgentInstance implements ZorkaService {
 
     public synchronized ZorkaLib getZorkaLib() {
         if (zorkaLib == null) {
-            zorkaLib = new ZorkaLib(this, getTranslator());
+            zorkaLib = new ZorkaLib(this);
         }
         return zorkaLib;
     }
@@ -752,18 +663,12 @@ public class AgentInstance implements ZorkaService {
             getZabbixActiveAgent().restart();
         }
         
-        getZorkaAgent().restart();
-        initBshLibs();
-        if (moduleManager.refreshMode()) {
-            AgentDiagnostics.clear(AgentDiagnostics.CONFIG_ERRORS);
-            extensionManager.reload();
-            moduleManager.start();
-        } else {
-            warnExtensionsWithoutModules();
-            getZorkaAgent().reloadScripts();
-        }
+        AgentDiagnostics.clear(AgentDiagnostics.CONFIG_ERRORS);
+        LegacyConfig.warn(config);
+        extensionManager.reload();
+        moduleManager.start();
         long l = AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS);
-        log.info("Agent configuration scripts executed ({} errors).", l);
+        log.info("Modules created ({} configuration errors).", l);
         log.info("Number of matchers in tracer configuration: {}", tracer.getMatcherSet().getMatchers().size());
     }
 
@@ -780,33 +685,15 @@ public class AgentInstance implements ZorkaService {
         long l = AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS);
 
         if (l != 0) {
-            log.info("Error loading configuration scripts. ");
+            log.info("Configuration errors: keeping the old tracer matchers.");
             getTracer().getMatcherSet().setPatternMatcherSet(oldSet);
         }
 
-        ZorkaBshAgent bsh = getZorkaAgent();
-
-        if (moduleManager.isEnabled()) {
-            if (config.boolCfg(MODULES_AUTO_PROP, MODULES_AUTO_DVAL)) {
-                Class[] allLoadedClasses = getRetransformer().getAllLoadedClasses();
-                log.info("Probing for Module Triggers ({} classes to be probed).", allLoadedClasses.length);
-                for (Class c : allLoadedClasses) {
-                    moduleManager.probe(c.getName());
-                }
-            }
-        } else if (getConfig().boolCfg("scripts.auto", false)) {
-            // Check for scripts to load automatically
-            if (log.isDebugEnabled()) {
-                log.debug("Loaded scripts (before): {}", bsh.getLoadedScripts());
-            }
+        if (config.boolCfg(MODULES_AUTO_PROP, MODULES_AUTO_DVAL)) {
             Class[] allLoadedClasses = getRetransformer().getAllLoadedClasses();
-            log.info("Probing for BSH scripts ({} classes to be probed).", allLoadedClasses.length);
-            bsh.probeSetup();
+            log.info("Probing for Module Triggers ({} classes to be probed).", allLoadedClasses.length);
             for (Class c : allLoadedClasses) {
-                if (log.isTraceEnabled()) {
-                    log.trace("Probing class: {}", c.getName());
-                }
-                bsh.probe(c.getName());
+                moduleManager.probe(c.getName());
             }
         }
 

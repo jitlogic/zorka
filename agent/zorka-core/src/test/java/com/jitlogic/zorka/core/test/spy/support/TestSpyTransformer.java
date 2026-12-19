@@ -18,7 +18,6 @@ package com.jitlogic.zorka.core.test.spy.support;
 
 import com.jitlogic.zorka.common.stats.MethodCallStatistics;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
-import com.jitlogic.zorka.core.ZorkaBshAgent;
 import com.jitlogic.zorka.core.spy.*;
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
 import org.objectweb.asm.ClassWriter;
@@ -33,9 +32,9 @@ public class TestSpyTransformer extends SpyClassTransformer {
 
     private SymbolRegistry sreg;
 
-    public TestSpyTransformer(SymbolRegistry symbolRegistry, Tracer tracer, ZorkaBshAgent bshAgent, ZorkaConfig config,
+    public TestSpyTransformer(SymbolRegistry symbolRegistry, Tracer tracer, ZorkaConfig config,
                               SpyRetransformer spyRetransformer) {
-        super(symbolRegistry, tracer, bshAgent, config, new MethodCallStatistics(), spyRetransformer);
+        super(symbolRegistry, tracer, config, new MethodCallStatistics(), spyRetransformer);
         sreg = symbolRegistry;
     }
 

@@ -33,10 +33,7 @@ import java.util.function.Supplier;
 import static com.jitlogic.zorka.core.AgentConfigProps.MODULES_PROP;
 
 /**
- * Module side of an agent instance: registry mode, catalogs, listeners and the current {@link ModuleRegistry}.
- *
- * <p>Registry mode is on iff the configuration has the key {@code modules} (also when empty); it is read by
- * {@link #refreshMode()} at agent start and restart only.</p>
+ * Module side of an agent instance: catalogs, listeners and the current {@link ModuleRegistry}.
  */
 public class ModuleManager {
 
@@ -47,7 +44,6 @@ public class ModuleManager {
     private final List<ModuleListener> listeners = new CopyOnWriteArrayList<ModuleListener>();
 
     private volatile Supplier<List<ModuleCatalog>> extraCatalogs;
-    private volatile boolean enabled;
     private volatile ModuleRegistry registry;
 
     /**
@@ -58,22 +54,7 @@ public class ModuleManager {
         this.catalogs = Collections.unmodifiableList(new ArrayList<ModuleCatalog>(catalogs));
     }
 
-    /** @return true in registry mode */
-    public boolean isEnabled() {
-        return enabled;
-    }
-
-    /**
-     * Reads registry mode from the configuration.
-     *
-     * @return true in registry mode
-     */
-    public boolean refreshMode() {
-        enabled = instance.getConfig().get(MODULES_PROP) != null;
-        return enabled;
-    }
-
-    /** @return the current registry, or null (registry mode off, or stopped) */
+    /** @return the current registry, or null (not started, or stopped) */
     public ModuleRegistry registry() {
         return registry;
     }
@@ -89,13 +70,10 @@ public class ModuleManager {
 
     /**
      * Stops the current registry (if any), builds a new one, publishes it, then creates the Modules listed in
-     * {@code modules}, in order. Does nothing but stop outside registry mode.
+     * {@code modules}, in order.
      */
     public void start() {
         stop();
-        if (!enabled) {
-            return;
-        }
 
         List<ModuleCatalog> all = new ArrayList<ModuleCatalog>(catalogs);
         Supplier<List<ModuleCatalog>> extra = extraCatalogs;

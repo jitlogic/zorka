@@ -30,7 +30,7 @@ import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 import java.util.Map;
 
 /**
- * Generic JMS monitoring (was {@code jms.bsh}): listeners ({@code JAVAX_JMS_LISTENER}), producers
+ * Generic JMS monitoring (Module {@code jms}): listeners ({@code JAVAX_JMS_LISTENER}), producers
  * ({@code JAVAX_JMS_PRODUCER1}, {@code JAVAX_JMS_PRODUCER2}) and consumers ({@code JAVAX_JMX_CONSUMER}) of
  * {@code javax.jms} messages, with message attributes, text, map and properties as options. Required by
  * {@code servers/wls} and {@code servers/glassfish}.
@@ -120,7 +120,7 @@ public class JmsModule extends AgentModule {
         SpyProcessor dtraceReq = dtraceReq(ctx.dyn());
         SpyProcessor dtraceResp = dtraceResp(ctx.dyn());
 
-        // Chains as in jms.bsh, null slots included (the agent skips them).
+        // Chains as in the jms script, null slots included (the agent skips them).
         spy.add(spy.instrument("JAVAX_JMS_LISTENER")
             .onEnter(spy.fetchArg("MSG", 1),
                 trace ? spy.subchain(
@@ -204,7 +204,7 @@ public class JmsModule extends AgentModule {
                         rec.put(name, m.getStringProperty(name));
                     }
                 }
-                // TODO uber-ctx- headers missing (as in jms.bsh)
+                // TODO uber-ctx- headers missing (as in the jms script)
             }
             return rec;
         };

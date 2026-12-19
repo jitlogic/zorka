@@ -21,8 +21,8 @@ import java.util.Set;
  */
 public final class RecordingClassLoader extends URLClassLoader {
 
-    /** Packages of the agent and of what is relocated into it; {@code bsh.} goes away in SWITCH-OVER. */
-    static final String[] AGENT_PREFIXES = {"com.jitlogic.zorka.", "org.objectweb.asm.", "org.slf4j.", "bsh."};
+    /** Packages of the agent and of what is relocated into it. */
+    static final String[] AGENT_PREFIXES = {"com.jitlogic.zorka.", "org.objectweb.asm.", "org.slf4j."};
 
     private static final String[] TEST_PREFIXES = {"org.junit.", "junit.", "org.hamcrest."};
 

@@ -1,5 +1,0 @@
-# Self-test explanations of the parity harness: a declarative processor replaces a closure; the BSH trigger is a prop.
-prop auto.com.example.paritytest. = paritytest/sample.bsh
-- sdef PT_SAMPLE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
-+ sdef PT_SAMPLE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | StringFormatProcessor{dstField="MSG", expr="${A}", len=-1}
-= the closure is replaced by spy.format

@@ -1,0 +1,87 @@
+requires apache/cxf
+requires ejb
+requires http
+requires jms
+requires jvm
+requires rest
+requires soap
+requires tracer
+sdef CXF_SERVICE chain ENTER: custom
+sdef CXF_SERVICE chain ERROR: TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
+sdef CXF_SERVICE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | ZorkaStatsCollector{actions=1, attrFlags=0, attrTemplate="stats", mbeanFlags=0, mbeanTemplate="zorka:type=ZorkaStats,name=CXF", mbsName="java", prefetchFlags=0, statFlags=0, statTemplate="SVC", statsCache={}, statsCacheEnabled=true, throughputField=null, timeField="T"}
+sdef CXF_SERVICE match 500: org.apache.cxf.transport.ChainInitiationObserver/onMessage  (**)**, [a=0x0001,f=0x0009]
+sdef CXF_SERVICE probe ENTER SpyArgProbe(MSG, 1)
+sdef CXF_SERVICE probe ENTER SpyTimeProbe(T1)
+sdef CXF_SERVICE probe ERROR SpyTimeProbe(T2)
+sdef CXF_SERVICE probe RETURN SpyTimeProbe(T2)
+sdef CXF_WS_CLIENT chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="soap"}, DTraceOutputProcessor{addFlags=1048576, delFlags=0}, TraceAttrProcessor{attrs={"soap.class.name"="${MDESC.declaringClass.name}", "soap.method"="${MDESC.name}"}, traceId="<null>", type=2}]}
+sdef CXF_WS_CLIENT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef CXF_WS_CLIENT match 500: org.apache.cxf.jaxws.JaxWsClientProxy/invoke  (**)**, [a=0x0001,f=0x0009]
+sdef CXF_WS_CLIENT probe ENTER SpyArgProbe(MDESC, 2)
+sdef CXF_WS_CLIENT probe ENTER SpyTimeProbe(T1)
+sdef CXF_WS_CLIENT probe ERROR SpyTimeProbe(T2)
+sdef CXF_WS_CLIENT probe RETURN SpyTimeProbe(T2)
+sdef JAVAX_JMS_LISTENER chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="jms"}, TraceAttrProcessor{attrs={}, traceId="<null>", type=2}]} | custom | DTraceInputProcessor{addFlags=4194304, defFlags=65536} | LogicalFilterProcessor{mode=0, processors=[GetterProcessor{attrChain=["JMSMessageID"], dstField="ID", srcField="MSG"}, TraceAttrProcessor{attrs={"message.id"="ID"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSTimestamp"], dstField="TSTAMP", srcField="MSG"}, UtilFnProcessor{dstField="TSTAMP", function=2, srcField="TSTAMP"}, TraceAttrProcessor{attrs={"message.tstamp"="TSTAMP"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSCorrelationID"], dstField="CORRELATION", srcField="MSG"}, TraceAttrProcessor{attrs={"message.correlation_id"="CORRELATION"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSDeliveryMode"], dstField="PERSIST", srcField="MSG"}, TraceAttrProcessor{attrs={"message.persist"="PERSIST"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSRedelivered"], dstField="REDELIVERY", srcField="MSG"}, TraceAttrProcessor{attrs={"message.redelivery"="REDELIVERY"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSType"], dstField="JMSTYPE", srcField="MSG"}, TraceAttrProcessor{attrs={"message.jms_type"="JMSTYPE"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSPriority"], dstField="PRIORITY", srcField="MSG"}, TraceAttrProcessor{attrs={"message.priority"="PRIORITY"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSExpiration"], dstField="EXPIRATION", srcField="MSG"}, TraceAttrProcessor{attrs={"message.expiration"="EXPIRATION"}, traceId="<null>", type=1}]}
+sdef JAVAX_JMS_LISTENER chain ERROR: UtilFnProcessor{dstField="TIME", function=1, srcField="T"} | SpyFlagsProcessor{error=true}
+sdef JAVAX_JMS_LISTENER chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | UtilFnProcessor{dstField="TIME", function=1, srcField="T"} | ZorkaStatsCollector{actions=1, attrFlags=0, attrTemplate="handled", mbeanFlags=0, mbeanTemplate="zorka:type=ZorkaStats,name=JMS", mbsName="java", prefetchFlags=0, statFlags=0, statTemplate="ALL", statsCache={}, statsCacheEnabled=true, throughputField=null, timeField="T"}
+sdef JAVAX_JMS_LISTENER match 500: javax.jms.MessageListener/onMessage  (Ljavax/jms/Message;**)V, [a=0x0000,f=0x001c]
+sdef JAVAX_JMS_LISTENER probe ENTER SpyArgProbe(MSG, 1)
+sdef JAVAX_JMS_LISTENER probe ENTER SpyTimeProbe(T1)
+sdef JAVAX_JMS_LISTENER probe ERROR SpyReturnProbe(ERR)
+sdef JAVAX_JMS_LISTENER probe ERROR SpyTimeProbe(T2)
+sdef JAVAX_JMS_LISTENER probe RETURN SpyTimeProbe(T2)
+sdef JAVAX_JMS_PRODUCER1 chain ENTER: DTraceOutputProcessor{addFlags=3145728, delFlags=0} | custom | LogicalFilterProcessor{mode=0, processors=[GetterProcessor{attrChain=["JMSMessageID"], dstField="ID", srcField="MSG"}, TraceAttrProcessor{attrs={"message.id"="ID"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSTimestamp"], dstField="TSTAMP", srcField="MSG"}, UtilFnProcessor{dstField="TSTAMP", function=2, srcField="TSTAMP"}, TraceAttrProcessor{attrs={"message.tstamp"="TSTAMP"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSCorrelationID"], dstField="CORRELATION", srcField="MSG"}, TraceAttrProcessor{attrs={"message.correlation_id"="CORRELATION"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSDeliveryMode"], dstField="PERSIST", srcField="MSG"}, TraceAttrProcessor{attrs={"message.persist"="PERSIST"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSRedelivered"], dstField="REDELIVERY", srcField="MSG"}, TraceAttrProcessor{attrs={"message.redelivery"="REDELIVERY"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSType"], dstField="JMSTYPE", srcField="MSG"}, TraceAttrProcessor{attrs={"message.jms_type"="JMSTYPE"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSPriority"], dstField="PRIORITY", srcField="MSG"}, TraceAttrProcessor{attrs={"message.priority"="PRIORITY"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSExpiration"], dstField="EXPIRATION", srcField="MSG"}, TraceAttrProcessor{attrs={"message.expiration"="EXPIRATION"}, traceId="<null>", type=1}]}
+sdef JAVAX_JMS_PRODUCER1 chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | ZorkaStatsCollector{actions=1, attrFlags=0, attrTemplate="sent", mbeanFlags=0, mbeanTemplate="zorka:type=ZorkaStats,name=JMS", mbsName="java", prefetchFlags=0, statFlags=0, statTemplate="ALL", statsCache={}, statsCacheEnabled=true, throughputField=null, timeField="T"}
+sdef JAVAX_JMS_PRODUCER1 match 500: javax.jms.MessageProducer/send  (Ljavax/jms/Message;**)V, [a=0x0000,f=0x001c]
+sdef JAVAX_JMS_PRODUCER1 probe ENTER SpyArgProbe(MSG, 1)
+sdef JAVAX_JMS_PRODUCER1 probe ENTER SpyTimeProbe(T1)
+sdef JAVAX_JMS_PRODUCER1 probe ERROR SpyTimeProbe(T2)
+sdef JAVAX_JMS_PRODUCER1 probe RETURN SpyTimeProbe(T2)
+sdef JAVAX_JMS_PRODUCER2 chain ENTER: DTraceOutputProcessor{addFlags=3145728, delFlags=0} | custom | LogicalFilterProcessor{mode=0, processors=[GetterProcessor{attrChain=["JMSMessageID"], dstField="ID", srcField="MSG"}, TraceAttrProcessor{attrs={"message.id"="ID"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSTimestamp"], dstField="TSTAMP", srcField="MSG"}, UtilFnProcessor{dstField="TSTAMP", function=2, srcField="TSTAMP"}, TraceAttrProcessor{attrs={"message.tstamp"="TSTAMP"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSCorrelationID"], dstField="CORRELATION", srcField="MSG"}, TraceAttrProcessor{attrs={"message.correlation_id"="CORRELATION"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSDeliveryMode"], dstField="PERSIST", srcField="MSG"}, TraceAttrProcessor{attrs={"message.persist"="PERSIST"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSRedelivered"], dstField="REDELIVERY", srcField="MSG"}, TraceAttrProcessor{attrs={"message.redelivery"="REDELIVERY"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSType"], dstField="JMSTYPE", srcField="MSG"}, TraceAttrProcessor{attrs={"message.jms_type"="JMSTYPE"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSPriority"], dstField="PRIORITY", srcField="MSG"}, TraceAttrProcessor{attrs={"message.priority"="PRIORITY"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSExpiration"], dstField="EXPIRATION", srcField="MSG"}, TraceAttrProcessor{attrs={"message.expiration"="EXPIRATION"}, traceId="<null>", type=1}]}
+sdef JAVAX_JMS_PRODUCER2 chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | ZorkaStatsCollector{actions=1, attrFlags=0, attrTemplate="sent", mbeanFlags=0, mbeanTemplate="zorka:type=ZorkaStats,name=JMS", mbsName="java", prefetchFlags=0, statFlags=0, statTemplate="ALL", statsCache={}, statsCacheEnabled=true, throughputField=null, timeField="T"}
+sdef JAVAX_JMS_PRODUCER2 match 500: javax.jms.MessageProducer/send  (Ljavax/jms/Destination;Ljavax/jms/Message;**)V, [a=0x0000,f=0x001c]
+sdef JAVAX_JMS_PRODUCER2 probe ENTER SpyArgProbe(MSG, 2)
+sdef JAVAX_JMS_PRODUCER2 probe ENTER SpyTimeProbe(T1)
+sdef JAVAX_JMS_PRODUCER2 probe ERROR SpyTimeProbe(T2)
+sdef JAVAX_JMS_PRODUCER2 probe RETURN SpyTimeProbe(T2)
+sdef JAVAX_JMX_CONSUMER chain RETURN: custom | DTraceInputProcessor{addFlags=4194304, defFlags=65536} | LogicalFilterProcessor{mode=0, processors=[GetterProcessor{attrChain=["JMSMessageID"], dstField="ID", srcField="MSG"}, TraceAttrProcessor{attrs={"message.id"="ID"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSTimestamp"], dstField="TSTAMP", srcField="MSG"}, UtilFnProcessor{dstField="TSTAMP", function=2, srcField="TSTAMP"}, TraceAttrProcessor{attrs={"message.tstamp"="TSTAMP"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSCorrelationID"], dstField="CORRELATION", srcField="MSG"}, TraceAttrProcessor{attrs={"message.correlation_id"="CORRELATION"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSDeliveryMode"], dstField="PERSIST", srcField="MSG"}, TraceAttrProcessor{attrs={"message.persist"="PERSIST"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSRedelivered"], dstField="REDELIVERY", srcField="MSG"}, TraceAttrProcessor{attrs={"message.redelivery"="REDELIVERY"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSType"], dstField="JMSTYPE", srcField="MSG"}, TraceAttrProcessor{attrs={"message.jms_type"="JMSTYPE"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSPriority"], dstField="PRIORITY", srcField="MSG"}, TraceAttrProcessor{attrs={"message.priority"="PRIORITY"}, traceId="<null>", type=1}, GetterProcessor{attrChain=["JMSExpiration"], dstField="EXPIRATION", srcField="MSG"}, TraceAttrProcessor{attrs={"message.expiration"="EXPIRATION"}, traceId="<null>", type=1}]}
+sdef JAVAX_JMX_CONSUMER chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | ZorkaStatsCollector{actions=1, attrFlags=0, attrTemplate="received", mbeanFlags=0, mbeanTemplate="zorka:type=ZorkaStats,name=JMS", mbsName="java", prefetchFlags=0, statFlags=0, statTemplate="ALL", statsCache={}, statsCacheEnabled=true, throughputField=null, timeField="T"}
+sdef JAVAX_JMX_CONSUMER match 500: javax.jms.MessageConsumer/receive**  (**)Ljavax/jms/Message;, [a=0x0000,f=0x001c]
+sdef JAVAX_JMX_CONSUMER probe ENTER SpyTimeProbe(T1)
+sdef JAVAX_JMX_CONSUMER probe ERROR SpyTimeProbe(T2)
+sdef JAVAX_JMX_CONSUMER probe RETURN SpyReturnProbe(MSG)
+sdef JAVAX_JMX_CONSUMER probe RETURN SpyTimeProbe(T2)
+sdef WLS_EJB chain ENTER: StringFormatProcessor{dstField="METHOD", expr="${IWRAP.methodDescriptor.method.name}", len=-1} | StringFormatProcessor{dstField="CLASS", expr="${IWRAP.methodDescriptor.method.declaringClass.name}", len=-1} | LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="ejb"}, DTraceInputProcessor{addFlags=7340032, defFlags=65536}, TraceAttrProcessor{attrs={"ejb.class"="${IWRAP.methodDescriptor.method.declaringClass.name}", "ejb.method"="${IWRAP.methodDescriptor.method.name}"}, traceId="<null>", type=2}]}
+sdef WLS_EJB chain ERROR: TraceFlagsProcessor{checkField=null, flags=2, traceId="<null>"} | StringFormatProcessor{dstField="MSG", expr="${ERR.message}", len=-1}
+sdef WLS_EJB chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | TraceAttrProcessor{attrs={"ejb.result"="RET"}, traceId="<null>", type=1} | ZorkaStatsCollector{actions=1, attrFlags=0, attrTemplate="byMethod", mbeanFlags=0, mbeanTemplate="zorka:type=ZorkaStats,name=EjbStats", mbsName="java", prefetchFlags=0, statFlags=16, statTemplate="${CLASS}.${METHOD}", statsCache={}, statsCacheEnabled=true, throughputField=null, timeField="T"} | ZorkaStatsCollector{actions=1, attrFlags=0, attrTemplate="stats", mbeanFlags=0, mbeanTemplate="zorka:type=ZorkaStats,name=EjbStats", mbsName="java", prefetchFlags=0, statFlags=0, statTemplate="ALL", statsCache={}, statsCacheEnabled=true, throughputField=null, timeField="T"}
+sdef WLS_EJB match 500: weblogic.ejb.container.internal.SessionLocalMethodInvoker/invoke  (**)**, [a=0x0000,f=0x0019]
+sdef WLS_EJB match 500: weblogic.ejb.container.internal.SessionRemoteMethodInvoker/invoke  (**)**, [a=0x0000,f=0x0019]
+sdef WLS_EJB probe ENTER SpyArgProbe(ARGS, 3)
+sdef WLS_EJB probe ENTER SpyArgProbe(IWRAP, 2)
+sdef WLS_EJB probe ENTER SpyTimeProbe(T1)
+sdef WLS_EJB probe ERROR SpyReturnProbe(ERR)
+sdef WLS_EJB probe ERROR SpyTimeProbe(T2)
+sdef WLS_EJB probe RETURN SpyReturnProbe(RET)
+sdef WLS_EJB probe RETURN SpyTimeProbe(T2)
+sdef WLS_HTTP chain ENTER: StringFormatProcessor{dstField="URI", expr="${REQ.requestURI}", len=-1} | LogicalFilterProcessor{mode=0, processors=[StringMatcherProcessor{srcField="URI"}, TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="http"}, TraceAttrProcessor{attrs={"http.method"="${REQ.method}", "http.url"="${URI}"}, traceId="<null>", type=2}, AttrCopyProcessor{path=[], warned=false}, DTraceInputProcessor{addFlags=2097152, defFlags=65536}]} | ZorkaStatsCollector{actions=2, attrFlags=0, attrTemplate="stats", mbeanFlags=0, mbeanTemplate="zorka:type=ZorkaStats,name=HttpStats", mbsName="java", prefetchFlags=0, statFlags=0, statTemplate="ALL", statsCache={}, statsCacheEnabled=true, throughputField=null, timeField="T"}
+sdef WLS_HTTP chain ERROR: StringFormatProcessor{dstField="ERR", expr="${EX}", len=-1} | LogicalFilterProcessor{mode=0, processors=[StringMatcherProcessor{srcField="URI"}, TraceFlagsProcessor{checkField=null, flags=2, traceId="<null>"}, TraceAttrProcessor{attrs={"jvm.exception"="ERR"}, traceId="<null>", type=1}]}
+sdef WLS_HTTP chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | UtilFnProcessor{dstField="TIME", function=1, srcField="T"} | StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1} | GetterProcessor{attrChain=["remoteUser"], dstField="USER", srcField="REQ"} | LogicalFilterProcessor{mode=0, processors=[StringMatcherProcessor{srcField="URI"}, TraceAttrProcessor{attrs={"http.status_code"="STATUS"}, traceId="<null>", type=1}, TraceFilterProcessor{defaultVal=null, maybe=[], no=[], srcField="STATUS", yes=[]}, TraceAttrProcessor{attrs={"http.user"="USER"}, traceId="<null>", type=1}, AttrCopyProcessor{path=["parameterMap"], warned=false}, AttrCopyProcessor{path=["cookies"], warned=false}, LogicalFilterProcessor{mode=0, processors=[AttrCopyProcessor{path=[], warned=false}, custom]}]} | LogicalFilterProcessor{mode=0, processors=[SetFilterProcessor{candidates=[], invert=false, srcField="STATUS"}, SpyFlagsProcessor{error=true}]} | ZorkaStatsCollector{actions=5, attrFlags=0, attrTemplate="stats", mbeanFlags=0, mbeanTemplate="zorka:type=ZorkaStats,name=HttpStats", mbsName="java", prefetchFlags=0, statFlags=0, statTemplate="ALL", statsCache={}, statsCacheEnabled=true, throughputField=null, timeField="T"}
+sdef WLS_HTTP match 500: weblogic.servlet.internal.WebAppServletContext/execute  (**)**, [a=0x0000,f=0x0019]
+sdef WLS_HTTP probe ENTER SpyArgProbe(REQ, 1)
+sdef WLS_HTTP probe ENTER SpyArgProbe(RESP, 2)
+sdef WLS_HTTP probe ENTER SpyTimeProbe(T1)
+sdef WLS_HTTP probe ERROR SpyReturnProbe(EX)
+sdef WLS_HTTP probe ERROR SpyTimeProbe(T2)
+sdef WLS_HTTP probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.proxy.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger com.bea
+trigger weblogic

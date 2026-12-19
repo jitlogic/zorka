@@ -27,7 +27,7 @@ import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 
 import java.text.MessageFormat;
 
-/** JNDI LDAP tracing (was {@code ldap.bsh}): {@code LDAP_SEARCH} and {@code LDAP_SEARCH_ATTRS}. */
+/** JNDI LDAP tracing (Module {@code ldap}): {@code LDAP_SEARCH} and {@code LDAP_SEARCH_ATTRS}. */
 public class LdapModule extends AgentModule {
 
     public LdapModule(ModuleContext ctx) {

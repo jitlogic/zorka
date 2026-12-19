@@ -34,7 +34,7 @@ import java.util.regex.Pattern;
  * All configuration files, log files etc. are located in files 
  * relative to a directory pointed by zorka.home.dir property:  
  * 
- * ${zorka.home.dir}/conf  - config (.bsh) scripts;
+ * ${zorka.home.dir}/conf  - configuration files;
  * ${zorka.home.dir}/log   - log files;
  * 
  * @author rafal.lewczuk@jitlogic.com

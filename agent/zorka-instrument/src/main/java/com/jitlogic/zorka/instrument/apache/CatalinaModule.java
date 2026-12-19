@@ -29,7 +29,7 @@ import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 import com.jitlogic.zorka.instrument.http.HttpModule;
 
 /**
- * Tomcat / Catalina request tracing and statistics (was {@code apache/catalina.bsh}): {@code CATALINA_HTTP} on
+ * Tomcat / Catalina request tracing and statistics (Module {@code apache/catalina}): {@code CATALINA_HTTP} on
  * {@code StandardEngineValve.invoke} when {@code http.instrument.catalina} is on (default yes), built from the
  * {@link HttpModule} accessors.
  */
@@ -52,7 +52,7 @@ public class CatalinaModule extends AgentModule {
     private void instrument(HttpModule http, boolean dtrace, int dtraceInputFlags) {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
-        // Chain as in catalina.bsh, null slots included (the agent skips them).
+        // Chain as in the catalina script, null slots included (the agent skips them).
         spy.add(spy.instrument("CATALINA_HTTP")
             .onEnter(spy.fetchArg("REQ", 1), spy.fetchArg("RESP", 2),
                 spy.format("URI", "${REQ.request.requestURI}"),

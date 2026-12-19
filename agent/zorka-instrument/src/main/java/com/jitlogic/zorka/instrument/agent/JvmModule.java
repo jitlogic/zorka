@@ -41,7 +41,7 @@ import java.util.ArrayList;
 import java.util.Map;
 
 /**
- * JVM monitoring (was {@code jvm.bsh}): hiccup meter, thread monitor and dumper, HTTP client tracing of the JDK's
+ * JVM monitoring (Module {@code jvm}): hiccup meter, thread monitor and dumper, HTTP client tracing of the JDK's
  * {@code HttpURLConnection}, and the {@code jvm.*} Zabbix keys of the JVM templates.
  */
 public class JvmModule extends AgentModule {
@@ -93,7 +93,7 @@ public class JvmModule extends AgentModule {
     private void httpClientTrace(boolean trace, boolean dtrace) {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
-        // Chain as in jvm.bsh, null slots included (the agent skips them).
+        // Chain as in the jvm script, null slots included (the agent skips them).
         spy.add(spy.instrument("SUN_HTTP_CLIENT_CONNECT")
             .onEnter(spy.fetchArg("THIS", 0),
                 trace ? spy.subchain(

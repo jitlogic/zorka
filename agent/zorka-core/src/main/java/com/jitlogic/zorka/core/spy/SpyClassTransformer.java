@@ -21,7 +21,6 @@ import com.jitlogic.zorka.common.stats.MethodCallStatistic;
 import com.jitlogic.zorka.common.stats.MethodCallStatistics;
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
-import com.jitlogic.zorka.core.ZorkaBshAgent;
 import com.jitlogic.zorka.core.mod.ModuleManager;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
@@ -91,10 +90,6 @@ public class SpyClassTransformer implements ClassFileTransformer {
 
     private boolean expandedFrames;
 
-    private boolean scriptsAuto;
-
-    private ZorkaBshAgent bshAgent;
-
     private volatile ModuleManager moduleManager;
 
     /**
@@ -115,14 +110,12 @@ public class SpyClassTransformer implements ClassFileTransformer {
      *
      * @param tracer reference to tracer engine object
      */
-    public SpyClassTransformer(SymbolRegistry symbolRegistry, Tracer tracer, ZorkaBshAgent bshAgent, ZorkaConfig config,
+    public SpyClassTransformer(SymbolRegistry symbolRegistry, Tracer tracer, ZorkaConfig config,
                                MethodCallStatistics statistics, SpyRetransformer retransformer) {
         this.symbolRegistry = symbolRegistry;
         this.tracer = tracer;
-        this.bshAgent = bshAgent;
         this.computeFrames = config.boolCfg("zorka.spy.compute.frames", true);
         this.useCustomResolver = config.boolCfg("zorka.spy.custom.resolver", true);
-        this.scriptsAuto = config.boolCfg("scripts.auto", true);
         this.retransformer = retransformer;
         this.expandedFrames = config.boolCfg("zorka.spy.expanded.frames", false);
 
@@ -282,7 +275,7 @@ public class SpyClassTransformer implements ClassFileTransformer {
     }
 
     /**
-     * Sets the Module Manager probed for Module Triggers in registry mode (BSH probing is used otherwise).
+     * Sets the Module Manager probed for Module Triggers of each class being loaded.
      */
     public void setModuleManager(ModuleManager moduleManager) {
         this.moduleManager = moduleManager;
@@ -320,10 +313,8 @@ public class SpyClassTransformer implements ClassFileTransformer {
         String clazzName = className.replace('/', '.');
 
         ModuleManager mm = moduleManager;
-        if (mm != null && mm.isEnabled()) {
+        if (mm != null) {
             mm.probe(clazzName);
-        } else if (scriptsAuto) {
-            bshAgent.probe(clazzName);
         }
 
         Set<String> currentTransforms = currentTransformsTL.get();

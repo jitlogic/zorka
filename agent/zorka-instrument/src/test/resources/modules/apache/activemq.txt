@@ -1,0 +1,25 @@
+requires http
+requires jvm
+requires servers/jetty
+requires tracer
+sdef JETTY_HTTP chain ENTER: StringFormatProcessor{dstField="URI", expr="${REQ.requestURI}", len=-1} | LogicalFilterProcessor{mode=0, processors=[StringMatcherProcessor{srcField="URI"}, TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="http"}, TraceAttrProcessor{attrs={"http.url"="URI"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"http.method"="${REQ.method}"}, traceId="<null>", type=2}, AttrCopyProcessor{path=[], warned=false}]} | DTraceInputProcessor{addFlags=2097152, defFlags=65536} | ZorkaStatsCollector{actions=2, attrFlags=0, attrTemplate="stats", mbeanFlags=0, mbeanTemplate="zorka:type=ZorkaStats,name=HttpStats", mbsName="java", prefetchFlags=0, statFlags=0, statTemplate="ALL", statsCache={}, statsCacheEnabled=true, throughputField=null, timeField="T"}
+sdef JETTY_HTTP chain ERROR: StringFormatProcessor{dstField="ERR", expr="${EX}", len=-1} | LogicalFilterProcessor{mode=0, processors=[StringMatcherProcessor{srcField="URI"}, TraceFlagsProcessor{checkField=null, flags=2, traceId="<null>"}, TraceAttrProcessor{attrs={"jvm.exception"="ERR"}, traceId="<null>", type=1}]}
+sdef JETTY_HTTP chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | UtilFnProcessor{dstField="TIME", function=1, srcField="T"} | StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1} | GetterProcessor{attrChain=["remoteUser"], dstField="USER", srcField="REQ"} | LogicalFilterProcessor{mode=0, processors=[StringMatcherProcessor{srcField="URI"}, TraceAttrProcessor{attrs={"http.status_code"="STATUS"}, traceId="<null>", type=1}, TraceFilterProcessor{defaultVal=null, maybe=[], no=[], srcField="STATUS", yes=[]}, TraceAttrProcessor{attrs={"http.user"="USER"}, traceId="<null>", type=1}, AttrCopyProcessor{path=["parameterMap"], warned=false}, AttrCopyProcessor{path=["cookies"], warned=false}, LogicalFilterProcessor{mode=0, processors=[AttrCopyProcessor{path=[], warned=false}, custom]}]} | LogicalFilterProcessor{mode=0, processors=[SetFilterProcessor{candidates=[], invert=false, srcField="STATUS"}, SpyFlagsProcessor{error=true}]} | ZorkaStatsCollector{actions=5, attrFlags=0, attrTemplate="stats", mbeanFlags=0, mbeanTemplate="zorka:type=ZorkaStats,name=HttpStats", mbsName="java", prefetchFlags=0, statFlags=0, statTemplate="ALL", statsCache={}, statsCacheEnabled=true, throughputField=null, timeField="T"}
+sdef JETTY_HTTP match 500: org.eclipse.jetty.servlet.ServletHandler/doHandle  (**)**, [a=0x0001,f=0x0009]
+sdef JETTY_HTTP probe ENTER SpyArgProbe(REQ, 2)
+sdef JETTY_HTTP probe ENTER SpyArgProbe(RESP, 4)
+sdef JETTY_HTTP probe ENTER SpyTimeProbe(T1)
+sdef JETTY_HTTP probe ERROR SpyReturnProbe(EX)
+sdef JETTY_HTTP probe ERROR SpyTimeProbe(T2)
+sdef JETTY_HTTP probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.proxy.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger org.apache.activemq

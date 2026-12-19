@@ -27,7 +27,7 @@ import com.jitlogic.zorka.core.integ.zabbix.ZabbixActiveAgent;
 import com.jitlogic.zorka.core.integ.TcpService;
 
 /**
- * Zabbix agent (was {@code zabbix.bsh}): starts the passive listener ({@code zabbix}, default yes) and the active
+ * Zabbix agent (Module {@code zabbix}): starts the passive listener ({@code zabbix}, default yes) and the active
  * agent ({@code zabbix.active}, default no), stops them with the Module, and answers the {@code agent.*} keys of
  * the Zabbix agent templates.
  */

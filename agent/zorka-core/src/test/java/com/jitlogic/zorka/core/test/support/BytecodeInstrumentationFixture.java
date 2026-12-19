@@ -57,7 +57,6 @@ public class BytecodeInstrumentationFixture extends ZorkaFixture {
         engine = new TestSpyTransformer(
             agentInstance.getSymbolRegistry(),
             agentInstance.getTracer(),
-            agentInstance.getZorkaAgent(),
             agentInstance.getConfig(),
             agentInstance.getRetransformer());
         submitter = new TestLSubmitter();

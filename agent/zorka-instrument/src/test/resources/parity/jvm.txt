@@ -1,1 +1,0 @@
-prop jvm.httpclient.trace = yes

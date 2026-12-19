@@ -69,8 +69,6 @@
 
     <modules>
         <module>zorka-api</module>
-        <module>zorka-bsh-core</module>
-        <module>zorka-bsh-shell</module>
         <module>zorka-core</module>
         <module>zorka-ext-testkit</module>
         <module>zorka-ext-sample</module>

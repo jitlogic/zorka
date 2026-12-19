@@ -151,7 +151,7 @@ public final class ExtensionTestKit implements AutoCloseable {
     }
 
     /**
-     * Builds and starts the agent: registry mode with no Module listed (Modules are created by
+     * Builds and starts the agent: no Module listed (Modules are created by
      * {@link #trigger}, {@link #module} or the Extension's own listing), local tracer on, Zabbix, HTTP, outputs and
      * the diagnostics MBean off.
      *
@@ -204,8 +204,6 @@ public final class ExtensionTestKit implements AutoCloseable {
         p.setProperty("tracer", "yes");
         p.setProperty("tracer.net", "no");
         p.setProperty("tracer.file", "no");
-        p.setProperty("scripts", "");
-        p.setProperty("scripts.auto", "no");
         p.setProperty("modules", "");
         p.setProperty("modules.auto", "yes");
         if (jar != null) {
@@ -428,7 +426,7 @@ public final class ExtensionTestKit implements AutoCloseable {
     // Zabbix Keys
 
     /**
-     * Answers a Zabbix query with the agent's key dispatcher (no BSH fallback), e.g. {@code sample.requests[]}.
+     * Answers a Zabbix query with the agent's key dispatcher, e.g. {@code sample.requests[]}.
      * Keys exist for Modules that have been created.
      *
      * @return the key's result as text; {@code ZBX_NOTSUPPORTED} for an unknown key, a wrong argument list, an error
@@ -442,7 +440,7 @@ public final class ExtensionTestKit implements AutoCloseable {
                 t.setDaemon(true);
                 return t;
             });
-            dispatcher = new ZabbixKeyDispatcher(a.getZabbixKeyRegistry(), null, Runnable::run, keyExecutor, 5000, null);
+            dispatcher = new ZabbixKeyDispatcher(a.getZabbixKeyRegistry(), null, Runnable::run, keyExecutor, 5000);
         }
         final AtomicReference<Object> reply = new AtomicReference<Object>();
         final CountDownLatch done = new CountDownLatch(1);

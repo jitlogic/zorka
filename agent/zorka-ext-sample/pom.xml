@@ -11,7 +11,7 @@
     </parent>
 
     <!--
-        Sample Extension (replaces sample.bsh): a catalog, a triggered Module, a lambda processor, a Dyn.as interface,
+        Sample Extension: a catalog, a triggered Module, a lambda processor, a Dyn.as interface,
         a Zabbix Key and a stop hook. It sees only the Extension API (provided: the agent has it), so the jar holds
         its own classes and nothing else. Java 8 bytecode (parent's release 8).
     -->

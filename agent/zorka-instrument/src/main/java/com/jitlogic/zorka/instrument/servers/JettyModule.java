@@ -27,7 +27,7 @@ import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 import com.jitlogic.zorka.instrument.http.HttpModule;
 
 /**
- * Jetty request tracing and statistics (was {@code servers/jetty.bsh}): {@code JETTY_HTTP} on
+ * Jetty request tracing and statistics (Module {@code servers/jetty}): {@code JETTY_HTTP} on
  * {@code ServletHandler.doHandle} when {@code http.instrument.jetty} is on (default yes), built from the
  * {@link HttpModule} accessors. Required by {@code apache/activemq}.
  */
@@ -53,7 +53,7 @@ public class JettyModule extends AgentModule {
     private void instrument(HttpModule http, boolean dtrace, int dtraceInputFlags) {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
-        // Chain as in jetty.bsh (no onReturn, no tracer.markError() on submit), null slots included.
+        // Chain as in the jetty script (no onReturn, no tracer.markError() on submit), null slots included.
         spy.add(spy.instrument("JETTY_HTTP")
             .onEnter(spy.fetchArg("REQ", 2), spy.fetchArg("RESP", 4),
                 spy.format("URI", "${REQ.requestURI}"),

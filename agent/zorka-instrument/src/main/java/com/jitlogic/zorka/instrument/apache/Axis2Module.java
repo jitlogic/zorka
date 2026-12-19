@@ -24,7 +24,7 @@ import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 import com.jitlogic.zorka.instrument.soap.SoapModule;
 
-/** Apache Axis2 server tracing (was {@code apache/axis2.bsh}): {@code AXIS2_SERVER_INVOKE}. */
+/** Apache Axis2 server tracing (Module {@code apache/axis2}): {@code AXIS2_SERVER_INVOKE}. */
 public class Axis2Module extends AgentModule {
 
     public Axis2Module(ModuleContext ctx) {

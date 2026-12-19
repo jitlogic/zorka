@@ -4,8 +4,8 @@ import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.ModuleContext;
 
 /**
- * Spring version switch (was {@code libs/spring.bsh}): {@code spring.version} 5 (default) loads {@code libs/spring5}.
- * Any other value, including the 3 that loaded {@code spring3.bsh} before, only logs a warning.
+ * Spring version switch (Module {@code libs/spring}): {@code spring.version} 5 (default) loads {@code libs/spring5}.
+ * Any other value, including the 3 that loaded the {@code spring3} script before, only logs a warning.
  */
 public class SpringModule extends AgentModule {
 

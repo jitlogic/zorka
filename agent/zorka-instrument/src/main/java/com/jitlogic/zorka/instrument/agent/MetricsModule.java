@@ -40,7 +40,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Metrics (was {@code metrics.bsh}): JVM and agent statistics scanned from JMX and pushed to InfluxDB, OpenTSDB,
+ * Metrics (Module {@code metrics}): JVM and agent statistics scanned from JMX and pushed to InfluxDB, OpenTSDB,
  * Graphite or a Prometheus push gateway, or published for Prometheus at {@code /metrics} of the agent's HTTP
  * service. Runs when {@code metrics} is on (default: when any of those outputs is on).
  */
@@ -209,7 +209,7 @@ public class MetricsModule extends AgentModule {
         return url + (url.endsWith("/") ? "" : "/") + path;
     }
 
-    /** The TCP output takes what the push output gives it, as metrics.bsh passed it (generics aside). */
+    /** The TCP output takes what the push output gives it, as the metrics script passed it (generics aside). */
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static ZorkaSubmitter<PerfTextChunk> chunks(TcpTextOutput tcp) {
         return (ZorkaSubmitter) tcp;

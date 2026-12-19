@@ -21,7 +21,7 @@ import java.io.IOException;
 
 /**
  * Zorka request handler receives, parses incoming requests and sends replies.
- * Implementations of this interface handle specific protocols, eg. Zabbix or Nagios.
+ * Implementations of this interface handle specific protocols, eg. Zabbix.
  *
  * @author rafal.lewczuk@jitlogic.com
  */

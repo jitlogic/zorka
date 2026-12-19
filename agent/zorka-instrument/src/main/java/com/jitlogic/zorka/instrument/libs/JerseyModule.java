@@ -24,7 +24,7 @@ import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 import com.jitlogic.zorka.instrument.rest.RestModule;
 
-/** Jersey 2 server tracing (was {@code libs/jersey.bsh}): {@code JERSEY2_SERVICE}. */
+/** Jersey 2 server tracing (Module {@code libs/jersey}): {@code JERSEY2_SERVICE}. */
 public class JerseyModule extends AgentModule {
 
     public JerseyModule(ModuleContext ctx) {

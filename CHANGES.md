@@ -67,6 +67,13 @@ Zorka 3.0.0 (unreleased): monorepo
 * bundled Zabbix templates: removed those of dropped Modules (JBoss 4-7, WildFly, WebSphere, Mule ESB, Flex, CAS) and
   items that never worked (`http.sla`, `sql.avg1`, the audit and trapper-only log templates); `http.avg15` fixed in the
   HTTP multi template; a unit test resolves every item key of the remaining templates against the Module keys;
+* BeanShell and scripts removed, Modules are the default: `modules = init` and `modules.auto = yes` out of the box;
+  the keys `scripts`, `scripts.auto` and `zorka.scripts.dir`, `auto.<prefix>` rules naming a `.bsh` script and `.bsh`
+  files in the scripts directory are ignored with one warning each; script functions over Zabbix (e.g. `2+3`,
+  `zorka.require[...]`) are gone and answer `ZBX_NOTSUPPORTED`; the agent jar no longer bundles BeanShell;
+* `zorka.allow` (the allowlist of script functions callable over Zabbix) is removed;
+* Nagios leftovers removed: the unused NRPE agent base class and the Diagnostic MBean attributes `NagiosRequests`,
+  `NagiosErrors` and `NagiosTime` (`zorka:type=ZorkaStats,name=Diagnostic`);
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

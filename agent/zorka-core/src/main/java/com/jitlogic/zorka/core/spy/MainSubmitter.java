@@ -17,7 +17,6 @@
 
 package com.jitlogic.zorka.core.spy;
 
-import bsh.EvalError;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.core.spy.stracer.STracer;
 import org.slf4j.Logger;
@@ -85,9 +84,6 @@ public class MainSubmitter {
             } else if (log.isDebugEnabled()) {
                 log.debug("Skipping submit because submitter is not set.");
             }
-        } catch (EvalError e) {
-            log.debug("Error submitting value from instrumented code: ", e);
-            AgentDiagnostics.inc(AgentDiagnostics.SPY_ERRORS);
         } catch (Throwable e) {
             // This is special case. We must catch everything going out of agent, even OOM errors.
             log.debug("Error submitting value from instrumented code: ", e);

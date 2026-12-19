@@ -34,7 +34,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * SQL instrumentation shared by the JDBC driver Modules (was {@code sql.bsh}): statistics (optionally tagged by
+ * SQL instrumentation shared by the JDBC driver Modules (Module {@code sql}): statistics (optionally tagged by
  * statement), trace attributes, distributed tracing and the {@code sql.*} Zabbix keys. A driver Module builds its
  * spy definitions with {@link #instrumentStmt} and {@link #instrumentPStmt} and adds a matcher to each.
  */

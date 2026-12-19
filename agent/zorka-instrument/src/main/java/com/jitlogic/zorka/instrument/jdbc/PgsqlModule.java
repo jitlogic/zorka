@@ -28,7 +28,7 @@ import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.sql.SqlModule;
 
 /**
- * PostgreSQL driver (was {@code jdbc/pgsql.bsh}). With {@code sql.params} the traces of prepared statements get
+ * PostgreSQL driver (Module {@code jdbc/pgsql}). With {@code sql.params} the traces of prepared statements get
  * the statement parameters as attributes {@code args.count}, {@code args.1}, ...
  */
 public class PgsqlModule extends AgentModule {

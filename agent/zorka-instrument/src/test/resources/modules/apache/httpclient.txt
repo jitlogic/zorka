@@ -1,0 +1,34 @@
+requires tracer
+sdef APACHE_HTTPCLIENT3_EXECUTE chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="http"}, TraceAttrProcessor{attrs={"http.method"="${METHOD.name}", "http.url"="${METHOD.URI}"}, traceId="<null>", type=2}, DTraceOutputProcessor{addFlags=1048576, delFlags=0}, custom]}
+sdef APACHE_HTTPCLIENT3_EXECUTE chain ERROR: TraceFlagsProcessor{checkField=null, flags=2, traceId="<null>"}
+sdef APACHE_HTTPCLIENT3_EXECUTE chain RETURN: TraceAttrProcessor{attrs={"RET"="RET"}, traceId="<null>", type=1}
+sdef APACHE_HTTPCLIENT3_EXECUTE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"http.status_code"="${METHOD.statusCode}"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"http.status_line"="${METHOD.getStatusLine}"}, traceId="<null>", type=2}, AttrCopyProcessor{path=["requestHeaders"], warned=false}, AttrCopyProcessor{path=["responseHeaders"], warned=false}]}
+sdef APACHE_HTTPCLIENT3_EXECUTE match 500: org.apache.commons.httpclient.HttpClient/executeMethod  (Lorg/apache/commons/httpclient/HostConfiguration;Lorg/apache/commons/httpclient/HttpMethod;Lorg/apache/commons/httpclient/HttpState;**)I, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPCLIENT3_EXECUTE probe ENTER SpyArgProbe(METHOD, 2)
+sdef APACHE_HTTPCLIENT3_EXECUTE probe ENTER SpyTimeProbe(T1)
+sdef APACHE_HTTPCLIENT3_EXECUTE probe ERROR SpyTimeProbe(T2)
+sdef APACHE_HTTPCLIENT3_EXECUTE probe RETURN SpyReturnProbe(RET)
+sdef APACHE_HTTPCLIENT3_EXECUTE probe RETURN SpyTimeProbe(T2)
+sdef APACHE_HTTPCLIENT_4_DO_EXECUTE chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="http"}, TraceAttrProcessor{attrs={"http.method"="${REQ.requestLine.method}", "http.url"="${REQ.requestLine.uri}", "peer.host"="${TGT.hostName}", "peer.port"="${TGT.port}"}, traceId="<null>", type=2}, DTraceOutputProcessor{addFlags=1048576, delFlags=0}, custom]}
+sdef APACHE_HTTPCLIENT_4_DO_EXECUTE chain ERROR: TraceFlagsProcessor{checkField=null, flags=2, traceId="<null>"}
+sdef APACHE_HTTPCLIENT_4_DO_EXECUTE chain RETURN: LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"http.status_code"="${RET.statusLine.statusCode}"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"http.status_line"="${RET.statusLine.reasonPhrase}"}, traceId="<null>", type=2}]}
+sdef APACHE_HTTPCLIENT_4_DO_EXECUTE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | LogicalFilterProcessor{mode=0, processors=[AttrCopyProcessor{path=["allHeaders"], warned=false}, AttrCopyProcessor{path=["allHeaders"], warned=false}]}
+sdef APACHE_HTTPCLIENT_4_DO_EXECUTE match 500: org.apache.*/doExecute  (Lorg/apache/http/HttpHost;Lorg/apache/http/HttpRequest;Lorg/apache/http/protocol/HttpContext;**)Lorg/apache/http/client/methods/CloseableHttpResponse;, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPCLIENT_4_DO_EXECUTE probe ENTER SpyArgProbe(REQ, 2)
+sdef APACHE_HTTPCLIENT_4_DO_EXECUTE probe ENTER SpyArgProbe(TGT, 1)
+sdef APACHE_HTTPCLIENT_4_DO_EXECUTE probe ENTER SpyTimeProbe(T1)
+sdef APACHE_HTTPCLIENT_4_DO_EXECUTE probe ERROR SpyTimeProbe(T2)
+sdef APACHE_HTTPCLIENT_4_DO_EXECUTE probe RETURN SpyReturnProbe(RET)
+sdef APACHE_HTTPCLIENT_4_DO_EXECUTE probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.proxy.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger org.apache.commons.httpclient
+trigger org.apache.http

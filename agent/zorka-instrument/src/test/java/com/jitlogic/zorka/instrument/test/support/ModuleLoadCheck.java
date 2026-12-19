@@ -18,7 +18,7 @@ import java.util.Map;
  * or more entries, all of them together. It uses no JUnit class: the class loading safety tests run it inside the
  * recording class loader.
  *
- * <p>Which spy definitions a Module registers is not checked here (the parity harness, then golden files, do
+ * <p>Which spy definitions a Module registers is not checked here (ModuleGoldenUnitTest does
  * that); only that each registered one can instrument something.</p>
  */
 public final class ModuleLoadCheck {

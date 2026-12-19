@@ -24,7 +24,7 @@ import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 
 /**
- * SOAP settings shared by the web service Modules (was {@code soap.bsh}): {@code soap.*} keys through accessors, the
+ * SOAP settings shared by the web service Modules (Module {@code soap}): {@code soap.*} keys through accessors, the
  * {@code soap.discovery} key and the Zabbix tag {@code SOAP}. It has no spy definitions of its own.
  */
 public class SoapModule extends AgentModule {

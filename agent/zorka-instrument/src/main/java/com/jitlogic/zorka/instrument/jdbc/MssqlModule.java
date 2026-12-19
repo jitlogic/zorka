@@ -23,7 +23,7 @@ import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.sql.SqlModule;
 
-/** Microsoft SQL Server driver (was {@code jdbc/mssql.bsh}). */
+/** Microsoft SQL Server driver (Module {@code jdbc/mssql}). */
 public class MssqlModule extends AgentModule {
 
     public MssqlModule(ModuleContext ctx) {

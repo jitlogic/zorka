@@ -23,7 +23,7 @@ import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.sql.SqlModule;
 
-/** IBM DB2 driver (was {@code jdbc/db2.bsh}). */
+/** IBM DB2 driver (Module {@code jdbc/db2}). */
 public class Db2Module extends AgentModule {
 
     public Db2Module(ModuleContext ctx) {

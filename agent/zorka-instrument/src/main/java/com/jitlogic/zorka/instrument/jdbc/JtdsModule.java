@@ -23,7 +23,7 @@ import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.sql.SqlModule;
 
-/** jTDS driver (was {@code jdbc/jtds.bsh}). */
+/** jTDS driver (Module {@code jdbc/jtds}). */
 public class JtdsModule extends AgentModule {
 
     public JtdsModule(ModuleContext ctx) {

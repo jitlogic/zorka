@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.function.BiConsumer;
 
 /**
- * Apache HTTP clients (was {@code apache/httpclient.bsh}): commons-httpclient 3.x ({@code APACHE_HTTPCLIENT3_EXECUTE})
+ * Apache HTTP clients (Module {@code apache/httpclient}): commons-httpclient 3.x ({@code APACHE_HTTPCLIENT3_EXECUTE})
  * and httpcomponents 4.x ({@code APACHE_HTTPCLIENT_4_DO_EXECUTE}) requests as {@code http} traces.
  */
 public class HttpClientModule extends AgentModule {

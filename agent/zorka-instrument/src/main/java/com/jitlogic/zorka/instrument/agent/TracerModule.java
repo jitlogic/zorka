@@ -33,7 +33,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Tracer setup (was {@code tracer.bsh}): matchers, outputs and settings when {@code tracer} is on, the Zipkin output
+ * Tracer setup (Module {@code tracer}): matchers, outputs and settings when {@code tracer} is on, the Zipkin output
  * when {@code tracer.output.zipkin} is on. Other Modules read the tracer flags through its accessors.
  */
 public class TracerModule extends AgentModule {

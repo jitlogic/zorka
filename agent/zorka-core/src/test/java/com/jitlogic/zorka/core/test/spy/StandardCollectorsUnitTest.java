@@ -28,8 +28,6 @@ import org.junit.Test;
 
 import static org.junit.Assert.*;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 
 import static com.jitlogic.zorka.core.test.support.CoreTestUtil.getAttr;
@@ -37,47 +35,16 @@ import static com.jitlogic.zorka.core.test.support.CoreTestUtil.getAttr;
 
 public class StandardCollectorsUnitTest extends ZorkaFixture {
 
-    private List<Object> results = new ArrayList<Object>();
-
-    // Don't remove. This is used from test BSH scripts.
-    public void result(Object result) {
-        results.add(result);
-    }
-
     protected SpyContext ctx;
     protected SpyDefinition sdef;
     protected Map<String, Object> record;
 
     @Before
     public void setUp() {
-        zorkaAgent.put("test", this);
-
         sdef = spy.instance("x");
         ctx = new SpyContext(sdef, "some.Class", "someMethod", "()V", 1);
 
         record = ZorkaUtil.map(".CTX", ctx, ".STAGE", 0, ".STAGES", 0);
-    }
-
-
-    @Test
-    public void testFixtureIsWorkingProperly() throws Exception {
-        zorkaAgent.eval("test.result(10)");
-
-        assertEquals("should find one result", 1, results.size());
-        assertEquals("result should be an integer", 10, results.get(0));
-    }
-
-
-    @Test
-    public void testCollectRecordViaBshFuncManual() throws Exception {
-        zorkaAgent.eval("process(obj) { test.result(obj); }");
-        SpyProcessor col = (SpyProcessor) zorkaAgent.eval(
-                "(com.jitlogic.zorka.api.SpyProcessor)this");
-
-        col.process(record);
-
-        assertEquals("should submit one result", 1, results.size());
-        assertEquals("result should be Spy record", record, results.get(0));
     }
 
 

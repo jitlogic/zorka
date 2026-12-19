@@ -25,7 +25,7 @@ import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.http.HttpModule;
 
 /**
- * Grizzly request tracing and statistics (was {@code servers/grizzly.bsh}): {@code GRIZZLY_HTTP} on
+ * Grizzly request tracing and statistics (Module {@code servers/grizzly}): {@code GRIZZLY_HTTP} on
  * {@code HttpHandler.doHandle} when {@code http.instrument.grizzly} is on (default yes), built from the
  * {@link HttpModule} accessors.
  */
@@ -46,7 +46,7 @@ public class GrizzlyModule extends AgentModule {
     private void instrument(HttpModule http, boolean dtrace, int dtraceInputFlags) {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
-        // Chain as in grizzly.bsh, null slots included (the agent skips them).
+        // Chain as in the grizzly script, null slots included (the agent skips them).
         spy.add(spy.instrument("GRIZZLY_HTTP")
             .onEnter(spy.fetchArg("REQ", 1), spy.fetchArg("RESP", 2),
                 spy.format("URI", "${REQ.request.requestURI}"),

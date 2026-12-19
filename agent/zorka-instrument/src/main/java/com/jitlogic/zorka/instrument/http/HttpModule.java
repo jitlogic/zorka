@@ -37,7 +37,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Shared HTTP setup (was {@code http.bsh}): reads the {@code http.*} keys once and builds the pieces every servlet
+ * Shared HTTP setup (Module {@code http}): reads the {@code http.*} keys once and builds the pieces every servlet
  * container Module uses (qualifiers, the tags chain, parameter, cookie and header copies); instruments generic
  * servlets ({@code SERVLET_HTTP}) when {@code http.instrument.servlet} is on; answers the {@code http.*} Zabbix keys.
  */
@@ -133,7 +133,7 @@ public class HttpModule extends AgentModule {
         }
     }
 
-    /** One flat chain, as {@code http.bsh} built with {@code subchain(...).with(...)}. */
+    /** One flat chain, as the {@code http} script built with {@code subchain(...).with(...)}. */
     private SpyProcessor tagsChain(ModuleConfig cfg, Spy spy) {
         ctx.log().info("Enabling HTTP tagging ...");
         List<SpyProcessor> chain = new ArrayList<SpyProcessor>();
@@ -154,7 +154,7 @@ public class HttpModule extends AgentModule {
     }
 
     private void servlet(Spy spy, Tracer tracer, boolean dtrace, int dtraceInputFlags) {
-        // Chain as in http.bsh, null slots included (the agent skips them).
+        // Chain as in the http script, null slots included (the agent skips them).
         spy.add(spy.instrument("SERVLET_HTTP")
             .onEnter(
                 spy.fetchArg("THIS", 0), spy.fetchArg("REQ", 1), spy.fetchArg("RESP", 2),

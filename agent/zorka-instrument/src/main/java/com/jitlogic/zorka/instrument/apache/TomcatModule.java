@@ -24,7 +24,7 @@ import com.jitlogic.zorka.instrument.agent.JvmModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 
 /**
- * Tomcat monitoring (was {@code apache/tomcat.bsh}): requires {@link CatalinaModule} for request tracing, registers
+ * Tomcat monitoring (Module {@code apache/tomcat}): requires {@link CatalinaModule} for request tracing, registers
  * the platform MBean server, and answers the {@code tomcat.*} Zabbix keys over the {@code Catalina:*} MBeans.
  */
 public class TomcatModule extends AgentModule {

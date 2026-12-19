@@ -49,8 +49,9 @@ import java.util.concurrent.TimeUnit;
  * }
  * </pre>
  *
- * <p>Without {@link Builder#modules(String...)} the key {@code modules} is unset: the agent runs in BSH mode and
- * loads no Module (and, with the base properties, no script).</p>
+ * <p>Without {@link Builder#modules(String...)} the key {@code modules} is empty: the agent creates no Module
+ * (not even the default {@code init}). {@link Builder#unset(String...)} resets keys to their defaults, for tests of
+ * the defaults.</p>
  */
 public final class InstrumentFixture implements AutoCloseable {
 
@@ -61,7 +62,8 @@ public final class InstrumentFixture implements AutoCloseable {
         private final Properties extra = new Properties();
         private boolean tracer;
         private boolean dtrace;
-        private String modules;
+        private String modules = "";
+        private final List<String> unset = new ArrayList<String>();
 
         private Builder() {
         }
@@ -103,6 +105,15 @@ public final class InstrumentFixture implements AutoCloseable {
             return this;
         }
 
+        /**
+         * Resets keys to the agent's defaults (core {@code zorka.properties}; removed when it has none), as for a
+         * configuration that does not set them. Applied after everything else.
+         */
+        public Builder unset(String... keys) {
+            unset.addAll(Arrays.asList(keys));
+            return this;
+        }
+
         /** Creates the agent and starts it. */
         public InstrumentFixture start() {
             List<ModuleCatalog> cs = new ArrayList<ModuleCatalog>(catalogs);
@@ -118,11 +129,17 @@ public final class InstrumentFixture implements AutoCloseable {
             Properties props = baseProperties(home);
             props.setProperty("tracer", tracer ? "yes" : "no");
             props.setProperty("tracer.distributed", dtrace ? "yes" : "no");
-            if (modules != null) {
-                props.setProperty("modules", modules);
-            }
+            props.setProperty("modules", modules);
             for (String k : extra.stringPropertyNames()) {
                 props.setProperty(k, extra.getProperty(k));
+            }
+            Properties defaults = ZorkaConfig.defaultProperties(AgentConfig.DEFAULT_CONF_PATH);
+            for (String k : unset) {
+                if (defaults.containsKey(k)) {
+                    props.setProperty(k, defaults.getProperty(k));
+                } else {
+                    props.remove(k);
+                }
             }
             return new InstrumentFixture(home, props, cs);
         }
@@ -142,8 +159,6 @@ public final class InstrumentFixture implements AutoCloseable {
         p.setProperty("spy", "yes");
         p.setProperty("zabbix", "no");
         p.setProperty("zabbix.active", "no");
-        p.setProperty("scripts", "");
-        p.setProperty("scripts.auto", "no");
         p.setProperty("modules.auto", "no");
         p.setProperty("tracer.net", "no");
         p.setProperty("tracer.file", "no");
@@ -196,8 +211,7 @@ public final class InstrumentFixture implements AutoCloseable {
     }
 
     /**
-     * @return ids of the created Modules, in creation order (a required Module before its requirer); empty in BSH
-     *         mode
+     * @return ids of the created Modules, in creation order (a required Module before its requirer)
      * @throws IllegalStateException after {@link #close()}
      */
     public List<String> createdModules() {
@@ -206,7 +220,7 @@ public final class InstrumentFixture implements AutoCloseable {
     }
 
     /**
-     * @return the created Module of a class; null when there is none (also in BSH mode)
+     * @return the created Module of a class; null when there is none
      * @throws IllegalStateException after {@link #close()}
      */
     public <T extends AgentModule> T module(Class<T> moduleClass) {

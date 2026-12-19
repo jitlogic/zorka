@@ -77,16 +77,6 @@ public class ModuleTriggerUnitTest extends ZorkaFixture {
     }
 
     @Test
-    public void bshRuleIsIgnoredInRegistryMode() throws Exception {
-        long errors = configErrors();
-        assertEquals("test.bsh", configProperties.getProperty("auto." + TestModules.PROBE_PREFIX));
-        load(TPROBE1);
-        assertNull(zorkaAgent.get("test_bsh"));
-        assertTrue(zorkaAgent.getLoadedScripts().isEmpty());
-        assertEquals(errors, configErrors());
-    }
-
-    @Test
     public void triggerFiresOnce() throws Exception {
         load(TPROBE1);
         load(TPROBE1);

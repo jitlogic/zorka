@@ -28,7 +28,7 @@ import com.jitlogic.zorka.instrument.jms.JmsModule;
 import com.jitlogic.zorka.instrument.libs.JerseyModule;
 
 /**
- * Oracle GlassFish EJB tracing and statistics (was {@code servers/glassfish.bsh}): {@code GLASSFISH_EJB} when
+ * Oracle GlassFish EJB tracing and statistics (Module {@code servers/glassfish}): {@code GLASSFISH_EJB} when
  * {@code ejb} is on, built from the {@link EjbModule} accessors. Also requires {@code jms}, {@code servers/grizzly}
  * (its HTTP) and {@code libs/jersey}.
  */
@@ -57,7 +57,7 @@ public class GlassfishModule extends AgentModule {
     private void glassfishEjb(EjbModule ejb, boolean dtrace, int dtraceInputFlags) {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
-        // As glassfish.bsh, plus the METHOD and CLASS formats it never had (Fix: as JBOSS_EJB).
+        // As the glassfish script, plus the METHOD and CLASS formats it never had (Fix: as JBOSS_EJB).
         spy.add(spy.instrument("GLASSFISH_EJB")
             .onEnter(
                 spy.fetchArg("MDESC", 2), spy.fetchArg("ARGS", 3),

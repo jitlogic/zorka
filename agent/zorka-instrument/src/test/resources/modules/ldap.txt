@@ -1,0 +1,33 @@
+requires tracer
+sdef LDAP_SEARCH chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"}, DTraceOutputProcessor{addFlags=1048576, delFlags=0}, TraceAttrProcessor{attrs={"db.instance"="${NAME}", "db.statement"="${FILTER}", "db.type"="ldap"}, traceId="<null>", type=2}]}
+sdef LDAP_SEARCH chain ERROR: TraceFlagsProcessor{checkField=null, flags=2, traceId="<null>"}
+sdef LDAP_SEARCH chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | ZorkaStatsCollector{actions=1, attrFlags=0, attrTemplate="stats", mbeanFlags=0, mbeanTemplate="zorka:type=ZorkaStats,name=Ldap", mbsName="java", prefetchFlags=0, statFlags=0, statTemplate="ALL", statsCache={}, statsCacheEnabled=true, throughputField=null, timeField="T"}
+sdef LDAP_SEARCH match 500: javax.naming.directory.InitialDirContext/search  (Ljava/lang/String;Ljava/lang/String;Ljavax/naming/directory/SearchControls;**)**, [a=0x0000,f=0x0019]
+sdef LDAP_SEARCH match 500: javax.naming.directory.InitialDirContext/search  (Ljava/lang/String;Ljavax/naming/directory/Attributes;**)**, [a=0x0000,f=0x0019]
+sdef LDAP_SEARCH match 500: javax.naming.directory.InitialDirContext/search  (Ljavax/naming/Name;**)**, [a=0x0000,f=0x0019]
+sdef LDAP_SEARCH probe ENTER SpyArgProbe(FILTER, 2)
+sdef LDAP_SEARCH probe ENTER SpyArgProbe(NAME, 1)
+sdef LDAP_SEARCH probe ENTER SpyTimeProbe(T1)
+sdef LDAP_SEARCH probe ERROR SpyTimeProbe(T2)
+sdef LDAP_SEARCH probe RETURN SpyTimeProbe(T2)
+sdef LDAP_SEARCH_ATTRS chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"}, DTraceOutputProcessor{addFlags=1048576, delFlags=0}, TraceAttrProcessor{attrs={"db.instance"="${NAME}", "db.type"="ldap"}, traceId="<null>", type=2}, custom]}
+sdef LDAP_SEARCH_ATTRS chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | ZorkaStatsCollector{actions=1, attrFlags=0, attrTemplate="stats", mbeanFlags=0, mbeanTemplate="zorka:type=ZorkaStats,name=Ldap", mbsName="java", prefetchFlags=0, statFlags=0, statTemplate="ALL", statsCache={}, statsCacheEnabled=true, throughputField=null, timeField="T"}
+sdef LDAP_SEARCH_ATTRS match 500: javax.naming.directory.InitialDirContext/search  (Ljava/lang/String;Ljava/lang/String;[Ljava/lang/Object;Ljavax/naming/directory/SearchControls;**)**, [a=0x0000,f=0x0019]
+sdef LDAP_SEARCH_ATTRS probe ENTER SpyArgProbe(ARGS, 3)
+sdef LDAP_SEARCH_ATTRS probe ENTER SpyArgProbe(FILTER, 2)
+sdef LDAP_SEARCH_ATTRS probe ENTER SpyArgProbe(NAME, 1)
+sdef LDAP_SEARCH_ATTRS probe ENTER SpyTimeProbe(T1)
+sdef LDAP_SEARCH_ATTRS probe ERROR SpyTimeProbe(T2)
+sdef LDAP_SEARCH_ATTRS probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.proxy.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger javax.naming.directory.InitialDirContext
+trigger javax.naming.spi.NamingManager

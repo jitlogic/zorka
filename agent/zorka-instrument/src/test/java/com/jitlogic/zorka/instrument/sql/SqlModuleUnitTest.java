@@ -171,8 +171,7 @@ public class SqlModuleUnitTest {
         start("NoThreads");
         execute("SELECT 1", "db1");
         assertNull(fixture.agent().getZabbixKeyRegistry().lookup("sql.threads"));
-        // no result: the request fails as an unknown key does (the BSH fallback's message names the function, so
-        // the message itself is not compared)
+        // no result: the request fails as an unknown key does
         assertNotNull("sql.threads answers an error", ask("sql.threads[\"stats\",\"ALL\"]")[1]);
     }
 

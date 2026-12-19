@@ -30,7 +30,7 @@ import java.util.concurrent.TimeoutException;
 
 /**
  * Calls one Zabbix Key method on the main executor, waits for it up to the request timeout and reports the result
- * to a callback. Counters, logging and error handling are those of the BSH worker.
+ * to a callback, counting requests, errors and time in {@code AgentDiagnostics}.
  */
 public class ZabbixKeyWorker implements Runnable {
 

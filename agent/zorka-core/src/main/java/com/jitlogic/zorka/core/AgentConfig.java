@@ -79,10 +79,6 @@ public class AgentConfig extends ZorkaConfig {
     }
 
     private void setBaseProps() {
-        if (!properties.containsKey(SCRIPTS_DIR_PROP)) {
-            properties.put(SCRIPTS_DIR_PROP, ZorkaUtil.path(homeDir, SCRIPTS_DIR_DVAL));
-        }
-
         if (!properties.containsKey(ZORKA_LOG_DIR_PROP)) {
             properties.put(ZORKA_LOG_DIR_PROP, ZorkaUtil.path(homeDir, ZORKA_LOG_DIR_DVAL));
         }

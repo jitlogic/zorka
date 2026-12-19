@@ -161,7 +161,7 @@ public class ExtensionFaultsUnitTest extends ZorkaFixture {
 
     private Reply zabbix(String request) {
         ZabbixKeyDispatcher d = new ZabbixKeyDispatcher(agentInstance.getZabbixKeyRegistry(), null, Runnable::run,
-                main, 5000, null);
+                main, 5000);
         Reply r = new Reply();
         d.dispatch(request, r);
         return r;

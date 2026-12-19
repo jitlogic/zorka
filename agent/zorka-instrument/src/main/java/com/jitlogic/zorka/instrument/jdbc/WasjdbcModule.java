@@ -22,7 +22,7 @@ import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.instrument.sql.SqlModule;
 
-/** IBM WebSphere JDBC adapter (was {@code jdbc/wasjdbc.bsh}). */
+/** IBM WebSphere JDBC adapter (Module {@code jdbc/wasjdbc}). */
 public class WasjdbcModule extends AgentModule {
 
     public WasjdbcModule(ModuleContext ctx) {

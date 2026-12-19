@@ -24,7 +24,7 @@ import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 
-/** UnboundID LDAP SDK tracing (was {@code libs/unboundid.bsh}): {@code UNBOUNDID_CONNECT}, {@code _BIND}, {@code _SEARCH}. */
+/** UnboundID LDAP SDK tracing (Module {@code libs/unboundid}): {@code UNBOUNDID_CONNECT}, {@code _BIND}, {@code _SEARCH}. */
 public class UnboundidModule extends AgentModule {
 
     public UnboundidModule(ModuleContext ctx) {

@@ -24,7 +24,7 @@ import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.ejb.EjbModule;
 
 /**
- * JBoss EJB tracing and statistics (was {@code servers/jbossejb.bsh}): {@code JBOSS_EJB} (JBoss 4/5, only when
+ * JBoss EJB tracing and statistics (Module {@code servers/jbossejb}): {@code JBOSS_EJB} (JBoss 4/5, only when
  * {@code ejb} is on) and {@code JBOSS_EJB3}, built from the {@link EjbModule} accessors. Has no Module Trigger:
  * create it through {@code modules=}.
  */
@@ -46,7 +46,7 @@ public class JbossEjbModule extends AgentModule {
     private void jbossEjb(EjbModule ejb, boolean dtrace, int dtraceInputFlags) {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
-        // Chain as in jbossejb.bsh, null slots included (the agent skips them).
+        // Chain as in the jbossejb script, null slots included (the agent skips them).
         spy.add(spy.instrument("JBOSS_EJB")
             .onEnter(
                 spy.fetchArg("INV", 1),
@@ -76,7 +76,7 @@ public class JbossEjbModule extends AgentModule {
     private void jbossEjb3(EjbModule ejb) {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
-        // As jbossejb.bsh, which never set METHOD and CLASS here (Fix: formats added, as JBOSS_EJB has them).
+        // As the jbossejb script, which never set METHOD and CLASS here (Fix: formats added, as JBOSS_EJB has them).
         spy.add(spy.instrument("JBOSS_EJB3")
             .onEnter(
                 spy.fetchArg("MDESC", 2), spy.fetchArg("ARGS", 3),

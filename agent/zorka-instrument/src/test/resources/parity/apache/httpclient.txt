@@ -1,9 +1,0 @@
-# Differences of apache/httpclient from apache/httpclient.bsh
-
-- sdef APACHE_HTTPCLIENT3_EXECUTE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"http.status_code"="${METHOD.statusCode}"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"http.status_line"="${METHOD.getStatusLine}"}, traceId="<null>", type=2}, custom]}
-+ sdef APACHE_HTTPCLIENT3_EXECUTE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"http.status_code"="${METHOD.statusCode}"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"http.status_line"="${METHOD.getStatusLine}"}, traceId="<null>", type=2}, AttrCopyProcessor{path=["requestHeaders"], warned=false}, AttrCopyProcessor{path=["responseHeaders"], warned=false}]}
-= 3.x header attributes: the headers_processor closure is now two AttrCopyProcessors (requestHeaders, responseHeaders); a repeated header name keeps its first value, the script kept the last
-
-- sdef APACHE_HTTPCLIENT_4_DO_EXECUTE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | LogicalFilterProcessor{mode=0, processors=[custom, custom]}
-+ sdef APACHE_HTTPCLIENT_4_DO_EXECUTE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | LogicalFilterProcessor{mode=0, processors=[AttrCopyProcessor{path=["allHeaders"], warned=false}, AttrCopyProcessor{path=["allHeaders"], warned=false}]}
-= 4.x header attributes: the headers_processor_4x closures are now AttrCopyProcessors (allHeaders of the response, then of the request); a repeated header name keeps its first value, the script kept the last

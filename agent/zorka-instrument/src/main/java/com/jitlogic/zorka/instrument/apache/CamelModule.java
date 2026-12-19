@@ -23,7 +23,7 @@ import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 
-/** Apache Camel tracing (was {@code apache/camel.bsh}): {@code CAMEL_PROCESSOR}. */
+/** Apache Camel tracing (Module {@code apache/camel}): {@code CAMEL_PROCESSOR}. */
 public class CamelModule extends AgentModule {
 
     public CamelModule(ModuleContext ctx) {

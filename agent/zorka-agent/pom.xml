@@ -102,7 +102,6 @@
                                 <include>com.jitlogic.zorka:zorka-cbor</include>
                                 <include>com.jitlogic.zorka:zorka-common</include>
                                 <include>com.jitlogic.zorka:zorka-net</include>
-                                <include>com.jitlogic.zorka:zorka-bsh-core</include>
                                 <include>com.jitlogic.zorka:zorka-snmp</include>
                                 <include>com.jitlogic.zorka:zorka-api</include>
                                 <include>com.jitlogic.zorka:zorka-core</include>
@@ -113,10 +112,6 @@
                                 <rule>
                                     <pattern>org.objectweb.asm.**</pattern>
                                     <result>com.jitlogic.zorka.deps.asm.@1</result>
-                                </rule>
-                                <rule>
-                                    <pattern>bsh.**</pattern>
-                                    <result>com.jitlogic.zorka.deps.bsh.@1</result>
                                 </rule>
                                 <rule>
                                     <pattern>com.jitlogic.contrib.**</pattern>
@@ -168,9 +163,10 @@
                         </goals>
                         <configuration>
                             <target>
-                                <fail message="${project.build.directory}/${project.build.finalName}.jar has fewer than 600 entries: jarjar did not bundle the dependencies">
+                                <!-- About 80 % of the real count: 592 entries (3.0.0). -->
+                                <fail message="${project.build.directory}/${project.build.finalName}.jar has fewer than 470 entries: jarjar did not bundle the dependencies">
                                     <condition>
-                                        <resourcecount when="lt" count="600">
+                                        <resourcecount when="lt" count="470">
                                             <zipfileset src="${project.build.directory}/${project.build.finalName}.jar"/>
                                         </resourcecount>
                                     </condition>

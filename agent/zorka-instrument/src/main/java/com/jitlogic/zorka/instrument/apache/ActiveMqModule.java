@@ -24,7 +24,7 @@ import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.servers.JettyModule;
 
 /**
- * Apache ActiveMQ (was {@code apache/activemq.bsh}): the {@code activemq.health} Zabbix Key, and the platform MBean
+ * Apache ActiveMQ (Module {@code apache/activemq}): the {@code activemq.health} Zabbix Key, and the platform MBean
  * server registered as {@code java}. ActiveMQ embeds Jetty, so it requires {@code servers/jetty}.
  */
 public class ActiveMqModule extends AgentModule {

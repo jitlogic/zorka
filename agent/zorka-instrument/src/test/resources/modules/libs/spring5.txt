@@ -1,0 +1,51 @@
+requires tracer
+sdef SPRING_AMQP_RABBIT_RECV chain ENTER: GetterProcessor{attrChain=["connection"], dstField="CONN", srcField="CHANNEL"} | GetterProcessor{attrChain=["messageProperties"], dstField="PROPS", srcField="MSG"} | GetterProcessor{attrChain=["headers"], dstField="HEADERS", srcField="PROPS"} | LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=-1000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="amqp"}, TraceAttrProcessor{attrs={"message.content_type"="${PROPS.contentType}", "message.exchange"="${PROPS.receivedExchange}", "message.priority"="${PROPS.priority}", "message.routing_key"="${PROPS.receivedRoutingKey}", "message_bus.source"="${CONN.id}", "peer.ipv4"="${CONN.address}", "peer.port"="${CONN.port}"}, traceId="<null>", type=2}, LogicalFilterProcessor{mode=0, processors=[custom, DTraceInputProcessor{addFlags=4194304, defFlags=65536}]}, ProcAttrProcessor{flags=1, path=[], prefix="message.header.in.", src="HEADERS"}]}
+sdef SPRING_AMQP_RABBIT_RECV chain ERROR: TraceFlagsProcessor{checkField=null, flags=2, traceId="<null>"}
+sdef SPRING_AMQP_RABBIT_RECV chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | ZorkaStatsCollector{actions=1, attrFlags=0, attrTemplate="rabbit", mbeanFlags=0, mbeanTemplate="zorka:type=ZorkaStats,name=Spring", mbsName="java", prefetchFlags=0, statFlags=0, statTemplate="RECV", statsCache={}, statsCacheEnabled=true, throughputField=null, timeField="T"}
+sdef SPRING_AMQP_RABBIT_RECV match 500: org.springframework.amqp.rabbit.listener.AbstractMessageListenerContainer/executeListener  (Lcom/rabbitmq/client/Channel;Lorg/springframework/amqp/core/Message;**)V, [a=0x0004,f=0x0019]
+sdef SPRING_AMQP_RABBIT_RECV probe ENTER SpyArgProbe(CHANNEL, 1)
+sdef SPRING_AMQP_RABBIT_RECV probe ENTER SpyArgProbe(MSG, 2)
+sdef SPRING_AMQP_RABBIT_RECV probe ENTER SpyTimeProbe(T1)
+sdef SPRING_AMQP_RABBIT_RECV probe ERROR SpyTimeProbe(T2)
+sdef SPRING_AMQP_RABBIT_RECV probe RETURN SpyTimeProbe(T2)
+sdef SPRING_AMQP_RABBIT_SEND chain ENTER: GetterProcessor{attrChain=["connection"], dstField="CONN", srcField="CHANNEL"} | GetterProcessor{attrChain=["messageProperties"], dstField="PROPS", srcField="MSG"} | GetterProcessor{attrChain=["headers"], dstField="HEADERS", srcField="PROPS"} | LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=-1000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="amqp"}, TraceAttrProcessor{attrs={"message.content_type"="${PROPS.contentType}", "message.delivery"="${PROPS.deliveryMode}", "message.exchange"="${EXCH}", "message.priority"="${PROPS.priority}", "message.routing_key"="${RKEY}", "message_bus.destination"="${CONN.id}", "peer.ipv4"="${CONN.address}", "peer.port"="${CONN.port}"}, traceId="<null>", type=2}, LogicalFilterProcessor{mode=0, processors=[DTraceOutputProcessor{addFlags=3145728, delFlags=0}, custom]}, ProcAttrProcessor{flags=1, path=[], prefix="message.header.out.", src="HEADERS"}]}
+sdef SPRING_AMQP_RABBIT_SEND chain ERROR: TraceFlagsProcessor{checkField=null, flags=2, traceId="<null>"}
+sdef SPRING_AMQP_RABBIT_SEND chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | ZorkaStatsCollector{actions=1, attrFlags=0, attrTemplate="rabbit", mbeanFlags=0, mbeanTemplate="zorka:type=ZorkaStats,name=Spring", mbsName="java", prefetchFlags=0, statFlags=0, statTemplate="SEND", statsCache={}, statsCacheEnabled=true, throughputField=null, timeField="T"}
+sdef SPRING_AMQP_RABBIT_SEND match 500: org.springframework.amqp.rabbit.core.RabbitTemplate/sendToRabbit  (Lcom/rabbitmq/client/Channel;Ljava/lang/String;Ljava/lang/String;ZLorg/springframework/amqp/core/Message;**)V, [a=0x0004,f=0x0019]
+sdef SPRING_AMQP_RABBIT_SEND probe ENTER SpyArgProbe(CHANNEL, 1)
+sdef SPRING_AMQP_RABBIT_SEND probe ENTER SpyArgProbe(EXCH, 2)
+sdef SPRING_AMQP_RABBIT_SEND probe ENTER SpyArgProbe(MSG, 5)
+sdef SPRING_AMQP_RABBIT_SEND probe ENTER SpyArgProbe(RKEY, 3)
+sdef SPRING_AMQP_RABBIT_SEND probe ENTER SpyTimeProbe(T1)
+sdef SPRING_AMQP_RABBIT_SEND probe ERROR SpyTimeProbe(T2)
+sdef SPRING_AMQP_RABBIT_SEND probe RETURN SpyTimeProbe(T2)
+sdef SPRING_WEB_HTTP_CLIENT chain ENTER: GetterProcessor{attrChain=["connection"], dstField="CONN", srcField="REQ"} | GetterProcessor{attrChain=["headers"], dstField="HDR_OUT", srcField="REQ"} | LogicalFilterProcessor{mode=0, processors=[custom, TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="http"}, TraceAttrProcessor{attrs={"http.url"="${CONN.requestUri}"}, traceId="<null>", type=2}, DTraceOutputProcessor{addFlags=1048576, delFlags=0}, custom]}
+sdef SPRING_WEB_HTTP_CLIENT chain ERROR: TraceFlagsProcessor{checkField=null, flags=2, traceId="<null>"}
+sdef SPRING_WEB_HTTP_CLIENT chain RETURN: GetterProcessor{attrChain=["headers"], dstField="HDR_IN", srcField="RESP"} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"http.method"="${REQ.method}"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"http.status_code"="${CONN.status}"}, traceId="<null>", type=2}, custom]}
+sdef SPRING_WEB_HTTP_CLIENT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | ZorkaStatsCollector{actions=1, attrFlags=0, attrTemplate="webClient", mbeanFlags=0, mbeanTemplate="zorka:type=ZorkaStats,name=Spring", mbsName="java", prefetchFlags=0, statFlags=0, statTemplate="ALL", statsCache={}, statsCacheEnabled=true, throughputField=null, timeField="T"}
+sdef SPRING_WEB_HTTP_CLIENT match 500: org.springframework.http.client.AbstractClientHttpRequest/execute  (**)**, [a=0x0001,f=0x0009]
+sdef SPRING_WEB_HTTP_CLIENT probe ENTER SpyArgProbe(REQ, 0)
+sdef SPRING_WEB_HTTP_CLIENT probe ENTER SpyTimeProbe(T1)
+sdef SPRING_WEB_HTTP_CLIENT probe ERROR SpyTimeProbe(T2)
+sdef SPRING_WEB_HTTP_CLIENT probe RETURN SpyReturnProbe(RESP)
+sdef SPRING_WEB_HTTP_CLIENT probe RETURN SpyTimeProbe(T2)
+sdef SPRING_WEB_INVOCABLE_HANDLER chain ENTER: GetterProcessor{attrChain=["beanType"], dstField="BT", srcField="THIS"} | LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="spring"}, DTraceInputProcessor{addFlags=1048576, defFlags=0}, TraceAttrProcessor{attrs={"CLASS"="${BT.name}", "METHOD"="${THIS.method.name}"}, traceId="<null>", type=2}, custom]}
+sdef SPRING_WEB_INVOCABLE_HANDLER chain RETURN: LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"RSLT"="${RSLT}"}, traceId="<null>", type=2}]}
+sdef SPRING_WEB_INVOCABLE_HANDLER chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | ZorkaStatsCollector{actions=1, attrFlags=0, attrTemplate="mvcRenders", mbeanFlags=0, mbeanTemplate="zorka:type=ZorkaStats,name=Spring", mbsName="java", prefetchFlags=0, statFlags=0, statTemplate="ALL", statsCache={}, statsCacheEnabled=true, throughputField=null, timeField="T"} | ZorkaStatsCollector{actions=1, attrFlags=0, attrTemplate="mvcRenders", mbeanFlags=0, mbeanTemplate="zorka:type=ZorkaStats,name=Spring", mbsName="java", prefetchFlags=0, statFlags=16, statTemplate="${BT.name}", statsCache={}, statsCacheEnabled=true, throughputField=null, timeField="T"}
+sdef SPRING_WEB_INVOCABLE_HANDLER match 500: org.springframework.web.method.support.InvocableHandlerMethod/doInvoke  (**)**, [a=0x0000,f=0x0019]
+sdef SPRING_WEB_INVOCABLE_HANDLER probe ENTER SpyArgProbe(ARGS, 1)
+sdef SPRING_WEB_INVOCABLE_HANDLER probe ENTER SpyArgProbe(THIS, 0)
+sdef SPRING_WEB_INVOCABLE_HANDLER probe ENTER SpyTimeProbe(T1)
+sdef SPRING_WEB_INVOCABLE_HANDLER probe ERROR SpyTimeProbe(T2)
+sdef SPRING_WEB_INVOCABLE_HANDLER probe RETURN SpyReturnProbe(RSLT)
+sdef SPRING_WEB_INVOCABLE_HANDLER probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.proxy.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]

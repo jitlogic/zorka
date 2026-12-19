@@ -26,6 +26,7 @@ import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.core.AgentConfig;
 import com.jitlogic.zorka.core.AgentInstance;
+import com.jitlogic.zorka.core.LegacyConfig;
 import com.jitlogic.zorka.core.ext.Extension;
 import com.jitlogic.zorka.core.ext.ExtensionCatalog;
 import com.jitlogic.zorka.core.ext.ModuleFaults;
@@ -121,7 +122,7 @@ public class ModuleRegistry {
         this.configView = new AgentConfigView(config);
         this.agentAttrs = buildAgentAttrs(config);
 
-        // Same order as initBshLibs: tracer lib type depends on the tracer created via the class transformer.
+        // Spy lib first: the tracer lib type depends on the tracer created via the class transformer.
         this.spyLib = instance.getSpyLib();
         this.tracerLib = instance.getTracerLib();
         this.jmxLib = instance.getJmxLib();
@@ -156,8 +157,8 @@ public class ModuleRegistry {
             }
             String prefix = key.substring(5);
             String id = config.stringCfg(key, "");
-            if (id.endsWith(".bsh")) {
-                continue;
+            if (LegacyConfig.isLegacyRule(id)) {
+                continue; // warned about by LegacyConfig
             }
             if (prefix.isEmpty() || !entries.containsKey(id)) {
                 log.error("Invalid module trigger rule '" + key + " = " + id + "': unknown module or empty prefix.");

@@ -33,7 +33,7 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Apache CXF tracing (was {@code apache/cxf.bsh}): {@code CXF_SERVICE} (server side, SOAP and REST) and
+ * Apache CXF tracing (Module {@code apache/cxf}): {@code CXF_SERVICE} (server side, SOAP and REST) and
  * {@code CXF_WS_CLIENT}. The XML capture of the script (never registered) is not ported.
  */
 public class CxfModule extends AgentModule {

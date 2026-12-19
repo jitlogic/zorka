@@ -17,6 +17,7 @@ package com.jitlogic.zorka.core.test.agent;
 
 import com.jitlogic.zorka.common.util.ObjectInspector;
 import com.jitlogic.zorka.core.UtilLib;
+import com.jitlogic.zorka.core.util.ObjectDumper;
 import com.jitlogic.zorka.core.test.support.ZorkaFixture;
 
 import org.junit.Test;
@@ -93,16 +94,11 @@ public class ZorkaLibUnitTest extends ZorkaFixture {
 
 
     @Test
-    public void testTranslateAllowedFn() {
-        zorka.allow("zorka.jmx");
-        assertEquals("zorka.jmx()", translator.translate("zorka.jmx[]"));
-    }
-
-
-    @Test(expected = RuntimeException.class)
-    public void testTranslateNotAllowedFn() {
-        zorka.allow("zorka.jmx");
-        translator.translate("zorka.rate[]");
+    public void testObjectDumperOnJmxObject() throws Exception {
+        mBeanServerRegistry.register("java", java.lang.management.ManagementFactory.getPlatformMBeanServer(), null);
+        Object obj = zorka.jmx("java", "java.lang:type=Runtime");
+        String s = ObjectDumper.objectDump(obj);
+        assertTrue(s, s != null && s.length() > 100);
     }
 
 

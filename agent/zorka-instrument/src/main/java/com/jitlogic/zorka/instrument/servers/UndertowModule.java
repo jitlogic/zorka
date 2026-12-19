@@ -28,7 +28,7 @@ import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.http.HttpModule;
 
 /**
- * Undertow request tracing and statistics (was {@code servers/undertow.bsh}): {@code UNDERTOW_HTTP_2} on
+ * Undertow request tracing and statistics (Module {@code servers/undertow}): {@code UNDERTOW_HTTP_2} on
  * {@code Connectors.executeRootHandler} when {@code http.instrument.undertow} is on (default yes), built from the
  * {@link HttpModule} accessors. Parameters, cookies and headers of the {@code HttpServerExchange} are copied
  * declaratively ({@code AttrCopy}).
@@ -50,7 +50,7 @@ public class UndertowModule extends AgentModule {
     private void instrument(HttpModule http, boolean dtrace, int dtraceInputFlags) {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
-        // Chain as in undertow.bsh, null slots included (the agent skips them).
+        // Chain as in the undertow script, null slots included (the agent skips them).
         spy.add(spy.instrument("UNDERTOW_HTTP_2")
             .onEnter(spy.fetchArg("EXCH", 1),
                 spy.format("URI", "${EXCH.requestURI}"),

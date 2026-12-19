@@ -24,7 +24,7 @@ import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.sql.SqlModule;
 
 /**
- * H2 database driver (was {@code jdbc/h2.bsh}). The SQL of a prepared statement is {@code sqlStatement} in H2 1.4
+ * H2 database driver (Module {@code jdbc/h2}). The SQL of a prepared statement is {@code sqlStatement} in H2 1.4
  * and {@code command.sql} in H2 2.x, whichever is there.
  */
 public class H2Module extends AgentModule {

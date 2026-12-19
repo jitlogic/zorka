@@ -57,7 +57,7 @@ public class ZabbixActiveRequest {
 	private volatile long tStart, tStop;
 
 	/**
-	 * Value returned if inner agent (BSH) returns null or throws exception.
+	 * Value returned if the key returns null or fails.
 	 */
 	public static final String ZBX_NOTSUPPORTED = "ZBX_NOTSUPPORTED";
 

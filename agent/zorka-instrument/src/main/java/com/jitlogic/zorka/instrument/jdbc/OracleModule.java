@@ -23,7 +23,7 @@ import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.sql.SqlModule;
 
-/** Oracle driver (was {@code jdbc/oracle.bsh}). */
+/** Oracle driver (Module {@code jdbc/oracle}). */
 public class OracleModule extends AgentModule {
 
     public OracleModule(ModuleContext ctx) {

@@ -23,7 +23,7 @@ import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 
 /**
- * REST settings shared by the web service Modules (was {@code rest.bsh}): {@code rest.*} keys through accessors and
+ * REST settings shared by the web service Modules (Module {@code rest}): {@code rest.*} keys through accessors and
  * the Zabbix tag {@code REST}. It has no spy definitions of its own.
  */
 public class RestModule extends AgentModule {

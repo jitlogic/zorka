@@ -22,7 +22,7 @@ import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
 
 /**
- * The agent's base setup (was {@code init.bsh}): Zabbix when {@code zabbix} (default yes) or
+ * The agent's base setup (Module {@code init}): Zabbix when {@code zabbix} (default yes) or
  * {@code zabbix.active} is on, the tracer when {@code tracer} is on, metrics when any metrics output is on, and
  * always JVM monitoring.
  */

@@ -23,6 +23,8 @@ import com.jitlogic.zorka.core.spy.SpyDefinition;
 
 import org.junit.Test;
 
+import java.util.Collections;
+
 import static org.junit.Assert.*;
 
 import static com.jitlogic.zorka.core.test.support.CoreTestUtil.*;
@@ -46,14 +48,13 @@ public class SpyInstanceIntegTest extends ZorkaFixture {
     }
 
     @Test
-    public void testAutoProbeScript() throws Exception {
-        int nprobes = zorkaAgent.getProbeMap().size();
+    public void testAutoProbeModule() throws Exception {
         instantiate(agentInstance.getClassTransformer(), BytecodeInstrumentationFixture.TCLASS1);
-        assertNull(zorkaAgent.get("test_bsh"));
-        assertEquals(nprobes, zorkaAgent.getProbeMap().size());
+        assertEquals(Collections.<String>emptyList(), agentInstance.getModuleManager().registry().ids());
         instantiate(agentInstance.getClassTransformer(), BytecodeInstrumentationFixture.TPROBE1);
-        assertNotNull(zorkaAgent.get("test_bsh"));
-        assertEquals(nprobes - 1, zorkaAgent.getProbeMap().size());
+        assertEquals(Collections.singletonList("test"), agentInstance.getModuleManager().registry().ids());
+        instantiate(agentInstance.getClassTransformer(), BytecodeInstrumentationFixture.TPROBE1);
+        assertEquals(Collections.singletonList("test"), agentInstance.getModuleManager().registry().ids());
     }
 
 }

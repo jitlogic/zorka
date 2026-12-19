@@ -1,0 +1,20 @@
+requires tracer
+sdef QUARTZ_JOB_EXECUTE chain ENTER: GetterProcessor{attrChain=["jobDetail"], dstField="DETAIL", srcField="CTX"} | GetterProcessor{attrChain=["key"], dstField="KEY", srcField="DETAIL"} | LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="job"}, TraceAttrProcessor{attrs={"job.description"="${DETAIL.description}", "job.durable"="${DETAIL.durable}", "job.fire.time"="${CTX.fireTime}", "job.group"="${KEY.group|DETAIL.group}", "job.instance.id"="${CTX.fireInstanceId}", "job.name"="${KEY.name|DETAIL.name}", "job.next.time"="${CTX.nextFireTime}", "job.persist"="${DETAIL.persistJobDataAfterExecution}", "job.recovering"="${CTX.recovering}", "job.refire.count"="${CTX.refireCount}", "job.scheduled.time"="${CTX.scheduledFireTime}", "job.stateful"="${DETAIL.stateful}", "job.synchronized"="${DETAIL.concurrentExecutionDisabled}", "job.type"="quartz", "job.volatile"="${DETAIL.volatile}"}, traceId="<null>", type=2}, DTraceInputProcessor{addFlags=5242880, defFlags=65536}]}
+sdef QUARTZ_JOB_EXECUTE chain ERROR: TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
+sdef QUARTZ_JOB_EXECUTE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | ZorkaStatsCollector{actions=1, attrFlags=0, attrTemplate="stats", mbeanFlags=0, mbeanTemplate="zorka:type=ZorkaStats,name=Quartz", mbsName="java", prefetchFlags=0, statFlags=0, statTemplate="ALL", statsCache={}, statsCacheEnabled=true, throughputField=null, timeField="T"} | ZorkaStatsCollector{actions=1, attrFlags=0, attrTemplate="jobs", mbeanFlags=0, mbeanTemplate="zorka:type=ZorkaStats,name=Quartz", mbsName="java", prefetchFlags=0, statFlags=16, statTemplate="${KEY.name|DETAIL.name}", statsCache={}, statsCacheEnabled=true, throughputField=null, timeField="T"}
+sdef QUARTZ_JOB_EXECUTE match 500: org.quartz.Job/execute  (Lorg/quartz/JobExecutionContext;**)V, [a=0x0000,f=0x001c]
+sdef QUARTZ_JOB_EXECUTE probe ENTER SpyArgProbe(CTX, 1)
+sdef QUARTZ_JOB_EXECUTE probe ENTER SpyTimeProbe(T1)
+sdef QUARTZ_JOB_EXECUTE probe ERROR SpyTimeProbe(T2)
+sdef QUARTZ_JOB_EXECUTE probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.proxy.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger org.quartz

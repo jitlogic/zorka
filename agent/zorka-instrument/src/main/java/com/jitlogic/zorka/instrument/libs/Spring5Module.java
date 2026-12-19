@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.function.BiConsumer;
 
 /**
- * Spring 5 (was {@code libs/spring5.bsh}): MVC handler invocation ({@code SPRING_WEB_INVOCABLE_HANDLER}),
+ * Spring 5 (Module {@code libs/spring5}): MVC handler invocation ({@code SPRING_WEB_INVOCABLE_HANDLER}),
  * {@code RestTemplate} client requests ({@code SPRING_WEB_HTTP_CLIENT}) and RabbitMQ sends and receives
  * ({@code SPRING_AMQP_RABBIT_SEND}, {@code SPRING_AMQP_RABBIT_RECV}).
  */

@@ -61,7 +61,7 @@ public class SpyDefinition implements com.jitlogic.zorka.api.SpyDefinition {
      */
     private PatternMatcherSet matcherSet = new PatternMatcherSet();
 
-    /** Error accounting of the built-in Module that registered this definition, or null (BSH, core). */
+    /** Error accounting of the built-in Module that registered this definition, or null (core). */
     private ModuleFaults faults;
 
     /**

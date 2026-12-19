@@ -17,7 +17,7 @@ import static org.junit.Assert.assertNotNull;
  * Per driver: a statement and a prepared statement record built from fake classes with the member names of the
  * real driver, run through the chains of the driver Module's spy definitions. Shows that the {@code ${...}} paths
  * reach the SQL and the database name, and that traces and stats get them. Bytecode matching is covered by the
- * parity test (no instrumentation here).
+ * golden files of ModuleGoldenUnitTest (no instrumentation here).
  */
 public class JdbcDriversSmokeUnitTest {
 

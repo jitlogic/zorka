@@ -49,11 +49,8 @@ public class ModuleLifecycleUnitTest extends ZorkaFixture {
     }
 
     @Test
-    public void startCreatesModulesInRegistryMode() {
-        assertTrue(agentInstance.getModuleManager().isEnabled());
+    public void startCreatesListedModules() {
         assertEquals(Arrays.asList("c", "b", "a"), agentInstance.getModuleManager().registry().ids());
-        assertTrue(agentInstance.getZorkaAgent().isInitialized());
-        assertTrue(agentInstance.getZorkaAgent().getLoadedScripts().isEmpty());
     }
 
     @Test
@@ -84,16 +81,6 @@ public class ModuleLifecycleUnitTest extends ZorkaFixture {
         assertEquals(Collections.singletonList("c"), r.ids());
         assertNotSame(oldC, r.get("c"));
         assertEquals(0, AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS));
-    }
-
-    @Test
-    public void withoutModulesKeyRegistryModeIsOff() {
-        ModuleRegistry old = agentInstance.getModuleManager().registry();
-        configProperties.remove("modules");
-        agentInstance.reload();
-        assertTrue(old.isStopped());
-        assertFalse(agentInstance.getModuleManager().isEnabled());
-        assertNull(agentInstance.getModuleManager().registry());
     }
 
     @Test

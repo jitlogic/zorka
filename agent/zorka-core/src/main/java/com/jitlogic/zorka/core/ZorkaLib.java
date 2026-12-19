@@ -28,7 +28,6 @@ import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.stats.MethodCallStatistics;
 import com.jitlogic.zorka.common.util.*;
 import com.jitlogic.zorka.common.util.FileTrapper;
-import com.jitlogic.zorka.core.integ.QueryTranslator;
 import com.jitlogic.zorka.core.util.*;
 import com.jitlogic.zorka.core.mbeans.MBeanServerRegistry;
 import com.jitlogic.zorka.core.perfmon.*;
@@ -38,12 +37,10 @@ import com.jitlogic.zorka.core.mbeans.ZorkaMappedMBean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.impl.ZorkaLogLevel;
-import org.slf4j.impl.ZorkaLoggerFactory;
 
 
 /**
- * Standard library for zorka-agent. All public methods implemented in this module will be available for
- * zorka configuration scripts in 'zorka' namespace.
+ * Standard library for zorka-agent: JMX access, stats, configuration and the core {@code zorka.*} Zabbix Keys.
  *
  * @author rafal.lewczuk@jitlogic.com
  */
@@ -61,7 +58,6 @@ public class ZorkaLib implements ZorkaService {
     private static final int MINUTE = 60000;
     private static final int SECOND = 1000;
 
-    private ZorkaBshAgent agent;
     private Set<JmxObject> registeredObjects = new HashSet<JmxObject>();
 
     private MBeanServerRegistry mbsRegistry;
@@ -77,18 +73,14 @@ public class ZorkaLib implements ZorkaService {
 
     private AgentConfig config;
 
-    private QueryTranslator translator;
-
     private AgentInstance instance;
 
     /**
      * Standard constructor
      */
-    public ZorkaLib(AgentInstance instance, QueryTranslator translator) {
-        this.agent = instance.getZorkaAgent();
+    public ZorkaLib(AgentInstance instance) {
         this.mbsRegistry = instance.getMBeanServerRegistry();
         this.config = instance.getConfig();
-        this.translator = translator;
         this.instance = instance;
 
         // TODO wycofać hostname, używać agentAttrs.hostname
@@ -537,76 +529,7 @@ public class ZorkaLib implements ZorkaService {
 
 
     /**
-     * Sends DEBUG message to zorka log.
-     *
-     * @param message message text
-     * @param args    optional arguments (if message contains format string markers)
-     */
-    public void logDebug(String message, Object... args) {
-        log(ZorkaLogLevel.DEBUG, message, args);
-    }
-
-    /**
-     * Sends INFO message to zorka log.
-     *
-     * @param message message text
-     * @param args    optional arguments (if message contains format string markers)
-     */
-    public void logInfo(String message, Object... args) {
-        log(ZorkaLogLevel.INFO, message, args);
-    }
-
-    /**
-     * Sends WARNING message to zorka log.
-     *
-     * @param message message text
-     * @param args    optional arguments (if message contains format string markers)
-     */
-    public void logWarning(String message, Object... args) {
-        log(ZorkaLogLevel.WARN, message, args);
-    }
-
-    /**
-     * Sends ERROR message to zorka log.
-     *
-     * @param message message text
-     * @param args    optional arguments (if message contains format string markers)
-     */
-    public void logError(String message, Object... args) {
-        log(ZorkaLogLevel.ERROR, message, args);
-    }
-
-    /**
-     * Sends FATAL message to zorka log.
-     *
-     * @param message message text
-     * @param args    optional arguments (if message contains format string markers)
-     */
-    public void logFatal(String message, Object... args) {
-        log(ZorkaLogLevel.ERROR, message, args);
-    }
-
-    /**
-     * Logs arbitrary message to zorka log.
-     *
-     * @param level   log level
-     * @param message message text
-     * @param argv    optional arguments (if message is a format string)
-     */
-    private void log(ZorkaLogLevel level, String message, Object... argv) {
-        Throwable ex = null;
-        Object[] args = argv;
-        if (args.length > 0 && args[args.length - 1] instanceof Throwable) {
-            ex = (Throwable) args[args.length - 1];
-            args = args.length > 1 ? ZorkaUtil.clipArray(args, -1) : new Object[0];
-        }
-
-        ZorkaLoggerFactory.getInstance().getTrapper().trap(level, "bsh", message, ex, args);
-    }
-
-
-    /**
-     * Reloads agent configuration and scripts.
+     * Reloads agent configuration and recreates Modules.
      *
      * @return
      */
@@ -620,43 +543,6 @@ public class ZorkaLib implements ZorkaService {
     public AgentInstance getAgentInstance() {
         return instance;
     }
-
-    public ZorkaBshAgent getBshAgent() {
-        return agent;
-    }
-
-    public String loadScript(String script) {
-        return agent.loadScript(script);
-    }
-
-
-    public String require(String... names) {
-        String s = "";
-        for (String name : names) {
-            s += agent.require(name) + "; ";
-        }
-        return s;
-    }
-
-
-    public String listLoadedScripts() {
-        List<String> rslt = new ArrayList<String>();
-        rslt.addAll(agent.getLoadedScripts());
-        Collections.sort(rslt);
-        return new JSONWriter().write(rslt);
-    }
-
-
-    /**
-     * Returns true if agent has been initialized (i.e. executing BSH code is
-     * executing after initial execution of configuration scripts
-     *
-     * @return true if agent has been initialized
-     */
-    public boolean isInitialized() {
-        return agent.isInitialized();
-    }
-
 
     /**
      * Registers mbean server in agent mbean server registry. It is useful for some
@@ -966,13 +852,6 @@ public class ZorkaLib implements ZorkaService {
 
     public QueryDef query(String mbsName, String query, String... attrs) {
         return new QueryDef(mbsName, query, attrs);
-    }
-
-
-    public void allow(String... funcs) {
-        for (String func : funcs) {
-            translator.allow(func);
-        }
     }
 
 }

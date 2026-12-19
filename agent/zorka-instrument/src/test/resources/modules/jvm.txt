@@ -1,0 +1,21 @@
+prop jvm.httpclient.trace = yes
+requires tracer
+sdef SUN_HTTP_CLIENT_CONNECT chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=-1000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="http"}, TraceAttrProcessor{attrs={}, traceId="<null>", type=2}]} | DTraceOutputProcessor{addFlags=1048576, delFlags=0} | custom | ProcAttrProcessor{flags=2, path=[], prefix="http.header.out.", src="HDR_OUT"}
+sdef SUN_HTTP_CLIENT_CONNECT chain ERROR: TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
+sdef SUN_HTTP_CLIENT_CONNECT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | TraceAttrProcessor{attrs={"http.url"="${THIS.URL}"}, traceId="<null>", type=2} | TraceAttrProcessor{attrs={"http.path"="${THIS.URL.path}"}, traceId="<null>", type=2} | TraceAttrProcessor{attrs={"http.status_code"="${STATUS}"}, traceId="<null>", type=2} | TraceAttrProcessor{attrs={"http.method"="${THIS.requestMethod}"}, traceId="<null>", type=2}
+sdef SUN_HTTP_CLIENT_CONNECT match 500: sun.net.www.protocol.http.HttpURLConnection/plainConnect0  (**)**, [a=0x0000,f=0x0019]
+sdef SUN_HTTP_CLIENT_CONNECT probe ENTER SpyArgProbe(THIS, 0)
+sdef SUN_HTTP_CLIENT_CONNECT probe ENTER SpyTimeProbe(T1)
+sdef SUN_HTTP_CLIENT_CONNECT probe ERROR SpyTimeProbe(T2)
+sdef SUN_HTTP_CLIENT_CONNECT probe RETURN SpyReturnProbe(STATUS)
+sdef SUN_HTTP_CLIENT_CONNECT probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.proxy.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]

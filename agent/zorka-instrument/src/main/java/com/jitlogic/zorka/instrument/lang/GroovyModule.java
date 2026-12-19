@@ -21,7 +21,7 @@ import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 
-/** Groovy language support (was {@code lang/groovy.bsh}): only the Zabbix metadata tag {@code GROOVY}. */
+/** Groovy language support (Module {@code lang/groovy}): only the Zabbix metadata tag {@code GROOVY}. */
 public class GroovyModule extends AgentModule {
 
     public GroovyModule(ModuleContext ctx) {

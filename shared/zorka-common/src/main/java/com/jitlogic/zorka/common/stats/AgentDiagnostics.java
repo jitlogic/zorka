@@ -35,37 +35,34 @@ public class AgentDiagnostics {
     public static final int ZABBIX_REQUESTS = 9;
     public static final int ZABBIX_ERRORS = 10;
     public static final int ZABBIX_TIME = 11;
-    public static final int NAGIOS_REQUESTS = 12;
-    public static final int NAGIOS_ERRORS = 13;
-    public static final int NAGIOS_TIME = 14;
-    public static final int PMON_CYCLES = 15;
-    public static final int PMON_TIME = 16;
-    public static final int PMON_PACKETS_SENT = 17;
-    public static final int PMON_SAMPLES_SENT = 18;
-    public static final int PMON_WARNINGS = 19;
-    public static final int PMON_ERRORS = 20;
-    public static final int PMON_NULLS = 21;
-    public static final int PMON_QUERIES = 22;
-    public static final int TRACES_SUBMITTED = 23;
-    public static final int TRACES_DROPPED = 24;
-    public static final int METRICS_CREATED = 25;
-    public static final int AVG_CNT_ERRORS = 26;
-    public static final int AVG_CNT_CREATED = 27;
-    public static final int CONFIG_ERRORS = 28;
-    public static final int SPY_SUBMISSIONS = 29;
-    public static final int ZORKA_STATS_CREATED = 30;
-    public static final int ZICO_PACKETS_SENT = 31;
-    public static final int ZICO_PACKETS_DROPPED = 32;  // Packets dropped due to queue overflow
-    public static final int ZICO_PACKETS_LOST = 33;     // Packets lost due to communication errors
-    public static final int ZICO_RECONNECTS = 34;       // ZICO reconnects
-    public static final int TUNER_CALLS      = 35;
-    public static final int TUNER_DROPS      = 36;
-    public static final int TUNER_ECALLS     = 37;
-    public static final int TUNER_LCALLS     = 38;
-    public static final int TUNER_CYCLES     = 39;
-    public static final int TUNER_EXCLUSIONS = 40;
+    public static final int PMON_CYCLES = 12;
+    public static final int PMON_TIME = 13;
+    public static final int PMON_PACKETS_SENT = 14;
+    public static final int PMON_SAMPLES_SENT = 15;
+    public static final int PMON_WARNINGS = 16;
+    public static final int PMON_ERRORS = 17;
+    public static final int PMON_NULLS = 18;
+    public static final int PMON_QUERIES = 19;
+    public static final int TRACES_SUBMITTED = 20;
+    public static final int TRACES_DROPPED = 21;
+    public static final int METRICS_CREATED = 22;
+    public static final int AVG_CNT_ERRORS = 23;
+    public static final int AVG_CNT_CREATED = 24;
+    public static final int CONFIG_ERRORS = 25;
+    public static final int SPY_SUBMISSIONS = 26;
+    public static final int ZORKA_STATS_CREATED = 27;
+    public static final int ZICO_PACKETS_SENT = 28;
+    public static final int ZICO_PACKETS_DROPPED = 29;  // Packets dropped due to queue overflow
+    public static final int ZICO_PACKETS_LOST = 30;     // Packets lost due to communication errors
+    public static final int ZICO_RECONNECTS = 31;       // ZICO reconnects
+    public static final int TUNER_CALLS      = 32;
+    public static final int TUNER_DROPS      = 33;
+    public static final int TUNER_ECALLS     = 34;
+    public static final int TUNER_LCALLS     = 35;
+    public static final int TUNER_CYCLES     = 36;
+    public static final int TUNER_EXCLUSIONS = 37;
     /** Errors of Extension Modules (processors, Zabbix Keys, scheduled tasks); not reset on reload. */
-    public static final int EXT_ERRORS       = 41;
+    public static final int EXT_ERRORS       = 38;
 
 
     private static final String[] counterNames = {
@@ -81,40 +78,37 @@ public class AgentDiagnostics {
             "ZabbixRequests",       //  9
             "ZabbixErrors",         // 10
             "ZabbixTime",           // 11
-            "NagiosRequests",       // 12
-            "NagiosErrors",         // 13
-            "NagiosTime",           // 14
-            "PerfMonCycles",        // 15
-            "PerfMonTime",          // 16
-            "PerfPacketsSent",      // 17
-            "PerfSamplesSent",      // 18
-            "PerfMonWarnings",      // 19
-            "PerfMonErrors",        // 20
-            "PerfMonNulls",         // 21
-            "PerfMonQueries",       // 22
-            "TracesSubmitted",      // 23
-            "TracesDropped",        // 24
-            "MetricsCreated",       // 25
-            "AvgCounterErrors",     // 26
-            "AvgCountersCreated",   // 27
-            "ConfigErrors",         // 28
-            "SpySubmissions",       // 29
-            "ZorkaStatsCreated",    // 30
-            "ZicoPacketsSent",      // 31
-            "ZicoPacketsDropped",   // 32
-            "ZicoPacketsLost",      // 33
-            "ZicoReconnects",       // 34
-            "TunerCalls",           // 35
-            "TunerDrops",           // 36
-            "TunerECalls",          // 37
-            "TunerLCalls",          // 38
-            "TunerCycles",          // 39
-            "TunerExclusions",      // 40
-            "ExtErrors",            // 41
+            "PerfMonCycles",        // 12
+            "PerfMonTime",          // 13
+            "PerfPacketsSent",      // 14
+            "PerfSamplesSent",      // 15
+            "PerfMonWarnings",      // 16
+            "PerfMonErrors",        // 17
+            "PerfMonNulls",         // 18
+            "PerfMonQueries",       // 19
+            "TracesSubmitted",      // 20
+            "TracesDropped",        // 21
+            "MetricsCreated",       // 22
+            "AvgCounterErrors",     // 23
+            "AvgCountersCreated",   // 24
+            "ConfigErrors",         // 25
+            "SpySubmissions",       // 26
+            "ZorkaStatsCreated",    // 27
+            "ZicoPacketsSent",      // 28
+            "ZicoPacketsDropped",   // 29
+            "ZicoPacketsLost",      // 30
+            "ZicoReconnects",       // 31
+            "TunerCalls",           // 32
+            "TunerDrops",           // 33
+            "TunerECalls",          // 34
+            "TunerLCalls",          // 35
+            "TunerCycles",          // 36
+            "TunerExclusions",      // 37
+            "ExtErrors",            // 38
     };
 
 
-    private static Set<Integer> timeCounters = ZorkaUtil.set(AGENT_TIME, ZABBIX_TIME, NAGIOS_TIME, PMON_TIME);
+    private static Set<Integer> timeCounters = ZorkaUtil.set(AGENT_TIME, ZABBIX_TIME, PMON_TIME);
 
 
     private static AtomicLong[] counters;

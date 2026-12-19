@@ -84,7 +84,7 @@ public class ExtensionReloadUnitTest extends ZorkaFixture {
 
     private Object zabbix(String request) {
         final Object[] rslt = new Object[1];
-        new ZabbixKeyDispatcher(agentInstance.getZabbixKeyRegistry(), null, Runnable::run, main, 5000, null)
+        new ZabbixKeyDispatcher(agentInstance.getZabbixKeyRegistry(), null, Runnable::run, main, 5000)
                 .dispatch(request, new ZorkaCallback() {
                     @Override
                     public void handleResult(Object r) {
@@ -178,7 +178,7 @@ public class ExtensionReloadUnitTest extends ZorkaFixture {
         assertEquals(expected, control.getExtensions());
 
         assertEquals("ExtErrors", AgentDiagnostics.getName(AgentDiagnostics.EXT_ERRORS));
-        assertEquals(41, AgentDiagnostics.EXT_ERRORS);
+        assertEquals(38, AgentDiagnostics.EXT_ERRORS);
         run("THROW", true);
         // The diagnostics MBean waits (deferred) for the "java" MBean server.
         MBeanServer mbs = MBeanServerFactory.newMBeanServer();

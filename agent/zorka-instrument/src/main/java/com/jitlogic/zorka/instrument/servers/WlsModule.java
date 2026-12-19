@@ -29,7 +29,7 @@ import com.jitlogic.zorka.instrument.http.HttpModule;
 import com.jitlogic.zorka.instrument.jms.JmsModule;
 
 /**
- * Oracle WebLogic tracing and statistics (was {@code servers/wls.bsh}): {@code WLS_HTTP} on
+ * Oracle WebLogic tracing and statistics (Module {@code servers/wls}): {@code WLS_HTTP} on
  * {@code WebAppServletContext.execute} when {@code http.instrument.wls} is on (default yes), built from the
  * {@link HttpModule} accessors, and {@code WLS_EJB} on the session bean invokers, built from {@link EjbModule}.
  * Also requires {@code jms} and {@code apache/cxf}.
@@ -63,7 +63,7 @@ public class WlsModule extends AgentModule {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
         boolean headersOut = ctx.config().bool("wls.headers.out", true);
-        // Chain as in wls.bsh, null slots included (the agent skips them).
+        // Chain as in the wls script, null slots included (the agent skips them).
         spy.add(spy.instrument("WLS_HTTP")
             .onEnter(spy.fetchArg("REQ", 1), spy.fetchArg("RESP", 2),
                 spy.format("URI", "${REQ.requestURI}"),
@@ -107,7 +107,7 @@ public class WlsModule extends AgentModule {
     private void wlsEjb(EjbModule ejb, boolean dtrace, int dtraceInputFlags) {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
-        // As wls.bsh (it ignores the ejb switch), plus the METHOD and CLASS formats it never had (Fix: as JBOSS_EJB).
+        // As the wls script (it ignores the ejb switch), plus the METHOD and CLASS formats it never had (Fix: as JBOSS_EJB).
         spy.add(spy.instrument("WLS_EJB")
             .onEnter(
                 spy.fetchArg("IWRAP", 2), spy.fetchArg("ARGS", 3),

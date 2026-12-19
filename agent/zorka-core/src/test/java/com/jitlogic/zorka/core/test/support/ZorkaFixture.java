@@ -22,7 +22,6 @@ import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.core.*;
-import com.jitlogic.zorka.core.integ.QueryTranslator;
 import com.jitlogic.zorka.core.integ.SyslogLib;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixLib;
 import com.jitlogic.zorka.core.mbeans.MBeanServerRegistry;
@@ -46,6 +45,8 @@ import java.io.File;
 import java.util.Collections;
 import java.util.List;
 import java.util.Properties;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.*;
 
@@ -64,7 +65,6 @@ public class ZorkaFixture extends CommonFixture {
     protected SpyLib spy;
     protected TracerLib tracer;
 
-    protected ZorkaBshAgent zorkaAgent;
     protected ZorkaLib zorka;
 
     protected PerfMonLib perfmon;
@@ -74,8 +74,6 @@ public class ZorkaFixture extends CommonFixture {
 
     protected ZabbixLib zabbixLib;
     protected UtilLib util;
-
-    protected QueryTranslator translator;
 
     protected HttpHandler httpClient;
 
@@ -89,10 +87,8 @@ public class ZorkaFixture extends CommonFixture {
                 "zorka.hostname", "test",
                 "zorka.log.file", "no",
                 "zorka.mbs.autoregister", "yes",
-                "scripts", "",
-                "spy", "yes",
-                "scripts.auto", "yes",
-                "auto.com.jitlogic.zorka.core.test.spy.probe", "test.bsh"
+                "modules", "",
+                "spy", "yes"
         );
     }
 
@@ -114,7 +110,6 @@ public class ZorkaFixture extends CommonFixture {
         // Get all agent components used by tests
 
         mBeanServerRegistry = agentInstance.getMBeanServerRegistry();
-        zorkaAgent = agentInstance.getZorkaAgent();
         zorka = agentInstance.getZorkaLib();
         syslogLib = agentInstance.getSyslogLib();
         spy = agentInstance.getSpyLib();
@@ -122,7 +117,6 @@ public class ZorkaFixture extends CommonFixture {
         perfmon = agentInstance.getPerfMonLib();
         spyTransformer = agentInstance.getClassTransformer();
         zabbixLib = agentInstance.getZabbixLib();
-        translator = agentInstance.getTranslator();
         util = agentInstance.getUtilLib();
 
         // Install test MBean server
@@ -150,10 +144,10 @@ public class ZorkaFixture extends CommonFixture {
 
 
     /**
-     * Built-in Module Catalogs passed to the agent instance; tests with Modules override it.
+     * Built-in Module Catalogs passed to the agent instance: {@link TestModules} unless a test overrides it.
      */
     protected List<ModuleCatalog> catalogs() {
-        return Collections.emptyList();
+        return Collections.singletonList(TestModules.CATALOG);
     }
 
 
@@ -183,6 +177,37 @@ public class ZorkaFixture extends CommonFixture {
         testMbs.registerMBean(bean, new ObjectName(name));
 
         return bean;
+    }
+
+    /**
+     * Answers a Zabbix request with the agent's key dispatcher, e.g. {@code zorka.version[]}.
+     *
+     * @return the key's result
+     * @throws IllegalStateException on an error or when there is no answer in 5 s
+     */
+    public Object zabbixQuery(String query) throws InterruptedException {
+        final Object[] ret = new Object[2];
+        final CountDownLatch done = new CountDownLatch(1);
+        agentInstance.getZabbixKeyDispatcher().dispatch(query, new ZorkaCallback() {
+            @Override
+            public void handleResult(Object rslt) {
+                ret[0] = rslt;
+                done.countDown();
+            }
+
+            @Override
+            public void handleError(Throwable e) {
+                ret[1] = e;
+                done.countDown();
+            }
+        });
+        if (!done.await(5, TimeUnit.SECONDS)) {
+            throw new IllegalStateException("no answer to " + query);
+        }
+        if (ret[1] != null) {
+            throw new IllegalStateException(query + ": " + ret[1], (Throwable) ret[1]);
+        }
+        return ret[0];
     }
 
     public int sid(String symbol) {

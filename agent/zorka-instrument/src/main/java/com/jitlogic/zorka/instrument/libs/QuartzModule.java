@@ -25,7 +25,7 @@ import com.jitlogic.zorka.api.ZabbixKey;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 
-/** Quartz job tracing (was {@code libs/quartz.bsh}): {@code QUARTZ_JOB_EXECUTE} and the {@code quartz.discovery} key. */
+/** Quartz job tracing (Module {@code libs/quartz}): {@code QUARTZ_JOB_EXECUTE} and the {@code quartz.discovery} key. */
 public class QuartzModule extends AgentModule {
 
     private final String mbean;

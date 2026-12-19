@@ -1,0 +1,25 @@
+prop http.instrument.servlet = yes
+requires tracer
+sdef SERVLET_HTTP chain ENTER: StringFormatProcessor{dstField="URI", expr="${REQ.requestURI}", len=-1} | LogicalFilterProcessor{mode=0, processors=[StringMatcherProcessor{srcField="URI"}, TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="http"}, TraceAttrProcessor{attrs={"http.url"="URI"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"http.servlet.info"="${THIS.servletInfo}"}, traceId="<null>", type=2}, AttrCopyProcessor{path=[], warned=false}, DTraceInputProcessor{addFlags=2097152, defFlags=65536}]} | ZorkaStatsCollector{actions=2, attrFlags=0, attrTemplate="stats", mbeanFlags=0, mbeanTemplate="zorka:type=ZorkaStats,name=HttpStats", mbsName="java", prefetchFlags=0, statFlags=0, statTemplate="ALL", statsCache={}, statsCacheEnabled=true, throughputField=null, timeField="T"}
+sdef SERVLET_HTTP chain ERROR: StringFormatProcessor{dstField="ERR", expr="${EX}", len=-1} | LogicalFilterProcessor{mode=0, processors=[StringMatcherProcessor{srcField="URI"}, TraceFlagsProcessor{checkField=null, flags=2, traceId="<null>"}, TraceAttrProcessor{attrs={"ERR"="ERR"}, traceId="<null>", type=1}]}
+sdef SERVLET_HTTP chain RETURN: ConstValProcessor{dst="ERR", val=""}
+sdef SERVLET_HTTP chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | UtilFnProcessor{dstField="TIME", function=1, srcField="T"} | StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1} | GetterProcessor{attrChain=["remoteUser"], dstField="USER", srcField="REQ"} | LogicalFilterProcessor{mode=0, processors=[StringMatcherProcessor{srcField="URI"}, TraceAttrProcessor{attrs={"http.status_code"="STATUS"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"http.method"="${REQ.method}"}, traceId="<null>", type=2}, TraceFilterProcessor{defaultVal=null, maybe=[], no=[], srcField="STATUS", yes=[]}, TraceAttrProcessor{attrs={"http.user"="USER"}, traceId="<null>", type=1}, LogicalFilterProcessor{mode=0, processors=[AttrCopyProcessor{path=["cookies"], warned=false}, AttrCopyProcessor{path=["cookies"], warned=false}]}, LogicalFilterProcessor{mode=0, processors=[AttrCopyProcessor{path=[], warned=false}, custom]}, AttrCopyProcessor{path=["parameterMap"], warned=false}]} | LogicalFilterProcessor{mode=0, processors=[SetFilterProcessor{candidates=[], invert=false, srcField="STATUS"}, SpyFlagsProcessor{error=true}, TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}]} | ZorkaStatsCollector{actions=5, attrFlags=0, attrTemplate="stats", mbeanFlags=0, mbeanTemplate="zorka:type=ZorkaStats,name=HttpStats", mbsName="java", prefetchFlags=0, statFlags=0, statTemplate="ALL", statsCache={}, statsCacheEnabled=true, throughputField=null, timeField="T"}
+sdef SERVLET_HTTP match 500: javax.servlet.Servlet/service  (Ljavax/servlet/ServletRequest;Ljavax/servlet/ServletResponse;**)V, [a=0x0000,f=0x001c]
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(REQ, 1)
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(RESP, 2)
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(THIS, 0)
+sdef SERVLET_HTTP probe ENTER SpyTimeProbe(T1)
+sdef SERVLET_HTTP probe ERROR SpyReturnProbe(EX)
+sdef SERVLET_HTTP probe ERROR SpyTimeProbe(T2)
+sdef SERVLET_HTTP probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.proxy.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger javax.servlet

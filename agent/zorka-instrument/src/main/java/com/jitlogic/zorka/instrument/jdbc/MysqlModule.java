@@ -23,7 +23,7 @@ import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.sql.SqlModule;
 
-/** MySQL Connector/J 5 driver (was {@code jdbc/mysql.bsh}). */
+/** MySQL Connector/J 5 driver (Module {@code jdbc/mysql}). */
 public class MysqlModule extends AgentModule {
 
     public MysqlModule(ModuleContext ctx) {

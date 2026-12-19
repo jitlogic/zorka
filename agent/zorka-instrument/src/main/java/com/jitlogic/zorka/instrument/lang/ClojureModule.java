@@ -21,7 +21,7 @@ import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 
-/** Clojure language support (was {@code lang/clojure.bsh}): tracer exclusions and the metadata tag {@code CLOJURE}. */
+/** Clojure language support (Module {@code lang/clojure}): tracer exclusions and the metadata tag {@code CLOJURE}. */
 public class ClojureModule extends AgentModule {
 
     public ClojureModule(ModuleContext ctx) {

@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
 
 /**
- * Shared EJB setup (was {@code ejb.bsh}): reads the {@code ejb.*} keys once and exposes what the EJB container
+ * Shared EJB setup (Module {@code ejb}): reads the {@code ejb.*} keys once and exposes what the EJB container
  * Modules ({@code servers/jbossejb}, {@code servers/wls}, {@code servers/glassfish}) build their definitions from:
  * switches, the statistics MBean, the argument processor and the tags chain. Answers the {@code ejb.*} Zabbix keys.
  */
@@ -78,7 +78,7 @@ public class EjbModule extends AgentModule {
         ZabbixModule.tagMetadata(ctx, "HTTP");
     }
 
-    /** One flat chain, as {@code ejb.bsh} built with {@code subchain(...).with(...)}. */
+    /** One flat chain, as the {@code ejb} script built with {@code subchain(...).with(...)}. */
     private SpyProcessor tagsChain(ModuleConfig cfg, Spy spy) {
         ctx.log().info("Enabling EJB tagging ...");
         List<SpyProcessor> chain = new ArrayList<SpyProcessor>();

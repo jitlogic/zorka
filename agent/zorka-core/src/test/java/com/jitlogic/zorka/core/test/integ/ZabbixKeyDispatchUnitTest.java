@@ -24,6 +24,7 @@ import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyException;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyRegistry;
 import com.jitlogic.zorka.core.test.integ.support.ZabbixKeyTestModules;
 import com.jitlogic.zorka.core.test.integ.support.ZabbixKeyTestObjects;
+import com.jitlogic.zorka.core.test.integ.support.ZabbixWire;
 import com.jitlogic.zorka.core.test.support.ZorkaFixture;
 import org.junit.After;
 import org.junit.Before;
@@ -58,17 +59,6 @@ public class ZabbixKeyDispatchUnitTest extends ZorkaFixture {
         }
     }
 
-    /** Records what the fallback gets. */
-    static class FallbackRec implements ZabbixKeyDispatcher.Fallback {
-        final List<String> requests = new ArrayList<String>();
-
-        @Override
-        public void exec(String request, ZorkaCallback callback) {
-            requests.add(request);
-            callback.handleResult("fallback:" + request);
-        }
-    }
-
     private ExecutorService main;
     private ZabbixKeyRegistry registry;
 
@@ -94,8 +84,8 @@ public class ZabbixKeyDispatchUnitTest extends ZorkaFixture {
         main.shutdownNow();
     }
 
-    private ZabbixKeyDispatcher dispatcher(String prefix, ZabbixKeyDispatcher.Fallback fb) {
-        return new ZabbixKeyDispatcher(registry, prefix, Runnable::run, main, 100, fb);
+    private ZabbixKeyDispatcher dispatcher(String prefix) {
+        return new ZabbixKeyDispatcher(registry, prefix, Runnable::run, main, 100);
     }
 
     private static Rec dispatch(ZabbixKeyDispatcher d, String request) {
@@ -105,24 +95,22 @@ public class ZabbixKeyDispatchUnitTest extends ZorkaFixture {
     }
 
     @Test
-    public void testKnownKeyReturnsValueWithoutFallback() {
-        FallbackRec fb = new FallbackRec();
-        Rec rec = dispatch(dispatcher(null, fb), "t.two[abc,5]");
+    public void testKnownKeyReturnsValue() {
+        Rec rec = dispatch(dispatcher(null), "t.two[abc,5]");
 
         assertEquals(Collections.<Object>singletonList("abc/5"), rec.results);
         assertTrue(rec.errors.isEmpty());
-        assertTrue(fb.requests.isEmpty());
     }
 
     @Test
     public void testKeyNameWithDoubleUnderscore() {
-        Rec rec = dispatch(dispatcher(null, null), "t__str[x]");
+        Rec rec = dispatch(dispatcher(null), "t__str[x]");
         assertEquals(Collections.<Object>singletonList("str:x"), rec.results);
     }
 
     @Test
-    public void testUnknownKeyWithoutFallback() {
-        Rec rec = dispatch(dispatcher(null, null), "nosuch.key[1]");
+    public void testUnknownKey() {
+        Rec rec = dispatch(dispatcher(null), "nosuch.key[1]");
 
         assertTrue(rec.results.isEmpty());
         assertEquals(1, rec.errors.size());
@@ -131,32 +119,19 @@ public class ZabbixKeyDispatchUnitTest extends ZorkaFixture {
     }
 
     @Test
-    public void testUnknownKeyGoesToFallbackWithRawRequest() {
-        FallbackRec fb = new FallbackRec();
-        Rec rec = dispatch(dispatcher(null, fb), "nosuch__key[1, \"a\"]");
-
-        assertEquals(Collections.singletonList("nosuch__key[1, \"a\"]"), fb.requests);
-        assertEquals(Collections.<Object>singletonList("fallback:nosuch__key[1, \"a\"]"), rec.results);
-    }
-
-    @Test
-    public void testSyntaxErrorGoesToFallbackOrFails() {
-        FallbackRec fb = new FallbackRec();
-        dispatch(dispatcher(null, fb), "t.str[abc");
-        assertEquals(Collections.singletonList("t.str[abc"), fb.requests);
-
-        Rec rec = dispatch(dispatcher(null, null), "t.str[abc");
+    public void testSyntaxErrorFails() {
+        Rec rec = dispatch(dispatcher(null), "t.str[abc");
+        assertTrue(rec.results.isEmpty());
         assertEquals("invalid key syntax", rec.errors.get(0).getMessage());
     }
 
     @Test
     public void testPrefixRejectedRequest() {
-        FallbackRec fb = new FallbackRec();
-        ZabbixKeyDispatcher d = dispatcher("test", fb);
+        ZabbixKeyDispatcher d = dispatcher("test");
 
         Rec rec = dispatch(d, "t.str[test2,abc]");
         assertEquals(Collections.<Object>singletonList(null), rec.results);
-        assertTrue(fb.requests.isEmpty());
+        assertTrue(rec.errors.isEmpty());
         assertFalse(d.accepts("t.str[test2,abc]"));
         assertFalse(d.accepts("t.str"));
 
@@ -167,24 +142,23 @@ public class ZabbixKeyDispatchUnitTest extends ZorkaFixture {
 
     @Test
     public void testAccepts() {
-        assertTrue(dispatcher(null, null).accepts("nosuch.key[1]"));
-        assertFalse(dispatcher(null, null).accepts("t.str[abc"));
-        assertTrue(dispatcher(null, new FallbackRec()).accepts("t.str[abc"));
+        assertTrue(dispatcher(null).accepts("nosuch.key[1]"));
+        assertFalse(dispatcher(null).accepts("t.str[abc"));
     }
 
     @Test
     public void testWrongArguments() {
-        Rec rec = dispatch(dispatcher(null, new FallbackRec()), "t.two[abc]");
+        Rec rec = dispatch(dispatcher(null), "t.two[abc]");
         assertEquals("wrong number of arguments", rec.errors.get(0).getMessage());
 
-        rec = dispatch(dispatcher(null, null), "t.two[abc,x]");
+        rec = dispatch(dispatcher(null), "t.two[abc,x]");
         assertEquals("invalid argument 2: int expected", rec.errors.get(0).getMessage());
     }
 
     @Test
     public void testThrowingKeyReportsItsCause() {
         long e0 = AgentDiagnostics.get(AgentDiagnostics.AGENT_ERRORS);
-        Rec rec = dispatch(dispatcher(null, null), "t.fail");
+        Rec rec = dispatch(dispatcher(null), "t.fail");
 
         assertEquals(1, rec.errors.size());
         assertTrue(rec.errors.get(0) instanceof IllegalStateException);
@@ -194,7 +168,7 @@ public class ZabbixKeyDispatchUnitTest extends ZorkaFixture {
 
     @Test
     public void testSlowKeyTimesOut() {
-        Rec rec = dispatch(dispatcher(null, null), "t.slow");
+        Rec rec = dispatch(dispatcher(null), "t.slow");
 
         assertTrue(rec.results.isEmpty());
         assertEquals(1, rec.errors.size());
@@ -203,21 +177,21 @@ public class ZabbixKeyDispatchUnitTest extends ZorkaFixture {
 
     @Test
     public void testNullResultIsPassedAsNull() {
-        Rec rec = dispatch(dispatcher(null, null), "t.null");
+        Rec rec = dispatch(dispatcher(null), "t.null");
         assertEquals(Collections.<Object>singletonList(null), rec.results);
     }
 
     @Test
     public void testCountersAreIncremented() {
         long r0 = AgentDiagnostics.get(AgentDiagnostics.AGENT_REQUESTS);
-        dispatch(dispatcher(null, null), "t.none");
+        dispatch(dispatcher(null), "t.none");
         assertEquals(r0 + 1, AgentDiagnostics.get(AgentDiagnostics.AGENT_REQUESTS));
     }
 
     // Agent part
 
     private ZabbixKeyDispatcher agentDispatcher() {
-        return new ZabbixKeyDispatcher(agentInstance.getZabbixKeyRegistry(), null, Runnable::run, main, 1000, null);
+        return new ZabbixKeyDispatcher(agentInstance.getZabbixKeyRegistry(), null, Runnable::run, main, 1000);
     }
 
     @Test
@@ -255,9 +229,34 @@ public class ZabbixKeyDispatchUnitTest extends ZorkaFixture {
         assertEquals("unknown key", dispatch(agentDispatcher(), "km.hello[x]").errors.get(0).getMessage());
     }
 
-    // Production dispatcher of the agent, with the BSH fallback
+    private void registerPlatformMbs() {
+        mBeanServerRegistry.register("java", java.lang.management.ManagementFactory.getPlatformMBeanServer(), null);
+    }
 
-    /** Waits for the (asynchronous) answer of the BSH fallback. */
+    @Test
+    public void testJmxKeyReadsAttributeOfPlatformMBean() {
+        registerPlatformMbs();
+        Rec rec = dispatch(agentDispatcher(), "zorka.jmx[\"java\",\"java.lang:type=Runtime\",\"SpecVersion\"]");
+
+        assertTrue(String.valueOf(rec.errors), rec.errors.isEmpty());
+        String v = String.valueOf(rec.results.get(0));
+        assertTrue(v, v.length() > 0 && Character.isDigit(v.charAt(0)));
+    }
+
+    @Test
+    public void testDiscoveryKeyListsMemoryPools() {
+        registerPlatformMbs();
+        Rec rec = dispatch(agentDispatcher(),
+                "zabbix.discovery[\"java\",\"java.lang:type=MemoryPool,*\",\"name\",\"type\"]");
+
+        assertTrue(String.valueOf(rec.errors), rec.errors.isEmpty());
+        String v = String.valueOf(rec.results.get(0));
+        assertTrue(v, v.contains("\"data\"") && v.contains("{#NAME}") && v.contains("{#TYPE}"));
+    }
+
+    // Production dispatcher of the agent (keys run on its executors)
+
+    /** Waits for the (asynchronous) answer of the agent's dispatcher. */
     static class LatchRec extends Rec {
         final CountDownLatch done = new CountDownLatch(1);
 
@@ -282,34 +281,29 @@ public class ZabbixKeyDispatchUnitTest extends ZorkaFixture {
     }
 
     @Test
-    public void testRequestOnlyBshKnowsIsAnsweredByBshFallback() throws Exception {
+    public void testCoreKeyAnsweredOnTheAgentExecutor() throws Exception {
+        LatchRec rec = agentDispatch("zorka.version[]");
+
+        assertTrue(String.valueOf(rec.errors), rec.errors.isEmpty());
+        assertEquals(Collections.<Object>singletonList(configProperties.getProperty("zorka.version")), rec.results);
+    }
+
+    @Test
+    public void testScriptFunctionIsAnUnknownKey() throws Exception {
         assertNull(agentInstance.getZabbixKeyRegistry().lookup("zorka.getHostname"));
 
         LatchRec rec = agentDispatch("zorka.getHostname[]");
 
-        assertTrue(String.valueOf(rec.errors), rec.errors.isEmpty());
-        assertEquals(Collections.<Object>singletonList(zorka.getHostname()), rec.results);
-    }
-
-    @Test
-    public void testAllowRefusalOfNonKeyFunctionGoesToHandleError() throws Exception {
-        zorka.allow("zorka.jmx");
-
-        LatchRec rec = agentDispatch("zorka.getHostname[]");
-
         assertTrue(rec.results.isEmpty());
-        assertEquals(1, rec.errors.size());
-        assertTrue(rec.errors.get(0).getMessage(), rec.errors.get(0).getMessage().contains("zorka.getHostname"));
-        assertTrue(rec.errors.get(0).getMessage(), rec.errors.get(0).getMessage().contains("not allowed"));
+        assertEquals("unknown key", rec.errors.get(0).getMessage());
     }
 
     @Test
-    public void testCoreKeyStillAnswersWhileAllowIsSet() throws Exception {
-        zorka.allow("zorka.jmx");
-
-        LatchRec rec = agentDispatch("zorka.version[]");
-
-        assertTrue(rec.errors.isEmpty());
-        assertEquals(Collections.<Object>singletonList(zorka.version()), rec.results);
+    public void testFormerScriptExpressionsAreNotSupportedOverPassiveAgent() throws Exception {
+        for (String request : new String[]{"2+3", "zorka.require[\"x\"]", "zorka.allow[\"zorka.jmx\"]"}) {
+            String reply = new String(ZabbixWire.reply(agentInstance.getZabbixKeyDispatcher(), request), "ISO-8859-1");
+            assertTrue(request + " -> " + reply, reply.startsWith("ZBXD\u0001"));
+            assertTrue(request + " -> " + reply, reply.substring(13).startsWith("ZBX_NOTSUPPORTED"));
+        }
     }
 }

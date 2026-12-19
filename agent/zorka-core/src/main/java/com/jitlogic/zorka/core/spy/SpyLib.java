@@ -34,7 +34,7 @@ import java.util.regex.Matcher;
 
 /**
  * Spy library contains functions for configuring instrumentation engine. Spy definitions, matchers, probes, processors
- * and collectors can be created using functions from this library. Spy library is registered as 'spy' namespace in BSH.
+ * and collectors can be created using functions from this library. Modules get it as {@code Spy}.
  */
 public class SpyLib implements com.jitlogic.zorka.api.Spy {
 

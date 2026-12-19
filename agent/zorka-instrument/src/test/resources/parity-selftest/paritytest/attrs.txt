@@ -1,2 +1,0 @@
-# Self-test explanations of the parity harness: no difference; the prop gives _agent_attrs a value to compare.
-prop agent.attrs.pt.env = selftest

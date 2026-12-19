@@ -1,3 +1,0 @@
-- sdef CXF_WS_CLIENT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
-+ sdef CXF_WS_CLIENT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
-= dead XML capture dropped (_check_xml_taps and the taps it reads were never set): the client has no submit processor (_cxf_cli_submit)
