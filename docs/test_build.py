@@ -428,5 +428,41 @@ class MainTest(unittest.TestCase):
         self.assertEqual(sorted(a), sorted(b))
         self.assertEqual([str(p) for p in sorted(a) if a[p] != b[p]], [])
 
+
+class ProbeGroupTemplateTest(unittest.TestCase):
+    """The Probe Group page template is a page once its first line is deleted."""
+
+    TEMPLATE_LINE_1 = ("<!-- Probe Group page template: copy to docs/install/probes/{group}.md"
+                       " and delete this line. -->")
+    SECTIONS = ["Key and default", "Libraries and Boot lines", "Probes", "Trace Types and attributes",
+                "Metrics", "Template", "Limits"]
+
+    def run_main(self, docs, out):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            return build.main(["-o", str(out)], docs_dir=docs), buf.getvalue()
+
+    def test_probe_group_template_builds_as_a_page(self):
+        real = Path(build.__file__).resolve().parent
+        with tempfile.TemporaryDirectory() as tmp:
+            docs = Path(tmp, "docs")
+            shutil.copytree(real, docs, ignore=shutil.ignore_patterns("target", "__pycache__"))
+            lines = (docs / "dev" / "probe-group-template.md").read_text().splitlines(keepends=True)
+            self.assertEqual(lines[0].rstrip("\n"), self.TEMPLATE_LINE_1)
+            self.assertEqual(lines[1].rstrip("\n"), "---")
+            self.assertEqual([ln[3:].rstrip("\n") for ln in lines if ln.startswith("## ")], self.SECTIONS)
+
+            code, log = self.run_main(docs, Path(tmp, "out1"))
+            self.assertEqual(code, 0, log)
+            self.assertFalse(Path(tmp, "out1", "dev", "probe-group-template.html").exists())
+
+            (docs / "install" / "probes").mkdir(exist_ok=True)
+            (docs / "install" / "probes" / "example.md").write_text("".join(lines[1:]))
+            code, log = self.run_main(docs, Path(tmp, "out2"))
+            self.assertEqual(code, 0, log)
+            self.assertTrue(Path(tmp, "out2", "install", "probes", "example.html").is_file())
+            self.assertIn('href="probes/example.html"', Path(tmp, "out2", "install", "probes.html").read_text())
+
+
 if __name__ == "__main__":
     unittest.main()
