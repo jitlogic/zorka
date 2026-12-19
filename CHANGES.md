@@ -64,6 +64,9 @@ Zorka 3.0.0 (unreleased): monorepo
   passed no message, in the script too), and a `byte[]` value is hex of its first 64 bytes, `...` when longer (an
   `AttrCopy` rule for every Module; the script would have written the array's identity string); the filter operator `!=`
   on non-numbers (`spy.vcmp(..., "!=", ...)`) no longer behaves as `==`;
+* bundled Zabbix templates: removed those of dropped Modules (JBoss 4-7, WildFly, WebSphere, Mule ESB, Flex, CAS) and
+  items that never worked (`http.sla`, `sql.avg1`, the audit and trapper-only log templates); `http.avg15` fixed in the
+  HTTP multi template; a unit test resolves every item key of the remaining templates against the Module keys;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

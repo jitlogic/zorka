@@ -736,7 +736,7 @@
                             <type>7</type>
                             <snmp_community/>
                             <snmp_oid/>
-                            <key>http.avg15[{#ZORKA}: &quot;stats&quot;, &quot;ALL&quot;]</key>
+                            <key>http.avg15[{#ZORKA},&quot;stats&quot;, &quot;ALL&quot;]</key>
                             <delay>1m</delay>
                             <history>30d</history>
                             <trends>1095d</trends>
@@ -1053,7 +1053,7 @@
                                     <type>0</type>
                                     <item>
                                         <host>Template_Zorka_HTTP_Multi</host>
-                                        <key>http.avg15[{#ZORKA}: &quot;stats&quot;, &quot;ALL&quot;]</key>
+                                        <key>http.avg15[{#ZORKA},&quot;stats&quot;, &quot;ALL&quot;]</key>
                                     </item>
                                 </graph_item>
                                 <graph_item>

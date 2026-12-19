@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<zabbix_export>
+    <version>2.0</version>
+    <templates>
+        <template>
+            <template>Fixture</template>
+            <items>
+                <item>
+                    <name>prefixed</name>
+                    <type>0</type>
+                    <key>test.two[*, "a", b]</key>
+                </item>
+                <item>
+                    <name>discovery arg</name>
+                    <type>7</type>
+                    <key>test.two[{#ZORKA}, x, y]</key>
+                </item>
+                <item>
+                    <name>plain</name>
+                    <type>0</type>
+                    <key>test.none</key>
+                </item>
+                <item>
+                    <name>trapper, not checked</name>
+                    <type>2</type>
+                    <key>test.unknown.trapper</key>
+                </item>
+                <item>
+                    <name>unknown</name>
+                    <type>0</type>
+                    <key>test.unknown[a]</key>
+                </item>
+                <item>
+                    <name>wrong count</name>
+                    <type>7</type>
+                    <key>test.two[a]</key>
+                </item>
+            </items>
+            <graphs>
+                <graph>
+                    <name>graph items are not items</name>
+                    <graph_items>
+                        <graph_item>
+                            <item>
+                                <host>Fixture</host>
+                                <key>test.unknown.in.graph</key>
+                            </item>
+                        </graph_item>
+                    </graph_items>
+                </graph>
+            </graphs>
+        </template>
+    </templates>
+</zabbix_export>
