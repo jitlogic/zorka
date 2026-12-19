@@ -78,8 +78,9 @@ public class ZtxMatcherSet implements SpyMatcherSet {
         }
 
         if (scanZtx) {
-            scanZtxDir();
+            // Later scan wins in ztxs: tuner/ goes last, so its file overrides the embedded one of the same name.
             scanZtxClasspath();
+            scanZtxDir();
         }
 
         log.info("Tracer exclusion packages found: " + ztxs.keySet());

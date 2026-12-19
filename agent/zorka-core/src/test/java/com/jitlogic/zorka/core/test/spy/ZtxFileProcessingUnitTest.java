@@ -68,6 +68,39 @@ public class ZtxFileProcessingUnitTest {
     }
 
     @Test
+    public void ztxTunerFileOverridesEmbeddedFileOfSameName() throws Exception {
+        File tuner = new File(tmpDir, "tuner");
+        assertTrue(tuner.mkdirs());
+        File override = new File(tuner, "org.springframework.ztx");
+        write(override, "org.springframework.ztxprobe|Excluded|run|()V\n");
+        write(new File(tuner, "_local.ztx"), "com.example.ztxlocal|Local|run|()V\n");
+
+        ZtxMatcherSet zms = new ZtxMatcherSet(tuner, ztxLog, registry, true, true);
+
+        Map<String,String> ztxs = CoreTestUtil.getField(zms, "ztxs");
+        assertEquals("file:" + override.getPath(), ztxs.get("org.springframework"));
+        assertTrue("prefix present only in pkgs.lst stays embedded",
+                ztxs.get("org.hibernate").startsWith("classpath:/com/jitlogic/zorka/ztx/"));
+
+        assertFalse("_*.ztx file is loaded at construction",
+                zms.methodMatch("com.example.ztxlocal.Local", null, null, null, 1, "run", "()V", null));
+
+        assertFalse("tuner file was loaded", zms.classMatch("org.springframework.ztxprobe.Excluded"));
+        assertTrue("embedded file was not loaded",
+                zms.methodMatch("org.springframework.aop.TrueClassFilter", null, null, null, 1,
+                        "matches", "(Ljava/lang/Class;)Z", null));
+    }
+
+    private static void write(File f, String content) throws Exception {
+        java.io.FileOutputStream os = new java.io.FileOutputStream(f);
+        try {
+            os.write(content.getBytes("UTF-8"));
+        } finally {
+            os.close();
+        }
+    }
+
+    @Test
     public void ztxMatcherSetAddDefUnitTest() {
         ZtxMatcherSet zms = new ZtxMatcherSet(
                 new File("src/test/resources/tuner"),
