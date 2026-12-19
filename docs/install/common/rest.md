@@ -47,7 +47,7 @@ Settings for REST monitoring:
 
 Tracing REST requests:
 
-* `rest.trace = yes` - enable or disable tracing of REST requests;
+* `rest.trace = ${tracer}` - enable or disable tracing of REST requests;
 
 * `rest.trace.time = ${tracer.min.trace.time}` - minimum request execution time to be submitted;
 

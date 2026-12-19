@@ -35,9 +35,9 @@ Settings for EJB statistics:
 
 EJB tracing:
 
-* `ejb.trace = yes` - enable or disable tracing of EJB requests;
+* `ejb.trace = ${tracer}` - enable or disable tracing of EJB requests;
 
-* `ejb.trace.time ` - minimum EJB invocation time to be submitted;
+* `ejb.trace.time = ${tracer.min.trace.time}` - minimum EJB invocation time to be submitted;
 
 * `ejb.trace.exclude = **` - comma-separated list of classes and methods that will be excluded (the same rules as for
  general tracer exclusions);

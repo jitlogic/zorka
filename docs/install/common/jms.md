@@ -38,7 +38,7 @@ servers provide their own implementations);
 
 JMS listeners tracing:
 
-* `jms.trace = yes` - enable or disable tracing of JMS requests;
+* `jms.trace = ${tracer}` - enable or disable tracing of JMS requests;
 
 * `jms.trace.time = ${tracer.min.trace.time}` - minimum query execution time to be submitted;
 

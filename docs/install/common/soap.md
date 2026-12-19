@@ -48,7 +48,7 @@ Settings for SOAP monitoring:
 
 Tracing SOAP requests:
 
-* `soap.trace = yes` - enable or disable tracing of SOAP requests;
+* `soap.trace = ${tracer}` - enable or disable tracing of SOAP requests;
 
 * `soap.trace.time = ${tracer.min.trace.time}` - minimum request execution time to be submitted;
 

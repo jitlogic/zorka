@@ -47,9 +47,9 @@ so this property does not need to be set in most cases;
 
 Settings for HTTP tracing:
 
-* `http.trace = yes` - enable or disable tracing of HTTP requests;
+* `http.trace = ${tracer}` - enable or disable tracing of HTTP requests;
 
-* `http.trace.time = 1000` - minimum execution time of collected http trace (traces that execute faster will be dropped);
+* `http.trace.time = ${tracer.min.trace.time}` - minimum execution time of collected http trace (traces that execute faster will be dropped);
 
 * `http.trace.exclude` - contains comma-separated list of URIs (strings or regular expressions when starting with `~`
 character) that will be excluded from tracing; if this option is used, all URIs will traced with exception of those on list;

@@ -52,6 +52,6 @@ Settings for SQL statistics:
 
 SQL tracing:
 
-* `sql.trace = yes` - enable or disable tracing of SQL requests;
+* `sql.trace = ${tracer}` - enable or disable tracing of SQL requests;
 
-* `sql.trace.time = 1000` - minimum query execution time to be submitted;
+* `sql.trace.time = ${tracer.min.trace.time}` - minimum query execution time to be submitted;
