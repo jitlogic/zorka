@@ -52,4 +52,35 @@ public class HttpEncoderUnitTest {
         new HttpEncoder(new HttpConfig(), "", baos).handle(HttpMessage.RESP(200, "x").setStatusLine("Custom"));
         assertTrue(new String(baos.toByteArray(), "US-ASCII").startsWith("HTTP/1.1 200 Custom\r\n"));
     }
+
+    private static String encoded(HttpMessage m, boolean keepAlive, boolean[] result) throws Exception {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        result[0] = new HttpEncoder(new HttpConfig(), "", baos).encode(m, keepAlive);
+        return new String(baos.toByteArray(), "US-ASCII");
+    }
+
+    @Test
+    public void encodeWithoutKeepAliveWritesConnectionClose() throws Exception {
+        boolean[] open = new boolean[1];
+        String resp = encoded(HttpMessage.RESP(200, "x"), false, open);
+        assertTrue(resp, resp.contains("\r\nConnection: close\r\n"));
+        assertFalse(resp, resp.contains("Keep-Alive:"));
+        assertFalse(open[0]);
+    }
+
+    @Test
+    public void encodeWithKeepAliveWritesKeepAlive() throws Exception {
+        boolean[] open = new boolean[1];
+        String resp = encoded(HttpMessage.RESP(200, "x"), true, open);
+        assertTrue(resp, resp.contains("\r\nConnection: keep-alive\r\n"));
+        assertTrue(open[0]);
+    }
+
+    @Test
+    public void responseWithOwnConnectionCloseIsNotKeptAlive() throws Exception {
+        boolean[] open = new boolean[1];
+        String resp = encoded(HttpMessage.RESP(200, "x", "Connection", "close"), true, open);
+        assertFalse(open[0]);
+        assertEquals(resp, 1, resp.split("Connection: ", -1).length - 1);
+    }
 }

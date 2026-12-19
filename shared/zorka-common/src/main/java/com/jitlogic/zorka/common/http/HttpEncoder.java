@@ -32,6 +32,7 @@ public class HttpEncoder implements HttpHandler {
     private static final int HOST_SENT           = 0x4000;
 
     private int state = 0;
+    private boolean keepAliveWanted = true;
     private OutputStream os;
     private String uriPrefix;
     private HttpConfig config;
@@ -159,14 +160,25 @@ public class HttpEncoder implements HttpHandler {
     }
 
     private boolean keepAlive() {
-        // TODO check if client requested Connection: close, also keepalive disabled by default for HTTP/1.0
-        return !gsf(CONNECTION_CLOSE) && gsf(REQ_LINE_SENT|RESP_LINE_SENT) && config.getKeepAliveTimeout() > 0;
+        return keepAliveWanted && !gsf(CONNECTION_CLOSE) && gsf(REQ_LINE_SENT|RESP_LINE_SENT) && config.getKeepAliveTimeout() > 0;
     }
 
     @Override
     public HttpMessage handle(HttpMessage m) {
+        encode(m, true);
+        return null;
+    }
+
+    /**
+     * Writes a message.
+     *
+     * @param keepAlive false forces <code>Connection: close</code> (the peer asked for it, or the message is an error answer)
+     * @return true if the connection may stay open after this message: the caller must close it otherwise
+     */
+    public boolean encode(HttpMessage m, boolean keepAlive) {
         // Per-message state: a kept-alive connection reuses this encoder for the next message.
         state = 0;
+        keepAliveWanted = keepAlive;
 
         if (m.isResponse()) {
             responseLine(m.getVersion(), m.getStatus(), m.getStatusLine());
@@ -181,7 +193,7 @@ public class HttpEncoder implements HttpHandler {
         }
 
         body(m.getBody());
-        return null;
+        return keepAlive && !gsf(CONNECTION_CLOSE);
     }
 
 }

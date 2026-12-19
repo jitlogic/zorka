@@ -41,6 +41,8 @@ Zorka 3.0.0 (unreleased): monorepo
   as nanoseconds);
 * removed from the web service Modules: unused CXF XML capture code and the keys without effect `soap.fetch.xml.out`,
   `soap.fetch.xml.limit`, `rest.fetch.args`, `rest.fetch.limit`;
+* the agent's HTTP server answers a malformed request with 400 and a handler error with 500 (it dropped the
+  connection), and it honours a client's `Connection: close` and HTTP/1.0 without keep-alive;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------
