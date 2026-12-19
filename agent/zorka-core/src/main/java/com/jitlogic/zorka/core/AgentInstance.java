@@ -650,6 +650,8 @@ public class AgentInstance implements ZorkaService {
 
     public void restart() {
         log.info("Reloading agent configuration...");
+        // Cleared first: errors counted while reading the configuration below stay counted, as at a start.
+        AgentDiagnostics.clear(AgentDiagnostics.CONFIG_ERRORS);
         config.reload();
         // TODO reconfigure logger here
         config.initLoggers();
@@ -662,13 +664,12 @@ public class AgentInstance implements ZorkaService {
         if (config.boolCfg(ZABBIX_ACTIVE_PROP, ZABBIX_ACTIVE_DEFV)) {
             getZabbixActiveAgent().restart();
         }
-        
-        AgentDiagnostics.clear(AgentDiagnostics.CONFIG_ERRORS);
+
         LegacyConfig.warn(config);
         extensionManager.reload();
         moduleManager.start();
         long l = AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS);
-        log.info("Modules created ({} configuration errors).", l);
+        log.info("Configuration reloaded, Modules created ({} configuration errors).", l);
         log.info("Number of matchers in tracer configuration: {}", tracer.getMatcherSet().getMatchers().size());
     }
 
