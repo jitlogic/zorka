@@ -143,7 +143,12 @@ public class AsyncQueueCollector implements SpyProcessor, Runnable {
                     break;
                 }
             } catch (Exception e) {
-                log.error("Error transforming record: " + record + " (on processor " + processor + ")", e);
+                if (!running && Thread.currentThread() == thread) {
+                    // A processor interrupted by stop() ends here: a normal stop, not an error.
+                    log.debug("Record processing ended by stop: " + e);
+                } else {
+                    log.error("Error transforming record: " + record + " (on processor " + processor + ")", e);
+                }
                 break;
             }
         }
@@ -152,7 +157,7 @@ public class AsyncQueueCollector implements SpyProcessor, Runnable {
     /**
      * Starts record processing thread.
      */
-    public void start() {
+    public synchronized void start() {
         if (thread == null) {
             thread = new Thread(this);
             thread.setName("ZORKA-collect-queue-processor");
@@ -165,10 +170,14 @@ public class AsyncQueueCollector implements SpyProcessor, Runnable {
 
 
     /**
-     * Stops record processing thread.
+     * Stops record processing thread: the thread is interrupted, so that it leaves a wait on the queue or a blocked
+     * processor. Records still queued are dropped.
      */
-    public void stop() {
+    public synchronized void stop() {
         running = false;
+        if (thread != null) {
+            thread.interrupt();
+        }
     }
 
     @Override
@@ -177,6 +186,9 @@ public class AsyncQueueCollector implements SpyProcessor, Runnable {
             try {
                 doProcess(procQueue.take());
             } catch (InterruptedException e) {
+                if (running) {
+                    log.debug("Collector thread interrupted while running; continuing.");
+                }
             }
         }
     }
