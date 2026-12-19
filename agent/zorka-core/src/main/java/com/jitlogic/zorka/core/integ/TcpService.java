@@ -32,6 +32,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Executor;
 
@@ -55,7 +56,7 @@ public class TcpService implements Runnable, ZorkaService {
 
     private volatile Thread thread;
     private volatile boolean running = false;
-    private List<InetAddress> allowedAddrs = new ArrayList<InetAddress>();
+    private volatile List<InetAddress> allowedAddrs = Collections.emptyList();
 
 
     public TcpService(ZorkaConfig config, Executor executor, TcpSessionFactory sessionFactory,
@@ -69,7 +70,7 @@ public class TcpService implements Runnable, ZorkaService {
     }
 
 
-    private void setup() {
+    void setup() {
         String la = config.stringCfg(prefix + ".listen.addr", defaultAddr);
         try {
             listenAddr = InetAddress.getByName(la.trim());
@@ -82,14 +83,16 @@ public class TcpService implements Runnable, ZorkaService {
 
         log.info("Zorka will listen for '{}' connections on {}:{}", prefix, listenAddr, listenPort);
 
+        List<InetAddress> addrs = new ArrayList<InetAddress>();
         for (String sa : config.listCfg(prefix + ".server.addr", "127.0.0.1")) {
             try {
                 log.info("Zorka will accept '{}' connections from '{}'.", prefix, sa.trim());
-                allowedAddrs.add(InetAddress.getByName(sa.trim()));
+                addrs.add(InetAddress.getByName(sa.trim()));
             } catch (UnknownHostException e) {
                 log.error("Cannot parse {}.server.addr in zorka.properties", prefix, e);
             }
         }
+        allowedAddrs = Collections.unmodifiableList(addrs);
 
         if (config.boolCfg(prefix + ".tls", false)) {
             SSLContext ctx = TlsContextBuilder.fromMap("tls.", config.mapCfg(prefix));
@@ -210,12 +213,23 @@ public class TcpService implements Runnable, ZorkaService {
 
 
     private boolean allowedAddr(Socket sock) {
-        for (InetAddress addr : allowedAddrs) {
-            if (addr.equals(sock.getInetAddress())) {
+        return allowedAddr(sock.getInetAddress());
+    }
+
+
+    boolean allowedAddr(InetAddress remote) {
+        List<InetAddress> addrs = allowedAddrs;
+        for (InetAddress addr : addrs) {
+            if (addr.equals(remote)) {
                 return true;
             }
         }
         return false;
+    }
+
+
+    List<InetAddress> allowedAddrs() {
+        return allowedAddrs;
     }
 
 }
