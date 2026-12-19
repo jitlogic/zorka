@@ -128,7 +128,14 @@ public class EjbModule extends AgentModule {
             return "null";
         }
         String cn = obj.getClass().getName();
-        return paramsMatcher.test(cn) ? obj.toString() : "<" + cn + "@" + System.identityHashCode(obj) + ">";
+        if (paramsMatcher.test(cn)) {
+            try {
+                return String.valueOf(obj.toString());
+            } catch (RuntimeException e) {
+                // falls back to the form of a class that is not accepted
+            }
+        }
+        return "<" + cn + "@" + System.identityHashCode(obj) + ">";
     }
 
     // Accessors

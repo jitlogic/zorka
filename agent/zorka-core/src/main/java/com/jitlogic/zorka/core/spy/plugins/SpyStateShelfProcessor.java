@@ -52,7 +52,13 @@ public class SpyStateShelfProcessor implements SpyProcessor {
         Object key = rec.get(keyAttr);
 
         if (key != null) {
-            if (useHashCode) key = key.hashCode();
+            if (useHashCode) {
+                try {
+                    key = key.hashCode();
+                } catch (RuntimeException e) {
+                    return rec; // a key that cannot be hashed is a missing key
+                }
+            }
             if (shelve) {
                 List<Object> data = new ArrayList<Object>(vAttrs.length);
                 for (String vAttr : vAttrs) {

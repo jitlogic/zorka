@@ -77,6 +77,14 @@ public class LdapModule extends AgentModule {
             ));
     }
 
+    private static String text(Object obj) {
+        try {
+            return String.valueOf(obj);
+        } catch (RuntimeException e) {
+            return "<" + obj.getClass().getName() + ">";
+        }
+    }
+
     /**
      * Formats the search filter with its arguments ({@link MessageFormat}) into the {@code db.statement} attribute;
      * when that fails, records {@code <err> '<filter>' [arg, arg, ]} there instead.
@@ -87,11 +95,11 @@ public class LdapModule extends AgentModule {
                 tracer.newAttr("db.statement", MessageFormat.format((String) rec.get("FILTER"), (Object[]) rec.get("ARGS")));
             } catch (Exception e) {
                 StringBuilder sb = new StringBuilder();
-                sb.append("<err> '").append(rec.get("FILTER")).append("' [");
-                Object[] args = (Object[]) rec.get("ARGS");
-                if (args != null) {
-                    for (Object arg : args) {
-                        sb.append(arg).append(", ");
+                sb.append("<err> '").append(text(rec.get("FILTER"))).append("' [");
+                Object args = rec.get("ARGS");
+                if (args instanceof Object[]) {
+                    for (Object arg : (Object[]) args) {
+                        sb.append(text(arg)).append(", ");
                     }
                 }
                 sb.append("]");

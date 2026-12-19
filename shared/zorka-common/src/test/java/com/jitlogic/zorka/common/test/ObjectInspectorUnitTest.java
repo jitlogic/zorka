@@ -574,6 +574,61 @@ public class ObjectInspectorUnitTest extends CommonFixture {
         }
     }
 
+    @Test
+    public void testGetAttrOfContainerThatCannotAnswerIsMissing() {
+        Map<String, Object> throwing = new HashMap<String, Object>() {
+            @Override
+            public Object get(Object key) {
+                throw new IllegalStateException("hostile map");
+            }
+        };
+        assertNull(ObjectInspector.getAttr(throwing, "a"));
+        assertNull(ObjectInspector.getAttr(Arrays.asList("x"), "name"));      // not an index
+        assertNull(ObjectInspector.getAttr(Arrays.asList("x"), 5));           // out of range
+        assertNull(ObjectInspector.getAttr(new Object[0], "requestURI"));     // not an index
+        assertNull(ObjectInspector.getAttr(new int[1], 3));                   // out of range
+        assertEquals("x", ObjectInspector.getAttr(Arrays.asList("x"), "0"));
+    }
+
+    @Test
+    public void testGetAttrOfMapAndThrowableWithHostileKeyOrBodyIsMissing() {
+        Object hostileKey = new Object() {
+            @Override
+            public String toString() {
+                throw new IllegalStateException("hostile key");
+            }
+        };
+        Map<Object, Object> throwing = new HashMap<Object, Object>() {
+            @Override
+            public Object get(Object key) {
+                throw new IllegalStateException("hostile map");
+            }
+        };
+        assertNull(ObjectInspector.getAttr(throwing, hostileKey));
+        Throwable unprintable = new Exception() {
+            @Override
+            public void printStackTrace(java.io.PrintWriter s) {
+                throw new IllegalStateException("hostile throwable");
+            }
+        };
+        assertNull(ObjectInspector.getAttr(unprintable, ObjectInspector.STACK_TRACE_KEY));
+    }
+
+    @Test
+    public void testGetAttrOfCompositeDataWithMistypedKeyStillThrows() throws Exception {
+        javax.management.openmbean.CompositeData data = new javax.management.openmbean.CompositeDataSupport(
+                new javax.management.openmbean.CompositeType("t", "t", new String[]{"a"}, new String[]{"a"},
+                        new javax.management.openmbean.OpenType<?>[]{javax.management.openmbean.SimpleType.STRING}),
+                new String[]{"a"}, new Object[]{"v"});
+        assertEquals("v", ObjectInspector.getAttr(data, "a"));
+        try {
+            ObjectInspector.getAttr(data, "noSuchKey");
+            fail("a key the CompositeData does not have must reach the caller as an exception");
+        } catch (javax.management.openmbean.InvalidKeyException e) {
+            // expected: behaves as before
+        }
+    }
+
     // TODO tests for tabular data
 
 }

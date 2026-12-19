@@ -71,6 +71,15 @@ public class CxfModule extends AgentModule {
         ZabbixModule.tagMetadata(ctx, "CXF");
     }
 
+    /** @return the value of the key, or null when the map has none or throws (a missing value) */
+    private static Object get(Map<?, ?> map, String key) {
+        try {
+            return map.get(key);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     /**
      * Starts the {@code SOAP} or {@code REST} trace of a server message and records the content kinds
      * ({@code CONTENT_IN}, {@code CONTENT_OUT}). The CXF {@code Message} ({@code MSG}) is a {@link Map}.
@@ -92,10 +101,10 @@ public class CxfModule extends AgentModule {
                 tracer.traceBegin("SOAP", soapTraceTime);
                 rec.put("CONTENT_IN", "XML_IN");
                 rec.put("CONTENT_OUT", "XML_OUT");
-            } else if (msg.get("org.apache.cxf.request.method") != null) {
+            } else if (get(msg, "org.apache.cxf.request.method") != null) {
                 tracer.traceBegin("REST", restTraceTime);
-                rec.put("CONTENT_IN", contentType(msg.get("Content-Type"), "_IN"));
-                rec.put("CONTENT_OUT", contentType(msg.get("Accept"), "_OUT"));
+                rec.put("CONTENT_IN", contentType(get(msg, "Content-Type"), "_IN"));
+                rec.put("CONTENT_OUT", contentType(get(msg, "Accept"), "_OUT"));
             } else {
                 rec.put("CONTENT_IN", "MSG_IN");
                 rec.put("CONTENT_OUT", "MSG_OUT");

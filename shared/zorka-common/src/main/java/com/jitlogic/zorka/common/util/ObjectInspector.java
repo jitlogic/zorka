@@ -133,18 +133,34 @@ public final class ObjectInspector {
         }
 
         if (obj instanceof Throwable && STACK_TRACE_KEY.equals(key)) {
-            Writer rslt = new StringWriter(512);
-            ((Throwable) obj).printStackTrace(new PrintWriter(rslt));
-            return rslt.toString();
+            try {
+                Writer rslt = new StringWriter(512);
+                ((Throwable) obj).printStackTrace(new PrintWriter(rslt));
+                return rslt.toString();
+            } catch (RuntimeException e) {
+                return missing(obj, key, e);   // a throwable that cannot print itself has no stack trace to show
+            }
         }
 
         if (obj instanceof Map<?, ?>) {
-            return ((Map<?, ?>) obj).get(key);
+            try {
+                return ((Map<?, ?>) obj).get(key);
+            } catch (RuntimeException e) {
+                return missing(obj, key, e);   // a map that cannot answer for this key has no such attribute
+            }
         } else if (obj instanceof List<?>) {
-            Integer idx = (Integer) ZorkaUtil.coerce(key, Integer.class);
-            return idx != null ? ((List<?>) obj).get(idx) : null;
+            try {
+                Integer idx = (Integer) ZorkaUtil.coerce(key, Integer.class);
+                return idx != null ? ((List<?>) obj).get(idx) : null;
+            } catch (RuntimeException e) {
+                return missing(obj, key, e);   // not an index, or out of range
+            }
         } else if (obj.getClass().isArray()) {
-            return inspectArray(obj, key);
+            try {
+                return inspectArray(obj, key);
+            } catch (RuntimeException e) {
+                return missing(obj, key, e);   // not an index, or out of range
+            }
         } else if (obj instanceof CompositeData) {
             return ((CompositeData) obj).get("" + key);
         } else if (obj instanceof TabularData) {
@@ -191,6 +207,18 @@ public final class ObjectInspector {
             return fetchFieldVal(cache, obj, name);
         }
 
+        return null;
+    }
+
+    /** The container could not answer for the key: the attribute is missing (null), the cause only goes to the debug log. */
+    private static Object missing(Object obj, Object key, RuntimeException e) {
+        if (log.isDebugEnabled()) {
+            try {
+                log.debug("No attribute '" + key + "' of " + obj.getClass().getName() + ": " + e);
+            } catch (RuntimeException ignored) {
+                log.debug("No attribute of " + obj.getClass().getName() + " (unprintable key or error)");
+            }
+        }
         return null;
     }
 

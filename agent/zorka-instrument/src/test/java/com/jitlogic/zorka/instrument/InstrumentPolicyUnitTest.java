@@ -1,8 +1,10 @@
 package com.jitlogic.zorka.instrument;
 
+import com.jitlogic.zorka.api.ModuleCatalog;
 import com.jitlogic.zorka.core.ext.policy.PolicyCheck;
 import com.jitlogic.zorka.core.ext.policy.PolicyViolation;
 import com.jitlogic.zorka.core.ext.policy.PolicyViolation.Kind;
+import com.jitlogic.zorka.instrument.test.modules.TestModules;
 import com.jitlogic.zorka.instrument.test.policy.CoreUsingClass;
 import org.junit.Test;
 
@@ -11,7 +13,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Stream;
 
 import static org.junit.Assert.assertEquals;
@@ -40,6 +46,22 @@ public class InstrumentPolicyUnitTest {
     }
 
     @Test
+    public void everyBuiltinCatalogEntryIsScannedOrInAgentPackage() throws Exception {
+        List<String> unscanned = unscannedEntries(BuiltinModules.catalog(),
+            classPaths(root(BuiltinModules.class), PACKAGE, AGENT_PACKAGE));
+        assertEquals(unscanned.toString(), Collections.emptyList(), unscanned);
+    }
+
+    @Test
+    public void entryOutsideScannedPackagesIsNamed() throws Exception {
+        List<String> unscanned = unscannedEntries(TestModules.good(),
+            classPaths(root(BuiltinModules.class), PACKAGE, AGENT_PACKAGE));
+        assertEquals(Collections.singletonList(
+            "test/good: com.jitlogic.zorka.instrument.test.modules.GoodTestModule neither scanned nor in instrument.agent"),
+            unscanned);
+    }
+
+    @Test
     public void coreReferenceAndSystemExitAreBothReported() throws Exception {
         File root = root(CoreUsingClass.class);
         List<byte[]> classes = classFiles(root, PACKAGE + "test/policy/CoreUsingClass", null);
@@ -58,6 +80,22 @@ public class InstrumentPolicyUnitTest {
         assertEquals("java.lang.System.exit", forbidden.get(0).target());
     }
 
+    /**
+     * @param scannedPaths class file paths ({@code a/b/C.class}) the policy scan covers
+     * @return one line per catalog entry whose Module class is neither among them nor in the agent package
+     *         (exempt, see the Review Checklist); the class is found by name, never loaded
+     */
+    static List<String> unscannedEntries(ModuleCatalog catalog, Set<String> scannedPaths) {
+        List<String> ret = new ArrayList<String>();
+        for (ModuleCatalog.Entry e : catalog.entries()) {
+            String path = e.className().replace('.', '/') + ".class";
+            if (!path.startsWith(AGENT_PACKAGE) && !scannedPaths.contains(path)) {
+                ret.add(e.id() + ": " + e.className() + " neither scanned nor in instrument.agent");
+            }
+        }
+        return ret;
+    }
+
     private static String describe(List<PolicyViolation> violations) {
         StringBuilder sb = new StringBuilder("Policy violations:");
         for (PolicyViolation v : violations) {
@@ -66,19 +104,26 @@ public class InstrumentPolicyUnitTest {
         return sb.toString();
     }
 
-    /** Class files under {@code root} whose path starts with {@code include} and not with {@code exclude}. */
-    private static List<byte[]> classFiles(File root, String include, String exclude) throws IOException {
+    /** Paths (relative, '/'-separated) of class files under {@code root} that start with {@code include} and not with {@code exclude}. */
+    private static Set<String> classPaths(File root, String include, String exclude) throws IOException {
         Path base = root.toPath();
-        List<Path> files = new ArrayList<Path>();
+        Set<String> ret = new TreeSet<String>();
         try (Stream<Path> walk = Files.walk(base)) {
-            walk.filter(Files::isRegularFile).forEach(files::add);
-        }
-        List<byte[]> ret = new ArrayList<byte[]>();
-        for (Path f : files) {
-            String rel = base.relativize(f).toString().replace(File.separatorChar, '/');
-            if (rel.endsWith(".class") && rel.startsWith(include) && (exclude == null || !rel.startsWith(exclude))) {
-                ret.add(Files.readAllBytes(f));
+            for (Path f : (Iterable<Path>) walk.filter(Files::isRegularFile)::iterator) {
+                String rel = base.relativize(f).toString().replace(File.separatorChar, '/');
+                if (rel.endsWith(".class") && rel.startsWith(include) && (exclude == null || !rel.startsWith(exclude))) {
+                    ret.add(rel);
+                }
             }
+        }
+        return ret;
+    }
+
+    /** Bytes of the class files {@link #classPaths} selects: the one filter of what the policy scan reads. */
+    private static List<byte[]> classFiles(File root, String include, String exclude) throws IOException {
+        List<byte[]> ret = new ArrayList<byte[]>();
+        for (String rel : classPaths(root, include, exclude)) {
+            ret.add(Files.readAllBytes(root.toPath().resolve(rel)));
         }
         return ret;
     }

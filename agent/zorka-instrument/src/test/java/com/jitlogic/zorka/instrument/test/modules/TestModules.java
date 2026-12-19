@@ -14,6 +14,8 @@ public final class TestModules {
         return ModuleCatalog.of(
             entry("test/failing", "com.jitlogic.zorka.instrument.test.modules.FailingTestModule",
                 ctx -> new FailingTestModule(ctx)),
+            entry("test/faulty", "com.jitlogic.zorka.instrument.test.modules.FaultyTestModule",
+                ctx -> new FaultyTestModule(ctx)),
             entry("test/forname", "com.jitlogic.zorka.instrument.test.modules.ForNameTestModule",
                 ctx -> new ForNameTestModule(ctx)),
             entry("test/good", "com.jitlogic.zorka.instrument.test.modules.GoodTestModule",
@@ -28,6 +30,10 @@ public final class TestModules {
 
     public static ModuleCatalog failing() {
         return only("test/failing");
+    }
+
+    public static ModuleCatalog faulty() {
+        return only("test/faulty");
     }
 
     public static ModuleCatalog forname() {

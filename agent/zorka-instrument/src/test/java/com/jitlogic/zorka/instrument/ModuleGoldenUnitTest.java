@@ -1,6 +1,7 @@
 package com.jitlogic.zorka.instrument;
 
 import com.jitlogic.zorka.api.ModuleCatalog;
+import com.jitlogic.zorka.instrument.test.support.CatalogRuns;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
 import com.jitlogic.zorka.instrument.test.support.ModuleSnapshot;
 import org.junit.Test;
@@ -11,12 +12,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -33,35 +36,36 @@ public class ModuleGoldenUnitTest {
 
     @Test
     public void everyCatalogModuleRegistersWhatItsGoldenFileSays() throws IOException {
-        File root = new File(System.getProperty("basedir", "."), "src/test/resources/modules");
+        File root = CatalogRuns.goldenRoot();
         boolean update = Boolean.parseBoolean(System.getProperty("modules.golden.update", "false"));
         StringBuilder failures = new StringBuilder();
         Set<String> ids = new TreeSet<String>();
 
-        for (ModuleCatalog.Entry e : BuiltinModules.catalog().entries()) {
+        for (CatalogRuns.Run run : CatalogRuns.builtin()) {
+            ModuleCatalog.Entry e = run.entry();
             ids.add(e.id());
             File file = new File(root, e.id() + ".txt");
-            List<String> props = new ArrayList<String>();
             List<String> expected = new ArrayList<String>();
             boolean exists = file.isFile();
             if (exists) {
                 for (String line : Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)) {
-                    if (line.startsWith(PROP)) {
-                        props.add(line);
-                    } else if (!line.trim().isEmpty()) {
+                    if (!line.startsWith(PROP) && !line.trim().isEmpty()) {
                         expected.add(line);
                     }
                 }
             }
             List<String> actual;
             try {
-                actual = render(e, props);
+                actual = render(run);
             } catch (RuntimeException | Error ex) {
                 failures.append(e.id()).append(": ").append(ex).append('\n');
                 continue;
             }
             if (update) {
-                List<String> out = new ArrayList<String>(props);
+                List<String> out = new ArrayList<String>();
+                for (Map.Entry<String, String> p : run.fileProps().entrySet()) {
+                    out.add(PROP + p.getKey() + " = " + p.getValue());
+                }
                 out.addAll(actual);
                 file.getParentFile().mkdirs();
                 Files.write(file.toPath(), out, StandardCharsets.UTF_8);
@@ -88,18 +92,10 @@ public class ModuleGoldenUnitTest {
         assertTrue(failures.toString(), failures.length() == 0);
     }
 
-    private static List<String> render(ModuleCatalog.Entry e, List<String> propLines) {
-        Map<String, String> props = new LinkedHashMap<String, String>();
-        for (String line : propLines) {
-            String body = line.substring(PROP.length());
-            int eq = body.indexOf('=');
-            if (eq < 0) {
-                throw new IllegalArgumentException("expected 'prop <key> = <value>': " + line);
-            }
-            props.put(body.substring(0, eq).trim(), body.substring(eq + 1).trim());
-        }
+    private static List<String> render(CatalogRuns.Run run) {
+        ModuleCatalog.Entry e = run.entry();
         InstrumentFixture.Builder b = InstrumentFixture.builder().tracer(true).dtrace(true).modules(e.id());
-        for (Map.Entry<String, String> p : props.entrySet()) {
+        for (Map.Entry<String, String> p : run.props().entrySet()) {
             b.prop(p.getKey(), p.getValue());
         }
         try (InstrumentFixture f = b.start()) {
@@ -111,6 +107,32 @@ public class ModuleGoldenUnitTest {
             }
             return ModuleSnapshot.lines(f, e);
         }
+    }
+
+    @Test
+    public void catalogRunsAreOnePerEntryWithPropLinesAndOptionalGroups() {
+        List<CatalogRuns.Run> runs = CatalogRuns.builtin();
+        List<String> ids = new ArrayList<String>();
+        for (ModuleCatalog.Entry e : BuiltinModules.catalog().entries()) {
+            ids.add(e.id());
+        }
+        List<String> runIds = new ArrayList<String>();
+        for (CatalogRuns.Run r : runs) {
+            runIds.add(r.entry().id());
+            assertEquals(r.entry().id(), "yes", r.props().get(CatalogRuns.OPTIONAL_KEY));
+        }
+        assertEquals(ids, runIds);
+        CatalogRuns.Run http = null;
+        for (CatalogRuns.Run r : runs) {
+            if (r.entry().id().equals("http")) {
+                http = r;
+            }
+        }
+        assertNotNull("catalog entry http", http);
+        assertEquals("yes", http.props().get("http.instrument.servlet"));
+        assertEquals("yes", http.fileProps().get("http.instrument.servlet"));
+        assertFalse(http.fileProps().containsKey(CatalogRuns.OPTIONAL_KEY));
+        assertEquals(http.fileProps().size() + 1, http.props().size());
     }
 
     private static Set<String> goldenIds(File root, File dir, Set<String> ids) {
