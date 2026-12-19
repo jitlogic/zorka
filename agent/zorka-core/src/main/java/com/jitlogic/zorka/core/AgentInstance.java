@@ -30,6 +30,7 @@ import com.jitlogic.zorka.core.spy.*;
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
 import com.jitlogic.zorka.core.integ.*;
 import com.jitlogic.zorka.core.mbeans.MBeanServerRegistry;
+import com.jitlogic.zorka.core.spy.ltracer.AsyncTable;
 import com.jitlogic.zorka.core.spy.ltracer.LTracer;
 import com.jitlogic.zorka.core.spy.ltracer.LTracerLib;
 import com.jitlogic.zorka.core.spy.stracer.STraceBufManager;
@@ -374,7 +375,12 @@ public class AgentInstance implements ZorkaService {
                 MainSubmitter.setTracer(tracer);
             } else {
                 log.info("LOCAL tracer selected.");
-                tracer = new LTracer(getTracerMatcherSet(), getSymbolRegistry(), getTracerTuner());
+                int asyncMax = config.intCfg(TRACER_ASYNC_MAX_PROP, TRACER_ASYNC_MAX_DEFV);
+                long asyncTimeout = config.longCfg(TRACER_ASYNC_TIMEOUT_PROP, TRACER_ASYNC_TIMEOUT_DEFV);
+                LTracer ltracer = new LTracer(getTracerMatcherSet(), getSymbolRegistry(), getTracerTuner(),
+                        new AsyncTable(asyncMax, asyncTimeout * 1000000L, System::nanoTime));
+                ltracer.setAsyncEnabled(config.boolCfg(TRACER_PROP, TRACER_DEFV));
+                tracer = ltracer;
                 MainSubmitter.setTracer(tracer);
             }
         }
@@ -669,6 +675,10 @@ public class AgentInstance implements ZorkaService {
         // Cleared first: errors counted while reading the configuration below stay counted, as at a start.
         AgentDiagnostics.clear(AgentDiagnostics.CONFIG_ERRORS);
         config.reload();
+        if (getTracer() instanceof LTracer) {
+            // Async Spans follow the "tracer" flag across a reload; their bounds are read when the tracer is created
+            ((LTracer) getTracer()).setAsyncEnabled(config.boolCfg(TRACER_PROP, TRACER_DEFV));
+        }
         // TODO reconfigure logger here
         config.initLoggers();
         log.info("Agent configuration reloaded ...");

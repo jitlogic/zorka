@@ -63,6 +63,16 @@ public class AgentDiagnostics {
     public static final int TUNER_EXCLUSIONS = 37;
     /** Errors of Extension Modules (processors, Zabbix Keys, scheduled tasks); not reset on reload. */
     public static final int EXT_ERRORS       = 38;
+    /** Async Spans begun. */
+    public static final int ASYNC_BEGUN      = 39;
+    /** Async Spans ended (found open, emitted or dropped). */
+    public static final int ASYNC_ENDED      = 40;
+    /** Async table entries removed because older than {@code tracer.async.timeout}; never emitted. */
+    public static final int ASYNC_EXPIRED    = 41;
+    /** Async table entries removed because their key object was garbage collected; never emitted. */
+    public static final int ASYNC_COLLECTED  = 42;
+    /** Async table begins refused at {@code tracer.async.max}, and group members dropped beyond the pending limit. */
+    public static final int ASYNC_OVERFLOW   = 43;
 
 
     private static final String[] counterNames = {
@@ -105,6 +115,11 @@ public class AgentDiagnostics {
             "TunerCycles",          // 36
             "TunerExclusions",      // 37
             "ExtErrors",            // 38
+            "AsyncBegun",           // 39
+            "AsyncEnded",           // 40
+            "AsyncExpired",         // 41
+            "AsyncCollected",       // 42
+            "AsyncOverflow",        // 43
     };
 
 

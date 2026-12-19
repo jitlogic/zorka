@@ -24,6 +24,7 @@ import com.jitlogic.zorka.common.util.ZorkaAsyncThread;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.core.dyn.DynImpl;
+import com.jitlogic.zorka.core.spy.ltracer.LTracer;
 import com.jitlogic.zorka.core.spy.ltracer.TraceHandler;
 import com.jitlogic.zorka.core.spy.output.DTraceFormatter;
 import com.jitlogic.zorka.core.spy.output.DTraceFormatterZJ;
@@ -35,6 +36,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static com.jitlogic.zorka.common.cbor.TraceAttributes.*;
 
@@ -115,6 +117,9 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
         DFK_BOOT, DSK_BOOT,
         DFK_COMPONENT, DSK_COMPONENT
     );
+
+    /** Warned once: Async Spans are not supported by the streaming tracer. */
+    private static final AtomicBoolean asyncWarned = new AtomicBoolean();
 
     protected Tracer tracer;
     protected ZorkaConfig config;
@@ -551,6 +556,74 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
 
     public ClassLoader overlayClassLoader(ClassLoader parent, String pattern, ClassLoader overlay) {
         return new OverlayClassLoader(parent, pattern, overlay);
+    }
+
+    @Override
+    public SpyProcessor asyncBegin(String traceType, String keyField) {
+        return new AsyncBeginProcessor(this, traceType, keyField);
+    }
+
+    @Override
+    public SpyProcessor asyncAttr(String keyField, String attrName, String srcField) {
+        return new AsyncAttrProcessor(this, keyField, attrName, srcField);
+    }
+
+    @Override
+    public SpyProcessor asyncEnd(String keyField, String errorField) {
+        return new AsyncEndProcessor(this, keyField, errorField);
+    }
+
+    @Override
+    public void asyncSpanBegin(String traceType, Object key) {
+        asyncSpanBegin(traceType, key, null);
+    }
+
+    /**
+     * Begins an Async Span for a Probe: the method shown is the one of the Probe's context.
+     *
+     * @param ctx context of the Probe ({@code .CTX} of the record), null for the rule of the direct form
+     */
+    public void asyncSpanBegin(String traceType, Object key, SpyContext ctx) {
+        LTracer lt = asyncTarget();
+        if (lt != null && key != null) {
+            lt.asyncBegin(traceType, key, asyncMid(lt, ctx, key));
+        }
+    }
+
+    @Override
+    public void asyncSpanAttr(Object key, String attrName, Object value) {
+        LTracer lt = asyncTarget();
+        if (lt != null && key != null && value != null) {
+            lt.asyncAttr(key, symbolRegistry.symbolId(attrName), value);
+        }
+    }
+
+    @Override
+    public void asyncSpanEnd(Object key, Object error) {
+        LTracer lt = asyncTarget();
+        if (lt != null && key != null) {
+            lt.asyncEnd(key, error);
+        }
+    }
+
+    /** @return the local tracer when Async Spans are on; null when they do nothing (tracer off, streaming tracer) */
+    private LTracer asyncTarget() {
+        if (tracer instanceof LTracer) {
+            LTracer lt = (LTracer) tracer;
+            return lt.isAsyncEnabled() ? lt : null;
+        }
+        if (asyncWarned.compareAndSet(false, true)) {
+            log.warn("Async Spans need the local tracer (tracer.type = local); with the streaming tracer they do nothing.");
+        }
+        return null;
+    }
+
+    private int asyncMid(LTracer lt, SpyContext ctx, Object key) {
+        if (ctx != null) {
+            return symbolRegistry.methodId(ctx.getClassName(), ctx.getMethodName(), ctx.getMethodSignature());
+        }
+        int mid = lt.getLtHandler().currentMid();
+        return mid != 0 ? mid : symbolRegistry.methodId(key.getClass().getName(), "async", "()V");
     }
 
     /**

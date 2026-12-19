@@ -250,6 +250,11 @@ The following tunable parameters alter global behavior for tracer:
 
  * `tracer.max.trace.records` - maximum number of method execution records to be included in a single trace;
 
+ * `tracer.async.max = 10000` - maximum number of open Async Spans; a Span begun beyond it is not recorded;
+
+ * `tracer.async.timeout = 300000` - time (in milliseconds) after which an open Async Span is forgotten and never
+   reported;
+
 Including and excluding classes and methods for tracing can be configured using `tracer.exclude` and `tracer.include`
 configuration properties. Both settings contain comma separated list of patterns:
 

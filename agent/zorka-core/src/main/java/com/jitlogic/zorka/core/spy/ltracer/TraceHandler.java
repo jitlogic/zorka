@@ -87,6 +87,14 @@ public abstract class TraceHandler {
      */
     public abstract void newAttr(int traceId, int attrId, Object attrVal);
 
+    /** Shortens a string attribute value to the maximum attribute length (with an ellipsis). */
+    public static Object truncAttr(Object attrVal) {
+        if (attrVal instanceof String && ((String) attrVal).length() > maxAttrLen) {
+            return ((String) attrVal).substring(0, maxAttrLen - 3) + "...";
+        }
+        return attrVal;
+    }
+
     public void disable() {
         disabled = true;
     }

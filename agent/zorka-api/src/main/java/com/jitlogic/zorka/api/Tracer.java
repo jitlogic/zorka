@@ -130,6 +130,35 @@ public interface Tracer {
     /** Sets flags of the trace named {@code traceName} when the processor runs. */
     SpyProcessor traceFlags(String traceName, int flags);
 
+    /**
+     * Begins an Async Span: a Span that another thread ends, with timing, attributes and an error but no calls, kept
+     * under the object in record field {@code keyField}. It is a child of the Span the Probe's thread is in (a Root
+     * Span when there is none) and is shown as a Span of Trace Type {@code traceType} for the Probe's method. A
+     * null key does nothing; so does a key that already has an open Async Span (the first begin wins).
+     * Nothing of the application is wrapped or replaced.
+     *
+     * @since 1.1
+     */
+    SpyProcessor asyncBegin(String traceType, String keyField);
+
+    /**
+     * Sets attribute {@code attrName} of the open Async Span of the object in {@code keyField} to the value of
+     * record field {@code srcField}; works on any thread, and does nothing for a null key or value or without an
+     * open Async Span.
+     *
+     * @since 1.1
+     */
+    SpyProcessor asyncAttr(String keyField, String attrName, String srcField);
+
+    /**
+     * Ends the open Async Span of the object in {@code keyField}, on any thread. The error comes from record field
+     * {@code errorField}: when it is null, or its value is null or {@code Boolean.FALSE}, there is no error; a
+     * {@code Throwable} is an error with a recorded exception; any other value is an error.
+     *
+     * @since 1.1
+     */
+    SpyProcessor asyncEnd(String keyField, String errorField);
+
     // Calls from processors of your own
 
     /** Attaches an attribute to the current trace. */
@@ -155,4 +184,26 @@ public interface Tracer {
      * @param prefix trace attribute name prefix
      */
     void procHeader(Map<String, Object> rec, String name, int index, String value, String prefix);
+
+    /**
+     * Begins an Async Span for a processor of your own; same rules as {@link #asyncBegin}. The method shown is the
+     * innermost Method Call of the calling thread, or {@code <key class>.async} when there is none.
+     *
+     * @since 1.1
+     */
+    void asyncSpanBegin(String traceType, Object key);
+
+    /**
+     * Sets an attribute of the open Async Span of {@code key}; same rules as {@link #asyncAttr}.
+     *
+     * @since 1.1
+     */
+    void asyncSpanAttr(Object key, String attrName, Object value);
+
+    /**
+     * Ends the open Async Span of {@code key}; same rules as {@link #asyncEnd}, with {@code error} the value itself.
+     *
+     * @since 1.1
+     */
+    void asyncSpanEnd(Object key, Object error);
 }

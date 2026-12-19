@@ -155,6 +155,15 @@ public class SpyContext {
     }
 
     /**
+     * Returns signature (descriptor) of instrumented method
+     *
+     * @return method signature
+     */
+    public String getMethodSignature() {
+        return methodSignature;
+    }
+
+    /**
      * Returns package name of instrumented class
      *
      * @return package name

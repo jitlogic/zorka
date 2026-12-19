@@ -105,6 +105,14 @@ public class AgentConfigProps {
     public static final boolean TRACER_TUNER_ZTX_SCAN_DEFV = true;
 
 
+    /** Maximum number of open Async Spans (and context hand-offs); a begin beyond it adds nothing. */
+    public static final String TRACER_ASYNC_MAX_PROP = "tracer.async.max";
+    public static final int TRACER_ASYNC_MAX_DEFV = 10000;
+
+    /** Age (ms) after which an open Async Span is forgotten, never emitted. */
+    public static final String TRACER_ASYNC_TIMEOUT_PROP = "tracer.async.timeout";
+    public static final long TRACER_ASYNC_TIMEOUT_DEFV = 300000L;
+
     /** Selects tracer type. */
     public static final String TRACER_TYPE_PROP = "tracer.type";
     public static final String TRACER_TYPE_LOCAL = "local";

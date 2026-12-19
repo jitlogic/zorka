@@ -189,3 +189,52 @@ trace, `newFlags(flags)` sets its flags, `traceBegin(name, minimumTraceTime)` st
 nanoseconds, unlike `begin`, which takes milliseconds) and `procHeader(rec, name, index, value, prefix)` handles one
 request or response header: it attaches the first value as an attribute and copies trace context headers into the
 record. These are for the code of your own processors, not for the stage declarations.
+
+### Async Span
+
+An Async Span is a Span that one thread begins and another ends: a listener, a callback, the terminal signal of a
+Publisher. It has a start and an end time, attributes and an error, but no calls inside it. Use it when the work of
+a request finishes on another thread, where a Span that begins and ends in one method cannot cover it. zico shows it
+as a Span of Trace Type `traceType`, a child of the Span that was current when it began.
+
+* The processors `asyncBegin(traceType, keyField)`, `asyncAttr(keyField, attrName, srcField)` and
+  `asyncEnd(keyField, errorField)` go into the stages of a `SpyDefinition`. A lambda processor calls the same through
+  `asyncSpanBegin(traceType, key)`, `asyncSpanAttr(key, attrName, value)` and `asyncSpanEnd(key, error)`. All six are
+  new in API 1.1.
+
+* The key is an object of the application that both places can reach, for example the listener or the request. It is
+  compared by identity, never by `equals`, and held weakly: the agent never keeps the object alive.
+
+* `asyncBegin` with a null key does nothing, and so does a begin on a key that already has an open Async Span: the
+  first begin wins, so a hook that fires under both the `javax` and the `jakarta` name begins one Span, not two.
+
+* The error of `asyncEnd` is the record field `errorField`: none when the field is not given, null or
+  `Boolean.FALSE`, an error with a recorded exception for a `Throwable`, an error for any other value. An error keeps
+  the Span, like `markError()` does.
+
+* The method shown is the one of the Probe that began the Span (the direct form: the innermost traced method of the
+  calling thread, else `<key class>.async`).
+
+* An Async Span is dropped without a trace when it is not ended within `tracer.async.timeout` (default 300000 ms),
+  when its key object is garbage collected, and when `tracer.async.max` (default 10000) are open already. The counters
+  `AsyncBegun`, `AsyncEnded`, `AsyncExpired`, `AsyncCollected` and `AsyncOverflow` of the agent diagnostics MBean
+  count these; `AsyncOverflow` also counts the Spans of a group beyond 256 that wait for their parent.
+
+* An Async Span is submitted or dropped together with the trace it began in: it follows the decision about its
+  parent, unless it is longer than `tracer.min.trace.time` or ended with an error, which keeps the whole trace.
+
+* It needs `tracer = yes` and the local tracer; with `tracer = no` or `tracer.type = streaming` it does nothing.
+
+* It never wraps or replaces an object of the application: a Probe at the place that begins the work fetches the key,
+  another Probe at the place that ends it fetches the same key. For example, a listener registered in one method and
+  completed in another:
+
+```java
+Tracer tracer = ctx.tracer();
+spy.add(spy.instrument("LISTENER_BEGIN")
+    .include(spy.byMethod("com.example.Client", "send"))
+    .onEnter(spy.fetchArg("LISTENER", 2), tracer.asyncBegin("callback", "LISTENER")));
+spy.add(spy.instrument("LISTENER_END")
+    .include(spy.byMethod("com.example.Listener", "onComplete"))
+    .onEnter(spy.fetchArg("THIS", 0), spy.fetchArg("ERR", 1), tracer.asyncEnd("THIS", "ERR")));
+```

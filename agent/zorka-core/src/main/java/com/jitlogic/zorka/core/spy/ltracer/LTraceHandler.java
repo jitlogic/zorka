@@ -20,7 +20,12 @@ package com.jitlogic.zorka.core.spy.ltracer;
 import com.jitlogic.zorka.common.ZorkaSubmitter;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.*;
+import com.jitlogic.zorka.core.spy.TracerLib;
 import com.jitlogic.zorka.core.spy.tuner.TracerTuner;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * This class receives loose tracer submissions from single thread
@@ -218,13 +223,94 @@ public class LTraceHandler extends TraceHandler {
     }
 
 
+    /**
+     * Gives every Span on the calling thread's stack that has no distributed trace context one, outermost first, and
+     * returns the context of the innermost Span. Existing contexts are never changed. The outermost new context
+     * gets new trace ids and no parent; each one below takes the trace ids of the context above and has it as parent.
+     * A Span's context is only given to it here (or by distributed tracing), so that an Async Span can name its
+     * parent before the parent is sent.
+     *
+     * @return context of the innermost Span, or null when the thread is in no Span
+     */
+    public DTraceContext currentSpanContext() {
+        List<TraceMarker> spans = new ArrayList<TraceMarker>(2);
+        for (TraceRecord tr = realTop(); tr != null; tr = tr.getParent()) {
+            if (tr.hasFlag(TraceRecord.TRACE_BEGIN) && tr.getMarker() != null) {
+                spans.add(tr.getMarker());
+            }
+        }
+
+        DTraceContext ctx = null;
+        for (int i = spans.size() - 1; i >= 0; i--) {
+            TraceMarker marker = spans.get(i);
+            if (marker.getDstate() == null) {
+                marker.setDstate(spanContext(ctx));
+            }
+            ctx = marker.getDstate();
+        }
+        return ctx;
+    }
+
+
+    /**
+     * Returns the group of the calling thread's trace: the group of its outermost Span, created (and owned by that
+     * Span) when absent.
+     *
+     * @return the group, or null when the thread is in no Span
+     */
+    public TraceGroup currentGroup() {
+        TraceMarker outermost = null;
+        for (TraceRecord tr = realTop(); tr != null; tr = tr.getParent()) {
+            if (tr.hasFlag(TraceRecord.TRACE_BEGIN) && tr.getMarker() != null) {
+                outermost = tr.getMarker();
+            }
+        }
+        if (outermost != null && outermost.getGroup() == null) {
+            outermost.setGroup(new TraceGroup(), true);
+        }
+        return outermost != null ? outermost.getGroup() : null;
+    }
+
+
+    /** @return method id of the innermost traced method call on the calling thread, 0 when there is none */
+    public int currentMid() {
+        return realTop().getMid();
+    }
+
+
+    /**
+     * Creates the context of a new Span.
+     *
+     * @param parent context of the parent Span; null, or one without a span id (a dropped context), makes a Root Span
+     */
+    public static DTraceContext spanContext(DTraceContext parent) {
+        ThreadLocalRandom rnd = ThreadLocalRandom.current();
+        long spanId = nonZero(rnd);
+        if (parent == null || parent.getSpanId() == 0) {
+            return new DTraceContext(nonZero(rnd), nonZero(rnd), 0, spanId, System.currentTimeMillis(),
+                    TracerLib.F_SAMPLE);
+        }
+        int flags = parent.getFlags() & (TracerLib.F_SAMPLE | TracerLib.F_DEBUG | TracerLib.F_DROP
+                | TracerLib.F_B3_HDR | TracerLib.DFM_MASK);
+        return new DTraceContext(parent.getTraceId1(), parent.getTraceId2(), parent.getSpanId(), spanId,
+                System.currentTimeMillis(), flags);
+    }
+
+
+    private static long nonZero(ThreadLocalRandom rnd) {
+        long id;
+        do {
+            id = rnd.nextLong();
+        } while (id == 0);
+        return id;
+    }
+
+
     @Override
     public void newAttr(int traceId, int attrId, Object attrVal) {
         TraceRecord tr = realTop();
 
-        if (attrVal instanceof String && ((String)attrVal).length() > maxAttrLen) {
-            attrVal = ((String)attrVal).substring(0, maxAttrLen-3) + "...";
-        }
+        attrVal = truncAttr(attrVal);
 
         while (tr != null) {
             if (traceId == -1 || (tr.hasFlag(TraceRecord.TRACE_BEGIN) &&
@@ -255,8 +341,13 @@ public class LTraceHandler extends TraceHandler {
         // Submit data if trace marker found
         if (ttop.hasFlag(TraceRecord.TRACE_BEGIN)) {
             int flags = ttop.getMarker().getFlags();
-            if (((ttop.getDuration() >= ttop.getMarker().getMinimumTime() || ttop.getCalls() >= minTraceCalls)
-                && 0 == (flags & TraceMarker.DROP_TRACE)) || 0 != (flags & TraceMarker.SUBMIT_TRACE)) {
+            boolean ownSubmit = ((ttop.getDuration() >= ttop.getMarker().getMinimumTime() || ttop.getCalls() >= minTraceCalls)
+                && 0 == (flags & TraceMarker.DROP_TRACE)) || 0 != (flags & TraceMarker.SUBMIT_TRACE);
+
+            if (ttop.getMarker().isGroupOwner() && ttop.getMarker().getGroup() != null) {
+                // Async Spans of this trace decide with it, see TraceGroup
+                clean = !TraceGroupRules.ownerEnded(output, symbols, ttop, ownSubmit);
+            } else if (ownSubmit) {
                 submit(ttop);
                 AgentDiagnostics.inc(AgentDiagnostics.TRACES_SUBMITTED);
                 clean = false;

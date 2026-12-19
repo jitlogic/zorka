@@ -98,6 +98,12 @@ public class TraceMarker implements SymbolicRecord, Serializable {
     /** Distributed trace state */
     private DTraceContext dstate;
 
+    /** Group that keeps this trace and its cross-thread members submitted or dropped together (not serialised). */
+    private transient TraceGroup group;
+
+    /** True when this marker owns {@link #group}, that is decides about it when its trace ends. */
+    private transient boolean groupOwner;
+
     public static long getMinTraceTime() {
         return minTraceTime;
     }
@@ -168,6 +174,19 @@ public class TraceMarker implements SymbolicRecord, Serializable {
 
     public void setDstate(DTraceContext dstate) {
         this.dstate = dstate;
+    }
+
+    public TraceGroup getGroup() {
+        return group;
+    }
+
+    public boolean isGroupOwner() {
+        return groupOwner;
+    }
+
+    public void setGroup(TraceGroup group, boolean owner) {
+        this.group = group;
+        this.groupOwner = owner;
     }
 
     public int getFlags() {
