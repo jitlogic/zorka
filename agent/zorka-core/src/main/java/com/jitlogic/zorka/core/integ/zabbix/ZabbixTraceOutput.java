@@ -197,6 +197,7 @@ public class ZabbixTraceOutput extends ZorkaAsyncThread<SymbolicRecord> implemen
 
 			} catch (InterruptedException e) {
 				/* Error while taking record from queue */
+				Thread.currentThread().interrupt();
 				log.error("Error retrieving trace record: {}. Trace will be lost.", e.getMessage());
 				AgentDiagnostics.inc(AgentDiagnostics.ZICO_PACKETS_LOST);
 				return;
@@ -213,7 +214,10 @@ public class ZabbixTraceOutput extends ZorkaAsyncThread<SymbolicRecord> implemen
 				log.debug("Will retry (wait={})", rt);
 				Thread.sleep(rt);
 			} catch (InterruptedException e) {
-				log.debug(e.getMessage());
+				Thread.currentThread().interrupt();
+				log.debug("Interrupted while waiting to retry. Trace will be lost.");
+				AgentDiagnostics.inc(AgentDiagnostics.ZICO_PACKETS_LOST);
+				return;
 			}
 
 			rt *= retryTimeExp;

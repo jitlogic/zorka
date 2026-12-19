@@ -79,7 +79,9 @@ public class STraceHttpOutput extends ZicoHttpOutput {
                     log.debug("Will retry (wait=" + rt + ")");
                     Thread.sleep(rt);
                 } catch (InterruptedException e) {
-                    log.warn("Huh? Sleep interrupted?");
+                    Thread.currentThread().interrupt();
+                    log.debug("Interrupted while waiting to retry; dropping trace record.");
+                    return;
                 }
 
                 rt *= retryTimeExp;
