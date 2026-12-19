@@ -1,20 +1,13 @@
 package com.jitlogic.zorka.core.test.integ;
 
-import com.jitlogic.zorka.common.util.JSONWriter;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
-import com.jitlogic.zorka.core.integ.zabbix.ActiveCheckQueryItem;
-import com.jitlogic.zorka.core.integ.zabbix.ActiveCheckResponse;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixActiveAgent;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyDispatcher;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyRegistry;
-import com.jitlogic.zorka.core.integ.zabbix.ZabbixUtils;
+import com.jitlogic.zorka.core.test.integ.support.FakeZabbixActiveServer;
 import org.junit.After;
 import org.junit.Test;
 
-import java.net.ServerSocket;
-import java.net.Socket;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
@@ -29,7 +22,7 @@ public class ZabbixActiveAgentScheduleUnitTest {
 
     private static final String MALFORMED = "zorka.jmx[\"java\",\"x\",\"y\"]+1";
 
-    private ServerSocket server;
+    private FakeZabbixActiveServer server;
     private ScheduledThreadPoolExecutor scheduler;
     private ZabbixActiveAgent agent;
 
@@ -46,40 +39,11 @@ public class ZabbixActiveAgentScheduleUnitTest {
         }
     }
 
-    private static ActiveCheckQueryItem item(String key) {
-        ActiveCheckQueryItem itm = new ActiveCheckQueryItem();
-        itm.setKey(key);
-        itm.setDelay(30);
-        return itm;
-    }
-
     private void start(String prefix, String... keys) throws Exception {
-        List<ActiveCheckQueryItem> items = new ArrayList<ActiveCheckQueryItem>();
-        for (String key : keys) {
-            items.add(item(key));
-        }
-        ActiveCheckResponse resp = new ActiveCheckResponse();
-        resp.setResponse("success");
-        resp.setData(items);
-        final String json = new JSONWriter(false).write(resp);
-
-        server = new ServerSocket(0);
-        Thread acceptor = new Thread(() -> {
-            while (!server.isClosed()) {
-                try (Socket s = server.accept()) {
-                    ZabbixUtils.decode(s.getInputStream());
-                    s.getOutputStream().write(ZabbixUtils.zbx_format(json));
-                    s.getOutputStream().flush();
-                } catch (Exception e) {
-                    // closed
-                }
-            }
-        }, "test-zabbix-acceptor");
-        acceptor.setDaemon(true);
-        acceptor.start();
+        server = new FakeZabbixActiveServer(keys);
 
         Properties p = new Properties();
-        p.setProperty("zabbix.active.server.addr", "127.0.0.1:" + server.getLocalPort());
+        p.setProperty("zabbix.active.server.addr", "127.0.0.1:" + server.port());
         p.setProperty("zabbix.active.check.interval", "1");
         p.setProperty("zorka.hostname", "test");
         scheduler = new ScheduledThreadPoolExecutor(1);

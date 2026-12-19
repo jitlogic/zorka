@@ -18,12 +18,16 @@ package com.jitlogic.zorka.core.test.integ;
 
 import com.jitlogic.zorka.common.util.JSONReader;
 import com.jitlogic.zorka.common.util.JSONWriter;
+import com.jitlogic.zorka.core.integ.zabbix.ActiveCheckNotSupported;
 import com.jitlogic.zorka.core.integ.zabbix.ActiveCheckQueryItem;
+import com.jitlogic.zorka.core.integ.zabbix.ActiveCheckResult;
+import com.jitlogic.zorka.core.integ.zabbix.ZabbixUtils;
 
 import com.jitlogic.zorka.core.integ.zabbix.ActiveCheckResponse;
 import com.jitlogic.zorka.core.test.support.CoreTestUtil;
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 
 import static org.junit.Assert.*;
@@ -89,6 +93,34 @@ public class ZabbixActiveUnitTest {
             assertTrue(q.getLastlogsize() == 0);
             assertTrue(q.getMtime() == 0);
         }
+    }
+
+    private static ActiveCheckResult result(String key, String value) {
+        ActiveCheckResult r = new ActiveCheckResult();
+        r.setHost("h");
+        r.setKey(key);
+        r.setValue(value);
+        r.setClock(100);
+        return r;
+    }
+
+    @Test
+    public void testAgentDataOfNormalResultHasNoState() {
+        ArrayList<ActiveCheckResult> results = new ArrayList<ActiveCheckResult>();
+        results.add(result("k", "v"));
+
+        assertEquals("{\"clock\":200,\"data\":[{\"clock\":100,\"host\":\"h\",\"key\":\"k\",\"lastlogsize\":0,"
+            + "\"value\":\"v\"}],\"request\":\"agent data\"}", ZabbixUtils.createAgentData(results, 200));
+    }
+
+    @Test
+    public void testAgentDataOfNotSupportedResultHasStateAndMessage() {
+        ArrayList<ActiveCheckResult> results = new ArrayList<ActiveCheckResult>();
+        results.add(new ActiveCheckNotSupported("h", "k", "unknown key", 100));
+
+        assertEquals("{\"clock\":200,\"data\":[{\"clock\":100,\"host\":\"h\",\"key\":\"k\",\"lastlogsize\":0,"
+            + "\"state\":1,\"value\":\"unknown key\"}],\"request\":\"agent data\"}",
+            ZabbixUtils.createAgentData(results, 200));
     }
 
 }

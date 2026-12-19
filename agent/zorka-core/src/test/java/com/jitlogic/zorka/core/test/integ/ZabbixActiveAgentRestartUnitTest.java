@@ -2,13 +2,11 @@ package com.jitlogic.zorka.core.test.integ;
 
 import com.jitlogic.zorka.common.util.ZorkaConfig;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixActiveAgent;
-import com.jitlogic.zorka.core.integ.zabbix.ZabbixUtils;
+import com.jitlogic.zorka.core.test.integ.support.FakeZabbixActiveServer;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
-import java.net.ServerSocket;
-import java.net.Socket;
 import java.util.Properties;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Future;
@@ -67,31 +65,17 @@ public class ZabbixActiveAgentRestartUnitTest {
         }
     }
 
-    private ServerSocket server;
-    private Thread acceptor;
+    private FakeZabbixActiveServer server;
     private ScheduledThreadPoolExecutor scheduler;
     private BlockingConfig config;
     private ZabbixActiveAgent agent;
 
     @Before
     public void setUp() throws Exception {
-        server = new ServerSocket(0);
-        acceptor = new Thread(() -> {
-            while (!server.isClosed()) {
-                try (Socket s = server.accept()) {
-                    ZabbixUtils.decode(s.getInputStream());
-                    s.getOutputStream().write(ZabbixUtils.zbx_format("{\"response\":\"success\",\"data\":[]}"));
-                    s.getOutputStream().flush();
-                } catch (Exception e) {
-                    // closed
-                }
-            }
-        }, "test-zabbix-acceptor");
-        acceptor.setDaemon(true);
-        acceptor.start();
+        server = new FakeZabbixActiveServer();
 
         Properties p = new Properties();
-        p.setProperty("zabbix.active.server.addr", "127.0.0.1:" + server.getLocalPort());
+        p.setProperty("zabbix.active.server.addr", "127.0.0.1:" + server.port());
         p.setProperty("zabbix.active.check.interval", "1");
         p.setProperty("zorka.hostname", "test");
         config = new BlockingConfig(p);

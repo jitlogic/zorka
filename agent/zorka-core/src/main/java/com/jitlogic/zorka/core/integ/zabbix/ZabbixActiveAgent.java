@@ -272,6 +272,11 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 		return 10000;
 	}
 
+	/** Seconds an item waits before its first evaluation (tests lower it). */
+	protected long itemStartDelay() {
+		return 5;
+	}
+
 	private void runLoop() {
 		log.debug("ZabbixActive run ... ");
 
@@ -363,7 +368,7 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 		for (ActiveCheckQueryItem task : tasksToInsert) {
 			if (dispatcher.accepts(task.key)) {
 				ZabbixActiveTask zabbixActiveTask = new ZabbixActiveTask(agentHost, task, dispatcher, resultsQueue);
-				ScheduledFuture<?> taskHandler = scheduler.scheduleAtFixedRate(zabbixActiveTask, 5, task.getDelay(), TimeUnit.SECONDS);
+				ScheduledFuture<?> taskHandler = scheduler.scheduleAtFixedRate(zabbixActiveTask, itemStartDelay(), task.getDelay(), TimeUnit.SECONDS);
 				log.debug("ZabbixActive - task: {}", task.toString());
 				runningTasks.put(task, taskHandler);
 			}

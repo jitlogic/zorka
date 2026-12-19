@@ -46,6 +46,8 @@ Zorka 3.0.0 (unreleased)
   `zorka.rate`, `zorka.version`, `zorka.reload`, `perfmon.threadRankCpu`, `perfmon.threadRankName`, `zabbix.discovery`,
   `zabbix.advertise`; an unknown key, a key of a Module that does not exist and key errors reply `ZBX_NOTSUPPORTED` with
   a reason (`unknown key`, `wrong number of arguments`, ...);
+* active Zabbix items whose key is unknown, malformed or fails (or returns nothing) are reported to the server as not
+  supported, with the error message as the value (they used to get no data at all);
 * bundled Zabbix templates: removed those of dropped Modules (JBoss 4-7, WildFly, WebSphere, Mule ESB, Flex, CAS) and
   items that never worked (`http.sla`, `sql.avg1`, the audit and trapper-only log templates); `http.avg15` fixed in the
   HTTP multi template; a unit test resolves every item key of the remaining templates against the Module keys;

@@ -66,29 +66,33 @@ public class ZabbixActiveTask implements Runnable, ZorkaRequestHandler {
 	@Override
 	public void handleResult(Object rslt) {
 		String key = item.getKey();
-		String value = serialize(rslt);
-		log.debug("Task response: {} -> {}", key, value);
-		
-		if (!value.equals(ZabbixActiveRequest.ZBX_NOTSUPPORTED)) { // TODO  && !value.equals("{\"data\":[]}")
-			ActiveCheckResult response = new ActiveCheckResult();
-			response.setHost(agentHost);
-			response.setKey(key);
-			response.setValue(value);
-			response.setLastlogsize(0);
-			response.setClock(clock);
-			
-			responseQueue.offer(response);
-			log.debug("Cache size: {}", responseQueue.size());
+		if (rslt == null) {
+			offer(new ActiveCheckNotSupported(agentHost, key, "key returned no value", clock));
+			return;
 		}
+		String value = rslt.toString();
+		log.debug("Task response: {} -> {}", key, value);
+
+		ActiveCheckResult response = new ActiveCheckResult();
+		response.setHost(agentHost);
+		response.setKey(key);
+		response.setValue(value);
+		response.setLastlogsize(0);
+		response.setClock(clock);
+		offer(response);
 	}
-	
-	private String serialize(Object obj) {
-        return obj != null ? obj.toString() : ZabbixActiveRequest.ZBX_NOTSUPPORTED;
-    }
-	
+
 	@Override
 	public void handleError(Throwable e) {
-		log.debug("Task error: {}: {}", item.getKey(), e.getMessage());
+		String key = item.getKey();
+		String message = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+		log.debug("Task error: {}: {}", key, message);
+		offer(new ActiveCheckNotSupported(agentHost, key, message, clock));
+	}
+
+	private void offer(ActiveCheckResult result) {
+		responseQueue.offer(result);
+		log.debug("Cache size: {}", responseQueue.size());
 	}
 
 }
