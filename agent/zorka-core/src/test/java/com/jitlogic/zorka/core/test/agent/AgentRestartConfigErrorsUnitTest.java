@@ -35,7 +35,9 @@ import static org.junit.Assert.assertEquals;
 
 /**
  * {@code AgentInstance.restart()} clears {@code ConfigErrors} before it reads the configuration, so a reload
- * counts the errors of the configuration it reads (as a start does) and none of the previous one.
+ * counts the errors of the configuration it reads (as a start does) and none of the previous one. Zabbix settings
+ * are read by the Zabbix Module, not by {@code restart()}: see {@code ZabbixModuleReloadUnitTest} in
+ * {@code zorka-instrument}.
  */
 public class AgentRestartConfigErrorsUnitTest extends ZorkaFixture {
 
@@ -85,14 +87,5 @@ public class AgentRestartConfigErrorsUnitTest extends ZorkaFixture {
         agent.restart();
 
         assertEquals("only the error of the reloaded configuration", 1, configErrors());
-    }
-
-    @Test
-    public void errorOfZabbixSettingsReadOnReloadStaysCounted() throws Exception {
-        start();
-        agent.getConfig().setCfg("zabbix.active", "maybe");
-        agent.restart();
-
-        assertEquals(1, configErrors());
     }
 }

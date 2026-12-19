@@ -110,14 +110,6 @@ public class AgentConfigProps {
     public static final String TRACER_TYPE_LOCAL = "local";
     public static final String TRACER_TYPE_STREAMING = "streaming";
 
-    /** Enables or disables zabbix agent (standard) protocol. */
-    public static final String ZABBIX_PROP = "zabbix";
-    public static final boolean ZABBIX_DEFV = true;
-
-    /** Enables or disables zabbix agent (active) protocol. */
-    public static final String ZABBIX_ACTIVE_PROP = "zabbix.active";
-    public static final boolean ZABBIX_ACTIVE_DEFV = false;
-
     /** Prefix for all zorka agent prefixes. */
     public static final String ZORKA_AGENT_PROP = "zorka.agent";
 

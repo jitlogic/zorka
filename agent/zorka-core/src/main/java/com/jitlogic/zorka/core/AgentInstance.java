@@ -439,6 +439,22 @@ public class AgentInstance implements ZorkaService {
         return zabbixActiveAgent;
     }
 
+    /**
+     * Starts the Zabbix active agent with the current settings; called by the Zabbix Module each time it is created.
+     * Creates the agent when there is none (its constructor reads the settings), otherwise restarts it, so the
+     * settings are read exactly once per call.
+     *
+     * @return the started active agent
+     */
+    public synchronized ZabbixActiveAgent startZabbixActiveAgent() {
+        if (zabbixActiveAgent == null) {
+            getZabbixActiveAgent().start();
+        } else {
+            zabbixActiveAgent.restart();
+        }
+        return zabbixActiveAgent;
+    }
+
     public synchronized TcpSessionFactory getZabbixAgentConnectionHandler() {
         if (zabbixAgentConnectionHandler == null) {
             zabbixAgentConnectionHandler = new ZabbixConnectionHandler(getZabbixKeyDispatcher());
@@ -656,14 +672,6 @@ public class AgentInstance implements ZorkaService {
         // TODO reconfigure logger here
         config.initLoggers();
         log.info("Agent configuration reloaded ...");
-
-        if (config.boolCfg(ZABBIX_PROP, ZABBIX_DEFV)) {
-            getZabbixAgentService().restart();
-        }
-
-        if (config.boolCfg(ZABBIX_ACTIVE_PROP, ZABBIX_ACTIVE_DEFV)) {
-            getZabbixActiveAgent().restart();
-        }
 
         LegacyConfig.warn(config);
         extensionManager.reload();

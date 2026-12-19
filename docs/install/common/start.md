@@ -166,11 +166,10 @@ Administrator can force agent to reload without restarting whole application. It
 
 * reload `zorka.properties` file;
 
-* restart trappers and agent interfaces (eg. changing zabbix protocol port on the fly is possible);
-
 * re-read `extensions` (newly listed Extensions are loaded, Extensions no longer listed stay inert with their Modules
 not created, error counters of all Extensions are reset and tripped Extensions are loaded again), build a new Module
-registry and create the Modules listed in `modules`;
+registry and create the Modules listed in `modules` (the Zabbix Module starts the Zabbix agent interfaces again with
+the new settings, so e.g. the Zabbix port can be changed on the fly);
 
 * probe all already loaded classes against Module Triggers (if `modules.auto` is enabled), so Modules of running
 applications are created again;

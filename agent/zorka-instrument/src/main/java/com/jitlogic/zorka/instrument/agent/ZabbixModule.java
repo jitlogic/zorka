@@ -50,8 +50,7 @@ public class ZabbixModule extends AgentModule {
 
         if (cfg.bool("zabbix.active", false)) {
             ctx.log().info("Enabling ZABBIX Active Agent subsystem ...");
-            final ZabbixActiveAgent active = agent.getZabbixActiveAgent();
-            active.start();
+            final ZabbixActiveAgent active = agent.startZabbixActiveAgent();
             ctx.onStop(() -> active.shutdown());
         }
     }
