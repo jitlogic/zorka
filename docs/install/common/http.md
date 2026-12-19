@@ -60,16 +60,16 @@ character)
 
 Settings for processing of HTTP parameters:
 
-* `http.params = no` - whenever HTTP parameters should be processed (and used in request logs or by tracer);
+* `http.params` - whenever HTTP parameters should be processed (and used by tracer); defaults to the value of `http.trace`;
 
 * `http.params.exclude = <none>` - comma-separated list of omitted HTTP parameter names (exact names only);
 
-* `http.param.maxlen = 128` - maximum length of single HTTP parameter - parameter will be truncated if longer;
+* `http.param.maxlen = 256` - maximum length of single HTTP parameter - parameter will be truncated if longer;
 
 
 Settings for processing of HTTP cookies:
 
-* `http.cookies = yes` - whenever HTTP cookies should be processed;
+* `http.cookies` - whenever HTTP cookies should be processed; defaults to the value of `http.trace`;
 
 * `http.cookies.exclude` - comma-separated list of omitted HTTP cookie names (exact names or regular
 expressions when starting with `~`);
@@ -85,7 +85,7 @@ ones will be dropped;
 
 Settings for HTTP headers processing:
 
-* `http.headers = yes` - whenever HTTP headers should be processed;
+* `http.headers` - whenever HTTP headers should be processed; defaults to the value of `http.trace`;
 
 * `http.headers.exclude` - comma-separated list of omitted HTTP headers names (exact names or regular
 expressions when starting with `~`; names match case-insensitively);
@@ -96,7 +96,7 @@ list will be collected and remaining ones will be dropped;
 
 * `http.headers.iprefix`, `http.headers.oprefix` - input and output headers prefixes in tracer data;
 
-* `http.headers.maxlen = 128` - maximum length of a single HTTP header - header will be truncated if longer;
+* `http.headers.maxlen = 256` - maximum length of a single HTTP header - header will be truncated if longer;
 
 
 ### Tagging and classifying HTTP requests
