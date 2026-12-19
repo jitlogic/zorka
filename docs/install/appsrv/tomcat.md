@@ -18,8 +18,6 @@ Tomcat monitoring provides the following things:
 
 * tracing for certain types of requests: [HTTP](../common/http.md), [SQL](../common/sql.md) etc.;
 
-* audit log for applications that use authentication and authorization features of Tomcat;
-
 * zabbix templates for (most of) above features: both common features and tomcat mbeans have some ready to use templates;
 
 ### Agent installation
@@ -48,13 +46,6 @@ application uses SQL database(s) and/or LDAP. Modules for frameworks and librari
 should also be considered. There are no specific settings for Tomcat.
 
 HTTP instrumentation for Tomcat can be explicitly disabled by adding `http.instrument.catalina = no` in `zorka.properties`.
-
-### Audit logs
-
-Zorka agent supports auditing for authentication and authorization mechanisms built into Tomcat. It is disabled by
-default and uses standard configuration settings for audit as described in [Application Auditing](../common/audit.md)
-section. If application uses framework-specific authentication, appropriate Modules supporting those frameworks
-should be used.
 
 
 ### Tracing tomcat

@@ -94,6 +94,8 @@ Zorka 3.0.0 (unreleased)
   passed no message, in the script too), and a `byte[]` value is hex of its first 64 bytes, `...` when longer (an
   `AttrCopy` rule for every Module; the script would have written the array's identity string); the filter operator `!=`
   on non-numbers (`spy.vcmp(..., "!=", ...)`) no longer behaves as `==`;
+* installation docs: the audit and traps pages and the slow/error log settings of the HTTP, SQL, EJB, JMS and SOAP
+  pages were removed; no agent code implements audit logs, traps or slow/error logs;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

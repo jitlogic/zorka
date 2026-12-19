@@ -64,33 +64,6 @@ this threshold, it will be truncated before submitting to ZICO collector;
 
 * `soap.fetch.xml.out = yes` - enables or disables intercepting of outgoing SOAP messages;
 
-Slow SOAP log:
-
-* `soap.slow = ${traps.slow}` - enable or disable slow SOAP requests log;
-
-* `soap.slow.time = 5000` - minimum message handling time;
-
-* `soap.slow.file.max = 8M` - maximum slow log file size;
-
-* `soap.slow.file.num = 8` - maximum number of archived log files;
-
-* `soap.slow.file.path = ${zorka.log.dir}/soap-slow.log` - path to log file;
-
-* `soap.slow.format` - format of log messages;
-
-
-SOAP error log settings:
-
-* `soap.error = ${traps.error}` - enable or disable JMS error log;
-
-* `soap.error.file.max = 8M` - maximum error log file size;
-
-* `soap.error.file.num = 8` - maximum number of archived error logs;
-
-* `soap.error.file.path = ${zorka.log.dir}/soap-error.log` - path to log file;
-
-* `soap.error.format` - query log messages format;
-
 
 ### Zabbix templates
 

@@ -22,11 +22,6 @@ Module `jms` is created automatically by its Module Trigger (`javax.jms`) when J
 explicitly, add it to `modules` property in `zorka.properties`. Note that it is also created by Modules for application
 servers that support JMS (eg. Glassfish, WebLogic).
 
-JMS support also has capability of logging slow JMS message handling and errors in message listeners. As it is
-integrated with [trap settings](traps.md), standard properties like `traps.slow`, `traps.error`,
-`traps.file` etc. can be used to configure slow/error logs. See [trap settings](traps.md) for more
-details.
-
 
 ### Configuration options reference
 
@@ -46,34 +41,6 @@ JMS listeners tracing:
 * `jms.trace = yes` - enable or disable tracing of JMS requests;
 
 * `jms.trace.time = ${tracer.min.trace.time}` - minimum query execution time to be submitted;
-
-
-Slow JMS log:
-
-* `jms.slow = ${traps.slow}` - enable or disable slow JMS log;
-
-* `jms.slow.time = 5000` - minimum message handling time;
-
-* `jms.slow.file.max = 8M` - maximum slow log file size;
-
-* `jms.slow.file.num = 8` - maximum number of archived log files;
-
-* `jms.slow.file.path = ${zorka.log.dir}/jms-slow.log` - path to log file;
-
-* `jms.slow.format = [${TIME}] ${ID}` - format of log messages;
-
-
-JMS error log settings:
-
-* `jms.error = ${traps.error}` - enable or disable JMS error log;
-
-* `jms.error.file.max = 8M` - maximum error log file size;
-
-* `jms.error.file.num = 8` - maximum number of archived error logs;
-
-* `jms.error.file.path = ${zorka.log.dir}/jms-error.log` - path to log file;
-
-* `jms.error.format = [${TIME}] ${ID} -> ${ERR}` - query log messages format;
 
 
 ### Zabbix templates

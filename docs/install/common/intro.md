@@ -12,8 +12,7 @@ doc-idx-3: 5
 Administrator installing and configuring zorka agent should start with reading agent basic section and then
 proceed straight to instruction specific for application server on which agent is configured. After having
 basic agent configuration up and running administrator can alter settings for various monitored components
-or configure application profiling. Agent can also generate audit logs for applications - this feature also
-needs to be enabled and properly configured.
+or configure application profiling.
 
 ### Read prior to installation
 
@@ -44,13 +43,6 @@ Popular libraries and application frameworks are also supported out of the box:
 When configuring full application tracing, [ZICO collector](../monitor/zico.md) needs to be installed first.
 Tracing requires some more extensive testing and possibly agent tuning which is described in
 [tracer configuration section](tracer.md).
-
-### Trappers and audit logs
-
-Some information (eg. slow SQL queries, HTTP errors etc.) can be logged to local files or sent to remote
-servers (zabbix, syslog). [Trappers configuration section](traps.md) contains information
-about enabling and configuring such functionality. [Application auditing](audit.md) is also
-possible and can log audit events in similar manner to slow/error logs.
 
 ### Supported monitoring systems
 

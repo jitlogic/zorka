@@ -21,14 +21,8 @@ EJB monitoring can provide the following information:
 
 * contention statistics for EJB calls;
 
-* logging slow EJB calls and EJB errors;
-
 * trace EJB calls;
 
-EJB support also has capability of logging slow EJB calls and EJB errors. As it is
-integrated with [trap settings](traps.md), standard properties like `traps.slow`, `traps.error`,
-`traps.file` etc. can be used to configure slow/error logs. See [trap settings](traps.md) for more
-details.
 
 ### Configuration properties for EJB monitoring
 
@@ -62,36 +56,6 @@ Settings for EJB parameter processing:
 
 * `ejb.params.prefix` - prefix for EJB arguments collected by tracer (valid only if both `ejb.trace` and `ejb.params`
 are enabled which is the case if `tracer` option is enabled);
-
-
-Slow EJB invocation log:
-
-* `ejb.slow = ${traps.slow}` - enable or disable slow invocation log;
-
-* `ejb.slow.time` - minimum EJB invocation time;
-
-* `ejb.slow.file.max` - maximum slow log file size;
-
-* `ejb.slow.file.num` - maximum number of archived slow logs;
-
-* `ejb.slow.file.path = ${zorka.log.dir}/ejb-slow.log` - path to slow query log file;
-
-* `ejb.slow.format = [${TIME}] ${CLASS}.${METHOD}(${PARAMS}) -> ${RET}` - query log messages format;
-
-
-EJB error log settings:
-
-* `ejb.error = ${traps.error}` - enable or disable EJB error log;
-
-* `ejb.error.file = yes` - enable or disable logging to a file;
-
-* `ejb.error.file.max = 8M` - maximum error log file size;
-
-* `ejb.error.file.num = 8` - maximum number of archived error logs;
-
-* `ejb.error.file.path = ${zorka.log.dir}/ejb-error.log` - path to log file;
-
-* `ejb.error.format = [${TIME}] ${CLASS}.${METHOD}(${PARAMS}) -> ${ERR}` - query log messages format;
 
 
 ### Zabbix templates
