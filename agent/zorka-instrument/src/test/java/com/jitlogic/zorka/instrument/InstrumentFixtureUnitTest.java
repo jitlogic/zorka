@@ -50,7 +50,7 @@ public class InstrumentFixtureUnitTest {
     }
 
     @Test
-    public void withoutModulesAgentRunsInBshModeAndLoadsNothing() {
+    public void withoutModulesAgentCreatesNoModule() {
         try (InstrumentFixture f = InstrumentFixture.builder().catalog(TestModules.catalog()).start()) {
             assertTrue(f.createdModules().isEmpty());
             assertNull(f.module(GoodTestModule.class));
