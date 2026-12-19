@@ -193,7 +193,7 @@ public class TcpService implements Runnable, ZorkaService {
             try {
                 sock = socket.accept();
                 if (!allowedAddr(sock)) {
-                    log.warn("Illegal connection attempt from '{}'.", socket.getInetAddress());
+                    log.warn("Illegal '{}' connection attempt from '{}'.", prefix, sock.getInetAddress());
                     sock.close();
                 } else {
                     Runnable r = sessionFactory.getSession(sock);
@@ -230,6 +230,10 @@ public class TcpService implements Runnable, ZorkaService {
 
     List<InetAddress> allowedAddrs() {
         return allowedAddrs;
+    }
+
+    int localPort() {
+        return socket.getLocalPort();
     }
 
 }
