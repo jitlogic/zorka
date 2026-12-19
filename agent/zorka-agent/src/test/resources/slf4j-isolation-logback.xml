@@ -1,0 +1,11 @@
+<configuration>
+    <!-- Not named logback.xml: only Slf4jIsolationIT passes it, with -Dlogback.configurationFile. -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>APPLOG %logger %msg%n</pattern>
+        </encoder>
+    </appender>
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

@@ -25,7 +25,7 @@ import java.util.jar.JarFile;
 
 import static org.junit.Assert.*;
 
-/** The packaged (jarjar) agent jar has no method reference of the wrong kind. */
+/** The packaged (relocated) agent jar has no method reference of the wrong kind. */
 public class AgentJarScanIT {
 
     static File agentJar() {
@@ -44,7 +44,7 @@ public class AgentJarScanIT {
         }
         List<String> violations = AgentJarScan.violations(jar);
         assertTrue("Methodref/InterfaceMethodref of a member disagrees with its owner in " + jar
-                + " (jarjar's old ASM drops the interface flag of MethodHandles; use a named class instead of a"
+                + " (an old ASM in the relocation tool drops the interface flag of MethodHandles; use a named class instead of a"
                 + " lambda or method reference in an interface):\n" + String.join("\n", violations),
                 violations.isEmpty());
     }

@@ -37,7 +37,7 @@ import java.util.jar.JarFile;
 /**
  * Finds method references of a jar whose kind (Methodref or InterfaceMethodref) disagrees with the owner being
  * a class or an interface of the same jar. The JVM rejects such a class (IncompatibleClassChangeError) when it
- * first links the reference. jarjar's old ASM writes a MethodHandle to an interface method as Methodref.
+ * first links the reference. An old ASM in a relocation tool can write a MethodHandle to an interface method as Methodref.
  */
 final class AgentJarScan {
 

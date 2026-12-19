@@ -21,8 +21,9 @@ import java.util.List;
 
 /**
  * The catalog {@link ModuleCatalog#of(ModuleCatalog.Entry...)} returns. A named class and not a lambda: the agent
- * jar is built by jarjar, whose old ASM writes the MethodHandle of a lambda in an interface as a Methodref, which
- * the JVM rejects (IncompatibleClassChangeError).
+ * jar is relocated by a tool that rewrites class files, and an old ASM in such a tool can write the MethodHandle of
+ * a lambda in an interface as a Methodref, which the JVM rejects (IncompatibleClassChangeError). A named class does
+ * not depend on how the tool writes such handles.
  */
 final class ListModuleCatalog implements ModuleCatalog {
 

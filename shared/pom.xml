@@ -15,11 +15,14 @@
 
         <compiler.plugin.version>3.13.0</compiler.plugin.version>
         <surefire.plugin.version>3.5.4</surefire.plugin.version>
-        <jar.plugin.version>2.4</jar.plugin.version>
-        <source.plugin.version>2.4</source.plugin.version>
+        <jar.plugin.version>3.5.1</jar.plugin.version>
+        <source.plugin.version>3.4.0</source.plugin.version>
 
-        <junit.version>4.11</junit.version>
-        <slf4j.version>1.7.25</slf4j.version>
+        <junit.version>4.13.2</junit.version>
+        <slf4j.version>2.0.20</slf4j.version>
+
+        <!-- shared extras -->
+        <assembly.plugin.version>3.8.0</assembly.plugin.version>
     </properties>
 
     <build>
@@ -43,6 +46,11 @@
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-source-plugin</artifactId>
                     <version>${source.plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-assembly-plugin</artifactId>
+                    <version>${assembly.plugin.version}</version>
                 </plugin>
             </plugins>
         </pluginManagement>

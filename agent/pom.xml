@@ -16,15 +16,16 @@
         <compiler.plugin.version>3.13.0</compiler.plugin.version>
         <surefire.plugin.version>3.5.4</surefire.plugin.version>
         <failsafe.plugin.version>3.5.4</failsafe.plugin.version>
-        <jar.plugin.version>2.4</jar.plugin.version>
-        <source.plugin.version>2.4</source.plugin.version>
+        <jar.plugin.version>3.5.1</jar.plugin.version>
+        <source.plugin.version>3.4.0</source.plugin.version>
 
-        <junit.version>4.11</junit.version>
+        <junit.version>4.13.2</junit.version>
         <asm.version>9.7</asm.version>
 
         <!-- agent extras -->
         <antrun.plugin.version>3.1.0</antrun.plugin.version>
-        <jarjar.plugin.version>1.9</jarjar.plugin.version>
+        <shade.plugin.version>3.6.2</shade.plugin.version>
+        <logback.version>1.5.38</logback.version>
         <dependency.plugin.version>3.8.1</dependency.plugin.version>
     </properties>
 

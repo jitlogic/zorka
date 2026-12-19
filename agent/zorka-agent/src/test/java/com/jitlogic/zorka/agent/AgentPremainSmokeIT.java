@@ -19,20 +19,9 @@ package com.jitlogic.zorka.agent;
 
 import org.junit.Test;
 
-import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.concurrent.TimeUnit;
+import java.util.Collections;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 import static org.junit.Assert.*;
 
@@ -53,63 +42,17 @@ public class AgentPremainSmokeIT {
     }
 
     private void smoke(String name, String properties) throws Exception {
-        File jar = AgentJarScanIT.agentJar();
-        Path home = jar.getParentFile().toPath().resolve("premain-smoke").resolve(name);
-        if (Files.exists(home)) {
-            try (Stream<Path> files = Files.walk(home)) {
-                files.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
-            }
-        }
-        Files.createDirectories(home.resolve("log"));
-        Files.copy(jar.toPath(), home.resolve("zorka.jar"), StandardCopyOption.REPLACE_EXISTING);
-        Files.write(home.resolve("zorka.properties"), properties.getBytes(StandardCharsets.UTF_8));
+        Path home = AgentFork.newHome("premain-smoke", name, properties);
 
-        List<String> cmd = new ArrayList<String>();
-        cmd.add(System.getProperty("java.home") + File.separator + "bin" + File.separator + "java");
-        cmd.add("-javaagent:" + home.resolve("zorka.jar") + "=" + home);
-        cmd.add("-version");
-        Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
-        final ByteArrayOutputStream out = new ByteArrayOutputStream();
-        Thread reader = new Thread(() -> {
-            try (InputStream is = p.getInputStream()) {
-                byte[] buf = new byte[4096];
-                for (int n = is.read(buf); n >= 0; n = is.read(buf)) {
-                    synchronized (out) {
-                        out.write(buf, 0, n);
-                    }
-                }
-            } catch (IOException e) {
-                // process killed
-            }
-        });
-        reader.setDaemon(true);
-        reader.start();
-        boolean finished = p.waitFor(120, TimeUnit.SECONDS);
-        if (!finished) {
-            p.destroyForcibly().waitFor();
-        }
-        reader.join(5000);
-        String output;
-        synchronized (out) {
-            output = new String(out.toByteArray(), StandardCharsets.UTF_8);
-        }
-        String diag = "command: " + cmd + "\noutput:\n" + output + logTail(home.resolve("log").resolve("zorka.log"));
+        AgentFork.Result r = AgentFork.run(home, Collections.singletonList("-version"));
+        String diag = r.diag;
 
-        assertTrue("JVM did not exit within 120 s\n" + diag, finished);
-        assertEquals("exit code\n" + diag, 0, p.exitValue());
-        assertTrue("agent did not start\n" + diag, output.contains("ZORKA agent starting at"));
-        for (String line : output.split("\\r?\\n")) {
+        assertTrue("JVM did not exit within 120 s\n" + diag, r.finished);
+        assertEquals("exit code\n" + diag, 0, r.exitCode);
+        assertTrue("agent did not start\n" + diag, r.output.contains("ZORKA agent starting at"));
+        for (String line : r.output.split("\\r?\\n")) {
             assertFalse("agent error line: " + line + "\n" + diag, line.startsWith("ERROR:"));
         }
-        assertFalse("stack trace in output\n" + diag, TRACE.matcher(output).find());
-    }
-
-    private static String logTail(Path log) throws IOException {
-        if (!Files.isRegularFile(log)) {
-            return "";
-        }
-        List<String> lines = Files.readAllLines(log, StandardCharsets.UTF_8);
-        return "\nlast lines of " + log + ":\n"
-                + String.join("\n", lines.subList(Math.max(0, lines.size() - 50), lines.size()));
+        assertFalse("stack trace in output\n" + diag, TRACE.matcher(r.output).find());
     }
 }

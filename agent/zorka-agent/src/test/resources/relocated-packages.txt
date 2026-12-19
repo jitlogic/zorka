@@ -1,0 +1,6 @@
+com.jitlogic.zorka.deps.asm
+com.jitlogic.zorka.deps.slf4j
+com.jitlogic.zorka.deps.slf4j.event
+com.jitlogic.zorka.deps.slf4j.helpers
+com.jitlogic.zorka.deps.slf4j.impl
+com.jitlogic.zorka.deps.slf4j.spi
