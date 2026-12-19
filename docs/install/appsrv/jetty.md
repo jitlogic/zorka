@@ -2,14 +2,14 @@
 layout: docs
 title: "Jetty Web Server"
 short: "Jetty"
-comment: "6.x, 7.x, 8.x, 9.x"
+comment: "7.x, 8.x, 9.x"
 doc-level: 3
 doc-idx-1: 10
 doc-idx-2: 20
 doc-idx-3: 20
 ---
 
-Jetty script has been tested with Jetty 9.x on JDK7.
+Jetty support has been tested with Jetty 9.x on JDK7.
 
 In order to install zorka agent on Jetty:
 
@@ -31,7 +31,7 @@ In order to install zorka agent on Jetty:
 
 ### Configuration settings
 
-Jetty integration script implements standard [HTTP](../common/http.md) monitoring, so standard options
+Jetty Module `servers/jetty` (created automatically, its Module Trigger is `org.eclipse.jetty`) implements standard [HTTP](../common/http.md) monitoring, so standard options
 for HTTP do apply. Also, consider [SQL](../common/sql.md) and/or [LDAP](../common/ldap.md) monitoring if your
 application uses SQL database(s) or LDAP. There are no other specific settings for Jetty.
 

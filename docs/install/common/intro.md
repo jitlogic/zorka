@@ -24,12 +24,9 @@ when installing agent on particular application server.
 ### Basic instructions (application server specific)
 
 There is a set of instructions for various application servers: [Tomcat](../appsrv/tomcat.md),
-[Jetty](../appsrv/jetty.md), [JBoss 4/5/6](../appsrv/jboss.md), [Wildfly](../appsrv/wildfly.md),
-[Websphere Application Server](../appsrv/was.md), [Glassfish](../appsrv/glassfish.md),
-[Oracle WebLogic](../appsrv/wls.md) and [Mule ESB](../appsrv/mule.md). With one of
+[Jetty](../appsrv/jetty.md), [Wildfly](../appsrv/wildfly.md),
+[Glassfish](../appsrv/glassfish.md) and [Oracle WebLogic](../appsrv/wls.md). With one of
 these instructions administrator can perform basic installation and configuration.
-[Jasig CAS](../apps/cas.md) also has ready to use scripts and can be used as example of an application
-monitored end-to-end.
 
 ### More configuration options
 
@@ -38,8 +35,9 @@ is located in Common options section: [JVM](jvm.md), [HTTP](http.md),
 [SOAP](soap.md), [SQL](sql.md), [EJB](ejb.md), 
 [JMS](jms.md), [LDAP](ldap.md).
 Popular libraries and application frameworks are also supported out of the box:
-[Spring](../libs/spring.md), [Quartz](../libs/quartz.md), [Axis](../libs/axis.md), 
-[CXF](../libs/cxf.md) are supported, more to come.
+[Spring](../libs/spring.md), [Quartz](../libs/quartz.md) and
+[CXF](../libs/cxf.md) are supported, more to come. The complete list of built-in Modules is in
+[Built-in Modules](modules.md).
 
 ### Application profiling (tracing)
 
@@ -56,7 +54,7 @@ possible and can log audit events in similar manner to slow/error logs.
 
 ### Supported monitoring systems
 
-Out of the box support is currently provided for [Nagios](../monitor/nagios.md) and [Zabbix](../monitor/zabbix.md).
-There is a set of templates (Zabbix) and commands (Nagios) for common cases, yet administrator can define its own
+Out of the box support is currently provided for [Zabbix](../monitor/zabbix.md).
+There is a set of templates for common cases, yet administrator can define its own
 tailored specifically for monitored application.
 

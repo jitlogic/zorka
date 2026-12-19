@@ -25,18 +25,10 @@ functionalities:
 
 * aggregating statistics about users being authenticated;
 
-* ready to use zabbix template for statistics and logs collection: `Template_Zorka_Audit.xml`;
 
-
-The following applications / application servers are currently supported out of the box:
-
-* JBoss 7.x;
-
-* Jasig CAS (non-standard configuration, to be fixed);
-
-
-This can be changed/extended at any time as auditing rules for specific application are defined in configuration scripts
-rather than agent itself. Depending on application type, various aspects of application audit trail are logged.
+No application or application server is audited out of the box: auditing rules for a specific application are defined
+by an Extension rather than by the agent itself. Depending on application type, various aspects of application
+audit trail are logged.
 
 
 ### Configuring application auditing
@@ -69,15 +61,14 @@ in `zorka.properties` file need to be set:
     audit.zabbix.host = <host-name-in-zabbix>
     audit.zabbix.server.addr = <address-of-zabbix-server>
 
-In zabbix: create host named as in `audit.zabbix.host` setting, import and attach `Template_Zorka_Audit.xml`
-template to it.
+In zabbix: create host named as in `audit.zabbix.host` setting and attach to it a template with the audit items.
 
 
 ### Securing audit logs
 
 Plaintext tokens appearing in audit logs can pose security risk and generally should not be used in production. By
 adding `audit.secure = yes` to `zorka.properties` file administrator can obfuscate this information: agent will
-calculate checksums and log them instead. Configuration scripts can be easily modified to achieve stronger obfuscation
+calculate checksums and log them instead. Auditing rules can be easily modified to achieve stronger obfuscation
 than that as zorka agent has MD5 and SHA1 calculation functionalities.
 
 Note that if HTTP are also traced, potentially insecure parameters are also dropped, for example:

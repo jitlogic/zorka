@@ -42,20 +42,18 @@ configured in zabbix.
 
 ### How zabbix queries are processed
 
-Agent translates zabbix queries to BSH function calls and executes them. Reqults are converted to string and returned.
-If function returns null or error occurs `ZBX_NOTSUPPORTED` is returned and zabbix will mark item as not supported.
-For example:
-
+Every item key of a zabbix query names a Zabbix Key: a function provided by the agent or by one of its Modules
+(or Extensions). Agent calls the function and results are converted to string and returned. Arguments in square
+brackets are separated by commas; quoted arguments are passed as strings and unquoted ones as raw tokens, both converted
+to the type of the function parameter. There are no expressions and no nested calls. For example:
 
     zorka.jmx["java","java.lang:type=OperatingSystem","Arch"]
 
-is equivalent to beanshell call:
+calls Zabbix Key `zorka.jmx` with three string arguments.
 
-    zorka.jmx("java","java.lang:type=OperatingSystem","Arch");
-
-
-If there is some item that might be no available at all times, administrator might have to return some known value
-(eg. 0) instead of nulls using helper function.
+If the key is unknown, if the Module providing it was not created (a query never creates a Module), if arguments do not
+match the function, if function returns null or error occurs `ZBX_NOTSUPPORTED` is returned and zabbix will mark item
+as not supported. Keys provided by Modules are available only while the Module exists.
 
 
 ### Zabbix related config options

@@ -11,13 +11,13 @@ doc-idx-3: 30
 
 
 JVM monitoring is done mostly via JMX. Definitions and agent configuration directives for monitoring JVM are implemented
-in `jvm.bsh` file. This file contains definitions that are universal for all three major JVMs (Sun, JRockit and IBM) so
-it should be always loaded.
+in Module `jvm`. This Module contains definitions that are universal for all three major JVMs (Sun, JRockit and IBM) so
+it is always created by the default `init` Module.
 
-There is one configuration property used by `jvm.bsh` script that can be occasionally used:
+There is one configuration property used by Module `jvm` that can be occasionally used:
 
 * `zorka.mbs.autoregister` - if set to `yes`, agent will obtain reference to platform mbean server at boot time;
-note that this is disabled by default as scripts supporting specific application servers are mostly responsible for this;
+note that this is disabled by default as Modules supporting specific application servers are mostly responsible for this;
 
 
 ### Memory Pools and GC names in various modes
@@ -45,7 +45,7 @@ There are several variants of basic JVM template:
 
 * `Template_Zorka_JVM.xml` - standard template for Zabbix 2.0 (uses discovery);
 
-* `Template_Zorka_JVM_static.xml` - static template for Zabbix 2.0 (memory pools and GC names parametrized by macros);
+* `Template_Zorka_JVM_Static.xml` - static template for Zabbix 2.0 (memory pools and GC names parametrized by macros);
 
 * `Template_Zorka_JVM_18.xml` - template for Zabbix 1.8;
 

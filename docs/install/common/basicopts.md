@@ -13,9 +13,9 @@ doc-idx-3: 20
 The following settings are recognized by agent:
 
 * `zorka.mbs.autoregister = yes` - this setting controls whether standard platform mbean server should be automatically
-registered at startup time; if this has been set to `yes`, `jvm.bsh` script will get reference to platform  mbean server
+registered at startup time; if this has been set to `yes`, Module `jvm` will get reference to platform  mbean server
 and register it in aget as `java`; if this has been set to `no`, then mbean server registration will be delegated to
-application server specific script (eg. `jboss.bsh`); this mechanism is needed as agent initializes before application
+application server specific Module (eg. `apache/tomcat`); this mechanism is needed as agent initializes before application
 server `main()` method is called and some applications expect platform mbean server to be in uninitialized state,
 so it cannot be referenced at agent startup;
 

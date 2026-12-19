@@ -10,7 +10,7 @@ doc-idx-3: 140
 ---
 
 Due to sheer number of mechanisms and components in zorka agent, and needs for debugging (especially when implementing
-new extension scripts) there are a lot of logging directives allowing for fine grained log tuning. Zorka can log to local
+new Extensions) there are a lot of logging directives allowing for fine grained log tuning. Zorka can log to local
 file or send its logs to remote syslog server.
 
 

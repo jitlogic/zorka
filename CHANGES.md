@@ -1,5 +1,5 @@
-Zorka 3.0.0 (unreleased): monorepo
-----------------------------------
+Zorka 3.0.0 (unreleased)
+------------------------
 
 * one repository and Maven build for the agent, the shared libraries and zico (`agent/`, `shared/`, `backend/`;
   zico was the zico-spring repository);
@@ -7,22 +7,51 @@ Zorka 3.0.0 (unreleased): monorepo
 * every module is `com.jitlogic.zorka` at 3.0.0-SNAPSHOT (zico modules moved from `com.jitlogic.zico`, Java
   packages unchanged);
 * zico uses zorka-common from the build (no vendored jar);
+* BeanShell removed: the interpreter, the `.bsh` scripts (including `sample.bsh`, which the sample Extension replaces), the
+  script functions of `ZorkaLib` (`require`, `loadScript`, `listLoadedScripts`, `allow`, ...) and the script loading
+  code; the agent jar no longer bundles BeanShell; script functions over Zabbix (e.g. `2+3`, `zorka.require[...]`) are
+  gone and answer `ZBX_NOTSUPPORTED`; `zorka.allow` (the allowlist of script functions callable over Zabbix) is removed;
+* migration: replace `scripts = a.bsh, b.bsh` with `modules = a, b` (Module ids are the old script paths without `.bsh`,
+  except `oracle/jersey` is `libs/jersey`, `javax/jms` is `jms` and `catalina`, `tomcat` and `spring` are
+  `apache/catalina`, `apache/tomcat` and `libs/spring`) and `auto.<prefix> = x.bsh` with `auto.<prefix> = x`; the keys
+  `scripts`, `scripts.auto` and `zorka.scripts.dir`, `auto.<prefix>` rules naming a `.bsh` script and `.bsh` files in the
+  scripts directory are ignored with one warning each; custom scripts have to be rewritten as Extensions;
+* new configuration keys: `modules` (comma list of Module ids created at start, default `init`) and `modules.auto`
+  (default yes, enables Module Triggers) replace `scripts` and `scripts.auto`; `auto.<prefix> = <module id>` adds or
+  overrides a Module Trigger (the built-in rules are compiled into the agent now, not listed in `zorka.properties`);
+  `extensions`, `zorka.ext.dir` (default `$ZORKA_HOME/ext`), `ext.<id>.policy = strict|warn` and `ext.error.limit`
+  (default 100, 0 = never) configure Extensions;
+* agent Modules replace the BSH scripts: `init`, `jvm`, `zabbix`, `tracer`, `metrics`, `http`, `sql`, `jdbc/*`, `libs/*`,
+  `apache/*`, `servers/*` and the rest of the built-in catalog, created by Module Triggers (class name prefixes) or by
+  `modules`; the default configuration is `modules = init` and `modules.auto = yes`; `docs/install/common/modules.md`
+  lists them all;
+* dropped without a replacement (with their Zabbix templates and installation pages): the Modules `servers/was`,
+  `servers/jboss7`, `servers/jboss`, `servers/jetty6`, `servers/alfresco`, `libs/flex`, `libs/spring3` (Spring 3) and
+  `apache/axis` (Axis 1; Axis 2 stays), and the rules `apps/muleesb`, `wso2/carbon` and `wso2/esb`, which named no
+  existing script; the Jersey trigger `auto.org.org.glassfish.jersey` had a typo and fires on `org.glassfish.jersey`
+  now;
+* agent attributes of Modules always carry `local.pid` and `local.host` (before only with `zorka.mbs.autoregister`);
+  the counters of `AgentDiagnostics` after the removed `NAGIOS_*` ones are renumbered (down by three);
+* Nagios leftovers removed: the unused NRPE agent base class, the installation page and the Diagnostic MBean attributes
+  `NagiosRequests`, `NagiosErrors` and `NagiosTime` (`zorka:type=ZorkaStats,name=Diagnostic`);
 * new `java -jar zorka.jar ext-check <jar>`: checks an Extension jar against the Policy Check;
-* agent Modules (preview, replacing BSH scripts): the key `modules` (comma list of Module ids) switches the agent
-  from BSH scripts to Modules, `modules.auto` (default yes) enables Module Triggers, and `auto.<prefix> = <module id>`
-  adds or overrides a trigger; agent attributes of Modules always carry `local.pid` and `local.host`;
-* `${...}` paths and attribute lookups no longer fail on inaccessible members on JDK 16+ (null and one warning) and
-  cache their lookups;
-* Zabbix Keys (preview): Zabbix queries call `@ZabbixKey` methods before BSH; core keys `zorka.jmx`, `zorka.rate`,
-  `zorka.version`, `zorka.reload`, `perfmon.threadRankCpu`, `perfmon.threadRankName`, `zabbix.discovery`,
-  `zabbix.advertise`; key errors reply `ZBX_NOTSUPPORTED` with a reason (`unknown key`, `wrong number of arguments`, …);
-* Extensions (preview, with `modules`): jars in `zorka.ext.dir` (default `$ZORKA_HOME/ext`) listed in `extensions`
-  load in their own class loader after the Policy Check (`ext.<id>.policy = strict|warn`); their errors are
-  contained, and an Extension reaching `ext.error.limit` errors (default 100, 0 = never) is tripped until reload;
-* Extension diagnostics: Zabbix Key `zorka.extensions[]`, counter `ExtErrors`, `ZorkaControl` attributes
-  `Extensions` and `ModuleErrors` (errors per Module, built-in Modules included);
+* Extensions: jars in `zorka.ext.dir` listed in `extensions` load in their own class loader after the Policy Check
+  (`ext.<id>.policy = strict|warn`); their errors are contained, and an Extension reaching `ext.error.limit` errors is
+  tripped until reload; Extension diagnostics are the Zabbix Key `zorka.extensions[]`, the counter `ExtErrors`
+  (`EXT_ERRORS`) and the `ZorkaControl` attributes `Extensions` and `ModuleErrors` (errors per Module, built-in Modules
+  included);
 * sample Extension `zorka-ext-sample` (`sample.request` span attribute, `sample.requests` key; takes over from `sample.bsh`)
   and `zorka-ext-testkit` for testing Extension Modules against the real agent core without instrumentation;
+* Zabbix Keys: Zabbix queries call `@ZabbixKey` methods of the agent and its Modules (no expressions and no nested
+  calls; arguments are quoted strings or raw tokens converted to the parameter type); core keys `zorka.jmx`,
+  `zorka.rate`, `zorka.version`, `zorka.reload`, `perfmon.threadRankCpu`, `perfmon.threadRankName`, `zabbix.discovery`,
+  `zabbix.advertise`; an unknown key, a key of a Module that does not exist and key errors reply `ZBX_NOTSUPPORTED` with
+  a reason (`unknown key`, `wrong number of arguments`, ...);
+* bundled Zabbix templates: removed those of dropped Modules (JBoss 4-7, WildFly, WebSphere, Mule ESB, Flex, CAS) and
+  items that never worked (`http.sla`, `sql.avg1`, the audit and trapper-only log templates); `http.avg15` fixed in the
+  HTTP multi template; a unit test resolves every item key of the remaining templates against the Module keys;
+* `${...}` paths and attribute lookups no longer fail on inaccessible members on JDK 16+ (null and one warning) and
+  cache their lookups;
 * Modules `init`, `jvm`, `zabbix`, `tracer` and `metrics` stop what they start (Zabbix listeners, hiccup meter,
   thread monitor, tracer and metrics outputs, `/metrics`) on reload: no more duplicates after `zorka.reload[]`;
 * metrics outputs carry `local.pid` and `local.host` labels (drop them with `metrics.attr.exclude`);
@@ -32,25 +61,25 @@ Zorka 3.0.0 (unreleased): monorepo
 * the agent's HTTP server (e.g. Prometheus `/metrics`) sent malformed responses after the first one on a kept-alive
   connection (a 404 had no `Content-Length` and never ended its headers, so clients waited for the read timeout);
   every response on a connection is complete now, and a 404 has its reason phrase;
+* the agent's HTTP server answers a malformed request with 400 and a handler error with 500 (it dropped the
+  connection), and it honours a client's `Connection: close` and HTTP/1.0 without keep-alive;
 * Modules `http`, `apache/catalina` and `apache/tomcat`: generic servlets record `STATUS`/`USER` (status, user and error
   marking work), `REDIRECT` is set, outgoing catalina headers keep their first value, `http.headers.include`/`.exclude`/
   `.maxlen` apply, `http.threads` and `tomcat.thread_util` return numbers; `http.sla` is gone;
+* header names in `http.headers.include`/`.exclude` match case-insensitively (plain names and `~regex`):
+  `Authorization` also excludes HTTP/2's `authorization`; parameters, cookies and other filters stay case-sensitive;
+* Modules `servers/undertow`, `servers/jetty` and `servers/grizzly`: undertow records request and response header
+  attributes and dtrace context headers (header names were never resolved), sets `REDIRECT`, and applies
+  `http.headers.include`/`.exclude`/`.maxlen`;
 * fixed in the web service Modules (`soap`, `rest`, `apache/cxf`, `apache/axis2`, `libs/jersey`): Jersey traces carried the
   literal `SERVICE` as `rest.service`; Axis2 took the service name only with `soap.fetch.xml.in` and captured the SOAP
   envelope regardless of it; CXF SOAP/REST server traces ignored `soap.trace.time`/`rest.trace.time` (milliseconds taken
   as nanoseconds);
 * removed from the web service Modules: unused CXF XML capture code and the keys without effect `soap.fetch.xml.out`,
   `soap.fetch.xml.limit`, `rest.fetch.args`, `rest.fetch.limit`;
-* the agent's HTTP server answers a malformed request with 400 and a handler error with 500 (it dropped the
-  connection), and it honours a client's `Connection: close` and HTTP/1.0 without keep-alive;
 * Modules `sql` and `jdbc/*` (db2, h2, jtds, mssql, mysql, oracle, pgsql, wasjdbc): H2 2.x prepared statements report
   `db.statement` (it was `null`); the Zabbix key `sql.threads` and the setting `sql.stats.congestion` are removed (nothing
   counted SQL threads, so the key always returned 0, and the setting had no effect);
-* Modules `servers/undertow`, `servers/jetty` and `servers/grizzly`: undertow records request and response header
-  attributes and dtrace context headers (header names were never resolved), sets `REDIRECT`, and applies
-  `http.headers.include`/`.exclude`/`.maxlen`;
-* header names in `http.headers.include`/`.exclude` match case-insensitively (plain names and `~regex`):
-  `Authorization` also excludes HTTP/2's `authorization`; parameters, cookies and other filters stay case-sensitive;
 * Spring Modules `libs/spring`, `libs/spring5` and `apache/httpclient`: with distributed tracing `RestTemplate`
   requests now carry the trace context headers (`libs/spring5.bsh` never added them), `mvcRenders` stats are keyed by
   handler bean type (were all under `null`), repeated httpclient header names keep their first value in the header
@@ -64,16 +93,6 @@ Zorka 3.0.0 (unreleased): monorepo
   passed no message, in the script too), and a `byte[]` value is hex of its first 64 bytes, `...` when longer (an
   `AttrCopy` rule for every Module; the script would have written the array's identity string); the filter operator `!=`
   on non-numbers (`spy.vcmp(..., "!=", ...)`) no longer behaves as `==`;
-* bundled Zabbix templates: removed those of dropped Modules (JBoss 4-7, WildFly, WebSphere, Mule ESB, Flex, CAS) and
-  items that never worked (`http.sla`, `sql.avg1`, the audit and trapper-only log templates); `http.avg15` fixed in the
-  HTTP multi template; a unit test resolves every item key of the remaining templates against the Module keys;
-* BeanShell and scripts removed, Modules are the default: `modules = init` and `modules.auto = yes` out of the box;
-  the keys `scripts`, `scripts.auto` and `zorka.scripts.dir`, `auto.<prefix>` rules naming a `.bsh` script and `.bsh`
-  files in the scripts directory are ignored with one warning each; script functions over Zabbix (e.g. `2+3`,
-  `zorka.require[...]`) are gone and answer `ZBX_NOTSUPPORTED`; the agent jar no longer bundles BeanShell;
-* `zorka.allow` (the allowlist of script functions callable over Zabbix) is removed;
-* Nagios leftovers removed: the unused NRPE agent base class and the Diagnostic MBean attributes `NagiosRequests`,
-  `NagiosErrors` and `NagiosTime` (`zorka:type=ZorkaStats,name=Diagnostic`);
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

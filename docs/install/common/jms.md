@@ -10,7 +10,7 @@ doc-idx-3: 70
 ---
 
 
-JMS monitoring is implemented in `javax/jms.bsh` script. Agent instruments all classes implementing `MessageListener`,
+JMS monitoring is implemented in Module `jms`. Agent instruments all classes implementing `MessageListener`,
 `MessageProducer` or `MessageConsumer` interface. For message listeners full traces (`JMS` type) of message handling can be
 implemented. For message producers and consumers message attributes are collected that can be submitted to collector if
 instrumented methods are called inside an existing trace.
@@ -18,12 +18,13 @@ instrumented methods are called inside an existing trace.
 
 ### Enabling JMS instrumentation
 
-In order to enable support for JMS, `javax/jms.bsh` script has to be added to `scripts` property in `zorka.properties`.
-Note that this script can be loaded by default by other scripts for application servers that support JMS (eg. JBoss).
+Module `jms` is created automatically by its Module Trigger (`javax.jms`) when JMS classes are loaded. To create it
+explicitly, add it to `modules` property in `zorka.properties`. Note that it is also created by Modules for application
+servers that support JMS (eg. Glassfish, WebLogic).
 
-JMS support script also has capability of logging slow JMS message handling and errors in message listeners. As it is
-integrated with [traps.bsh script](traps.md), standard properties like `traps.slow`, `traps.error`,
-`traps.file` etc. can be used to configure slow/error logs. See [traps.bsh documentation](traps.md) for more
+JMS support also has capability of logging slow JMS message handling and errors in message listeners. As it is
+integrated with [trap settings](traps.md), standard properties like `traps.slow`, `traps.error`,
+`traps.file` etc. can be used to configure slow/error logs. See [trap settings](traps.md) for more
 details.
 
 
@@ -34,7 +35,7 @@ Settings for JMS statistics:
 
 * `jms.stats = yes` - monitor JMS statistics;
 
-* `jms.generic = yes` - instrument generic JMS interfaces (this can be disabled if scripts for specific application
+* `jms.generic = yes` - instrument generic JMS interfaces (this can be disabled if Modules for specific application
 servers provide their own implementations);
 
 * `jms.stats.mbean = zorka:type=ZorkaStats,name=JMS` - mbean name for JMS statistics;
@@ -82,5 +83,4 @@ servers and JMS client libraries:
 
 * `Template_Zorka_JMS.xml` - general JMS statistics;
 
-* `Template_Zorka_JMS_MessageHandling.xml` - logs for slow message handling and JMS message handling errors;
 

@@ -105,7 +105,6 @@ tracer.tuner.max.ratio = 80
 tracer.tuner.min.calls = 80000
 tracer.tuner.min.rank = 5000
 tracer.tuner.interval = 30000
-tracer.exclude.compat = no
 ```
 
 In order to explain meaning of above variables, it is necessary to know how tracer tuner works internally.
@@ -120,16 +119,13 @@ will be activated only when total number of calls registered since last cycle ex
 Only methods whose rank exceeds `tracer.tuner.min.rank` will be excluded. Tuning cycles are activated when new data
 comes and time since last exceeds `tracer.tuner.interval` milliseconds. 
 
-Note that old manual exclusions are still present in bsh scripts embedded in agent jar. Administrator can set 
-`tracer.exclude.compat` to `no` in order to skip loading exclusions. Note that in the future most of manual exclusions
-will be removed and this property will be deprecated.
-
 
 ### Manual tuning
 
-'Note:' zorka agent 1.90.04 and newer have automated tuning feature that makes manual tuning obsolete. Note that while 
-manual exclusion mechanism will remain (it is useful in many cases), most of manual exclusions implemented in many BSH 
-scripts inside agent will be removed. 
+'Note:' zorka agent 1.90.04 and newer have automated tuning feature that makes manual tuning less necessary. Manual
+exclusion mechanism remains (it is useful in many cases): exclusions of popular libraries and frameworks are embedded in
+agent jar as `.ztx` files (see section Embedded exclusion files below) and administrator can add
+own exclusions using `tracer.exclude` setting, `.ztx` files in `tuner/` directory or an Extension.
 
 Contrary to many other (but not all) tracing tools with bytecode instrumentation that instrument only application classes
 and selected framework/appserver packages, zorka agent uses 'all inclusive' approach - it tries to instrument all classes
@@ -144,15 +140,11 @@ data instrumenting methods that handle individual characters does not make sense
 other algorithms containing 'hot spots'.
 
 First thing administrator should do is to identify libraries and frameworks used by monitored application. There is a
-bunch of BSH scripts distributed with zorka that contain proper exclusions for popular libraries and application
-frameworks. Those scripts should be added to `scripts` property in `zorka.properties` if not loaded by application
-server support script (administrator can look through `zorka.log` to identify which scripts are loaded by default).
-For list of currently available scripts with tracer tuning info see last section of this page.
+bunch of `.ztx` files embedded in zorka agent that contain proper exclusions for popular libraries and application
+frameworks. They are loaded automatically when classes of such libraries are detected, so nothing needs to be
+configured. For description of those files see last section of this page.
 
 Example configuration can look like this (excerpts):
-
-    scripts = jvm.bsh, zabbix.bsh, apache/tomcat.bsh, eclipse/eclipse.bsh, \
-              google/google.bsh. spring.bsh, jsf.bsh
 
     tracer = yes
     tracer.net = yes
@@ -164,10 +156,7 @@ Example configuration can look like this (excerpts):
     zorka.hostname = my.host
 
 
-Above example configuration will load configuration Apache Tomcat and tracer tuning directives for apache libraries
-(implicitly via tomcat.bsh), eclipse libraries (eg. OSGi), Google libraries (eg. guava), Spring and JSF.
-
-Now that proper set of scrips is added, it is time to run traced application for the first time. In order to be able to
+Now that tracer is enabled, it is time to run traced application for the first time. In order to be able to
 assess if there are any other things to exclude, collecting all traces (not just suspect ones) might be useful. It can
 be done by temporarily adding the following property to `zorka.properties`:
 
@@ -204,38 +193,30 @@ are traces that have 4100 or 4120 records.
 Now with agent configured in such way, it's time to restart application (or reload agent configuration with `zorka.reload[]`)
 and do some test once again. After spotting suspect traces in collector, right click on such trace and select `Method call stats`
 from context menu. Method call histogram wil show up with most frequently called methods on the beginning of it. First
-administrator should do is to look if those classes are already excluded in some `.bsh` script that is distributed along
-with zorka. If so, it should also be included. If not, a new script for monitored application should be created and included:
-(eg. `scripts/mycompany/myapp.bsh`) and it should contain something like this:
+administrator should do is to look if those classes are already excluded in some `.ztx` file embedded in zorka agent.
+If so, nothing more can be done there. If not, exclusions for monitored application should be added using `tracer.exclude`
+setting in `zorka.properties`, for example:
 
-    tracer.exclude(
-      "my.app.SomeClass/someMethod",
-      "my.app.OtherClass",
-      "my.app.some.package.**"
-    );
+    tracer.exclude = my.app.SomeClass/someMethod, my.app.OtherClass, my.app.some.package.**
 
 Above example contains three example exlusion rules: first one excludes specific method of a specific class, second one excludes whole class
-and third one - whole packages. When excluding classes from tracing it is important to not overshoot as exclusions create 'blind spots' in
-tracing: no errors nor performance information will be extracted from non-instrumented classes. For more information about zorka class
-matching API and syntax, see [Matching methods for instrumentation](../../scripting/spy/match.md) section.
+and third one - whole packages. Exclusions can also be put into a `.ztx` file in `tuner/` directory (see
+section Trace exclusion files above) or provided by an Extension. When excluding classes from tracing
+it is important to not overshoot as exclusions create 'blind spots' in
+tracing: no errors nor performance information will be extracted from non-instrumented classes.
 
 __Note:__ when excluding classes from commonly known libraries or frameworks it is strongly recommended to report such cases as bugs
 in [Zorka issue tracker on Github](https://github.com/jitlogic/zorka/issues), to these can be incorporated into future versions of agent.
 
 ### Tracer settings
 
- With no configuration, agent has fairly limited capabilities as most of its functionality is configured via extension
- scripts. While writing extension scripts requires fair amount of knowledge about agent internals, there is a bunch
- of ready to use scripts distributed with agent. Scripts may (but don't have to) use configuration parameters that can
- be set in `zorka.properties` file. In order to enable an extension script, copy it to `${zorka.home.dir}/conf` directory.
+ With no configuration, agent has fairly limited capabilities as most of its functionality is provided by Modules.
+ Modules for popular servers and libraries are built into agent (see [Built-in Modules](modules.md)) and use
+ configuration parameters that can be set in `zorka.properties` file. Tracer settings are mainly used by those Modules.
 
- Note that tracer settings are mainly used by application specific integration scripts, so in order to enable tracer
- you also have to download and install proper extension cardridge;
+ Some configuration parameters are used across many Modules (and some are even used by agent core):
 
- Some configuration parameters are used across many scripts (and some are even used by agent core):
-
- * `tracer` - enables or disables method call tracing configuration, if given script contains one; it is also used by
- agent core to enable or disable tracer subsystem itself;
+ * `tracer` - enables or disables method call tracing; Modules add their traces only if it is enabled;
 
 Configuring trace collection in local files:
 
@@ -286,44 +267,25 @@ points in order to exclude specific types of traces from being collected or if u
 is being provided. Note that depending on application type some of traces described below will be available.
 
 
-### Tracer tuning scripts available
+### Embedded exclusion files
 
-The following scripts contain (more or less) interesting tracer tuning for java applications:
+Exclusions for popular libraries and frameworks that are known to contain 'hot' but predictable methods are embedded
+in agent jar as `.ztx` files (directory `com/jitlogic/zorka/ztx/` of `zorka.jar`; source in
+`agent/zorka-core/src/main/resources/com/jitlogic/zorka/ztx/`). There is one file per package prefix, named after it,
+for example:
 
-* `jvm.bsh` - this is almost always loaded by default; among other things it contains exclusions for core java classes;
+* `org.springframework.ztx` - Spring framework and accompanying libraries;
 
-* `javax.bsh` - various `javax.*` stuff and other (semi-)enterprise stuff present in JDK;
+* `org.apache.ztx` and `org.apache.commons.ztx` - libraries maintained by Apache Foundation;
 
-* `jsf.bsh` - exclusions for core JSF classes and some implementations of JSF;
+* `com.google.ztx` - libraries maintained by Google;
 
-* `libs.bsh` - various standalone libraries that cannot be qualified anywhere else;
+* `org.hibernate.ztx` - Hibernate ORM;
 
-* `spring.bsh` - Spring framework and accompanying libraries;
+* `javax.ztx`, `sun.ztx`, `jdk.internal.ztx` - classes of JDK;
 
-* `apache/apache.bsh` - various libraries maintained by Apache Foundation;
-
-* `apache/axis2.bsh` - Apache Axis 2.x;
-
-* `eclipse/eclipse.bsh` - various libraries maintained by Eclipse foundation;
-
-* `google/libs.bsh` - various libraries maintained by Google;
-
-* `ibm/ibm.bsh` - various libraries developed and maintained by IBM;
-
-* `jboss/hibernate.bsh` - Hibernate ORM;
-
-* `jboss/jbosslibs.bsh` - various libraries developed and maintained by JBoss Project;
-
-* `jboss/jportal.bsh` - JBoss Portal libraries;
-
-* `jboss/seam.bsh` - JBoss Seam framework;
-
-* `jboss/weld.bsh` - JBoss Weld framework;
-
-* `lang/groovy.bsh` - Groovy interpreter;
-
-* `libs/mapdb.bsh` - MapDB persistent data structures library;
-
-Note that this list will grow and those scripts might be reorganized depending on new cases and knowledge obtained when
-instrumenting new applications and frameworks.
+A file is loaded when a class from its package is detected (unless `tracer.tuner.ztx.scan` is `no`); the list of
+embedded files is kept in `pkgs.lst`. A file of the same name in `tuner/` directory overrides the embedded one. Note
+that this set will grow and be reorganized depending on new cases and knowledge obtained when instrumenting new
+applications and frameworks.
 

@@ -18,14 +18,19 @@ It contains the following objects:
 
 * `zorka.jar` - agent jar (all dependencies included);
 
-* `scripts/*.bsh` - extension scripts loaded at agent startup;
+* `zorka.properties` - main configuration file;
 
 * `log/*` - log and trace files will be stored here;
 
 * `templates/*` - templates for zabbix (and maybe other monitoring systems); this directory isn't used by agent itself
 and can be safely removed after installation;
 
-* `zorka.properties` - main configuration file;
+* `tuner/*` - [trace exclusion files](tracer.md) (`.ztx`), the agent writes its tuning results here;
+
+* `ext/*` - Extension jars (see below); this directory is not created by the distribution: create it if you use
+Extensions, or point `zorka.ext.dir` somewhere else;
+
+* `COPYING`, `README.md`, `CHANGES.md` - license, readme and list of changes;
 
 
 Agent is installed into application using `-javaagent:<path-to-zorka.jar>=<zorka-home-dir>` option. Home directory can
@@ -37,44 +42,94 @@ For instructions specific to particular application servers, see links in Quicks
 ### Main configuration file (zorka.properties)
 
 Most important configuration settings can be entered into `zorka.properties` file which is read at agent startup.
-This file can contain either settings that are recognizable by agent itself or custom settings that can be used in
-extension scripts. This file also contains references to BSH script that should be loaded and executed by agent at
-startup. In default configuration scripts are automatically included based on names of loaded classes. There is also
-possibility to manually preload scripts.  Those scripts are responsible for detailed configuration of all agent 
-subsystems (instrumentation engine, trappers etc.). Scripts are loaded from `${zorka.home.dir}/scripts` directory.
+This file contains settings that are recognizable by the agent itself and by its Modules, and can also contain custom
+settings that are used by Extensions. It also says which Modules should be created by the agent. In default
+configuration Modules are created automatically based on names of loaded classes. There is also possibility to
+create Modules manually at startup.
 
 
+### Modules
 
-### Automatic configuration script selection
+A Module is a part of the agent that monitors one kind of application, server or library (or provides one agent
+function, like the Zabbix listener). All Modules built into the agent are listed in [Built-in Modules](modules.md),
+together with the options of each of them.
 
-When `scripts.auto` property is set to default value of `yes`, automatic selection of script is enabled.
-Default built in configuration is already defined and compiled into agent. It is possibly to add new items
-or override existing ones in `zorka.properties` file. In order to add new selection rules, add the following
-setting to `zorka.properties`:
+The following settings select Modules to be created:
+
+* `modules = init` - comma separated list of Modules (by id) created at agent start, in this order; the default
+`init` creates the base setup (Zabbix agent, JVM monitoring, tracer and metrics when they are enabled);
+
+* `modules.auto = yes` - enables Module Triggers (see below);
+
+A Module that needs other Modules creates them itself, so it is enough to name only the Module you want
+(there is no `require` setting to configure).
+
+An unknown Module id in `modules` is logged as a configuration error and skipped.
+
+#### Automatic Module creation (Module Triggers)
+
+When `modules.auto` is set to default value of `yes`, Modules are created automatically: every built-in Module has one
+or more Module Triggers, that is class name prefixes. When the agent sees a class with such a prefix loading,
+the Module is created and instruments the application. Default Module Triggers are built into agent. It is possible
+to add new ones or override existing ones in `zorka.properties` file by adding the following setting:
 
 ```
-auto.<package-prefix> = script.bsh
+auto.<package-prefix> = <module id>
 ```
 
 For example:
 
 ```
-auto.org.apache.tomcat = apache/tomcat.bsh
-auto.com.mycompany.myapp = mycompany/myapp.bsh
-``` 
+auto.org.apache.tomcat = apache/tomcat
+auto.com.mycompany.myapp = mycompany/myapp
+```
+
+The Module id must be an id of a built-in Module or a Module of a loaded Extension, otherwise the rule is logged as
+a configuration error and ignored. The rule replaces default Module Triggers of the same prefix.
 
 
-### Manual script execution (on agent initialization) 
+#### Manual Module creation (on agent initialization)
 
-In order to disable automatic selection, administrator needs to disable automatic configuration mechanism 
-using `scripts.auto` setting and enter comma separated list of scripts using `scripts` setting.
+In order to disable automatic creation, set `modules.auto = no` and enter comma separated list of Modules in
+`modules` setting. Do not remove `init` from the list, unless you really do not want Zabbix agent, JVM monitoring
+and tracer:
 
-    scripts.auto = no
-    scripts = jvm.bsh, zabbix.bsh, apache/tomcat.bsh, jdbc/pgsql.bsh, ldap.bsh
+    modules.auto = no
+    modules = init, apache/tomcat, jdbc/pgsql, ldap
 
-This will load scripts responsible for monitoring general JVM settings, zabbix support, apache tomcat,
-postgresql JDBC driver and ldap client connections. Note that some scripts might depend on other scripts and are
-automatically loaded.
+This will create Modules responsible for base setup, apache tomcat, postgresql JDBC driver and ldap client
+connections. Modules needed by them (for example `sql`, `http` or `tracer`) are created automatically. The `modules`
+list can be also used with automatic creation enabled, for Modules that have no Module Trigger (for example
+`servers/jbossejb`) or that should exist before their classes are loaded.
+
+
+### Extensions
+
+Extensions are jar files that add own Modules and Zabbix Keys to the agent (for example monitoring of an in-house
+application). An Extension is loaded from the directory named by `zorka.ext.dir`, but only when its id is listed in
+`extensions`; Extension jars of other ids are logged and ignored. Settings:
+
+* `zorka.ext.dir` - directory scanned for Extension jars (default: `ext` in agent home
+directory);
+
+* `extensions = a, b` - comma separated ids of Extensions to load (default: none);
+
+* `ext.<id>.policy = strict` - how violations of the Policy Check (static check of the Extension classes made before
+anything is loaded) are handled for Extension `<id>`: with `strict` (default) the Extension is refused, with `warn`
+it is loaded anyway and the violations are logged at every start;
+
+* `ext.error.limit = 100` - number of errors after which an Extension is tripped; `0` means never;
+
+An Extension jar can be checked beforehand with `java -jar zorka.jar ext-check <extension.jar>`.
+
+Modules of Extensions have ids starting with the id of the Extension (`<extId>/...`) and can be used in `modules` and
+`auto.<prefix>` settings like built-in ones.
+
+When an Extension fails too often (the number of errors reaches `ext.error.limit`) it becomes tripped: its processors
+stop doing anything, its Zabbix Keys return `ZBX_NOTSUPPORTED` and its stop hooks run; the application keeps
+running. It stays tripped until the agent is reloaded or restarted. Zabbix Key `zorka.extensions[]` returns a JSON
+array with id, version, status (loaded, refused, tripped or disabled) and error counts of Extensions; the total number
+of Extension errors is also available in agent diagnostics (`EXT_ERRORS` counter).
 
 
 ### Substitution and templating in configuration file
@@ -100,25 +155,34 @@ variable, `OTHER_VAR` variable if first is null, `other.property` variable if `O
 if `other.property` is not existent. Finally, `defval` value will be used if all previous are null. 
 
 Note that standard substitutions (that is, not starting with `$`, `@` or `&` characters) will be left unmodified
-in order to be usable from `.bsh` scripts or spy or tracer components. 
+in order to be usable from spy or tracer components. 
 
 
 ### Online reconfiguration
 
 Administrator can force agent to reload without restarting whole application. It will:
 
+* stop all Modules, in reverse order of their creation, and shut down trappers and agent interfaces;
+
 * reload `zorka.properties` file;
 
-* reset BSH interpreter inside agent and reload all `.bsh` scripts pointed in `zorka.properties`;
+* restart trappers and agent interfaces (eg. changing zabbix protocol port on the fly is possible);
 
-* restart all trappers and agent interfaces (eg. changing zabbix protocol port on the fly is possible);
+* re-read `extensions` (newly listed Extensions are loaded, Extensions no longer listed stay inert with their Modules
+not created, error counters of all Extensions are reset and tripped Extensions are loaded again), build a new Module
+registry and create the Modules listed in `modules`;
 
-* reload spy configuration and reinstrument affected classes;
+* probe all already loaded classes against Module Triggers (if `modules.auto` is enabled), so Modules of running
+applications are created again;
 
-* reinstrument all classes that have been included or excluded from tracing (relative to previous configuration);
+* reload tracer configuration and reinstrument all classes that have been included or excluded from tracing
+(relative to previous configuration);
 
 Agent reconfiguration can be triggered by calling `reload()` method of `zorka:type=ZorkaControl,name=ZorkaControl`
 mbean (eg. using jconsole) or by calling `zorka.reload[]` via zabbix interface.
+
+Extension jars are loaded once per JVM: a jar that has changed on disk is not noticed by reload, application needs to
+be restarted.
 
 Note that reinstrumenting classes drains permgen on Sun JVM. Agent 'calculates deltas' between reloads in order to
 minimize number of reinstrumented classes but administrator still needs to ensure that changes don't exceed safe
@@ -130,8 +194,7 @@ threshold (1000 classes consuming around 50MB of permgen is a good rule of thumb
 Zorka creates its own mbean that contains diagnostic information regarding agent itself. There is also zabbix template 
 making use of it:
 
-* `Template_Zorka_Diagnostics.xml` - template monitoring zorka agent itself; it collects statistics about various 
+* `Template_Zorka_Diagnostic.xml` - template monitoring zorka agent itself; it collects statistics about various 
  agent subsystems and defines some triggers alerting if something inside agent goes wrong;
 
 Note that this template has over 20 items. Consider disabling unused ones.
-

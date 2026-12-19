@@ -11,7 +11,7 @@ doc-idx-3: 40
 
 
 Configuration options for both tracing and monitoring HTTP requests are a convention used by all HTTP related extension
-scripts (eg. `catalina.bsh` for Tomcat and all its derivatives/wrappers, eg. JBoss).
+Modules (eg. `apache/catalina` for Tomcat and all its derivatives/wrappers).
 
 HTTP monitoring can provide the following information:
 
@@ -23,17 +23,16 @@ HTTP monitoring can provide the following information:
 
 * tracing (profiling) HTTP requests;
 
-HTTP monitoring is implemented in two scripts: general HTTP monitoring parts (`http.bsh`) and application server
-specific parts (eg. `catalina.bsh`). In order to enable HTTP monitoring both scripts have to be present (which is the
-case after installing cardridge for specific application server as both scripts are typically provided by default with
-most cardridges).
+HTTP monitoring is implemented in two kinds of Modules: general HTTP monitoring parts (`http`) and application server
+specific parts (eg. `apache/catalina`, `servers/jetty`, `servers/undertow`). The server specific Module creates `http`
+itself, and is created automatically when classes of the server are loaded (see [Built-in Modules](modules.md)).
 
 With Zabbix, use `Template_Zorka_HTTP.xml` template. Also, there is a bunch of configuration options that can be used
 to fine-tune HTTP monitoring. See next section for more details.
 
-HTTP support script also has capability of logging slow HTTP requests and HTTP errors. As it is
-integrated with [traps.bsh script](traps.md), standard properties like `traps.slow`, `traps.error`,
-`traps.file` etc. can be used to configure slow/error logs. See [traps.bsh documentation](traps.md) for more
+HTTP support also has capability of logging slow HTTP requests and HTTP errors. As it is
+integrated with [trap settings](traps.md), standard properties like `traps.slow`, `traps.error`,
+`traps.file` etc. can be used to configure slow/error logs. See [trap settings](traps.md) for more
 details.
 
 ### Configuration properties for HTTP monitoring

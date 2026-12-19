@@ -1,0 +1,150 @@
+---
+layout: docs
+title: "Built-in Modules"
+short: "Modules"
+comment: "what the agent can monitor"
+doc-level: 3
+doc-idx-1: 10
+doc-idx-2: 10
+doc-idx-3: 15
+---
+
+Everything the agent monitors is done by Modules. A Module instruments one kind of application, server or library
+(or provides one agent function, for example the Zabbix listener) and brings its own configuration options and
+Zabbix Keys. This page lists the Modules built into the agent. See [Getting Started](start.md) for the ways of
+creating them.
+
+A Module is created in one of three ways:
+
+* by a Module Trigger: a class name prefix; when the agent sees a class with such a prefix loading (or already loaded,
+after a reload) it creates the Module; Triggers can be switched off with `modules.auto = no`;
+
+* by listing its id in `modules`;
+
+* by another Module: a Module creates the Modules it needs, for example every JDBC driver Module creates `sql`
+and `tracer`; this is automatic and needs no configuration.
+
+Modules marked "no Module Trigger" are created only by one of the last two ways. Additional rules can be added or
+changed with `auto.<prefix> = <module id>`.
+
+### Agent
+
+* `init` - base setup, the only Module listed in `modules` by default; creates `zabbix` (unless `zabbix = no` and
+`zabbix.active = no`), `tracer` (when `tracer = yes`), `metrics` (when any metrics output is enabled) and `jvm`;
+no Module Trigger;
+
+* `jvm` - JVM monitoring: memory, threads, garbage collection, CPU hiccup meter, thread dumper; no Module Trigger,
+created by `init`; options: [JVM](jvm.md);
+
+* `zabbix` - Zabbix agent (passive listener and active agent) with the `agent.*` Zabbix Keys; no Module
+Trigger, created by `init`; options: [Zabbix](../monitor/zabbix.md);
+
+* `tracer` - application tracing: matchers, outputs, ZICO and Zipkin; no Module Trigger, created by `init` when
+`tracer = yes` and by the Modules that instrument applications; options: [Tracer](tracer.md);
+
+* `metrics` - pushing JVM and agent statistics to InfluxDB, OpenTSDB, Graphite or Prometheus; no Module Trigger,
+created by `init`; options: [Metrics](../monitor/metrics.md);
+
+### Web and servlet containers
+
+* `http` - shared HTTP and servlet monitoring: statistics, tracing, request parameters, cookies and headers;
+Module Trigger: `javax.servlet`; options: [HTTP](http.md);
+
+* `apache/catalina` - Tomcat / Catalina request tracing and statistics; Module Triggers: `org.apache.catalina`,
+`org.apache.coyote`; options: [Tomcat](../appsrv/tomcat.md);
+
+* `apache/tomcat` - Tomcat monitoring (MBean based Zabbix Keys), creates `apache/catalina`; Module Trigger:
+`org.apache.tomcat`; options: [Tomcat](../appsrv/tomcat.md);
+
+* `servers/jetty` - Jetty request tracing and statistics; Module Trigger: `org.eclipse.jetty`; options:
+[Jetty](../appsrv/jetty.md);
+
+* `servers/undertow` - Undertow (Wildfly) request tracing and statistics; Module Trigger: `io.undertow`; options:
+[Wildfly](../appsrv/wildfly.md);
+
+* `servers/grizzly` - Grizzly request tracing and statistics; Module Trigger: `org.glassfish.grizzly`; created also
+by `servers/glassfish`; no options page;
+
+* `servers/glassfish` - Oracle GlassFish: EJB tracing and statistics, creates `jvm`, `ejb`, `jms`, `servers/grizzly`
+and `libs/jersey`; Module Triggers: `com.sun.enterprise`, `org.glassfish`; options: [Glassfish](../appsrv/glassfish.md);
+
+* `servers/wls` - Oracle WebLogic: HTTP and EJB tracing and statistics, creates `jvm`, `http`, `ejb`, `jms` and
+`apache/cxf`; Module Triggers: `com.bea`, `weblogic`; options: [WebLogic](../appsrv/wls.md);
+
+* `servers/jbossejb` - JBoss / Wildfly EJB tracing and statistics, creates `ejb`; no Module Trigger: list it in
+`modules` (together with `ejb` and `jms`) as described in [Wildfly](../appsrv/wildfly.md);
+
+### Web services, EJB and messaging
+
+* `ejb` - shared EJB monitoring: statistics and tracing; no Module Trigger, created by the EJB container Modules
+(`servers/*`) or listed in `modules`; options: [EJB](ejb.md);
+
+* `jms` - generic JMS monitoring: listeners, producers and consumers; Module Trigger: `javax.jms`;
+options: [JMS](jms.md);
+
+* `rest` - shared REST settings (`rest.*` keys), no instrumentation of its own; no Module Trigger, created by the Modules
+of REST frameworks; options: [REST](rest.md);
+
+* `soap` - shared SOAP settings (`soap.*` keys), no instrumentation of its own; no Module Trigger, created by the
+Modules of SOAP frameworks; options: [SOAP](soap.md);
+
+* `apache/axis2` - Apache Axis 2 server tracing, creates `soap`; Module Trigger: `org.apache.axis2`;
+options: [SOAP](soap.md);
+
+* `apache/cxf` - Apache CXF tracing (SOAP and REST, server and client), creates `soap` and `rest`; Module Trigger:
+`org.apache.cxf`; options: [CXF](../libs/cxf.md);
+
+* `libs/jersey` - Jersey 2 server tracing, creates `rest`; Module Trigger: `org.glassfish.jersey`;
+options: [REST](rest.md);
+
+* `apache/activemq` - Apache ActiveMQ: `activemq.health` Zabbix Key, creates `servers/jetty`; Module Trigger:
+`org.apache.activemq`; options: [JMS](jms.md);
+
+* `apache/camel` - Apache Camel processor tracing; Module Trigger: `org.apache.camel`; no options page;
+
+* `apache/httpclient` - Apache HTTP clients (commons-httpclient 3.x and httpcomponents 4.x) request tracing;
+Module Triggers: `org.apache.commons.httpclient`, `org.apache.http`; no options page;
+
+### Databases
+
+* `sql` - shared SQL monitoring: statistics, tracing, statement parameters; no Module Trigger, created by every JDBC
+driver Module or listed in `modules`; options: [SQL](sql.md);
+
+* `jdbc/db2` - IBM DB2 driver; Module Trigger: `com.ibm.db2`; options: [SQL](sql.md);
+
+* `jdbc/h2` - H2 database driver; Module Trigger: `org.h2`; options: [SQL](sql.md);
+
+* `jdbc/jtds` - jTDS driver; Module Trigger: `net.sourceforge.jtds`; options: [SQL](sql.md);
+
+* `jdbc/mssql` - Microsoft SQL Server driver; Module Trigger: `com.microsoft.sqlserver.jdbc`; options: [SQL](sql.md);
+
+* `jdbc/mysql` - MySQL Connector/J driver; Module Trigger: `com.mysql.jdbc`; options: [SQL](sql.md);
+
+* `jdbc/oracle` - Oracle driver; Module Trigger: `oracle.jdbc`; options: [SQL](sql.md);
+
+* `jdbc/pgsql` - PostgreSQL driver; Module Trigger: `org.postgresql`; options: [SQL](sql.md);
+
+* `jdbc/wasjdbc` - IBM WebSphere JDBC adapter; Module Trigger: `com.ibm.ws.rsadapter.jdbc`; options: [SQL](sql.md);
+
+* `ldap` - JNDI LDAP client tracing; Module Triggers: `javax.naming.directory.InitialDirContext`,
+`javax.naming.spi.NamingManager`; options: [LDAP](ldap.md);
+
+* `libs/unboundid` - UnboundID LDAP SDK tracing; Module Trigger: `com.unboundid.ldap`; options: [LDAP](ldap.md);
+
+### Libraries and languages
+
+* `libs/spring` - chooses Spring support by `spring.version` (only Spring 5 is supported, it is the default) and
+creates `libs/spring5`; Module Trigger: `org.springframework`; options: [Spring](../libs/spring.md);
+
+* `libs/spring5` - Spring 5: MVC handlers, `RestTemplate` clients, RabbitMQ; no Module Trigger, created by
+`libs/spring`; options: [Spring](../libs/spring.md);
+
+* `libs/quartz` - Quartz job tracing and statistics; Module Trigger: `org.quartz`; options: [Quartz](../libs/quartz.md);
+
+* `libs/hystrix` - Netflix Hystrix command tracing; Module Trigger: `com.netflix.hystrix`; no options page;
+
+* `lang/clojure` - Clojure support (tracer exclusions, Zabbix metadata tag); Module Trigger: `clojure`;
+no options page;
+
+* `lang/groovy` - Groovy support (Zabbix metadata tag); Module Triggers: `groovy`, `org.codehaus.groovy`;
+no options page;

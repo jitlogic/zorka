@@ -13,21 +13,24 @@ doc-idx-3: 50
 Zorka agent can monitor and trace SQL queries as seen by JDBC driver methods. It instruments `execute*()` methods of
 JDBC driver, calculates some statistics that are exposed as MBeans, logs problematic (or long running methods) and
 submits execution details via tracer.  Common SQL queries profiling and monitoring functionality is implemented in
-`sql.bsh` script. There is a set of ready to use scripts for various databases:
+Module `sql`. There is a set of ready to use Modules for various databases, each created automatically when its
+JDBC driver classes are loaded:
 
-* `jdbc/db2.bsh` - IBM DB2 database;
+* `jdbc/db2` - IBM DB2 database;
 
-* `jdbc/h2.bsh` - H2 database;
+* `jdbc/h2` - H2 database;
 
-* `jdbc/mssql.bsh` - Microsoft SQL Server (`sqljdbc4` driver from Microsoft);
+* `jdbc/jtds` - jTDS driver (Microsoft SQL Server and Sybase);
 
-* `jdbc/mysql.bsh` - MySQL (standard `mysql-connector` driver);
+* `jdbc/mssql` - Microsoft SQL Server (`sqljdbc4` driver from Microsoft);
 
-* `jdbc/oracle.bsh` - Oracle (`ojdbc6` driver);
+* `jdbc/mysql` - MySQL (standard `mysql-connector` driver);
 
-* `jdbc/pgsql.bsh` - PostgreSQL (standard `jdbc4` driver);
+* `jdbc/oracle` - Oracle (`ojdbc6` driver);
 
-* `jdbc/wasjdbc.bsh` - Websphere JDBC wrapper driver; it should work for Websphere Application Server regardless of
+* `jdbc/pgsql` - PostgreSQL (standard `jdbc4` driver);
+
+* `jdbc/wasjdbc` - Websphere JDBC wrapper driver; it should work for Websphere Application Server regardless of
 underlying database, granted that applications use Websphere resource adapters and do not use JDBC drivers directly
 (nor via custom pooling implementations);
 
@@ -39,9 +42,9 @@ SQL monitoring provides the following features:
 
 * trace SQL calls;
 
-SQL support script also has capability of logging slow SQL queries and SQL errors. As it is
-integrated with [traps.bsh script](traps.md), standard properties like `traps.slow`, `traps.error`,
-`traps.file` etc. can be used to configure slow/error logs. See [traps.bsh documentation](traps.md) for more
+SQL support also has capability of logging slow SQL queries and SQL errors. As it is
+integrated with [trap settings](traps.md), standard properties like `traps.slow`, `traps.error`,
+`traps.file` etc. can be used to configure slow/error logs. See [trap settings](traps.md) for more
 details.
 
 

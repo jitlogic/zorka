@@ -10,20 +10,21 @@ doc-idx-3: 90
 ---
 
 
-Due to variety of RS frameworks, there is no single script enabling monitoring for all of them. Scripts for specific
+Due to variety of RS frameworks, there is no single Module enabling monitoring for all of them. Modules for specific
 frameworks are available instead - in similiar manner to monitoring of speficic JDBC drivers. Currently supported
 frameworks are (more to come):
 
-* `apache/cxf.bsh` - [Apache CXF](../libs/cxf.md) (no REST statistics, use CXF-specific template instead);
+* `apache/cxf` - [Apache CXF](../libs/cxf.md) (no REST statistics, use CXF-specific template instead);
 
-* `oracle/jersey.bsh` - Jersey 2.x (no message content recorded yet);
+* `libs/jersey` - Jersey 2.x (no message content recorded yet);
 
 
 ### Enabling REST instrumentation
 
-In order to enable monitoring of REST services, include appropriate support script in `zorka.properties`, for example:
+Modules of the supported frameworks are created automatically as soon as the framework classes are loaded. To enable
+one explicitly, list it in `modules` in `zorka.properties`, for example:
 
-    scripts = jvm.bsh, zabbix.bsh, apache/tomcat.bsh, apache/cxf.bsh
+    modules = init, apache/tomcat, apache/cxf
 
 
 ### Tracing REST requests

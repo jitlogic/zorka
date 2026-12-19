@@ -195,7 +195,7 @@ Add these lines to `zorka.properties` of the agent (see [Tracer](../common/trace
 host that runs zico and `myapp` names the monitored service in the console:
 
 ```properties
-scripts = apache/tomcat.bsh, libs/spring.bsh, jdbc/h2.bsh, apache/httpclient.bsh
+modules = init, apache/tomcat, libs/spring, jdbc/h2, apache/httpclient
 zabbix = no
 tracer = yes
 tracer.type = local
@@ -207,15 +207,16 @@ spring.http.client = no
 agent.attrs.local.service = myapp
 ```
 
-- `scripts` — instrumentation scripts for the server and libraries of the application. This line is an example for
-  Tomcat with Spring, H2 and Apache HttpClient; pick your own, see [Tomcat](../appsrv/tomcat.md).
+- `modules` — Modules for the server and libraries of the application. This line is an example for
+  Tomcat with Spring, H2 and Apache HttpClient; pick your own, see [Built-in Modules](../common/modules.md)
+  (Modules are also created automatically when their classes load, so the line can often be left out).
 - `zabbix = no` — the agent opens a Zabbix listener by default, which zico does not need.
 - `tracer = yes` — turns the tracer on; `tracer.type = local` is the tracer type the agent uses by default.
 - `tracer.net.http.url` — the collector URL: host and port of zico, `https` when TLS is on.
 - `tracer.distributed = yes` and `tracer.propagation = zipkin` — bind traces of several applications into one trace.
 - `tracer.min.trace.time = 0` — send every trace; raise it (ms) to send only slower ones.
-- `spring.http.client = no` — turns off the Spring HTTP client instrumentation of `libs/spring.bsh`; HTTP calls are
-  traced by `apache/httpclient.bsh`.
+- `spring.http.client = no` — turns off the Spring HTTP client instrumentation of Module `libs/spring`; HTTP calls are
+  traced by Module `apache/httpclient`.
 - `agent.attrs.local.service` — the service name that the console shows and filters on.
 
 ## Command-line tools

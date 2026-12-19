@@ -11,7 +11,7 @@ doc-idx-3: 10
 
 Metrics push subsystem actively sends performance metrics to time series storage servers: 
 InfluxDB, Prometheus (via Push Gateway), Graphite and OpenTSDB. Data are scanned using 
-JMX scans defined using `perfmon` library. Push outputs are configured  in `metrics.bsh` script. 
+JMX scans defined using `perfmon` library. Push outputs are configured by Module `metrics`. 
 
 Metrics are represented by name, value, timestamp and a set of named attributes. 
 Administrator can filter which metrics are to be sent and which attributes will be sent. Also 
@@ -81,7 +81,7 @@ submitted metrics; if present all other attributes will be excluded;
 There are several integration modules for several time series storage systems. Agent can 
 work with several systems at once. By default there in one configuration for each supported 
 system type but it is possible to define additional outputs for the same system type 
-(eg. InfluxDB), see `metrics.bsh` script for more details. 
+(eg. InfluxDB), see Module `metrics` for more details. 
 
 
 ### InfluxDB

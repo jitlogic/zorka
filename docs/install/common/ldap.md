@@ -9,15 +9,16 @@ doc-idx-2: 10
 doc-idx-3: 100
 ---
 
-The `ldap.bsh` script provides means to monitor and trace LDAP client requests. It instruments standard LDAP client
+Module `ldap` provides means to monitor and trace LDAP client requests. It instruments standard LDAP client
 built into Java platform. Note that lots of LDAP client libraries (eg. Spring LDAP) are implemented as wrappers for
-built in LDAP client and can be monitored with `ldap.bsh` as well.
+built in LDAP client and can be monitored with Module `ldap` as well.
 
 ### Enabling LDAP monitoring
 
-In order to enable LDAP monitoring for Zorka agent, add `ldap.bsh` script in `zorka.properties`, for example:
+Module `ldap` is created automatically by its Module Triggers when the LDAP client classes are loaded. To create it
+explicitly, add it to `modules` in `zorka.properties`, for example:
 
-    scripts = jvm.bsh, zabbix.bsh, tomcat.bsh, ldap.bsh
+    modules = init, apache/tomcat, ldap
 
 Ready to use zabbix template for collecting LDAP statistics `Template_Zorka_LDAP.xml` is also available.
 

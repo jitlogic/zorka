@@ -9,11 +9,11 @@ doc-idx-2: 10
 doc-idx-3: 120
 ---
 
-Some monitoring scripts (eg. HTTP, EJB, SQL, JMS etc.) can provide additional logs of various kinds, eg. slow query logs,
+Some monitoring Modules (eg. HTTP, EJB, SQL, JMS etc.) can provide additional logs of various kinds, eg. slow query logs,
 error logs, audit logs and other. What exactly is logged in various cases depends on type of monitored components. Those
 logs can be stored locally or transmitted to other systems (eg. syslog servers or zabbix servers). In order to harmonize
-and simplify logging configuration (and implementing new scripts), common configuration options for loggers and trappers
-are used across other scripts.
+and simplify logging configuration (and implementing new Modules), common configuration options for loggers and trappers
+are used across other Modules.
 
 ### Configuration options
 

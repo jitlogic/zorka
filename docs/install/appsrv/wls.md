@@ -11,7 +11,7 @@ doc-idx-3: 60
 
 
 For Oracle Weblogic server, [HTTP](../common/http.md) and [EJB](../common/ejb.md) monitoring support has been
-implemented. All other appserver-independent functionalities are available if proper script will be loaded
+implemented. All other appserver-independent functionalities are available if proper Modules are created
 ([SQL](../common/sql.md), [LDAP](../common/ldap.md), [JMX](../common/jms.md), [SOAP](../common/soap.md) etc.).
 
 
@@ -58,15 +58,13 @@ HTTP instrumentation for WLS can be explicitly disabled by adding `http.instrume
 
 In addition some generic templates can be used:
 
-* `Template_Zorka_Audit.xml` - if auditing is enabled;
-
 * `Template_Zorka_EJB.xml` - EJB call execution statistics;
 
 * `Template_Zorka_HTTP.xml` - HTTP request handling statistics;
 
-* `Template_Zorka_LDAP.xml` - statistics for LDAP queries (if `ldap.bsh` is loaded);
+* `Template_Zorka_LDAP.xml` - statistics for LDAP queries (if Module `ldap` is created);
 
-* `Template_Zorka_SQL.xml` - statistics for SQL queries (if some JDBC monitoring script is loaded);
+* `Template_Zorka_SQL.xml` - statistics for SQL queries (if some JDBC Module is created);
 
 * `Template_Zorka_JMS.xml` - statistics for JMS communications;
 

@@ -14,7 +14,7 @@ Tomcat monitoring provides the following things:
 * access to tomcat-specific JMX metrics - thread pools, request processors, JSPs, servlets etc.
 
 * standard metrics provided by Zorka instrumentation - [HTTP](../common/http.md), [SQL](../common/sql.md),
- [LDAP](../common/ldap.md) etc. (in some cases adequate scripts need to be loaded and configured);
+ [LDAP](../common/ldap.md) etc. (in some cases adequate Modules need to be created and configured);
 
 * tracing for certain types of requests: [HTTP](../common/http.md), [SQL](../common/sql.md) etc.;
 
@@ -42,9 +42,9 @@ In order to install zorka agent on Tomcat:
 
 ### Configuration settings
 
-Tomcat monitoring script implements standard [HTTP](../common/http.md) monitoring, so standard options
+Tomcat Modules `apache/tomcat` and `apache/catalina` (created automatically, their Module Triggers are `org.apache.tomcat`, `org.apache.catalina` and `org.apache.coyote`) implement standard [HTTP](../common/http.md) monitoring, so standard options
 for HTTP do apply. Also, consider [SQL](../common/sql.md) and/or [LDAP](../common/ldap.md) monitoring if your
-application uses SQL database(s) and/or LDAP. Scripts for frameworks and libraries, eg. [Spring](../libs/spring.md)
+application uses SQL database(s) and/or LDAP. Modules for frameworks and libraries, eg. [Spring](../libs/spring.md)
 should also be considered. There are no specific settings for Tomcat.
 
 HTTP instrumentation for Tomcat can be explicitly disabled by adding `http.instrument.catalina = no` in `zorka.properties`.
@@ -53,15 +53,15 @@ HTTP instrumentation for Tomcat can be explicitly disabled by adding `http.instr
 
 Zorka agent supports auditing for authentication and authorization mechanisms built into Tomcat. It is disabled by
 default and uses standard configuration settings for audit as described in [Application Auditing](../common/audit.md)
-section. If application uses framework-specific authentication, appropriate scripts supporting those frameworks
+section. If application uses framework-specific authentication, appropriate Modules supporting those frameworks
 should be used.
 
 
 ### Tracing tomcat
 
 By adding `tracer = yes` to `zorka.properties`. HTTP requests are supported out of the box. Tracing of LDAP, SQL will
-be enabled automatically as soon as proper configuration scripts will be loaded and `tracer = yes` option is present.
-Additional scripts for applications, frameworks etc. can add their own types of traces that will be collected.
+be enabled automatically as soon as proper Modules are created and `tracer = yes` option is present.
+Additional Modules for applications, frameworks etc. can add their own types of traces that will be collected.
 
 Depending on application and libraries it uses, additions [tracer tuning](../common/tracer.md) might be necessary.
 
@@ -84,11 +84,9 @@ The following templates monitor tomcat-specific statistics:
 
 In addition some generic templates can be used:
 
-* `Template_Zorka_Audit.xml` - if auditing is enabled;
-
 * `Template_Zorka_HTTP.xml` - HTTP request handling statistics;
 
-* `Template_Zorka_LDAP.xml` - statistics for LDAP queries (if `ldap.bsh` is loaded);
+* `Template_Zorka_LDAP.xml` - statistics for LDAP queries (if Module `ldap` is created);
 
-* `Template_Zorka_SQL.xml` - statistics for SQL queries (if some JDBC monitoring script is loaded);
+* `Template_Zorka_SQL.xml` - statistics for SQL queries (if some JDBC Module is created);
 

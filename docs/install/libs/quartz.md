@@ -9,12 +9,12 @@ doc-idx-2: 40
 doc-idx-3: 30
 ---
 
-Quartz support script `libs/quartz.bsh` enables tracing and statistics for quartz jobs.
+Quartz support Module `libs/quartz` enables tracing and statistics for quartz jobs.
 With quartz support enabled agent will instrument `execute()` method of all classes that
 implement `org.quartz.Job` interface.
 
-In order to enable quartz support, add this file to `scripts` setting in `zorka.properties`
-and (optionally) adjust quartz specific options.
+Module `libs/quartz` is created automatically when Quartz classes are loaded (its Module Trigger is `org.quartz`),
+or can be listed in `modules` in `zorka.properties`. Optionally adjust quartz specific options.
 
 ### Tracing Quartz Jobs
 

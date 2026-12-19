@@ -9,21 +9,22 @@ doc-idx-2: 10
 doc-idx-3: 80
 ---
 
-Due to variety of WS frameworks, there is no single script enabling monitoring for all of them. Scripts for specific
+Due to variety of WS frameworks, there is no single Module enabling monitoring for all of them. Modules for specific
 frameworks are available instead - in similiar manner to monitoring of speficic JDBC drivers. Currently supported
 frameworks are (more to come):
 
-* `apache/axis.bsh` - Axis 1;
+* `apache/axis2` - Apache Axis 2 (server only, currently intercepts only incoming message);
 
-* `apache/axis2.bsh` - Axis 2;
+* `apache/cxf` - [Apache CXF](../libs/cxf.md) (no SOAP statistics, use CXF-specific template instead);
 
-* `apache/cxf.bsh` - [Apache CXF](../libs/cxf.md) (no SOAP statistics, use CXF-specific template instead);
+Both Modules are created automatically by their Module Triggers (see [Built-in Modules](modules.md)).
 
 ### Enabling SOAP instrumentation
 
-In order to enable monitoring of SOAP services, include appropriate support script in `zorka.properties`, for example:
+Modules of the supported frameworks are created automatically as soon as the framework classes are loaded. To enable
+one explicitly, list it in `modules` in `zorka.properties`, for example:
 
-    scripts = jvm.bsh, zabbix.bsh, apache/tomcat.bsh, apache/axis.bsh
+    modules = init, apache/tomcat, apache/axis2
 
 
 ### Tracing SOAP requests
@@ -33,6 +34,7 @@ Administrator can disable SOAP tracing by adding `soap.trace = no` to `zorka.pro
 time threshold for traced SOAP calls using `soap.trace.time` option.
 
 Tracing collects request and reply XML messages by default. It can be disabled using `soap.fetch.xml` option.
+For Axis 2 only interception of incoming messages is currently supported.
 
 
 ### Configuration options reference
