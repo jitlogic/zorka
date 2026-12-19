@@ -127,11 +127,11 @@ Settings for HTTP headers processing:
 * `http.headers = yes` - whenever HTTP headers should be processed;
 
 * `http.headers.exclude` - comma-separated list of omitted HTTP headers names (exact names or regular
-expressions when starting with `~`);
+expressions when starting with `~`; names match case-insensitively);
 
 * `http.headers.include` - comma-separated list of HTTP headers to be collected by tracer (exact names or regular
-expressions starting with `~`); if this option is used, only headers from this list will be collected and remaining
-ones will be dropped;
+expressions starting with `~`; names match case-insensitively); if this option is used, only headers from this
+list will be collected and remaining ones will be dropped;
 
 * `http.headers.iprefix`, `http.headers.oprefix` - input and output headers prefixes in tracer data;
 

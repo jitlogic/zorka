@@ -67,7 +67,7 @@ public class AttrCopyProcessor implements SpyProcessor {
         this.spec = spec;
         this.dyn = dyn;
         this.attrSink = attrSink;
-        this.matcher = new StringMatcher(spec.getIncludes(), spec.getExcludes());
+        this.matcher = new StringMatcher(spec.getIncludes(), spec.getExcludes(), spec.isIgnoreCase());
         this.path = spec.getPath();
     }
 

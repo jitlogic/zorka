@@ -181,10 +181,15 @@ public class AttrCopyUnitTest {
         assertEquals(AttrCopy.Mode.FIRST, a.getMode());
         assertFalse(a.isCtxHeaders());
         assertNull(a.getQueryKey());
+        assertFalse(a.isIgnoreCase());
 
         AttrCopy b = a.prefix("P_").include(Arrays.asList("a")).exclude(Arrays.asList("~b.*")).maxLen(5)
-                .all().ctxHeaders().query("Q");
+                .all().ctxHeaders().query("Q").ignoreCase();
         assertNotSame(a, b);
+        assertTrue(b.isIgnoreCase());
+        assertFalse(a.isIgnoreCase());
+        assertTrue(b.prefix("X").maxLen(1).first().isIgnoreCase());
+        assertTrue(a.ignoreCase().prefix("X").isIgnoreCase());
         assertEquals("P_", b.getPrefix());
         assertEquals(Arrays.asList("a"), b.getIncludes());
         assertEquals(Arrays.asList("~b.*"), b.getExcludes());
@@ -444,6 +449,47 @@ public class AttrCopyUnitTest {
                     new Req().add("X-B3-TraceId", "abc"));
 
             assertEquals("abc", rec.get("x-b3-traceid"));
+        } finally {
+            Locale.setDefault(saved);
+        }
+    }
+
+    @Test
+    public void testIgnoreCaseExcludeDropsAllSpellings() {
+        run(AttrCopy.named("headerNames", "getHeaders", "SRC").exclude(list("Authorization")).ignoreCase(),
+                new Req().add("authorization", "a").add("AUTHORIZATION", "b").add("Authorization", "c")
+                        .add("Accept", "d"));
+
+        assertEquals(list("Accept=d"), attrs);
+    }
+
+    @Test
+    public void testIgnoreCaseIncludeKeepsAllSpellingsOnly() {
+        run(AttrCopy.named("headerNames", "getHeaders", "SRC").include(list("Authorization")).ignoreCase(),
+                new Req().add("authorization", "a").add("AUTHORIZATION", "b").add("Authorization", "c")
+                        .add("Accept", "d"));
+
+        assertEquals(list("authorization=a", "AUTHORIZATION=b", "Authorization=c"), attrs);
+    }
+
+    @Test
+    public void testMatchingIsCaseSensitiveWithoutIgnoreCase() {
+        run(AttrCopy.named("headerNames", "getHeaders", "SRC").exclude(list("Authorization")),
+                new Req().add("authorization", "a").add("Authorization", "c"));
+
+        assertEquals(list("authorization=a"), attrs);
+    }
+
+    @Test
+    public void testIgnoreCaseIndependentOfDefaultLocale() {
+        Locale saved = Locale.getDefault();
+        try {
+            Locale.setDefault(new Locale("tr", "TR"));
+
+            run(AttrCopy.named("headerNames", "getHeaders", "SRC").exclude(list("If-Match", "~x-id-.*")).ignoreCase(),
+                    new Req().add("IF-MATCH", "a").add("if-match", "b").add("X-ID-1", "c").add("Accept", "d"));
+
+            assertEquals(list("Accept=d"), attrs);
         } finally {
             Locale.setDefault(saved);
         }

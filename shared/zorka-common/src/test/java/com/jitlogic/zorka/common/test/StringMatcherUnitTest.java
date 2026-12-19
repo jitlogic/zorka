@@ -23,6 +23,7 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 import java.util.Arrays;
+import java.util.Locale;
 
 public class StringMatcherUnitTest {
 
@@ -50,6 +51,66 @@ public class StringMatcherUnitTest {
         assertFalse(m.matches("aaa"));
         assertFalse(m.matches("bbb"));
         assertFalse(m.matches("ccc"));
+    }
+
+
+    @Test
+    public void testDefaultMatchingIsCaseSensitive() throws Exception {
+        StringMatcher ex = new StringMatcher(null, Arrays.asList("Authorization"));
+        assertFalse(ex.matches("Authorization"));
+        assertTrue(ex.matches("authorization"));
+
+        StringMatcher re = new StringMatcher(Arrays.asList("~X-.*"), null);
+        assertTrue(re.matches("X-a"));
+        assertFalse(re.matches("x-a"));
+    }
+
+
+    @Test
+    public void testIgnoreCaseExclude() throws Exception {
+        StringMatcher m = new StringMatcher(null, Arrays.asList("Authorization"), true);
+        assertFalse(m.matches("authorization"));
+        assertFalse(m.matches("AUTHORIZATION"));
+        assertFalse(m.matches("Authorization"));
+        assertTrue(m.matches("Accept"));
+    }
+
+
+    @Test
+    public void testIgnoreCaseInclude() throws Exception {
+        StringMatcher m = new StringMatcher(Arrays.asList("Authorization", "~x-b3-.*"), null, true);
+        assertTrue(m.matches("authorization"));
+        assertTrue(m.matches("AUTHORIZATION"));
+        assertTrue(m.matches("Authorization"));
+        assertTrue(m.matches("X-B3-TraceId"));
+        assertFalse(m.matches("Accept"));
+        assertFalse(m.isInclusive());
+    }
+
+
+    @Test
+    public void testIgnoreCaseRegexExclude() throws Exception {
+        StringMatcher m = new StringMatcher(null, Arrays.asList("~x-b3-.*"), true);
+        assertFalse(m.matches("X-B3-TraceId"));
+        assertTrue(m.matches("X-Other"));
+    }
+
+
+    @Test
+    public void testIgnoreCaseIndependentOfDefaultLocale() throws Exception {
+        Locale saved = Locale.getDefault();
+        try {
+            Locale.setDefault(new Locale("tr", "TR"));
+            StringMatcher ex = new StringMatcher(null, Arrays.asList("Authorization", "If-Match", "~x-id-.*"), true);
+            assertFalse(ex.matches("AUTHORIZATION"));
+            assertFalse(ex.matches("authorization"));
+            assertFalse(ex.matches("IF-MATCH"));
+            assertFalse(ex.matches("if-match"));
+            assertFalse(ex.matches("X-ID-A"));
+            assertTrue(ex.matches("Accept"));
+        } finally {
+            Locale.setDefault(saved);
+        }
     }
 
 }

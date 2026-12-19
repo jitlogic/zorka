@@ -296,7 +296,7 @@ public class HttpModule extends AgentModule {
      */
     public AttrCopy headerCopy(AttrCopy shape, boolean in) {
         AttrCopy c = shape.prefix(in ? headerInPrefix : headerOutPrefix).include(headerIncludes)
-            .exclude(headerExcludes).maxLen(headerMaxLen).firstIndexed();
+            .exclude(headerExcludes).ignoreCase().maxLen(headerMaxLen).firstIndexed();
         return in ? c.ctxHeaders() : c;
     }
 

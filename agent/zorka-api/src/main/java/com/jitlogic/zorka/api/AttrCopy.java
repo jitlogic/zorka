@@ -65,10 +65,11 @@ public final class AttrCopy {
     private final Mode mode;
     private final boolean ctxHeaders;
     private final String queryKey;
+    private final boolean ignoreCase;
 
     private AttrCopy(Shape shape, String src, String[] path, String namesAttr, String valuesMethod, String prefix,
                      List<String> includes, List<String> excludes, int maxLen, Mode mode, boolean ctxHeaders,
-                     String queryKey) {
+                     String queryKey, boolean ignoreCase) {
         this.shape = shape;
         this.src = src;
         this.path = path;
@@ -81,6 +82,7 @@ public final class AttrCopy {
         this.mode = mode;
         this.ctxHeaders = ctxHeaders;
         this.queryKey = queryKey;
+        this.ignoreCase = ignoreCase;
     }
 
     private static AttrCopy create(Shape shape, String src, String[] path, String namesAttr, String valuesMethod) {
@@ -89,7 +91,7 @@ public final class AttrCopy {
         }
         String[] p = path != null ? path.clone() : new String[0];
         return new AttrCopy(shape, src, p, namesAttr, valuesMethod, "", Collections.<String>emptyList(),
-                Collections.<String>emptyList(), 0, Mode.FIRST, false, null);
+                Collections.<String>emptyList(), 0, Mode.FIRST, false, null, false);
     }
 
     /**
@@ -132,7 +134,7 @@ public final class AttrCopy {
     private AttrCopy with(String prefix, List<String> includes, List<String> excludes, int maxLen, Mode mode,
                           boolean ctxHeaders, String queryKey) {
         return new AttrCopy(shape, src, path, namesAttr, valuesMethod, prefix, includes, excludes, maxLen, mode,
-                ctxHeaders, queryKey);
+                ctxHeaders, queryKey, ignoreCase);
     }
 
     private static List<String> copyOf(List<String> l) {
@@ -144,14 +146,29 @@ public final class AttrCopy {
         return with(prefix != null ? prefix : "", includes, excludes, maxLen, mode, ctxHeaders, queryKey);
     }
 
-    /** Copies only names matching one of {@code matchers}: a plain name or {@code ~regex}. Default: all. */
+    /**
+     * Copies only names matching one of {@code matchers}: a plain name or {@code ~regex}. Default: all. Names match
+     * case-sensitively unless {@link #ignoreCase()} is set.
+     */
     public AttrCopy include(List<String> matchers) {
         return with(prefix, copyOf(matchers), excludes, maxLen, mode, ctxHeaders, queryKey);
     }
 
-    /** Skips names matching one of {@code matchers}: a plain name or {@code ~regex}; wins over include. */
+    /**
+     * Skips names matching one of {@code matchers}: a plain name or {@code ~regex}; wins over include. Names match
+     * case-sensitively unless {@link #ignoreCase()} is set.
+     */
     public AttrCopy exclude(List<String> matchers) {
         return with(prefix, includes, copyOf(matchers), maxLen, mode, ctxHeaders, queryKey);
+    }
+
+    /**
+     * Include/exclude match names ignoring case, as HTTP header names do (plain names and {@code ~regex}; independent
+     * of the default locale, regexes fold ASCII only). Default: names match case-sensitively.
+     */
+    public AttrCopy ignoreCase() {
+        return new AttrCopy(shape, src, path, namesAttr, valuesMethod, prefix, includes, excludes, maxLen, mode,
+                ctxHeaders, queryKey, true);
     }
 
     /** Truncates values to {@code maxLen} characters; 0 (default) is unlimited. */
@@ -253,5 +270,10 @@ public final class AttrCopy {
     /** Record key of the query string, {@code null} when it is not produced. */
     public String getQueryKey() {
         return queryKey;
+    }
+
+    /** Whether include/exclude match names ignoring case. */
+    public boolean isIgnoreCase() {
+        return ignoreCase;
     }
 }

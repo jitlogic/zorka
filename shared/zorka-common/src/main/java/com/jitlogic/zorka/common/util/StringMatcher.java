@@ -20,22 +20,35 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 public class StringMatcher {
 
-    private Set<String> strIncludes = new HashSet<String>();
-    private Set<String> strExcludes = new HashSet<String>();
+    private final Set<String> strIncludes;
+    private final Set<String> strExcludes;
 
     private List<Pattern> reIncludes = new ArrayList<Pattern>();
     private List<Pattern> reExcludes = new ArrayList<Pattern>();
 
     public StringMatcher(List<String> includes, List<String> excludes) {
+        this(includes, excludes, false);
+    }
+
+    /**
+     * @param ignoreCase if true, plain names and ~regex patterns match ignoring case
+     *                   (locale-independent; regexes fold ASCII only), as HTTP header names do
+     */
+    public StringMatcher(List<String> includes, List<String> excludes, boolean ignoreCase) {
+
+        strIncludes = ignoreCase ? new TreeSet<String>(String.CASE_INSENSITIVE_ORDER) : new HashSet<String>();
+        strExcludes = ignoreCase ? new TreeSet<String>(String.CASE_INSENSITIVE_ORDER) : new HashSet<String>();
+        int flags = ignoreCase ? Pattern.CASE_INSENSITIVE : 0;
 
         if (includes != null) {
             for (String inc : includes) {
                 if (inc.startsWith("~")) {
-                    reIncludes.add(Pattern.compile(inc.substring(1)));
+                    reIncludes.add(Pattern.compile(inc.substring(1), flags));
                 } else {
                     strIncludes.add(inc);
                 }
@@ -45,7 +58,7 @@ public class StringMatcher {
         if (excludes != null) {
             for (String exc : excludes) {
                 if (exc.startsWith("~")) {
-                    reExcludes.add(Pattern.compile(exc.substring(1)));
+                    reExcludes.add(Pattern.compile(exc.substring(1), flags));
                 } else {
                     strExcludes.add(exc);
                 }
