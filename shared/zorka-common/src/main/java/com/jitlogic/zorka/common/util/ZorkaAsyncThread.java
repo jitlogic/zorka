@@ -192,7 +192,15 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
 
         try {
             if (qlen > 0) {
-                return submitQueue.offer(obj, 1, TimeUnit.MILLISECONDS);
+                try {
+                    return submitQueue.offer(obj, 1, TimeUnit.MILLISECONDS);
+                } catch (InterruptedException e) {
+                    // The caller is an application thread: give it its interrupt flag back
+                    // and do not drop the record because of it (plain offer ignores the flag).
+                    Thread.currentThread().interrupt();
+                    log.debug("Caller interrupted while submitting [{}], retrying without wait", name);
+                    return submitQueue.offer(obj);
+                }
             } else {
                 process(Collections.singletonList(obj));
                 return true;

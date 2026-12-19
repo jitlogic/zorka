@@ -132,6 +132,11 @@ public class ZabbixTraceOutput extends ZorkaAsyncThread<SymbolicRecord> implemen
 		try {
 			submitted = submitQueue.offer(obj, 1, TimeUnit.MILLISECONDS);
 		} catch (InterruptedException e) {
+			// The caller is an application thread: give it its interrupt flag back
+			// and do not drop the record because of it (plain offer ignores the flag).
+			Thread.currentThread().interrupt();
+			log.debug("Caller interrupted while submitting, retrying without wait");
+			submitted = submitQueue.offer(obj);
 		}
 
 		if (!submitted) {
