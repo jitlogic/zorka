@@ -28,7 +28,8 @@ import java.util.List;
  * <p>The object is {@code get(rec.get(src), path...)} of {@link Dyn}; a {@code null} object copies nothing. Names
  * become attribute names as {@code String.valueOf(name)}; a value that is an array, {@code Iterable},
  * {@code Iterator} or {@code Enumeration} has many values, anything else has one, {@code null} values are skipped
- * and values become {@code String.valueOf(value)}.</p>
+ * and values become {@code String.valueOf(value)}. A {@code byte[]} is the exception: it is one value, rendered as
+ * lower-case hex of its first 64 bytes, with {@code ...} appended when it is longer.</p>
  */
 public final class AttrCopy {
 

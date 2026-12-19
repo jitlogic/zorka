@@ -285,6 +285,16 @@ public class ArgProcessingUnitTest extends ZorkaFixture {
 
 
     @Test
+    public void testVcmpNotEqualOnNonNumbers() {
+        assertEquals(true, vcmp("x", NE, null));
+        assertEquals(false, vcmp(null, NE, null));
+        assertEquals(true, vcmp(null, NE, "x"));
+        assertEquals(true, vcmp("oja!", NE, "oje!"));
+        assertEquals(false, vcmp("oja!", NE, "oja!"));
+    }
+
+
+    @Test
     public void testTdiffProc() {
         SpyProcessor sp = new TimeDiffProcessor("T1", "T2", "T");
         Map<String, Object> in = ZorkaUtil.map("T1", 10L, "T2", 30L);

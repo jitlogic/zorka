@@ -57,6 +57,10 @@ Zorka 3.0.0 (unreleased): monorepo
   `ejb.avg15` work (they used undefined variables, and `ejb.threads` returned nothing); EJB calls on JBoss EJB3,
   WebLogic and GlassFish fill the per-method statistics, the EJB tags and the `ejb.params.include.beans`/`.exclude.beans`
   filter (the script never set `CLASS` and `METHOD` there);
+* Module `jms` with `jms.fetch.map`: it records the map message values now (the `!=` filter in front of the copy
+  passed no message, in the script too), and a `byte[]` value is hex of its first 64 bytes, `...` when longer (an
+  `AttrCopy` rule for every Module; the script would have written the array's identity string); the filter operator `!=`
+  on non-numbers (`spy.vcmp(..., "!=", ...)`) no longer behaves as `==`;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

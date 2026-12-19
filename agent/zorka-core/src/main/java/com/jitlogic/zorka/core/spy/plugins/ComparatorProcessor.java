@@ -161,7 +161,8 @@ public class ComparatorProcessor implements SpyProcessor {
 
             return ctab[op][rcmp + 1] ? record : null;
         } else if (op == EQ || op == NE) {
-            return ((va == null && vb == null) || (va != null && va.equals(vb))) ? record : null;
+            boolean equal = (va == null && vb == null) || (va != null && va.equals(vb));
+            return equal == (op == EQ) ? record : null;
         }
 
         return null;

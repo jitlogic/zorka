@@ -357,6 +357,59 @@ public class AttrCopyUnitTest {
         assertEquals(list("P.a.0=1", "P.a.1=3"), attrs);
     }
 
+    // ---- byte[] values ----------------------------------------------------------------------------------------
+
+    private static byte[] bytes(int n) {
+        byte[] b = new byte[n];
+        for (int i = 0; i < n; i++) {
+            b[i] = (byte) (i + 0xa0);
+        }
+        return b;
+    }
+
+    @Test
+    public void testByteArrayIsOneHexValue() {
+        Map<String, Object> m = mapOf("b", new byte[]{72, 101, 108, 108, 111});
+
+        run(AttrCopy.map("SRC").prefix("P."), m);
+        assertEquals(list("P.b=48656c6c6f"), attrs);
+
+        attrs.clear();
+        run(AttrCopy.map("SRC").prefix("P.").all(), m);
+        assertEquals(list("P.b.0=48656c6c6f"), attrs);
+    }
+
+    @Test
+    public void testByteArrayIsCappedAt64Bytes() {
+        StringBuilder expected = new StringBuilder();
+        for (byte b : bytes(64)) {
+            expected.append(String.format("%02x", b & 0xff));
+        }
+
+        run(AttrCopy.map("SRC"), mapOf("exact", bytes(64), "long", bytes(100)));
+
+        assertEquals(list("exact=" + expected, "long=" + expected + "..."), attrs);
+        assertEquals(128, expected.length());
+    }
+
+    @Test
+    public void testEmptyByteArrayIsEmptyString() {
+        run(AttrCopy.map("SRC"), mapOf("e", new byte[0]));
+        assertEquals(list("e="), attrs);
+    }
+
+    @Test
+    public void testByteArrayInsideMultiValueIsHex() {
+        run(AttrCopy.map("SRC").all(), mapOf("l", Arrays.asList(new byte[]{1, 2}, new byte[]{(byte) 0xff})));
+        assertEquals(list("l.0=0102", "l.1=ff"), attrs);
+    }
+
+    @Test
+    public void testMaxLenTruncatesHex() {
+        run(AttrCopy.map("SRC").maxLen(6), mapOf("b", new byte[]{1, 2, 3, 4, 5}));
+        assertEquals(list("b=010203"), attrs);
+    }
+
     // ---- ctxHeaders -------------------------------------------------------------------------------------------
 
     @Test

@@ -21,11 +21,13 @@ import com.jitlogic.zorka.api.AttrCopy;
 import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.common.util.StringMatcher;
+import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.core.spy.TracerLib;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -43,6 +45,9 @@ import java.util.function.BiConsumer;
 public class AttrCopyProcessor implements SpyProcessor {
 
     private static final Logger log = LoggerFactory.getLogger(AttrCopyProcessor.class);
+
+    /** A {@code byte[]} value is rendered as hex of at most this many bytes. */
+    private static final int MAX_BYTES = 64;
 
     private final AttrCopy spec;
     private final Dyn dyn;
@@ -122,15 +127,28 @@ public class AttrCopyProcessor implements SpyProcessor {
         if (isMulti(value)) {
             for (Object v : dyn.each(value)) {
                 if (v != null) {
-                    values.add(String.valueOf(v));
+                    values.add(render(v));
                 }
             }
         } else {
-            values.add(String.valueOf(value));
+            values.add(render(value));
         }
     }
 
+    /** A {@code byte[]} is lower-case hex of its first {@value #MAX_BYTES} bytes, "..." appended when longer. */
+    private static String render(Object v) {
+        if (v instanceof byte[]) {
+            byte[] b = (byte[]) v;
+            String hex = ZorkaUtil.hex(Arrays.copyOf(b, Math.min(b.length, MAX_BYTES)));
+            return b.length > MAX_BYTES ? hex + "..." : hex;
+        }
+        return String.valueOf(v);
+    }
+
     private static boolean isMulti(Object v) {
+        if (v instanceof byte[]) {
+            return false;
+        }
         return v instanceof Iterable || v instanceof java.util.Iterator || v instanceof java.util.Enumeration
                 || v.getClass().isArray();
     }
