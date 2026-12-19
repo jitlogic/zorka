@@ -10,6 +10,7 @@ import org.junit.Test;
 import com.jitlogic.zorka.core.spy.tuner.AbstractZtxReader;
 
 import java.io.File;
+import java.io.StringReader;
 import java.util.*;
 
 import static com.jitlogic.zorka.common.util.ZorkaUtil.rmrf;
@@ -109,6 +110,17 @@ public class ZtxFileProcessingUnitTest {
         zms.add("test.myapp.SomeClass1", "someMethod", "()V");
         assertFalse(zms.methodMatch("test.myapp.SomeClass1", null, null, null, 1, "someMethod", "()V", null));
         assertTrue(ztxLog.length() > 0);
+    }
+
+    @Test
+    public void pkgsListLineWithSurroundingWhitespaceYieldsTrimmedKey() throws Exception {
+        Map<String,String> pkgs = ZtxMatcherSet.readPkgsList(
+                new StringReader("org.foo.ztx  \n\t org.bar.ztx\n   \nplain.ztx\n"));
+
+        assertEquals(new HashSet<String>(Arrays.asList("org.foo", "org.bar", "plain")), pkgs.keySet());
+        assertEquals("classpath:/com/jitlogic/zorka/ztx/org.foo.ztx", pkgs.get("org.foo"));
+        assertEquals("classpath:/com/jitlogic/zorka/ztx/org.bar.ztx", pkgs.get("org.bar"));
+        assertEquals("classpath:/com/jitlogic/zorka/ztx/plain.ztx", pkgs.get("plain"));
     }
 
     private void check(NavigableMap<String,NavigableMap<String,NavigableMap<String,NavigableSet<String>>>> data,

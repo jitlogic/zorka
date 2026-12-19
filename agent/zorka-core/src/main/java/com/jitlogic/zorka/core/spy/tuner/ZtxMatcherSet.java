@@ -150,17 +150,28 @@ public class ZtxMatcherSet implements SpyMatcherSet {
     }
 
 
+    /**
+     * Reads an embedded pkgs.lst: one ztx file name per line. Each line is trimmed once, so the
+     * prefix key and the classpath path come from the same value. Blank lines are skipped.
+     */
+    public static Map<String,String> readPkgsList(Reader r) throws IOException {
+        Map<String,String> pkgs = new LinkedHashMap<String,String>();
+        BufferedReader rdr = new BufferedReader(r);
+        for (String line = rdr.readLine(); line != null; line = rdr.readLine()) {
+            String f = line.trim();
+            if (f.length() > 0) {
+                pkgs.put(f.substring(0, f.length()-4), "classpath:/com/jitlogic/zorka/ztx/" + f);
+            }
+        }
+        return pkgs;
+    }
+
     private synchronized void scanZtxClasspath() {
         InputStream is = getClass().getResourceAsStream("/com/jitlogic/zorka/ztx/pkgs.lst");
 
         if (is != null) {
             try {
-                BufferedReader rdr = new BufferedReader(new InputStreamReader(is));
-                for (String pkg = rdr.readLine(); pkg != null; pkg = rdr.readLine()) {
-                    if (pkg.trim().length() > 0) {
-                        ztxs.put(pkg.substring(0, pkg.length()-4), "classpath:/com/jitlogic/zorka/ztx/" + pkg.trim());
-                    }
-                }
+                ztxs.putAll(readPkgsList(new InputStreamReader(is)));
             } catch (IOException e) {
                 log.error("I/O error while reading embedded trace exclusions list.");
             } finally {
