@@ -66,7 +66,7 @@ Module Trigger: `javax.servlet`; options: [HTTP](http.md);
 by `servers/glassfish`; no options page;
 
 * `servers/glassfish` - Oracle GlassFish: EJB tracing and statistics, creates `jvm`, `ejb`, `jms`, `servers/grizzly`
-and `libs/jersey`; Module Triggers: `com.sun.enterprise`, `org.glassfish`; options: [Glassfish](../appsrv/glassfish.md);
+and `libs/jersey`; Module Trigger: `com.sun.enterprise`; options: [Glassfish](../appsrv/glassfish.md);
 
 * `servers/wls` - Oracle WebLogic: HTTP and EJB tracing and statistics, creates `jvm`, `http`, `ejb`, `jms` and
 `apache/cxf`; Module Triggers: `com.bea`, `weblogic`; options: [WebLogic](../appsrv/wls.md);

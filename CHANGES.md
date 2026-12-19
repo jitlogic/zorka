@@ -28,7 +28,8 @@ Zorka 3.0.0 (unreleased)
   `servers/jboss7`, `servers/jboss`, `servers/jetty6`, `servers/alfresco`, `libs/flex`, `libs/spring3` (Spring 3) and
   `apache/axis` (Axis 1; Axis 2 stays), and the rules `apps/muleesb`, `wso2/carbon` and `wso2/esb`, which named no
   existing script; the Jersey trigger `auto.org.org.glassfish.jersey` had a typo and fires on `org.glassfish.jersey`
-  now;
+  now; the GlassFish trigger `auto.org.glassfish` is dropped (it also fired on plain Grizzly and Jersey apps),
+  `servers/glassfish` is created by `com.sun.enterprise`;
 * agent attributes of Modules always carry `local.pid` and `local.host` (before only with `zorka.mbs.autoregister`);
   the counters of `AgentDiagnostics` after the removed `NAGIOS_*` ones are renumbered (down by three);
 * Nagios leftovers removed: the unused NRPE agent base class, the installation page and the Diagnostic MBean attributes

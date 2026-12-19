@@ -90,7 +90,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("libs/unboundid", "com.jitlogic.zorka.instrument.libs.UnboundidModule", ctx -> new UnboundidModule(ctx), "com.unboundid.ldap"),
             ModuleCatalog.entry("metrics", "com.jitlogic.zorka.instrument.agent.MetricsModule", ctx -> new MetricsModule(ctx)),
             ModuleCatalog.entry("rest", "com.jitlogic.zorka.instrument.rest.RestModule", ctx -> new RestModule(ctx)),
-            ModuleCatalog.entry("servers/glassfish", "com.jitlogic.zorka.instrument.servers.GlassfishModule", ctx -> new GlassfishModule(ctx), "com.sun.enterprise", "org.glassfish"),
+            ModuleCatalog.entry("servers/glassfish", "com.jitlogic.zorka.instrument.servers.GlassfishModule", ctx -> new GlassfishModule(ctx), "com.sun.enterprise"),
             ModuleCatalog.entry("servers/grizzly", "com.jitlogic.zorka.instrument.servers.GrizzlyModule", ctx -> new GrizzlyModule(ctx), "org.glassfish.grizzly"),
             ModuleCatalog.entry("servers/jbossejb", "com.jitlogic.zorka.instrument.servers.JbossEjbModule", ctx -> new JbossEjbModule(ctx)),
             ModuleCatalog.entry("servers/jetty", "com.jitlogic.zorka.instrument.servers.JettyModule", ctx -> new JettyModule(ctx), "org.eclipse.jetty"),
