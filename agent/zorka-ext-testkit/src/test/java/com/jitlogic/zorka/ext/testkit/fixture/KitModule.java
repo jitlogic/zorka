@@ -24,6 +24,9 @@ public class KitModule extends AgentModule {
             if (rec.containsKey("THROW")) {
                 throw new IllegalStateException("kit boom");
             }
+            if (rec.containsKey("LOG")) {
+                ctx.log().info("got {}", rec.get("LOG"));
+            }
             rec.put("KIT", "kit-" + calls.incrementAndGet());
             return rec;
         };

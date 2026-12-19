@@ -482,7 +482,8 @@ public final class ExtensionTestKit implements AutoCloseable {
         @Override
         public void trap(ZorkaLogLevel level, String tag, String msg, Throwable e, Object... args) {
             if (capturing && tag != null && tag.startsWith(extId + "/")) {
-                lines.add(level + " " + tag + ": " + ZorkaTrapperLogger.format(msg, args != null ? args : new Object[0]));
+                String text = args != null && args.length > 0 ? ZorkaTrapperLogger.format(msg, args) : msg;
+                lines.add(level + " " + tag + ": " + text);
             }
             ZorkaTrapper previous = previousTrapper;
             if (previous != null) {

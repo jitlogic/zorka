@@ -240,6 +240,14 @@ public class ExtensionTestKitUnitTest {
     }
 
     @Test
+    public void logLinesKeepBracesThatComeFromArguments() {
+        kit.start();
+        kit.module("kit/main");
+        kit.run("kit.sdef", ExtensionTestKit.Stage.ENTER, rec("LOG", "{}"));
+        assertEquals(Collections.singletonList("INFO kit/main: got {}"), kit.logLines());
+    }
+
+    @Test
     public void aLaterKitDoesNotSeeTheLogOfEarlierOnes() {
         kit.start();
         kit.module("kit/main");
