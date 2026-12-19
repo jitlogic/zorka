@@ -3,12 +3,16 @@ package com.jitlogic.zorka.core.test.ext.support;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URL;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
+import java.util.Enumeration;
 import java.util.jar.Attributes;
 import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
 import java.util.jar.JarOutputStream;
 import java.util.jar.Manifest;
 
@@ -81,6 +85,35 @@ public final class TestExtJar {
                 "Zorka-Extension-Version", "1.2.3",
                 "Zorka-Extension-Catalog", FIXTURES + "." + fixturePackage + "." + catalogClass,
                 "Zorka-Api-Version", "1.0");
+    }
+
+    /** Rewrites a jar with one more entry (the manifest, if any, and the other entries are kept). */
+    public static File addEntry(File jar, String name, byte[] content) throws IOException {
+        File tmp = new File(jar.getPath() + ".tmp");
+        try (JarFile jf = new JarFile(jar, false);
+             OutputStream os = new FileOutputStream(tmp);
+             JarOutputStream jos = jf.getManifest() != null
+                     ? new JarOutputStream(os, jf.getManifest()) : new JarOutputStream(os)) {
+            for (Enumeration<JarEntry> en = jf.entries(); en.hasMoreElements(); ) {
+                JarEntry e = en.nextElement();
+                if (e.getName().equals(JarFile.MANIFEST_NAME)) {
+                    continue;
+                }
+                jos.putNextEntry(new JarEntry(e.getName()));
+                try (InputStream is = jf.getInputStream(e)) {
+                    byte[] buf = new byte[8192];
+                    for (int n; (n = is.read(buf)) > 0; ) {
+                        jos.write(buf, 0, n);
+                    }
+                }
+                jos.closeEntry();
+            }
+            jos.putNextEntry(new JarEntry(name));
+            jos.write(content);
+            jos.closeEntry();
+        }
+        Files.move(tmp.toPath(), jar.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        return jar;
     }
 
     /** Writes a file named like a jar that is not a zip file. */

@@ -111,6 +111,52 @@ public class ExtensionLoaderUnitTest {
         }
     }
 
+    private File okJarWithClassPath(String classPath) throws Exception {
+        File lib = new File(dir, "lib");
+        assertTrue(lib.mkdirs()); // the scan is not recursive: lib/bad.jar is not an Extension of its own
+        TestExtJar.extension(lib, "bad.jar", "badext", "badext", "BadCatalog");
+        return TestExtJar.write(dir, "okext.jar", "okext",
+                "Zorka-Extension-Id", "okext", "Zorka-Extension-Version", "1.2.3",
+                "Zorka-Extension-Catalog", OK_CATALOG, "Zorka-Api-Version", "1.0",
+                "Class-Path", classPath);
+    }
+
+    @Test
+    public void classPathIsRefused() throws Exception {
+        okJarWithClassPath("lib/bad.jar");
+        ExtensionManager m = start("okext");
+
+        assertRefused(m, "okext", "Class-Path");
+        assertTrue(m.extension("okext").reason(), m.extension("okext").reason().contains("lib/bad.jar"));
+        assertEquals(1, configErrors());
+        assertEquals(1, logs(ZorkaLogLevel.ERROR, "Class-Path").size());
+    }
+
+    @Test
+    public void classPathIsRefusedEvenWithPolicyWarn() throws Exception {
+        okJarWithClassPath("lib/bad.jar");
+        ExtensionManager m = start("okext", "ext.okext.policy", "warn");
+
+        assertRefused(m, "okext", "Class-Path");
+    }
+
+    @Test
+    public void blankClassPathIsAllowed() throws Exception {
+        okJarWithClassPath("  ");
+        ExtensionManager m = start("okext");
+
+        assertEquals(ExtensionStatus.LOADED, m.extension("okext").status());
+    }
+
+    @Test
+    public void jarIndexIsRefused() throws Exception {
+        TestExtJar.addEntry(okJar("okext.jar", "okext"), "META-INF/INDEX.LIST",
+                "JarIndex-Version: 1.0\n\nokext.jar\n".getBytes("UTF-8"));
+        ExtensionManager m = start("okext");
+
+        assertRefused(m, "okext", "INDEX.LIST");
+    }
+
     @Test
     public void listedExtensionLoads() throws Exception {
         okJar("okext-1.2.3.jar", "okext");

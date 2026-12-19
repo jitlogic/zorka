@@ -12,7 +12,9 @@ import java.util.regex.Pattern;
 
 /**
  * Extension attributes of a jar manifest: {@code Zorka-Extension-Id}, {@code Zorka-Extension-Version},
- * {@code Zorka-Extension-Catalog} and {@code Zorka-Api-Version}, all required.
+ * {@code Zorka-Extension-Catalog} and {@code Zorka-Api-Version}, all required. A jar with a non-empty
+ * {@code Class-Path} attribute or a {@code META-INF/INDEX.LIST} entry is refused: the class loader would follow either
+ * to other jars that the Policy Check never sees (libraries are shaded into the Extension jar instead).
  */
 public final class ExtensionManifest {
 
@@ -20,6 +22,8 @@ public final class ExtensionManifest {
     public static final String VERSION = "Zorka-Extension-Version";
     public static final String CATALOG = "Zorka-Extension-Catalog";
     public static final String API_VERSION = "Zorka-Api-Version";
+
+    private static final String INDEX_LIST = "META-INF/INDEX.LIST";
 
     private static final Pattern ID_RE = Pattern.compile("[a-z0-9][a-z0-9-]*");
     private static final Pattern CLASS_RE = Pattern.compile(
@@ -31,9 +35,18 @@ public final class ExtensionManifest {
     private final String version;
     private final String catalog;
     private final String apiVersion;
+    private final String classPath;
+    private final boolean jarIndex;
 
     ExtensionManifest(File jar, String id, String version, String catalog, String apiVersion) {
+        this(jar, id, version, catalog, apiVersion, null, false);
+    }
+
+    ExtensionManifest(File jar, String id, String version, String catalog, String apiVersion, String classPath,
+                      boolean jarIndex) {
         this.jar = jar;
+        this.classPath = trim(classPath);
+        this.jarIndex = jarIndex;
         this.id = trim(id);
         this.version = trim(version);
         this.catalog = trim(catalog);
@@ -50,7 +63,8 @@ public final class ExtensionManifest {
             Manifest mf = jf.getManifest();
             Attributes a = mf != null ? mf.getMainAttributes() : new Attributes();
             return new ExtensionManifest(jar, a.getValue(ID), a.getValue(VERSION), a.getValue(CATALOG),
-                    a.getValue(API_VERSION));
+                    a.getValue(API_VERSION), a.getValue(Attributes.Name.CLASS_PATH),
+                    jf.getJarEntry(INDEX_LIST) != null);
         }
     }
 
@@ -81,8 +95,19 @@ public final class ExtensionManifest {
     }
 
     /**
-     * @return why the Extension cannot be loaded (missing or malformed attribute, incompatible API version), or
-     * null when the manifest is valid
+     * @return why the jar would make the class loader read other jars (a non-empty {@code Class-Path}, a
+     * {@code META-INF/INDEX.LIST}), or null
+     */
+    public String linkProblem() {
+        if (classPath != null) {
+            return "unsupported Class-Path '" + classPath + "'";
+        }
+        return jarIndex ? "unsupported " + INDEX_LIST : null;
+    }
+
+    /**
+     * @return why the Extension cannot be loaded (missing or malformed attribute, incompatible API version, {@link #linkProblem()}),
+     * or null when the manifest is valid
      */
     public String problem() {
         if (id == null) {
@@ -90,6 +115,10 @@ public final class ExtensionManifest {
         }
         if (!ID_RE.matcher(id).matches()) {
             return "malformed " + ID + " '" + id + "'";
+        }
+        String link = linkProblem();
+        if (link != null) {
+            return link;
         }
         if (version == null) {
             return "missing " + VERSION;

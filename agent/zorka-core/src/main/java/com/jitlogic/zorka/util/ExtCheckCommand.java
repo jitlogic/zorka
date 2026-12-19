@@ -1,5 +1,6 @@
 package com.jitlogic.zorka.util;
 
+import com.jitlogic.zorka.core.ext.ExtensionManifest;
 import com.jitlogic.zorka.core.ext.policy.PolicyCheck;
 import com.jitlogic.zorka.core.ext.policy.PolicyViolation;
 
@@ -8,7 +9,10 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.util.List;
 
-/** {@code ext-check <jar>}: checks an Extension jar against the Policy Check. */
+/**
+ * {@code ext-check <jar>}: checks an Extension jar against the Policy Check and refuses a manifest {@code Class-Path}
+ * and a {@code META-INF/INDEX.LIST}, as the loader does.
+ */
 public class ExtCheckCommand {
 
     private ExtCheckCommand() {
@@ -30,20 +34,26 @@ public class ExtCheckCommand {
             return 2;
         }
         List<PolicyViolation> violations;
+        String link;
         try {
             violations = PolicyCheck.extensionPolicy().checkJar(file);
+            link = ExtensionManifest.read(file).linkProblem();
         } catch (IOException e) {
             err.println("ext-check: " + jar + ": " + e);
             return 2;
         }
+        if (link != null) {
+            out.println(link);
+        }
         for (PolicyViolation v : violations) {
             out.println(v);
         }
-        if (violations.isEmpty()) {
+        int count = violations.size() + (link != null ? 1 : 0);
+        if (count == 0) {
             out.println("ext-check: " + jar + ": OK");
             return 0;
         }
-        out.println("ext-check: " + jar + ": " + violations.size() + " violation(s)");
+        out.println("ext-check: " + jar + ": " + count + " violation(s)");
         return 1;
     }
 }
