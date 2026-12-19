@@ -11,11 +11,10 @@ Zorka 3.0.0 (unreleased)
   script functions of `ZorkaLib` (`require`, `loadScript`, `listLoadedScripts`, `allow`, ...) and the script loading
   code; the agent jar no longer bundles BeanShell; script functions over Zabbix (e.g. `2+3`, `zorka.require[...]`) are
   gone and answer `ZBX_NOTSUPPORTED`; `zorka.allow` (the allowlist of script functions callable over Zabbix) is removed;
-* migration: replace `scripts = a.bsh, b.bsh` with `modules = a, b` (Module ids are the old script paths without `.bsh`,
-  except `oracle/jersey` is `libs/jersey`, `javax/jms` is `jms` and `catalina`, `tomcat` and `spring` are
-  `apache/catalina`, `apache/tomcat` and `libs/spring`) and `auto.<prefix> = x.bsh` with `auto.<prefix> = x`; the keys
-  `scripts`, `scripts.auto` and `zorka.scripts.dir`, `auto.<prefix>` rules naming a `.bsh` script and `.bsh` files in the
-  scripts directory are ignored with one warning each; custom scripts have to be rewritten as Extensions;
+* migration: replace `scripts = a.bsh, b.bsh` with `modules = a, b` (Module ids are the old script paths without `.bsh`)
+  and `auto.<prefix> = x.bsh` with `auto.<prefix> = x`; the keys `scripts`, `scripts.auto` and `zorka.scripts.dir`,
+  `auto.<prefix>` rules naming a `.bsh` script and `.bsh` files in the scripts directory are ignored with one warning
+  each; custom scripts have to be rewritten as Extensions;
 * new configuration keys: `modules` (comma list of Module ids created at start, default `init`) and `modules.auto`
   (default yes, enables Module Triggers) replace `scripts` and `scripts.auto`; `auto.<prefix> = <module id>` adds or
   overrides a Module Trigger (the built-in rules are compiled into the agent now, not listed in `zorka.properties`);

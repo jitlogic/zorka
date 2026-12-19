@@ -106,7 +106,8 @@ HTTP monitoring and tracing is done by Module `servers/undertow`, which is creat
 `io.undertow`). It implements standard [HTTP](../common/http.md) monitoring, so standard options for HTTP apply. HTTP
 instrumentation can be explicitly disabled by adding `http.instrument.undertow = no` in `zorka.properties`.
 
-EJB and JMS Modules have no Module Trigger for Wildfly, so they need to be listed in `modules`:
+`ejb` and `servers/jbossejb` have no Module Trigger, and `jms` should exist before the first JMS classes load, so list
+all three in `modules`:
 
     modules = init, ejb, servers/jbossejb, jms
 

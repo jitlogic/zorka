@@ -284,8 +284,7 @@ for example:
 
 * `javax.ztx`, `sun.ztx`, `jdk.internal.ztx` - classes of JDK;
 
-A file is loaded when a class from its package is detected (unless `tracer.tuner.ztx.scan` is `no`); the list of
-embedded files is kept in `pkgs.lst`. A file of the same name in `tuner/` directory overrides the embedded one. Note
-that this set will grow and be reorganized depending on new cases and knowledge obtained when instrumenting new
-applications and frameworks.
+The list of embedded files is kept in `pkgs.lst`; when they are loaded and how files in `tuner/` relate to them is
+described in Trace exclusion files above. Note that this set will grow and be reorganized depending on new cases and
+knowledge obtained when instrumenting new applications and frameworks.
 
