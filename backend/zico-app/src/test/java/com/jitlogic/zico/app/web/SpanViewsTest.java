@@ -79,6 +79,17 @@ class SpanViewsTest {
     }
 
     @Test
+    void theFirstRenderAttributeTheSpanHasDescribesIt() {
+        assertThat(views.of(span("A", "b", 0, 0, Map.of("component", "http", "url.full", "http://h/x"))).description())
+                .isEqualTo("http://h/x");
+        assertThat(views.of(span("A", "b", 0, 0,
+                Map.of("component", "http", "url.full", "http://h/x", "url.path", "/x"))).description())
+                .isEqualTo("/x");
+        assertThat(views.of(span("A", "b", 0, 0, Map.of("component", "db", "db.operation.name", "INSERT")))
+                .description()).isEqualTo("INSERT");
+    }
+
+    @Test
     void withoutComponentTheDescriptionIsClassAndMethod() {
         SpanView v = views.of(only(DemoData.PLAIN_TRACE));
 

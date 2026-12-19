@@ -1,0 +1,22 @@
+# Names of zorka's own that have no OpenTelemetry semantic-convention name. Every entry is documented in
+# docs/install/common/names.md, which AttributeNamesUnitTest compares with this file. A name of the OpenTelemetry
+# conventions goes to otel.txt, never here, and never in both. Families append their own entries.
+
+[attributes]
+component
+span.kind
+job.system
+job.name
+integration.endpoint
+integration.route
+mail.operation
+breaker.system
+breaker.name
+zorka.links
+zorka.links.dropped
+
+[values]
+
+[metrics]
+
+[zabbix]

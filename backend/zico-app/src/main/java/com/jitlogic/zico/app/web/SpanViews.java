@@ -16,8 +16,8 @@ import java.util.TreeMap;
 import org.springframework.stereotype.Component;
 
 /**
- * Turns Spans into {@link SpanView}s. Description (as zico-clj {@code trace.clj}): the attribute named by the
- * matching Trace Type's {@code render}; else {@code klass.method()}; else attribute {@code call.method}; else
+ * Turns Spans into {@link SpanView}s. Description (as zico-clj {@code trace.clj}): the first attribute of the
+ * matching Trace Type's {@code render} list that the Span has; else {@code klass.method()}; else attribute {@code call.method}; else
  * {@code TRACE@(<time>)}. The matching Trace Type is the first in {@code zico.ui.trace-types} whose
  * {@code component} equals the Span's attribute {@code component}.
  */
@@ -47,7 +47,12 @@ public class SpanViews {
         TraceType type = component != null ? traceType(component) : null;
         String description = null;
         if (type != null && type.render() != null) {
-            description = attrs.get(type.render());
+            for (String attr : type.render()) {
+                description = attrs.get(attr);
+                if (description != null) {
+                    break;
+                }
+            }
         }
         if (description == null && notEmpty(s.klass()) && notEmpty(s.method())) {
             description = s.klass() + "." + s.method() + "()";

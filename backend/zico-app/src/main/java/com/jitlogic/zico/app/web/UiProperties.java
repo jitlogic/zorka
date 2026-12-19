@@ -13,8 +13,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param filterDefs Console filter menus, one per attribute, in this order; a configured list replaces the
  *                   default ({@code component}, {@code local.service}).
  * @param traceTypes Trace Types by name: a Span whose attribute {@code component} equals {@code component} is
- *                   described by its attribute named {@code render} and shown with {@code icon}. Entries merge with
- *                   the built-in ones (http, db, amqp, spring, breaker, job, jms, ejb) field by field.
+ *                   described by the first attribute of {@code render} that it has and shown with {@code icon}.
+ *                   Entries merge with the 13 built-in ones (http, db, messaging, rpc, graphql, websocket, job,
+ *                   async, integration, mail, startup, spring, breaker) field by field; a configured {@code render}
+ *                   replaces the whole list.
  */
 @ConfigurationProperties("zico.ui")
 public record UiProperties(Integer pageSize, List<FilterDef> filterDefs, Map<String, TraceType> traceTypes) {
@@ -46,15 +48,24 @@ public record UiProperties(Integer pageSize, List<FilterDef> filterDefs, Map<Str
 
     private static Map<String, TraceType> defaultTraceTypes() {
         Map<String, TraceType> m = new LinkedHashMap<>();
-        m.put("http", new TraceType("http", "http.url", "http"));
-        m.put("db", new TraceType("db", "db.statement", "db"));
-        m.put("amqp", new TraceType("amqp", "call.method", "amqp"));
-        m.put("spring", new TraceType("spring", "method", "spring"));
-        m.put("breaker", new TraceType("breaker", "call.method", "breaker"));
-        m.put("job", new TraceType("job", "call.method", "job"));
-        m.put("jms", new TraceType("jms", "call.method", "jms"));
-        m.put("ejb", new TraceType("ejb", "call.method", "ejb"));
+        add(m, "http", "url.path", "url.full");
+        add(m, "db", "db.query.text", "db.operation.name");
+        add(m, "messaging", "messaging.destination.name", "messaging.operation.name");
+        add(m, "rpc", "rpc.method", "rpc.service");
+        add(m, "graphql", "graphql.operation.name", "graphql.operation.type");
+        add(m, "websocket", "url.path");
+        add(m, "job", "job.name");
+        add(m, "async", "code.function.name");
+        add(m, "integration", "integration.endpoint", "integration.route");
+        add(m, "mail", "mail.operation");
+        add(m, "startup", "service.name");
+        add(m, "spring", "code.function.name");
+        add(m, "breaker", "breaker.name");
         return Collections.unmodifiableMap(m);
+    }
+
+    private static void add(Map<String, TraceType> m, String name, String... render) {
+        m.put(name, new TraceType(name, List.of(render), name));
     }
 
     /**
@@ -70,10 +81,15 @@ public record UiProperties(Integer pageSize, List<FilterDef> filterDefs, Map<Str
      * How Spans of one kind are described and shown.
      *
      * @param component Value of the Span attribute {@code component} that selects this type.
-     * @param render    Attribute whose value is the Span's description.
+     * @param render    Attributes that describe the Span, in order of preference: the first one the Span has wins.
+     *                  A single configured value binds as a one-element list.
      * @param icon      Icon key of the console's icon set.
      */
-    public record TraceType(String component, String render, String icon) {
+    public record TraceType(String component, List<String> render, String icon) {
+
+        public TraceType {
+            render = render != null ? List.copyOf(render) : null;
+        }
 
         /** This entry with every non-null field of {@code o} replacing its own. */
         TraceType overlay(TraceType o) {

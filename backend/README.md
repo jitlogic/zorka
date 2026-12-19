@@ -170,7 +170,7 @@ zico settings live under `zico.*`; sizes are written like `512MB` or `2GB`. Ever
 | `zico.dump.path` | `log/agent-dump.jsonl` | Raw Dump file, relative to the working directory; parent directories are created. No rotation. |
 | `zico.ui.page-size` | `50` | Spans per page of the Trace list, and default `limit` of `/api/spans` (1–1000). |
 | `zico.ui.filter-defs` | `component`, `local.service` | Console filter menus, one per attribute: list of `attr` and `description`, in menu order. A configured list replaces the default one. |
-| `zico.ui.trace-types` | 8 types, below | Trace Types by name: `component` (value of the Span attribute `component` that selects the type), `render` (attribute shown as the Span's description) and `icon`. Entries merge with the defaults field by field; new names are added. |
+| `zico.ui.trace-types` | 13 types, below | Trace Types by name: `component` (value of the Span attribute `component` that selects the type), `render` (list of attributes, comma-separated in a property: the first one the Span has is shown as its description; a single value binds as a one-element list and a configured list replaces the default one) and `icon`. Entries merge with the defaults field by field; new names are added. |
 
 The default `zico.ui` settings:
 
@@ -182,18 +182,25 @@ zico:
       - { attr: component, description: Component }
       - { attr: local.service, description: Service }
     trace-types:
-      http:    { component: http,    render: http.url,     icon: http }
-      db:      { component: db,      render: db.statement, icon: db }
-      amqp:    { component: amqp,    render: call.method,  icon: amqp }
-      spring:  { component: spring,  render: method,       icon: spring }
-      breaker: { component: breaker, render: call.method,  icon: breaker }
-      job:     { component: job,     render: call.method,  icon: job }
-      jms:     { component: jms,     render: call.method,  icon: jms }
-      ejb:     { component: ejb,     render: call.method,  icon: ejb }
+      http:        { component: http,        render: [url.path, url.full],                                     icon: http }
+      db:          { component: db,          render: [db.query.text, db.operation.name],                       icon: db }
+      messaging:   { component: messaging,   render: [messaging.destination.name, messaging.operation.name],   icon: messaging }
+      rpc:         { component: rpc,         render: [rpc.method, rpc.service],                                icon: rpc }
+      graphql:     { component: graphql,     render: [graphql.operation.name, graphql.operation.type],         icon: graphql }
+      websocket:   { component: websocket,   render: [url.path],                                               icon: websocket }
+      job:         { component: job,         render: [job.name],                                               icon: job }
+      async:       { component: async,       render: [code.function.name],                                     icon: async }
+      integration: { component: integration, render: [integration.endpoint, integration.route],               icon: integration }
+      mail:        { component: mail,        render: [mail.operation],                                         icon: mail }
+      startup:     { component: startup,     render: [service.name],                                           icon: startup }
+      spring:      { component: spring,      render: [code.function.name],                                     icon: spring }
+      breaker:     { component: breaker,     render: [breaker.name],                                           icon: breaker }
 ```
 
-A Span's description is the attribute named by `render` of the first Trace Type whose `component` equals the
-Span's `component` attribute; without it `class.method()`, else the attribute `call.method`, else `TRACE@(<time>)`.
+A Span's description is the first attribute of `render` that the Span has, for the first Trace Type whose `component`
+equals the Span's `component` attribute; without one `class.method()`, else the attribute `call.method`, else
+`TRACE@(<time>)`. The old types `amqp`, `jms` and `ejb` (and `rest`, `soap`, `camel`) are not defaults any more: Spans
+that still carry them keep the default icon.
 
 Standard Spring Boot keys that apply as well:
 
@@ -428,7 +435,7 @@ curl -u alice:secret 'http://localhost:8640/api/spans?err=1&min=500ms'
 | `GET /api/traces/{traceId}/spans/{spanId}/stats` | Its Method Stats: `[{method,calls,errors,totalNs,minNs,maxNs,avgNs}]`, by `totalNs` descending. |
 | `GET /api/attrs` | All attribute names, sorted. |
 | `GET /api/attrs/{key}/values?limit=N` | Distinct values of one attribute, sorted; `limit` 1–10000, default 100. |
-| `GET /api/config/ui` | `{"pageSize","filterDefs":[{attr,description}],"traceTypes":{name:{component,render,icon}}}` (`zico.ui.*`). |
+| `GET /api/config/ui` | `{"pageSize","filterDefs":[{attr,description}],"traceTypes":{name:{component,render:[attr…],icon}}}` (`zico.ui.*`). |
 | `POST /api/admin/rotate` | `ADMIN` only: starts a new Store segment, `{"rotated":true}`; 409 when the Store has no segments (memory). |
 
 S is a Span: `traceId`, `spanId`, `parentId` (16 hex digits; `parentId` is `null` for a Root Span), `ts` (ISO-8601

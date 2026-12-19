@@ -1,0 +1,27 @@
+# Exemptions of 005-SPRING-MON/FOUNDATION/OTEL-DB: Probes (upper case) or Module ids (lower case) whose names are not yet OpenTelemetry names.
+# 005-SPRING-MON/FOUNDATION/OTEL-DB renames them and deletes this file.
+# An entry that matches no golden line is stale and fails AttributeNamesUnitTest.
+
+DB2_SQL_1
+DB2_SQL_2
+DB2_SQL_3
+H2_SQL_1
+H2_SQL_2
+JTDS_SQLJDBC_1
+JTDS_SQLJDBC_2
+MSSQL_SQLJDBC_1
+MSSQL_SQLJDBC_2
+MYSQL_1
+MYSQL_2
+ORACLE_OJDBC6_1
+ORACLE_OJDBC6_2
+PGSQL_1
+PGSQL_2
+PGSQL_3
+WASJDBC_SQL_1
+WASJDBC_SQL_2
+LDAP_SEARCH
+LDAP_SEARCH_ATTRS
+UNBOUNDID_BIND
+UNBOUNDID_CONNECT
+UNBOUNDID_SEARCH

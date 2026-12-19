@@ -1,0 +1,30 @@
+# OpenTelemetry semantic conventions 1.37.0
+#
+# Names of the OpenTelemetry semantic conventions that zorka uses, checked against the attribute and metric registry
+# of the release above (1.37.0 is the last release with messaging.system, rpc.system, rpc.service and
+# db.system.name; 1.38 renames them). Names of our own go to zorka.txt, never here.
+# One entry per line; a template ending in <key> matches a prefix (http.request.header.<key>); in [values] an
+# entry is <attribute>=<value>. AttributeNamesUnitTest checks every name of the golden files against both lists.
+
+[attributes]
+url.path
+url.full
+db.system.name
+db.query.text
+db.operation.name
+messaging.system
+messaging.destination.name
+messaging.operation.name
+rpc.system
+rpc.method
+rpc.service
+graphql.operation.name
+graphql.operation.type
+code.function.name
+service.name
+thread.id
+thread.name
+
+[values]
+
+[metrics]

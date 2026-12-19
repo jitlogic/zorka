@@ -256,7 +256,7 @@ class ApiControllerTest {
         assertThat(root.get("method").asString()).isEqualTo("com.example.billing.PaymentService.charge()");
         assertThat(root.get("durationNs").asLong()).isEqualTo(1_500_000_000L);
         assertThat(root.get("error").asBoolean()).isTrue();
-        assertThat(root.get("attrs").get("http.url").asString()).isEqualTo("/billing/charge");
+        assertThat(root.get("attrs").get("url.path").asString()).isEqualTo("/billing/charge");
         assertThat(root.get("exception").get("class").asString()).isEqualTo("java.io.IOException");
         assertThat(root.get("exception").get("cause").get("class").asString()).isEqualTo("java.net.SocketException");
         JsonNode child = root.get("children").get(0);
@@ -328,7 +328,7 @@ class ApiControllerTest {
     void attrsListsAllAttributeNamesSorted() throws Exception {
         List<String> attrs = texts(json("/api/attrs"));
 
-        assertThat(attrs).contains("component", "local.service", "http.url", "db.statement", "call.method");
+        assertThat(attrs).contains("component", "local.service", "url.path", "db.query.text", "call.method");
         assertThat(attrs).isSorted();
     }
 
@@ -352,10 +352,12 @@ class ApiControllerTest {
         assertThat(c.get("filterDefs").get(1).get("attr").asString()).isEqualTo("local.service");
         assertThat(c.get("filterDefs").get(1).get("description").asString()).isEqualTo("Service");
         assertThat(names(c.get("traceTypes")))
-                .containsExactly("http", "db", "amqp", "spring", "breaker", "job", "jms", "ejb");
+                .containsExactly("http", "db", "messaging", "rpc", "graphql", "websocket", "job", "async",
+                        "integration", "mail", "startup", "spring", "breaker");
         JsonNode db = c.get("traceTypes").get("db");
         assertThat(names(db)).containsExactly("component", "render", "icon");
-        assertThat(db.get("render").asString()).isEqualTo("db.statement");
+        assertThat(db.get("render").isArray()).isTrue();
+        assertThat(texts(db.get("render"))).containsExactly("db.query.text", "db.operation.name");
     }
 
     // --- admin

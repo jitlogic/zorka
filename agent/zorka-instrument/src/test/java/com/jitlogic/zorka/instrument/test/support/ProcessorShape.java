@@ -1,5 +1,6 @@
 package com.jitlogic.zorka.instrument.test.support;
 
+import com.jitlogic.zorka.api.AttrCopy;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
 import com.jitlogic.zorka.core.spy.SpyMatcher;
@@ -23,8 +24,8 @@ import java.util.regex.Pattern;
 
 /**
  * Renders a {@link SpyProcessor} as one comparable string, stable between agents and runs: {@code
- * SimpleClassName{field=value, ...}} for a core processor, {@code custom} for a closure, a lambda or a processor of
- * the instrument module.
+ * SimpleClassName{field=value, ...}} for a core processor (and for the {@link AttrCopy} it holds), {@code custom}
+ * for a closure, a lambda or a processor of the instrument module.
  */
 public final class ProcessorShape {
 
@@ -57,12 +58,12 @@ public final class ProcessorShape {
      * @return its shape
      */
     public static String render(SpyProcessor p, SymbolRegistry symbols) {
-        return renderProcessor(p, symbols, Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>()));
+        return renderObject(p, symbols, Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>()));
     }
 
-    private static String renderProcessor(SpyProcessor p, SymbolRegistry symbols, Set<Object> visiting) {
+    private static String renderObject(Object p, SymbolRegistry symbols, Set<Object> visiting) {
         Class<?> c = p.getClass();
-        if (isCustom(c)) {
+        if (p instanceof SpyProcessor && isCustom(c)) {
             return "custom";
         }
         if (!visiting.add(p)) {
@@ -129,7 +130,7 @@ public final class ProcessorShape {
         return t.isPrimitive() || t.isEnum() || t.isArray() || t == String.class || Number.class.isAssignableFrom(t)
             || t == Boolean.class || t == Character.class || t == Pattern.class || SpyMatcher.class.isAssignableFrom(t)
             || Collection.class.isAssignableFrom(t) || Map.class.isAssignableFrom(t)
-            || SpyProcessor.class.isAssignableFrom(t);
+            || SpyProcessor.class.isAssignableFrom(t) || AttrCopy.class.isAssignableFrom(t);
     }
 
     private static String render(Object v, SymbolRegistry symbols, Set<Object> visiting) {
@@ -154,8 +155,8 @@ public final class ProcessorShape {
         if (v instanceof SpyMatcher) {
             return v.toString();
         }
-        if (v instanceof SpyProcessor) {
-            return renderProcessor((SpyProcessor) v, symbols, visiting);
+        if (v instanceof SpyProcessor || v instanceof AttrCopy) {
+            return renderObject(v, symbols, visiting);
         }
         if (v.getClass().isArray()) {
             int n = Array.getLength(v);

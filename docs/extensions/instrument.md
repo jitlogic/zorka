@@ -206,6 +206,10 @@ attach attributes to the current trace.
 * `begin(name)` and `begin(name, minimumTraceTime)` start a trace named `name`; with a time, the trace is kept only
   when it takes at least that many milliseconds.
 
+* The name of a trace is its Trace Type, one of the constants of `TraceTypes` (`HTTP`, `DB`, `MESSAGING`, `RPC`,
+  `GRAPHQL`, `WEBSOCKET`, `JOB`, `ASYNC`, `INTEGRATION`, `MAIL`, `STARTUP`, `SPRING`, `BREAKER`; `TraceTypes.ALL` lists
+  them). The technology is an attribute, not a type: `db.system.name`, `messaging.system`, `rpc.system`.
+
 * `attr(attrName, srcField)` attaches the record field `srcField` as the attribute `attrName`, like the sample's
   `sample.request`. `formatAttr(attrName, srcFormat)` attaches a formatted string, with `${field}` referencing the
   record, `formatAttrs(cattrs, eattrs...)` attaches several attributes at once and `procAttr(flags, prefix, src,

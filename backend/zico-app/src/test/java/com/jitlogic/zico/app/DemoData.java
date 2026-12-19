@@ -22,7 +22,7 @@ import java.util.Set;
  * <ol>
  * <li>{@code traces1.txt} (one H2 Span of 2020, {@code component=db}, {@code local.service=audit});</li>
  * <li>{@value #FILLER_COUNT} filler Spans, one Trace each, from {@link #T0} every 30 s; {@code component} cycles over
- * {@link #COMPONENTS} (the 8 built-in Trace Types and 4 others), {@code local.service} alternates between
+ * {@link #COMPONENTS} (the 13 built-in Trace Types and 3 others), {@code local.service} alternates between
  * {@code frontend} and {@code backend}, every 20th is in error;</li>
  * <li>the Call Tree Span {@link #TREE_SPAN} (Trace {@link #TREE_TRACE}, a {@code spring} Root Span of 1000 ms,
  * {@code backend}, 10 s before {@link #SPECIALS}): a 60+ % chain 7 levels deep ({@code OrderService.process} down to
@@ -45,8 +45,9 @@ public final class DemoData {
     public static final int FILLER_COUNT = 120;
     public static final int SPAN_COUNT = 1 + FILLER_COUNT + 1 + 4 + 1 + 3;
 
-    public static final List<String> COMPONENTS = List.of("http", "db", "amqp", "spring", "breaker", "job", "jms",
-            "ejb", "cache", "grpc", "kafka", "mail");
+    /** The 13 Trace Types in {@code TraceTypes.ALL} order, then names without an icon (the old {@code amqp}, {@code jms}). */
+    public static final List<String> COMPONENTS = List.of("http", "db", "messaging", "rpc", "graphql", "websocket",
+            "job", "async", "integration", "mail", "startup", "spring", "breaker", "amqp", "jms", "kafka");
 
     public static final String DIST_TRACE = "d15d15d15d15d15dd15d15d15d15d15d";
     public static final long DIST_ROOT_SPAN = 0x0d150001L;
@@ -90,21 +91,21 @@ public final class DemoData {
         long t = SPECIALS.toEpochMilli();
         d.add(FRONTEND, span("com.example.web.ShopController", "checkout", "http", t, 420)
                 .traceId(DIST_TRACE).spanId(DIST_ROOT_SPAN)
-                .attr("component", "http").attr("http.url", "/shop/checkout").attr("local.service", "frontend"));
+                .attr("component", "http").attr("url.path", "/shop/checkout").attr("local.service", "frontend"));
         d.add(BACKEND, span("com.example.orders.OrderController", "placeOrder", "http", t + 5, 300)
                 .traceId(DIST_TRACE).spanId(DIST_CHILD_SPAN).parentId(DIST_ROOT_SPAN)
-                .attr("component", "http").attr("http.url", "/orders").attr("local.service", "backend"));
+                .attr("component", "http").attr("url.path", "/orders").attr("local.service", "backend"));
         d.add(BACKEND, span("com.example.orders.OrderRepository", "insert", "db", t + 10, 120)
                 .traceId(DIST_TRACE).spanId(DIST_DB_SPAN).parentId(DIST_CHILD_SPAN)
-                .attr("component", "db").attr("db.statement", "insert into orders values (?, ?)")
+                .attr("component", "db").attr("db.query.text", "insert into orders values (?, ?)")
                 .attr("local.service", "backend"));
         d.add(BACKEND, span("com.example.orders.StockController", "reserve", "http", t + 320, 60)
                 .traceId(DIST_TRACE).spanId(DIST_CHILD2_SPAN).parentId(DIST_ROOT_SPAN)
-                .attr("component", "http").attr("http.url", "/stock/reserve").attr("local.service", "backend"));
+                .attr("component", "http").attr("url.path", "/stock/reserve").attr("local.service", "backend"));
 
         d.add(BACKEND, span("com.example.billing.PaymentService", "charge", "http", t + 1000, 1500)
                 .traceId(ERROR_TRACE).spanId(ERROR_SPAN).error()
-                .attr("component", "http").attr("http.url", "/billing/charge").attr("local.service", "backend")
+                .attr("component", "http").attr("url.path", "/billing/charge").attr("local.service", "backend")
                 .child(Call.of("com.example.billing.Gateway", "post", "()V").at(1_000_000, 1_400_000_000L)
                         .raw((out, sym) -> out.exception(51, sym.applyAsInt("java.net.SocketException"),
                                 "broken pipe", 0,
@@ -115,10 +116,10 @@ public final class DemoData {
                             sym.applyAsInt("Gateway.java"), 42}), null)));
 
         d.add(BACKEND, span("com.example.web.OrderController", "list", "spring", t + 2000, 35)
-                .traceId(SPRING_TRACE).attr("component", "spring").attr("method", "GET /orders")
+                .traceId(SPRING_TRACE).attr("component", "spring").attr("code.function.name", "GET /orders")
                 .attr("local.service", "backend"));
         d.add(BACKEND, span("com.example.jobs.ReportJob", "run", "job", t + 3000, 2500)
-                .traceId(JOB_TRACE).attr("component", "job").attr("call.method", "ReportJob.run")
+                .traceId(JOB_TRACE).attr("component", "job").attr("job.name", "ReportJob.run")
                 .attr("local.service", "backend"));
         d.add(FRONTEND, span("com.example.web.HealthCheck", "ping", "http", t + 4000, 1)
                 .traceId(PLAIN_TRACE).attr("local.service", "frontend"));
@@ -156,7 +157,7 @@ public final class DemoData {
         }
         return span("com.example.tree.TreeController", "handle", "spring", tstampMs, 1000)
                 .traceId(TREE_TRACE).spanId(TREE_SPAN)
-                .attr("component", "spring").attr("method", "GET /tree").attr("local.service", "backend")
+                .attr("component", "spring").attr("code.function.name", "GET /tree").attr("local.service", "backend")
                 .child(chain, audit);
     }
 
