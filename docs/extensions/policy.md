@@ -92,11 +92,17 @@ that id. Its value is `strict` (the default) or `warn`; any other value is a war
   loader below still hides what is not accessible, so a reference to such a class fails when the class is linked.
   Use `warn` to try an Extension that has a violation you have judged harmless, not as a way to ship one.
 
+The policy setting applies only to the violations of the Policy Check. A jar that is refused for its manifest is refused
+under `warn` too: a missing or malformed attribute, an incompatible API version, a non-empty `Class-Path` or a
+`META-INF/INDEX.LIST` (see [Packaging and Deployment](packaging.md#bundled-libraries)).
+
 ### ext-check
 
-The command `java -jar zorka.jar ext-check <jar>` runs the same Policy Check on a jar and prints
-the result, so a jar can be checked at build time. The same check is available to tests: `ExtensionTestKit.policy` and
-`ExtensionTestKit.assertPolicy` (see [Testing with zorka-ext-testkit](testing.md)).
+The command `java -jar zorka.jar ext-check <jar>` runs the Policy Check on a jar and prints the result, so a jar can be
+checked at build time. It also refuses a non-empty `Class-Path` and a `META-INF/INDEX.LIST`, as the loader does. The
+testkit has the Policy Check of the classes only: `ExtensionTestKit.policy` and `ExtensionTestKit.assertPolicy` (see
+[Testing with zorka-ext-testkit](testing.md)). `ExtensionTestKit.forJar` shows a manifest refusal in
+`extension().status()`.
 
 For a jar that passes, it prints one line and exits with 0:
 
@@ -113,7 +119,9 @@ ext-check: sample-exiting.jar: 1 violation(s)
 ```
 
 A line is the class, the location (`<header>` for the class declaration, `field <name>`, or `method <name><descriptor>`),
-the line number when known, the kind (`forbidden`, `not allowed`, `unreadable`) and the target. The exit code is 2
+the line number when known, the kind (`forbidden`, `not allowed`, `unreadable`) and the target. A refused manifest is
+printed first, before the class violations, as a line of its own: `unsupported Class-Path '...'` or
+`unsupported META-INF/INDEX.LIST`. It counts as one violation, so the exit code is 1 for it too. The exit code is 2
 when the command line is wrong or the jar does not exist or cannot be read.
 
 ## The Extension class loader

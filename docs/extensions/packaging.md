@@ -76,8 +76,9 @@ the classes of the Extension.
 
 * The Extension jar must not link to other jars. A jar with a non-empty `Class-Path` entry in its manifest, or with a
   `META-INF/INDEX.LIST` entry, is refused (the reasons are `unsupported Class-Path '...'` and
-  `unsupported META-INF/INDEX.LIST`), and `ext-check` counts it as a violation. Shade the libraries into the Extension
-  jar instead.
+  `unsupported META-INF/INDEX.LIST`). The refusal comes before the Policy Check, so `ext.<id>.policy = warn` does not
+  let such a jar load. A blank `Class-Path` entry is fine. `ext-check` reports the reason as a violation and exits
+  with 1. Shade the libraries into the Extension jar instead.
 
 ## Checking the jar
 
