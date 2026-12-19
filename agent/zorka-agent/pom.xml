@@ -22,6 +22,12 @@
             <artifactId>zorka-instrument</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <dependency>
+            <groupId>junit</groupId>
+            <artifactId>junit</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -134,6 +140,7 @@
                 - jarjar skips with "Already processed" when target/original-<jar> exists, leaving the plain
                   12-entry jar: remove both files before jar:jar runs;
                 - a jar with too few entries means classes were lost: fail the build.
+                The integration tests (AgentJarScanIT, AgentPremainSmokeIT) run on this jar after the package phase.
             -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -200,6 +207,24 @@
                                 </fail>
                             </target>
                         </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- Integration tests load the packaged jar (package phase comes before integration-test). -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <agent.jar>${project.build.directory}/${project.build.finalName}.jar</agent.jar>
+                    </systemPropertyVariables>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
                     </execution>
                 </executions>
             </plugin>

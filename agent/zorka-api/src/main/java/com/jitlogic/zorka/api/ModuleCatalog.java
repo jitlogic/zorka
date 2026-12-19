@@ -52,7 +52,7 @@ public interface ModuleCatalog {
             }
         }
         final List<Entry> list = Collections.unmodifiableList(new ArrayList<Entry>(Arrays.asList(entries)));
-        return () -> list;
+        return new ListModuleCatalog(list);
     }
 
     /**

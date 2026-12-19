@@ -136,6 +136,28 @@ public class ModuleCatalogUnitTest {
     }
 
     @Test
+    public void testEntriesCannotBeReplacedOrRemoved() {
+        List<ModuleCatalog.Entry> entries = ModuleCatalog.of(entry("a")).entries();
+        try {
+            entries.set(0, entry("b"));
+            fail("entries should be unmodifiable");
+        } catch (UnsupportedOperationException ex) {
+            // expected
+        }
+        try {
+            entries.remove(0);
+            fail("entries should be unmodifiable");
+        } catch (UnsupportedOperationException ex) {
+            // expected
+        }
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testNullEntriesArrayIsRejected() {
+        ModuleCatalog.of((ModuleCatalog.Entry[]) null);
+    }
+
+    @Test
     public void testEmptyCatalog() {
         assertTrue(ModuleCatalog.of().entries().isEmpty());
     }
