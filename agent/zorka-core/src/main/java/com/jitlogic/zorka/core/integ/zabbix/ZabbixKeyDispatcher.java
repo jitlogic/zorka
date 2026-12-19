@@ -98,13 +98,14 @@ public class ZabbixKeyDispatcher {
     }
 
     /**
-     * @return true if the request has valid syntax and is not rejected by the prefix
+     * @return false only when the request prefix rejects the request; a request with bad syntax is accepted,
+     * so that it is answered with a {@link ZabbixKeyException}
      */
     public boolean accepts(String request) {
         try {
             return ZabbixKeyQuery.parse(request, prefix) != null;
         } catch (ZabbixKeyException e) {
-            return false;
+            return true;
         }
     }
 }

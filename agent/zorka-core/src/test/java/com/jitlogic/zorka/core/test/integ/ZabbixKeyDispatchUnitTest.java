@@ -126,6 +126,16 @@ public class ZabbixKeyDispatchUnitTest extends ZorkaFixture {
     }
 
     @Test
+    public void testMalformedFormerScriptExpressionIsASyntaxError() {
+        Rec rec = dispatch(dispatcher(null), "zorka.jmx[\"java\",\"x\",\"y\"]+1");
+
+        assertTrue(rec.results.isEmpty());
+        assertEquals(1, rec.errors.size());
+        assertTrue(rec.errors.get(0) instanceof ZabbixKeyException);
+        assertEquals("invalid key syntax", rec.errors.get(0).getMessage());
+    }
+
+    @Test
     public void testPrefixRejectedRequest() {
         ZabbixKeyDispatcher d = dispatcher("test");
 
@@ -143,7 +153,9 @@ public class ZabbixKeyDispatchUnitTest extends ZorkaFixture {
     @Test
     public void testAccepts() {
         assertTrue(dispatcher(null).accepts("nosuch.key[1]"));
-        assertFalse(dispatcher(null).accepts("t.str[abc"));
+        assertTrue(dispatcher(null).accepts("t.str[abc"));
+        assertTrue(dispatcher(null).accepts("zorka.jmx[\"java\",\"x\",\"y\"]+1"));
+        assertTrue(dispatcher(null).accepts("2+3"));
     }
 
     @Test
@@ -300,7 +312,7 @@ public class ZabbixKeyDispatchUnitTest extends ZorkaFixture {
 
     @Test
     public void testFormerScriptExpressionsAreNotSupportedOverPassiveAgent() throws Exception {
-        for (String request : new String[]{"2+3", "zorka.require[\"x\"]", "zorka.allow[\"zorka.jmx\"]"}) {
+        for (String request : new String[]{"2+3", "zorka.jmx[\"java\",\"x\",\"y\"]+1", "zorka.require[\"x\"]", "zorka.allow[\"zorka.jmx\"]"}) {
             String reply = new String(ZabbixWire.reply(agentInstance.getZabbixKeyDispatcher(), request), "ISO-8859-1");
             assertTrue(request + " -> " + reply, reply.startsWith("ZBXD\u0001"));
             assertTrue(request + " -> " + reply, reply.substring(13).startsWith("ZBX_NOTSUPPORTED"));
