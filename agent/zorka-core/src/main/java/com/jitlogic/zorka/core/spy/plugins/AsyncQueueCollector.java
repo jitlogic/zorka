@@ -25,7 +25,6 @@ import org.slf4j.LoggerFactory;
 import java.util.Map;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
 // TODO refactor this class, make its semantics similiar to spy.subchain() [but asynchronous]
@@ -106,10 +105,8 @@ public class AsyncQueueCollector implements SpyProcessor, Runnable {
             }
         }
 
-        try {
-            submitted = procQueue.offer(rec, 0, TimeUnit.MILLISECONDS);
-        } catch (InterruptedException e) {
-        }
+        // Plain offer: the caller is an application thread; it never waits here and keeps its interrupt flag.
+        submitted = procQueue.offer(rec);
 
         synchronized (this) {
             if (submitted) {

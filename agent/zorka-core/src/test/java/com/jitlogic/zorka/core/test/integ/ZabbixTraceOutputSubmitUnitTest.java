@@ -11,6 +11,7 @@ import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 /** {@link ZabbixTraceOutput#submit} runs on the caller's thread and must not swallow the caller's interrupt. */
 public class ZabbixTraceOutputSubmitUnitTest {
@@ -72,5 +73,25 @@ public class ZabbixTraceOutputSubmitUnitTest {
         assertEquals(1, out.getSubmitQueue().size());
         assertFalse(Thread.currentThread().isInterrupted());
         assertEquals(before, dropped());
+    }
+
+    /** With no queue every finished trace would throw a NullPointerException on the application thread. */
+    private static void assertRejected(int qlen) throws Exception {
+        try {
+            output(qlen);
+            fail("qlen=" + qlen + " must be rejected");
+        } catch (IllegalArgumentException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("tracer.net.qlen"));
+        }
+    }
+
+    @Test
+    public void zeroQueueLengthIsRejected() throws Exception {
+        assertRejected(0);
+    }
+
+    @Test
+    public void negativeQueueLengthIsRejected() throws Exception {
+        assertRejected(-1);
     }
 }

@@ -99,6 +99,12 @@ public class ZabbixTraceOutput extends ZorkaAsyncThread<SymbolicRecord> implemen
 
 		super("zabbix-output", qlen, 1, interval);
 
+		// submit() always queues; without a queue (qlen < 1) every finished trace would throw NPE on the caller's thread.
+		if (qlen < 1) {
+			throw new IllegalArgumentException(
+				"tracer.net.qlen must be at least 1 for the Zabbix trace output, got " + qlen);
+		}
+
 		log.debug("Configured tracer output: host={}, addr={}, port={}, qlen={}, packetSize={}, interval={}",
 			hostname, addr, port, qlen, packetSize, interval);
 
