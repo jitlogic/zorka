@@ -23,7 +23,6 @@ __sql() {
 
   // Default values for SQL stats
   zorka.defCfg("sql.stats", "yes");
-  zorka.defCfg("sql.stats.congestion", "yes");
   zorka.defCfg("sql.stats.mbean", "zorka:type=ZorkaStats,name=SqlStats");
 
   // Default values for SQL parameter processing
@@ -36,9 +35,7 @@ __sql() {
 
   _stats = zorka.boolCfg("sql.stats");
   _trace = zorka.boolCfg("sql.trace");
-  _congestion = zorka.boolCfg("sql.stats.congestion");
   _mbean = zorka.stringCfg("sql.stats.mbean");
-  _action = _congestion ? spy.ACTION_EXIT|spy.ACTION_STATS : spy.ACTION_STATS;
   _params = zorka.boolCfg("sql.params");
   _prefix = zorka.stringCfg("sql.trace.params.prefix");
   _excludedParams = zorka.setCfg("sql.params.exclude");
@@ -101,10 +98,6 @@ __sql() {
   peak(attr, tag) {
     peak = zorka.jmx("java",  _mbean, attr, tag, "maxTimeCLR");
     return peak != null ? peak : 0;
-  }
-
-  threads(attr, tag) {
-    threads = zorka.jmx("java",  _mbean, attr, tag, "maxThreadsCLR");
   }
 
   avg5(attr, tag) {

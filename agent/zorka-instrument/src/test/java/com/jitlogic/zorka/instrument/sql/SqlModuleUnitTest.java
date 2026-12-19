@@ -1,7 +1,5 @@
 package com.jitlogic.zorka.instrument.sql;
 
-import com.jitlogic.zorka.common.stats.MethodCallStatistic;
-import com.jitlogic.zorka.common.stats.MethodCallStatistics;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.core.ZorkaCallback;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyInfo;
@@ -95,8 +93,8 @@ public class SqlModuleUnitTest {
     }
     // Zabbix Keys
 
-    /** Answers a Zabbix request as the agent does; fails on an error. */
-    private Object query(String request) throws Exception {
+    /** Asks the agent a Zabbix request; the answer is in the first element, an error in the second. */
+    private Object[] ask(String request) throws Exception {
         final Object[] ret = new Object[2];
         final CountDownLatch done = new CountDownLatch(1);
         fixture.agent().getZabbixKeyDispatcher().dispatch(request, new ZorkaCallback() {
@@ -113,11 +111,18 @@ public class SqlModuleUnitTest {
             }
         });
         assertTrue("no answer to " + request, done.await(5, TimeUnit.SECONDS));
+        return ret;
+    }
+
+    /** Answers a Zabbix request as the agent does; fails on an error. */
+    private Object query(String request) throws Exception {
+        Object[] ret = ask(request);
         if (ret[1] != null) {
             throw new AssertionError(request + ": " + ret[1], (Throwable) ret[1]);
         }
         return ret[0];
     }
+
 
     private void assertKey(String name) {
         ZabbixKeyInfo info = fixture.agent().getZabbixKeyRegistry().lookup(name);
@@ -130,7 +135,7 @@ public class SqlModuleUnitTest {
     public void everySqlKeyOfTheTemplatesIsRegistered() {
         start("Registry");
         // sql.avg1 is in Template_Zorka_SQL_Multi.xml, but no script ever produced it (removed with TEMPLATES)
-        for (String key : new String[]{"discovery", "calls", "errors", "peak", "threads", "avg5", "avg15"}) {
+        for (String key : new String[]{"discovery", "calls", "errors", "peak", "avg5", "avg15"}) {
             assertKey("sql." + key);
         }
     }
@@ -162,20 +167,13 @@ public class SqlModuleUnitTest {
     }
 
     @Test
-    public void threadsReturnsPeakNumberOfThreadsOrZero() throws Exception {
-        start("Threads");
+    public void threadsIsNoZabbixKey() throws Exception {
+        start("NoThreads");
         execute("SELECT 1", "db1");
-        // the stats chains of SqlModule never mark enter/exit, so raise the thread count on the statistic itself
-        MethodCallStatistic all = ((MethodCallStatistics) fixture.agent().getZorkaLib()
-            .jmx("java", mbean, "stats")).getMethodCallStatistic("ALL");
-        all.markEnter();
-        all.markEnter();
-        all.markExit();
-
-        assertEquals(2L, query("sql.threads[\"stats\",\"ALL\"]"));
-        assertEquals("maxThreadsCLR clears on read", 0L, query("sql.threads[\"stats\",\"ALL\"]"));
-        // the errors attribute is 0 here, so a key reading it would not return 2
-        assertEquals(Integer.valueOf(0), query("sql.threads[\"nosuchattr\",\"ALL\"]"));
+        assertNull(fixture.agent().getZabbixKeyRegistry().lookup("sql.threads"));
+        // no result: the request fails as an unknown key does (the BSH fallback's message names the function, so
+        // the message itself is not compared)
+        assertNotNull("sql.threads answers an error", ask("sql.threads[\"stats\",\"ALL\"]")[1]);
     }
 
     /** A clock the test sets by hand; {@code RateAggregate} reads its time from {@link ZorkaUtil}. */

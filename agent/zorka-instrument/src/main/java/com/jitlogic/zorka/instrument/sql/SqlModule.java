@@ -185,12 +185,6 @@ public class SqlModule extends AgentModule {
         return orZero(jmx.get(MBS, mbean, attr, tag, "maxTimeCLR"));
     }
 
-    /** @return peak number of threads of stats {@code attr}/{@code tag} (since last read); 0 when absent */
-    @ZabbixKey("sql.threads")
-    public Object threads(String attr, String tag) {
-        return orZero(jmx.get(MBS, mbean, attr, tag, "maxThreadsCLR"));
-    }
-
     /** @return 5 minutes average time per call of stats {@code attr}/{@code tag}; null when not known yet */
     @ZabbixKey("sql.avg5")
     public Double avg5(String attr, String tag) {

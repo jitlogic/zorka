@@ -51,8 +51,6 @@ Settings for SQL statistics:
 
 * `sql.stats = yes` - monitor SQL statistics;
 
-* `sql.stats.congestion = no` - monitor SQL congestion statistics (not implemented yet);
-
 * `sql.stats.mbean = zorka:type=ZorkaStats,name=SqlStats` - mbean for SQL statistics;
 
 
