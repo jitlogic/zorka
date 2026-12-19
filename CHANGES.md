@@ -48,6 +48,11 @@ Zorka 3.0.0 (unreleased): monorepo
 * Modules `servers/undertow`, `servers/jetty` and `servers/grizzly`: undertow records request and response header
   attributes and dtrace context headers (header names were never resolved), sets `REDIRECT`, and applies
   `http.headers.include`/`.exclude`/`.maxlen`;
+* Spring Modules `libs/spring`, `libs/spring5` and `apache/httpclient`: with distributed tracing `RestTemplate`
+  requests now carry the trace context headers (`libs/spring5.bsh` never added them), `mvcRenders` stats are keyed by
+  handler bean type (were all under `null`), repeated httpclient header names keep their first value in the header
+  attributes, and `spring.version` other than 5 disables Spring instrumentation with a warning (Spring 3 support is
+  dropped);
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

@@ -1,0 +1,210 @@
+package com.jitlogic.zorka.instrument.apache;
+
+import com.jitlogic.zorka.common.tracedata.DTraceContext;
+import com.jitlogic.zorka.core.spy.SpyLib;
+import com.jitlogic.zorka.core.spy.TracerLib;
+import com.jitlogic.zorka.instrument.apache.fake.FakeHc3Method;
+import com.jitlogic.zorka.instrument.apache.fake.FakeHc4Host;
+import com.jitlogic.zorka.instrument.apache.fake.FakeHc4Request;
+import com.jitlogic.zorka.instrument.apache.fake.FakeHc4Response;
+import com.jitlogic.zorka.instrument.apache.fake.FakeHcHeader;
+import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
+import org.junit.After;
+import org.junit.Test;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+/** Chains of {@code apache/httpclient} on fake httpclient 3.x and 4.x objects, tracer and distributed tracing on. */
+public class HttpClientModuleSmokeUnitTest {
+
+    private InstrumentFixture fixture;
+
+    @After
+    public void tearDown() {
+        if (fixture != null) {
+            fixture.close();
+        }
+    }
+
+    private InstrumentFixture start(boolean dtrace, String... props) {
+        InstrumentFixture.Builder b = InstrumentFixture.builder().tracer(true).dtrace(dtrace)
+            .modules("apache/httpclient");
+        for (int i = 0; i < props.length; i += 2) {
+            b.prop(props[i], props[i + 1]);
+        }
+        fixture = b.start();
+        return fixture;
+    }
+
+    private static DTraceContext dtraceContext() {
+        return new DTraceContext(42L, 24L, 44L, 64L, System.currentTimeMillis(), TracerLib.DFM_ZIPKIN);
+    }
+
+    private static boolean has(FakeHcHeader[] headers, String name, String value) {
+        for (FakeHcHeader h : headers) {
+            if (name.equals(h.getName()) && value.equals(h.getValue())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // 3.x
+
+    @Test
+    public void httpClient3RecordsRequestAndHeaders() {
+        start(false);
+        FakeHc3Method method = new FakeHc3Method().requestHeader("Accept", "text/html")
+            .responseHeader("Content-Type", "text/plain");
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("METHOD", method);
+        rec.put("RET", 200);
+        rec.put("T", 2000000L);
+
+        fixture.run("APACHE_HTTPCLIENT3_EXECUTE", rec, SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
+        Map<String, Object> attrs = fixture.traceAttrs();
+
+        assertEquals(attrs.toString(), "http://shop/items", attrs.get("http.url"));
+        assertEquals("GET", attrs.get("http.method"));
+        assertEquals("200", attrs.get("http.status_code"));
+        assertEquals("HTTP/1.1 200 OK", attrs.get("http.status_line"));
+        assertEquals(200, attrs.get("RET"));
+        assertEquals("text/html", attrs.get("http.header.out.Accept"));
+        assertEquals("text/plain", attrs.get("http.header.in.Content-Type"));
+        assertEquals("http", attrs.get("component"));
+    }
+
+    @Test
+    public void httpClient3AddsTraceContextHeadersWithDtrace() {
+        start(true);
+        FakeHc3Method method = new FakeHc3Method();
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("METHOD", method);
+        rec.put("DTRACE", dtraceContext());
+        rec.put("uberctx-user", "alice");
+
+        fixture.run("APACHE_HTTPCLIENT3_EXECUTE", rec, SpyLib.ON_ENTER);
+
+        assertNotNull(rec.get("x-b3-traceid"));
+        assertTrue(has(method.getRequestHeaders(), "x-b3-traceid", (String) rec.get("x-b3-traceid")));
+        assertTrue(has(method.getRequestHeaders(), "x-b3-spanid", (String) rec.get("x-b3-spanid")));
+        assertTrue(has(method.getRequestHeaders(), "uberctx-user", "alice"));
+    }
+
+    @Test
+    public void httpClient3AddsNoHeadersWithoutDtrace() {
+        start(false);
+        FakeHc3Method method = new FakeHc3Method();
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("METHOD", method);
+        rec.put("x-b3-traceid", "stray");
+
+        fixture.run("APACHE_HTTPCLIENT3_EXECUTE", rec, SpyLib.ON_ENTER);
+
+        assertEquals(0, method.getRequestHeaders().length);
+    }
+
+    @Test
+    public void duplicateHeaderNamesKeepTheFirstValue() {
+        start(false);
+        FakeHc3Method method = new FakeHc3Method().requestHeader("X", "1").requestHeader("X", "2");
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("METHOD", method);
+        rec.put("T", 2000000L);
+
+        fixture.run("APACHE_HTTPCLIENT3_EXECUTE", rec, SpyLib.ON_ENTER, SpyLib.ON_SUBMIT);
+
+        assertEquals("1", fixture.traceAttrs().get("http.header.out.X"));
+    }
+
+    // 4.x
+
+    @Test
+    public void httpClient4RecordsRequestResponseAndHeaders() {
+        start(false);
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("REQ", new FakeHc4Request().header("Accept", "text/html"));
+        rec.put("TGT", new FakeHc4Host());
+        rec.put("RET", new FakeHc4Response().header("Content-Type", "text/plain"));
+        rec.put("T", 2000000L);
+
+        fixture.run("APACHE_HTTPCLIENT_4_DO_EXECUTE", rec, SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
+        Map<String, Object> attrs = fixture.traceAttrs();
+
+        assertEquals(attrs.toString(), "POST", attrs.get("http.method"));
+        assertEquals("/orders", attrs.get("http.url"));
+        assertEquals("shop.example.com", attrs.get("peer.host"));
+        assertEquals("8443", attrs.get("peer.port"));
+        assertEquals("404", attrs.get("http.status_code"));
+        assertEquals("Not Found", attrs.get("http.status_line"));
+        assertEquals("text/html", attrs.get("http.header.out.Accept"));
+        assertEquals("text/plain", attrs.get("http.header.in.Content-Type"));
+        assertEquals("http", attrs.get("component"));
+    }
+
+    @Test
+    public void httpClient4AddsTraceContextHeadersWithDtrace() {
+        start(true);
+        FakeHc4Request req = new FakeHc4Request();
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("REQ", req);
+        rec.put("TGT", new FakeHc4Host());
+        rec.put("DTRACE", dtraceContext());
+        rec.put("uberctx-user", "alice");
+
+        fixture.run("APACHE_HTTPCLIENT_4_DO_EXECUTE", rec, SpyLib.ON_ENTER);
+
+        assertNotNull(rec.get("x-b3-traceid"));
+        assertTrue(has(req.getAllHeaders(), "x-b3-traceid", (String) rec.get("x-b3-traceid")));
+        assertTrue(has(req.getAllHeaders(), "uberctx-user", "alice"));
+    }
+
+    @Test
+    public void httpClient4AddsNoHeadersWithoutDtraceContext() {
+        start(false);
+        FakeHc4Request req = new FakeHc4Request();
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("REQ", req);
+        rec.put("TGT", new FakeHc4Host());
+        rec.put("x-b3-traceid", "stray");
+
+        fixture.run("APACHE_HTTPCLIENT_4_DO_EXECUTE", rec, SpyLib.ON_ENTER);
+
+        assertEquals(0, req.getAllHeaders().length);
+    }
+
+    @Test
+    public void traceKeyOffRecordsNothing() {
+        start(true, "apache.httpclient.trace", "no");
+        FakeHc4Request req = new FakeHc4Request();
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("REQ", req);
+        rec.put("TGT", new FakeHc4Host());
+        rec.put("DTRACE", dtraceContext());
+
+        fixture.run("APACHE_HTTPCLIENT_4_DO_EXECUTE", rec, SpyLib.ON_ENTER);
+
+        assertNull(fixture.traceAttrs().get("http.url"));
+        assertEquals(0, req.getAllHeaders().length);
+        assertFalse(fixture.sdefs().isEmpty());
+    }
+
+    @Test
+    public void zabbixActiveTagsTheHostWithTheClientTag() {
+        start(false, "zabbix.active", "yes");
+        assertTrue(fixture.createdModules().toString(), fixture.createdModules().contains("zabbix"));
+    }
+
+    @Test
+    public void withoutZabbixActiveNoZabbixModuleIsCreated() {
+        start(false);
+        assertFalse(fixture.createdModules().toString(), fixture.createdModules().contains("zabbix"));
+    }
+}

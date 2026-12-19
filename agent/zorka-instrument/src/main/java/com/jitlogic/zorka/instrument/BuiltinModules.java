@@ -10,6 +10,7 @@ import com.jitlogic.zorka.instrument.apache.Axis2Module;
 import com.jitlogic.zorka.instrument.apache.CamelModule;
 import com.jitlogic.zorka.instrument.apache.CatalinaModule;
 import com.jitlogic.zorka.instrument.apache.CxfModule;
+import com.jitlogic.zorka.instrument.apache.HttpClientModule;
 import com.jitlogic.zorka.instrument.apache.TomcatModule;
 import com.jitlogic.zorka.instrument.http.HttpModule;
 import com.jitlogic.zorka.instrument.jdbc.Db2Module;
@@ -26,6 +27,8 @@ import com.jitlogic.zorka.instrument.ldap.LdapModule;
 import com.jitlogic.zorka.instrument.libs.HystrixModule;
 import com.jitlogic.zorka.instrument.libs.JerseyModule;
 import com.jitlogic.zorka.instrument.libs.QuartzModule;
+import com.jitlogic.zorka.instrument.libs.Spring5Module;
+import com.jitlogic.zorka.instrument.libs.SpringModule;
 import com.jitlogic.zorka.instrument.libs.UnboundidModule;
 import com.jitlogic.zorka.instrument.rest.RestModule;
 import com.jitlogic.zorka.instrument.servers.GrizzlyModule;
@@ -54,6 +57,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("apache/camel", "com.jitlogic.zorka.instrument.apache.CamelModule", ctx -> new CamelModule(ctx), "org.apache.camel"),
             ModuleCatalog.entry("apache/catalina", "com.jitlogic.zorka.instrument.apache.CatalinaModule", ctx -> new CatalinaModule(ctx), "org.apache.catalina", "org.apache.coyote"),
             ModuleCatalog.entry("apache/cxf", "com.jitlogic.zorka.instrument.apache.CxfModule", ctx -> new CxfModule(ctx), "org.apache.cxf"),
+            ModuleCatalog.entry("apache/httpclient", "com.jitlogic.zorka.instrument.apache.HttpClientModule", ctx -> new HttpClientModule(ctx), "org.apache.commons.httpclient", "org.apache.http"),
             ModuleCatalog.entry("apache/tomcat", "com.jitlogic.zorka.instrument.apache.TomcatModule", ctx -> new TomcatModule(ctx), "org.apache.tomcat"),
             ModuleCatalog.entry("http", "com.jitlogic.zorka.instrument.http.HttpModule", ctx -> new HttpModule(ctx), "javax.servlet"),
             ModuleCatalog.entry("init", "com.jitlogic.zorka.instrument.agent.InitModule", ctx -> new InitModule(ctx)),
@@ -72,6 +76,8 @@ public final class BuiltinModules {
             ModuleCatalog.entry("libs/hystrix", "com.jitlogic.zorka.instrument.libs.HystrixModule", ctx -> new HystrixModule(ctx), "com.netflix.hystrix"),
             ModuleCatalog.entry("libs/jersey", "com.jitlogic.zorka.instrument.libs.JerseyModule", ctx -> new JerseyModule(ctx), "org.glassfish.jersey"),
             ModuleCatalog.entry("libs/quartz", "com.jitlogic.zorka.instrument.libs.QuartzModule", ctx -> new QuartzModule(ctx), "org.quartz"),
+            ModuleCatalog.entry("libs/spring", "com.jitlogic.zorka.instrument.libs.SpringModule", ctx -> new SpringModule(ctx), "org.springframework"),
+            ModuleCatalog.entry("libs/spring5", "com.jitlogic.zorka.instrument.libs.Spring5Module", ctx -> new Spring5Module(ctx)),
             ModuleCatalog.entry("libs/unboundid", "com.jitlogic.zorka.instrument.libs.UnboundidModule", ctx -> new UnboundidModule(ctx), "com.unboundid.ldap"),
             ModuleCatalog.entry("metrics", "com.jitlogic.zorka.instrument.agent.MetricsModule", ctx -> new MetricsModule(ctx)),
             ModuleCatalog.entry("rest", "com.jitlogic.zorka.instrument.rest.RestModule", ctx -> new RestModule(ctx)),
