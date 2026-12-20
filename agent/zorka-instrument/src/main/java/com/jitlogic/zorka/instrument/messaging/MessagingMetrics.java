@@ -29,7 +29,8 @@ import java.util.List;
  * The one declaration of the shared messaging metrics: {@code messaging.client.operation.duration},
  * {@code messaging.process.duration}, {@code messaging.client.sent.messages} and
  * {@code messaging.client.consumed.messages}, each with the labels {@link #SYSTEM}, {@link #OPERATION},
- * {@link #DESTINATION} and {@link #GROUP} (in this order; call metrics add {@code error.type}). Every Module and
+ * {@link #DESTINATION} and {@link #GROUP} (in this order; call metrics add {@code error.type}, and the sent counter
+ * has {@code error.type} as a fifth label, set for a failed send). Every Module and
  * Probe Group of a messaging client declares them through {@link #declare}, so the declarations are identical and
  * the metrics API shares one metric per name.
  * <p>
@@ -43,7 +44,12 @@ public final class MessagingMetrics {
     public static final String DESTINATION = "messaging.destination.name";
     public static final String GROUP = "messaging.consumer.group.name";
 
+    /** The label attribute of a failed send (the instrumentation package may not import zorka-core's constant). */
+    private static final String ERROR_TYPE_ATTR = "error.type";
+
     private static final String[] LABELS = {SYSTEM, OPERATION, DESTINATION, GROUP};
+    private static final String[] SENT_LABELS = {SYSTEM, OPERATION, DESTINATION, GROUP, ERROR_TYPE_ATTR};
+    private static final String[] SENT_FIELDS = {SYSTEM, OPERATION, DESTINATION, GROUP, Spy.ERROR_TYPE};
 
     private final CallMetric operationDuration;
     private final CallMetric processDuration;
@@ -53,7 +59,7 @@ public final class MessagingMetrics {
     private MessagingMetrics(Metrics metrics) {
         operationDuration = metrics.call("messaging.client.operation.duration", "s", "messaging.client", LABELS);
         processDuration = metrics.call("messaging.process.duration", "s", "messaging.process", LABELS);
-        sent = metrics.counter("messaging.client.sent.messages", "{message}", "messaging.sent", LABELS);
+        sent = metrics.counter("messaging.client.sent.messages", "{message}", "messaging.sent", SENT_LABELS);
         consumed = metrics.counter("messaging.client.consumed.messages", "{message}", "messaging.consumed", LABELS);
     }
 
@@ -75,7 +81,10 @@ public final class MessagingMetrics {
         return processDuration;
     }
 
-    /** {@code messaging.client.sent.messages} (Zabbix family {@code messaging.sent}). */
+    /**
+     * {@code messaging.client.sent.messages} (Zabbix family {@code messaging.sent}); its fifth label {@code error.type}
+     * is set for a failed send and left out of the Zabbix keys, which sum over it.
+     */
     public CounterMetric sent() {
         return sent;
     }
@@ -92,37 +101,41 @@ public final class MessagingMetrics {
      * @param timeField field holding the duration in nanoseconds ({@code Long}), e.g. {@code Tracer.ASYNC_DURATION}
      */
     public SpyProcessor operationStats(Spy spy, String timeField) {
-        return nullFilling(spy.callStats(operationDuration, timeField, LABELS));
+        return nullFilling(spy.callStats(operationDuration, timeField, LABELS), LABELS);
     }
 
     /** As {@link #operationStats} for {@code messaging.process.duration}. */
     public SpyProcessor processStats(Spy spy, String timeField) {
-        return nullFilling(spy.callStats(processDuration, timeField, LABELS));
+        return nullFilling(spy.callStats(processDuration, timeField, LABELS), LABELS);
     }
 
-    /** Adds one to {@code messaging.client.sent.messages} per record. */
+    /**
+     * Adds one to {@code messaging.client.sent.messages} per record; a failed send carries {@code error.type} from
+     * record field {@code Spy.ERROR_TYPE} (set by {@code asyncEnd} for a {@code Throwable}, or by the Probe), and a
+     * record without it counts with the label absent.
+     */
     public SpyProcessor countSent(Spy spy) {
-        return nullFilling(spy.count(sent, LABELS));
+        return nullFilling(spy.count(sent, SENT_FIELDS), SENT_FIELDS);
     }
 
     /** Adds one to {@code messaging.client.consumed.messages} per record. */
     public SpyProcessor countConsumed(Spy spy) {
-        return nullFilling(spy.count(consumed, LABELS));
+        return nullFilling(spy.count(consumed, LABELS), LABELS);
     }
 
     /**
-     * The processor given, run with every missing label field put as null (it skips records that lack a field);
+     * The processor given, run with every missing one of the fields put as null (it skips records that lack a field);
      * the fields added are removed again, and nothing escapes.
      */
-    private static SpyProcessor nullFilling(final SpyProcessor inner) {
+    private static SpyProcessor nullFilling(final SpyProcessor inner, final String[] fields) {
         return rec -> {
             List<String> added = null;
             try {
-                for (String f : LABELS) {
+                for (String f : fields) {
                     if (!rec.containsKey(f)) {
                         rec.put(f, null);
                         if (added == null) {
-                            added = new ArrayList<String>(LABELS.length);
+                            added = new ArrayList<String>(fields.length);
                         }
                         added.add(f);
                     }

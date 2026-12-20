@@ -180,6 +180,50 @@ public class MessagingMetricsUnitTest {
             scrape(SENT));
         assertFalse("fields the processor added are removed", r.containsKey(MessagingMetrics.DESTINATION));
         assertFalse(r.containsKey(MessagingMetrics.GROUP));
+        assertFalse("ERROR_TYPE is not left in a record that lacked it", r.containsKey(Spy.ERROR_TYPE));
+    }
+
+    @Test
+    public void failedSendCountsWithItsErrorTypeLast() {
+        m.a.countSent(m.spy).process(full());
+        Map<String, Object> failed = full();
+        failed.put(Spy.ERROR_TYPE, "x.Err");
+        m.a.countSent(m.spy).process(failed);
+
+        String base = SENT + "{messaging_system=\"kafka\",messaging_operation_name=\"publish\","
+            + "messaging_destination_name=\"orders\",messaging_consumer_group_name=\"billing\"";
+        assertEquals("sorted lines", Arrays.asList(base + ",error_type=\"x.Err\"} 1", base + "} 1"), scrape(SENT));
+        assertEquals("the record is left as it was", "x.Err", failed.get(Spy.ERROR_TYPE));
+    }
+
+    @Test
+    public void asyncEndOfAThrowableGivesTheSendItsErrorType() {
+        Object key = new Object();
+        f.agent().getTracerLib().asyncSpanBegin("t", key);
+        Map<String, Object> r = full();
+        r.put("KEY", key);
+        r.put("ERR", new java.io.IOException());
+
+        f.agent().getTracerLib().asyncEnd("KEY", "ERR").process(r);
+        m.a.countSent(m.spy).process(r);
+
+        List<String> lines = scrape(SENT);
+        assertEquals(lines.toString(), 1, lines.size());
+        assertEquals(lines.toString(), true, lines.get(0).endsWith(",error_type=\"java.io.IOException\"} 1"));
+    }
+
+    @Test
+    public void zabbixSentKeysSumOverErrorType() {
+        m.a.countSent(m.spy).process(full());
+        Map<String, Object> failed = full();
+        failed.put(Spy.ERROR_TYPE, "x.Err");
+        m.a.countSent(m.spy).process(failed);
+
+        assertEquals("{\"data\":[{\"{#MESSAGING_SYSTEM}\":\"kafka\",\"{#MESSAGING_OPERATION_NAME}\":\"publish\","
+            + "\"{#MESSAGING_DESTINATION_NAME}\":\"orders\",\"{#MESSAGING_CONSUMER_GROUP_NAME}\":\"billing\"}]}",
+            f.zabbix("messaging.sent.discovery[]"));
+        assertEquals(2L, f.zabbix("messaging.sent.count[kafka,publish,orders,billing]"));
+        assertEquals(2L, f.zabbix("messaging.sent.count[]"));
     }
 
     @Test

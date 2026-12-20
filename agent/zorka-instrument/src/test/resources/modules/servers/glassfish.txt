@@ -8,7 +8,7 @@ metric call messaging.client.operation.duration unit=s zabbix=messaging.client l
 metric call messaging.process.duration unit=s zabbix=messaging.process labels=messaging.system,messaging.operation.name,messaging.destination.name,messaging.consumer.group.name group=-
 metric call rpc.server.duration unit=s zabbix=rpc.server labels=rpc.system,rpc.service,rpc.method group=ejb
 metric counter messaging.client.consumed.messages unit={message} zabbix=messaging.consumed labels=messaging.system,messaging.operation.name,messaging.destination.name,messaging.consumer.group.name group=-
-metric counter messaging.client.sent.messages unit={message} zabbix=messaging.sent labels=messaging.system,messaging.operation.name,messaging.destination.name,messaging.consumer.group.name group=-
+metric counter messaging.client.sent.messages unit={message} zabbix=messaging.sent labels=messaging.system,messaging.operation.name,messaging.destination.name,messaging.consumer.group.name,error.type group=-
 metric gauge http.server.active_requests unit={request} zabbix=http.server.active_requests labels= group=http.server
 requires ejb
 requires http

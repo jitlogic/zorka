@@ -250,6 +250,60 @@ public class MetricFamilyKeysUnitTest {
     }
 
     @Test
+    public void testCounterErrorTypeLabelIsFolded() {
+        StoredCounter c = (StoredCounter) store.declare(def(MetricKind.COUNTER, "s.messages", "s",
+                "sys", "op", "dst", "grp", "error.type"), null);
+        c.add(1, "kafka", "publish", "orders", null, null);
+        c.add(1, "kafka", "publish", "orders", null, "x.Err");
+        c.add(1, "kafka", "publish", "other", null, "x.Err");
+
+        assertEquals(4, registry.lookup("s.count").maxArgs());
+        assertEquals(3L, get("s.count"));
+        assertEquals(2L, get("s.count", "kafka", "publish", "orders", ""));
+        assertEquals(1L, get("s.count", "", "", "other"));
+        assertEquals(0L, get("s.count", "", "", "", "", "x.Err"));
+        assertEquals("{\"data\":[{\"{#SYS}\":\"kafka\",\"{#OP}\":\"publish\",\"{#DST}\":\"orders\",\"{#GRP}\":\"\"},"
+                + "{\"{#SYS}\":\"kafka\",\"{#OP}\":\"publish\",\"{#DST}\":\"other\",\"{#GRP}\":\"\"}]}",
+                get("s.discovery"));
+    }
+
+    @Test
+    public void testErrorTypeInTheMiddleIsSkippedByPosition() {
+        StoredCounter c = (StoredCounter) store.declare(def(MetricKind.COUNTER, "m.total", "m",
+                "a", "error.type", "b"), null);
+        c.add(1, "x", "E1", "y");
+        c.add(1, "x", null, "y");
+        c.add(1, "x", null, "z");
+
+        assertEquals(2, registry.lookup("m.count").maxArgs());
+        assertEquals(2L, get("m.count", "x", "y"));
+        assertEquals(1L, get("m.count", "", "z"));
+        assertEquals(0L, get("m.count", "E1"));
+        assertEquals("{\"data\":[{\"{#A}\":\"x\",\"{#B}\":\"y\"},{\"{#A}\":\"x\",\"{#B}\":\"z\"}]}",
+                get("m.discovery"));
+    }
+
+    @Test
+    public void testCallMetricErrorTypeLabelIsFolded() {
+        StoredCall m = call("f", "r", "error.type");
+        m.record(MS, null, "/a", "E1");
+        m.record(MS, null, "/a", null);
+
+        assertEquals(1, registry.lookup("f.calls").maxArgs());
+        assertEquals(2L, get("f.calls", "/a"));
+        assertEquals("{\"data\":[{\"{#R}\":\"\\/a\"}]}", get("f.discovery"));
+    }
+
+    @Test
+    public void testMacrosLeaveOutErrorType() {
+        assertArrayEquals(new String[]{"{#MESSAGING_SYSTEM}", "{#MESSAGING_OPERATION_NAME}",
+                "{#MESSAGING_DESTINATION_NAME}", "{#MESSAGING_CONSUMER_GROUP_NAME}"},
+                FamilyKeys.macros(new String[]{"messaging.system", "messaging.operation.name",
+                    "messaging.destination.name", "messaging.consumer.group.name", "error.type"}));
+        assertArrayEquals(new String[]{"{#A}"}, FamilyKeys.macros(new String[]{"error.type", "x.a"}));
+    }
+
+    @Test
     public void testAbsentLabelMatchesOnlyAnEmptyArg() {
         StoredCall m = call("f", "r", "m");
         m.record(MS, null, null, "GET");

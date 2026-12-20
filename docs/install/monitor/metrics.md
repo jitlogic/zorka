@@ -238,7 +238,9 @@ unique).
 `messaging.client.sent.messages` (family `messaging.sent`) and `messaging.client.consumed.messages` (family
 `messaging.consumed`), labelled `messaging.system`, `messaging.operation.name`, `messaging.destination.name` and
 `messaging.consumer.group.name`; a label a client does not know is absent (an empty Zabbix argument), and a temporary or
-anonymous destination is labelled `(temporary)`. Their Zabbix 7.0 templates are in `zorka_messaging.yaml`.
+anonymous destination is labelled `(temporary)`. `messaging.client.sent.messages` also carries `error.type` for a
+failed send; the Zabbix `messaging.sent` keys take the four other labels and sum over it. Their Zabbix 7.0 templates
+are in `zorka_messaging.yaml`.
 
 
 ### Filtering metrics

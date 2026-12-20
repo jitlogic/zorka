@@ -605,6 +605,10 @@ spy.add(spy.instrument("MY_CLIENT_DONE")
     .include(spy.byMethod("my.Client", "done")));
 ```
 
+* A send Probe counts with `messaging.countSent(spy)` after `asyncEnd`. A failed send is counted with `error.type`,
+  taken from `Spy.ERROR_TYPE` (set by `asyncEnd` for a `Throwable`, or by the Probe); a send without it is counted with
+  the label absent.
+
 **Rekey** moves an Async Span to another key (RSocket requester, where the request object changes):
 
 * `asyncRekey(oldKeyField, newKeyField)` moves the open Async Span (or hand-off) of the old key to the new key, with

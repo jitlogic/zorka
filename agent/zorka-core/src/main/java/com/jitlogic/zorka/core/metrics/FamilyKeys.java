@@ -24,6 +24,7 @@ import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyRegistry;
 import com.jitlogic.zorka.core.perfmon.AvgRateCounter;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -40,7 +41,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * Zabbix family keys of declared metrics: {@code <family>.<stat>[<label values>]} and {@code <family>.discovery},
  * registered when a metric with an accepted family enters the store and removed when it leaves.
  *
- * <p>Arguments are label values in the order of the definition's label attributes; a missing or empty argument
+ * <p>Arguments are label values in the order of the definition's label attributes, leaving out a label attribute named
+ * {@code error.type} ({@link MetricCollector#ERROR_TYPE_ATTR}, of any metric kind: it is folded like the error type of
+ * a call metric, so the values of its series are summed and it is no LLD macro); a missing or empty argument
  * matches any value; the values of matched series are summed (maximum for {@code .max}). Stats: call metric
  * {@code calls, errors, time} (ms), {@code max} (ms, last interval), {@code avg1, avg5, avg15} (ms per call),
  * {@code threads} (in-flight peak of the last interval); counter {@code count}; gauge {@code value}.</p>
@@ -74,7 +77,7 @@ public final class FamilyKeys implements MetricListener {
         List<ZabbixKeyInfo> registered = new ArrayList<ZabbixKeyInfo>();
         for (Map.Entry<String, ZabbixKeyFunction> e : functions(metric).entrySet()) {
             String stat = e.getKey();
-            int maxArgs = "threads".equals(stat) || "discovery".equals(stat) ? -1 : def.labelCount();
+            int maxArgs = "threads".equals(stat) || "discovery".equals(stat) ? -1 : keyPositions(def.labelAttrs()).length;
             ZabbixKeyInfo info = registry.register(ext, owner, family + "." + stat, e.getValue(), maxArgs);
             if (info != null) {
                 registered.add(info);
@@ -93,25 +96,47 @@ public final class FamilyKeys implements MetricListener {
         }
     }
 
+    /** @return the indices of the label attributes that are key arguments: all but {@code error.type} */
+    private static int[] keyPositions(String[] attrs) {
+        int[] pos = new int[attrs.length];
+        int n = 0;
+        for (int i = 0; i < attrs.length; i++) {
+            if (!MetricCollector.ERROR_TYPE_ATTR.equals(attrs[i])) {
+                pos[n++] = i;
+            }
+        }
+        return n == pos.length ? pos : Arrays.copyOf(pos, n);
+    }
+
+    private static String[] keyAttrs(String[] attrs) {
+        int[] pos = keyPositions(attrs);
+        String[] key = new String[pos.length];
+        for (int i = 0; i < pos.length; i++) {
+            key[i] = attrs[pos[i]];
+        }
+        return key;
+    }
+
     /** @return the key functions of a metric by stat name, in a stable order */
     private static Map<String, ZabbixKeyFunction> functions(StoredMetric<?> metric) {
+        final int[] pos = keyPositions(metric.definition().labelAttrs());
         Map<String, ZabbixKeyFunction> fns = new LinkedHashMap<String, ZabbixKeyFunction>();
         if (metric instanceof StoredCall) {
             final StoredCall call = (StoredCall) metric;
-            fns.put("calls", args -> callTotals(call, args).count);
-            fns.put("errors", args -> callTotals(call, args).errors);
-            fns.put("time", args -> (long) (callTotals(call, args).sumNanos / NANOS_PER_MS));
-            fns.put("max", args -> maxMs(call, args));
-            fns.put("avg1", new Avg(call, AvgRateCounter.AVG1));
-            fns.put("avg5", new Avg(call, AvgRateCounter.AVG5));
-            fns.put("avg15", new Avg(call, AvgRateCounter.AVG15));
+            fns.put("calls", args -> callTotals(call, pos, args).count);
+            fns.put("errors", args -> callTotals(call, pos, args).errors);
+            fns.put("time", args -> (long) (callTotals(call, pos, args).sumNanos / NANOS_PER_MS));
+            fns.put("max", args -> maxMs(call, pos, args));
+            fns.put("avg1", new Avg(call, pos, AvgRateCounter.AVG1));
+            fns.put("avg5", new Avg(call, pos, AvgRateCounter.AVG5));
+            fns.put("avg15", new Avg(call, pos, AvgRateCounter.AVG15));
             fns.put("threads", args -> call.lastIntervalPeak());
         } else if (metric instanceof StoredCounter) {
             final StoredCounter counter = (StoredCounter) metric;
             fns.put("count", args -> {
                 long sum = 0;
                 for (Series<CounterCell> s : counter.series()) {
-                    if (matches(s, args)) {
+                    if (matches(s, pos, args)) {
                         sum += s.cell().value();
                     }
                 }
@@ -122,7 +147,7 @@ public final class FamilyKeys implements MetricListener {
             fns.put("value", args -> {
                 Double sum = null;
                 for (Series<GaugeCell> s : gauge.series()) {
-                    if (matches(s, args)) {
+                    if (matches(s, pos, args)) {
                         sum = (sum != null ? sum : 0.0) + s.cell().value();
                     }
                 }
@@ -130,22 +155,23 @@ public final class FamilyKeys implements MetricListener {
             });
         }
         final String[] macros = macros(metric.definition().labelAttrs());
-        fns.put("discovery", args -> discovery(metric, macros));
+        fns.put("discovery", args -> discovery(metric, pos, macros));
         return fns;
     }
 
     /**
-     * @return true when every non-empty argument equals the series' label value at its position; the overflow
-     *         series matches only when every argument is empty (so that totals stay complete)
+     * @return true when every non-empty argument equals the series' label value at its key position
+     *         ({@code pos[i]}); the overflow series matches only when every argument is empty (so that totals stay
+     *         complete)
      */
-    static boolean matches(Series<?> s, String[] args) {
+    static boolean matches(Series<?> s, int[] pos, String[] args) {
         String[] labels = s.labelValues();
         for (int i = 0; i < args.length; i++) {
             String a = args[i];
             if (a == null || a.isEmpty()) {
                 continue;
             }
-            if (s.overflow() || i >= labels.length || !a.equals(labels[i])) {
+            if (s.overflow() || i >= pos.length || pos[i] >= labels.length || !a.equals(labels[pos[i]])) {
                 return false;
             }
         }
@@ -158,10 +184,10 @@ public final class FamilyKeys implements MetricListener {
         double sumNanos;
     }
 
-    private static CallTotals callTotals(StoredCall call, String[] args) {
+    private static CallTotals callTotals(StoredCall call, int[] pos, String[] args) {
         CallTotals t = new CallTotals();
         for (Series<CallCell> s : call.series()) {
-            if (matches(s, args)) {
+            if (matches(s, pos, args)) {
                 t.matched++;
                 long n = s.cell().count();
                 t.count += n;
@@ -174,10 +200,10 @@ public final class FamilyKeys implements MetricListener {
         return t;
     }
 
-    private static double maxMs(StoredCall call, String[] args) {
+    private static double maxMs(StoredCall call, int[] pos, String[] args) {
         long max = 0;
         for (Series<CallCell> s : call.series()) {
-            if (matches(s, args)) {
+            if (matches(s, pos, args)) {
                 max = Math.max(max, s.cell().lastMax());
             }
         }
@@ -192,20 +218,22 @@ public final class FamilyKeys implements MetricListener {
     private static final class Avg implements ZabbixKeyFunction {
 
         private final StoredCall call;
+        private final int[] pos;
         private final long horizon;
         private final ConcurrentHashMap<String, Window> windows = new ConcurrentHashMap<String, Window>();
 
-        Avg(StoredCall call, long horizon) {
+        Avg(StoredCall call, int[] pos, long horizon) {
             this.call = call;
+            this.pos = pos;
             this.horizon = horizon;
         }
 
         @Override
         public Object get(String... args) {
-            String tag = tag(args, call.definition().labelCount());
+            String tag = tag(args, pos.length);
             Window w = windows.get(tag);
             if (w == null) {
-                if (callTotals(call, args).matched == 0) {
+                if (callTotals(call, pos, args).matched == 0) {
                     return null;
                 }
                 Window fresh = new Window();
@@ -215,7 +243,7 @@ public final class FamilyKeys implements MetricListener {
                 }
             }
             synchronized (w) {
-                CallTotals t = callTotals(call, args);
+                CallTotals t = callTotals(call, pos, args);
                 if (t.matched == 0) {
                     return null;
                 }
@@ -256,14 +284,14 @@ public final class FamilyKeys implements MetricListener {
     }
 
     /** @return Zabbix LLD JSON with one row per distinct label set (error types folded, overflow left out) */
-    private static String discovery(StoredMetric<?> metric, String[] macros) {
+    private static String discovery(StoredMetric<?> metric, int[] pos, String[] macros) {
         Set<List<String>> seen = new LinkedHashSet<List<String>>();
         for (Series<?> s : metric.series()) {
             if (!s.overflow()) {
                 List<String> row = new ArrayList<String>(macros.length);
                 String[] labels = s.labelValues();
                 for (int i = 0; i < macros.length; i++) {
-                    row.add(i < labels.length && labels[i] != null ? labels[i] : "");
+                    row.add(pos[i] < labels.length && labels[pos[i]] != null ? labels[pos[i]] : "");
                 }
                 seen.add(row);
             }
@@ -280,11 +308,12 @@ public final class FamilyKeys implements MetricListener {
     }
 
     /**
-     * @return LLD macro names of label attributes: {@code {#X}}, X the last dot-separated segment upper-cased with
+     * @return LLD macro names of the label attributes but {@code error.type}: {@code {#X}}, X the last dot-separated segment upper-cased with
      *         every character outside {@code [A-Z0-9]} as {@code _}; the whole attribute name for every label when two
      *         labels share a macro that way
      */
-    public static String[] macros(String[] attrs) {
+    public static String[] macros(String[] allAttrs) {
+        String[] attrs = keyAttrs(allAttrs);
         String[] macros = new String[attrs.length];
         Set<String> unique = new HashSet<String>();
         boolean clash = false;
