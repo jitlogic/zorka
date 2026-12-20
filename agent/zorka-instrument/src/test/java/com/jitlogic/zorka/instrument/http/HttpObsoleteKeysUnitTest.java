@@ -34,7 +34,7 @@ public class HttpObsoleteKeysUnitTest {
         try (LogCapture log = LogCapture.start()) {
             InstrumentFixture.Builder b = InstrumentFixture.builder().tracer(true)
                 .modules("http", "apache/catalina", "servers/jetty", "servers/undertow", "libs/spring5",
-                    "apache/httpclient", "jvm");
+                    "apache/httpclient", "jvm", "http/spring-client", "http/jdk-client");
             for (String[] k : KEYS) {
                 b.prop(k[0], "no");
             }

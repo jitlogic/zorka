@@ -15,8 +15,8 @@ Spring 5, 6 and 7 are always registered. The Modules provide monitoring of the f
 * Spring Web MVC - the route, handler method, resolved exception and view render of a request, as attributes of the
 `http` server Span (Module `http/spring-mvc`, see [http.server](../probes/http.server.md));
 
-* Spring HTTP client - `RestTemplate` requests (`http` Spans with `url.full`, `server.address`, `server.port`, the
-metric `http.client.request.duration`);
+* Spring HTTP client - `RestTemplate` and `RestClient` requests: Module `http/spring-client`, described on the
+Probe Group page [http.client](../probes/http.client.md);
 
 * Spring AMQP - RabbitMQ sends and receives (`messaging` Spans with `messaging.system=rabbitmq`, the metrics
 `messaging.client.operation.duration` and `messaging.process.duration`);
@@ -58,8 +58,9 @@ reads it any more;
 logs a warning when the key is set;
 
 * Spring Web MVC belongs to the Probe Group [http.server](../probes/http.server.md) and the Spring
-HTTP client (`RestTemplate`) to [http.client](../probes/http.client.md); they are switched by `http.server.instrument`
-and `http.client.instrument`, and traced following `http.trace` and `http.trace.time`;
+HTTP client (`RestTemplate`, `RestClient`; Module `http/spring-client`) to [http.client](../probes/http.client.md); they
+are switched by `http.server.instrument` and `http.client.instrument`, and traced following `http.trace` and
+`http.trace.time`;
 
 * `spring.amqp.rabbit = yes` - enables instrumenting of Spring AMQP (RabbitMQ) sends and receives;
 

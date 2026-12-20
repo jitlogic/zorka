@@ -84,6 +84,7 @@ public class AgentMain {
         instance.start();
 
         if (instance.getConfig().boolCfg("spy", true)) {
+            JdkModuleOpener.open(instrumentation, System.out, JdkModuleOpener.PACKAGES);
             instrumentation.addTransformer(instance.getClassTransformer(), true);
             MainSubmitter.setSubmitter(instance.getSubmitter());
             MainSubmitter.setTracer(instance.getTracer());

@@ -1,0 +1,130 @@
+group http.client optional=no enabled=yes
+group http.server optional=no enabled=yes
+metric call http.client.request.duration unit=s zabbix=http.client labels=http.request.method,server.address,http.response.status_code group=http.client
+metric call http.server.request.duration unit=s zabbix=http.server labels=http.request.method,http.route,http.response.status_code group=http.server
+metric gauge http.server.active_requests unit={request} zabbix=http.server.active_requests labels= group=http.server
+requires http
+requires tracer
+sdef JDK_HTTP_CLIENT_BEGIN chain ENTER: custom | custom
+sdef JDK_HTTP_CLIENT_BEGIN chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDK_HTTP_CLIENT_BEGIN group http.client
+sdef JDK_HTTP_CLIENT_BEGIN match 500: jdk.internal.net.http.MultiExchange/responseAsync  (**)**, [a=0x0000,f=0x0019]
+sdef JDK_HTTP_CLIENT_BEGIN probe ENTER SpyArgProbe(THIS, 0)
+sdef JDK_HTTP_CLIENT_BEGIN probe ENTER SpyTimeProbe(T1)
+sdef JDK_HTTP_CLIENT_BEGIN probe ERROR SpyTimeProbe(T2)
+sdef JDK_HTTP_CLIENT_BEGIN probe RETURN SpyTimeProbe(T2)
+sdef JDK_HTTP_CLIENT_FAIL chain RETURN: custom | custom
+sdef JDK_HTTP_CLIENT_FAIL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDK_HTTP_CLIENT_FAIL group http.client
+sdef JDK_HTTP_CLIENT_FAIL match 500: jdk.internal.net.http.MultiExchange/getExceptionalCF  (**)**, [a=0x0000,f=0x0019]
+sdef JDK_HTTP_CLIENT_FAIL probe ENTER SpyArgProbe(EX, 1)
+sdef JDK_HTTP_CLIENT_FAIL probe ENTER SpyArgProbe(THIS, 0)
+sdef JDK_HTTP_CLIENT_FAIL probe ENTER SpyTimeProbe(T1)
+sdef JDK_HTTP_CLIENT_FAIL probe ERROR SpyTimeProbe(T2)
+sdef JDK_HTTP_CLIENT_FAIL probe RETURN SpyReturnProbe(CF)
+sdef JDK_HTTP_CLIENT_FAIL probe RETURN SpyTimeProbe(T2)
+sdef JDK_HTTP_CLIENT_FILTERS chain RETURN: custom | custom
+sdef JDK_HTTP_CLIENT_FILTERS chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDK_HTTP_CLIENT_FILTERS group http.client
+sdef JDK_HTTP_CLIENT_FILTERS match 500: jdk.internal.net.http.MultiExchange/responseFilters  (**)**, [a=0x0000,f=0x0019]
+sdef JDK_HTTP_CLIENT_FILTERS probe ENTER SpyArgProbe(THIS, 0)
+sdef JDK_HTTP_CLIENT_FILTERS probe ENTER SpyTimeProbe(T1)
+sdef JDK_HTTP_CLIENT_FILTERS probe ERROR SpyTimeProbe(T2)
+sdef JDK_HTTP_CLIENT_FILTERS probe RETURN SpyReturnProbe(NEXT)
+sdef JDK_HTTP_CLIENT_FILTERS probe RETURN SpyTimeProbe(T2)
+sdef JDK_HTTP_CLIENT_INJECT chain ENTER: custom
+sdef JDK_HTTP_CLIENT_INJECT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDK_HTTP_CLIENT_INJECT group http.client
+sdef JDK_HTTP_CLIENT_INJECT match 500: jdk.internal.net.http.MultiExchange/requestFilters  (**)**, [a=0x0000,f=0x0019]
+sdef JDK_HTTP_CLIENT_INJECT probe ENTER SpyArgProbe(ATTEMPT, 1)
+sdef JDK_HTTP_CLIENT_INJECT probe ENTER SpyArgProbe(THIS, 0)
+sdef JDK_HTTP_CLIENT_INJECT probe ENTER SpyTimeProbe(T1)
+sdef JDK_HTTP_CLIENT_INJECT probe ERROR SpyTimeProbe(T2)
+sdef JDK_HTTP_CLIENT_INJECT probe RETURN SpyTimeProbe(T2)
+sdef JDK_HTTP_CLIENT_RESPONSE chain RETURN: custom | custom | custom | custom | custom
+sdef JDK_HTTP_CLIENT_RESPONSE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDK_HTTP_CLIENT_RESPONSE group http.client
+sdef JDK_HTTP_CLIENT_RESPONSE match 500: jdk.internal.net.http.HttpResponseImpl/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef JDK_HTTP_CLIENT_RESPONSE probe ENTER SpyTimeProbe(T1)
+sdef JDK_HTTP_CLIENT_RESPONSE probe ERROR SpyTimeProbe(T2)
+sdef JDK_HTTP_CLIENT_RESPONSE probe RETURN SpyArgProbe(EXCHANGE, 5)
+sdef JDK_HTTP_CLIENT_RESPONSE probe RETURN SpyArgProbe(RESP, 0)
+sdef JDK_HTTP_CLIENT_RESPONSE probe RETURN SpyTimeProbe(T2)
+sdef JDK_HTTP_CLIENT_SEND chain ENTER: custom | custom
+sdef JDK_HTTP_CLIENT_SEND chain RETURN: custom | custom | custom
+sdef JDK_HTTP_CLIENT_SEND chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef JDK_HTTP_CLIENT_SEND group http.client
+sdef JDK_HTTP_CLIENT_SEND guard http.client.wire
+sdef JDK_HTTP_CLIENT_SEND match 500: java.net.http.HttpClient/send  (**)**, [a=0x0001,f=0x1048]
+sdef JDK_HTTP_CLIENT_SEND probe ENTER SpyArgProbe(REQ, 1)
+sdef JDK_HTTP_CLIENT_SEND probe ENTER SpyTimeProbe(T1)
+sdef JDK_HTTP_CLIENT_SEND probe ERROR SpyReturnProbe(EX)
+sdef JDK_HTTP_CLIENT_SEND probe ERROR SpyTimeProbe(T2)
+sdef JDK_HTTP_CLIENT_SEND probe RETURN SpyReturnProbe(RESP)
+sdef JDK_HTTP_CLIENT_SEND probe RETURN SpyTimeProbe(T2)
+sdef JDK_HUC_BEGIN chain ENTER: custom | custom
+sdef JDK_HUC_BEGIN chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDK_HUC_BEGIN group http.client
+sdef JDK_HUC_BEGIN match 500: sun.net.www.protocol.http.HttpURLConnection/connect  ()V, [a=0x0000,f=0x0019]
+sdef JDK_HUC_BEGIN match 500: sun.net.www.protocol.http.HttpURLConnection/getOutputStream  ()**, [a=0x0000,f=0x0019]
+sdef JDK_HUC_BEGIN match 500: sun.net.www.protocol.https.AbstractDelegateHttpsURLConnection/connect  ()V, [a=0x0000,f=0x0019]
+sdef JDK_HUC_BEGIN probe ENTER SpyArgProbe(THIS, 0)
+sdef JDK_HUC_BEGIN probe ENTER SpyTimeProbe(T1)
+sdef JDK_HUC_BEGIN probe ERROR SpyTimeProbe(T2)
+sdef JDK_HUC_BEGIN probe RETURN SpyTimeProbe(T2)
+sdef JDK_HUC_DISCONNECT chain ENTER: custom | custom
+sdef JDK_HUC_DISCONNECT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDK_HUC_DISCONNECT group http.client
+sdef JDK_HUC_DISCONNECT match 500: sun.net.www.protocol.http.HttpURLConnection/disconnect  ()V, [a=0x0000,f=0x0019]
+sdef JDK_HUC_DISCONNECT probe ENTER SpyArgProbe(THIS, 0)
+sdef JDK_HUC_DISCONNECT probe ENTER SpyTimeProbe(T1)
+sdef JDK_HUC_DISCONNECT probe ERROR SpyTimeProbe(T2)
+sdef JDK_HUC_DISCONNECT probe RETURN SpyTimeProbe(T2)
+sdef JDK_HUC_INPUT chain ENTER: custom | custom
+sdef JDK_HUC_INPUT chain ERROR: custom | custom
+sdef JDK_HUC_INPUT chain RETURN: custom
+sdef JDK_HUC_INPUT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef JDK_HUC_INPUT group http.client
+sdef JDK_HUC_INPUT guard http.client.huc
+sdef JDK_HUC_INPUT match 500: sun.net.www.protocol.http.HttpURLConnection/getInputStream  ()**, [a=0x0000,f=0x0019]
+sdef JDK_HUC_INPUT probe ENTER SpyArgProbe(THIS, 0)
+sdef JDK_HUC_INPUT probe ENTER SpyTimeProbe(T1)
+sdef JDK_HUC_INPUT probe ERROR SpyReturnProbe(EX)
+sdef JDK_HUC_INPUT probe ERROR SpyTimeProbe(T2)
+sdef JDK_HUC_INPUT probe RETURN SpyTimeProbe(T2)
+sdef JDK_HUC_REDIRECT chain RETURN: custom | custom
+sdef JDK_HUC_REDIRECT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDK_HUC_REDIRECT group http.client
+sdef JDK_HUC_REDIRECT match 500: sun.net.www.protocol.http.HttpURLConnection/followRedirect0  (**)Z, [a=0x0000,f=0x0019]
+sdef JDK_HUC_REDIRECT probe ENTER SpyArgProbe(THIS, 0)
+sdef JDK_HUC_REDIRECT probe ENTER SpyTimeProbe(T1)
+sdef JDK_HUC_REDIRECT probe ERROR SpyTimeProbe(T2)
+sdef JDK_HUC_REDIRECT probe RETURN SpyReturnProbe(FOLLOWED)
+sdef JDK_HUC_REDIRECT probe RETURN SpyTimeProbe(T2)
+sdef SERVLET_HTTP chain ENTER: custom | custom
+sdef SERVLET_HTTP chain ERROR: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
+sdef SERVLET_HTTP chain RETURN: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
+sdef SERVLET_HTTP chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | GetterProcessor{attrChain=["remoteUser"], dstField="USER", srcField="REQ"} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"servlet.info"="${THIS.servletInfo}"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"enduser.id"="USER"}, traceId="<null>", type=1}]}
+sdef SERVLET_HTTP group http.server
+sdef SERVLET_HTTP guard http.server
+sdef SERVLET_HTTP match 500: jakarta.servlet.Servlet/service  (Ljakarta/servlet/ServletRequest;Ljakarta/servlet/ServletResponse;**)V, [a=0x0000,f=0x101c]
+sdef SERVLET_HTTP match 500: javax.servlet.Servlet/service  (Ljavax/servlet/ServletRequest;Ljavax/servlet/ServletResponse;**)V, [a=0x0000,f=0x101c]
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(REQ, 1)
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(RESP, 2)
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(THIS, 0)
+sdef SERVLET_HTTP probe ENTER SpyTimeProbe(T1)
+sdef SERVLET_HTTP probe ERROR SpyReturnProbe(EX)
+sdef SERVLET_HTTP probe ERROR SpyTimeProbe(T2)
+sdef SERVLET_HTTP probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.proxy.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger jdk.internal.net.http.HttpClientImpl
+trigger sun.net.www.protocol.http.HttpURLConnection

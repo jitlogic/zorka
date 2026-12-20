@@ -18,9 +18,7 @@
 package com.jitlogic.zorka.instrument.http;
 
 import java.lang.ref.WeakReference;
-import java.util.ArrayList;
 import java.util.Collections;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -37,7 +35,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Holds its keys only weakly (the registry's key handles, the async key), so that a key held in the registry can
  * still be collected.
  */
-final class ServerRequest {
+final class ServerRequest extends RegistryEntry {
 
     /** The terminal event's winner is set. */
     static final int CLAIMED = 1;
@@ -62,10 +60,6 @@ final class ServerRequest {
     volatile String route;
     volatile boolean pending;
     private volatile WeakReference<Object> asyncKey;
-    /** Clock reading of the registry when the request was first registered under a key; 0 when never. */
-    volatile long registered;
-
-    private final List<Object> keys = new ArrayList<Object>(2);
 
     ServerRequest(long start, String method, boolean traced) {
         this.start = start;
@@ -156,25 +150,14 @@ final class ServerRequest {
         return r != null ? r.get() : null;
     }
 
-    /** Remembers a registry key handle (a weak reference), to remove it at the terminal event. */
-    synchronized void addKey(Object handle) {
-        keys.add(handle);
+    @Override
+    boolean expirable() {
+        return isDispatched();
     }
 
-    /** Forgets one registry key handle (its referent was collected). */
-    synchronized void removeKey(Object handle) {
-        keys.remove(handle);
-    }
-
-    /** @return the registry key handles held now (a copy) */
-    synchronized List<Object> keyHandles() {
-        return new ArrayList<Object>(keys);
-    }
-
-    /** @return the registry key handles, removed from the request */
-    synchronized List<Object> takeKeys() {
-        List<Object> ret = new ArrayList<Object>(keys);
-        keys.clear();
-        return ret;
+    @Override
+    boolean lostWithKey() {
+        // weak references to one referent are cleared together: a null async key means it was collected
+        return isDispatched() && asyncKey() == null;
     }
 }

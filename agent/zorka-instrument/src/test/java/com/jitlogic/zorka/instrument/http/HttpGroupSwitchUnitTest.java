@@ -13,11 +13,14 @@ import static org.junit.Assert.*;
 public class HttpGroupSwitchUnitTest {
 
     private static final String[] MODULES = {"http", "apache/catalina", "servers/jetty", "servers/undertow",
-        "servers/grizzly", "libs/spring5", "http/spring-mvc", "apache/httpclient", "jvm"};
+        "servers/grizzly", "libs/spring5", "http/spring-mvc", "apache/httpclient", "jvm", "http/spring-client",
+        "http/jdk-client"};
     private static final String[] SERVER_PROBES = {"SERVLET_HTTP", "CATALINA_HTTP", "JETTY_HTTP", "UNDERTOW_HTTP_2",
         "GRIZZLY_HTTP", "SPRING_MVC_HANDLER", "SPRING_MVC_EXCEPTION", "SPRING_MVC_RENDER"};
     private static final String[] CLIENT_PROBES = {"SPRING_WEB_HTTP_CLIENT", "APACHE_HTTPCLIENT3_EXECUTE",
-        "APACHE_HTTPCLIENT_4_DO_EXECUTE", "SUN_HTTP_CLIENT_CONNECT"};
+        "APACHE_HTTPCLIENT_4_DO_EXECUTE", "JDK_HUC_BEGIN", "JDK_HUC_INPUT", "JDK_HUC_REDIRECT", "JDK_HUC_DISCONNECT",
+        "JDK_HTTP_CLIENT_SEND", "JDK_HTTP_CLIENT_BEGIN", "JDK_HTTP_CLIENT_INJECT", "JDK_HTTP_CLIENT_FILTERS",
+        "JDK_HTTP_CLIENT_RESPONSE", "JDK_HTTP_CLIENT_FAIL"};
 
     private InstrumentFixture fixture;
 

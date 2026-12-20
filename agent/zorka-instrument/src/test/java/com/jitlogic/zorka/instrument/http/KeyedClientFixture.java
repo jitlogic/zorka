@@ -1,0 +1,171 @@
+package com.jitlogic.zorka.instrument.http;
+
+import com.jitlogic.zorka.common.ZorkaSubmitter;
+import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
+import com.jitlogic.zorka.common.tracedata.TraceRecord;
+import com.jitlogic.zorka.instrument.BuiltinModules;
+import com.jitlogic.zorka.instrument.http.fake.FakeServlet;
+import com.jitlogic.zorka.instrument.http.fake.FakeServletRequest;
+import com.jitlogic.zorka.instrument.http.fake.FakeServletResponse;
+import com.jitlogic.zorka.instrument.test.modules.TestModules;
+import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
+import com.jitlogic.zorka.instrument.test.support.NestedCalls;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Keyed client requests and claimed keys through the real submitter and guard ({@link NestedCalls}) with the
+ * definitions of {@code test/http-ext} on {@code com.example.http.KeyedCalls}; every submitted Span captured.
+ */
+final class KeyedClientFixture implements AutoCloseable {
+
+    static final String KEYED = "com.example.http.KeyedCalls";
+
+    final InstrumentFixture fixture;
+    final HttpModule http;
+    final NestedCalls calls;
+    private final List<TraceRecord> out = Collections.synchronizedList(new ArrayList<TraceRecord>());
+
+    KeyedClientFixture(boolean tracer, String... props) {
+        this(tracer, new String[]{"http", "test/http-ext"}, props);
+    }
+
+    KeyedClientFixture(boolean tracer, String[] modules, String... props) {
+        InstrumentFixture.Builder b = InstrumentFixture.builder().catalog(BuiltinModules.catalog(), TestModules.http())
+            .tracer(tracer).dtrace(tracer).modules(modules)
+            .prop("tracer.min.trace.time", "0").prop("tracer.propagation", "w3c");
+        for (int i = 0; i < props.length; i += 2) {
+            b.prop(props[i], props[i + 1]);
+        }
+        fixture = b.start();
+        http = fixture.module(HttpModule.class);
+        calls = new NestedCalls(fixture);
+        if (tracer) {
+            fixture.agent().getTracerLib().output(new ZorkaSubmitter<SymbolicRecord>() {
+                @Override
+                public boolean submit(SymbolicRecord obj) {
+                    return out.add((TraceRecord) obj);
+                }
+            });
+        }
+    }
+
+    Object call(String sdef, String method, Object[] args, NestedCalls.Body body) {
+        return call(sdef, KEYED, method, args, body);
+    }
+
+    /** {@link NestedCalls#call} with checked exceptions wrapped. */
+    Object call(String sdef, String className, String method, Object[] args, NestedCalls.Body body) {
+        try {
+            return calls.call(sdef, className, method, args, body);
+        } catch (RuntimeException | Error e) {
+            throw e;
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+    }
+
+    void begin(Object key, String url, Object carrier) {
+        call("HTTP_EXT_KEYED_BEGIN", "begin", new Object[]{null, key, url, carrier}, null);
+    }
+
+    void end(Object key, Object status, Throwable ex) {
+        call("HTTP_EXT_KEYED_END", "end", new Object[]{null, key, status, ex}, null);
+    }
+
+    void status(Object key, Object status) {
+        call("HTTP_EXT_KEYED_STATUS", "status", new Object[]{null, key, status}, null);
+    }
+
+    void resends(Object key, int n) {
+        call("HTTP_EXT_KEYED_RESENDS", "resends", new Object[]{null, key, n}, null);
+    }
+
+    void inject(Object key, Object carrier) {
+        call("HTTP_EXT_KEYED_INJECT", "inject", new Object[]{null, key, carrier}, null);
+    }
+
+    void claim(Object key) {
+        call("HTTP_EXT_CLAIM", "claim", new Object[]{null, key}, null);
+    }
+
+    /** An outer client request ({@code HTTP_EXT_OUTER}, carrier {@code headers}) running the body; returns status. */
+    Object outer(Map<String, String> headers, String url, NestedCalls.Body body) {
+        try {
+            return calls.call("HTTP_EXT_OUTER", "com.example.http.OuterClient", "execute",
+                new Object[]{null, headers, url}, body);
+        } catch (RuntimeException | Error e) {
+            throw e;
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+    }
+
+    /** A deferred wire client call ({@code HTTP_EXT_WIRE_DEFERRED}) on the request {@code req}, running the body. */
+    Object deferred(Map<String, String> req, String url, NestedCalls.Body body) {
+        try {
+            return calls.call("HTTP_EXT_WIRE_DEFERRED", "com.example.http.WireClient", "sendDeferred",
+                new Object[]{null, req, url}, body);
+        } catch (RuntimeException | Error e) {
+            throw e;
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+    }
+
+    /** A servlet request running the body (a server Span above the client calls). */
+    void server(Runnable body) {
+        try {
+            calls.call("SERVLET_HTTP", "com.example.http.TestServlet", "service",
+                new Object[]{new FakeServlet(), new FakeServletRequest("/front", "GET", null),
+                    new FakeServletResponse(200)}, () -> {
+                    body.run();
+                    return null;
+                });
+        } catch (RuntimeException | Error e) {
+            throw e;
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+    }
+
+    List<TraceRecord> submitted() {
+        synchronized (out) {
+            return new ArrayList<TraceRecord>(out);
+        }
+    }
+
+    /** @return the submitted Spans of Trace Type {@code http} with {@code span.kind=CLIENT} */
+    List<TraceRecord> clientSpans() {
+        List<TraceRecord> ret = new ArrayList<TraceRecord>();
+        for (TraceRecord r : submitted()) {
+            if ("CLIENT".equals(attrs(r).get("span.kind"))) {
+                ret.add(r);
+            }
+        }
+        return ret;
+    }
+
+    Map<String, Object> attrs(TraceRecord r) {
+        Map<String, Object> ret = new LinkedHashMap<String, Object>();
+        if (r.getAttrs() != null) {
+            for (Map.Entry<Integer, Object> e : r.getAttrs().entrySet()) {
+                ret.put(fixture.symbols().symbolName(e.getKey()), e.getValue());
+            }
+        }
+        return ret;
+    }
+
+    long zabbix(String key) {
+        return ((Number) fixture.zabbix(key)).longValue();
+    }
+
+    @Override
+    public void close() {
+        fixture.close();
+    }
+}

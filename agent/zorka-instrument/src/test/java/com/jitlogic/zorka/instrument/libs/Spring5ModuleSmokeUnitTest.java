@@ -3,10 +3,6 @@ package com.jitlogic.zorka.instrument.libs;
 import com.jitlogic.zorka.common.tracedata.DTraceContext;
 import com.jitlogic.zorka.core.spy.SpyLib;
 import com.jitlogic.zorka.core.spy.TracerLib;
-import com.jitlogic.zorka.instrument.libs.fake.FakeClientRequest;
-import com.jitlogic.zorka.instrument.libs.fake.FakeClientResponse;
-import com.jitlogic.zorka.instrument.libs.fake.FakeClientResponse7;
-import com.jitlogic.zorka.instrument.libs.fake.FakeHttpHeaders;
 import com.jitlogic.zorka.instrument.libs.fake.FakeRabbit;
 import com.jitlogic.zorka.instrument.test.support.ContextHeaders;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
@@ -14,7 +10,6 @@ import com.jitlogic.zorka.instrument.test.support.ReadOnlyCarriers;
 import org.junit.After;
 import org.junit.Test;
 
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -75,165 +70,12 @@ public class Spring5ModuleSmokeUnitTest {
     @Test
     public void webProbesFollowTheirProbeGroups() {
         start(false, "http.server.instrument", "no");
-        assertTrue(fixture.sdefs().containsKey("SPRING_WEB_HTTP_CLIENT"));
         assertTrue(fixture.sdefs().containsKey("SPRING_AMQP_RABBIT_SEND"));
+        assertFalse("the client Probe is Module http/spring-client", fixture.sdefs().containsKey("SPRING_WEB_HTTP_CLIENT"));
         fixture.close();
 
         start(false, "http.client.instrument", "no");
-        assertFalse(fixture.sdefs().containsKey("SPRING_WEB_HTTP_CLIENT"));
         assertTrue(fixture.sdefs().containsKey("SPRING_AMQP_RABBIT_SEND"));
-    }
-
-    // RestTemplate client
-
-    private Map<String, Object> clientRec(FakeHttpHeaders out, FakeHttpHeaders in) {
-        Map<String, Object> rec = new HashMap<String, Object>();
-        rec.put("REQ", new FakeClientRequest("http://shop/api", out, "POST"));
-        rec.put("RESP", new FakeClientResponse(in, 201));
-        rec.put("T", 2000000L);
-        return rec;
-    }
-
-    @Test
-    public void httpClientRecordsHeadersAndRequestAttributes() {
-        start(false, "http.headers", "yes", "http.headers.include", "Accept,X-Multi,content-type");
-        FakeHttpHeaders out = new FakeHttpHeaders().with("Accept", "text/html").with("X-Multi", "a", "b");
-        FakeHttpHeaders in = new FakeHttpHeaders().with("Content-Type", "application/json");
-
-        Map<String, Object> rec = fixture.run("SPRING_WEB_HTTP_CLIENT", clientRec(out, in),
-            SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
-        Map<String, Object> attrs = fixture.traceAttrs();
-
-        assertNotNull(rec);
-        assertEquals(attrs.toString(), "http://shop/api", attrs.get("url.full"));
-        assertEquals("shop", attrs.get("server.address"));
-        assertEquals("the default port of the scheme", 80, ((Number) attrs.get("server.port")).intValue());
-        assertEquals("POST", attrs.get("http.request.method"));
-        assertEquals("201", attrs.get("http.response.status_code"));
-        assertEquals("CLIENT", attrs.get("span.kind"));
-        assertEquals("http", fixture.traceType());
-        assertEquals("text/html", attrs.get("http.request.header.accept"));
-        assertEquals("first value", "a", attrs.get("http.request.header.x-multi"));
-        assertEquals("application/json", attrs.get("http.response.header.content-type"));
-        assertEquals(1L, calls("http.client.calls[POST,shop,201]"));
-        assertEquals(1L, calls("http.client.calls[]"));
-    }
-
-    @Test
-    public void httpClientCopiesNoHeaderByDefault() {
-        start(false);
-        FakeHttpHeaders out = new FakeHttpHeaders().with("Accept", "text/html").with("Authorization", "Bearer S");
-        fixture.run("SPRING_WEB_HTTP_CLIENT", clientRec(out, new FakeHttpHeaders().with("Set-Cookie", "s=1")),
-            SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
-
-        for (String k : fixture.traceAttrs().keySet()) {
-            assertFalse(k, k.startsWith("http.request.header.") || k.startsWith("http.response.header."));
-        }
-    }
-
-    @Test
-    public void httpClientStatusOfASpring7ResponseComesFromGetStatusCode() {
-        start(false);
-        Map<String, Object> rec = new HashMap<String, Object>();
-        rec.put("REQ", new FakeClientRequest("http://shop/api", new FakeHttpHeaders(), "GET"));
-        rec.put("RESP", new FakeClientResponse7(new FakeHttpHeaders(), 204));
-        rec.put("T", 2000000L);
-
-        fixture.run("SPRING_WEB_HTTP_CLIENT", rec, SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
-
-        assertEquals(fixture.traceAttrs().toString(), "204", fixture.traceAttrs().get("http.response.status_code"));
-    }
-
-    @Test
-    public void httpClientWithoutAHostStillCountsAndHasNoServerAttributes() {
-        start(false);
-        Map<String, Object> rec = new HashMap<String, Object>();
-        rec.put("REQ", new FakeClientRequest("/relative", new FakeHttpHeaders(), "GET"));
-        rec.put("RESP", new FakeClientResponse(new FakeHttpHeaders(), 200));
-        rec.put("T", 2000000L);
-
-        fixture.run("SPRING_WEB_HTTP_CLIENT", rec, SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
-
-        assertFalse(fixture.traceAttrs().containsKey("server.address"));
-        assertFalse(fixture.traceAttrs().containsKey("server.port"));
-        assertEquals(1L, calls("http.client.calls[GET]"));
-        assertEquals(1L, calls("http.client.calls[]"));
-    }
-
-    @Test
-    public void httpClientWritesContextToEmptyHeaders() {
-        start(true);
-        FakeHttpHeaders out = new FakeHttpHeaders().with("Accept", "text/html");
-        Map<String, Object> rec = clientRec(out, new FakeHttpHeaders());
-        rec.put("DTRACE", dtraceContext());
-
-        fixture.run("SPRING_WEB_HTTP_CLIENT", rec, SpyLib.ON_ENTER);
-
-        Map<String, String> expected = ContextHeaders.expected(rec);
-        assertTrue(expected.toString(), expected.containsKey("x-b3-traceid"));
-        for (Map.Entry<String, String> e : expected.entrySet()) {
-            assertEquals(e.getKey(), Collections.singletonList(e.getValue()), out.get(e.getKey()));
-        }
-        assertEquals("text/html", out.get("Accept").get(0));
-        assertEquals(expected.size() + 1, out.size());
-        assertEquals("CLIENT", fixture.traceAttrs().get("span.kind"));
-    }
-
-    @Test
-    public void httpClientKeepsAnExistingTraceparentAndLinksIt() {
-        start(true);
-        FakeHttpHeaders out = new FakeHttpHeaders().with("Traceparent", TRACEPARENT);
-        Map<String, Object> rec = clientRec(out, new FakeHttpHeaders());
-        rec.put("DTRACE", dtraceContext());
-
-        fixture.run("SPRING_WEB_HTTP_CLIENT", rec, SpyLib.ON_ENTER);
-
-        assertEquals(1, out.size());
-        assertEquals(Collections.singletonList(TRACEPARENT), out.get("Traceparent"));
-        assertEquals(LINK, fixture.traceAttrs().get("zorka.links"));
-    }
-
-    @Test
-    public void httpClientSkipsReadOnlyHeadersWithOneDebugLineAndNoAgentError() {
-        start(true, ReadOnlyCarriers.DEBUG_LOG, "DEBUG");
-        final FakeHttpHeaders out = new FakeHttpHeaders().readOnly();
-
-        ReadOnlyCarriers.assertSkipped(fixture, "SPRING_WEB_HTTP_CLIENT", () -> {
-            Map<String, Object> rec = clientRec(out, new FakeHttpHeaders());
-            rec.put("DTRACE", dtraceContext());
-            return rec;
-        }, out::writes);
-
-        assertTrue(out.isEmpty());
-    }
-
-    @Test
-    public void httpClientAddsNoHeadersWithoutDtraceContext() {
-        start(false);
-        FakeHttpHeaders out = new FakeHttpHeaders();
-        Map<String, Object> rec = clientRec(out, new FakeHttpHeaders());
-        rec.put("x-b3-traceid", "stray");
-
-        fixture.run("SPRING_WEB_HTTP_CLIENT", rec, SpyLib.ON_ENTER);
-
-        assertTrue(out.toString(), out.isEmpty());
-    }
-
-    @Test
-    public void httpClientCanBeSwitchedOff() {
-        start(false, "http.client.instrument", "no");
-        assertFalse(fixture.sdefs().containsKey("SPRING_WEB_HTTP_CLIENT"));
-    }
-
-    @Test
-    public void httpClientTraceFollowsHttpTrace() {
-        start(false, "http.trace", "no");
-        Map<String, Object> rec = clientRec(new FakeHttpHeaders().with("A", "1"), new FakeHttpHeaders());
-
-        fixture.run("SPRING_WEB_HTTP_CLIENT", rec, SpyLib.ON_ENTER);
-
-        assertNull(fixture.traceAttrs().get("http.request.header.a"));
-        assertNull(fixture.traceAttrs().get("url.full"));
     }
 
     // RabbitMQ

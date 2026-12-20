@@ -45,6 +45,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.LongAdder;
+import java.util.function.BiConsumer;
 
 /**
  * The shared HTTP span model (Module {@code http}): the Probe Groups {@code http.server} and {@code http.client},
@@ -184,7 +185,9 @@ public class HttpModule extends AgentModule {
     private final SpyProcessor markRecordError;
     private final CarrierAccess servletHeaders;
 
-    private final RequestRegistry registry;
+    private final RequestRegistry<ServerRequest> registry;
+    /** Client keys: keyed requests under their keys, and keys claimed to a thread's request. */
+    private final RequestRegistry<ClientSlot> clients;
     private final ThreadLocal<ServerRequest> boundServer = new ThreadLocal<ServerRequest>();
     private final ThreadLocal<ClientSlot> clientSlot = new ThreadLocal<ClientSlot>();
 
@@ -211,14 +214,17 @@ public class HttpModule extends AgentModule {
         clientDuration = stats ? clientGroup.metrics().call("http.client.request.duration", "s", "http.client",
             "http.request.method", "server.address", "http.response.status_code") : null;
 
-        registry = new RequestRegistry(cfg.intValue("tracer.async.max", 10000),
+        registry = new RequestRegistry<ServerRequest>(cfg.intValue("tracer.async.max", 10000),
             cfg.longValue("tracer.async.timeout", 300000L) * 1000000L, System::nanoTime, this::expired);
+        clients = new RequestRegistry<ClientSlot>(cfg.intValue("tracer.async.max", 10000),
+            cfg.longValue("tracer.async.timeout", 300000L) * 1000000L, System::nanoTime, s -> s.end());
 
         if (stats) {
             final GaugeMetric active = serverGroup.metrics().gauge("http.server.active_requests", "{request}",
                 "http.server.active_requests");
             serverGroup.metrics().onCollect(() -> {
                 registry.sweep();
+                clients.sweep();
                 active.set(activeRequests.sum());
             });
         }
@@ -906,15 +912,26 @@ public class HttpModule extends AgentModule {
      * point holds no headers. Without an outer request it acts as {@link #clientBegin}, owning the request.
      */
     public SpyProcessor wireBegin(final String carrierField, final CarrierAccess access) {
-        final ClientOpen open = new ClientOpen(carrierField, access, true);
-        final SpyProcessor linkApp = carrierField != null && access != null
+        return wireBegin(carrierField, access, false);
+    }
+
+    /**
+     * {@link #wireBegin(String, CarrierAccess)}; {@code deferred} is for a wire client whose request carrier cannot
+     * be written (an immutable request): the headers are written later, per attempt and on any thread, into carriers
+     * made from it, by {@link #injectClaimed} on a key claimed to this request. Owning the request, it only reads the
+     * carrier: a trace context the application set becomes a link of the client Span and nothing is injected;
+     * otherwise the client Span's context is made once and kept for {@code injectClaimed}. Inner, it writes nothing.
+     */
+    public SpyProcessor wireBegin(final String carrierField, final CarrierAccess access, final boolean deferred) {
+        final ClientOpen open = new ClientOpen(carrierField, access, true, deferred);
+        final SpyProcessor linkApp = !deferred && carrierField != null && access != null
             ? ctx.tracer().linkFrom(carrierField, access) : null;
         return rec -> {
             ClientSlot s = clientSlot.get();
             if (s != null && !s.wire) {
                 s.attempts++;
                 rec.put(F_WIRE_INNER, s);
-                if (s.ctxHeaders != null && linkApp != null) {
+                if (linkApp != null && s.ctxHeaders != null) {
                     injectAtWire(rec, carrierField, access, linkApp, s.ctxHeaders);
                 }
                 return rec;
@@ -959,12 +976,24 @@ public class HttpModule extends AgentModule {
         if (carrier == null || ctxHeaders.isEmpty()) {
             return;
         }
+        if (hasContext(access, carrier)) {
+            linkApp.process(rec);
+            return;
+        }
+        writeCtx(access, carrier, ctxHeaders);
+    }
+
+    /** @return true when the carrier holds a trace context (one the application set) */
+    private static boolean hasContext(CarrierAccess access, Object carrier) {
         for (String h : CTX_PRESENT) {
             if (getHeader(access, carrier, h) != null) {
-                linkApp.process(rec);
-                return;
+                return true;
             }
         }
+        return false;
+    }
+
+    private static void writeCtx(CarrierAccess access, Object carrier, Map<String, String> ctxHeaders) {
         try {
             for (Map.Entry<String, String> e : ctxHeaders.entrySet()) {
                 access.set(carrier, e.getKey(), e.getValue());
@@ -979,24 +1008,306 @@ public class HttpModule extends AgentModule {
         return clientSlot.get() != null;
     }
 
+    // Keyed client requests and claimed keys
+
+    /**
+     * Claims a wire client's per-request object (a connection, an exchange) for the calling thread's open client
+     * request: a later begin on the key opens nothing, also on another thread or after that request ended, and the
+     * key's status and resends go to that request while it is open. Claims are weak, bounded by
+     * {@code tracer.async.max} and expire after {@code tracer.async.timeout}.
+     *
+     * @return true when the key is now claimed for the thread's request; false without an open request, for a null
+     * key, a key claimed or open already, or a full registry
+     */
+    public boolean claimClientRequest(Object key) {
+        ClientSlot s = clientSlot.get();
+        return s != null && key != null && !s.isEnded() && clients.put(key, s);
+    }
+
+    /** @return processor form of {@link #claimClientRequest} for the key in {@code keyField} */
+    public SpyProcessor claimClient(final String keyField) {
+        return rec -> {
+            claimClientRequest(rec.get(keyField));
+            return rec;
+        };
+    }
+
+    /** @return true when the key is claimed for a client request (not a keyed request of its own) */
+    public boolean clientClaimed(Object key) {
+        ClientSlot s = key != null ? clients.get(key) : null;
+        return s != null && !s.owns(key);
+    }
+
+    /**
+     * Last ENTER processor of a keyed client begin point ({@code F_METHOD}, {@code F_URL} set before it), for a
+     * client whose request ends on another thread or in a later call. A key claimed or open already gives nothing.
+     * Inside an open client request it claims the key (see {@link #claimClientRequest}) and writes the headers that
+     * request captured for its wire calls into the carrier, if any (never over a context the carrier holds).
+     * Otherwise it opens a keyed request: with {@code http.trace}, an {@code http} Async Span under the key with the
+     * client attributes, and the trace context injected into the carrier in {@code carrierField} (null: none). It
+     * ends at {@link #asyncClientEnd}, once.
+     */
+    public SpyProcessor asyncClientBegin(final String keyField, final String carrierField, final CarrierAccess access) {
+        return rec -> {
+            Object key = rec.get(keyField);
+            if (key == null || clients.get(key) != null) {
+                return rec;
+            }
+            Object carrier = carrierField != null ? rec.get(carrierField) : null;
+            ClientSlot s = clientSlot.get();
+            if (s != null) {
+                Map<String, String> captured = s.ctxHeaders;
+                if (claimClientRequest(key) && carrier != null && captured != null
+                    && !hasContext(access, carrier)) {
+                    writeCtx(access, carrier, captured);
+                }
+                return rec;
+            }
+            Object m = rec.get(F_METHOD);
+            String method = m != null ? m.toString() : null;
+            Object url = rec.get(F_URL);
+            ClientSlot k = new ClientSlot(System.nanoTime(), method, host(url), false, false, trace, key);
+            if (!clients.put(key, k) || !trace) {
+                return rec;
+            }
+            final Tracer tracer = ctx.tracer();
+            tracer.asyncSpanBegin(TraceTypes.HTTP, key);
+            for (Map.Entry<String, String> e : ctx.agentAttrs().entrySet()) {
+                tracer.asyncSpanAttr(key, e.getKey(), e.getValue());
+            }
+            if (method != null) {
+                tracer.asyncSpanAttr(key, "http.request.method", method);
+            }
+            urlAttrs(url, (n, v) -> tracer.asyncSpanAttr(key, n, v));
+            if (dtrace && carrier != null) {
+                tracer.asyncSpanInject(key, Tracer.DFK_CLIENT, carrier, access);
+            } else {
+                tracer.asyncSpanAttr(key, "span.kind", "CLIENT");
+            }
+            return rec;
+        };
+    }
+
+    /** @return the request of the key in {@code keyField} (keyed or claimed), or of the thread for a null field */
+    private ClientSlot target(Map<String, Object> rec, String keyField) {
+        if (keyField == null) {
+            return clientSlot.get();
+        }
+        Object key = rec.get(keyField);
+        return key != null ? clients.get(key) : null;
+    }
+
+    /**
+     * @return reports the status in {@code statusField} to the request of the key in {@code keyField} (keyed or
+     *         claimed; a null {@code keyField} means the thread's request); an ended request ignores it
+     */
+    public SpyProcessor clientStatus(final String keyField, final String statusField) {
+        return rec -> {
+            ClientSlot s = target(rec, keyField);
+            Object st = rec.get(statusField);
+            if (s != null && st != null && !s.isEnded()) {
+                s.wireStatus = st;
+            }
+            return rec;
+        };
+    }
+
+    /**
+     * @return reports resends (a {@code Number} in {@code countField}) to the request of the key in {@code keyField}
+     *         as {@link #clientStatus} does: added to the earlier ones, or replacing them when {@code replace}
+     */
+    public SpyProcessor clientResends(final String keyField, final String countField, final boolean replace) {
+        return rec -> {
+            ClientSlot s = target(rec, keyField);
+            Object n = rec.get(countField);
+            if (s != null && n instanceof Number && !s.isEnded()) {
+                if (replace) {
+                    s.setResends(((Number) n).intValue());
+                } else {
+                    s.addResends(((Number) n).intValue());
+                }
+            }
+            return rec;
+        };
+    }
+
+    /**
+     * @return sets attribute {@code attrName} from {@code srcField} on the client Span of the key in
+     *         {@code keyField} (a keyed request's Async Span; a null field: the thread's request), with
+     *         {@code http.trace}; nothing for a key claimed to a request of another thread, or an ended request
+     */
+    public SpyProcessor clientAttr(final String keyField, final String attrName, final String srcField) {
+        return rec -> {
+            ClientSlot s = target(rec, keyField);
+            Object v = rec.get(srcField);
+            if (s == null || v == null || !s.traced || s.isEnded()) {
+                return rec;
+            }
+            Object key = keyField != null ? rec.get(keyField) : null;
+            if (s.owns(key)) {
+                ctx.tracer().asyncSpanAttr(key, attrName, v);
+            } else if (s == clientSlot.get()) {
+                ctx.tracer().newAttr(attrName, v);
+            }
+            return rec;
+        };
+    }
+
+    /** @return marks the keyed request of the key in {@code keyField}: its next {@link #clientResponse} ends it */
+    public SpyProcessor clientLastResponse(final String keyField) {
+        return rec -> {
+            Object key = rec.get(keyField);
+            ClientSlot s = key != null ? clients.get(key) : null;
+            if (s != null && s.owns(key)) {
+                s.lastResponse = true;
+            }
+            return rec;
+        };
+    }
+
+    /**
+     * @return a response of the request of the key in {@code keyField}: {@link #clientStatus} with
+     *         {@code statusField}, then, for a keyed request marked by {@link #clientLastResponse}, its end
+     *         ({@link #asyncClientEnd})
+     */
+    public SpyProcessor clientResponse(final String keyField, final String statusField) {
+        final SpyProcessor status = clientStatus(keyField, statusField);
+        return rec -> {
+            status.process(rec);
+            Object key = rec.get(keyField);
+            ClientSlot s = key != null ? clients.get(key) : null;
+            if (s != null && s.owns(key) && s.lastResponse) {
+                endKeyed(s, key, rec.get(statusField), null);
+            }
+            return rec;
+        };
+    }
+
+    /**
+     * The end of a keyed request, once (later ends change nothing; the key stays known, so a later begin on it opens
+     * nothing): status ({@code statusField}, else the last one reported), {@code http.request.resend_count}, the
+     * error rule of the client begin points ({@code errorField}: an exception; else a status of 400 or more is the
+     * {@code error.type}), the end of the Async Span and one {@code http.client.request.duration} from its begin
+     * (also with {@code http.trace} off). On a claimed key it only reports the status. Null fields are allowed.
+     */
+    public SpyProcessor asyncClientEnd(final String keyField, final String statusField, final String errorField) {
+        return rec -> {
+            Object key = rec.get(keyField);
+            ClientSlot s = key != null ? clients.get(key) : null;
+            if (s == null) {
+                return rec;
+            }
+            Object st = statusField != null ? rec.get(statusField) : null;
+            if (!s.owns(key)) {
+                if (st != null && !s.isEnded()) {
+                    s.wireStatus = st;
+                }
+                return rec;
+            }
+            endKeyed(s, key, st, errorField != null ? rec.get(errorField) : null);
+            return rec;
+        };
+    }
+
+    private void endKeyed(ClientSlot s, Object key, Object status, Object ex) {
+        if (!s.end()) {
+            return;
+        }
+        if (status == null) {
+            status = s.wireStatus;
+        }
+        String st = status != null ? status.toString() : null;
+        String errorType = ex instanceof Throwable ? ex.getClass().getName()
+            : statusCode(st) >= 400 ? st : null;
+        if (s.traced) {
+            Tracer tracer = ctx.tracer();
+            if (st != null) {
+                tracer.asyncSpanAttr(key, "http.response.status_code", st);
+            }
+            int resends = s.resendCount();
+            if (resends >= 1) {
+                tracer.asyncSpanAttr(key, "http.request.resend_count", resends);
+            }
+            if (errorType != null) {
+                tracer.asyncSpanAttr(key, "error.type", errorType);
+                String msg = message(ex);
+                if (msg != null) {
+                    tracer.asyncSpanAttr(key, "exception.message", msg);
+                }
+            }
+            tracer.asyncSpanEnd(key, ex instanceof Throwable ? ex : null);
+        }
+        if (clientDuration != null) {
+            clientDuration.record(System.nanoTime() - s.start, errorType, normMethod(s.method), s.address, st);
+        }
+    }
+
+    /**
+     * Per attempt, on any thread: writes the trace context of the request of the key in {@code keyField} into the
+     * carrier in {@code carrierField}. A keyed request injects its Async Span's context (never over a header the
+     * application set; an application context becomes a link). A key claimed to a request that captured its
+     * context ({@link #wireBegin(String, CarrierAccess, boolean)}, or an outer begin point without headers) gets
+     * those headers unless the carrier holds a context. Otherwise nothing.
+     */
+    public SpyProcessor injectClaimed(final String keyField, final String carrierField, final CarrierAccess access) {
+        return rec -> {
+            Object key = rec.get(keyField);
+            Object carrier = rec.get(carrierField);
+            ClientSlot s = key != null && carrier != null ? clients.get(key) : null;
+            if (s == null || s.isEnded()) {
+                return rec;
+            }
+            if (s.owns(key)) {
+                if (trace && dtrace) {
+                    ctx.tracer().asyncSpanInject(key, Tracer.DFK_CLIENT, carrier, access);
+                }
+            } else {
+                Map<String, String> captured = s.ctxHeaders;
+                if (captured != null && !hasContext(access, carrier)) {
+                    writeCtx(access, carrier, captured);
+                }
+            }
+            return rec;
+        };
+    }
+
+    /** @return the client key registry (for tests) */
+    RequestRegistry<ClientSlot> clients() {
+        return clients;
+    }
+
     /** Opens client slots for one begin point: the processors it needs, made once. */
     private final class ClientOpen {
         private final boolean wire;
         private final boolean injectAtWire;
+        /** Deferred wire begin: the context is captured for {@link #injectClaimed}, the carrier only read. */
+        private final boolean deferred;
+        private final String carrierField;
+        private final CarrierAccess access;
         private final SpyProcessor begin;
         private final SpyProcessor agentAttrs;
         private final SpyProcessor inject;
+        private final SpyProcessor linkApp;
 
         ClientOpen(String carrierField, CarrierAccess access, boolean wire) {
+            this(carrierField, access, wire, false);
+        }
+
+        ClientOpen(String carrierField, CarrierAccess access, boolean wire, boolean deferred) {
             Tracer tracer = ctx.tracer();
             this.wire = wire;
+            this.deferred = deferred;
+            this.carrierField = carrierField;
+            this.access = access;
             this.injectAtWire = !wire && carrierField == null;
             this.begin = trace ? tracer.begin(TraceTypes.HTTP, traceTime) : null;
             this.agentAttrs = trace ? tracer.formatAttrs(ctx.agentAttrs()) : null;
             // Inject at wire: the context is made once, captured, and written into each wire carrier.
             this.inject = !trace || !dtrace ? null
-                : injectAtWire ? tracer.injectContext(Tracer.DFK_CLIENT, F_CTX_CAPTURE, CAPTURE)
+                : injectAtWire || deferred ? tracer.injectContext(Tracer.DFK_CLIENT, F_CTX_CAPTURE, CAPTURE)
                 : tracer.injectContext(Tracer.DFK_CLIENT, carrierField, access);
+            this.linkApp = trace && deferred && carrierField != null && access != null
+                ? tracer.linkFrom(carrierField, access) : null;
         }
 
         void open(Map<String, Object> rec) {
@@ -1012,8 +1323,15 @@ public class HttpModule extends AgentModule {
                 agentAttrs.process(rec);
                 newAttr(tracer, "http.request.method", method);
                 urlAttrs(tracer, url);
-                if (inject != null) {
-                    if (injectAtWire) {
+                Object carrier = deferred && carrierField != null ? rec.get(carrierField) : null;
+                if (inject != null && carrier != null && hasContext(access, carrier)) {
+                    // the application's context: kept and linked; the Span still gets its child context (the
+                    // capturing inject, whose headers are dropped), so it stays in the caller's trace
+                    rec.remove(F_CTX_CAPTURE);
+                    inject.process(rec);
+                    linkApp.process(rec);
+                } else if (inject != null) {
+                    if (injectAtWire || deferred) {
                         Map<String, String> captured = new LinkedHashMap<String, String>();
                         rec.put(F_CTX_CAPTURE, captured);
                         inject.process(rec);
@@ -1033,6 +1351,7 @@ public class HttpModule extends AgentModule {
         if (clientSlot.get() == s) {
             clientSlot.remove();
         }
+        s.end();
         Object status = rec.get(F_STATUS);
         if (status == null) {
             status = s.wireStatus;
@@ -1046,8 +1365,9 @@ public class HttpModule extends AgentModule {
             if (st != null) {
                 tracer.newAttr("http.response.status_code", st);
             }
-            if (s.attempts - 1 >= 1) {
-                tracer.newAttr("http.request.resend_count", s.attempts - 1);
+            int resends = s.resendCount();
+            if (resends >= 1) {
+                tracer.newAttr("http.request.resend_count", resends);
             }
             if (errorType != null) {
                 tracer.newAttr("error.type", errorType);
@@ -1136,17 +1456,21 @@ public class HttpModule extends AgentModule {
     }
 
     private static void urlAttrs(Tracer tracer, Object url) {
+        urlAttrs(url, tracer::newAttr);
+    }
+
+    private static void urlAttrs(Object url, BiConsumer<String, Object> sink) {
         String full = fullUrl(url);
         if (full == null) {
             return;
         }
-        tracer.newAttr("url.full", full);
+        sink.accept("url.full", full);
         URI u = uri(url);
         if (u != null && u.getHost() != null) {
-            tracer.newAttr("server.address", u.getHost());
+            sink.accept("server.address", u.getHost());
             Integer port = u.getPort() >= 0 ? Integer.valueOf(u.getPort()) : defaultPort(u.getScheme());
             if (port != null) {
-                tracer.newAttr("server.port", port);
+                sink.accept("server.port", port);
             }
         }
     }
@@ -1304,7 +1628,7 @@ public class HttpModule extends AgentModule {
     }
 
     /** @return the key registry (for tests) */
-    RequestRegistry registry() {
+    RequestRegistry<ServerRequest> registry() {
         return registry;
     }
 }

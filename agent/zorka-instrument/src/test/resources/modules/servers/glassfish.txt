@@ -101,16 +101,6 @@ sdef SERVLET_HTTP probe ENTER SpyTimeProbe(T1)
 sdef SERVLET_HTTP probe ERROR SpyReturnProbe(EX)
 sdef SERVLET_HTTP probe ERROR SpyTimeProbe(T2)
 sdef SERVLET_HTTP probe RETURN SpyTimeProbe(T2)
-sdef SUN_HTTP_CLIENT_CONNECT chain ENTER: TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=-1000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="http"} | TraceAttrProcessor{attrs={"span.kind"="CLIENT"}, traceId="<null>", type=2} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | InjectContextProcessor{carrierField="THIS", logged=false, spanKind=1048576}
-sdef SUN_HTTP_CLIENT_CONNECT chain ERROR: TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
-sdef SUN_HTTP_CLIENT_CONNECT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom | TraceAttrProcessor{attrs={"http.response.status_code"="${STATUS}"}, traceId="<null>", type=2} | TraceAttrProcessor{attrs={"http.request.method"="${THIS.requestMethod}"}, traceId="<null>", type=2}
-sdef SUN_HTTP_CLIENT_CONNECT group http.client
-sdef SUN_HTTP_CLIENT_CONNECT match 500: sun.net.www.protocol.http.HttpURLConnection/plainConnect0  (**)**, [a=0x0000,f=0x0019]
-sdef SUN_HTTP_CLIENT_CONNECT probe ENTER SpyArgProbe(THIS, 0)
-sdef SUN_HTTP_CLIENT_CONNECT probe ENTER SpyTimeProbe(T1)
-sdef SUN_HTTP_CLIENT_CONNECT probe ERROR SpyTimeProbe(T2)
-sdef SUN_HTTP_CLIENT_CONNECT probe RETURN SpyReturnProbe(STATUS)
-sdef SUN_HTTP_CLIENT_CONNECT probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]

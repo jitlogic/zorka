@@ -18,15 +18,9 @@
 package com.jitlogic.zorka.instrument.agent;
 
 import com.jitlogic.zorka.api.AgentModule;
-import com.jitlogic.zorka.api.CarrierAccess;
-import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
-import com.jitlogic.zorka.api.Spy;
-import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.api.TaskHandle;
-import com.jitlogic.zorka.api.TraceTypes;
-import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.api.ZabbixKey;
 import com.jitlogic.zorka.common.util.FileTrapper;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
@@ -36,15 +30,12 @@ import com.jitlogic.zorka.core.perfmon.HiccupMeter;
 import com.jitlogic.zorka.core.perfmon.PerfMonLib;
 import com.jitlogic.zorka.core.perfmon.ThreadMonitor;
 import com.jitlogic.zorka.core.perfmon.ThreadMonitorDumper;
-import com.jitlogic.zorka.instrument.http.HttpModule;
 
 import java.lang.management.ManagementFactory;
-import java.net.URL;
-import java.net.URLConnection;
 
 /**
- * JVM monitoring (Module {@code jvm}): hiccup meter, thread monitor and dumper, HTTP client tracing of the JDK's
- * {@code HttpURLConnection}, and the {@code jvm.*} Zabbix keys of the JVM templates.
+ * JVM monitoring (Module {@code jvm}): hiccup meter, thread monitor and dumper, and the {@code jvm.*} Zabbix keys of
+ * the JVM templates. The JDK's HTTP clients are Module {@code http/jdk-client}.
  */
 public class JvmModule extends AgentModule {
 
@@ -69,19 +60,6 @@ public class JvmModule extends AgentModule {
             ctx.onStop(() -> meter.stop());
         }
 
-        boolean trace = false;
-        boolean dtrace = false;
-        if (cfg.bool("tracer", false)) {
-            TracerModule tm = ctx.require(TracerModule.class);
-            trace = tm.traceEnabled();
-            dtrace = tm.dtraceEnabled();
-        }
-
-        cfg.obsolete("jvm.httpclient.trace", "use http.client.instrument");
-        if (trace) {
-            httpClientTrace(dtrace);
-        }
-
         if (cfg.bool("jvm.thread.monitor", false)) {
             threadMonitor(cfg, agent, perfmon);
         }
@@ -91,88 +69,6 @@ public class JvmModule extends AgentModule {
         }
 
         ZabbixModule.tagMetadata(ctx, "JVM");
-    }
-
-    /**
-     * {@code SUN_HTTP_CLIENT_CONNECT}: {@code HttpURLConnection} connects as {@code http} client Spans, with the tracer
-     * on; joins the Probe Group {@code http.client} by name, so this Module does not load {@code http}.
-     */
-    private void httpClientTrace(boolean dtrace) {
-        Spy spy = ctx.spy();
-        Tracer tracer = ctx.tracer();
-        // Null slots are skipped by the agent.
-        ctx.group("http.client").add(spy.instrument("SUN_HTTP_CLIENT_CONNECT")
-            .onEnter(spy.fetchArg("THIS", 0),
-                tracer.begin(TraceTypes.HTTP),
-                tracer.formatAttr("span.kind", "CLIENT"),
-                tracer.formatAttrs(ctx.agentAttrs()),
-                dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, "THIS", new HttpUrlConnectionCarrier(ctx.dyn())) : null)
-            .onReturn(spy.fetchRetVal("STATUS"))
-            .onError(tracer.markError())
-            .onSubmit(
-                httpClientUrl(tracer),
-                httpClientServer(tracer),
-                tracer.formatAttr("http.response.status_code", "${STATUS}"),
-                tracer.formatAttr("http.request.method", "${THIS.requestMethod}"))
-            .include(spy.byMethod(0, "sun.net.www.protocol.http.HttpURLConnection", "plainConnect0", null)));
-    }
-
-    /** Sets {@code url.full} of the connection's URL, without userinfo, query and fragment. */
-    private static SpyProcessor httpClientUrl(final Tracer tracer) {
-        return rec -> {
-            Object obj = rec.get("THIS");
-            String url = obj instanceof URLConnection ? HttpModule.fullUrl(((URLConnection) obj).getURL()) : null;
-            if (url != null) {
-                tracer.newAttr("url.full", url);
-            }
-            return rec;
-        };
-    }
-
-    /** Sets {@code server.address} and {@code server.port} (the default port of the scheme when the URL has none). */
-    private static SpyProcessor httpClientServer(final Tracer tracer) {
-        return rec -> {
-            Object obj = rec.get("THIS");
-            URL url = obj instanceof URLConnection ? ((URLConnection) obj).getURL() : null;
-            if (url != null && url.getHost() != null && !url.getHost().isEmpty()) {
-                tracer.newAttr("server.address", url.getHost());
-                int port = url.getPort() >= 0 ? url.getPort() : url.getDefaultPort();
-                if (port >= 0) {
-                    tracer.newAttr("server.port", port);
-                }
-            }
-            return rec;
-        };
-    }
-
-    /**
-     * Request headers of a {@code HttpURLConnection} before it connects: read with {@code getRequestProperty}, written
-     * to the JDK-internal header fields ({@code requests}, {@code userHeaders}). Best effort: a missing or
-     * inaccessible field is skipped; a connection that is already connected throws and is skipped by the agent.
-     */
-    static final class HttpUrlConnectionCarrier implements CarrierAccess {
-        private final Dyn dyn;
-
-        HttpUrlConnectionCarrier(Dyn dyn) {
-            this.dyn = dyn;
-        }
-
-        @Override
-        public String get(Object carrier, String name) {
-            return carrier instanceof URLConnection ? ((URLConnection) carrier).getRequestProperty(name) : null;
-        }
-
-        @Override
-        public void set(Object carrier, String name, String value) {
-            Object requests = dyn.field(carrier, "requests");
-            Object userHeaders = dyn.field(carrier, "userHeaders");
-            if (requests != null) {
-                dyn.callOrThrow(requests, "add", name, value);
-            }
-            if (userHeaders != null) {
-                dyn.callOrThrow(userHeaders, "add", name, value);
-            }
-        }
     }
 
     private void threadMonitor(ModuleConfig cfg, AgentInstance agent, PerfMonLib perfmon) {

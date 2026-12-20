@@ -6,7 +6,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Stands in for Spring's {@code HttpHeaders}: a {@code Map<String, List<String>>} with {@code add(String, String)}. */
+/**
+ * Stands in for Spring's {@code HttpHeaders}: a {@code Map<String, List<String>>} with {@code add(String, String)} and
+ * {@code set(String, String)}.
+ */
 public class FakeHttpHeaders extends LinkedHashMap<String, List<String>> implements FakeMultiValueMap<String, String> {
 
     public FakeHttpHeaders with(String name, String... values) {
@@ -27,13 +30,13 @@ public class FakeHttpHeaders extends LinkedHashMap<String, List<String>> impleme
     private boolean readOnly;
     private int writes;
 
-    /** Makes {@code add} throw, as Spring's read-only {@code HttpHeaders} do. */
+    /** Makes {@code add} and {@code set} throw, as Spring's read-only {@code HttpHeaders} do. */
     public FakeHttpHeaders readOnly() {
         readOnly = true;
         return this;
     }
 
-    /** Calls of {@code add}, failed ones included. */
+    /** Calls of {@code add} and {@code set}, failed ones included. */
     public int writes() {
         return writes;
     }
@@ -50,5 +53,14 @@ public class FakeHttpHeaders extends LinkedHashMap<String, List<String>> impleme
             put(key, l);
         }
         l.add(value);
+    }
+
+    /** Replaces the values of the header with one value. */
+    public void set(String key, String value) {
+        writes++;
+        if (readOnly) {
+            throw new UnsupportedOperationException();
+        }
+        put(key, new ArrayList<String>(Arrays.asList(value)));
     }
 }

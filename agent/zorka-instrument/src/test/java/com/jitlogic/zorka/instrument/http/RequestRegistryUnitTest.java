@@ -15,8 +15,8 @@ public class RequestRegistryUnitTest {
     private final AtomicLong now = new AtomicLong(1000L);
     private final List<ServerRequest> expired = new ArrayList<ServerRequest>();
 
-    private RequestRegistry registry(int max, long timeout) {
-        return new RequestRegistry(max, timeout, now::get, expired::add);
+    private RequestRegistry<ServerRequest> registry(int max, long timeout) {
+        return new RequestRegistry<ServerRequest>(max, timeout, now::get, expired::add);
     }
 
     private static ServerRequest req() {
@@ -39,7 +39,7 @@ public class RequestRegistryUnitTest {
 
     @Test
     public void keysAreComparedByIdentity() {
-        RequestRegistry r = registry(10, 100);
+        RequestRegistry<ServerRequest> r = registry(10, 100);
         ServerRequest a = req();
         String key = new String("k");
 
@@ -51,7 +51,7 @@ public class RequestRegistryUnitTest {
 
     @Test
     public void aKeyHeldByAnotherRequestStays() {
-        RequestRegistry r = registry(10, 100);
+        RequestRegistry<ServerRequest> r = registry(10, 100);
         ServerRequest a = req(), b = req();
         Object key = new Object();
 
@@ -64,7 +64,7 @@ public class RequestRegistryUnitTest {
 
     @Test
     public void removeTakesEveryKeyOfTheRequest() {
-        RequestRegistry r = registry(10, 100);
+        RequestRegistry<ServerRequest> r = registry(10, 100);
         ServerRequest a = req();
         Object k1 = new Object(), k2 = new Object();
         r.put(k1, a);
@@ -79,7 +79,7 @@ public class RequestRegistryUnitTest {
 
     @Test
     public void boundRefusesKeysBeyondMax() {
-        RequestRegistry r = registry(2, 100);
+        RequestRegistry<ServerRequest> r = registry(2, 100);
         assertTrue(r.put(new Object(), req()));
         assertTrue(r.put(new Object(), req()));
         Object third = new Object();
@@ -91,7 +91,7 @@ public class RequestRegistryUnitTest {
 
     @Test
     public void expiredRequestIsRemovedAtLookupAndReported() {
-        RequestRegistry r = registry(10, 100);
+        RequestRegistry<ServerRequest> r = registry(10, 100);
         ServerRequest a = dispatched();
         Object key = new Object();
         r.put(key, a);
@@ -108,7 +108,7 @@ public class RequestRegistryUnitTest {
 
     @Test
     public void sweepExpiresWithoutLookup() {
-        RequestRegistry r = registry(10, 100);
+        RequestRegistry<ServerRequest> r = registry(10, 100);
         ServerRequest a = dispatched(), b = dispatched();
         r.put(new Object(), a);
         now.addAndGet(50);
@@ -125,7 +125,7 @@ public class RequestRegistryUnitTest {
 
     @Test
     public void expiryCountsFromTheFirstRegistration() {
-        RequestRegistry r = registry(10, 100);
+        RequestRegistry<ServerRequest> r = registry(10, 100);
         ServerRequest a = dispatched();
         Object k1 = new Object(), k2 = new Object();
         r.put(k1, a);
@@ -140,7 +140,7 @@ public class RequestRegistryUnitTest {
 
     @Test
     public void aRequestStillInItsDispatchNeverExpires() {
-        RequestRegistry r = registry(10, 100);
+        RequestRegistry<ServerRequest> r = registry(10, 100);
         ServerRequest a = req();
         Object key = new Object();
         r.put(key, a);
@@ -157,7 +157,7 @@ public class RequestRegistryUnitTest {
 
     @Test
     public void aCollectedHandOffKeyRemovesOnlyItsHandle() {
-        RequestRegistry r = registry(10, 100);
+        RequestRegistry<ServerRequest> r = registry(10, 100);
         ServerRequest a = dispatched();
         Object async = new Object(), handOff = new Object();
         r.put(async, a);
@@ -175,7 +175,7 @@ public class RequestRegistryUnitTest {
 
     @Test
     public void aCollectedKeyOfASyncRequestInItsDispatchRemovesOnlyItsHandle() {
-        RequestRegistry r = registry(10, 100);
+        RequestRegistry<ServerRequest> r = registry(10, 100);
         ServerRequest a = req();
         Object k1 = new Object(), k2 = new Object();
         r.put(k1, a);
@@ -191,7 +191,7 @@ public class RequestRegistryUnitTest {
 
     @Test
     public void aCollectedAsyncKeyExpiresTheRequestUnderAllItsKeys() {
-        RequestRegistry r = registry(10, 100);
+        RequestRegistry<ServerRequest> r = registry(10, 100);
         ServerRequest a = dispatched();
         Object async = new Object(), handOff = new Object();
         r.put(async, a);
@@ -210,7 +210,7 @@ public class RequestRegistryUnitTest {
 
     @Test
     public void emptyRegistryLookupIsCheap() {
-        RequestRegistry r = registry(10, 100);
+        RequestRegistry<ServerRequest> r = registry(10, 100);
         assertNull(r.get(new Object()));
         r.sweep();
         assertTrue(expired.isEmpty());

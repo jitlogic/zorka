@@ -25,7 +25,10 @@ import java.util.regex.Pattern;
 
 import static org.junit.Assert.*;
 
-/** The packaged agent jar starts a JVM ({@code -javaagent}, {@code -version}) with no agent error or stack trace. */
+/**
+ * The packaged agent jar starts a JVM ({@code -javaagent}, {@code -version}) with no agent error or stack trace, and
+ * opens the JDK packages of the HTTP client Probes (the JVM of the build is Java 9+).
+ */
 public class AgentPremainSmokeIT {
 
     private static final Pattern TRACE = Pattern.compile(
@@ -54,5 +57,8 @@ public class AgentPremainSmokeIT {
             assertFalse("agent error line: " + line + "\n" + diag, line.startsWith("ERROR:"));
         }
         assertFalse("stack trace in output\n" + diag, TRACE.matcher(r.output).find());
+        assertTrue("java.net opened\n" + diag, r.output.contains("ZORKA: opened java.base/java.net to the agent"));
+        assertTrue("jdk.internal.net.http opened\n" + diag,
+            r.output.contains("ZORKA: opened java.net.http/jdk.internal.net.http to the agent"));
     }
 }

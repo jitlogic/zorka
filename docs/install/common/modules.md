@@ -67,6 +67,13 @@ created by `init`; options: [Metrics](../monitor/metrics.md);
 Module Triggers: `javax.servlet`, `jakarta.servlet`; options: [http.server](../probes/http.server.md),
 [http.client](../probes/http.client.md);
 
+* `http/jdk-client` - the JDK's `HttpURLConnection` and `java.net.http.HttpClient` as HTTP clients; creates `http`;
+Module Triggers: `sun.net.www.protocol.http.HttpURLConnection`, `jdk.internal.net.http.HttpClientImpl`; options:
+[http.client](../probes/http.client.md);
+
+* `http/spring-client` - Spring's `RestTemplate` and `RestClient` requests (`ClientHttpRequest`); creates `http`;
+Module Trigger: `org.springframework.http.client.`; options: [http.client](../probes/http.client.md);
+
 * `http/spring-mvc` - Spring MVC route, handler method, resolved exception and view render on the `http` server Span
 (Probe Group `http.server`); Module Trigger: `org.springframework.web.servlet`; options: [http.server](../probes/http.server.md);
 
@@ -160,7 +167,7 @@ Trigger: `org.springframework.ldap`; options: [LDAP](../probes/ldap.md);
 is obsolete: it is ignored, with one warning when set); Module Trigger: `org.springframework`;
 options: [Spring](../libs/spring.md);
 
-* `libs/spring5` - `RestTemplate` clients, RabbitMQ; no Module Trigger, created by
+* `libs/spring5` - RabbitMQ (clients: `http/spring-client`, MVC: `http/spring-mvc`); no Module Trigger, created by
 `libs/spring`; options: [Spring](../libs/spring.md);
 
 * `libs/quartz` - Quartz job tracing and statistics; Module Trigger: `org.quartz`; options: [Quartz](../libs/quartz.md);

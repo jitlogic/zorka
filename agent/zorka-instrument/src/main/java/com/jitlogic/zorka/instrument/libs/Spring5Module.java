@@ -3,7 +3,6 @@ package com.jitlogic.zorka.instrument.libs;
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.CallMetric;
 import com.jitlogic.zorka.api.CarrierAccess;
-import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
@@ -11,7 +10,6 @@ import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
-import com.jitlogic.zorka.instrument.http.HttpModule;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -19,17 +17,15 @@ import java.util.Map;
 import java.util.function.BiConsumer;
 
 /**
- * Spring 5 (Module {@code libs/spring5}): {@code RestTemplate} client requests ({@code SPRING_WEB_HTTP_CLIENT}, an outer
- * client begin point in Probe Group {@code http.client}) and RabbitMQ sends and receives
- * ({@code SPRING_AMQP_RABBIT_SEND}, {@code SPRING_AMQP_RABBIT_RECV}). Spring MVC route, handler, resolved exception
- * and view render are the Module {@code http/spring-mvc}.
+ * Spring 5 (Module {@code libs/spring5}): RabbitMQ sends and receives ({@code SPRING_AMQP_RABBIT_SEND},
+ * {@code SPRING_AMQP_RABBIT_RECV}). Spring MVC route, handler, resolved exception and view render are the Module
+ * {@code http/spring-mvc}; client requests are the Module {@code http/spring-client}.
  */
 public class Spring5Module extends AgentModule {
 
     public Spring5Module(ModuleContext ctx) {
         super(ctx);
         TracerModule tm = ctx.require(TracerModule.class);
-        HttpModule http = ctx.require(HttpModule.class);
         ModuleConfig cfg = ctx.config();
 
         boolean trace = cfg.bool("spring.trace", tm.traceEnabled());
@@ -39,58 +35,11 @@ public class Spring5Module extends AgentModule {
         cfg.obsolete("spring.trace.time", "no Probe of libs/spring5 reads it any more");
         cfg.obsolete("spring.instrument.all", "use http.server.instrument");
         cfg.obsolete("spring.instrument.invocable.handler", "use http.server.instrument");
-        cfg.obsolete("spring.http.client", "use http.client.instrument");
-        cfg.obsolete("spring.http.client.trace", "use http.trace");
-        cfg.obsolete("spring.http.client.trace.time", "use http.trace.time");
         boolean dtrace = tm.dtraceEnabled();
         int dtraceFlags = tm.dtraceInputFlags();
 
-        httpClient(http);
-
         if (cfg.bool("spring.amqp.rabbit", true)) {
             rabbit(trace, stats, dtrace, dtraceFlags);
-        }
-    }
-
-    /** {@code RestTemplate}'s request execution: an outer client begin point of the HTTP span model. */
-    private void httpClient(HttpModule http) {
-        Spy spy = ctx.spy();
-        HttpHeadersCarrier headers = new HttpHeadersCarrier(ctx.dyn());
-        // Null slots are skipped by the agent.
-        http.clientGroup().add(spy.instrument("SPRING_WEB_HTTP_CLIENT")
-            .onEnter(spy.fetchArg(HttpModule.F_REQ, 0),
-                spy.get("HDR_OUT", HttpModule.F_REQ, "headers"),
-                spy.format(HttpModule.F_METHOD, "${REQ.method}"),
-                spy.get(HttpModule.F_URL, HttpModule.F_REQ, "URI"),
-                http.clientBegin("HDR_OUT", headers))
-            .onReturn(spy.fetchRetVal(HttpModule.F_RESP),
-                spy.get("HDR_IN", HttpModule.F_RESP, "headers"),
-                spy.format(HttpModule.F_STATUS, "${RESP.rawStatusCode|RESP.statusCode.value}"),
-                http.headerAttrs("HDR_OUT", headers, true),
-                http.headerAttrs("HDR_IN", headers, false))
-            .onError(spy.fetchError(HttpModule.F_EX))
-            .onSubmit(http.clientEnd())
-            .include(spy.byMethod("org.springframework.http.client.AbstractClientHttpRequest", "execute"))
-            .guard(HttpModule.CLIENT_GUARD));
-    }
-
-    /** Spring's {@code HttpHeaders}: {@code getFirst(String)} (case-insensitive), {@code add(String, String)}. */
-    private static final class HttpHeadersCarrier implements CarrierAccess {
-        private final Dyn dyn;
-
-        HttpHeadersCarrier(Dyn dyn) {
-            this.dyn = dyn;
-        }
-
-        @Override
-        public String get(Object carrier, String name) {
-            Object v = dyn.call(carrier, "getFirst", name);
-            return v != null ? v.toString() : null;
-        }
-
-        @Override
-        public void set(Object carrier, String name, String value) {
-            dyn.callOrThrow(carrier, "add", name, value);
         }
     }
 

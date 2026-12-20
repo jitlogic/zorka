@@ -28,17 +28,18 @@ import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
 /**
- * Server requests by key (an application object: an async context, an exchange), compared by identity and held
- * weakly, bounded in number ({@code tracer.async.max}) and in age ({@code tracer.async.timeout}); the pattern of
- * zorka-core's {@code AsyncTable}, which instrumentation code cannot import.
+ * Requests by key (an application object: an async context, an exchange, a client connection), compared by
+ * identity and held weakly, bounded in number ({@code tracer.async.max}) and in age ({@code tracer.async.timeout});
+ * the pattern of zorka-core's {@code AsyncTable}, which instrumentation code cannot import.
  * <p>
- * A lookup in an empty registry allocates nothing, so sync requests never pay for it. Only a request whose dispatch
- * has ended (an async request waiting for its terminal event) can expire: one registered longer than the timeout, or
- * one whose async key was collected (it can no longer be ended). An expired request is removed under all its keys
- * and handed to the expiry callback, at lookup or at {@link #sweep()}; the callback may see a request twice. Any
- * other collected key only loses its own entry.
+ * A lookup in an empty registry allocates nothing, so sync requests never pay for it. Only an
+ * {@linkplain RegistryEntry#expirable() expirable} request can expire: one registered longer than the timeout, or
+ * one {@linkplain RegistryEntry#lostWithKey() lost} with a collected key (it can no longer be ended). An expired
+ * request is removed under all its keys and handed to the expiry callback, at lookup or at {@link #sweep()}; the
+ * callback may see a request twice. Any other collected key only loses its own entry. A full registry first drops
+ * its {@linkplain RegistryEntry#evictable() evictable} requests (done ones) before it refuses a new key.
  */
-final class RequestRegistry {
+final class RequestRegistry<R extends RegistryEntry> {
 
     /** Weak key equal to another key of the same referent (by {@code ==}); a cleared key equals only itself. */
     static final class Key extends WeakReference<Object> {
@@ -68,13 +69,13 @@ final class RequestRegistry {
         }
     }
 
-    private final ConcurrentHashMap<Key, ServerRequest> map = new ConcurrentHashMap<Key, ServerRequest>();
+    private final ConcurrentHashMap<Key, R> map = new ConcurrentHashMap<Key, R>();
     private final ReferenceQueue<Object> queue = new ReferenceQueue<Object>();
     private final AtomicInteger size = new AtomicInteger();
     private final int max;
     private final long timeoutNanos;
     private final LongSupplier clock;
-    private final Consumer<ServerRequest> onExpiry;
+    private final Consumer<R> onExpiry;
 
     /**
      * @param max          most keys held
@@ -82,7 +83,7 @@ final class RequestRegistry {
      * @param clock        nanosecond time source
      * @param onExpiry     called once per expired request, after its keys are removed
      */
-    RequestRegistry(int max, long timeoutNanos, LongSupplier clock, Consumer<ServerRequest> onExpiry) {
+    RequestRegistry(int max, long timeoutNanos, LongSupplier clock, Consumer<R> onExpiry) {
         this.max = max;
         this.timeoutNanos = timeoutNanos;
         this.clock = clock;
@@ -100,17 +101,16 @@ final class RequestRegistry {
      * @return true when the key now maps to the request; false for a null key, a key held by another request, or
      * a full registry
      */
-    boolean put(Object key, ServerRequest req) {
+    boolean put(Object key, R req) {
         if (key == null || req == null) {
             return false;
         }
         drain();
-        ServerRequest cur = get(key);
+        R cur = get(key);
         if (cur != null) {
             return cur == req;
         }
-        if (size.incrementAndGet() > max) {
-            size.decrementAndGet();
+        if (!reserve()) {
             return false;
         }
         if (req.registered == 0) {
@@ -118,7 +118,7 @@ final class RequestRegistry {
             req.registered = now != 0 ? now : 1;
         }
         Key k = new Key(key, queue);
-        ServerRequest prev = map.putIfAbsent(k, req);
+        R prev = map.putIfAbsent(k, req);
         if (prev != null) {
             size.decrementAndGet();
             return prev == req;
@@ -128,11 +128,11 @@ final class RequestRegistry {
     }
 
     /** @return the live request of the key, or null; an expired one is removed and reported */
-    ServerRequest get(Object key) {
+    R get(Object key) {
         if (key == null || map.isEmpty()) {
             return null;
         }
-        ServerRequest r = map.get(new Key(key, null));
+        R r = map.get(new Key(key, null));
         if (r != null && expired(r, clock.getAsLong())) {
             expire(r);
             return null;
@@ -141,7 +141,7 @@ final class RequestRegistry {
     }
 
     /** Removes every key of the request. */
-    void remove(ServerRequest req) {
+    void remove(R req) {
         for (Object h : req.takeKeys()) {
             if (map.remove(h, req)) {
                 size.decrementAndGet();
@@ -156,19 +156,52 @@ final class RequestRegistry {
             return;
         }
         long now = clock.getAsLong();
-        for (Iterator<Map.Entry<Key, ServerRequest>> it = map.entrySet().iterator(); it.hasNext(); ) {
-            ServerRequest r = it.next().getValue();
+        for (Iterator<Map.Entry<Key, R>> it = map.entrySet().iterator(); it.hasNext(); ) {
+            R r = it.next().getValue();
             if (expired(r, now)) {
                 expire(r);
             }
         }
     }
 
-    private boolean expired(ServerRequest r, long now) {
-        return r.registered != 0 && r.isDispatched() && now - r.registered > timeoutNanos;
+    /** @return true when one more key fits (made room by {@link #evict()} if needed); the key is counted */
+    private boolean reserve() {
+        if (size.incrementAndGet() <= max) {
+            return true;
+        }
+        size.decrementAndGet();
+        if (!evict()) {
+            return false;
+        }
+        if (size.incrementAndGet() <= max) {
+            return true;
+        }
+        size.decrementAndGet();
+        return false;
     }
 
-    private void expire(ServerRequest r) {
+    /**
+     * Removes every {@linkplain RegistryEntry#evictable() evictable} request (one that is done), without calling the
+     * expiry callback.
+     *
+     * @return true when any key was removed
+     */
+    private boolean evict() {
+        boolean any = false;
+        for (R r : map.values()) {
+            if (r.evictable() && !r.keyHandles().isEmpty()) {
+                remove(r);
+                any = true;
+            }
+        }
+        return any;
+    }
+
+    private boolean expired(R r, long now) {
+        return r.registered != 0 && r.expirable() && now - r.registered > timeoutNanos;
+    }
+
+    private void expire(R r) {
         remove(r);
         onExpiry.accept(r);
     }
@@ -176,12 +209,11 @@ final class RequestRegistry {
     private void drain() {
         Reference<?> ref;
         while ((ref = queue.poll()) != null) {
-            ServerRequest r = map.remove(ref);
+            R r = map.remove(ref);
             if (r != null) {
                 size.decrementAndGet();
                 r.removeKey(ref);
-                // weak references to one referent are cleared together: a null async key means it was collected
-                if (r.isDispatched() && r.asyncKey() == null) {
+                if (r.lostWithKey()) {
                     expire(r);
                 }
             }

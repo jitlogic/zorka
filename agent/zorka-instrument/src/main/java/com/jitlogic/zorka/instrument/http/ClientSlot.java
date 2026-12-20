@@ -17,13 +17,17 @@
 
 package com.jitlogic.zorka.instrument.http;
 
+import java.lang.ref.WeakReference;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * The open client request of one thread: begun by an outer begin point or, without one, by a wire client. Used by
- * its thread only.
+ * One client request: the open request of a thread (begun by an outer begin point or, without one, by a wire
+ * client), or a keyed request (an Async Span under an application object, ended on any thread). A thread request is
+ * used by its thread, except through the keys claimed to it ({@link HttpModule#claimClientRequest}): those report
+ * status and resends to it from other threads until it ends.
  */
-final class ClientSlot {
+final class ClientSlot extends RegistryEntry {
 
     final long start;
     final String method;
@@ -33,21 +37,79 @@ final class ClientSlot {
     /** True when the outer begin point holds no request headers: every wire attempt injects. */
     final boolean injectAtWire;
     final boolean traced;
+    /** Key of a keyed request; null for a thread request. */
+    private final WeakReference<Object> key;
 
     /** Wire calls made for this request. */
-    int attempts;
-    /** Last status a wire record reported (an inner wire end). */
-    Object wireStatus;
+    volatile int attempts;
+    /** Resends a Probe saw besides the wire calls (redirects followed inside one call). */
+    private int resends;
+    /** Last status a wire record or a claimed key reported. */
+    volatile Object wireStatus;
     /** Trace context headers of the client Span, made once when the wire calls inject; null when they do not. */
-    Map<String, String> ctxHeaders;
+    volatile Map<String, String> ctxHeaders;
+    /** Keyed request: the next response is the final one. */
+    volatile boolean lastResponse;
+
+    private final AtomicBoolean ended = new AtomicBoolean();
 
     ClientSlot(long start, String method, String address, boolean wire, boolean injectAtWire, boolean traced) {
+        this(start, method, address, wire, injectAtWire, traced, null);
+    }
+
+    ClientSlot(long start, String method, String address, boolean wire, boolean injectAtWire, boolean traced,
+               Object key) {
         this.start = start;
         this.method = method;
         this.address = address;
         this.wire = wire;
         this.injectAtWire = injectAtWire;
         this.traced = traced;
+        this.key = key != null ? new WeakReference<Object>(key) : null;
         this.attempts = wire ? 1 : 0;
+    }
+
+    /** @return true when this is the keyed request of {@code k} (not a request {@code k} is claimed to) */
+    boolean owns(Object k) {
+        return key != null && k != null && key.get() == k;
+    }
+
+    /** @return true for the one call that ends the request */
+    boolean end() {
+        return ended.compareAndSet(false, true);
+    }
+
+    boolean isEnded() {
+        return ended.get();
+    }
+
+    synchronized void addResends(int n) {
+        resends += n;
+    }
+
+    synchronized void setResends(int n) {
+        resends = n;
+    }
+
+    /** @return {@code http.request.resend_count}: max(attempts - 1, 0) plus the resends reported */
+    synchronized int resendCount() {
+        return Math.max(attempts - 1, 0) + resends;
+    }
+
+    /** A keyed request ages out by time; a thread request only once it has ended (its claimed keys then linger). */
+    @Override
+    boolean expirable() {
+        return key != null || isEnded();
+    }
+
+    /** An ended request is held only to block a late re-begin of its keys: it gives way to a new key first. */
+    @Override
+    boolean evictable() {
+        return isEnded();
+    }
+
+    @Override
+    boolean lostWithKey() {
+        return key != null;
     }
 }

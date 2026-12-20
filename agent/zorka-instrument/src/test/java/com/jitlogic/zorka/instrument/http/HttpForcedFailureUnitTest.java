@@ -42,7 +42,7 @@ public class HttpForcedFailureUnitTest {
 
     @Test
     public void springClientResultIsUnchanged() throws Exception {
-        f = HttpDispatchFixture.start(new String[]{"http", "libs/spring5"});
+        f = HttpDispatchFixture.start(new String[]{"http", "http/spring-client"});
         Object req = f.instantiate("org.springframework.http.client.AbstractClientHttpRequest");
 
         assertEquals("response", req.getClass().getMethod("execute").invoke(req));

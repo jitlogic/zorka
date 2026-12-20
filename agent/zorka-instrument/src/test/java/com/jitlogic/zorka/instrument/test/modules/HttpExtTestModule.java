@@ -15,13 +15,15 @@ import java.util.Map;
  * on the fixture classes of {@code com.example.http}. An attribute through {@code serverAttr}, a key through
  * {@code serverKey}, the keyed {@code setServerAttr} and a route through {@code serverRoute} ({@code ExtCalls}); outer client begin points with
  * {@code CLIENT_GUARD} ({@code OuterClient}, with and without a carrier); a wire client with {@code WIRE_GUARD}
- * ({@code WireClient}).
+ * ({@code WireClient}, also the deferred form); keyed client requests and claimed keys ({@code KeyedCalls}, driven by
+ * {@code NestedCalls}).
  */
 public class HttpExtTestModule extends AgentModule {
 
     private static final String EXT = "com.example.http.ExtCalls";
     private static final String OUTER = "com.example.http.OuterClient";
     private static final String WIRE = "com.example.http.WireClient";
+    private static final String KEYED = "com.example.http.KeyedCalls";
 
     /** Headers in a {@code Map<String, String>}: case-insensitive get; set is a plain put (replaces a value). */
     public static final CarrierAccess MAP_CARRIER = new CarrierAccess() {
@@ -97,7 +99,38 @@ public class HttpExtTestModule extends AgentModule {
                 .onError(spy.fetchError(HttpModule.F_EX))
                 .onSubmit(http.wireEnd())
                 .include(spy.byMethod(WIRE, "send"))
-                .guard(HttpModule.WIRE_GUARD));
+                .guard(HttpModule.WIRE_GUARD),
+            spy.instrument("HTTP_EXT_WIRE_DEFERRED")
+                .onEnter(spy.fetchArg(HttpModule.F_REQ, 1), spy.fetchArg(HttpModule.F_URL, 2),
+                    spy.put(HttpModule.F_METHOD, "GET"),
+                    http.wireBegin(HttpModule.F_REQ, MAP_CARRIER, true))
+                .onReturn(spy.fetchRetVal(HttpModule.F_STATUS))
+                .onError(spy.fetchError(HttpModule.F_EX))
+                .onSubmit(http.wireEnd())
+                .include(spy.byMethod(WIRE, "sendDeferred"))
+                .guard(HttpModule.WIRE_GUARD),
+            spy.instrument("HTTP_EXT_KEYED_BEGIN")
+                .onEnter(spy.fetchArg("K", 1), spy.fetchArg(HttpModule.F_URL, 2), spy.fetchArg("C", 3),
+                    spy.put(HttpModule.F_METHOD, "GET"),
+                    http.asyncClientBegin("K", "C", MAP_CARRIER))
+                .include(spy.byMethod(KEYED, "begin")),
+            spy.instrument("HTTP_EXT_KEYED_END")
+                .onEnter(spy.fetchArg("K", 1), spy.fetchArg(HttpModule.F_STATUS, 2), spy.fetchArg(HttpModule.F_EX, 3),
+                    http.asyncClientEnd("K", HttpModule.F_STATUS, HttpModule.F_EX))
+                .include(spy.byMethod(KEYED, "end")),
+            spy.instrument("HTTP_EXT_KEYED_STATUS")
+                .onEnter(spy.fetchArg("K", 1), spy.fetchArg(HttpModule.F_STATUS, 2),
+                    http.clientStatus("K", HttpModule.F_STATUS))
+                .include(spy.byMethod(KEYED, "status")),
+            spy.instrument("HTTP_EXT_KEYED_RESENDS")
+                .onEnter(spy.fetchArg("K", 1), spy.fetchArg("N", 2), http.clientResends("K", "N", false))
+                .include(spy.byMethod(KEYED, "resends")),
+            spy.instrument("HTTP_EXT_KEYED_INJECT")
+                .onEnter(spy.fetchArg("K", 1), spy.fetchArg("C", 2), http.injectClaimed("K", "C", MAP_CARRIER))
+                .include(spy.byMethod(KEYED, "inject")),
+            spy.instrument("HTTP_EXT_CLAIM")
+                .onEnter(spy.fetchArg("K", 1), http.claimClient("K"))
+                .include(spy.byMethod(KEYED, "claim")));
     }
 
     /** @return a catalog with this Module only */
