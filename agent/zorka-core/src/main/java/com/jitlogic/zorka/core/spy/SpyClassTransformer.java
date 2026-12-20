@@ -331,61 +331,62 @@ public class SpyClassTransformer implements ClassFileTransformer {
         }
 
         long pt1 = System.nanoTime();
-
-        List<SpyDefinition> found = new ArrayList<SpyDefinition>();
-
-        if (log.isTraceEnabled()) {
-            log.trace("Encountered class: %s", className);
-        }
-
-        long st1 = System.nanoTime();
-        for (Map.Entry<String, SpyDefinition> e : sdefs.entrySet()) {
-            SpyDefinition sdef = e.getValue();
-            if (sdef.getMatcherSet().classMatch(clazzName)) {
-                if (log.isDebugEnabled()) {
-                    log.debug("MATCH: Class: " + clazzName + " matcher: " + sdef.getMatcherSet());
-                }
-                found.add(sdef);
-            }
-        }
-        long st2 = System.nanoTime();
-
-        spyLookups.logCall(st2 - st1);
-
-        long lt1 = System.nanoTime();
-        boolean tracerMatch = tracer.getMatcherSet().classMatch(clazzName);
-        long lt2 = System.nanoTime();
-
-        tracerLookups.logCall(lt2 - lt1);
-
         byte[] buf = cbf;
 
-        if (found.size() > 0 || tracerMatch) {
+        try {
+            List<SpyDefinition> found = new ArrayList<SpyDefinition>();
 
-            long tt1 = System.nanoTime();
-
-            if (log.isDebugEnabled()) {
-                log.debug("Transforming class: %s (sdefs found: %d; tracer match: %b)", className, found.size(), tracerMatch);
+            if (log.isTraceEnabled()) {
+                log.trace("Encountered class: %s", className);
             }
 
-            boolean doComputeFrames = computeFrames && (cbf[7] >= (byte) 0x32);
-
-            ClassReader cr = new ClassReader(cbf);
-            ClassLoader cl = effectiveLoader(classLoader);
-            int flags = doComputeFrames ? SpyClassWriter.COMPUTE_FRAMES : 0;
-            ClassWriter cw = useCustomResolver ? new SpyClassWriter(cr, flags, cl, resolver) : new ClassWriter(cr, flags);
-            SpyClassVisitor scv = createVisitor(classLoader, clazzName, found, tracer, cw);
-            cr.accept(scv, expandedFrames ? ClassReader.EXPAND_FRAMES : 0);
-
-            if(scv.wasBytecodeModified()) {
-                buf = cw.toByteArray();
+            long st1 = System.nanoTime();
+            for (Map.Entry<String, SpyDefinition> e : sdefs.entrySet()) {
+                SpyDefinition sdef = e.getValue();
+                if (sdef.getMatcherSet().classMatch(clazzName)) {
+                    if (log.isDebugEnabled()) {
+                        log.debug("MATCH: Class: " + clazzName + " matcher: " + sdef.getMatcherSet());
+                    }
+                    found.add(sdef);
+                }
             }
+            long st2 = System.nanoTime();
 
-            long tt2 = System.nanoTime();
-            classesTransformed.logCall(tt2 - tt1);
+            spyLookups.logCall(st2 - st1);
+
+            long lt1 = System.nanoTime();
+            boolean tracerMatch = tracer.getMatcherSet().classMatch(clazzName);
+            long lt2 = System.nanoTime();
+
+            tracerLookups.logCall(lt2 - lt1);
+
+            if (found.size() > 0 || tracerMatch) {
+
+                long tt1 = System.nanoTime();
+
+                if (log.isDebugEnabled()) {
+                    log.debug("Transforming class: %s (sdefs found: %d; tracer match: %b)", className, found.size(), tracerMatch);
+                }
+
+                boolean doComputeFrames = computeFrames && (cbf[7] >= (byte) 0x32);
+
+                ClassReader cr = new ClassReader(cbf);
+                ClassLoader cl = effectiveLoader(classLoader);
+                int flags = doComputeFrames ? SpyClassWriter.COMPUTE_FRAMES : 0;
+                ClassWriter cw = useCustomResolver ? new SpyClassWriter(cr, flags, cl, resolver) : new ClassWriter(cr, flags);
+                SpyClassVisitor scv = createVisitor(classLoader, clazzName, found, tracer, cw);
+                cr.accept(scv, expandedFrames ? ClassReader.EXPAND_FRAMES : 0);
+
+                if(scv.wasBytecodeModified()) {
+                    buf = cw.toByteArray();
+                }
+
+                long tt2 = System.nanoTime();
+                classesTransformed.logCall(tt2 - tt1);
+            }
+        } finally {
+            currentTransforms.remove(clazzName);
         }
-
-        currentTransforms.remove(clazzName);
 
         long pt2 = System.nanoTime();
         classesProcessed.logCall(pt2 - pt1);
