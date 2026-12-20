@@ -1,0 +1,135 @@
+# Zorka agent templates for Zabbix 7.0: the rsocket series of the Zabbix families rpc.client (family of
+# zorka_grpc.yaml) and rpc.server (family of zorka_ejb.yaml); the discoveries here have their own keys,
+# rpc.client.discovery[rsocket] and rpc.server.discovery[rsocket].
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: 35cf748497814cf5a6d89efd8058a2be
+    template: Zorka rsocket
+    name: Zorka rsocket
+    description: 'RSocket requests (rpc.system rsocket): RSocket series of rpc.client and rpc.server. Passive checks: link either this template or "Zorka rsocket active", never both.'
+    groups:
+    - name: Templates/Applications
+    discovery_rules:
+    - uuid: 775f50f97c9f42b6bab9737addfc5e1a
+      name: rpc.client discovery (rsocket)
+      key: rpc.client.discovery[rsocket]
+      delay: 1h
+      lifetime: 7d
+      description: 'RSocket series of rpc.client (requester): rpc.system, rpc.service (empty), rpc.method (the route); the argument only makes the key differ from the family owner''s template.'
+      filter:
+        conditions:
+        - macro: '{#SYSTEM}'
+          value: ^rsocket$
+          formulaid: A
+      item_prototypes:
+      - uuid: 092ba3e7d90f47e3a59a303ce3dbd730
+        name: rpc.client calls {#SYSTEM} {#SERVICE} {#METHOD}
+        key: rpc.client.calls[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+      - uuid: ffe524a9e42541549e028d9965a4313e
+        name: rpc.client errors {#SYSTEM} {#SERVICE} {#METHOD}
+        key: rpc.client.errors[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+      - uuid: 4ffd4c3b45b341f19ec98bf462630fd0
+        name: rpc.client average time (1 min) {#SYSTEM} {#SERVICE} {#METHOD}
+        key: rpc.client.avg1[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+    - uuid: 710d0190513040d6ba95f5ec7b526064
+      name: rpc.server discovery (rsocket)
+      key: rpc.server.discovery[rsocket]
+      delay: 1h
+      lifetime: 7d
+      description: 'RSocket series of rpc.server (responder): rpc.system, rpc.service (empty), rpc.method (the route); the argument only makes the key differ from the family owner''s template.'
+      filter:
+        conditions:
+        - macro: '{#SYSTEM}'
+          value: ^rsocket$
+          formulaid: A
+      item_prototypes:
+      - uuid: 7788f0880b604ec98fd37a6b07d4786e
+        name: rpc.server calls {#SYSTEM} {#SERVICE} {#METHOD}
+        key: rpc.server.calls[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+      - uuid: 4621216a33894d06ab8c89a740b26331
+        name: rpc.server errors {#SYSTEM} {#SERVICE} {#METHOD}
+        key: rpc.server.errors[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+      - uuid: 500e0637fe8b4e6293eddd054b22c719
+        name: rpc.server average time (1 min) {#SYSTEM} {#SERVICE} {#METHOD}
+        key: rpc.server.avg1[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+  - uuid: 6f6d383e84104ae6acacb1c3afd8d6cd
+    template: Zorka rsocket active
+    name: Zorka rsocket active
+    description: 'RSocket requests (rpc.system rsocket): RSocket series of rpc.client and rpc.server. Active checks: link either this template or "Zorka rsocket", never both.'
+    groups:
+    - name: Templates/Applications
+    discovery_rules:
+    - uuid: f4eab6868d2240b2a0dad78e3a2d4a78
+      name: rpc.client discovery (rsocket)
+      type: ZABBIX_ACTIVE
+      key: rpc.client.discovery[rsocket]
+      delay: 1h
+      lifetime: 7d
+      description: 'RSocket series of rpc.client (requester): rpc.system, rpc.service (empty), rpc.method (the route); the argument only makes the key differ from the family owner''s template.'
+      filter:
+        conditions:
+        - macro: '{#SYSTEM}'
+          value: ^rsocket$
+          formulaid: A
+      item_prototypes:
+      - uuid: 4811da5c780146a397423f7161e569f6
+        name: rpc.client calls {#SYSTEM} {#SERVICE} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: rpc.client.calls[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+      - uuid: 9f713728bfc6423d862ed0d7ab2df524
+        name: rpc.client errors {#SYSTEM} {#SERVICE} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: rpc.client.errors[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+      - uuid: 7b32ffabff994619b43cb57eeb2e43b3
+        name: rpc.client average time (1 min) {#SYSTEM} {#SERVICE} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: rpc.client.avg1[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+    - uuid: b03de8ccb806434d81a4f403da90cc8a
+      name: rpc.server discovery (rsocket)
+      type: ZABBIX_ACTIVE
+      key: rpc.server.discovery[rsocket]
+      delay: 1h
+      lifetime: 7d
+      description: 'RSocket series of rpc.server (responder): rpc.system, rpc.service (empty), rpc.method (the route); the argument only makes the key differ from the family owner''s template.'
+      filter:
+        conditions:
+        - macro: '{#SYSTEM}'
+          value: ^rsocket$
+          formulaid: A
+      item_prototypes:
+      - uuid: ace6537e63fc46cba1f8d6005c4d8f05
+        name: rpc.server calls {#SYSTEM} {#SERVICE} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: rpc.server.calls[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+      - uuid: 8114d9c902274908a82bd956b926fee5
+        name: rpc.server errors {#SYSTEM} {#SERVICE} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: rpc.server.errors[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+      - uuid: d228c7d93db24df0b529b0051d89d53c
+        name: rpc.server average time (1 min) {#SYSTEM} {#SERVICE} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: rpc.server.avg1[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms

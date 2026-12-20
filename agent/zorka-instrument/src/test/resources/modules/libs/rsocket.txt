@@ -1,0 +1,200 @@
+group rsocket optional=no enabled=yes
+metric call rpc.client.duration unit=s zabbix=rpc.client labels=rpc.system,rpc.service,rpc.method group=rsocket
+metric call rpc.server.duration unit=s zabbix=rpc.server labels=rpc.system,rpc.service,rpc.method group=rsocket
+requires tracer
+sdef RSOCKET_FRAME_SENT chain ERROR: custom
+sdef RSOCKET_FRAME_SENT chain RETURN: custom
+sdef RSOCKET_FRAME_SENT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef RSOCKET_FRAME_SENT group rsocket
+sdef RSOCKET_FRAME_SENT match 500: io.rsocket.core.SendUtils/sendReleasingPayload  (ILio/rsocket/frame/FrameType;ILio/rsocket/Payload;Lio/rsocket/DuplexConnection;Lio/netty/buffer/ByteBufAllocator;Z**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_FRAME_SENT match 500: io.rsocket.core.SendUtils/sendReleasingPayload  (ILio/rsocket/frame/FrameType;JILio/rsocket/Payload;Lio/rsocket/DuplexConnection;Lio/netty/buffer/ByteBufAllocator;Z**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_FRAME_SENT probe ENTER SpyTimeProbe(T1)
+sdef RSOCKET_FRAME_SENT probe ERROR SpyArgProbe(A3, 3)
+sdef RSOCKET_FRAME_SENT probe ERROR SpyArgProbe(A4, 4)
+sdef RSOCKET_FRAME_SENT probe ERROR SpyReturnProbe(ERR)
+sdef RSOCKET_FRAME_SENT probe ERROR SpyTimeProbe(T2)
+sdef RSOCKET_FRAME_SENT probe RETURN SpyArgProbe(A3, 3)
+sdef RSOCKET_FRAME_SENT probe RETURN SpyArgProbe(A4, 4)
+sdef RSOCKET_FRAME_SENT probe RETURN SpyTimeProbe(T2)
+sdef RSOCKET_REQUEST chain ENTER: custom | AsyncRekeyProcessor{newKeyField="THIS", oldKeyField="ENC"} | AsyncBeginProcessor{keyField="THIS", traceType="rpc"} | AsyncAttrProcessor{attrName="rpc.system", keyField="THIS", srcField="RPC_SYSTEM"} | AsyncAttrProcessor{attrName="rpc.service", keyField="THIS", srcField="RPC_SERVICE"} | AsyncAttrProcessor{attrName="rpc.method", keyField="THIS", srcField="RPC_METHOD"} | custom | AsyncAttrProcessor{attrName="rpc.rsocket.interaction", keyField="THIS", srcField="INTERACTION"} | AsyncInjectProcessor{carrierField=null, keyField="THIS", spanKind=1048576}
+sdef RSOCKET_REQUEST chain RETURN: custom | custom | AsyncAttrProcessor{attrName="error.type", keyField="THIS", srcField="ERROR_TYPE"} | AsyncGetProcessor{attrName="rpc.system", dstField="RPC_SYSTEM", keyField="THIS"} | AsyncGetProcessor{attrName="rpc.service", dstField="RPC_SERVICE", keyField="THIS"} | AsyncGetProcessor{attrName="rpc.method", dstField="RPC_METHOD", keyField="THIS"} | AsyncEndProcessor{errorField="ERR", keyField="THIS"} | CallStatsProcessor{labelFields=["RPC_SYSTEM", "RPC_SERVICE", "RPC_METHOD"], timeField="ASYNC_DURATION"}
+sdef RSOCKET_REQUEST chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef RSOCKET_REQUEST group rsocket
+sdef RSOCKET_REQUEST match 500: io.rsocket.core.FireAndForgetRequesterMono/subscribe  (Lreactor/core/CoreSubscriber;**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_REQUEST match 500: io.rsocket.core.RequestResponseRequesterMono/subscribe  (Lreactor/core/CoreSubscriber;**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_REQUEST match 500: io.rsocket.core.RequestStreamRequesterFlux/subscribe  (Lreactor/core/CoreSubscriber;**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_REQUEST probe ENTER SpyArgProbe(SUB, 1)
+sdef RSOCKET_REQUEST probe ENTER SpyArgProbe(THIS, 0)
+sdef RSOCKET_REQUEST probe ENTER SpyTimeProbe(T1)
+sdef RSOCKET_REQUEST probe ERROR SpyTimeProbe(T2)
+sdef RSOCKET_REQUEST probe RETURN SpyTimeProbe(T2)
+sdef RSOCKET_REQUEST_BLOCK chain ENTER: custom | AsyncRekeyProcessor{newKeyField="THIS", oldKeyField="ENC"} | AsyncBeginProcessor{keyField="THIS", traceType="rpc"} | AsyncAttrProcessor{attrName="rpc.system", keyField="THIS", srcField="RPC_SYSTEM"} | AsyncAttrProcessor{attrName="rpc.service", keyField="THIS", srcField="RPC_SERVICE"} | AsyncAttrProcessor{attrName="rpc.method", keyField="THIS", srcField="RPC_METHOD"} | custom | AsyncAttrProcessor{attrName="rpc.rsocket.interaction", keyField="THIS", srcField="INTERACTION"} | AsyncInjectProcessor{carrierField=null, keyField="THIS", spanKind=1048576}
+sdef RSOCKET_REQUEST_BLOCK chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef RSOCKET_REQUEST_BLOCK group rsocket
+sdef RSOCKET_REQUEST_BLOCK match 500: io.rsocket.core.FireAndForgetRequesterMono/block  ()Ljava/lang/Void;, [a=0x0000,f=0x0019]
+sdef RSOCKET_REQUEST_BLOCK probe ENTER SpyArgProbe(THIS, 0)
+sdef RSOCKET_REQUEST_BLOCK probe ENTER SpyTimeProbe(T1)
+sdef RSOCKET_REQUEST_BLOCK probe ERROR SpyTimeProbe(T2)
+sdef RSOCKET_REQUEST_BLOCK probe RETURN SpyTimeProbe(T2)
+sdef RSOCKET_REQUEST_CONNECT chain ENTER: custom | custom | AsyncAttrProcessor{attrName="error.type", keyField="ENC", srcField="ERROR_TYPE"} | AsyncGetProcessor{attrName="rpc.system", dstField="RPC_SYSTEM", keyField="ENC"} | AsyncGetProcessor{attrName="rpc.service", dstField="RPC_SERVICE", keyField="ENC"} | AsyncGetProcessor{attrName="rpc.method", dstField="RPC_METHOD", keyField="ENC"} | AsyncEndProcessor{errorField="ERR", keyField="ENC"} | CallStatsProcessor{labelFields=["RPC_SYSTEM", "RPC_SERVICE", "RPC_METHOD"], timeField="ASYNC_DURATION"}
+sdef RSOCKET_REQUEST_CONNECT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef RSOCKET_REQUEST_CONNECT group rsocket
+sdef RSOCKET_REQUEST_CONNECT match 500: io.rsocket.core.DefaultRSocketClientFlattingInner/accept  (Lio/rsocket/RSocket;Ljava/lang/Throwable;**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_REQUEST_CONNECT probe ENTER SpyArgProbe(ERR, 2)
+sdef RSOCKET_REQUEST_CONNECT probe ENTER SpyArgProbe(THIS, 0)
+sdef RSOCKET_REQUEST_CONNECT probe ENTER SpyTimeProbe(T1)
+sdef RSOCKET_REQUEST_CONNECT probe ERROR SpyTimeProbe(T2)
+sdef RSOCKET_REQUEST_CONNECT probe RETURN SpyTimeProbe(T2)
+sdef RSOCKET_REQUEST_CONNECT_CANCEL chain ENTER: custom | custom | AsyncAttrProcessor{attrName="error.type", keyField="ENC", srcField="ERROR_TYPE"} | AsyncGetProcessor{attrName="rpc.system", dstField="RPC_SYSTEM", keyField="ENC"} | AsyncGetProcessor{attrName="rpc.service", dstField="RPC_SERVICE", keyField="ENC"} | AsyncGetProcessor{attrName="rpc.method", dstField="RPC_METHOD", keyField="ENC"} | AsyncEndProcessor{errorField="ERR", keyField="ENC"} | CallStatsProcessor{labelFields=["RPC_SYSTEM", "RPC_SERVICE", "RPC_METHOD"], timeField="ASYNC_DURATION"}
+sdef RSOCKET_REQUEST_CONNECT_CANCEL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef RSOCKET_REQUEST_CONNECT_CANCEL group rsocket
+sdef RSOCKET_REQUEST_CONNECT_CANCEL match 500: io.rsocket.core.DefaultRSocketClientFlattingInner/cancel  ()V, [a=0x0000,f=0x0019]
+sdef RSOCKET_REQUEST_CONNECT_CANCEL probe ENTER SpyArgProbe(THIS, 0)
+sdef RSOCKET_REQUEST_CONNECT_CANCEL probe ENTER SpyTimeProbe(T1)
+sdef RSOCKET_REQUEST_CONNECT_CANCEL probe ERROR SpyTimeProbe(T2)
+sdef RSOCKET_REQUEST_CONNECT_CANCEL probe RETURN SpyTimeProbe(T2)
+sdef RSOCKET_REQUEST_END chain ENTER: custom | AsyncAttrProcessor{attrName="error.type", keyField="THIS", srcField="ERROR_TYPE"} | AsyncGetProcessor{attrName="rpc.system", dstField="RPC_SYSTEM", keyField="THIS"} | AsyncGetProcessor{attrName="rpc.service", dstField="RPC_SERVICE", keyField="THIS"} | AsyncGetProcessor{attrName="rpc.method", dstField="RPC_METHOD", keyField="THIS"} | AsyncEndProcessor{errorField="ERR", keyField="THIS"} | CallStatsProcessor{labelFields=["RPC_SYSTEM", "RPC_SERVICE", "RPC_METHOD"], timeField="ASYNC_DURATION"}
+sdef RSOCKET_REQUEST_END chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef RSOCKET_REQUEST_END group rsocket
+sdef RSOCKET_REQUEST_END match 500: io.rsocket.core.FireAndForgetRequesterMono/cancel  ()V, [a=0x0000,f=0x0019]
+sdef RSOCKET_REQUEST_END match 500: io.rsocket.core.RequestResponseRequesterMono/cancel  ()V, [a=0x0000,f=0x0019]
+sdef RSOCKET_REQUEST_END match 500: io.rsocket.core.RequestResponseRequesterMono/handleComplete  ()V, [a=0x0000,f=0x0019]
+sdef RSOCKET_REQUEST_END match 500: io.rsocket.core.RequestResponseRequesterMono/handlePayload  (Lio/rsocket/Payload;**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_REQUEST_END match 500: io.rsocket.core.RequestStreamRequesterFlux/cancel  ()V, [a=0x0000,f=0x0019]
+sdef RSOCKET_REQUEST_END match 500: io.rsocket.core.RequestStreamRequesterFlux/handleComplete  ()V, [a=0x0000,f=0x0019]
+sdef RSOCKET_REQUEST_END probe ENTER SpyArgProbe(THIS, 0)
+sdef RSOCKET_REQUEST_END probe ENTER SpyTimeProbe(T1)
+sdef RSOCKET_REQUEST_END probe ERROR SpyTimeProbe(T2)
+sdef RSOCKET_REQUEST_END probe RETURN SpyTimeProbe(T2)
+sdef RSOCKET_REQUEST_ERROR chain ENTER: custom | AsyncAttrProcessor{attrName="error.type", keyField="THIS", srcField="ERROR_TYPE"} | AsyncGetProcessor{attrName="rpc.system", dstField="RPC_SYSTEM", keyField="THIS"} | AsyncGetProcessor{attrName="rpc.service", dstField="RPC_SERVICE", keyField="THIS"} | AsyncGetProcessor{attrName="rpc.method", dstField="RPC_METHOD", keyField="THIS"} | AsyncEndProcessor{errorField="ERR", keyField="THIS"} | CallStatsProcessor{labelFields=["RPC_SYSTEM", "RPC_SERVICE", "RPC_METHOD"], timeField="ASYNC_DURATION"}
+sdef RSOCKET_REQUEST_ERROR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef RSOCKET_REQUEST_ERROR group rsocket
+sdef RSOCKET_REQUEST_ERROR match 500: io.rsocket.core.RequestResponseRequesterMono/handleError  (Ljava/lang/Throwable;**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_REQUEST_ERROR match 500: io.rsocket.core.RequestResponseRequesterMono/handlePermitError  (Ljava/lang/Throwable;**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_REQUEST_ERROR match 500: io.rsocket.core.RequestStreamRequesterFlux/handleError  (Ljava/lang/Throwable;**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_REQUEST_ERROR match 500: io.rsocket.core.RequestStreamRequesterFlux/handlePermitError  (Ljava/lang/Throwable;**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_REQUEST_ERROR probe ENTER SpyArgProbe(ERR, 1)
+sdef RSOCKET_REQUEST_ERROR probe ENTER SpyArgProbe(THIS, 0)
+sdef RSOCKET_REQUEST_ERROR probe ENTER SpyTimeProbe(T1)
+sdef RSOCKET_REQUEST_ERROR probe ERROR SpyTimeProbe(T2)
+sdef RSOCKET_REQUEST_ERROR probe RETURN SpyTimeProbe(T2)
+sdef RSOCKET_REQUEST_FIRST_FRAME chain ENTER: custom
+sdef RSOCKET_REQUEST_FIRST_FRAME chain ERROR: custom | custom | AsyncAttrProcessor{attrName="error.type", keyField="THIS", srcField="ERROR_TYPE"} | AsyncGetProcessor{attrName="rpc.system", dstField="RPC_SYSTEM", keyField="THIS"} | AsyncGetProcessor{attrName="rpc.service", dstField="RPC_SERVICE", keyField="THIS"} | AsyncGetProcessor{attrName="rpc.method", dstField="RPC_METHOD", keyField="THIS"} | AsyncEndProcessor{errorField="ERR", keyField="THIS"} | CallStatsProcessor{labelFields=["RPC_SYSTEM", "RPC_SERVICE", "RPC_METHOD"], timeField="ASYNC_DURATION"}
+sdef RSOCKET_REQUEST_FIRST_FRAME chain RETURN: custom | custom | AsyncAttrProcessor{attrName="error.type", keyField="THIS", srcField="ERROR_TYPE"} | AsyncGetProcessor{attrName="rpc.system", dstField="RPC_SYSTEM", keyField="THIS"} | AsyncGetProcessor{attrName="rpc.service", dstField="RPC_SERVICE", keyField="THIS"} | AsyncGetProcessor{attrName="rpc.method", dstField="RPC_METHOD", keyField="THIS"} | AsyncEndProcessor{errorField="ERR", keyField="THIS"} | CallStatsProcessor{labelFields=["RPC_SYSTEM", "RPC_SERVICE", "RPC_METHOD"], timeField="ASYNC_DURATION"}
+sdef RSOCKET_REQUEST_FIRST_FRAME chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef RSOCKET_REQUEST_FIRST_FRAME group rsocket
+sdef RSOCKET_REQUEST_FIRST_FRAME match 500: io.rsocket.core.RequestResponseRequesterMono/sendFirstPayload  (Lio/rsocket/Payload;**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_REQUEST_FIRST_FRAME match 500: io.rsocket.core.RequestStreamRequesterFlux/sendFirstPayload  (Lio/rsocket/Payload;J**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_REQUEST_FIRST_FRAME probe ENTER SpyArgProbe(PAYLOAD, 1)
+sdef RSOCKET_REQUEST_FIRST_FRAME probe ENTER SpyArgProbe(THIS, 0)
+sdef RSOCKET_REQUEST_FIRST_FRAME probe ENTER SpyTimeProbe(T1)
+sdef RSOCKET_REQUEST_FIRST_FRAME probe ERROR SpyReturnProbe(ERR)
+sdef RSOCKET_REQUEST_FIRST_FRAME probe ERROR SpyTimeProbe(T2)
+sdef RSOCKET_REQUEST_FIRST_FRAME probe RETURN SpyTimeProbe(T2)
+sdef RSOCKET_REQUEST_METADATA chain ENTER: custom | AsyncBeginProcessor{keyField="ENC", traceType="rpc"} | AsyncAttrProcessor{attrName="rpc.system", keyField="ENC", srcField="RPC_SYSTEM"} | AsyncAttrProcessor{attrName="rpc.service", keyField="ENC", srcField="RPC_SERVICE"} | AsyncAttrProcessor{attrName="rpc.method", keyField="ENC", srcField="RPC_METHOD"} | custom | AsyncInjectProcessor{carrierField="CARRIER", keyField="ENC", spanKind=1048576} | custom
+sdef RSOCKET_REQUEST_METADATA chain ERROR: custom | custom | AsyncAttrProcessor{attrName="error.type", keyField="ENC", srcField="ERROR_TYPE"} | AsyncGetProcessor{attrName="rpc.system", dstField="RPC_SYSTEM", keyField="ENC"} | AsyncGetProcessor{attrName="rpc.service", dstField="RPC_SERVICE", keyField="ENC"} | AsyncGetProcessor{attrName="rpc.method", dstField="RPC_METHOD", keyField="ENC"} | AsyncEndProcessor{errorField="ERR", keyField="ENC"} | CallStatsProcessor{labelFields=["RPC_SYSTEM", "RPC_SERVICE", "RPC_METHOD"], timeField="ASYNC_DURATION"}
+sdef RSOCKET_REQUEST_METADATA chain RETURN: custom
+sdef RSOCKET_REQUEST_METADATA chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef RSOCKET_REQUEST_METADATA group rsocket
+sdef RSOCKET_REQUEST_METADATA match 500: org.springframework.messaging.rsocket.MetadataEncoder/encodeEntries  (Ljava/util/List;**)**, [a=0x0000,f=0x0019]
+sdef RSOCKET_REQUEST_METADATA probe ENTER SpyArgProbe(ENC, 0)
+sdef RSOCKET_REQUEST_METADATA probe ENTER SpyArgProbe(ENTRIES, 1)
+sdef RSOCKET_REQUEST_METADATA probe ENTER SpyTimeProbe(T1)
+sdef RSOCKET_REQUEST_METADATA probe ERROR SpyReturnProbe(ERR)
+sdef RSOCKET_REQUEST_METADATA probe ERROR SpyTimeProbe(T2)
+sdef RSOCKET_REQUEST_METADATA probe RETURN SpyTimeProbe(T2)
+sdef RSOCKET_REQUEST_SENT chain ENTER: custom
+sdef RSOCKET_REQUEST_SENT chain ERROR: custom | custom | AsyncAttrProcessor{attrName="error.type", keyField="THIS", srcField="ERROR_TYPE"} | AsyncGetProcessor{attrName="rpc.system", dstField="RPC_SYSTEM", keyField="THIS"} | AsyncGetProcessor{attrName="rpc.service", dstField="RPC_SERVICE", keyField="THIS"} | AsyncGetProcessor{attrName="rpc.method", dstField="RPC_METHOD", keyField="THIS"} | AsyncEndProcessor{errorField="ERR", keyField="THIS"} | CallStatsProcessor{labelFields=["RPC_SYSTEM", "RPC_SERVICE", "RPC_METHOD"], timeField="ASYNC_DURATION"}
+sdef RSOCKET_REQUEST_SENT chain RETURN: custom | custom | AsyncAttrProcessor{attrName="error.type", keyField="THIS", srcField="ERROR_TYPE"} | AsyncGetProcessor{attrName="rpc.system", dstField="RPC_SYSTEM", keyField="THIS"} | AsyncGetProcessor{attrName="rpc.service", dstField="RPC_SERVICE", keyField="THIS"} | AsyncGetProcessor{attrName="rpc.method", dstField="RPC_METHOD", keyField="THIS"} | AsyncEndProcessor{errorField="ERR", keyField="THIS"} | CallStatsProcessor{labelFields=["RPC_SYSTEM", "RPC_SERVICE", "RPC_METHOD"], timeField="ASYNC_DURATION"}
+sdef RSOCKET_REQUEST_SENT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef RSOCKET_REQUEST_SENT group rsocket
+sdef RSOCKET_REQUEST_SENT match 500: io.rsocket.core.FireAndForgetRequesterMono/block  ()Ljava/lang/Void;, [a=0x0000,f=0x0019]
+sdef RSOCKET_REQUEST_SENT match 500: io.rsocket.core.FireAndForgetRequesterMono/subscribe  (Lreactor/core/CoreSubscriber;**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_REQUEST_SENT probe ENTER SpyArgProbe(THIS, 0)
+sdef RSOCKET_REQUEST_SENT probe ENTER SpyTimeProbe(T1)
+sdef RSOCKET_REQUEST_SENT probe ERROR SpyReturnProbe(ERR)
+sdef RSOCKET_REQUEST_SENT probe ERROR SpyTimeProbe(T2)
+sdef RSOCKET_REQUEST_SENT probe RETURN SpyTimeProbe(T2)
+sdef RSOCKET_RESPOND chain ENTER: custom | AsyncBeginFromProcessor{carrierField="MD", keyField="KEY", traceType="rpc"} | AsyncAttrProcessor{attrName="rpc.system", keyField="KEY", srcField="RPC_SYSTEM"} | AsyncAttrProcessor{attrName="rpc.service", keyField="KEY", srcField="RPC_SERVICE"} | AsyncAttrProcessor{attrName="rpc.method", keyField="KEY", srcField="RPC_METHOD"} | custom | AsyncAttrProcessor{attrName="rpc.rsocket.interaction", keyField="KEY", srcField="INTERACTION"}
+sdef RSOCKET_RESPOND chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef RSOCKET_RESPOND group rsocket
+sdef RSOCKET_RESPOND match 500: io.rsocket.core.RSocketResponder/fireAndForget  (Lio/rsocket/Payload;**)**, [a=0x0000,f=0x0019]
+sdef RSOCKET_RESPOND match 500: io.rsocket.core.RSocketResponder/requestResponse  (Lio/rsocket/Payload;**)**, [a=0x0000,f=0x0019]
+sdef RSOCKET_RESPOND match 500: io.rsocket.core.RSocketResponder/requestStream  (Lio/rsocket/Payload;**)**, [a=0x0000,f=0x0019]
+sdef RSOCKET_RESPOND probe ENTER SpyArgProbe(PAYLOAD, 1)
+sdef RSOCKET_RESPOND probe ENTER SpyTimeProbe(T1)
+sdef RSOCKET_RESPOND probe ERROR SpyTimeProbe(T2)
+sdef RSOCKET_RESPOND probe RETURN SpyTimeProbe(T2)
+sdef RSOCKET_RESPONDER_DISPATCH chain ERROR: custom
+sdef RSOCKET_RESPONDER_DISPATCH chain RETURN: custom
+sdef RSOCKET_RESPONDER_DISPATCH chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef RSOCKET_RESPONDER_DISPATCH group rsocket
+sdef RSOCKET_RESPONDER_DISPATCH match 500: io.rsocket.core.RSocketResponder/handleRequestResponse  (ILio/netty/buffer/ByteBuf;**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_RESPONDER_DISPATCH match 500: io.rsocket.core.RSocketResponder/handleStream  (ILio/netty/buffer/ByteBuf;J**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_RESPONDER_DISPATCH probe ENTER SpyTimeProbe(T1)
+sdef RSOCKET_RESPONDER_DISPATCH probe ERROR SpyTimeProbe(T2)
+sdef RSOCKET_RESPONDER_DISPATCH probe RETURN SpyTimeProbe(T2)
+sdef RSOCKET_RESPONDER_END chain ENTER: custom | custom | AsyncAttrProcessor{attrName="error.type", keyField="KEY", srcField="ERROR_TYPE"} | AsyncGetProcessor{attrName="rpc.system", dstField="RPC_SYSTEM", keyField="KEY"} | AsyncGetProcessor{attrName="rpc.service", dstField="RPC_SERVICE", keyField="KEY"} | AsyncGetProcessor{attrName="rpc.method", dstField="RPC_METHOD", keyField="KEY"} | AsyncEndProcessor{errorField="ERR", keyField="KEY"} | CallStatsProcessor{labelFields=["RPC_SYSTEM", "RPC_SERVICE", "RPC_METHOD"], timeField="ASYNC_DURATION"}
+sdef RSOCKET_RESPONDER_END chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef RSOCKET_RESPONDER_END group rsocket
+sdef RSOCKET_RESPONDER_END match 500: io.rsocket.core.RequestResponseResponderSubscriber/handleCancel  ()V, [a=0x0000,f=0x0019]
+sdef RSOCKET_RESPONDER_END match 500: io.rsocket.core.RequestResponseResponderSubscriber/onComplete  ()V, [a=0x0000,f=0x0019]
+sdef RSOCKET_RESPONDER_END match 500: io.rsocket.core.RequestResponseResponderSubscriber/onNext  (Lio/rsocket/Payload;**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_RESPONDER_END match 500: io.rsocket.core.RequestStreamResponderSubscriber/handleCancel  ()V, [a=0x0000,f=0x0019]
+sdef RSOCKET_RESPONDER_END match 500: io.rsocket.core.RequestStreamResponderSubscriber/onComplete  ()V, [a=0x0000,f=0x0019]
+sdef RSOCKET_RESPONDER_END probe ENTER SpyArgProbe(THIS, 0)
+sdef RSOCKET_RESPONDER_END probe ENTER SpyTimeProbe(T1)
+sdef RSOCKET_RESPONDER_END probe ERROR SpyTimeProbe(T2)
+sdef RSOCKET_RESPONDER_END probe RETURN SpyTimeProbe(T2)
+sdef RSOCKET_RESPONDER_ERROR chain ENTER: custom | custom | AsyncAttrProcessor{attrName="error.type", keyField="KEY", srcField="ERROR_TYPE"} | AsyncGetProcessor{attrName="rpc.system", dstField="RPC_SYSTEM", keyField="KEY"} | AsyncGetProcessor{attrName="rpc.service", dstField="RPC_SERVICE", keyField="KEY"} | AsyncGetProcessor{attrName="rpc.method", dstField="RPC_METHOD", keyField="KEY"} | AsyncEndProcessor{errorField="ERR", keyField="KEY"} | CallStatsProcessor{labelFields=["RPC_SYSTEM", "RPC_SERVICE", "RPC_METHOD"], timeField="ASYNC_DURATION"}
+sdef RSOCKET_RESPONDER_ERROR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef RSOCKET_RESPONDER_ERROR group rsocket
+sdef RSOCKET_RESPONDER_ERROR match 500: io.rsocket.core.FireAndForgetResponderSubscriber/onError  (Ljava/lang/Throwable;**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_RESPONDER_ERROR match 500: io.rsocket.core.RequestResponseResponderSubscriber/onError  (Ljava/lang/Throwable;**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_RESPONDER_ERROR match 500: io.rsocket.core.RequestStreamResponderSubscriber/onError  (Ljava/lang/Throwable;**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_RESPONDER_ERROR probe ENTER SpyArgProbe(ERR, 1)
+sdef RSOCKET_RESPONDER_ERROR probe ENTER SpyArgProbe(THIS, 0)
+sdef RSOCKET_RESPONDER_ERROR probe ENTER SpyTimeProbe(T1)
+sdef RSOCKET_RESPONDER_ERROR probe ERROR SpyTimeProbe(T2)
+sdef RSOCKET_RESPONDER_ERROR probe RETURN SpyTimeProbe(T2)
+sdef RSOCKET_RESPONDER_FNF chain ENTER: custom
+sdef RSOCKET_RESPONDER_FNF chain ERROR: custom | custom | AsyncAttrProcessor{attrName="error.type", keyField="KEY", srcField="ERROR_TYPE"} | AsyncGetProcessor{attrName="rpc.system", dstField="RPC_SYSTEM", keyField="KEY"} | AsyncGetProcessor{attrName="rpc.service", dstField="RPC_SERVICE", keyField="KEY"} | AsyncGetProcessor{attrName="rpc.method", dstField="RPC_METHOD", keyField="KEY"} | AsyncEndProcessor{errorField="ERR", keyField="KEY"} | CallStatsProcessor{labelFields=["RPC_SYSTEM", "RPC_SERVICE", "RPC_METHOD"], timeField="ASYNC_DURATION"}
+sdef RSOCKET_RESPONDER_FNF chain RETURN: custom | custom | AsyncAttrProcessor{attrName="error.type", keyField="KEY", srcField="ERROR_TYPE"} | AsyncGetProcessor{attrName="rpc.system", dstField="RPC_SYSTEM", keyField="KEY"} | AsyncGetProcessor{attrName="rpc.service", dstField="RPC_SERVICE", keyField="KEY"} | AsyncGetProcessor{attrName="rpc.method", dstField="RPC_METHOD", keyField="KEY"} | AsyncEndProcessor{errorField="ERR", keyField="KEY"} | CallStatsProcessor{labelFields=["RPC_SYSTEM", "RPC_SERVICE", "RPC_METHOD"], timeField="ASYNC_DURATION"}
+sdef RSOCKET_RESPONDER_FNF chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef RSOCKET_RESPONDER_FNF group rsocket
+sdef RSOCKET_RESPONDER_FNF match 500: io.rsocket.core.RSocketResponder/handleFireAndForget  (ILio/netty/buffer/ByteBuf;**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_RESPONDER_FNF probe ENTER SpyTimeProbe(T1)
+sdef RSOCKET_RESPONDER_FNF probe ERROR SpyReturnProbe(ERR)
+sdef RSOCKET_RESPONDER_FNF probe ERROR SpyTimeProbe(T2)
+sdef RSOCKET_RESPONDER_FNF probe RETURN SpyTimeProbe(T2)
+sdef RSOCKET_RESPONDER_RESUME chain ENTER: custom | ResumeProcessor{keyField="KEY", substitute=false, traceType="rpc"}
+sdef RSOCKET_RESPONDER_RESUME chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef RSOCKET_RESPONDER_RESUME group rsocket
+sdef RSOCKET_RESPONDER_RESUME match 500: io.rsocket.core.FireAndForgetResponderSubscriber/onSubscribe  (Lorg/reactivestreams/Subscription;**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_RESPONDER_RESUME match 500: io.rsocket.core.RequestResponseResponderSubscriber/onSubscribe  (Lorg/reactivestreams/Subscription;**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_RESPONDER_RESUME match 500: io.rsocket.core.RequestStreamResponderSubscriber/onSubscribe  (Lorg/reactivestreams/Subscription;**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_RESPONDER_RESUME probe ENTER SpyArgProbe(THIS, 0)
+sdef RSOCKET_RESPONDER_RESUME probe ENTER SpyTimeProbe(T1)
+sdef RSOCKET_RESPONDER_RESUME probe ERROR SpyTimeProbe(T2)
+sdef RSOCKET_RESPONDER_RESUME probe RETURN SpyTimeProbe(T2)
+sdef RSOCKET_RESPONDER_SUBSCRIBER chain RETURN: custom
+sdef RSOCKET_RESPONDER_SUBSCRIBER chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef RSOCKET_RESPONDER_SUBSCRIBER group rsocket
+sdef RSOCKET_RESPONDER_SUBSCRIBER match 500: io.rsocket.core.RequestResponseResponderSubscriber/<init>  (ILio/rsocket/core/RequesterResponderSupport;**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_RESPONDER_SUBSCRIBER match 500: io.rsocket.core.RequestStreamResponderSubscriber/<init>  (IJLio/rsocket/core/RequesterResponderSupport;**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_RESPONDER_SUBSCRIBER probe ENTER SpyTimeProbe(T1)
+sdef RSOCKET_RESPONDER_SUBSCRIBER probe ERROR SpyTimeProbe(T2)
+sdef RSOCKET_RESPONDER_SUBSCRIBER probe RETURN SpyArgProbe(THIS, 0)
+sdef RSOCKET_RESPONDER_SUBSCRIBER probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.proxy.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger io.rsocket
+trigger org.springframework.messaging.rsocket

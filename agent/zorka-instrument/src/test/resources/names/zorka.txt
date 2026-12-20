@@ -55,6 +55,7 @@ messaging.rabbitmq.message.content_type
 messaging.rabbitmq.message.priority
 messaging.rabbitmq.message.header.<key>
 spring.data.operation
+rpc.rsocket.interaction
 spring.mvc.view.name
 spring.mvc.view.render_duration
 zorka.http.async.outcome
@@ -62,6 +63,7 @@ netty.eventloop.group
 
 [values]
 rpc.system=ejb
+rpc.system=rsocket
 job.system=quartz
 breaker.system=hystrix
 db.system.name=ldap

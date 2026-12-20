@@ -35,6 +35,7 @@ import com.jitlogic.zorka.instrument.libs.GrpcModule;
 import com.jitlogic.zorka.instrument.libs.HystrixModule;
 import com.jitlogic.zorka.instrument.libs.JerseyModule;
 import com.jitlogic.zorka.instrument.libs.QuartzModule;
+import com.jitlogic.zorka.instrument.libs.RSocketModule;
 import com.jitlogic.zorka.instrument.libs.Spring5Module;
 import com.jitlogic.zorka.instrument.libs.SpringModule;
 import com.jitlogic.zorka.instrument.libs.UnboundidModule;
@@ -96,6 +97,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("libs/hystrix", "com.jitlogic.zorka.instrument.libs.HystrixModule", ctx -> new HystrixModule(ctx), "com.netflix.hystrix"),
             ModuleCatalog.entry("libs/jersey", "com.jitlogic.zorka.instrument.libs.JerseyModule", ctx -> new JerseyModule(ctx), "org.glassfish.jersey"),
             ModuleCatalog.entry("libs/quartz", "com.jitlogic.zorka.instrument.libs.QuartzModule", ctx -> new QuartzModule(ctx), "org.quartz"),
+            ModuleCatalog.entry("libs/rsocket", "com.jitlogic.zorka.instrument.libs.RSocketModule", ctx -> new RSocketModule(ctx), "io.rsocket", "org.springframework.messaging.rsocket"),
             ModuleCatalog.entry("libs/spring", "com.jitlogic.zorka.instrument.libs.SpringModule", ctx -> new SpringModule(ctx), "org.springframework"),
             ModuleCatalog.entry("libs/spring5", "com.jitlogic.zorka.instrument.libs.Spring5Module", ctx -> new Spring5Module(ctx)),
             ModuleCatalog.entry("libs/unboundid", "com.jitlogic.zorka.instrument.libs.UnboundidModule", ctx -> new UnboundidModule(ctx), "com.unboundid.ldap"),

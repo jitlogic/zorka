@@ -175,6 +175,9 @@ options: [Spring](../libs/spring.md);
 * `libs/grpc` - grpc-java server and client calls (Probe Group `grpc`); Module Trigger: `io.grpc`;
 options: [gRPC](../probes/grpc.md);
 
+* `libs/rsocket` - RSocket requesters and responders of rsocket-core with Spring Messaging (Probe Group `rsocket`);
+Module Triggers: `io.rsocket`, `org.springframework.messaging.rsocket`; options: [RSocket](../probes/rsocket.md);
+
 * `libs/hystrix` - Netflix Hystrix command tracing; Module Trigger: `com.netflix.hystrix`; no options page;
 
 * `lang/clojure` - Clojure support (tracer exclusions, Zabbix metadata tag); Module Trigger: `clojure`;

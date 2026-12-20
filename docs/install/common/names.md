@@ -123,6 +123,9 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `spring.data.operation`: the Spring Data template or repository operation on whose thread a store Span begins.
 
+* `rpc.rsocket.interaction`: the RSocket interaction of an `rpc` Span of the `rsocket` Probe Group:
+`request_response`, `fire_and_forget` or `request_stream`.
+
 * `spring.mvc.view.name`: the view of a Spring MVC response: the view name (`mvc/greeting`); `redirect` or `forward` for a name that starts with `redirect:` or `forward:` (the rest can carry URLs, ids and query strings); the simple class name of a `View` object that has no name.
 
 * `spring.mvc.view.render_duration`: the time in seconds Spring MVC spent in `DispatcherServlet.render`, view resolution included (a double).
@@ -134,6 +137,9 @@ Attributes of a Span that are not OpenTelemetry names.
 ## Attribute values
 
 * `rpc.system=ejb`: `rpc.system` of an Enterprise JavaBeans call.
+
+* `rpc.system=rsocket`: `rpc.system` of an RSocket request (requester and responder); OpenTelemetry has no value for
+RSocket.
 
 * `job.system=quartz`: `job.system` of a Quartz job.
 

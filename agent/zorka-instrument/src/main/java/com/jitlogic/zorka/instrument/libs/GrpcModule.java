@@ -210,7 +210,7 @@ public class GrpcModule extends AgentModule {
     }
 
     /** Flattens probes, processors and arrays of them into the arguments of one stage. */
-    private static SpyDefArg[] args(Object... parts) {
+    static SpyDefArg[] args(Object... parts) {
         List<SpyDefArg> ret = new ArrayList<SpyDefArg>();
         for (Object p : parts) {
             if (p instanceof SpyDefArg[]) {
