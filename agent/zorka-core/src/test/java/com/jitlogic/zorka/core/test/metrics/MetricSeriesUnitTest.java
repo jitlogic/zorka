@@ -35,6 +35,8 @@ import org.slf4j.impl.ZorkaLogLevel;
 
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.Assert.*;
 
@@ -360,6 +362,49 @@ public class MetricSeriesUnitTest {
         assertEquals(2.0 * threads * per, sum, 0.0);
         assertEquals(50, labelled);
         assertEquals(51, m.series().size());
+    }
+
+    @Test(timeout = 30000)
+    public void testSetTotalsNeverExposesAResetValue() throws Exception {
+        final StoredCall m = call("r");
+        final int last = 200000;
+        m.setTotals(1, 1999, "x"); // the series exists before the threads start
+        final CallCell c = m.series().get(0).cell();
+        final AtomicBoolean done = new AtomicBoolean();
+        final AtomicReference<String> failure = new AtomicReference<String>();
+
+        Thread writer = new Thread(new Runnable() {
+            public void run() {
+                for (int k = 2; k <= last; k++) {
+                    m.setTotals(k, k * 1000L + 999, "x");
+                }
+                done.set(true);
+            }
+        });
+        writer.start();
+
+        long count = 1, sum = 1999, bucket = 1; // both totals only rise: a drop or a 0 is a reset window
+        while (!done.get() && failure.get() == null) {
+            long cnt = c.count();
+            long snm = (long) c.sumNanos();
+            long bkt = c.bucket(0);
+            if (cnt == 0 || cnt < count) {
+                failure.set("count " + cnt + " after " + count);
+            } else if (snm == 0 || snm < sum) {
+                failure.set("sumNanos " + snm + " after " + sum);
+            } else if (bkt == 0 || bkt < bucket) {
+                failure.set("bucket " + bkt + " after " + bucket);
+            }
+            count = cnt;
+            sum = snm;
+            bucket = bkt;
+        }
+        writer.join();
+
+        assertNull(failure.get(), failure.get());
+        assertEquals(last, c.count());
+        assertEquals(last * 1000.0 + 999, c.sumNanos(), 0.0);
+        assertEquals(last, c.bucket(0));
     }
 
     @Test

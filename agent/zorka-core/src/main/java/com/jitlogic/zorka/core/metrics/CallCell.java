@@ -21,12 +21,24 @@ import java.util.concurrent.atomic.LongAdder;
 /**
  * Values of one series of a call metric: call count, total nanoseconds, one counter per bucket bound and the longest
  * call. The total is kept as whole microseconds plus a sub-microsecond rest (both exact integer sums), so it cannot
- * wrap in practice. Lock free: every update is a {@code LongAdder} or a CAS. All durations enter through {@link #record(long)},
+ * wrap in practice. Lock free: every update is a {@code LongAdder}, a CAS or, for cumulative series, one volatile write
+ * of an immutable snapshot. All durations enter through {@link #record(long)},
  * which sees the raw nanoseconds (the seam of the latency histograms: bounds and bucket choice go there).
  */
 public final class CallCell {
 
     private static final double[] BOUNDS = {Double.POSITIVE_INFINITY};
+
+    /** Count and sum of a cumulative series, replaced as a whole so that a reader never sees a half-set pair. */
+    private static final class Totals {
+        final long count;
+        final long sumNanos;
+
+        Totals(long count, long sumNanos) {
+            this.count = count;
+            this.sumNanos = sumNanos;
+        }
+    }
 
     private final LongAdder count = new LongAdder();
     private final LongAdder sumMicros = new LongAdder();
@@ -34,6 +46,7 @@ public final class CallCell {
     private final LongAdder[] buckets = {new LongAdder()};
     private final AtomicLong max = new AtomicLong();
     private volatile long lastMax;
+    private volatile Totals totals; // null: the series is fed by record()
 
     void record(long nanos) {
         count.increment();
@@ -46,16 +59,13 @@ public final class CallCell {
         }
     }
 
-    /** Replaces count and sum (cumulative source); not to be mixed with {@code record} on one series. */
+    /**
+     * Replaces count and sum (cumulative source) with one volatile write, so a concurrent reader sees either the old
+     * or the new value, never a reset one. Not to be mixed with {@code record} on one series: once totals are set,
+     * the accessors report them and ignore what {@code record} added.
+     */
     void setTotals(long totalCount, long totalNanos) {
-        count.reset();
-        count.add(totalCount);
-        sumMicros.reset();
-        sumMicros.add(totalNanos / 1000);
-        sumNanoRest.reset();
-        sumNanoRest.add(totalNanos % 1000);
-        buckets[0].reset();
-        buckets[0].add(totalCount);
+        totals = new Totals(totalCount, totalNanos);
     }
 
     void roll() {
@@ -63,12 +73,14 @@ public final class CallCell {
     }
 
     public long count() {
-        return count.sum();
+        Totals t = totals;
+        return t != null ? t.count : count.sum();
     }
 
     /** @return total call time (ns); a {@code double}, because the exact sum may exceed {@code Long.MAX_VALUE} */
     public double sumNanos() {
-        return sumMicros.sum() * 1000.0 + sumNanoRest.sum();
+        Totals t = totals;
+        return t != null ? (double) t.sumNanos : sumMicros.sum() * 1000.0 + sumNanoRest.sum();
     }
 
     /** @return upper bounds of the buckets in ascending order, the last one {@code +Inf} (today the only one) */
@@ -78,6 +90,10 @@ public final class CallCell {
 
     /** @return number of calls counted in the bucket of that index (not cumulative) */
     public long bucket(int index) {
+        Totals t = totals;
+        if (t != null) { // a cumulative source has no per-bucket counts: all calls are in the +Inf bucket
+            return index == BOUNDS.length - 1 ? t.count : 0;
+        }
         return buckets[index].sum();
     }
 
