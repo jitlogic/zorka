@@ -558,11 +558,13 @@ public class HttpModule extends AgentModule {
     }
 
     /**
-     * Last ENTER processor of a server begin point (definition with {@code .guard(SERVER_GUARD)}): drops the record
-     * of a request whose {@code URI} is excluded by {@code http.trace.include/exclude}; else opens the request
-     * state, binds the thread to it, counts it in {@code http.server.active_requests} and, with {@code http.trace},
-     * begins the {@code http} Span with the server attributes; with distributed tracing it reads the trace context
-     * headers through {@code access} from the carrier in {@code carrierField}.
+     * Last ENTER processor of a server begin point (definition with {@code .guard(SERVER_GUARD)}): a record marked
+     * as a redispatch by {@link #serverDispatch} passes through unchanged and begins nothing (no exclude check, no
+     * request state, no Span); else drops the record of a request whose {@code URI} is excluded by
+     * {@code http.trace.include/exclude}; else opens the request state, binds the thread to it, counts it in
+     * {@code http.server.active_requests} and, with {@code http.trace}, begins the {@code http} Span with the server
+     * attributes; with distributed tracing it reads the trace context headers through {@code access} from the
+     * carrier in {@code carrierField}.
      *
      * @param carrierField record field of the request headers carrier (null: none)
      * @param access       reads the carrier
@@ -656,8 +658,9 @@ public class HttpModule extends AgentModule {
      * First ON_SUBMIT processor of a server begin point: unbinds the thread; for a request not made pending by
      * {@link #serverAsync}, the terminal event (status from {@code STATUS}, error from {@code EX}); flushes the
      * request's attributes onto the thread's Span when the terminal event has happened (and ends a detached Span
-     * of a pending request whose terminal event came first). A redispatch ({@link #serverDispatch}) only unbinds
-     * and drops the record, so the rest of the chain does not run for it.
+     * of a pending request whose terminal event came first). A redispatch ({@link #serverDispatch}) unbinds the
+     * thread, keeps the dispatch's exception ({@code EX}) as the request's error unless it already has one or has
+     * ended, and drops the record, so the rest of the chain does not run for it.
      */
     public SpyProcessor serverEnd() {
         return rec -> {
@@ -1086,7 +1089,8 @@ public class HttpModule extends AgentModule {
      * open async request. A genuine redispatch ({@code redispatch} says so, or always when it is null: containers
      * whose keys are never reused) binds the thread to the request for the dispatch, resumes the request's
      * detached Span as a child Span of Trace Type {@code async} on this frame (when {@code resume}) and marks the
-     * record, so {@link #serverBegin} begins nothing and {@link #serverEnd} only unbinds. Otherwise the key belongs
+     * record, so {@link #serverBegin} begins nothing and {@link #serverEnd} unbinds, keeps the dispatch's
+     * exception as the request's first error and drops the record. Otherwise the key belongs
      * to a stale request (a recycled request object whose terminal event was lost): it is ended first (outcome
      * {@code error}, {@code error.type} {@code _OTHER}) and the dispatch begins a new request. Sync requests pay
      * only for an empty-registry check.
