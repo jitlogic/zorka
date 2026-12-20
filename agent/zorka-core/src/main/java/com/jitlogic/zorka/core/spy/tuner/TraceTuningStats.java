@@ -58,9 +58,13 @@ public class TraceTuningStats {
         this.mask = INITIAL_SIZE - 1;
     }
 
-    /** Clears ranks and counters; the table keeps its current size. */
+    /**
+     * Clears ranks, calls, timestamp and miss counters, so a recycled object starts a new exchange period like a
+     * fresh one; the table keeps its current size.
+     */
     public void clear() {
         tstamp = calls = 0;
+        misses0 = misses1 = misses2 = 0;
         Arrays.fill(stats, 0L);
     }
 

@@ -16,10 +16,16 @@
 
 package com.jitlogic.zorka.core.test.tracer;
 
+import com.jitlogic.zorka.common.ZorkaSubmitter;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
+import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
+import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
+import com.jitlogic.zorka.core.spy.ltracer.LTraceHandler;
+import com.jitlogic.zorka.core.spy.ltracer.TraceHandler;
 import com.jitlogic.zorka.core.spy.tuner.TraceTuningStats;
 import com.jitlogic.zorka.core.spy.tuner.TracerTuner;
+import org.junit.After;
 import org.junit.Test;
 
 import java.util.LinkedHashSet;
@@ -30,6 +36,11 @@ import java.util.Set;
 import static org.junit.Assert.*;
 
 public class TraceTuningStatsUnitTest {
+
+    @After
+    public void restoreTuningDefault() {
+        TraceHandler.setTuningEnabled(false);
+    }
 
     @Test
     public void newStatsHaveSixtyFourSlots() {
@@ -87,6 +98,82 @@ public class TraceTuningStatsUnitTest {
 
         assertEquals(size, s.getSize());
         assertEquals(0, s.getRank(1));
+    }
+
+    /** Fills a table to its maximum size with high ranks, then misses until the full-miss counter reaches MMAX. */
+    private static void driveToFullMisses(TraceTuningStats s) {
+        for (int mid = 10000; mid < 10000 + TraceTuningStats.STATS_SIZE; mid++) {
+            assertTrue(s.markRank(mid, 100));
+        }
+        assertEquals(TraceTuningStats.STATS_SIZE, s.getSize());
+        assertEquals(0, s.getMisses0());
+
+        boolean last = true;
+        for (int i = 0; i < 20; i++) {
+            last = s.markRank(20000 + i, 1);
+        }
+        assertTrue(s.getMisses0() > 0);
+        assertTrue(s.getMisses1() > 0);
+        assertTrue(s.getMisses2() >= TraceTuningStats.MMAX);
+        assertFalse(last);
+    }
+
+    @Test
+    public void clearResetsMissCounters() {
+        TraceTuningStats s = new TraceTuningStats();
+        driveToFullMisses(s);
+
+        s.clear();
+
+        assertEquals(0, s.getMisses0());
+        assertEquals(0, s.getMisses1());
+        assertEquals(0, s.getMisses2());
+        assertEquals(TraceTuningStats.STATS_SIZE, s.getSize());
+    }
+
+    /**
+     * Number of {@code TracerTuner.submit} calls (tuning exchanges) caused by one miss at full size of {@code s}
+     * after it went through the tuner's own recycle path ({@code release}, which clears it).
+     */
+    private int submissionsOnOneMiss(TraceTuningStats s) {
+        Properties props = new Properties();
+        props.setProperty("tracer.tuner.qlen", "0");
+        final int[] submits = {0};
+        TracerTuner tuner = new TracerTuner(new ZorkaConfig(props), null, null, null) {
+            @Override
+            public boolean submit(TraceTuningStats stats) {
+                submits[0]++;
+                return super.submit(stats);
+            }
+        };
+
+        tuner.release(s);
+
+        for (int mid = 10000; mid < 10000 + TraceTuningStats.STATS_SIZE; mid++) {
+            s.markRank(mid, 100);
+        }
+        assertEquals(TraceTuningStats.STATS_SIZE, s.getSize());
+
+        TraceHandler.setTuningEnabled(true);
+        LTraceHandler h = new LTraceHandler(new ZorkaSubmitter<SymbolicRecord>() {
+            @Override
+            public boolean submit(SymbolicRecord item) {
+                return true;
+            }
+        }, new SymbolRegistry(), tuner);
+        h.traceEnter(30000, 1000);
+        h.traceReturn(1001);
+
+        return submits[0];
+    }
+
+    @Test
+    public void recycledFullStatsDoNotForceAnExchangeOnAMiss() {
+        assertEquals(0, submissionsOnOneMiss(new TraceTuningStats()));
+
+        TraceTuningStats recycled = new TraceTuningStats();
+        driveToFullMisses(recycled);
+        assertEquals(0, submissionsOnOneMiss(recycled));
     }
 
     @Test
