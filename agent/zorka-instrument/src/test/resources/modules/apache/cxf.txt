@@ -1,15 +1,18 @@
+metric call jaxrs.server.request.duration unit=s zabbix=jaxrs.server labels=http.request.method group=-
+metric call soap.server.request.duration unit=s zabbix=soap.server labels=rpc.service,rpc.method group=-
 requires rest
 requires soap
 requires tracer
 sdef CXF_SERVICE chain ENTER: custom
-sdef CXF_SERVICE chain ERROR: TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
-sdef CXF_SERVICE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | ZorkaStatsCollector{actions=1, attrFlags=0, attrTemplate="stats", mbeanFlags=0, mbeanTemplate="zorka:type=ZorkaStats,name=CXF", mbsName="java", prefetchFlags=0, statFlags=0, statTemplate="SVC", statsCache={}, statsCacheEnabled=true, throughputField=null, timeField="T"}
+sdef CXF_SERVICE chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${EX.class.name}", len=-1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
+sdef CXF_SERVICE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | LogicalFilterProcessor{mode=0, processors=[custom, CallStatsProcessor{labelFields=["RPC_SERVICE", "RPC_METHOD"], timeField="T"}]} | LogicalFilterProcessor{mode=0, processors=[custom, custom, CallStatsProcessor{labelFields=["METHOD_LABEL"], timeField="T"}]}
 sdef CXF_SERVICE match 500: org.apache.cxf.transport.ChainInitiationObserver/onMessage  (**)**, [a=0x0001,f=0x0009]
 sdef CXF_SERVICE probe ENTER SpyArgProbe(MSG, 1)
 sdef CXF_SERVICE probe ENTER SpyTimeProbe(T1)
+sdef CXF_SERVICE probe ERROR SpyReturnProbe(EX)
 sdef CXF_SERVICE probe ERROR SpyTimeProbe(T2)
 sdef CXF_SERVICE probe RETURN SpyTimeProbe(T2)
-sdef CXF_WS_CLIENT chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="soap"}, InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576}, TraceAttrProcessor{attrs={"soap.class.name"="${MDESC.declaringClass.name}", "soap.method"="${MDESC.name}"}, traceId="<null>", type=2}]}
+sdef CXF_WS_CLIENT chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="http"}, TraceAttrProcessor{attrs={"span.kind"="CLIENT"}, traceId="<null>", type=2}, InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576}, TraceAttrProcessor{attrs={"rpc.method"="${MDESC.name}", "rpc.service"="${MDESC.declaringClass.name}"}, traceId="<null>", type=2}]}
 sdef CXF_WS_CLIENT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef CXF_WS_CLIENT match 500: org.apache.cxf.jaxws.JaxWsClientProxy/invoke  (**)**, [a=0x0001,f=0x0009]
 sdef CXF_WS_CLIENT probe ENTER SpyArgProbe(MDESC, 2)

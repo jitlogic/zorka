@@ -62,9 +62,8 @@ public class CatalinaModuleSmokeUnitTest {
         Map<String, Object> rec = rec(req, resp);
         fixture.run("CATALINA_HTTP", rec, SpyLib.ON_ENTER);
         assertEquals("context header in the record although excluded", TRACE_ID, rec.get("x-b3-traceid"));
-        assertFalse(fixture.traceAttrs().containsKey("http.header.in.x-b3-traceid.0"));
-        assertEquals("text/html", fixture.traceAttrs().get("http.header.in.Accept.0"));
-        assertFalse(fixture.traceAttrs().containsKey("http.header.in.Accept.1"));
+        assertFalse(fixture.traceAttrs().containsKey("http.request.header.x-b3-traceid"));
+        assertEquals("text/html", fixture.traceAttrs().get("http.request.header.accept"));
 
         rec = fixture.run("CATALINA_HTTP", rec(req, resp), SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
         Map<String, Object> attrs = fixture.traceAttrs();
@@ -76,20 +75,23 @@ public class CatalinaModuleSmokeUnitTest {
         assertEquals("/login", rec.get("REDIRECT"));
         assertTrue("error status marks the record", ((Integer) rec.get(".STAGES") & (1 << SpyLib.ON_ERROR)) != 0);
 
-        assertEquals(attrs.toString(), "/shop/cart", attrs.get("http.url"));
-        assertEquals("POST", attrs.get("http.method"));
-        assertEquals("500", attrs.get("http.status_code"));
-        assertEquals("alice", attrs.get("http.user"));
+        assertEquals(attrs.toString(), "/shop/cart", attrs.get("url.path"));
+        assertEquals("POST", attrs.get("http.request.method"));
+        assertEquals("500", attrs.get("http.response.status_code"));
+        assertEquals("alice", attrs.get("enduser.id"));
+        assertEquals("SERVER", attrs.get("span.kind"));
+        assertEquals("http", fixture.traceType());
         assertEquals("web", attrs.get("component"));
         assertEquals("shop", attrs.get("local.service"));
-        assertEquals("1", attrs.get("http.param.a"));
-        assertEquals("cx", attrs.get("http.cookie.in.x"));
-        assertEquals("cy", attrs.get("http.cookie.out.y"));
-        assertEquals("/login", attrs.get("REDIRECT"));
-        assertEquals("/login", attrs.get("http.header.out.Location.0"));
-        assertEquals("first value kept (Fix 4)", "y=cy", attrs.get("http.header.out.Set-Cookie.0"));
-        assertFalse(attrs.containsKey("http.header.out.Set-Cookie.1"));
-        assertFalse(attrs.containsKey("http.header.in.x-b3-traceid.0"));
+        assertEquals("1", attrs.get("http.request.param.a"));
+        assertEquals("cx", attrs.get("http.request.cookie.x"));
+        assertEquals("cy", attrs.get("http.response.cookie.y"));
+        assertEquals("/login", attrs.get("http.response.header.location"));
+        assertEquals("first value kept (Fix 4)", "y=cy", attrs.get("http.response.header.set-cookie"));
+        assertFalse(attrs.containsKey("http.request.header.x-b3-traceid"));
+        assertFalse(attrs.containsKey("REDIRECT"));
+        assertEquals("one call in the server duration metric", 1L, fixture.zabbix("http.server.calls[POST,500]"));
+        assertEquals("a status error", 1L, fixture.zabbix("http.server.errors[POST,500]"));
     }
 
     @Test

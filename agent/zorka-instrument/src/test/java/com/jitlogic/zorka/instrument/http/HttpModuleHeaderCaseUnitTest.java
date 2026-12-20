@@ -55,20 +55,18 @@ public class HttpModuleHeaderCaseUnitTest {
 
     private static void assertExcluded(Map<String, Object> attrs) {
         for (String s : SPELLINGS) {
-            assertFalse(s + " in: " + attrs, attrs.containsKey("http.header.in." + s + ".0"));
-            assertFalse(s + " out: " + attrs, attrs.containsKey("http.header.out." + s + ".0"));
+            assertFalse(s + " in: " + attrs, attrs.containsKey("http.request.header." + s.toLowerCase(Locale.ROOT)));
+            assertFalse(s + " out: " + attrs, attrs.containsKey("http.response.header." + s.toLowerCase(Locale.ROOT)));
         }
-        assertEquals(attrs.toString(), "text/html", attrs.get("http.header.in.Accept.0"));
-        assertEquals(attrs.toString(), "text/plain", attrs.get("http.header.out.Accept.0"));
+        assertEquals(attrs.toString(), "text/html", attrs.get("http.request.header.accept"));
+        assertEquals(attrs.toString(), "text/plain", attrs.get("http.response.header.accept"));
     }
 
     private static void assertOnlyIncluded(Map<String, Object> attrs) {
-        for (String s : SPELLINGS) {
-            assertEquals(attrs.toString(), "secret-in", attrs.get("http.header.in." + s + ".0"));
-            assertEquals(attrs.toString(), "secret-out", attrs.get("http.header.out." + s + ".0"));
-        }
-        assertFalse(attrs.toString(), attrs.containsKey("http.header.in.Accept.0"));
-        assertFalse(attrs.toString(), attrs.containsKey("http.header.out.Accept.0"));
+        assertEquals(attrs.toString(), "secret-in", attrs.get("http.request.header.authorization"));
+        assertEquals(attrs.toString(), "secret-out", attrs.get("http.response.header.authorization"));
+        assertFalse(attrs.toString(), attrs.containsKey("http.request.header.accept"));
+        assertFalse(attrs.toString(), attrs.containsKey("http.response.header.accept"));
     }
 
     @Test

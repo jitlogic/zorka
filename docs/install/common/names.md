@@ -93,13 +93,35 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `messaging.jms.message.property.<key>`: JMS: a property of the message, captured with `jms.fetch.props`; `<key>` is the name of the property (the prefix is `jms.fetch.props.prefix`).
 
-* `zorka.call.arg.<key>`: an argument of an intercepted call, captured with `ejb.params`; `<key>` is its position, from 0 (the prefix is `ejb.params.prefix`).
+* `zorka.call.arg.<key>`: an argument of an intercepted call, captured with `ejb.params` and by Spring MVC handlers; `<key>` is its position, from 0 (the prefix of `ejb.params` is `ejb.params.prefix`).
 
-* `zorka.call.result`: the result of an intercepted call, captured with `ejb.params`.
+* `zorka.call.result`: the result of an intercepted call, captured with `ejb.params` and by Spring MVC handlers.
 
-* `zorka.tag`: a classifier set by the `*.tags` settings (`ejb.tags`); a label of `zorka.tag.duration`.
+* `zorka.tag`: a classifier set by the `*.tags` settings (`ejb.tags`, `http.tags.N`); a label of `zorka.tag.duration`.
 
-* `zorka.tag.group`: the feature whose classifier `zorka.tag` is (`sql`, `ejb`); a label of `zorka.tag.duration`.
+* `zorka.tag.group`: the feature whose classifier `zorka.tag` is (`sql`, `ejb`, `http`); a label of `zorka.tag.duration`.
+
+* `servlet.info`: the description of a generic servlet (`getServletInfo()`), on the Span of a servlet that no container Module traces.
+
+* `http.request.cookie.<key>`: a cookie of the request, one attribute per cookie name (`http.cookies.iprefix` sets the prefix).
+
+* `http.response.cookie.<key>`: a cookie of the response, one attribute per cookie name (`http.cookies.oprefix` sets the prefix).
+
+* `http.request.param.<key>`: a parameter of the request, one attribute per parameter name (`http.params.prefix` sets the prefix).
+
+* `http.response.reason_phrase`: the reason phrase of the status line an HTTP client received.
+
+* `soap.request.envelope`: the SOAP envelope of a request, captured by Axis2 when `soap.fetch.xml.in` is on.
+
+* `soap.action`: the SOAPAction of a SOAP request.
+
+* `messaging.rabbitmq.message.delivery_mode`: the delivery mode of a RabbitMQ message.
+
+* `messaging.rabbitmq.message.content_type`: the content type of a RabbitMQ message.
+
+* `messaging.rabbitmq.message.priority`: the priority of a RabbitMQ message.
+
+* `messaging.rabbitmq.message.header.<key>`: a header of a RabbitMQ message, one attribute per header name.
 
 ## Attribute values
 
@@ -117,7 +139,13 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `job.duration`: the duration in seconds of jobs, by `job.system` and `job.name` (Zabbix family `job`).
 
-* `zorka.tag.duration`: the duration in seconds of calls, by `zorka.tag.group` and `zorka.tag` (Zabbix family `zorka.tag`).
+* `jaxrs.server.request.duration`: the duration of a JAX-RS (Jersey, CXF REST) server request in seconds, per HTTP method; a histogram with an error count.
+
+* `soap.server.request.duration`: the duration of a SOAP service call (Axis2, CXF) in seconds, per `rpc.service` and `rpc.method`.
+
+* `spring.handler.duration`: the duration of a Spring MVC handler method in seconds, per `code.function.name`.
+
+* `zorka.tag.duration`: the duration in seconds of calls, by `zorka.tag.group` and `zorka.tag` (Zabbix family `zorka.tag`), e.g. per tag of a classifier (`http.tags`).
 
 ## Zabbix key families
 
@@ -133,11 +161,23 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `zorka.tag`: keys of `zorka.tag.duration`: `zorka.tag.calls|errors|time|max|avg1|avg5|avg15|threads[<group>,<tag>]`, `zorka.tag.discovery`.
 
+* `http.server`: keys of `http.server.request.duration`: `http.server.calls`, `errors`, `time`, `max`, `avg1`, `avg5`, `avg15`, `threads` and `discovery`; arguments are the label values (method, status code), missing arguments sum all series.
+
+* `http.client`: the same keys for `http.client.request.duration` (labels method and `server.address`).
+
+* `jaxrs.server`: the same keys for `jaxrs.server.request.duration` (label method).
+
+* `soap.server`: the same keys for `soap.server.request.duration` (labels `rpc.service`, `rpc.method`).
+
+* `spring.handler`: the same keys for `spring.handler.duration` (label `code.function.name`).
+
 * `activemq`: keys that read the ActiveMQ broker itself (`activemq.health`).
 
 * `agent`: keys about the agent itself (`agent.ping`, `agent.version`, `agent.hostname`).
 
 * `jvm`: keys about the JVM (`jvm.memutil`, `jvm.heaputil`, `jvm.fdutil`, `jvm.thread.monitor.avg1|avg5|avg15`).
+
+* `tomcat`: the keys that read the MBeans of Tomcat itself: `tomcat.thread_util`, `tomcat.servlet.discovery`, `tomcat.servlet.requests`, `tomcat.servlet.errors`, `tomcat.servlet.time`, `tomcat.servlet.peak`, `tomcat.jsp.discovery`, `tomcat.jsp.count`, `tomcat.jsp.reloads`.
 
 ## Trace Types
 

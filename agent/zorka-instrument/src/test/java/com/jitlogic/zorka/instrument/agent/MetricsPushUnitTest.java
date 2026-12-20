@@ -41,9 +41,8 @@ import java.util.Map;
 import static org.junit.Assert.*;
 
 /**
- * Metrics push outputs over what Module {@code metrics} (with {@code ldap} and {@code apache/catalina}) schedules:
- * one scheduler cycle sends the Zorka stats to the output. MBean server {@code java} is a fresh test server (no
- * {@code java.lang} MBeans), registered after the start, so only the Zorka stats are pushed. With the fixture Module
+ * Metrics push outputs over what Module {@code metrics} schedules:
+ * one scheduler cycle sends the JVM metrics that Module {@code metrics} declares to the output. With the fixture Module
  * {@code test/metrics} the cycle also pushes its declared metrics.
  */
 public class MetricsPushUnitTest {
@@ -77,13 +76,13 @@ public class MetricsPushUnitTest {
     }
 
     private void start(String... props) {
-        start(InstrumentFixture.builder().modules("ldap", "apache/catalina", "metrics"), props);
+        start(InstrumentFixture.builder().modules("metrics"), props);
     }
 
     /** Starts with the fixture Module {@code test/metrics} as well. */
     private void startWithFixture() {
         start(InstrumentFixture.builder().catalog(BuiltinModules.catalog(), TestModules.metrics()).tracer(true)
-            .modules("ldap", "apache/catalina", "test/metrics", "metrics"));
+            .modules("test/metrics", "metrics"));
     }
 
     private void start(InstrumentFixture.Builder b, String... props) {
@@ -93,9 +92,6 @@ public class MetricsPushUnitTest {
             .prop("metrics.attr.const.host", "myhost")
             .prop("metrics.attr.const.app", "myapp")
             .prop("metrics.filter.exclude.diag", "*:type=ZorkaStats,name=Diagnostic,*")
-            // the JVM metrics (declared by Module metrics) are pushed too; these tests look at the Zorka stats
-            .prop("metrics.filter.exclude.jvm", "otel:jvm.*,*")
-            .prop("metrics.filter.exclude.process", "otel:process.*,*")
             .prop("metrics.attr.exclude", "type");
         for (int i = 0; i < props.length; i += 2) {
             b.prop(props[i], props[i + 1]);
@@ -119,35 +115,38 @@ public class MetricsPushUnitTest {
     }
 
     @Test
-    public void testSingleInfluxCycleWithZorkaStats() {
+    public void testSingleInfluxCycleWithJvmMetrics() {
         start();
         tracer.output(perfmon.influxPushOutput(zorka.mapCfg("influxdb"), cattr, attrFilter, sampleFilter, httpOutput));
         taskScheduler.runCycle("*");
 
         assertEquals("One push of metrics should be visible.", 1, httpOutput.getResults().size());
+        checkJvmMetrics(httpOutput.getResults().get(0));
     }
 
     @Test
-    public void testSingleOpenTsdbCycleWithZorkaStats() {
+    public void testSingleOpenTsdbCycleWithJvmMetrics() {
         start("opentsdb.chunk.size", "256");
         tracer.output(perfmon.tsdbPushOutput(zorka.mapCfg("opentsdb"), cattr, attrFilter, sampleFilter, httpOutput));
         taskScheduler.runCycle("*");
 
         assertTrue("Metrics should be pushed.", httpOutput.getResults().size() > 0);
+        checkJvmMetrics(String.join("\n", httpOutput.getResults()));
     }
 
     @Test
-    public void testSingleGraphiteCycleWithZorkaStats() {
+    public void testSingleGraphiteCycleWithJvmMetrics() {
         start("opentsdb.chunk.size", "256");
         tracer.output(perfmon.graphitePushOutput(zorka.mapCfg("graphite"), cattr, attrFilter, sampleFilter,
             httpOutput));
         taskScheduler.runCycle("*");
 
         assertTrue("Metrics should be pushed.", httpOutput.getResults().size() > 0);
+        checkJvmMetrics(String.join("\n", httpOutput.getResults()));
     }
 
     @Test
-    public void testSinglePrometheusPushCycleWithZorkaStats() {
+    public void testSinglePrometheusPushCycleWithJvmMetrics() {
         start();
         tracer.output(perfmon.prometheusPushOutput(zorka.mapCfg("prometheus.push"), cattr, attrFilter, sampleFilter,
             httpOutput));
@@ -157,6 +156,14 @@ public class MetricsPushUnitTest {
         String s = httpOutput.getResults().get(0);
         assertFalse("Does not substitute macros", s.contains("${ATTR.name}"));
         assertFalse("Summary type should render properly", s.contains("summary/count"));
+        assertTrue(s, s.contains("process_uptime_seconds"));
+        assertTrue(s, s.contains("jvm_thread_count"));
+    }
+
+    /** Module {@code metrics} declares the JVM metrics itself: the cycle pushes them whatever other Modules run. */
+    private static void checkJvmMetrics(String text) {
+        assertTrue(text, text.contains("process.uptime"));
+        assertTrue(text, text.contains("jvm.thread.count"));
     }
 
     private interface PushOutput {

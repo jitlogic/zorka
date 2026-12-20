@@ -23,6 +23,7 @@ import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
+import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
@@ -34,8 +35,6 @@ import com.jitlogic.zorka.instrument.http.HttpModule;
  * {@link HttpModule} accessors.
  */
 public class CatalinaModule extends AgentModule {
-
-    private static final String MBS = "java";
 
     public CatalinaModule(ModuleContext ctx) {
         super(ctx);
@@ -52,44 +51,38 @@ public class CatalinaModule extends AgentModule {
     private void instrument(HttpModule http, boolean dtrace, int dtraceInputFlags) {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
-        // Chain as in the catalina script, null slots included (the agent skips them).
+        // Null slots are skipped by the agent.
         spy.add(spy.instrument("CATALINA_HTTP")
             .onEnter(spy.fetchArg("REQ", 1), spy.fetchArg("RESP", 2),
                 spy.format("URI", "${REQ.request.requestURI}"),
                 http.trace() ? spy.subchain(
                     http.uriQualifier(),
-                    tracer.begin("http", http.traceTime()),
+                    tracer.begin(TraceTypes.HTTP, http.traceTime()),
+                    http.serverKind(),
                     http.headers() ? http.headersProcessor(true, false) : null,
                     dtrace && http.headers() ? tracer.dtraceInput(dtraceInputFlags, Tracer.DFK_SERVER) : null
                 ) : null,
-                http.congestion() ? spy.zorkaStats(MBS, http.mbean(), "stats", "ALL", "T", null, Spy.ACTION_ENTER)
-                    : null)
-            .onReturn(spy.put("ERR", ""))
-            .onError(spy.fetchError("EX"), spy.format("ERR", "${EX}"),
-                http.trace() ? spy.subchain(
-                    http.uriQualifier(),
-                    tracer.flags(Tracer.SUBMIT_TRACE),
-                    tracer.attr("jvm.exception", "ERR")
-                ) : null)
+                http.serverEnter())
+            .onError(spy.fetchError("EX"), http.errorAttrs())
             .onSubmit(
                 spy.strTime("TIME"),
                 spy.format("STATUS", "${RESP.status}"),
+                spy.format("METHOD", "${REQ.method}"),
                 spy.get("USER", "REQ", "remoteUser"),
                 http.trace() ? spy.subchain(
                     http.uriQualifier(),
-                    tracer.formatAttrs(ctx.agentAttrs(), "http.method", "${REQ.method}", "http.url", "${URI}"),
-                    tracer.attr("http.status_code", "STATUS"),
-                    tracer.attr("http.user", "USER"),
+                    tracer.formatAttrs(ctx.agentAttrs(), "url.path", "${URI}"),
+                    tracer.attr("http.request.method", "METHOD"),
+                    tracer.attr("http.response.status_code", "STATUS"),
+                    tracer.attr("enduser.id", "USER"),
                     tracer.filterBy("STATUS", null, http.errorCodes(), null, null),
                     http.cookies() ? http.cookiesProcessor(true, true) : spy.put("COOKIES", ""),
                     http.headers() ? headersOut(http, spy, tracer) : null,
                     http.params() ? http.paramProcessor() : spy.put("PARAMS", "")
                 ) : null,
-                spy.subchain(
-                    spy.valSetFilter("STATUS", http.errorCodes()),
-                    spy.markError(), tracer.markError()),
+                http.statusError(true),
                 http.redirQualifier(),
-                http.stats() ? spy.zorkaStats(MBS, http.mbean(), "stats", "ALL", "T", null, http.statsAction()) : null,
+                http.serverStats(),
                 http.tagsChain())
             .include(spy.byMethod("org.apache.catalina.core.StandardEngineValve", "invoke")));
     }
@@ -99,18 +92,14 @@ public class CatalinaModule extends AgentModule {
         return spy.subchain(
             tracer.copyAttrs(http.headerCopy(
                 AttrCopy.named("names", "values", "RESP", "coyoteResponse", "mimeHeaders"), false)),
-            redirect(ctx.dyn(), tracer));
+            redirect(ctx.dyn(), http));
     }
 
-    private static SpyProcessor redirect(final Dyn dyn, final Tracer tracer) {
+    private static SpyProcessor redirect(final Dyn dyn, final HttpModule http) {
         return rec -> {
             MimeHeadersView mh = dyn.as(MimeHeadersView.class,
                 dyn.get(rec.get("RESP"), "coyoteResponse", "mimeHeaders"));
-            String location = mh != null ? mh.getHeader("Location") : null;
-            if (location != null) {
-                tracer.newAttr("REDIRECT", location);
-                rec.put("REDIRECT", location);
-            }
+            http.location(rec, mh != null ? mh.getHeader("Location") : null);
             return rec;
         };
     }

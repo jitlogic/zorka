@@ -1,12 +1,11 @@
 package com.jitlogic.zorka.instrument.libs;
 
-import com.jitlogic.zorka.common.stats.MethodCallStatistics;
 import com.jitlogic.zorka.common.tracedata.DTraceContext;
 import com.jitlogic.zorka.core.spy.SpyLib;
 import com.jitlogic.zorka.core.spy.TracerLib;
-import com.jitlogic.zorka.instrument.libs.fake.FakeClientConnection;
 import com.jitlogic.zorka.instrument.libs.fake.FakeClientRequest;
 import com.jitlogic.zorka.instrument.libs.fake.FakeClientResponse;
+import com.jitlogic.zorka.instrument.libs.fake.FakeClientResponse7;
 import com.jitlogic.zorka.instrument.libs.fake.FakeHandlerMethod;
 import com.jitlogic.zorka.instrument.libs.fake.FakeHttpHeaders;
 import com.jitlogic.zorka.instrument.libs.fake.FakeRabbit;
@@ -16,11 +15,9 @@ import com.jitlogic.zorka.instrument.test.support.ReadOnlyCarriers;
 import org.junit.After;
 import org.junit.Test;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
@@ -31,8 +28,6 @@ import static org.junit.Assert.assertTrue;
 
 /** Chains of {@code libs/spring5} on fake Spring and RabbitMQ objects, tracer and distributed tracing on. */
 public class Spring5ModuleSmokeUnitTest {
-
-    private static final String MBEAN = "zorka:type=ZorkaStats,name=Spring";
 
     private static final String TRACEPARENT = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
     private static final String LINK = "0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331";
@@ -59,37 +54,67 @@ public class Spring5ModuleSmokeUnitTest {
         return new DTraceContext(42L, 24L, 44L, 64L, System.currentTimeMillis(), TracerLib.DFM_ZIPKIN);
     }
 
-    private List<String> statKeys(String attr) {
-        MethodCallStatistics stats = fixture.agent().getMBeanServerRegistry()
-            .getOrRegister("java", MBEAN, attr, new MethodCallStatistics());
-        return new ArrayList<String>(java.util.Arrays.asList(stats.getStatisticNames()));
+    private long calls(String key) {
+        return ((Number) fixture.zabbix(key)).longValue();
     }
 
     // MVC handler
 
     @Test
-    public void invocableHandlerRecordsSpringTraceAndStatsByBeanType() {
+    public void invocableHandlerRecordsSpringTraceAndOneCallOfTheHandlerMetric() {
         start(false);
         Map<String, Object> rec = new HashMap<String, Object>();
         rec.put("THIS", new FakeHandlerMethod());
         rec.put("ARGS", new Object[]{"alice", 3});
+        rec.put("RSLT", "alice3");
         rec.put("T", 2000000L);
 
         Map<String, Object> out = fixture.run("SPRING_WEB_INVOCABLE_HANDLER", rec,
             SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
         Map<String, Object> attrs = fixture.traceAttrs();
+        String fn = FakeHandlerMethod.ShopController.class.getName() + ".cart";
 
         assertNotNull(out);
-        assertEquals(attrs.toString(), FakeHandlerMethod.ShopController.class.getName(), attrs.get("CLASS"));
-        assertEquals("cart", attrs.get("METHOD"));
-        assertEquals("alice", attrs.get("ARG[0]"));
-        assertEquals("3", attrs.get("ARG[1]"));
-        assertEquals("spring", attrs.get("component"));
+        assertEquals(attrs.toString(), fn, attrs.get("code.function.name"));
+        assertEquals("alice", attrs.get("zorka.call.arg.0"));
+        assertEquals("3", attrs.get("zorka.call.arg.1"));
+        assertEquals("alice3", attrs.get("zorka.call.result"));
+        assertEquals("spring", fixture.traceType());
+        assertEquals(fn, out.get("FN"));
+        for (String k : new String[]{"CLASS", "METHOD", "ARG[0]", "ARG[1]", "RSLT"}) {
+            assertFalse(k, attrs.containsKey(k));
+        }
+        assertEquals(1L, calls("spring.handler.calls[]"));
+        assertEquals(1L, calls("spring.handler.calls[" + fn + "]"));
+    }
 
-        List<String> keys = statKeys("mvcRenders");
-        assertTrue(keys.toString(), keys.contains("ALL"));
-        assertTrue(keys.toString(), keys.contains(FakeHandlerMethod.ShopController.class.getName()));
-        assertFalse(keys.toString(), keys.contains("null"));
+    @Test
+    public void invocableHandlerCountsWithTracingOff() {
+        start(false, "spring.trace", "no");
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("THIS", new FakeHandlerMethod());
+        rec.put("ARGS", new Object[]{"alice", 3});
+        rec.put("T", 2000000L);
+
+        fixture.run("SPRING_WEB_INVOCABLE_HANDLER", rec, SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
+
+        assertNull(fixture.traceAttrs().get("code.function.name"));
+        assertEquals(1L, calls("spring.handler.calls[]"));
+    }
+
+    @Test
+    public void obsoleteStatsMbeanKeyWarnsOnce() {
+        try (com.jitlogic.zorka.instrument.test.support.LogCapture log =
+                 com.jitlogic.zorka.instrument.test.support.LogCapture.start()) {
+            start(false, "spring.stats.mbean", "zorka:type=ZorkaStats,name=Spring");
+            int n = 0;
+            for (String l : log.lines(org.slf4j.impl.ZorkaLogLevel.WARN)) {
+                if (l.contains("'spring.stats.mbean'") && l.contains("obsolete")) {
+                    n++;
+                }
+            }
+            assertEquals(1, n);
+        }
     }
 
     @Test
@@ -109,8 +134,8 @@ public class Spring5ModuleSmokeUnitTest {
 
     private Map<String, Object> clientRec(FakeHttpHeaders out, FakeHttpHeaders in) {
         Map<String, Object> rec = new HashMap<String, Object>();
-        rec.put("REQ", new FakeClientRequest(new FakeClientConnection("http://shop/api", 201), out, "POST"));
-        rec.put("RESP", new FakeClientResponse(in));
+        rec.put("REQ", new FakeClientRequest("http://shop/api", out, "POST"));
+        rec.put("RESP", new FakeClientResponse(in, 201));
         rec.put("T", 2000000L);
         return rec;
     }
@@ -126,14 +151,47 @@ public class Spring5ModuleSmokeUnitTest {
         Map<String, Object> attrs = fixture.traceAttrs();
 
         assertNotNull(rec);
-        assertEquals(attrs.toString(), "http://shop/api", attrs.get("http.url"));
-        assertEquals("POST", attrs.get("http.method"));
-        assertEquals("201", attrs.get("http.status_code"));
-        assertEquals("text/html", attrs.get("http.header.out.Accept"));
-        assertEquals("[a, b]", attrs.get("http.header.out.X-Multi"));
-        assertEquals("application/json", attrs.get("http.header.in.Content-Type"));
-        assertEquals("http", attrs.get("component"));
-        assertTrue(statKeys("webClient").contains("ALL"));
+        assertEquals(attrs.toString(), "http://shop/api", attrs.get("url.full"));
+        assertEquals("shop", attrs.get("server.address"));
+        assertEquals("the default port of the scheme", 80, ((Number) attrs.get("server.port")).intValue());
+        assertEquals("POST", attrs.get("http.request.method"));
+        assertEquals("201", attrs.get("http.response.status_code"));
+        assertEquals("CLIENT", attrs.get("span.kind"));
+        assertEquals("http", fixture.traceType());
+        assertEquals("text/html", attrs.get("http.request.header.accept"));
+        assertEquals("[a, b]", attrs.get("http.request.header.x-multi"));
+        assertEquals("application/json", attrs.get("http.response.header.content-type"));
+        assertEquals(1L, calls("http.client.calls[POST,shop]"));
+        assertEquals(1L, calls("http.client.calls[]"));
+    }
+
+    @Test
+    public void httpClientStatusOfASpring7ResponseComesFromGetStatusCode() {
+        start(false);
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("REQ", new FakeClientRequest("http://shop/api", new FakeHttpHeaders(), "GET"));
+        rec.put("RESP", new FakeClientResponse7(new FakeHttpHeaders(), 204));
+        rec.put("T", 2000000L);
+
+        fixture.run("SPRING_WEB_HTTP_CLIENT", rec, SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
+
+        assertEquals(fixture.traceAttrs().toString(), "204", fixture.traceAttrs().get("http.response.status_code"));
+    }
+
+    @Test
+    public void httpClientWithoutAHostStillCountsAndHasNoServerAttributes() {
+        start(false);
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("REQ", new FakeClientRequest("/relative", new FakeHttpHeaders(), "GET"));
+        rec.put("RESP", new FakeClientResponse(new FakeHttpHeaders(), 200));
+        rec.put("T", 2000000L);
+
+        fixture.run("SPRING_WEB_HTTP_CLIENT", rec, SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
+
+        assertFalse(fixture.traceAttrs().containsKey("server.address"));
+        assertFalse(fixture.traceAttrs().containsKey("server.port"));
+        assertEquals(1L, calls("http.client.calls[GET]"));
+        assertEquals(1L, calls("http.client.calls[]"));
     }
 
     @Test
@@ -208,8 +266,8 @@ public class Spring5ModuleSmokeUnitTest {
 
         fixture.run("SPRING_WEB_HTTP_CLIENT", rec, SpyLib.ON_ENTER);
 
-        assertNull(fixture.traceAttrs().get("http.header.out.A"));
-        assertNull(fixture.traceAttrs().get("http.url"));
+        assertNull(fixture.traceAttrs().get("http.request.header.a"));
+        assertNull(fixture.traceAttrs().get("url.full"));
     }
 
     // RabbitMQ
@@ -243,11 +301,19 @@ public class Spring5ModuleSmokeUnitTest {
         fixture.run("SPRING_AMQP_RABBIT_SEND", rec, SpyLib.ON_ENTER, SpyLib.ON_SUBMIT);
         Map<String, Object> attrs = fixture.traceAttrs();
 
-        assertEquals(attrs.toString(), "orders", attrs.get("message.exchange"));
-        assertEquals("new", attrs.get("message.routing_key"));
-        assertEquals("amqp", attrs.get("component"));
-        assertEquals("amqp-1", attrs.get("message_bus.destination"));
-        assertEquals("shop", attrs.get("message.header.out.app"));
+        assertEquals(attrs.toString(), "orders", attrs.get("messaging.destination.name"));
+        assertEquals("new", attrs.get("messaging.rabbitmq.destination.routing_key"));
+        assertEquals("messaging", fixture.traceType());
+        assertEquals("rabbitmq", attrs.get("messaging.system"));
+        assertEquals("send", attrs.get("messaging.operation.type"));
+        assertEquals("send", attrs.get("messaging.operation.name"));
+        assertEquals("amqp-1", attrs.get("messaging.client.id"));
+        assertEquals("10.0.0.7", attrs.get("network.peer.address"));
+        assertEquals("5672", attrs.get("network.peer.port"));
+        assertEquals("2", attrs.get("messaging.rabbitmq.message.delivery_mode"));
+        assertEquals("text/plain", attrs.get("messaging.rabbitmq.message.content_type"));
+        assertEquals("3", attrs.get("messaging.rabbitmq.message.priority"));
+        assertEquals("shop", attrs.get("messaging.rabbitmq.message.header.app"));
         assertEquals("PRODUCER", attrs.get("span.kind"));
         Map<String, String> expected = ContextHeaders.expected(rec);
         assertTrue(expected.toString(), expected.containsKey("x-b3-traceid"));
@@ -255,7 +321,7 @@ public class Spring5ModuleSmokeUnitTest {
             assertEquals(e.getKey(), e.getValue(), headers.get(e.getKey()));
         }
         assertEquals("shop", headers.get("app"));
-        assertTrue(statKeys("rabbit").contains("SEND"));
+        assertEquals(1L, calls("messaging.client.calls[rabbitmq,send]"));
     }
 
     @Test
@@ -324,11 +390,14 @@ public class Spring5ModuleSmokeUnitTest {
         assertEquals("alice", rec.get("uberctx-user"));
         assertFalse(rec.containsKey("app"));
         assertNotNull(rec.get("DTRACE"));
-        assertEquals(attrs.toString(), "orders", attrs.get("message.exchange"));
-        assertEquals("new", attrs.get("message.routing_key"));
-        assertEquals("amqp-1", attrs.get("message_bus.source"));
-        assertEquals("shop", attrs.get("message.header.in.app"));
-        assertTrue(statKeys("rabbit").contains("RECV"));
+        assertEquals(attrs.toString(), "orders", attrs.get("messaging.destination.name"));
+        assertEquals("new", attrs.get("messaging.rabbitmq.destination.routing_key"));
+        assertEquals("messaging", fixture.traceType());
+        assertEquals("rabbitmq", attrs.get("messaging.system"));
+        assertEquals("process", attrs.get("messaging.operation.type"));
+        assertEquals("amqp-1", attrs.get("messaging.client.id"));
+        assertEquals("shop", attrs.get("messaging.rabbitmq.message.header.app"));
+        assertEquals(1L, calls("messaging.process.calls[rabbitmq,process]"));
     }
 
     @Test
@@ -338,8 +407,8 @@ public class Spring5ModuleSmokeUnitTest {
 
         fixture.run("SPRING_AMQP_RABBIT_SEND", rec, SpyLib.ON_ENTER, SpyLib.ON_SUBMIT);
 
-        assertNull(fixture.traceAttrs().get("message.exchange"));
-        assertFalse(statKeys("rabbit").contains("SEND"));
+        assertNull(fixture.traceAttrs().get("messaging.destination.name"));
+        assertNull(fixture.agent().getMetricStore().find("messaging.client.operation.duration"));
         fixture.close();
 
         start(false, "spring.amqp.rabbit", "no");

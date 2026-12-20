@@ -182,6 +182,7 @@ public class AttrCopyUnitTest {
         assertFalse(a.isCtxHeaders());
         assertNull(a.getQueryKey());
         assertFalse(a.isIgnoreCase());
+        assertFalse(a.isLowerCase());
 
         AttrCopy b = a.prefix("P_").include(Arrays.asList("a")).exclude(Arrays.asList("~b.*")).maxLen(5)
                 .all().ctxHeaders().query("Q").ignoreCase();
@@ -461,6 +462,32 @@ public class AttrCopyUnitTest {
                         .add("Accept", "d"));
 
         assertEquals(list("Accept=d"), attrs);
+    }
+
+    @Test
+    public void testLowerCaseLowersCopiedNamesButNotValues() {
+        run(AttrCopy.named("headerNames", "getHeaders", "SRC").prefix("h.").lowerCase(),
+                new Req().add("X-Foo", "Bar").add("Accept", "d"));
+
+        assertEquals(list("h.x-foo=Bar", "h.accept=d"), attrs);
+    }
+
+    @Test
+    public void testLowerCaseIsKeptByEveryWither() {
+        AttrCopy a = AttrCopy.map("P").lowerCase();
+
+        assertTrue(a.isLowerCase());
+        assertTrue(a.prefix("p.").include(list("a")).exclude(list("b")).maxLen(3).first().firstIndexed().all()
+                .ctxHeaders().query("Q").ignoreCase().isLowerCase());
+        assertTrue(AttrCopy.map("P").ignoreCase().lowerCase().isIgnoreCase());
+    }
+
+    @Test
+    public void testLowerCaseMatchesFiltersBeforeLowering() {
+        run(AttrCopy.named("headerNames", "getHeaders", "SRC").include(list("x-FOO")).ignoreCase().lowerCase(),
+                new Req().add("X-Foo", "1").add("X-FOO", "2").add("Accept", "d"));
+
+        assertEquals(list("x-foo=1", "x-foo=2"), attrs);
     }
 
     @Test

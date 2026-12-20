@@ -25,6 +25,7 @@ import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.api.TaskHandle;
+import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.api.ZabbixKey;
 import com.jitlogic.zorka.common.util.FileTrapper;
@@ -37,7 +38,12 @@ import com.jitlogic.zorka.core.perfmon.ThreadMonitor;
 import com.jitlogic.zorka.core.perfmon.ThreadMonitorDumper;
 
 import java.lang.management.ManagementFactory;
+import java.net.URL;
 import java.net.URLConnection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * JVM monitoring (Module {@code jvm}): hiccup meter, thread monitor and dumper, HTTP client tracing of the JDK's
@@ -92,32 +98,58 @@ public class JvmModule extends AgentModule {
     private void httpClientTrace(boolean trace, boolean dtrace) {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
-        // Chain as in the jvm script, null slots included (the agent skips them).
+        // Null slots are skipped by the agent.
         spy.add(spy.instrument("SUN_HTTP_CLIENT_CONNECT")
             .onEnter(spy.fetchArg("THIS", 0),
                 trace ? spy.subchain(
-                    tracer.begin("http"),
+                    tracer.begin(TraceTypes.HTTP),
+                    tracer.formatAttr("span.kind", "CLIENT"),
                     tracer.formatAttrs(ctx.agentAttrs())
                 ) : null,
                 httpClientHeaders(),
                 dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, "THIS", new HttpUrlConnectionCarrier(ctx.dyn())) : null,
-                tracer.procAttr(Tracer.PA_MAP_OF_LISTS_1, "http.header.out.", "HDR_OUT"))
+                tracer.procAttr(Tracer.PA_MAP_OF_LISTS_1, "http.request.header.", "HDR_OUT"))
             .onReturn(spy.fetchRetVal("STATUS"))
             .onError(tracer.markError())
             .onSubmit(
-                tracer.formatAttr("http.url", "${THIS.URL}"),
-                tracer.formatAttr("http.path", "${THIS.URL.path}"),
-                tracer.formatAttr("http.status_code", "${STATUS}"),
-                tracer.formatAttr("http.method", "${THIS.requestMethod}"))
+                tracer.formatAttr("url.full", "${THIS.URL}"),
+                httpClientServer(tracer),
+                tracer.formatAttr("http.response.status_code", "${STATUS}"),
+                tracer.formatAttr("http.request.method", "${THIS.requestMethod}"))
             .include(spy.byMethod(0, "sun.net.www.protocol.http.HttpURLConnection", "plainConnect0", null)));
     }
 
-    /** Puts the request headers of the connection in {@code THIS} into {@code HDR_OUT}. */
+    /**
+     * Puts the request headers of the connection in {@code THIS} into {@code HDR_OUT}, the names in lower case
+     * (the first of names that differ only in case wins).
+     */
     static SpyProcessor httpClientHeaders() {
         return rec -> {
             Object obj = rec.get("THIS");
             if (obj instanceof URLConnection) {
-                rec.put("HDR_OUT", ((URLConnection) obj).getRequestProperties());
+                Map<String, List<String>> out = new LinkedHashMap<String, List<String>>();
+                for (Map.Entry<String, List<String>> e : ((URLConnection) obj).getRequestProperties().entrySet()) {
+                    if (e.getKey() != null && !out.containsKey(e.getKey().toLowerCase(Locale.ROOT))) {
+                        out.put(e.getKey().toLowerCase(Locale.ROOT), e.getValue());
+                    }
+                }
+                rec.put("HDR_OUT", out);
+            }
+            return rec;
+        };
+    }
+
+    /** Sets {@code server.address} and {@code server.port} (the default port of the scheme when the URL has none). */
+    private static SpyProcessor httpClientServer(final Tracer tracer) {
+        return rec -> {
+            Object obj = rec.get("THIS");
+            URL url = obj instanceof URLConnection ? ((URLConnection) obj).getURL() : null;
+            if (url != null && url.getHost() != null && !url.getHost().isEmpty()) {
+                tracer.newAttr("server.address", url.getHost());
+                int port = url.getPort() >= 0 ? url.getPort() : url.getDefaultPort();
+                if (port >= 0) {
+                    tracer.newAttr("server.port", port);
+                }
             }
             return rec;
         };

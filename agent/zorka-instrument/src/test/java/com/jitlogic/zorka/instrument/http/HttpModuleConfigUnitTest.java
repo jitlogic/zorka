@@ -1,6 +1,5 @@
 package com.jitlogic.zorka.instrument.http;
 
-import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
 import org.junit.After;
 import org.junit.Test;
@@ -75,12 +74,19 @@ public class HttpModuleConfigUnitTest {
         HttpModule m = start(false);
         assertTrue(m.stats());
         assertTrue(m.congestion());
-        assertEquals("zorka:type=ZorkaStats,name=HttpStats", m.mbean());
-        assertEquals(Spy.ACTION_STATS | Spy.ACTION_EXIT, m.statsAction());
         assertNotNull(m.uriQualifier());
+        assertNotNull(m.serverEnter());
+        assertNotNull(m.serverStats());
         fixture.close();
 
-        assertEquals(Spy.ACTION_STATS, start(false, "http.stats.congestion", "no").statsAction());
+        m = start(false, "http.stats.congestion", "no");
+        assertNull(m.serverEnter());
+        assertNotNull(m.serverStats());
+        fixture.close();
+
+        m = start(false, "http.stats", "no");
+        assertNull(m.serverEnter());
+        assertNull(m.serverStats());
     }
 
     @Test

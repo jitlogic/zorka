@@ -31,7 +31,6 @@ public class RestModule extends AgentModule {
     private final boolean trace;
     private final long traceTime;
     private final boolean stats;
-    private final String mbean;
 
     public RestModule(ModuleContext ctx) {
         super(ctx);
@@ -40,7 +39,7 @@ public class RestModule extends AgentModule {
         trace = cfg.bool("rest.trace", tm.traceEnabled());
         traceTime = cfg.longValue("rest.trace.time", tm.minTraceTime());
         stats = cfg.bool("rest.stats", true);
-        mbean = cfg.string("rest.stats.mbean", "zorka:type=ZorkaStats,name=REST");
+        cfg.obsolete("rest.stats.mbean", "REST statistics are the metric jaxrs.server.request.duration");
 
         ZabbixModule.tagMetadata(ctx, "REST");
     }
@@ -58,10 +57,5 @@ public class RestModule extends AgentModule {
     /** @return true when REST statistics are kept ({@code rest.stats}, default yes) */
     public boolean stats() {
         return stats;
-    }
-
-    /** @return the statistics MBean ({@code rest.stats.mbean}) */
-    public String mbean() {
-        return mbean;
     }
 }

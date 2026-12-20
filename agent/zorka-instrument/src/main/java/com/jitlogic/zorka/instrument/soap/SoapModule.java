@@ -19,20 +19,18 @@ package com.jitlogic.zorka.instrument.soap;
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
-import com.jitlogic.zorka.api.ZabbixKey;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 
 /**
- * SOAP settings shared by the web service Modules (Module {@code soap}): {@code soap.*} keys through accessors, the
- * {@code soap.discovery} key and the Zabbix tag {@code SOAP}. It has no spy definitions of its own.
+ * SOAP settings shared by the web service Modules (Module {@code soap}): {@code soap.*} keys through accessors, and the
+ * Zabbix tag {@code SOAP}. It has no spy definitions of its own.
  */
 public class SoapModule extends AgentModule {
 
     private final boolean trace;
     private final long traceTime;
     private final boolean stats;
-    private final String mbean;
     private final boolean fetchXmlIn;
 
     public SoapModule(ModuleContext ctx) {
@@ -42,7 +40,7 @@ public class SoapModule extends AgentModule {
         trace = cfg.bool("soap.trace", tm.traceEnabled());
         traceTime = cfg.longValue("soap.trace.time", tm.minTraceTime());
         stats = cfg.bool("soap.stats", true);
-        mbean = cfg.string("soap.stats.mbean", "zorka:type=ZorkaStats,name=SOAP");
+        cfg.obsolete("soap.stats.mbean", "SOAP statistics are the metric soap.server.request.duration");
         fetchXmlIn = cfg.bool("soap.fetch.xml.in", cfg.bool("soap.fetch.xml", true));
 
         ZabbixModule.tagMetadata(ctx, "SOAP");
@@ -63,19 +61,8 @@ public class SoapModule extends AgentModule {
         return stats;
     }
 
-    /** @return the statistics MBean ({@code soap.stats.mbean}) */
-    public String mbean() {
-        return mbean;
-    }
-
     /** @return true when the XML of incoming messages is captured ({@code soap.fetch.xml.in}, default {@code soap.fetch.xml}, yes) */
     public boolean fetchXmlIn() {
         return fetchXmlIn;
-    }
-
-    /** @return Zabbix low-level discovery of the entries of statistics {@code type} ({@code {#OP}}) */
-    @ZabbixKey("soap.discovery")
-    public String discovery(String type) {
-        return ctx.jmx().discovery(ctx.jmx().query("java", mbean, "name", "type").get(type).listAs("**", "OP"));
     }
 }

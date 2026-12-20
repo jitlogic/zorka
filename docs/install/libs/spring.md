@@ -12,11 +12,14 @@ doc-idx-3: 40
 Spring support is provided by Modules `libs/spring` and `libs/spring5` distributed with zorka agent. The hooks of
 Spring 5, 6 and 7 are always registered. The Modules provide monitoring of the following Spring components:
 
-* Spring Web MVC - handler (controller) invocations (trace attributes, statistics);
+* Spring Web MVC - handler (controller) invocations (`code.function.name`, `zorka.call.arg.<i>` and
+`zorka.call.result` trace attributes, the metric `spring.handler.duration`);
 
-* Spring HTTP client - `RestTemplate` requests (trace attributes, statistics);
+* Spring HTTP client - `RestTemplate` requests (`http` Spans with `url.full`, `server.address`, `server.port`, the
+metric `http.client.request.duration`);
 
-* Spring AMQP - RabbitMQ sends and receives (trace attributes, statistics);
+* Spring AMQP - RabbitMQ sends and receives (`messaging` Spans with `messaging.system=rabbitmq`, the metrics
+`messaging.client.operation.duration` and `messaging.process.duration`);
 
 ### Basic agent configuration
 
@@ -50,8 +53,9 @@ submitted as separate trace;
 
 * `spring.stats = yes` - enables or disables statistics collection for Spring;
 
-* `spring.stats.mbean = zorka:type=ZorkaStats,name=Spring` - mbean name for Spring statistics generated
-by zorka agent (NOT changing its default value is strongly recommended);
+* `spring.stats.mbean` - obsolete: Spring statistics are the metrics `spring.handler.duration`,
+`http.client.request.duration`, `messaging.client.operation.duration` and `messaging.process.duration`; the agent
+logs a warning when the key is set;
 
 * `spring.instrument.all = yes` - default for `spring.instrument.*` options below;
 

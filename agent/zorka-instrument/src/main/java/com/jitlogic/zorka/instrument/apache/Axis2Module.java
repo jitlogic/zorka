@@ -17,8 +17,10 @@
 package com.jitlogic.zorka.instrument.apache;
 
 import com.jitlogic.zorka.api.AgentModule;
+import com.jitlogic.zorka.api.CallMetric;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
+import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
@@ -33,26 +35,28 @@ public class Axis2Module extends AgentModule {
         TracerModule tm = ctx.require(TracerModule.class);
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
+        CallMetric duration = soap.stats() ? ctx.metrics().call("soap.server.request.duration", "s", "soap.server",
+            "rpc.service", "rpc.method") : null;
 
         spy.add(spy.instrument("AXIS2_SERVER_INVOKE")
             .onEnter(spy.fetchArg("CTX", 0),
                 soap.trace() ? spy.subchain(
-                    tracer.begin("soap", soap.traceTime()),
+                    tracer.begin(TraceTypes.HTTP, soap.traceTime()),
+                    tracer.formatAttr("span.kind", "SERVER"),
                     tm.dtraceEnabled() ? tracer.dtraceInput(tm.dtraceInputFlags(), Tracer.DFK_SERVER) : null
                 ) : null)
-            .onError(tracer.markError())
+            .onError(spy.fetchError("EX"), spy.format(Spy.ERROR_TYPE, "${EX.class.name}"), tracer.markError())
             .onSubmit(
                 spy.format("METHOD", "${CTX.axisOperation.name.localPart}"),
                 spy.format("SERVICE", "${CTX.axisService}"),
                 soap.fetchXmlIn() ? spy.format("XML_IN", "${CTX.envelope}") : null,
                 spy.format("ACTION", "${CTX.soapAction}"),
-                soap.trace() ?
-                    tracer.formatAttrs(ctx.agentAttrs(), "soap.url", "${SERVICE}", "soap.method", "${METHOD}",
-                        "soap.xml.in", "${XML_IN}", "soap.action", "${ACTION}") : null,
-                soap.stats() ? spy.subchain(
-                    spy.zorkaStats("java", soap.mbean(), "stats", "SVC"),
-                    spy.zorkaStats("java", soap.mbean(), "svc", "${SERVICE}.${METHOD}")
-                ) : null)
+                soap.trace() ? soap.fetchXmlIn()
+                    ? tracer.formatAttrs(ctx.agentAttrs(), "rpc.service", "${SERVICE}", "rpc.method", "${METHOD}",
+                        "soap.request.envelope", "${XML_IN}", "soap.action", "${ACTION}")
+                    : tracer.formatAttrs(ctx.agentAttrs(), "rpc.service", "${SERVICE}", "rpc.method", "${METHOD}",
+                        "soap.action", "${ACTION}") : null,
+                soap.stats() ? spy.callStats(duration, "T", "SERVICE", "METHOD") : null)
             .include(
                 spy.byMethod(0, "org.apache.axis2.engine.AxisEngine", "receive", null)
             ));

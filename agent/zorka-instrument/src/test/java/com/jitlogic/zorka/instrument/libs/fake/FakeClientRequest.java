@@ -1,20 +1,22 @@
 package com.jitlogic.zorka.instrument.libs.fake;
 
-/** Stands in for Spring's {@code AbstractClientHttpRequest} (connection, headers, method). */
+import java.net.URI;
+
+/** Stands in for Spring 5's {@code AbstractClientHttpRequest}: only {@code getURI()}, {@code getHeaders()}, {@code getMethod()}. */
 public class FakeClientRequest {
 
-    private final FakeClientConnection connection;
+    private final URI uri;
     private final FakeHttpHeaders headers;
     private final String method;
 
-    public FakeClientRequest(FakeClientConnection connection, FakeHttpHeaders headers, String method) {
-        this.connection = connection;
+    public FakeClientRequest(String uri, FakeHttpHeaders headers, String method) {
+        this.uri = URI.create(uri);
         this.headers = headers;
         this.method = method;
     }
 
-    public FakeClientConnection getConnection() {
-        return connection;
+    public URI getURI() {
+        return uri;
     }
 
     public FakeHttpHeaders getHeaders() {

@@ -66,10 +66,11 @@ public final class AttrCopy {
     private final boolean ctxHeaders;
     private final String queryKey;
     private final boolean ignoreCase;
+    private final boolean lowerCase;
 
     private AttrCopy(Shape shape, String src, String[] path, String namesAttr, String valuesMethod, String prefix,
                      List<String> includes, List<String> excludes, int maxLen, Mode mode, boolean ctxHeaders,
-                     String queryKey, boolean ignoreCase) {
+                     String queryKey, boolean ignoreCase, boolean lowerCase) {
         this.shape = shape;
         this.src = src;
         this.path = path;
@@ -83,6 +84,7 @@ public final class AttrCopy {
         this.ctxHeaders = ctxHeaders;
         this.queryKey = queryKey;
         this.ignoreCase = ignoreCase;
+        this.lowerCase = lowerCase;
     }
 
     private static AttrCopy create(Shape shape, String src, String[] path, String namesAttr, String valuesMethod) {
@@ -91,7 +93,7 @@ public final class AttrCopy {
         }
         String[] p = path != null ? path.clone() : new String[0];
         return new AttrCopy(shape, src, p, namesAttr, valuesMethod, "", Collections.<String>emptyList(),
-                Collections.<String>emptyList(), 0, Mode.FIRST, false, null, false);
+                Collections.<String>emptyList(), 0, Mode.FIRST, false, null, false, false);
     }
 
     /**
@@ -134,7 +136,7 @@ public final class AttrCopy {
     private AttrCopy with(String prefix, List<String> includes, List<String> excludes, int maxLen, Mode mode,
                           boolean ctxHeaders, String queryKey) {
         return new AttrCopy(shape, src, path, namesAttr, valuesMethod, prefix, includes, excludes, maxLen, mode,
-                ctxHeaders, queryKey, ignoreCase);
+                ctxHeaders, queryKey, ignoreCase, lowerCase);
     }
 
     private static List<String> copyOf(List<String> l) {
@@ -168,7 +170,18 @@ public final class AttrCopy {
      */
     public AttrCopy ignoreCase() {
         return new AttrCopy(shape, src, path, namesAttr, valuesMethod, prefix, includes, excludes, maxLen, mode,
-                ctxHeaders, queryKey, true);
+                ctxHeaders, queryKey, true, lowerCase);
+    }
+
+    /**
+     * Lower-cases copied names (with {@link java.util.Locale#ROOT}) after include/exclude matching, so that
+     * {@code X-Foo} becomes {@code <prefix>x-foo}; HTTP header names are case-insensitive and OpenTelemetry names
+     * their attributes in lower case. Default: names keep their case. Combine with {@link #ignoreCase()} to
+     * filter case-insensitively.
+     */
+    public AttrCopy lowerCase() {
+        return new AttrCopy(shape, src, path, namesAttr, valuesMethod, prefix, includes, excludes, maxLen, mode,
+                ctxHeaders, queryKey, ignoreCase, true);
     }
 
     /** Truncates values to {@code maxLen} characters; 0 (default) is unlimited. */
@@ -275,5 +288,10 @@ public final class AttrCopy {
     /** Whether include/exclude match names ignoring case. */
     public boolean isIgnoreCase() {
         return ignoreCase;
+    }
+
+    /** Whether copied names are lower-cased. */
+    public boolean isLowerCase() {
+        return lowerCase;
     }
 }

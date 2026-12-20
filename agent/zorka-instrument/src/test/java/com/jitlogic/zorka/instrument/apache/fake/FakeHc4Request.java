@@ -12,9 +12,23 @@ public class FakeHc4Request {
             return "POST";
         }
 
-        public String getUri() {
-            return "/orders";
+        private final String uri;
+
+        RequestLine(String uri) {
+            this.uri = uri;
         }
+
+        public String getUri() {
+            return uri;
+        }
+    }
+
+    private String uri = "/orders";
+
+    /** Sets the URI of the request line (default {@code /orders}, relative as httpclient 4.x often has it). */
+    public FakeHc4Request uri(String uri) {
+        this.uri = uri;
+        return this;
     }
 
     private final List<FakeHcHeader> headers = new ArrayList<FakeHcHeader>();
@@ -25,7 +39,7 @@ public class FakeHc4Request {
     }
 
     public RequestLine getRequestLine() {
-        return new RequestLine();
+        return new RequestLine(uri);
     }
 
     public FakeHcHeader[] getAllHeaders() {

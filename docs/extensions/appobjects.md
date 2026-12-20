@@ -58,6 +58,9 @@ follow adjust the copy:
 * `include(list)` and `exclude(list)` choose names (a plain name or `~regex`; an exclude wins over an include) and
   `ignoreCase()` makes this matching case-insensitive;
 
+* `lowerCase()` lower-cases the copied names (`Locale.ROOT`) after include and exclude matching, so that the header
+  `X-Foo` becomes `<prefix>x-foo`, as OpenTelemetry names header attributes;
+
 * `maxLen(n)` truncates values to `n` characters (0 is unlimited);
 
 * `first()` (the default) names the attribute `<prefix><name>` and gives it the first value, `firstIndexed()` names it

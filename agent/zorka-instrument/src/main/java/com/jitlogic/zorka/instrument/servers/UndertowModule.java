@@ -23,6 +23,7 @@ import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
+import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.http.HttpModule;
@@ -34,8 +35,6 @@ import com.jitlogic.zorka.instrument.http.HttpModule;
  * declaratively ({@code AttrCopy}).
  */
 public class UndertowModule extends AgentModule {
-
-    private static final String MBS = "java";
 
     public UndertowModule(ModuleContext ctx) {
         super(ctx);
@@ -50,44 +49,40 @@ public class UndertowModule extends AgentModule {
     private void instrument(HttpModule http, boolean dtrace, int dtraceInputFlags) {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
-        // Chain as in the undertow script, null slots included (the agent skips them).
+        // Null slots are skipped by the agent.
         spy.add(spy.instrument("UNDERTOW_HTTP_2")
             .onEnter(spy.fetchArg("EXCH", 1),
                 spy.format("URI", "${EXCH.requestURI}"),
                 http.trace() ? spy.subchain(
                     http.uriQualifier(),
-                    tracer.begin("http", http.traceTime()),
-                    tracer.attr("http.url", "URI"),
-                    tracer.formatAttrs(ctx.agentAttrs(), "http.method", "${EXCH.requestMethod}"),
+                    tracer.begin(TraceTypes.HTTP, http.traceTime()),
+                    http.serverKind(),
+                    tracer.attr("url.path", "URI"),
+                    tracer.formatAttrs(ctx.agentAttrs()),
                     http.headers() ? tracer.copyAttrs(http.headerCopy(headers("requestHeaders"), true)) : null,
                     dtrace ? tracer.dtraceInput(dtraceInputFlags, Tracer.DFK_SERVER) : null
                 ) : null)
-            .onReturn(spy.put("ERR", ""))
-            .onError(spy.fetchError("EX"), spy.format("ERR", "${EX}"),
-                http.trace() ? spy.subchain(
-                    http.uriQualifier(),
-                    tracer.markError(),
-                    tracer.attr("jvm.exception", "ERR")
-                ) : null)
+            .onError(spy.fetchError("EX"), http.errorAttrs(),
+                http.trace() ? spy.subchain(http.uriQualifier(), tracer.markError()) : null)
             .onSubmit(
                 spy.strTime("TIME"),
                 spy.format("STATUS", "${EXCH.responseCode}"),
+                spy.format("METHOD", "${EXCH.requestMethod}"),
                 spy.get("USER", "EXCH", "securityContext", "authenticatedAccount", "principal", "name"),
                 http.trace() ? spy.subchain(
                     http.uriQualifier(),
-                    tracer.attr("http.status_code", "STATUS"),
+                    tracer.attr("http.request.method", "METHOD"),
+                    tracer.attr("http.response.status_code", "STATUS"),
                     tracer.filterBy("STATUS", null, http.errorCodes(), null, null),
-                    tracer.attr("http.user", "USER"),
+                    tracer.attr("enduser.id", "USER"),
                     http.cookies() ? cookies(http, spy, tracer) : spy.put("COOKIES", ""),
                     http.headers() ? headersOut(http, spy, tracer) : null,
                     http.params() ? tracer.copyAttrs(http.paramCopy(AttrCopy.map("EXCH", "queryParameters")))
                         : spy.put("PARAMS", "")
                 ) : null,
-                spy.subchain(
-                    spy.valSetFilter("STATUS", http.errorCodes()),
-                    spy.markError(), tracer.markError()),
+                http.statusError(true),
                 http.redirQualifier(),
-                http.stats() ? spy.zorkaStats(MBS, http.mbean(), "stats", "ALL", "T", null, http.statsAction()) : null,
+                http.serverStats(),
                 http.tagsChain())
             .include(spy.byMethod(0, "io.undertow.server.Connectors", "executeRootHandler", (String) null)));
     }
@@ -108,17 +103,13 @@ public class UndertowModule extends AgentModule {
     private SpyProcessor headersOut(HttpModule http, Spy spy, Tracer tracer) {
         return spy.subchain(
             tracer.copyAttrs(http.headerCopy(headers("responseHeaders"), false)),
-            redirect(ctx.dyn(), tracer));
+            redirect(ctx.dyn(), http));
     }
 
-    private static SpyProcessor redirect(final Dyn dyn, final Tracer tracer) {
+    private static SpyProcessor redirect(final Dyn dyn, final HttpModule http) {
         return rec -> {
             UndertowHeaderMap hm = dyn.as(UndertowHeaderMap.class, dyn.get(rec.get("EXCH"), "responseHeaders"));
-            String location = hm != null ? hm.getFirst("Location") : null;
-            if (location != null) {
-                tracer.newAttr("REDIRECT", location);
-                rec.put("REDIRECT", location);
-            }
+            http.location(rec, hm != null ? hm.getFirst("Location") : null);
             return rec;
         };
     }

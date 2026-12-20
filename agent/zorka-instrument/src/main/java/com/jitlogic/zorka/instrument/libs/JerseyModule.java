@@ -17,11 +17,14 @@
 package com.jitlogic.zorka.instrument.libs;
 
 import com.jitlogic.zorka.api.AgentModule;
+import com.jitlogic.zorka.api.CallMetric;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
+import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
+import com.jitlogic.zorka.instrument.http.HttpModule;
 import com.jitlogic.zorka.instrument.rest.RestModule;
 
 /** Jersey 2 server tracing (Module {@code libs/jersey}): {@code JERSEY2_SERVICE}. */
@@ -33,21 +36,23 @@ public class JerseyModule extends AgentModule {
         TracerModule tm = ctx.require(TracerModule.class);
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
+        CallMetric duration = rest.stats() ? ctx.metrics().call("jaxrs.server.request.duration", "s",
+            "jaxrs.server", "http.request.method") : null;
 
         spy.add(spy.instrument("JERSEY2_SERVICE")
             .onEnter(spy.fetchArg("REQ", 1),
                 rest.trace() ? spy.subchain(
-                    tracer.begin("rest", rest.traceTime()),
+                    tracer.begin(TraceTypes.HTTP, rest.traceTime()),
+                    tracer.formatAttr("span.kind", "SERVER"),
                     tm.dtraceEnabled() ? tracer.dtraceInput(tm.dtraceInputFlags(), Tracer.DFK_SERVER) : null
                 ) : null)
-            .onError(tracer.markError())
+            .onError(spy.fetchError("EX"), spy.format(Spy.ERROR_TYPE, "${EX.class.name}"), tracer.markError())
             .onSubmit(
-                spy.get("SERVICE", "REQ", "baseUri"),
-                rest.trace() ? tracer.formatAttrs(ctx.agentAttrs(), "rest.service", "${SERVICE}",
-                    "http.url", "${REQ.requestUri}", "http.method", "${REQ.method}") : null,
-                rest.stats() ? spy.subchain(
-                    spy.zorkaStats("java", rest.mbean(), "stats", "SVC")
-                ) : null)
+                spy.format("METHOD", "${REQ.method}"),
+                rest.trace() ? tracer.formatAttrs(ctx.agentAttrs(),
+                    "url.full", "${REQ.requestUri}", "http.request.method", "${METHOD}") : null,
+                rest.stats() ? spy.subchain(HttpModule.methodLabel("METHOD", "METHOD_LABEL"),
+                    spy.callStats(duration, "T", "METHOD_LABEL")) : null)
             .include(spy.byMethod("org.glassfish.jersey.server.ApplicationHandler", "handle")));
 
         ZabbixModule.tagMetadata(ctx, "JERSEY");

@@ -16,23 +16,20 @@
  */
 package com.jitlogic.zorka.instrument.soap;
 
-import com.jitlogic.zorka.common.stats.MethodCallStatistics;
-import com.jitlogic.zorka.core.ZorkaCallback;
-import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyInfo;
 import com.jitlogic.zorka.instrument.rest.RestModule;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
+import com.jitlogic.zorka.instrument.test.support.LogCapture;
 import org.junit.After;
 import org.junit.Test;
 
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
+import org.slf4j.impl.ZorkaLogLevel;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-/** {@code soap} and {@code rest}: the Zabbix Key {@code soap.discovery[type]} and the defaults of their keys. */
+/** {@code soap} and {@code rest}: the defaults of their keys and their obsolete statistics MBean keys. */
 public class SoapModuleUnitTest {
 
     private InstrumentFixture fixture;
@@ -44,47 +41,24 @@ public class SoapModuleUnitTest {
         }
     }
 
-    private String dispatch(String key) throws Exception {
-        final Object[] ret = new Object[2];
-        final CountDownLatch done = new CountDownLatch(1);
-        fixture.agent().getZabbixKeyDispatcher().dispatch(key, new ZorkaCallback() {
-            @Override
-            public void handleResult(Object rslt) {
-                ret[0] = rslt;
-                done.countDown();
-            }
-
-            @Override
-            public void handleError(Throwable e) {
-                ret[1] = e;
-                done.countDown();
-            }
-        });
-        assertTrue("no answer", done.await(5, TimeUnit.SECONDS));
-        if (ret[1] != null) {
-            throw new AssertionError(key + ": " + ret[1], (Throwable) ret[1]);
-        }
-        return String.valueOf(ret[0]);
-    }
-
     @Test
-    public void discoveryKeyListsEntriesOfTheStatisticsMBean() throws Exception {
-        // jvm registers the platform MBean server as "java", where the Module's statistics live
-        fixture = InstrumentFixture.builder().modules("jvm", "soap").start();
+    public void discoveryKeyIsGoneAndStatsMbeanKeysAreObsolete() {
+        try (LogCapture log = LogCapture.start()) {
+            fixture = InstrumentFixture.builder().modules("jvm", "soap", "rest")
+                .prop("soap.stats.mbean", "zorka:type=ZorkaStats,name=SOAP")
+                .prop("rest.stats.mbean", "zorka:type=ZorkaStats,name=REST").start();
 
-        ZabbixKeyInfo info = fixture.agent().getZabbixKeyRegistry().lookup("soap.discovery");
-        assertNotNull("no key soap.discovery", info);
-        assertEquals("soap", info.owner());
-        assertTrue(info.accepts(1));
-        assertFalse(info.accepts(0));
-
-        MethodCallStatistics svc = fixture.agent().getMBeanServerRegistry()
-            .getOrRegister("java", "zorka:type=ZorkaStats,name=SOAP", "svc", new MethodCallStatistics(), "Svc");
-        svc.getMethodCallStatistic("Hello.say");
-
-        String json = dispatch("soap.discovery[\"svc\"]");
-        assertTrue(json, json.contains("\"data\""));
-        assertTrue(json, json.contains("\"{#OP}\":\"Hello.say\""));
+            assertNull("no key soap.discovery", fixture.agent().getZabbixKeyRegistry().lookup("soap.discovery"));
+            for (String key : new String[]{"soap.stats.mbean", "rest.stats.mbean"}) {
+                int n = 0;
+                for (String l : log.lines(ZorkaLogLevel.WARN)) {
+                    if (l.contains("'" + key + "'") && l.contains("obsolete")) {
+                        n++;
+                    }
+                }
+                assertEquals(key, 1, n);
+            }
+        }
     }
 
     @Test

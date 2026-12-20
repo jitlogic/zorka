@@ -73,7 +73,5 @@ The following templates monitor tomcat-specific statistics:
 * `Template_Zorka_Tomcat_ThreadPools.xml` - lists and monitors thread pools processing requests; this template uses
  Zabbix 2.0 discovery feature;
 
-In addition some generic templates can be used:
-
-* `Template_Zorka_HTTP.xml` - HTTP request handling statistics;
+HTTP request handling statistics have no template: they are the Zabbix key family `http.server` (see [HTTP](../common/http.md)). SQL and LDAP statistics have no templates either: they are the Zabbix key family `db.client` (see [SQL](../common/sql.md), [LDAP](../common/ldap.md)).
 

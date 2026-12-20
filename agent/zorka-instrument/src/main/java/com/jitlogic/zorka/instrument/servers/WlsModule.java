@@ -19,6 +19,7 @@ package com.jitlogic.zorka.instrument.servers;
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
+import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.JvmModule;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
@@ -63,43 +64,38 @@ public class WlsModule extends AgentModule {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
         boolean headersOut = ctx.config().bool("wls.headers.out", true);
-        // Chain as in the wls script, null slots included (the agent skips them).
+        // Null slots are skipped by the agent; as before, a status error does not mark the trace.
         spy.add(spy.instrument("WLS_HTTP")
             .onEnter(spy.fetchArg("REQ", 1), spy.fetchArg("RESP", 2),
                 spy.format("URI", "${REQ.requestURI}"),
                 http.trace() ? spy.subchain(
                     http.uriQualifier(),
-                    tracer.begin("http", http.traceTime()),
-                    tracer.formatAttrs(ctx.agentAttrs(), "http.method", "${REQ.method}", "http.url", "${URI}"),
+                    tracer.begin(TraceTypes.HTTP, http.traceTime()),
+                    http.serverKind(),
+                    tracer.formatAttrs(ctx.agentAttrs(), "url.path", "${URI}"),
                     http.headers() ? http.headersProcessor(true, false) : null,
                     http.trace() && dtrace && http.headers()
                         ? tracer.dtraceInput(dtraceInputFlags, Tracer.DFK_SERVER) : null
                 ) : null,
-                http.congestion() ? spy.zorkaStats(MBS, http.mbean(), "stats", "ALL", "T", null, Spy.ACTION_ENTER)
-                    : null)
-            .onError(spy.fetchError("EX"), spy.format("ERR", "${EX}"),
-                http.trace() ? spy.subchain(
-                    http.uriQualifier(),
-                    tracer.flags(Tracer.SUBMIT_TRACE),
-                    tracer.attr("jvm.exception", "ERR")
-                ) : null)
+                http.serverEnter())
+            .onError(spy.fetchError("EX"), http.errorAttrs())
             .onSubmit(
                 spy.strTime("TIME"),
                 spy.format("STATUS", "${RESP.status}"),
+                spy.format("METHOD", "${REQ.method}"),
                 spy.get("USER", "REQ", "remoteUser"),
                 http.trace() ? spy.subchain(
                     http.uriQualifier(),
-                    tracer.attr("http.status_code", "STATUS"),
+                    tracer.attr("http.request.method", "METHOD"),
+                    tracer.attr("http.response.status_code", "STATUS"),
                     tracer.filterBy("STATUS", null, http.errorCodes(), null, null),
-                    tracer.attr("http.user", "USER"),
+                    tracer.attr("enduser.id", "USER"),
                     http.params() ? http.paramProcessor() : null,
                     http.cookies() ? http.cookiesProcessor(true, false) : null,
                     headersOut && http.headers() ? http.headersProcessor(false, true) : null
                 ) : null,
-                spy.subchain(
-                    spy.valSetFilter("STATUS", http.errorCodes()),
-                    spy.markError()),
-                http.stats() ? spy.zorkaStats(MBS, http.mbean(), "stats", "ALL", "T", null, http.statsAction()) : null,
+                http.statusError(false),
+                http.serverStats(),
                 http.tagsChain())
             .include(spy.byMethod(0, "weblogic.servlet.internal.WebAppServletContext", "execute", (String) null)));
     }

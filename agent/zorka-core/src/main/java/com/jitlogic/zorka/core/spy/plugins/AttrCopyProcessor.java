@@ -174,18 +174,19 @@ public class AttrCopyProcessor implements SpyProcessor {
             }
 
             String first = values.isEmpty() ? "" : truncate(values.get(0));
+            String attr = spec.isLowerCase() ? name.toLowerCase(Locale.ROOT) : name;
             switch (spec.getMode()) {
                 case FIRST:
-                    attrSink.accept(spec.getPrefix() + name, first);
+                    attrSink.accept(spec.getPrefix() + attr, first);
                     break;
                 case FIRST_INDEXED:
                     if (!values.isEmpty()) {
-                        attrSink.accept(spec.getPrefix() + name + ".0", first);
+                        attrSink.accept(spec.getPrefix() + attr + ".0", first);
                     }
                     break;
                 default:
                     for (int i = 0; i < values.size(); i++) {
-                        attrSink.accept(spec.getPrefix() + name + "." + i, i == 0 ? first : truncate(values.get(i)));
+                        attrSink.accept(spec.getPrefix() + attr + "." + i, i == 0 ? first : truncate(values.get(i)));
                     }
             }
 

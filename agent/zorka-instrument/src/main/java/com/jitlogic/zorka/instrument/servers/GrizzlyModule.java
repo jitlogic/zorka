@@ -20,6 +20,7 @@ package com.jitlogic.zorka.instrument.servers;
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
+import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.http.HttpModule;
@@ -30,8 +31,6 @@ import com.jitlogic.zorka.instrument.http.HttpModule;
  * {@link HttpModule} accessors.
  */
 public class GrizzlyModule extends AgentModule {
-
-    private static final String MBS = "java";
 
     public GrizzlyModule(ModuleContext ctx) {
         super(ctx);
@@ -46,44 +45,37 @@ public class GrizzlyModule extends AgentModule {
     private void instrument(HttpModule http, boolean dtrace, int dtraceInputFlags) {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
-        // Chain as in the grizzly script, null slots included (the agent skips them).
+        // Null slots are skipped by the agent.
         spy.add(spy.instrument("GRIZZLY_HTTP")
             .onEnter(spy.fetchArg("REQ", 1), spy.fetchArg("RESP", 2),
                 spy.format("URI", "${REQ.request.requestURI}"),
                 http.trace() ? spy.subchain(
                     http.uriQualifier(),
-                    tracer.begin("http", http.traceTime()),
-                    tracer.attr("http.url", "URI"),
-                    tracer.formatAttrs(ctx.agentAttrs(), "http.method", "${REQ.method}"),
+                    tracer.begin(TraceTypes.HTTP, http.traceTime()),
+                    http.serverKind(),
+                    tracer.formatAttrs(ctx.agentAttrs(), "url.path", "${URI}"),
                     http.headers() ? http.headersProcessor(true, false) : null,
                     dtrace && http.headers() ? tracer.dtraceInput(dtraceInputFlags, Tracer.DFK_SERVER) : null
                 ) : null,
-                http.congestion() ? spy.zorkaStats(MBS, http.mbean(), "stats", "ALL", "T", null, Spy.ACTION_ENTER)
-                    : null)
-            .onReturn(spy.put("ERR", ""))
-            .onError(spy.fetchError("EX"), spy.format("ERR", "${EX}"),
-                http.trace() ? spy.subchain(
-                    http.uriQualifier(),
-                    tracer.flags(Tracer.SUBMIT_TRACE),
-                    tracer.attr("jvm.exception", "ERR")
-                ) : null)
+                http.serverEnter())
+            .onError(spy.fetchError("EX"), http.errorAttrs())
             .onSubmit(
                 spy.strTime("TIME"),
                 spy.format("STATUS", "${RESP.status}"),
+                spy.format("METHOD", "${REQ.method}"),
                 spy.get("USER", "REQ", "remoteUser"),
                 http.trace() ? spy.subchain(
                     http.uriQualifier(),
-                    tracer.attr("http.status_code", "STATUS"),
+                    tracer.attr("http.request.method", "METHOD"),
+                    tracer.attr("http.response.status_code", "STATUS"),
                     tracer.filterBy("STATUS", null, http.errorCodes(), null, null),
-                    tracer.attr("http.user", "USER"),
+                    tracer.attr("enduser.id", "USER"),
                     http.cookies() ? http.cookiesProcessor(true, true) : spy.put("COOKIES", ""),
                     http.params() ? http.paramProcessor() : spy.put("PARAMS", "")
                 ) : null,
-                spy.subchain(
-                    spy.valSetFilter("STATUS", http.errorCodes()),
-                    spy.markError(), tracer.markError()),
+                http.statusError(true),
                 http.redirQualifier(),
-                http.stats() ? spy.zorkaStats(MBS, http.mbean(), "stats", "ALL", "T", null, http.statsAction()) : null,
+                http.serverStats(),
                 http.tagsChain())
             .include(spy.byMethod(0, "org.glassfish.grizzly.http.server.HttpHandler", "doHandle", "boolean")));
     }

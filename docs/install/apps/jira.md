@@ -29,8 +29,9 @@ CATALINA_OPTS="$CATALINA_OPTS -Datlassian.org.osgi.framework.bootdelegation.extr
 ## Monitoring JIRA HTTP API using HTTP Tags
 
 Some basic functionalities can be determined using request URLs and properly classified using HTTP tags feature implemented
-in Zorka agent. When monitoring with Zabbix, `Template_Zorka_HTTP_Tags_Active.xml` template can be used (distributed with 
-agent). Note that template requires active agent mode to be working, but it can be modified to use standard agent mode. 
+in Zorka agent. The calls of each tag are counted in the metric `zorka.tag.duration`; with Zabbix, the keys
+`zorka.tag.discovery` and `zorka.tag.calls[http,<tag>]` (and the other keys of the family `zorka.tag`) serve them.
+The keys `http.tags.<n>.desc` are obsolete and ignored.
 Following settings need be added to zorka.properties:
 
 ```
@@ -38,50 +39,27 @@ http.tags = yes
 
 http.tags.1 = rest
 http.tags.1.uri = ^.rest.*
-http.tags.1.desc = REST API
-
 http.tags.2 = attach
 http.tags.2.uri = .*Attach.*File.*
-http.tags.2.desc = File Attachments Upload
-
 http.tags.3 = issue
 http.tags.3.uri = .browse.[A-Z]+.[0-9]+
-http.tags.3.desc = Browsing Issues
-
 http.tags.4 = static
 http.tags.4.uri = .*(css|js|png|gif|ico|jpg|jpeg)$
-http.tags.4.desc = Static Content
-
 http.tags.5 = create_issue
 http.tags.5.uri = .*QuickCreateIssue.jspa$
-http.tags.5.desc = Issue Creation
-
 http.tags.6 = create_issue_helper
 http.tags.6.uri = .*QuickCreateIssue.default.jspa$
-http.tags.6.desc = Issue Creation helper
-
 http.tags.7 = dw_attachment
 http.tags.7.uri = ^.secure.attachment.[0-9]+.*
-http.tags.7.desc = File Attachments Download
-
 http.tags.8 = issues_edited
 http.tags.8.uri = .*QuickEditIssue.jspa$
-http.tags.8.desc = Issue Edits
-
 http.tags.9 = excel_reports_generated
 http.tags.9.uri = .*searchrequest.excel.all.fields.*
-http.tags.9.desc = Excel Reports Generation
-
 http.tags.10 = comments_added
 http.tags.10.uri = .*secure.AddComment.*
-http.tags.10.desc = Adding Comments
-
 http.tags.11 = emails_sent
 http.tags.11.uri = .*secure.com.metainf.jira.plugin.emailissue.action.EmailThisIssue.*
-http.tags.11.desc = Sending e-mails
-
 http.tags.12 = attachments_accessed
 http.tags.12.uri = .*secure.rest.api.latest.issue.*attachments.*
-http.tags.12.desc = Attachment Access
 ```
 

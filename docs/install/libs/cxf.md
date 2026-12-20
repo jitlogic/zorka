@@ -30,13 +30,14 @@ application thoroughly prior to enabling CXF support in production setting.
 
 * `cxf.stats = yes` - enables or disables statistics aggregation;
 
-* `cxf.stats.mbean = zorka:type=ZorkaStats,name=CXF` - CXF statistics mbean object name;
+* `cxf.stats.mbean` - obsolete: SOAP messages are counted in the metric `soap.server.request.duration` and REST ones
+in `jaxrs.server.request.duration`; the agent logs a warning when the key is set;
 
-### Zabbix templates
+### Zabbix keys
 
-There is only one template for collecting CXF-specific statistics in Zabbix:
-
-* `Template_Zorka_CXF.xml` - general statistics for CXF services;
+CXF services are `http` Spans (`span.kind=SERVER`; `CLIENT` for the web service client). SOAP messages have
+`rpc.method` and are served by the keys of the family `soap.server`, REST messages have `url.query` and are served by
+the family `jaxrs.server` (see [SOAP](../common/soap.md) and [REST](../common/rest.md)).
 
 
 

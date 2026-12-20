@@ -20,6 +20,8 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 
@@ -117,7 +119,8 @@ public class JvmModuleSmokeUnitTest {
 
         Map<String, Object> rec = JvmModule.httpClientHeaders().process(record(conn));
 
-        assertEquals(conn.getRequestProperties(), rec.get("HDR_OUT"));
+        assertEquals("names in lower case", Collections.singletonMap("accept", Collections.singletonList("text/plain")),
+            rec.get("HDR_OUT"));
         assertEquals(Collections.emptyList(), conn.requests.added);
     }
 
@@ -210,5 +213,29 @@ public class JvmModuleSmokeUnitTest {
 
         assertEquals(Collections.emptyList(), conn.requests.added);
         assertNotNull(rec.get("HDR_OUT"));
+    }
+
+    @Test
+    public void chainRecordsTheClientSpanUnderOtelNames() throws Exception {
+        start(false);
+        FakeHttpURLConnection conn = new FakeHttpURLConnection();
+        conn.setRequestProperty("X-Foo", "Bar");
+        Map<String, Object> rec = record(conn);
+        rec.put("STATUS", 200);
+
+        fixture.run("SUN_HTTP_CLIENT_CONNECT", rec, SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
+        Map<String, Object> attrs = fixture.traceAttrs();
+
+        assertEquals("http", fixture.traceType());
+        assertEquals("CLIENT", attrs.get("span.kind"));
+        assertEquals("http://localhost/x", attrs.get("url.full"));
+        assertEquals("localhost", attrs.get("server.address"));
+        assertEquals("the default port of the scheme", 80, ((Number) attrs.get("server.port")).intValue());
+        assertEquals("200", attrs.get("http.response.status_code"));
+        assertEquals("GET", attrs.get("http.request.method"));
+        assertTrue(attrs.toString(), String.valueOf(attrs.get("http.request.header.x-foo")).contains("Bar"));
+        for (String k : new String[]{"http.url", "http.path", "http.status_code", "http.method"}) {
+            assertFalse(k, attrs.containsKey(k));
+        }
     }
 }

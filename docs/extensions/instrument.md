@@ -433,8 +433,9 @@ attach attributes to the current trace.
   `sample.request`. `formatAttr(attrName, srcFormat)` attaches a formatted string, with `${field}` referencing the
   record, `formatAttrs(cattrs, eattrs...)` attaches several attributes at once and `procAttr(flags, prefix, src,
   path...)` attaches the entries of a map or list held by a record field (the flags `PA_MAP_OF_ANY` and
-  `PA_MAP_OF_LISTS_1` say how to read it). `copyAttrs(AttrCopy)` copies the entries of an application object;
-  see [Calling Application Objects](appobjects.md).
+  `PA_MAP_OF_LISTS_1` say how to read it). `copyAttrs(AttrCopy)` copies the entries of an application object
+  (`lowerCase()` lower-cases the copied names, as header attributes need); see
+  [Calling Application Objects](appobjects.md).
 
 * `flags(flags)` sets flags of the current trace and `traceFlags(traceName, flags)` those of the trace named
   `traceName`. `markError()` marks the current trace as erroneous. `filterBy(srcField, defval, yes, no, maybe)`

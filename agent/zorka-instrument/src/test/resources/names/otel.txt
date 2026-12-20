@@ -43,6 +43,15 @@ server.port
 db.namespace
 db.client.connection.pool.name
 db.query.parameter.<key>
+http.request.method
+http.response.status_code
+enduser.id
+exception.message
+url.query
+messaging.client.id
+messaging.rabbitmq.destination.routing_key
+http.request.header.<key>
+http.response.header.<key>
 
 [values]
 messaging.system=jms
@@ -53,6 +62,7 @@ db.system.name=microsoft.sql_server
 db.system.name=ibm.db2
 db.system.name=h2database
 db.system.name=other_sql
+messaging.system=rabbitmq
 
 [metrics]
 jvm.memory.used
@@ -71,3 +81,5 @@ messaging.process.duration
 messaging.client.operation.duration
 rpc.server.duration
 db.client.operation.duration
+http.server.request.duration
+http.client.request.duration

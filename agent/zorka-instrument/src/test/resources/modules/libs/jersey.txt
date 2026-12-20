@@ -1,11 +1,13 @@
+metric call jaxrs.server.request.duration unit=s zabbix=jaxrs.server labels=http.request.method group=-
 requires rest
 requires tracer
-sdef JERSEY2_SERVICE chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="rest"}, DTraceInputProcessor{addFlags=2097152, defFlags=65536}]}
-sdef JERSEY2_SERVICE chain ERROR: TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
-sdef JERSEY2_SERVICE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | GetterProcessor{attrChain=["baseUri"], dstField="SERVICE", srcField="REQ"} | TraceAttrProcessor{attrs={"http.method"="${REQ.method}", "http.url"="${REQ.requestUri}", "rest.service"="${SERVICE}"}, traceId="<null>", type=2} | LogicalFilterProcessor{mode=0, processors=[ZorkaStatsCollector{actions=1, attrFlags=0, attrTemplate="stats", mbeanFlags=0, mbeanTemplate="zorka:type=ZorkaStats,name=REST", mbsName="java", prefetchFlags=0, statFlags=0, statTemplate="SVC", statsCache={}, statsCacheEnabled=true, throughputField=null, timeField="T"}]}
+sdef JERSEY2_SERVICE chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="http"}, TraceAttrProcessor{attrs={"span.kind"="SERVER"}, traceId="<null>", type=2}, DTraceInputProcessor{addFlags=2097152, defFlags=65536}]}
+sdef JERSEY2_SERVICE chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${EX.class.name}", len=-1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
+sdef JERSEY2_SERVICE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | StringFormatProcessor{dstField="METHOD", expr="${REQ.method}", len=-1} | TraceAttrProcessor{attrs={"http.request.method"="${METHOD}", "url.full"="${REQ.requestUri}"}, traceId="<null>", type=2} | LogicalFilterProcessor{mode=0, processors=[custom, CallStatsProcessor{labelFields=["METHOD_LABEL"], timeField="T"}]}
 sdef JERSEY2_SERVICE match 500: org.glassfish.jersey.server.ApplicationHandler/handle  (**)**, [a=0x0001,f=0x0009]
 sdef JERSEY2_SERVICE probe ENTER SpyArgProbe(REQ, 1)
 sdef JERSEY2_SERVICE probe ENTER SpyTimeProbe(T1)
+sdef JERSEY2_SERVICE probe ERROR SpyReturnProbe(EX)
 sdef JERSEY2_SERVICE probe ERROR SpyTimeProbe(T2)
 sdef JERSEY2_SERVICE probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]

@@ -19,7 +19,6 @@ import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -76,14 +75,17 @@ public class HttpClientModuleSmokeUnitTest {
         fixture.run("APACHE_HTTPCLIENT3_EXECUTE", rec, SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
         Map<String, Object> attrs = fixture.traceAttrs();
 
-        assertEquals(attrs.toString(), "http://shop/items", attrs.get("http.url"));
-        assertEquals("GET", attrs.get("http.method"));
-        assertEquals("200", attrs.get("http.status_code"));
-        assertEquals("HTTP/1.1 200 OK", attrs.get("http.status_line"));
-        assertEquals(200, attrs.get("RET"));
-        assertEquals("text/html", attrs.get("http.header.out.Accept"));
-        assertEquals("text/plain", attrs.get("http.header.in.Content-Type"));
-        assertEquals("http", attrs.get("component"));
+        assertEquals(attrs.toString(), "http://shop/items", attrs.get("url.full"));
+        assertEquals("GET", attrs.get("http.request.method"));
+        assertEquals("200", attrs.get("http.response.status_code"));
+        assertEquals("OK", attrs.get("http.response.reason_phrase"));
+        assertEquals("CLIENT", attrs.get("span.kind"));
+        assertEquals("http", fixture.traceType());
+        assertEquals("text/html", attrs.get("http.request.header.accept"));
+        assertEquals("text/plain", attrs.get("http.response.header.content-type"));
+        for (String k : new String[]{"RET", "http.url", "http.method", "http.status_code", "http.status_line"}) {
+            assertFalse(k, attrs.containsKey(k));
+        }
     }
 
     @Test
@@ -157,7 +159,7 @@ public class HttpClientModuleSmokeUnitTest {
 
         fixture.run("APACHE_HTTPCLIENT3_EXECUTE", rec, SpyLib.ON_ENTER, SpyLib.ON_SUBMIT);
 
-        assertEquals("1", fixture.traceAttrs().get("http.header.out.X"));
+        assertEquals("1", fixture.traceAttrs().get("http.request.header.x"));
     }
 
     // 4.x
@@ -174,15 +176,46 @@ public class HttpClientModuleSmokeUnitTest {
         fixture.run("APACHE_HTTPCLIENT_4_DO_EXECUTE", rec, SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
         Map<String, Object> attrs = fixture.traceAttrs();
 
-        assertEquals(attrs.toString(), "POST", attrs.get("http.method"));
-        assertEquals("/orders", attrs.get("http.url"));
-        assertEquals("shop.example.com", attrs.get("peer.host"));
-        assertEquals("8443", attrs.get("peer.port"));
-        assertEquals("404", attrs.get("http.status_code"));
-        assertEquals("Not Found", attrs.get("http.status_line"));
-        assertEquals("text/html", attrs.get("http.header.out.Accept"));
-        assertEquals("text/plain", attrs.get("http.header.in.Content-Type"));
-        assertEquals("http", attrs.get("component"));
+        assertEquals(attrs.toString(), "POST", attrs.get("http.request.method"));
+        assertEquals("a relative request-line URI gets the target in front",
+            "https://shop.example.com:8443/orders", attrs.get("url.full"));
+        assertEquals("shop.example.com", attrs.get("server.address"));
+        assertEquals(8443, ((Number) attrs.get("server.port")).intValue());
+        assertEquals("404", attrs.get("http.response.status_code"));
+        assertEquals("Not Found", attrs.get("http.response.reason_phrase"));
+        assertEquals("CLIENT", attrs.get("span.kind"));
+        assertEquals("http", fixture.traceType());
+        assertEquals("text/html", attrs.get("http.request.header.accept"));
+        assertEquals("text/plain", attrs.get("http.response.header.content-type"));
+        for (String k : new String[]{"http.url", "http.method", "peer.host", "peer.port", "http.status_line"}) {
+            assertFalse(k, attrs.containsKey(k));
+        }
+    }
+
+    @Test
+    public void httpClient4KeepsAnAbsoluteRequestLineUriAndTakesTheServerFromTheTarget() {
+        start(false);
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("REQ", new FakeHc4Request().uri("http://other.example.org/a/b?x=1"));
+        rec.put("TGT", new FakeHc4Host());
+
+        fixture.run("APACHE_HTTPCLIENT_4_DO_EXECUTE", rec, SpyLib.ON_ENTER);
+
+        assertEquals("http://other.example.org/a/b?x=1", fixture.traceAttrs().get("url.full"));
+    }
+
+    @Test
+    public void httpClient4WithoutATargetTakesTheServerFromAnAbsoluteUri() {
+        start(false);
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("REQ", new FakeHc4Request().uri("https://other.example.org/a"));
+
+        fixture.run("APACHE_HTTPCLIENT_4_DO_EXECUTE", rec, SpyLib.ON_ENTER);
+        Map<String, Object> attrs = fixture.traceAttrs();
+
+        assertEquals("https://other.example.org/a", attrs.get("url.full"));
+        assertEquals("other.example.org", attrs.get("server.address"));
+        assertEquals("the default port of the scheme", 443, ((Number) attrs.get("server.port")).intValue());
     }
 
     @Test
@@ -261,7 +294,7 @@ public class HttpClientModuleSmokeUnitTest {
 
         fixture.run("APACHE_HTTPCLIENT_4_DO_EXECUTE", rec, SpyLib.ON_ENTER);
 
-        assertNull(fixture.traceAttrs().get("http.url"));
+        assertNull(fixture.traceAttrs().get("url.full"));
         assertEquals(0, req.getAllHeaders().length);
         assertFalse(fixture.sdefs().isEmpty());
     }

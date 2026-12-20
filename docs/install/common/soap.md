@@ -15,9 +15,14 @@ frameworks are (more to come):
 
 * `apache/axis2` - Apache Axis 2 (server only, currently intercepts only incoming message);
 
-* `apache/cxf` - [Apache CXF](../libs/cxf.md) (no SOAP statistics, use CXF-specific template instead);
+* `apache/cxf` - [Apache CXF](../libs/cxf.md);
 
 Both Modules are created automatically by their Module Triggers (see [Built-in Modules](modules.md)).
+
+SOAP calls are `http` Spans (`span.kind=SERVER`; `CLIENT` for the CXF client) with `rpc.service` and `rpc.method`;
+their duration is the metric `soap.server.request.duration` by service and method, with the Zabbix keys
+`soap.server.calls`, `errors`, `time`, `max`, `avg1`, `avg5`, `avg15` and `discovery`. The key `soap.discovery` is gone;
+use `soap.server.discovery`.
 
 ### Enabling SOAP instrumentation
 
@@ -43,7 +48,8 @@ Settings for SOAP monitoring:
 
 * `soap.stats = yes` - enable SOAP statistics;
 
-* `soap.stats.mbean = zorka:type=ZorkaStats,name=SOAP` - mbean name for SOAP statistics;
+* `soap.stats.mbean` - obsolete: SOAP statistics are the metric `soap.server.request.duration`; the agent logs a
+warning when the key is set;
 
 
 Tracing SOAP requests:
@@ -65,11 +71,5 @@ this threshold, it will be truncated before submitting to ZICO collector;
 * `soap.fetch.xml.out = yes` - enables or disables intercepting of outgoing SOAP messages;
 
 
-### Zabbix templates
-
-
-* `Template_Zorka_SOAP_CLI.xml` - SOAP client statistics;
-
-* `Template_Zorka_SOAP_SVC.xml` - SOAP server statistics;
 
 

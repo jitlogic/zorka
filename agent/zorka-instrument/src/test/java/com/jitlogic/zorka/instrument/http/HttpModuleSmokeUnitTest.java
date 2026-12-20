@@ -73,22 +73,47 @@ public class HttpModuleSmokeUnitTest {
         assertEquals(TRACE_ID, rec.get("x-b3-traceid"));
         assertTrue("error status marks the record", ((Integer) rec.get(".STAGES") & (1 << SpyLib.ON_ERROR)) != 0);
 
-        assertEquals(attrs.toString(), "/shop/cart", attrs.get("http.url"));
-        assertEquals("500", attrs.get("http.status_code"));
-        assertEquals("POST", attrs.get("http.method"));
-        assertEquals("alice", attrs.get("http.user"));
-        assertEquals("fake servlet", attrs.get("http.servlet.info"));
+        assertEquals(attrs.toString(), "/shop/cart", attrs.get("url.path"));
+        assertEquals("500", attrs.get("http.response.status_code"));
+        assertEquals("POST", attrs.get("http.request.method"));
+        assertEquals("alice", attrs.get("enduser.id"));
+        assertEquals("fake servlet", attrs.get("servlet.info"));
+        assertEquals("SERVER", attrs.get("span.kind"));
+        assertEquals("http", fixture.traceType());
         assertEquals("web", attrs.get("component"));
         assertEquals("shop", attrs.get("local.service"));
-        assertEquals("1", attrs.get("http.param.a"));
-        assertEquals("2", attrs.get("http.param.b"));
-        assertEquals("cx", attrs.get("http.cookie.in.x"));
-        assertEquals("cy", attrs.get("http.cookie.out.y"));
-        assertEquals("text/html", attrs.get("http.header.in.Accept.0"));
-        assertFalse(attrs.containsKey("http.header.in.Accept.1"));
-        assertEquals("no-cache", attrs.get("http.header.out.Cache-Control.0"));
-        assertEquals("/login", attrs.get("http.header.out.Location.0"));
-        assertEquals("/login", attrs.get("REDIRECT"));
+        assertEquals("1", attrs.get("http.request.param.a"));
+        assertEquals("2", attrs.get("http.request.param.b"));
+        assertEquals("cx", attrs.get("http.request.cookie.x"));
+        assertEquals("cy", attrs.get("http.response.cookie.y"));
+        assertEquals("text/html", attrs.get("http.request.header.accept"));
+        assertEquals("no-cache", attrs.get("http.response.header.cache-control"));
+        assertEquals("/login", attrs.get("http.response.header.location"));
+        for (String k : attrs.keySet()) {
+            assertFalse(k, k.startsWith("http.header.") || k.startsWith("http.cookie.") || k.startsWith("http.param.")
+                || k.equals("http.url") || k.equals("http.method") || k.equals("http.status_code")
+                || k.equals("http.user") || k.equals("REDIRECT"));
+        }
+    }
+
+    @Test
+    public void methodOtherThanTheRfcOnesIsOtherInTheMetricAndKeptInTheSpan() {
+        FakeServletRequest req = new FakeServletRequest("/a", "FOO", null);
+        Map<String, Object> rec = fixture.run("SERVLET_HTTP", rec(req, new FakeServletResponse(200)),
+            SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
+
+        assertEquals("_OTHER", rec.get("METHOD_LABEL"));
+        assertEquals("FOO", fixture.traceAttrs().get("http.request.method"));
+        assertEquals(1L, fixture.zabbix("http.server.calls[_OTHER,200]"));
+    }
+
+    @Test
+    public void oneCallOfTheServerDurationMetricPerRequest() {
+        fixture.run("SERVLET_HTTP", rec(new FakeServletRequest("/a", "GET", null), new FakeServletResponse(404)),
+            SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
+
+        assertEquals(1L, fixture.zabbix("http.server.calls[GET,404]"));
+        assertEquals(0L, fixture.zabbix("http.server.calls[GET,200]"));
     }
 
     @Test
@@ -101,6 +126,6 @@ public class HttpModuleSmokeUnitTest {
         assertEquals("", rec.get("PARAMS"));
         assertNull(rec.get("REDIRECT"));
         assertEquals(0, (Integer) rec.get(".STAGES") & (1 << SpyLib.ON_ERROR));
-        assertEquals("200", fixture.traceAttrs().get("http.status_code"));
+        assertEquals("200", fixture.traceAttrs().get("http.response.status_code"));
     }
 }

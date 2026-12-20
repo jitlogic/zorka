@@ -14,9 +14,13 @@ Due to variety of RS frameworks, there is no single Module enabling monitoring f
 frameworks are available instead - in similiar manner to monitoring of speficic JDBC drivers. Currently supported
 frameworks are (more to come):
 
-* `apache/cxf` - [Apache CXF](../libs/cxf.md) (no REST statistics, use CXF-specific template instead);
+* `apache/cxf` - [Apache CXF](../libs/cxf.md);
 
 * `libs/jersey` - Jersey 2.x (no message content recorded yet);
+
+REST requests are `http` Spans (`span.kind=SERVER`) with `url.full` (Jersey), `url.query` (CXF) and
+`http.request.method`; their duration is the metric `jaxrs.server.request.duration` by HTTP method, with the Zabbix
+keys `jaxrs.server.calls`, `errors`, `time`, `max`, `avg1`, `avg5`, `avg15` and `discovery`.
 
 
 ### Enabling REST instrumentation
@@ -42,7 +46,8 @@ Settings for REST monitoring:
 
 * `rest.stats = yes` - enable REST statistics;
 
-* `rest.stats.mbean = zorka:type=ZorkaStats,name=REST` - mbean name for REST statistics;
+* `rest.stats.mbean` - obsolete: REST statistics are the metric `jaxrs.server.request.duration`; the agent logs a
+warning when the key is set;
 
 
 Tracing REST requests:

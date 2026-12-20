@@ -44,6 +44,17 @@ zorka.call.arg.<key>
 zorka.call.result
 zorka.tag
 zorka.tag.group
+servlet.info
+http.request.cookie.<key>
+http.response.cookie.<key>
+http.request.param.<key>
+http.response.reason_phrase
+soap.request.envelope
+soap.action
+messaging.rabbitmq.message.delivery_mode
+messaging.rabbitmq.message.content_type
+messaging.rabbitmq.message.priority
+messaging.rabbitmq.message.header.<key>
 
 [values]
 rpc.system=ejb
@@ -55,6 +66,9 @@ db.system.name=ldap
 jvm.thread.started
 job.duration
 zorka.tag.duration
+jaxrs.server.request.duration
+soap.server.request.duration
+spring.handler.duration
 
 [zabbix]
 messaging.process
@@ -66,3 +80,9 @@ zorka.tag
 activemq
 agent
 jvm
+http.server
+http.client
+jaxrs.server
+soap.server
+spring.handler
+tomcat

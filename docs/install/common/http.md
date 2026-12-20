@@ -15,9 +15,11 @@ Modules (eg. `apache/catalina` for Tomcat and all its derivatives/wrappers).
 
 HTTP monitoring can provide the following information:
 
-* http performance statistics: number of HTTP requests, average and peak processing time for HTTP requests;
+* http performance metrics: number of HTTP requests, average and peak processing time for HTTP requests, in the
+metric `http.server.request.duration` (by method and status code);
 
-* http contention statistics: peak number of threads concurrently processing HTTP requests;
+* http contention metrics: peak number of threads concurrently processing HTTP requests (the `threads` key of the
+family `http.server`);
 
 * tracing (profiling) HTTP requests;
 
@@ -25,12 +27,22 @@ HTTP monitoring is implemented in two kinds of Modules: general HTTP monitoring 
 specific parts (eg. `apache/catalina`, `servers/jetty`, `servers/undertow`). The server specific Module creates `http`
 itself, and is created automatically when classes of the server are loaded (see [Built-in Modules](modules.md)).
 
-With Zabbix, use `Template_Zorka_HTTP.xml` template. Also, there is a bunch of configuration options that can be used
-to fine-tune HTTP monitoring. See next section for more details.
+With Zabbix, the metric is served by the keys of the family `http.server`: `http.server.calls`, `errors`, `time`,
+`max`, `avg1`, `avg5`, `avg15` and `threads` take the method and the status code as arguments
+(`http.server.calls[GET,404]`; missing arguments sum all series), and `http.server.discovery` lists the series.
+Also, there is a bunch of configuration options that can be used to fine-tune HTTP monitoring. See next section for
+more details.
+
+Spans of HTTP requests have Trace Type `http` and `span.kind=SERVER`. They carry `url.path`, `http.request.method`,
+`http.response.status_code`, `enduser.id` and, when the request ends with an exception, `error.type` and
+`exception.message`. Request and response headers are `http.request.header.<name>` and
+`http.response.header.<name>` (lower-case names, the first value), cookies are `http.request.cookie.<name>` and
+`http.response.cookie.<name>`, and parameters are `http.request.param.<name>`. The `Location` header of a redirect is
+`http.response.header.location` (a response header like the others, so it follows `http.headers.*`). For the names of zorka's own, see [Names](names.md).
 
 ### Configuration properties for HTTP monitoring
 
-This section describes options for standard HTTP monitoring elements reported as JMX beans.
+This section describes options for standard HTTP monitoring elements.
 
 
 Settings for HTTP statistics:
@@ -39,7 +51,8 @@ Settings for HTTP statistics:
 
 * `http.stats.congestion = yes` - monitor congestion on HTTP processing (must have `http.stats = yes` in order to work correctly);
 
-* `http.stats.mbean = zorka:type=ZorkaStats,name=HttpStats` - object name of mbean that will store HTTP processing statistics;
+* `http.stats.mbean` - obsolete: the statistics are the metric `http.server.request.duration`, not an MBean; the agent
+logs a warning when the key is set;
 
 * `http.error.codes` - error status codes; note that there is a default list of HTTP status codes considered as errors,
 so this property does not need to be set in most cases;
@@ -64,6 +77,8 @@ Settings for processing of HTTP parameters:
 
 * `http.params.exclude = <none>` - comma-separated list of omitted HTTP parameter names (exact names only);
 
+* `http.params.prefix = http.request.param.` - prefix of parameter attributes in tracer data;
+
 * `http.param.maxlen = 256` - maximum length of single HTTP parameter - parameter will be truncated if longer;
 
 
@@ -78,7 +93,8 @@ expressions when starting with `~`);
 expressions starting with `~`); if this option is used, only cookies from this list will be collected and remaining
 ones will be dropped;
 
-* `http.cookies.iprefix`, `http.cookies.oprefix` - input and output cookies prefixes in tracer data;
+* `http.cookies.iprefix = http.request.cookie.`, `http.cookies.oprefix = http.response.cookie.` - request and
+response cookies prefixes in tracer data;
 
 * `http.cookie.maxlen = 128` - maximum length of a single HTTP cookie - cookie will be truncated if longer;
 
@@ -94,7 +110,8 @@ expressions when starting with `~`; names match case-insensitively);
 expressions starting with `~`; names match case-insensitively); if this option is used, only headers from this
 list will be collected and remaining ones will be dropped;
 
-* `http.headers.iprefix`, `http.headers.oprefix` - input and output headers prefixes in tracer data;
+* `http.headers.iprefix = http.request.header.`, `http.headers.oprefix = http.response.header.` - request and
+response headers prefixes in tracer data; header names are lower-cased;
 
 * `http.headers.maxlen = 256` - maximum length of a single HTTP header - header will be truncated if longer;
 
@@ -113,19 +130,14 @@ requests that do not match any rule. The following options are used to enable fi
 
 * `http.tags.<n>.uri = uri-regex` - regular expression that will be used to match HTTP requests;
 
-Numbers should be consecutive and start with 1. Collected statistics will be available using the following queries:
- 
-* `http.discovery["byTag", "MY_VAR"]` - zabbix discovery of all tags; tag name will be stored as variable `{#MY_VAR}`;
- 
-* `http.calls["byTag", "MY_TAG"]`, `http.errors["byTag", "MY_TAG"]`, `http.peak["byTag", "MY_TAG"]`, 
-`http.threads["byTag", "MY_TAG"]`, `http.avg5["byTag", "MY_TAG"]`, `http.avg15["byTag", "MY_TAG"]` - all usual counters;
-substitute `"MY_TAG"` with appropiate tag name;
+Numbers should be consecutive and start with 1. The calls are counted in the metric `zorka.tag.duration`, with labels
+`zorka.tag.group` (always `http` here) and `zorka.tag`. Collected statistics will be available using the following
+queries:
 
-### Zabbix templates
+* `zorka.tag.discovery` - zabbix discovery of all tags; the tag name will be stored as variable `{#TAG}`;
 
-There is one universal zabbix template for HTTP processing which will work on all application servers for which
-instrumentation of HTTP requests is supported. It monitors number of requests/errors, request handling time averages,
-peak request handling time and contention (max number of threads handling HTTP requests simultaneously.
+* `zorka.tag.calls[http,"MY_TAG"]`, `zorka.tag.errors[http,"MY_TAG"]`, `zorka.tag.max[http,"MY_TAG"]`,
+`zorka.tag.avg1[http,"MY_TAG"]`, `zorka.tag.avg5[http,"MY_TAG"]`, `zorka.tag.avg15[http,"MY_TAG"]` - all usual
+counters; substitute `"MY_TAG"` with appropriate tag name;
 
-* `Template_Zorka_HTTP.xml` - template for HTTP monitoring;
-
+The keys `http.tags.<n>.desc` are obsolete (the discovery lists tag names only); the agent logs a warning when one is set.

@@ -14,8 +14,13 @@ public final class FakeRabbit {
             return 5672;
         }
 
-        public String getAddress() {
-            return "10.0.0.7";
+        /** An {@code InetAddress}, as RabbitMQ's connection has; no reverse lookup is involved. */
+        public java.net.InetAddress getAddress() {
+            try {
+                return java.net.InetAddress.getByAddress(new byte[]{10, 0, 0, 7});
+            } catch (java.net.UnknownHostException e) {
+                throw new IllegalStateException(e);
+            }
         }
 
         public String getId() {

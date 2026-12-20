@@ -19,19 +19,21 @@ package com.jitlogic.zorka.instrument.http;
 
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.AttrCopy;
+import com.jitlogic.zorka.api.CallMetric;
 import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
+import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
-import com.jitlogic.zorka.api.ZabbixKey;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashMap;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -39,17 +41,23 @@ import java.util.Set;
 /**
  * Shared HTTP setup (Module {@code http}): reads the {@code http.*} keys once and builds the pieces every servlet
  * container Module uses (qualifiers, the tags chain, parameter, cookie and header copies); instruments generic
- * servlets ({@code SERVLET_HTTP}) when {@code http.instrument.servlet} is on; answers the {@code http.*} Zabbix keys.
+ * servlets ({@code SERVLET_HTTP}) when {@code http.instrument.servlet} is on. Declares the metric
+ * {@code http.server.request.duration} (Zabbix family {@code http.server}) that the server Modules feed through
+ * {@link #serverEnter()} and {@link #serverStats()}, and {@code zorka.tag.duration} for {@code http.tags}.
  */
 public class HttpModule extends AgentModule {
 
-    private static final String MBS = "java";
+    private static final String TAG_DESC_HINT = "the Zabbix discovery of zorka.tag.calls lists tag names only";
+
+    /** Methods of RFC 9110 and PATCH: the other ones are {@code _OTHER} in the metric labels. */
+    private static final Set<String> KNOWN_METHODS = new HashSet<String>(Arrays.asList(
+        "GET", "HEAD", "POST", "PUT", "DELETE", "CONNECT", "OPTIONS", "TRACE", "PATCH"));
 
     private final boolean trace;
     private final boolean stats;
     private final boolean congestion;
-    private final String mbean;
-    private final int statsAction;
+    private final CallMetric serverDuration;
+    private final CallMetric tagDuration;
     private final boolean params;
     private final boolean cookies;
     private final boolean headers;
@@ -86,28 +94,29 @@ public class HttpModule extends AgentModule {
 
         stats = cfg.bool("http.stats", true);
         congestion = cfg.bool("http.stats.congestion", true);
-        mbean = cfg.string("http.stats.mbean", "zorka:type=ZorkaStats,name=HttpStats");
-        statsAction = congestion ? Spy.ACTION_EXIT | Spy.ACTION_STATS : Spy.ACTION_STATS;
+        cfg.obsolete("http.stats.mbean", "HTTP statistics are the metric http.server.request.duration");
+        serverDuration = stats ? ctx.metrics().call("http.server.request.duration", "s", "http.server",
+            "http.request.method", "http.response.status_code") : null;
 
         trace = cfg.bool("http.trace", tm.traceEnabled());
         traceTime = cfg.longValue("http.trace.time", tm.minTraceTime());
 
         params = cfg.bool("http.params", trace);
-        paramPrefix = cfg.string("http.params.prefix", "http.param.");
+        paramPrefix = cfg.string("http.params.prefix", "http.request.param.");
         paramIncludes = cfg.list("http.params.include");
         paramExcludes = cfg.list("http.params.exclude");
         paramMaxLen = cfg.intValue("http.param.maxlen", 256);
 
         cookies = cfg.bool("http.cookies", trace);
-        cookieInPrefix = cfg.string("http.cookies.iprefix", "http.cookie.in.");
-        cookieOutPrefix = cfg.string("http.cookies.oprefix", "http.cookie.out.");
+        cookieInPrefix = cfg.string("http.cookies.iprefix", "http.request.cookie.");
+        cookieOutPrefix = cfg.string("http.cookies.oprefix", "http.response.cookie.");
         cookieIncludes = cfg.list("http.cookies.include");
         cookieExcludes = cfg.list("http.cookies.exclude");
         cookieMaxLen = cfg.intValue("http.cookie.maxlen", 128);
 
         headers = cfg.bool("http.headers", trace);
-        headerInPrefix = cfg.string("http.headers.iprefix", "http.header.in.");
-        headerOutPrefix = cfg.string("http.headers.oprefix", "http.header.out.");
+        headerInPrefix = cfg.string("http.headers.iprefix", "http.request.header.");
+        headerOutPrefix = cfg.string("http.headers.oprefix", "http.response.header.");
         headerIncludes = cfg.list("http.headers.include");
         headerExcludes = cfg.list("http.headers.exclude");
         headerMaxLen = cfg.intValue("http.headers.maxlen", 256);
@@ -125,7 +134,14 @@ public class HttpModule extends AgentModule {
 
         ZabbixModule.tagMetadata(ctx, "HTTP");
 
-        tagsChain = stats && cfg.bool("http.tags", false) ? tagsChain(cfg, spy) : null;
+        cfg.obsolete("http.tags.0.desc", TAG_DESC_HINT);
+        for (int i = 1; cfg.has("http.tags." + i + ".uri"); i++) {
+            cfg.obsolete("http.tags." + i + ".desc", TAG_DESC_HINT);
+        }
+        boolean tags = stats && cfg.bool("http.tags", false);
+        tagDuration = tags ? ctx.metrics().call("zorka.tag.duration", "s", "zorka.tag",
+            "zorka.tag.group", "zorka.tag") : null;
+        tagsChain = tags ? tagsChain(cfg, spy) : null;
 
         if (cfg.bool("http.instrument.servlet", false)) {
             ctx.log().info("Instrumenting generic HTTP servlets enabled.");
@@ -133,67 +149,58 @@ public class HttpModule extends AgentModule {
         }
     }
 
-    /** One flat chain, as the {@code http} script built with {@code subchain(...).with(...)}. */
+    /** One flat chain: the tag by the first matching {@code http.tags.N.uri}, counted in {@code zorka.tag.duration}. */
     private SpyProcessor tagsChain(ModuleConfig cfg, Spy spy) {
         ctx.log().info("Enabling HTTP tagging ...");
         List<SpyProcessor> chain = new ArrayList<SpyProcessor>();
         chain.add(spy.put("TAG", cfg.string("http.tags.0", "OTHER")));
-        chain.add(spy.put("TAG_DESC", cfg.string("http.tags.0.desc", "Other pages")));
-        Map<String, String> descriptions = new LinkedHashMap<String, String>();
         for (int i = 1; cfg.has("http.tags." + i + ".uri"); i++) {
             String uri = cfg.string("http.tags." + i + ".uri", null);
             String tag = cfg.string("http.tags." + i, null);
             ctx.log().info("HTTP_TAG: " + uri + " -> " + tag);
-            descriptions.put(tag, cfg.string("http.tags." + i + ".desc", "${TAG}"));
             chain.add(spy.transform("TAG", "URI", uri, tag));
         }
-        ctx.jmx().registerStats(MBS, mbean, "byTag", "HTTP stats by tag classifiers", descriptions);
-        chain.add(spy.zorkaStats(MBS, mbean, "byTag", "${TAG}"));
+        chain.add(spy.put("TAG_GROUP", "http"));
+        chain.add(spy.callStats(tagDuration, "T", "TAG_GROUP", "TAG"));
         ZabbixModule.tagMetadata(ctx, "HTTP:TAGS");
         return spy.subchain(chain.toArray(new SpyProcessor[0]));
     }
 
     private void servlet(Spy spy, Tracer tracer, boolean dtrace, int dtraceInputFlags) {
-        // Chain as in the http script, null slots included (the agent skips them).
+        // Null slots are skipped by the agent.
         spy.add(spy.instrument("SERVLET_HTTP")
             .onEnter(
                 spy.fetchArg("THIS", 0), spy.fetchArg("REQ", 1), spy.fetchArg("RESP", 2),
                 spy.format("URI", "${REQ.requestURI}"),
                 trace ? spy.subchain(
                     uriQualifier,
-                    tracer.begin("http", traceTime),
-                    tracer.attr("http.url", "URI"),
-                    tracer.formatAttrs(ctx.agentAttrs(), "http.servlet.info", "${THIS.servletInfo}"),
+                    tracer.begin(TraceTypes.HTTP, traceTime),
+                    serverKind(),
+                    tracer.attr("url.path", "URI"),
+                    tracer.formatAttrs(ctx.agentAttrs(), "servlet.info", "${THIS.servletInfo}"),
                     headers ? headersProcessor(true, false) : null,
                     dtrace && headers ? tracer.dtraceInput(dtraceInputFlags, Tracer.DFK_SERVER) : null
                 ) : null,
-                congestion ? spy.zorkaStats(MBS, mbean, "stats", "ALL", "T", null, Spy.ACTION_ENTER) : null)
-            .onReturn(spy.put("ERR", ""))
-            .onError(spy.fetchError("EX"), spy.format("ERR", "${EX}"),
-                trace ? spy.subchain(
-                    uriQualifier,
-                    tracer.flags(Tracer.SUBMIT_TRACE),
-                    tracer.attr("ERR", "ERR")
-                ) : null)
+                serverEnter())
+            .onError(spy.fetchError("EX"), errorAttrs())
             .onSubmit(
                 spy.strTime("TIME"),
                 spy.format("STATUS", "${RESP.status}"),
+                spy.format("METHOD", "${REQ.method}"),
                 spy.get("USER", "REQ", "remoteUser"),
                 trace ? spy.subchain(
                     uriQualifier,
-                    tracer.attr("http.status_code", "STATUS"),
-                    tracer.formatAttr("http.method", "${REQ.method}"),
+                    tracer.attr("http.response.status_code", "STATUS"),
+                    tracer.attr("http.request.method", "METHOD"),
                     tracer.filterBy("STATUS", null, errorCodes, null, null),
-                    tracer.attr("http.user", "USER"),
+                    tracer.attr("enduser.id", "USER"),
                     cookies ? cookiesProcessor(true, true) : spy.put("COOKIES", ""),
                     headers ? headersProcessor(false, true) : null,
                     params ? paramProcessor() : spy.put("PARAMS", "")
                 ) : null,
-                spy.subchain(
-                    spy.valSetFilter("STATUS", errorCodes),
-                    spy.markError(), tracer.markError()),
+                statusError(true),
                 redirQualifier,
-                stats ? spy.zorkaStats(MBS, mbean, "stats", "ALL", "T", null, statsAction) : null,
+                serverStats(),
                 tagsChain)
             .include(spy.byInterfaceAndMethod(0, "javax.servlet.Servlet", "service", "void",
                 "javax.servlet.ServletRequest", "javax.servlet.ServletResponse")));
@@ -231,14 +238,85 @@ public class HttpModule extends AgentModule {
         return headers;
     }
 
-    /** @return {@code http.stats.mbean}: MBean of the HTTP statistics */
-    public String mbean() {
-        return mbean;
+    /**
+     * @return counts the request as in flight in {@code http.server.request.duration} (the family's {@code threads});
+     *         null without {@code http.stats} and {@code http.stats.congestion}. Put it in {@code onEnter}, after
+     *         every filter, as {@link Spy#callEnter} says.
+     */
+    public SpyProcessor serverEnter() {
+        return stats && congestion ? ctx.spy().callEnter(serverDuration) : null;
     }
 
-    /** @return actions of the submit-time {@code zorkaStats}: stats, plus exit counting with congestion */
-    public int statsAction() {
-        return statsAction;
+    /**
+     * @return records the request in {@code http.server.request.duration} (use it in {@code onSubmit}): the label
+     *         values are the {@code METHOD} field normalised by {@link #methodLabel} (into {@code METHOD_LABEL}) and
+     *         {@code STATUS}; an error is the error stage of the record with {@code ERROR_TYPE} as the type. Null
+     *         without {@code http.stats}. Put it after {@link #statusError} and ahead of nothing that drops records.
+     */
+    public SpyProcessor serverStats() {
+        return stats ? ctx.spy().subchain(methodLabel("METHOD", "METHOD_LABEL"),
+            ctx.spy().callStats(serverDuration, "T", "METHOD_LABEL", "STATUS")) : null;
+    }
+
+    /**
+     * @return marks the request as an error (the record, and the trace when {@code traceMark}) when {@code STATUS}
+     *         is in {@code http.error.codes}; its {@code ERROR_TYPE} is then the status, unless an exception set
+     *         it already
+     */
+    public SpyProcessor statusError(boolean traceMark) {
+        Spy spy = ctx.spy();
+        return spy.subchain(
+            spy.valSetFilter("STATUS", errorCodes),
+            rec -> {
+                if (rec.get(Spy.ERROR_TYPE) == null) {
+                    rec.put(Spy.ERROR_TYPE, rec.get("STATUS"));
+                }
+                return rec;
+            },
+            spy.markError(),
+            traceMark ? ctx.tracer().markError() : null);
+    }
+
+    /**
+     * @return for {@code onError}, after {@code spy.fetchError("EX")}: {@code ERROR_TYPE} is the exception class
+     *         name; with tracing, the trace is submitted and has {@code error.type} and {@code exception.message}
+     */
+    public SpyProcessor errorAttrs() {
+        Spy spy = ctx.spy();
+        Tracer tracer = ctx.tracer();
+        return spy.subchain(
+            spy.format(Spy.ERROR_TYPE, "${EX.class.name}"),
+            trace ? spy.subchain(
+                uriQualifier,
+                tracer.flags(Tracer.SUBMIT_TRACE),
+                tracer.formatAttr("error.type", "${EX.class.name}"),
+                tracer.formatAttr("exception.message", "${EX.message}")
+            ) : null);
+    }
+
+    /** @return sets {@code span.kind=SERVER} on the Span just begun */
+    public SpyProcessor serverKind() {
+        return ctx.tracer().formatAttr("span.kind", "SERVER");
+    }
+
+    /**
+     * @return puts {@code dst} (even when the source is null, then as null: the label is absent): the method in
+     *         {@code src} when it is one of GET, HEAD, POST, PUT, DELETE, CONNECT, OPTIONS, TRACE or PATCH
+     *         (case-sensitive, as OpenTelemetry has it), else {@code _OTHER}, as a metric label
+     */
+    public static SpyProcessor methodLabel(final String src, final String dst) {
+        return rec -> {
+            Object m = rec.get(src);
+            String s = m != null ? m.toString() : null;
+            rec.put(dst, s == null ? null : KNOWN_METHODS.contains(s) ? s : "_OTHER");
+            return rec;
+        };
+    }
+
+    /** @return 443 for {@code https}, 80 for {@code http} (case-insensitive), else null: the {@code server.port} default */
+    public static Integer defaultPort(String scheme) {
+        return "https".equalsIgnoreCase(scheme) ? Integer.valueOf(443)
+            : "http".equalsIgnoreCase(scheme) ? Integer.valueOf(80) : null;
     }
 
     /** @return {@code http.trace.time} in ms (default: {@code tracer.min.trace.time}) */
@@ -292,11 +370,11 @@ public class HttpModule extends AgentModule {
      * @param shape where a container keeps its headers
      * @param in    true for request headers (context headers also go into the record), false for response headers
      * @return {@code shape} with the {@code http.headers.*} prefix, filters and maxlen; the first value of each
-     *         header under {@code <prefix><name>.0}
+     *         header under {@code <prefix><name>}, the name in lower case
      */
     public AttrCopy headerCopy(AttrCopy shape, boolean in) {
         AttrCopy c = shape.prefix(in ? headerInPrefix : headerOutPrefix).include(headerIncludes)
-            .exclude(headerExcludes).ignoreCase().maxLen(headerMaxLen).firstIndexed();
+            .exclude(headerExcludes).ignoreCase().lowerCase().maxLen(headerMaxLen).first();
         return in ? c.ctxHeaders() : c;
     }
 
@@ -317,82 +395,33 @@ public class HttpModule extends AgentModule {
 
     /**
      * @return copies the headers of the servlet request {@code REQ} and / or response {@code RESP}; for the response
-     *         also sets attribute and record field {@code REDIRECT} from its {@code Location} header
+     *         also sets record field {@code REDIRECT} from its {@code Location} header (see {@link #location})
      */
     public SpyProcessor headersProcessor(boolean in, boolean out) {
         Tracer tracer = ctx.tracer();
         return chain(
             in ? tracer.copyAttrs(headerCopy(AttrCopy.named("headerNames", "getHeaders", "REQ"), true)) : null,
             out ? tracer.copyAttrs(headerCopy(AttrCopy.named("headerNames", "getHeaders", "RESP"), false)) : null,
-            out ? redirect(ctx.dyn(), tracer) : null);
+            out ? redirect(ctx.dyn(), this) : null);
     }
 
-    private static SpyProcessor redirect(final Dyn dyn, final Tracer tracer) {
+    private static SpyProcessor redirect(final Dyn dyn, final HttpModule http) {
         return rec -> {
             Object resp = rec.get("RESP");
-            Object location = resp != null ? dyn.call(resp, "getHeader", "Location") : null;
-            if (location != null) {
-                tracer.newAttr("REDIRECT", location);
-                rec.put("REDIRECT", location);
-            }
+            http.location(rec, resp != null ? dyn.call(resp, "getHeader", "Location") : null);
             return rec;
         };
     }
 
-    // Zabbix Keys; attr is the statistics attribute of the MBean (stats, byTag), tag the statistic in it.
-
-    /** @return discovery of the statistics in attribute {@code attr}, the names under {@code tag}, with descriptions */
-    @ZabbixKey("http.discovery")
-    public String discovery(String attr, String tag) {
-        return ctx.jmx().discovery(ctx.jmx().query(MBS, mbean, "name", "type")
-            .get(attr).listAs("**", tag).getValueAs("description", "DESC"));
-    }
-
-    /** @return number of calls; 0 when there is no such statistic */
-    @ZabbixKey("http.calls")
-    public Object calls(String attr, String tag) {
-        return stat(attr, tag, "calls");
-    }
-
-    /** @return number of errors; 0 when there is no such statistic */
-    @ZabbixKey("http.errors")
-    public Object errors(String attr, String tag) {
-        return stat(attr, tag, "errors");
-    }
-
-    /** @return peak execution time since the last read; 0 when there is no such statistic */
-    @ZabbixKey("http.peak")
-    public Object peak(String attr, String tag) {
-        return stat(attr, tag, "maxTimeCLR");
-    }
-
-    /** @return peak number of threads since the last read; 0 when there is no such statistic (Fix 2) */
-    @ZabbixKey("http.threads")
-    public Object threads(String attr, String tag) {
-        return stat(attr, tag, "maxThreadsCLR");
-    }
-
-    /** @return average execution time over 1 minute; null when it cannot be calculated yet */
-    @ZabbixKey("http.avg1")
-    public Double avg1(String attr, String tag) {
-        return ctx.jmx().rate(MBS, mbean, attr, tag, "time", "calls", "AVG1");
-    }
-
-    /** @return average execution time over 5 minutes */
-    @ZabbixKey("http.avg5")
-    public Double avg5(String attr, String tag) {
-        return ctx.jmx().rate(MBS, mbean, attr, tag, "time", "calls", "AVG5");
-    }
-
-    /** @return average execution time over 15 minutes */
-    @ZabbixKey("http.avg15")
-    public Double avg15(String attr, String tag) {
-        return ctx.jmx().rate(MBS, mbean, attr, tag, "time", "calls", "AVG15");
-    }
-
-    private Object stat(String attr, String tag, String field) {
-        Object v = ctx.jmx().get(MBS, mbean, attr, tag, field);
-        return v != null ? v : 0;
+    /**
+     * Sets the record field {@code REDIRECT} that {@code http.redir.errors} matches, from the {@code Location} of
+     * a response. Nothing for a null location. The Location attribute itself is written by {@link #headerCopy}
+     * with the other response headers, under {@code http.headers.oprefix}, {@code exclude} and {@code maxlen}.
+     */
+    public void location(Map<String, Object> rec, Object location) {
+        if (location != null) {
+            rec.put("REDIRECT", location);
+        }
     }
 
     private SpyProcessor chain(SpyProcessor... ps) {

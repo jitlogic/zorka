@@ -41,6 +41,10 @@ public class FakeHc3Method {
         return 200;
     }
 
+    public String getStatusText() {
+        return "OK";
+    }
+
     public String getStatusLine() {
         return "HTTP/1.1 200 OK";
     }
