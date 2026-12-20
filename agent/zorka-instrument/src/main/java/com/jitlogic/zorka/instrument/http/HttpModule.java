@@ -108,8 +108,13 @@ public class HttpModule extends AgentModule {
     /** Record field (server, optional): {@code http.request.body.size}. */
     public static final String F_REQ_SIZE = "REQ_SIZE";
 
+    /** Span attribute of a servlet async request: how it ended ({@code complete}, {@code timeout}, {@code error}, {@code abort}). */
+    public static final String ASYNC_OUTCOME = "zorka.http.async.outcome";
+
     /** Record field holding the {@link ServerRequest} of a begin point's record. */
     static final String F_SERVER_STATE = "HTTP_SERVER_STATE";
+    /** Record field marking a redispatch of an open async request (holds its {@link ServerRequest}). */
+    static final String F_REDISPATCH = "HTTP_REDISPATCH";
     /** Record field holding the {@link ClientSlot} the record owns. */
     static final String F_CLIENT_SLOT = "HTTP_CLIENT_SLOT";
     /** Record field holding the {@link ClientSlot} of an inner wire record. */
@@ -542,6 +547,9 @@ public class HttpModule extends AgentModule {
         final SpyProcessor dtraceIn = trace && dtrace && carrierField != null && access != null
             ? tracer.dtraceInput(dtraceInputFlags, Tracer.DFK_SERVER) : null;
         return rec -> {
+            if (rec.get(F_REDISPATCH) != null) {
+                return rec;
+            }
             if (uriQualifier.process(rec) == null) {
                 return null;
             }
@@ -612,10 +620,18 @@ public class HttpModule extends AgentModule {
     /**
      * First ON_SUBMIT processor of a server begin point: unbinds the thread; for a request not made pending by
      * {@link #serverAsync}, the terminal event (status from {@code STATUS}, error from {@code EX}); flushes the
-     * request's attributes onto the thread's Span when the terminal event has happened.
+     * request's attributes onto the thread's Span when the terminal event has happened (and ends a detached Span
+     * of a pending request whose terminal event came first). A redispatch ({@link #serverDispatch}) only unbinds
+     * and drops the record, so the rest of the chain does not run for it.
      */
     public SpyProcessor serverEnd() {
         return rec -> {
+            Object rd = rec.get(F_REDISPATCH);
+            if (rd instanceof ServerRequest) {
+                boundServer.remove();
+                firstError((ServerRequest) rd, rec.get(F_EX));
+                return null;
+            }
             Object o = rec.get(F_SERVER_STATE);
             if (!(o instanceof ServerRequest)) {
                 return rec;
@@ -625,8 +641,13 @@ public class HttpModule extends AgentModule {
             if (!r.pending && terminal(r, rec.get(F_STATUS), rec.get(F_EX), rec)) {
                 r.ended();
             }
-            if (r.dispatched()) {
-                flushOnThread(r);
+            if (r.dispatched() && flushOnThread(r) && r.pending) {
+                // the terminal event came before the dispatch's end: the detached Span is still attached to this
+                // thread, which writes it; the end is deferred by the tracer to the frame's return
+                Object k = r.asyncKey();
+                if (k != null) {
+                    ctx.tracer().asyncSpanEnd(k, r.error instanceof Throwable ? r.error : r.errorType);
+                }
             }
             return rec;
         };
@@ -812,9 +833,13 @@ public class HttpModule extends AgentModule {
         }
     }
 
-    private void flushOnThread(ServerRequest r) {
-        if (!r.startFlush() || !r.traced) {
-            return;
+    /** @return true when this call flushed (the attributes written, or none for an untraced request) */
+    private boolean flushOnThread(ServerRequest r) {
+        if (!r.startFlush()) {
+            return false;
+        }
+        if (!r.traced) {
+            return true;
         }
         Tracer tracer = ctx.tracer();
         for (Map.Entry<String, Object> e : r.attrs().entrySet()) {
@@ -834,6 +859,7 @@ public class HttpModule extends AgentModule {
             }
             tracer.newFlags(Tracer.SUBMIT_TRACE | Tracer.ERROR_MARK);
         }
+        return true;
     }
 
     /** Message of an application exception, or {@code null}; a throwing {@code getMessage} gives {@code null}. */
@@ -872,6 +898,232 @@ public class HttpModule extends AgentModule {
             }
         }
         tracer.asyncSpanEnd(key, r.error instanceof Throwable ? r.error : r.errorType);
+    }
+
+    // Servlet async (servlet containers)
+
+    /**
+     * ENTER processor of a servlet container's begin point, before {@link #servletRequest()} and
+     * {@link #serverBegin}: handles a dispatch whose request key (record field {@code keyField}) is the key of an
+     * open async request. A genuine redispatch ({@code redispatch} says so, or always when it is null: containers
+     * whose keys are never reused) binds the thread to the request for the dispatch, resumes the request's
+     * detached Span as a child Span of Trace Type {@code async} on this frame (when {@code resume}) and marks the
+     * record, so {@link #serverBegin} begins nothing and {@link #serverEnd} only unbinds. Otherwise the key belongs
+     * to a stale request (a recycled request object whose terminal event was lost): it is ended first (outcome
+     * {@code error}, {@code error.type} {@code _OTHER}) and the dispatch begins a new request. Sync requests pay
+     * only for an empty-registry check.
+     *
+     * @param keyField   record field of the request key
+     * @param redispatch true for a genuine redispatch of the open request (read only when the key is open); null:
+     *                   every dispatch on an open key is one
+     * @param resume     resume the detached Span here ({@code false}: the container resumes it elsewhere)
+     */
+    public SpyProcessor serverDispatch(final String keyField, final AsyncProbe redispatch, final boolean resume) {
+        return serverDispatch(keyField, redispatch, resume ? rec -> true : null);
+    }
+
+    /**
+     * As {@link #serverDispatch(String, AsyncProbe, boolean)}; a redispatch makes the {@code async} child Span only
+     * when {@code resume} holds for the record (null: never), e.g. not for a container's error-page dispatch.
+     */
+    public SpyProcessor serverDispatch(final String keyField, final AsyncProbe redispatch, final AsyncProbe resume) {
+        return rec -> {
+            try {
+                Object key = rec.get(keyField);
+                ServerRequest r = registry.get(key);
+                if (r == null || r.isClaimed()) {
+                    return rec;
+                }
+                if (redispatch != null && !probe(redispatch, rec)) {
+                    r.attr(ASYNC_OUTCOME, "error");
+                    endServer(key, null, "_OTHER");
+                    return rec;
+                }
+                boundServer.set(r);
+                rec.put(F_REDISPATCH, r);
+                if (resume != null && trace && !r.errorPending && probe(resume, rec)) {
+                    ctx.tracer().resumeContext(key, TraceTypes.ASYNC);
+                }
+            } catch (RuntimeException e) {
+                // never into the application
+            }
+            return rec;
+        };
+    }
+
+    /**
+     * RETURN and ERROR processor of a servlet container's begin point, after {@code STATUS} (and {@code EX}): for the
+     * first dispatch of a request whose container says {@code started} (async started), the request stays pending
+     * under the key in {@code keyField} ({@link #serverAsync}) and the dispatch's server Span is detached under that
+     * key (it ends at the terminal event, {@link #serverAsyncEnd}). When {@code started} no longer holds afterwards
+     * (the terminal event raced the registration), the request is ended here. A request registered under the key
+     * already ({@link #serverAsyncStart}) is only detached: its terminal event is still to come, and its next dispatch
+     * may already run on another thread.
+     */
+    public SpyProcessor serverReturn(final String keyField, final AsyncProbe started) {
+        return serverReturn(keyField, started, false);
+    }
+
+    /**
+     * As {@link #serverReturn(String, AsyncProbe)}; with {@code pendingOnError} a first dispatch that ends with an
+     * exception ({@code EX}) also stays pending, for containers that answer it with an error dispatch of their own
+     * and report its end at their terminal hook (Jetty 9 to 11): the error dispatch is then a redispatch without a
+     * Span of its own, and the request ends at the terminal hook with the final status and no
+     * {@value #ASYNC_OUTCOME}.
+     */
+    public SpyProcessor serverReturn(final String keyField, final AsyncProbe started, final boolean pendingOnError) {
+        final SpyProcessor detach = trace ? ctx.tracer().asyncDetach(keyField) : null;
+        return rec -> {
+            try {
+                Object o = rec.get(F_SERVER_STATE);
+                if (!(o instanceof ServerRequest)) {
+                    return rec;
+                }
+                ServerRequest r = (ServerRequest) o;
+                if (r.isClaimed()) {
+                    return rec;
+                }
+                Object key = rec.get(keyField);
+                if (r.pending) {
+                    // registered when async started (serverAsyncStart): only the detach is left; the terminal
+                    // event comes, since nothing could complete the request before the registration
+                    if (key != null && key == r.asyncKey()) {
+                        firstError(r, rec.get(F_EX));
+                        if (detach != null && r.traced) {
+                            detach.process(rec);
+                        }
+                    }
+                    return rec;
+                }
+                boolean async = probe(started, rec);
+                Object ex = rec.get(F_EX);
+                if (!async && !(pendingOnError && ex != null)) {
+                    return rec;
+                }
+                if (key == null || !registry.put(key, r)) {
+                    return rec;
+                }
+                r.asyncKey(key);
+                r.errorPending = !async;
+                firstError(r, ex);
+                r.pending = true;
+                if (detach != null && r.traced) {
+                    detach.process(rec);
+                }
+                if (async && !probe(started, rec)) {
+                    endServer(key, rec.get(F_STATUS), ex);
+                }
+            } catch (RuntimeException e) {
+                // never into the application
+            }
+            return rec;
+        };
+    }
+
+    /**
+     * Processor of a container's "async started" hook, on the request thread (containers that can run the next
+     * dispatch or the completion of a request on another thread before its first dispatch returns: Undertow,
+     * Jetty 12): registers the thread's request under the key in {@code keyField}, so it is pending from now on;
+     * the first dispatch's {@link #serverReturn} then only detaches its Span. Nothing without a bound request.
+     */
+    public SpyProcessor serverAsyncStart(final String keyField) {
+        return rec -> {
+            try {
+                serverAsync(rec.get(keyField));
+            } catch (RuntimeException e) {
+                // never into the application
+            }
+            return rec;
+        };
+    }
+
+    /**
+     * Terminal event of a servlet async request, from the container's terminal hook on any thread: sets
+     * {@value #ASYNC_OUTCOME} ({@code timeout} when the timeout marker fired, {@code abort} for an
+     * {@code IOException}, {@code error} for any other error, else {@code complete}) and ends the request under the
+     * key in {@code keyField} ({@link #endServer}) with the status in {@code statusField} and the error in
+     * {@code errorField} (each may be null). Nothing for a key without an open request (a sync request).
+     */
+    public SpyProcessor serverAsyncEnd(final String keyField, final String statusField, final String errorField) {
+        return rec -> {
+            try {
+                Object key = rec.get(keyField);
+                ServerRequest r = registry.get(key);
+                if (r == null || r.isClaimed()) {
+                    return rec;
+                }
+                Object err = errorField != null ? rec.get(errorField) : null;
+                if (err != null && r.error == null) {
+                    r.error = err;
+                }
+                Object e = r.error;
+                boolean abort = e instanceof java.io.IOException || r.aborted && e == null;
+                String outcome = r.timedOut ? "timeout" : abort ? "abort" : e != null ? "error" : "complete";
+                if (e == null && (r.timedOut || r.aborted)) {
+                    r.error = r.timedOut ? "timeout" : "_OTHER";
+                }
+                if (!r.errorPending) {
+                    r.attr(ASYNC_OUTCOME, outcome);
+                }
+                endServer(key, statusField != null ? rec.get(statusField) : null, null);
+            } catch (RuntimeException e) {
+                // never into the application
+            }
+            return rec;
+        };
+    }
+
+    /** Timeout marker of a servlet async request: the container's timeout fired for the key in {@code keyField}. */
+    public SpyProcessor serverAsyncTimeout(final String keyField) {
+        return rec -> {
+            ServerRequest r = registry.get(rec.get(keyField));
+            if (r != null && !r.isClaimed()) {
+                r.timedOut = true;
+            }
+            return rec;
+        };
+    }
+
+    /**
+     * Abort marker of a servlet async request whose container reports a client that went away only as a closed
+     * connection: when {@code closed} holds, the request under the key in {@code keyField} ends with outcome
+     * {@code abort} (and {@code error.type} {@code _OTHER} unless it has an error). Runs before
+     * {@link #serverAsyncEnd} in the same chain.
+     */
+    public SpyProcessor serverAsyncAbort(final String keyField, final AsyncProbe closed) {
+        return rec -> {
+            ServerRequest r = registry.get(rec.get(keyField));
+            if (r != null && !r.isClaimed() && probe(closed, rec)) {
+                r.aborted = true;
+            }
+            return rec;
+        };
+    }
+
+    /**
+     * Error marker of a servlet async request: the error in {@code errorField} becomes the error of the request under
+     * the key in {@code keyField}, unless it has one already (the first error is kept).
+     */
+    public SpyProcessor serverAsyncError(final String keyField, final String errorField) {
+        return rec -> {
+            firstError(registry.get(rec.get(keyField)), rec.get(errorField));
+            return rec;
+        };
+    }
+
+    /** Sets the request's error unless it has one already or has ended. */
+    private static void firstError(ServerRequest r, Object err) {
+        if (r != null && err != null && r.error == null && !r.isClaimed()) {
+            r.error = err;
+        }
+    }
+
+    private static boolean probe(AsyncProbe p, Map<String, Object> rec) {
+        try {
+            return p.test(rec);
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     // Client requests

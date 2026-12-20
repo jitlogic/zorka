@@ -28,23 +28,54 @@ its Module Triggers `javax.servlet` and `jakarta.servlet`.
 
 ## Libraries and Boot lines
 
-- Servlet API `javax.servlet` up to 4.0 and `jakarta.servlet` from 5.0 (Probe `SERVLET_HTTP` serves both). Tomcat (embedded or standalone), Jetty with the `org.eclipse.jetty.servlet` handler, Undertow, Spring Web MVC (`spring-webmvc`) from 5.x, Oracle WebLogic and Grizzly (GlassFish).
-- Boot lines: the servlet API, `tomcat-embed-core`, `jetty-servlet`, `undertow-core` and `spring-webmvc` are managed by every Boot line. WebLogic and Grizzly are not managed by any Boot line; no e2e stack.
+- Servlet API `javax.servlet` up to 4.0 and `jakarta.servlet` from 5.0 (Probe `SERVLET_HTTP` serves both). Tomcat (embedded or standalone), Jetty with the `org.eclipse.jetty.servlet` handler (9 to 11) or the `org.eclipse.jetty.ee10.servlet` / `org.eclipse.jetty.ee11.servlet` handlers (12.0, 12.1), Undertow with `undertow-servlet`, Spring Web MVC (`spring-webmvc`) from 5.x, Oracle WebLogic and Grizzly (GlassFish).
+- Boot lines: the servlet API, `tomcat-embed-core`, `jetty-servlet` (3.0, 3.1), `jetty-ee10-servlet` (3.2 to 3.5), `jetty-ee11-servlet` (4.x), `undertow-core` with `undertow-servlet` (up to 3.5) and `spring-webmvc` are managed by the Boot lines. WebLogic and Grizzly are not managed by any Boot line; no e2e stack.
 
 ## Probes
 
 - Probe `SERVLET_HTTP` (Module `http`): hooks `javax.servlet.Servlet#service` and `jakarta.servlet.Servlet#service` of every servlet; begins the request when no container Probe did.
-- Probe `CATALINA_HTTP` (Module `apache/catalina`): hooks `org.apache.catalina.core.StandardEngineValve#invoke`; begins the request of Tomcat and records cookies, parameters and response headers when switched on.
-- Probe `JETTY_HTTP` (Module `servers/jetty`): hooks `org.eclipse.jetty.servlet.ServletHandler#doHandle`; begins the request of Jetty.
-- Probe `UNDERTOW_HTTP_2` (Module `servers/undertow`): hooks `io.undertow.server.Connectors#executeRootHandler`; begins the request of Undertow from its exchange.
+- Probe `CATALINA_HTTP` (Module `apache/catalina`): hooks `org.apache.catalina.core.StandardEngineValve#invoke`; begins the request of Tomcat and records cookies, parameters and response headers when switched on. Probes `CATALINA_ASYNC_END`, `CATALINA_ASYNC_TIMEOUT`, `CATALINA_ASYNC_ERROR`: see Servlet containers.
+- Probe `JETTY_HTTP` (Module `servers/jetty`): hooks `org.eclipse.jetty.servlet.ServletHandler#doHandle`; begins the request of Jetty 9 to 11. Probe `JETTY12_HTTP`: hooks `ServletChannel#handle` of `org.eclipse.jetty.ee10.servlet` and `org.eclipse.jetty.ee11.servlet`; begins the request of Jetty 12. Probes `JETTY_ASYNC_*`, `JETTY12_ASYNC_*`: see Servlet containers.
+- Probe `UNDERTOW_HTTP_2` (Module `servers/undertow`): hooks `io.undertow.server.Connectors#executeRootHandler`; begins the request of Undertow from its exchange. Probes `UNDERTOW_ASYNC_START`, `UNDERTOW_ASYNC_END`, `UNDERTOW_ASYNC_TIMEOUT`, `UNDERTOW_ASYNC_ERROR`, `UNDERTOW_ASYNC_ABORT`: see Servlet containers.
 - Probe `SPRING_MVC_HANDLER` (Module `http/spring-mvc`): hooks `org.springframework.web.servlet.DispatcherServlet#getHandler`; records the route (`http.route`) and, for an annotated controller method, `code.function.name` (`<controller class>.<method>`). Not a begin point: it runs inside the request's server Span. It records no arguments and no result.
 - Probe `SPRING_MVC_EXCEPTION` (Module `http/spring-mvc`): hooks `DispatcherServlet#processHandlerException`; marks the request as failed (`error.type` is the exception class) when the exception is resolved into a status of 500 or more, or when no resolver resolves it and `DispatcherServlet` rethrows it. An exception resolved into a status below 500 (a `409` answered by an `@ExceptionHandler`) records no `error.type`.
 - Probe `SPRING_MVC_RENDER` (Module `http/spring-mvc`): hooks `DispatcherServlet#render`; records `spring.mvc.view.name` and `spring.mvc.view.render_duration`. It reads no model value and no rendered output.
 - Probe `WLS_HTTP` (Module `servers/wls`) and Probe `GRIZZLY_HTTP` (Module `servers/grizzly`): count the requests of WebLogic and Grizzly in the metrics of the group, with route `(unmatched)`.
 
+## Servlet containers
+
+The embedded container of every Boot line begins the request's one server Span: Tomcat 10.1 (Boot 3.0 to 3.5) and 11
+(4.x), Jetty 11 (3.0, 3.1), Jetty 12.0 ee10 (3.2 to 3.5) and 12.1 ee11 (4.x), Undertow 2.3 (3.0 to 3.5); Tomcat 9,
+Jetty 9 and 10 and the `javax` Undertow of Boot 2.7 match the same names.
+
+- Tomcat: begin point `StandardEngineValve#invoke`, request key the connector `Request`, terminal event `AsyncContextImpl#fireOnComplete`, markers `AsyncContextImpl#timeout` and `#setErrorState` (which also runs the error page, bound to the open request).
+- Jetty 9 to 11: begin point `ServletHandler#doHandle`, request key the base `Request`, terminal event `HttpChannelState#completed`, markers `HttpChannelState#onTimeout`, `#onError` and `#asyncError`, abort marker `HttpChannel#abort`; a dispatch that throws stays open for Jetty's ERROR dispatch (the error page) and ends at `#completed`.
+- Jetty 12: begin point `ServletChannel#handle` (the async child Span begins at `#dispatchAsync`), request key the servlet API request, registered under it at `ServletChannelState#startAsync`, terminal event `ServletChannelState#completed`, markers `ServletChannelState#onTimeout`, `#onError` and `#asyncError`, abort marker an `HttpOutput#write` or `#flush` that throws.
+- Undertow: begin point `Connectors#executeRootHandler` (not on the I/O thread), request key the `HttpServerExchange`, registered under it at `io.undertow.servlet.spec.HttpServletRequestImpl#startAsync`, terminal event `HttpServerExchange#invokeExchangeCompleteListeners`, markers `io.undertow.servlet.spec.AsyncContextImpl#onAsyncTimeout` and `#handleError`, abort marker a `ServletOutputStreamImpl#write` or `#flush` that throws, or a closed connection at the terminal event.
+
+- A sync request ends with the dispatch that began it.
+- A servlet async request (`startAsync` without a completion inside the first dispatch; on Undertow: an exchange
+  that is not complete when the dispatch returns) stays open after its first dispatch. Its server Span keeps that
+  dispatch's Call Tree and ends at the container's terminal event, from whichever thread reports it, with the
+  duration counted from the first dispatch; the request is counted once in `http.server.request.duration` and stays
+  in `http.server.active_requests` until then.
+- A later dispatch of the open request (`AsyncContext.dispatch`, `DeferredResult`) begins no second server Span: it
+  makes a child Span of Trace Type `async` with that dispatch's Call Tree. The container's own error page for the
+  open request (Tomcat `setErrorState`, a Jetty 9 to 11 ERROR dispatch) begins no Span at all.
+  A Jetty 12 `handle()` call that only completes the request makes no Span.
+- `zorka.http.async.outcome` on the server Span of an async request: `timeout` when the container's timeout fired,
+  `abort` when an I/O error (a client that went away) ended it, `error` for any other error, else `complete`. A
+  timeout without another error has `error.type` `timeout`, an abort seen only as a closed connection `_OTHER`.
+- Tomcat and Jetty 9 to 11 reuse their request objects: a new request on a key whose async request never saw its
+  terminal event ends that stale request first (outcome `error`, `error.type` `_OTHER`).
+- Undertow runs a servlet request first on its XNIO I/O thread, which hands it to a worker thread: only the worker
+  pass begins the request.
+- No `AsyncListener` is registered and no request, response or `AsyncContext` is wrapped. An async request whose
+  terminal event never comes leaves the active requests after `tracer.async.timeout` (no metric call).
+
 ## Trace Types and attributes
 
-- Trace Type `http`; technology attribute `span.kind` (`SERVER`); attributes `http.request.method`, `url.path` (the path, never the query), `url.scheme`, `server.address`, `server.port`, `client.address`, `network.protocol.version`, `user_agent.original`, `http.request.body.size` (when the request declares a length), `http.response.status_code`, `http.route` (when a framework Module sets the route template, for example Spring MVC), `enduser.id` (the authenticated user), `error.type` and `exception.message` (a failed request), `servlet.info` (a servlet that no container Probe begun). With capture switched on: `http.request.header.<key>`, `http.response.header.<key>`, `http.request.param.<key>`, `http.request.cookie.<key>`, `http.response.cookie.<key>`. Names are described in `install/common/names.md`.
+- Trace Type `http`; technology attribute `span.kind` (`SERVER`); attributes `http.request.method`, `url.path` (the path, never the query), `url.scheme`, `server.address`, `server.port`, `client.address`, `network.protocol.version`, `user_agent.original`, `http.request.body.size` (when the request declares a length), `http.response.status_code`, `http.route` (when a framework Module sets the route template, for example Spring MVC), `enduser.id` (the authenticated user), `error.type` and `exception.message` (a failed request), `servlet.info` (a servlet that no container Probe begun), `zorka.http.async.outcome` (a servlet async request, see Servlet containers); Trace Type `async` for a redispatch of a servlet async request. With capture switched on: `http.request.header.<key>`, `http.response.header.<key>`, `http.request.param.<key>`, `http.request.cookie.<key>`, `http.response.cookie.<key>`. Names are described in `install/common/names.md`.
 - Other Modules add to the server Span through Module `http`: an attribute, the route and a handled error, from the request thread or, after the request was registered under a key, from any thread. The request ends once, at its terminal event, whichever thread reports it.
 
 ## Spring MVC
@@ -68,5 +99,13 @@ Module `http/spring-mvc` (Module Trigger `org.springframework.web.servlet`) adds
 
 ## Limits
 
+- Undertow: a request handled entirely on the XNIO I/O thread (a plain `HttpHandler` that answers without
+  dispatching to a worker, no servlet) is not traced and not counted.
+- Jetty 12: a redispatch requested during the first dispatch (a `DeferredResult` set or a `CompletableFuture`
+  completed while the handler runs, a `dispatch()` called before the first dispatch returns) runs inside the first
+  dispatch, on the same thread. It makes no `async` child Span: its calls are part of the first dispatch's server
+  Span.
+- Undertow: a redispatch that runs on another thread before the first dispatch has returned begins no second server
+  Span, but it also makes no `async` child Span: its Call Tree is not recorded.
 - Spring MVC: the render Probe does not depend on the template engine, but only Thymeleaf is tested; handler arguments, results and a per-handler metric are not recorded.
-- Not covered: request and response bodies; the query string (never recorded); reactive servers (WebFlux on Netty) and asynchronous servlet requests that end on another thread, which later Modules add through the same request state. Unsupported backends: see `docs/UNSUPPORTED_BACKENDS.md`.
+- Not covered: request and response bodies; the query string (never recorded); reactive servers (WebFlux on Netty), which a later Module adds through the same request state. Unsupported backends: see `docs/UNSUPPORTED_BACKENDS.md`.

@@ -236,4 +236,111 @@ public class HttpTerminalGuardUnitTest {
         assertEquals(2L, calls());
         assertEquals(0.0, active(), 0.0);
     }
+
+    // servlet async (SERVLET-SERVERS)
+
+    private static Map<String, Object> keyRec(Object key, Object... kv) {
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("KEY", key);
+        for (int i = 0; i < kv.length; i += 2) {
+            rec.put((String) kv[i], kv[i + 1]);
+        }
+        return rec;
+    }
+
+    private String outcomeOf(Object key, Runnable markers, Object terminalError) {
+        asyncDispatch(key);
+        fixture.agent().getTracerLib().asyncSpanBegin("http", key);
+        out.clear();
+        markers.run();
+        http.serverAsyncEnd("KEY", "ST", "ERR").process(keyRec(key, "ST", 500, "ERR", terminalError));
+        assertEquals(out.toString(), 1, out.size());
+        return (String) out.get(0).getAttr(fixture.symbols().symbolId(HttpModule.ASYNC_OUTCOME));
+    }
+
+    @Test
+    public void asyncOutcomePrecedence() {
+        start();
+        final Object k1 = new Object(), k2 = new Object(), k3 = new Object(), k4 = new Object();
+        assertEquals("timeout", outcomeOf(k1, () -> {
+            http.serverAsyncError("KEY", "E").process(keyRec(k1, "E", new java.io.IOException("x")));
+            http.serverAsyncTimeout("KEY").process(keyRec(k1));
+        }, null));
+        out.clear();
+        assertEquals("abort", outcomeOf(k2, () ->
+            http.serverAsyncError("KEY", "E").process(keyRec(k2, "E", new java.io.IOException("x"))), null));
+        out.clear();
+        assertEquals("first error kept", "error", outcomeOf(k3, () -> {
+            http.serverAsyncError("KEY", "E").process(keyRec(k3, "E", new IllegalStateException("x")));
+            http.serverAsyncError("KEY", "E").process(keyRec(k3, "E", new java.io.IOException("x")));
+        }, null));
+        out.clear();
+        assertEquals("complete", outcomeOf(k4, () -> { }, null));
+        assertEquals(4L, fixture.zabbix("http.server.calls[GET,(unmatched),500]"));
+        assertEquals(0.0, active(), 0.0);
+    }
+
+    @Test
+    public void terminalHookOnAKeyWithoutAnOpenRequestDoesNothing() {
+        start();
+        Map<String, Object> rec = keyRec(new Object(), "ST", 200);
+        assertSame(rec, http.serverAsyncEnd("KEY", "ST", null).process(rec));
+        assertSame(rec, http.serverAsyncTimeout("KEY").process(rec));
+        assertSame(rec, http.serverAsyncError("KEY", "ST").process(rec));
+        assertSame(rec, http.serverDispatch("KEY", null, true).process(rec));
+        assertNull(rec.get(HttpModule.F_REDISPATCH));
+        assertEquals(0L, calls());
+    }
+
+    @Test
+    public void redispatchBindsTheThreadAndBeginsNoSecondRequest() {
+        start();
+        Object key = new Object();
+        asyncDispatch(key);
+
+        Map<String, Object> rec = rec();
+        rec.put("KEY", key);
+        http.serverDispatch("KEY", r -> true, false).process(rec);
+        assertNotNull(rec.get(HttpModule.F_REDISPATCH));
+        assertTrue(http.serverActive());
+        http.setServerAttr("app.redispatch", "v");
+        assertSame("serverBegin begins nothing", rec, http.serverBegin(null, null).process(rec));
+        assertNull(rec.get(HttpModule.F_SERVER_STATE));
+        assertNull("serverEnd drops the rest of the chain", http.serverEnd().process(rec));
+        assertFalse("unbound", http.serverActive());
+        assertEquals(0L, calls());
+        assertEquals(1.0, active(), 0.0);
+        assertTrue(http.endServer(key, 200, null));
+        assertEquals(1L, calls());
+    }
+
+    @Test
+    public void dispatchOnAStaleKeyEndsTheStaleRequestWithOther() {
+        start();
+        Object key = new Object();
+        asyncDispatch(key);
+        fixture.agent().getTracerLib().asyncSpanBegin("http", key);
+        out.clear();
+
+        Map<String, Object> rec = keyRec(key);
+        http.serverDispatch("KEY", r -> false, true).process(rec);
+        assertNull(rec.get(HttpModule.F_REDISPATCH));
+        assertFalse(http.serverOpen(key));
+        assertEquals(1L, fixture.zabbix("http.server.calls[GET,(unmatched),]"));
+        assertEquals(out.toString(), 1, out.size());
+        assertEquals("_OTHER", out.get(0).getAttr(fixture.symbols().symbolId("error.type")));
+        assertEquals("error", out.get(0).getAttr(fixture.symbols().symbolId(HttpModule.ASYNC_OUTCOME)));
+    }
+
+    @Test
+    public void throwingAsyncProbeCountsAsFalse() {
+        start();
+        Map<String, Object> r = fixture.run("SERVLET_HTTP", rec(), SpyLib.ON_ENTER);
+        r.put("KEY", new Object());
+        http.serverReturn("KEY", x -> {
+            throw new IllegalStateException("probe");
+        }).process(r);
+        fixture.run("SERVLET_HTTP", r, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
+        assertEquals("ended with its dispatch", 1L, calls());
+    }
 }

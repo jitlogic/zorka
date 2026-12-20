@@ -59,6 +59,12 @@ final class ServerRequest extends RegistryEntry {
     volatile String errorType;
     volatile String route;
     volatile boolean pending;
+    /** The container's timeout marker fired for the request (servlet async). */
+    volatile boolean timedOut;
+    /** The connection closed before the request ended (the abort marker without an error). */
+    volatile boolean aborted;
+    /** Kept open past a first dispatch that threw, for the container's error dispatch (no async request). */
+    volatile boolean errorPending;
     private volatile WeakReference<Object> asyncKey;
 
     ServerRequest(long start, String method, boolean traced) {

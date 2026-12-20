@@ -25,6 +25,7 @@ import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.api.Tracer;
+import com.jitlogic.zorka.instrument.http.AsyncProbe;
 import com.jitlogic.zorka.instrument.http.HttpModule;
 
 import java.util.Map;
@@ -37,11 +38,18 @@ import static com.jitlogic.zorka.instrument.http.HttpModule.F_STATUS;
  * {@code Connectors.executeRootHandler}, a server begin point of the HTTP span model with the request fields of the
  * {@code HttpServerExchange}, registered through the Probe Group {@code http.server} ({@code http.server.instrument};
  * the former switch {@code http.instrument.undertow} is obsolete). Parameters, cookies and headers of the exchange
- * are copied declaratively ({@code AttrCopy}).
+ * are copied declaratively ({@code AttrCopy}). The pass on the XNIO I/O thread (which dispatches a servlet request
+ * to a worker) begins nothing. Servlet async: {@code HttpServletRequestImpl.startAsync} registers the request under
+ * its exchange, the first dispatch leaves its Span detached under the exchange, a redispatch makes an {@code async}
+ * child Span, and {@code HttpServerExchange.invokeExchangeCompleteListeners} (once per exchange, on every end) ends
+ * the request ({@code io.undertow.servlet.spec.AsyncContextImpl.handleError}, {@code onAsyncTimeout}, a failed write
+ * or flush of {@code ServletOutputStreamImpl} and a closed connection at the terminal event are its markers).
  */
 public class UndertowModule extends AgentModule {
 
     private static final String EXCH = "EXCH";
+    private static final String KEY = "KEY";
+    private static final String OUTPUT = "io.undertow.servlet.spec.ServletOutputStreamImpl";
 
     public UndertowModule(ModuleContext ctx) {
         super(ctx);
@@ -54,13 +62,18 @@ public class UndertowModule extends AgentModule {
     private void instrument(HttpModule http) {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
+        final Dyn dyn = ctx.dyn();
+        AsyncProbe started = rec -> Boolean.FALSE.equals(dyn.call(rec.get(EXCH), "isComplete"));
         // Null slots are skipped by the agent.
         http.serverGroup().add(spy.instrument("UNDERTOW_HTTP_2")
             .onEnter(spy.fetchArg(EXCH, 1),
-                exchangeRequest(ctx.dyn()),
-                http.serverBegin(EXCH, new ExchangeHeaders(ctx.dyn())))
-            .onReturn(spy.format(F_STATUS, "${EXCH.responseCode}"))
-            .onError(spy.fetchError(F_EX), spy.format(F_STATUS, "${EXCH.responseCode}"))
+                (SpyProcessor) rec -> Boolean.TRUE.equals(dyn.call(rec.get(EXCH), "isInIoThread")) ? null : rec,
+                http.serverDispatch(EXCH, null, true),
+                exchangeRequest(dyn),
+                http.serverBegin(EXCH, new ExchangeHeaders(dyn)))
+            .onReturn(spy.format(F_STATUS, "${EXCH.responseCode}"), http.serverReturn(EXCH, started))
+            .onError(spy.fetchError(F_EX), spy.format(F_STATUS, "${EXCH.responseCode}"),
+                http.serverReturn(EXCH, started))
             .onSubmit(
                 http.serverEnd(),
                 spy.get("USER", EXCH, "securityContext", "authenticatedAccount", "principal", "name"),
@@ -76,6 +89,38 @@ public class UndertowModule extends AgentModule {
                 http.tagsChain())
             .include(spy.byMethod(0, "io.undertow.server.Connectors", "executeRootHandler", (String) null))
             .guard(HttpModule.SERVER_GUARD));
+
+        // terminal event: the exchange's completion listeners run once per exchange, on every end (key: the exchange)
+        String asyncContext = "io.undertow.servlet.spec.AsyncContextImpl";
+        SpyProcessor contextKey = spy.get(KEY, "THIS", ".exchange");
+        http.serverGroup().add(
+            // async started, on the request thread: the request is registered under its exchange before Undertow
+            // can run its next dispatch or completion on a worker (still inside the first executeRootHandler)
+            spy.instrument("UNDERTOW_ASYNC_START")
+                .onReturn(spy.fetchArg("THIS", 0), contextKey, http.serverAsyncStart(KEY))
+                .include(spy.byMethod(0, "io.undertow.servlet.spec.HttpServletRequestImpl", "startAsync",
+                    (String) null)),
+            spy.instrument("UNDERTOW_ASYNC_END")
+                .onEnter(spy.fetchArg(KEY, 0), spy.get(F_STATUS, KEY, "responseCode"),
+                    // a write that fails closes the connection, which ends the exchange before the write throws
+                    http.serverAsyncAbort(KEY, rec -> Boolean.FALSE.equals(
+                        dyn.call(dyn.call(rec.get(KEY), "getConnection"), "isOpen"))),
+                    http.serverAsyncEnd(KEY, F_STATUS, null))
+                .include(spy.byMethod(0, "io.undertow.server.HttpServerExchange", "invokeExchangeCompleteListeners",
+                    null, Spy.SM_NOARGS)),
+            spy.instrument("UNDERTOW_ASYNC_TIMEOUT")
+                .onEnter(spy.fetchArg("THIS", 0), contextKey, http.serverAsyncTimeout(KEY))
+                .include(spy.byMethod(0, asyncContext, "onAsyncTimeout", null, Spy.SM_NOARGS)),
+            spy.instrument("UNDERTOW_ASYNC_ERROR")
+                .onEnter(spy.fetchArg("THIS", 0), spy.fetchArg(F_EX, 1), contextKey, http.serverAsyncError(KEY, F_EX))
+                .include(spy.byMethod(0, asyncContext, "handleError", null, "java.lang.Throwable")),
+            // a response write that fails (a client that went away): the abort marker, on the error path only
+            spy.instrument("UNDERTOW_ASYNC_ABORT")
+                .onError(spy.fetchArg("THIS", 0), spy.fetchError(F_EX),
+                    spy.get(KEY, "THIS", ".servletRequestContext", "exchange"),
+                    http.serverAsyncError(KEY, F_EX))
+                .include(spy.byMethod(0, OUTPUT, "write", null, "byte[]", "int", "int"),
+                    spy.byMethod(0, OUTPUT, "flush", null, Spy.SM_NOARGS)));
     }
 
     /** The server fields of {@link HttpModule} from the exchange in {@code EXCH}. */

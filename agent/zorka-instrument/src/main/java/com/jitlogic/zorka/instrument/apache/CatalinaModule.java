@@ -25,6 +25,7 @@ import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
+import com.jitlogic.zorka.instrument.http.AsyncProbe;
 import com.jitlogic.zorka.instrument.http.HttpModule;
 
 import static com.jitlogic.zorka.instrument.http.HttpModule.F_EX;
@@ -36,8 +37,15 @@ import static com.jitlogic.zorka.instrument.http.HttpModule.F_STATUS;
  * Tomcat / Catalina request tracing and metrics (Module {@code apache/catalina}): {@code CATALINA_HTTP} on
  * {@code StandardEngineValve.invoke}, a server begin point of the HTTP span model, registered through the Probe Group
  * {@code http.server} ({@code http.server.instrument}; the former switch {@code http.instrument.catalina} is obsolete).
+ * Servlet async: the first dispatch of an async request leaves its Span detached under the connector Request, a
+ * redispatch makes an {@code async} child Span, and {@code AsyncContextImpl.fireOnComplete} ends the request
+ * ({@code timeout} and {@code setErrorState} are its markers; {@code setErrorState}
+ * also runs the error page, bound to the request).
  */
 public class CatalinaModule extends AgentModule {
+
+    private static final String ASYNC_CONTEXT = "org.apache.catalina.core.AsyncContextImpl";
+    private static final String KEY = "KEY";
 
     public CatalinaModule(ModuleContext ctx) {
         super(ctx);
@@ -52,13 +60,18 @@ public class CatalinaModule extends AgentModule {
     private void instrument(HttpModule http) {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
+        final Dyn dyn = ctx.dyn();
+        // a recycled connector Request: an open key is a redispatch only while the request has its async context
+        AsyncProbe redispatch = rec -> dyn.call(rec.get(F_REQ), "getAsyncContextInternal") != null;
+        AsyncProbe started = rec -> Boolean.TRUE.equals(dyn.call(rec.get(F_REQ), "isAsyncStarted"));
         // Null slots are skipped by the agent.
         http.serverGroup().add(spy.instrument("CATALINA_HTTP")
             .onEnter(spy.fetchArg(F_REQ, 1), spy.fetchArg(F_RESP, 2),
+                http.serverDispatch(F_REQ, redispatch, true),
                 http.servletRequest(),
                 http.serverBegin(F_REQ, http.servletHeaders()))
-            .onReturn(spy.format(F_STATUS, "${RESP.status}"))
-            .onError(spy.fetchError(F_EX), spy.format(F_STATUS, "${RESP.status}"))
+            .onReturn(spy.format(F_STATUS, "${RESP.status}"), http.serverReturn(F_REQ, started))
+            .onError(spy.fetchError(F_EX), spy.format(F_STATUS, "${RESP.status}"), http.serverReturn(F_REQ, started))
             .onSubmit(
                 http.serverEnd(),
                 spy.get("USER", F_REQ, "remoteUser"),
@@ -75,6 +88,28 @@ public class CatalinaModule extends AgentModule {
                 http.tagsChain())
             .include(spy.byMethod("org.apache.catalina.core.StandardEngineValve", "invoke"))
             .guard(HttpModule.SERVER_GUARD));
+
+        // servlet async terminal event and markers (AsyncContextImpl, key: its connector Request, the field: the
+        // getter answers the request the application passed to startAsync)
+        SpyProcessor asyncKey = spy.get(KEY, "THIS", ".request");
+        http.serverGroup().add(
+            spy.instrument("CATALINA_ASYNC_END")
+                .onEnter(spy.fetchArg("THIS", 0), asyncKey, spy.get(F_STATUS, KEY, "response", "status"),
+                    http.serverAsyncEnd(KEY, F_STATUS, null))
+                .include(spy.byMethod(0, ASYNC_CONTEXT, "fireOnComplete", (String) null)),
+            spy.instrument("CATALINA_ASYNC_TIMEOUT")
+                .onEnter(spy.fetchArg("THIS", 0), asyncKey,
+                    http.serverAsyncTimeout(KEY))
+                .include(spy.byMethod(0, ASYNC_CONTEXT, "timeout", (String) null)),
+            // CoyoteAdapter calls it outside the engine valve, and it runs the error page (a forward) when no
+            // listener ended the request: the thread is bound to the request meanwhile, like a redispatch without
+            // an async child Span, so the error page's Servlet.service begins nothing
+            spy.instrument("CATALINA_ASYNC_ERROR")
+                .onEnter(spy.fetchArg("THIS", 0), spy.fetchArg(F_EX, 1), asyncKey,
+                    http.serverAsyncError(KEY, F_EX), http.serverDispatch(KEY, null, false))
+                .onSubmit(http.serverEnd())
+                .include(spy.byMethod(0, ASYNC_CONTEXT, "setErrorState", null, "java.lang.Throwable", "boolean"))
+                .guard(HttpModule.SERVER_GUARD));
     }
 
     /** {@code REDIRECT} from the Location of the coyote response's {@code MimeHeaders}. */

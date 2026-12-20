@@ -57,6 +57,7 @@ messaging.rabbitmq.message.header.<key>
 spring.data.operation
 spring.mvc.view.name
 spring.mvc.view.render_duration
+zorka.http.async.outcome
 
 [values]
 rpc.system=ejb
@@ -66,6 +67,10 @@ db.system.name=ldap
 db.system.name=sap.ase
 db.system.name=hazelcast
 db.system.name=infinispan
+zorka.http.async.outcome=complete
+zorka.http.async.outcome=timeout
+zorka.http.async.outcome=error
+zorka.http.async.outcome=abort
 
 [metrics]
 jvm.thread.started

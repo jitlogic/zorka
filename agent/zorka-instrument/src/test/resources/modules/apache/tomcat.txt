@@ -7,9 +7,35 @@ requires apache/catalina
 requires http
 requires jvm
 requires tracer
-sdef CATALINA_HTTP chain ENTER: custom | custom
-sdef CATALINA_HTTP chain ERROR: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
-sdef CATALINA_HTTP chain RETURN: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
+sdef CATALINA_ASYNC_END chain ENTER: GetterProcessor{attrChain=[".request"], dstField="KEY", srcField="THIS"} | GetterProcessor{attrChain=["response", "status"], dstField="STATUS", srcField="KEY"} | custom
+sdef CATALINA_ASYNC_END chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef CATALINA_ASYNC_END group http.server
+sdef CATALINA_ASYNC_END match 500: org.apache.catalina.core.AsyncContextImpl/fireOnComplete  (**)**, [a=0x0000,f=0x0019]
+sdef CATALINA_ASYNC_END probe ENTER SpyArgProbe(THIS, 0)
+sdef CATALINA_ASYNC_END probe ENTER SpyTimeProbe(T1)
+sdef CATALINA_ASYNC_END probe ERROR SpyTimeProbe(T2)
+sdef CATALINA_ASYNC_END probe RETURN SpyTimeProbe(T2)
+sdef CATALINA_ASYNC_ERROR chain ENTER: GetterProcessor{attrChain=[".request"], dstField="KEY", srcField="THIS"} | custom | custom
+sdef CATALINA_ASYNC_ERROR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef CATALINA_ASYNC_ERROR group http.server
+sdef CATALINA_ASYNC_ERROR guard http.server
+sdef CATALINA_ASYNC_ERROR match 500: org.apache.catalina.core.AsyncContextImpl/setErrorState  (Ljava/lang/Throwable;Z**)**, [a=0x0000,f=0x0019]
+sdef CATALINA_ASYNC_ERROR probe ENTER SpyArgProbe(EX, 1)
+sdef CATALINA_ASYNC_ERROR probe ENTER SpyArgProbe(THIS, 0)
+sdef CATALINA_ASYNC_ERROR probe ENTER SpyTimeProbe(T1)
+sdef CATALINA_ASYNC_ERROR probe ERROR SpyTimeProbe(T2)
+sdef CATALINA_ASYNC_ERROR probe RETURN SpyTimeProbe(T2)
+sdef CATALINA_ASYNC_TIMEOUT chain ENTER: GetterProcessor{attrChain=[".request"], dstField="KEY", srcField="THIS"} | custom
+sdef CATALINA_ASYNC_TIMEOUT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef CATALINA_ASYNC_TIMEOUT group http.server
+sdef CATALINA_ASYNC_TIMEOUT match 500: org.apache.catalina.core.AsyncContextImpl/timeout  (**)**, [a=0x0000,f=0x0019]
+sdef CATALINA_ASYNC_TIMEOUT probe ENTER SpyArgProbe(THIS, 0)
+sdef CATALINA_ASYNC_TIMEOUT probe ENTER SpyTimeProbe(T1)
+sdef CATALINA_ASYNC_TIMEOUT probe ERROR SpyTimeProbe(T2)
+sdef CATALINA_ASYNC_TIMEOUT probe RETURN SpyTimeProbe(T2)
+sdef CATALINA_HTTP chain ENTER: custom | custom | custom
+sdef CATALINA_HTTP chain ERROR: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1} | custom
+sdef CATALINA_HTTP chain RETURN: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1} | custom
 sdef CATALINA_HTTP chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | GetterProcessor{attrChain=["remoteUser"], dstField="USER", srcField="REQ"} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"enduser.id"="USER"}, traceId="<null>", type=1}]}
 sdef CATALINA_HTTP group http.server
 sdef CATALINA_HTTP guard http.server

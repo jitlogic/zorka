@@ -127,6 +127,8 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `spring.mvc.view.render_duration`: the time in seconds Spring MVC spent in `DispatcherServlet.render`, view resolution included (a double).
 
+* `zorka.http.async.outcome`: how a servlet async request ended, on its `http` server Span (Tomcat, Jetty, Undertow; see `http.server`).
+
 ## Attribute values
 
 * `rpc.system=ejb`: `rpc.system` of an Enterprise JavaBeans call.
@@ -142,6 +144,14 @@ Attributes of a Span that are not OpenTelemetry names.
 * `db.system.name=hazelcast`: the value of `db.system.name` on Spans and metrics of Hazelcast data-structure calls.
 
 * `db.system.name=infinispan`: the value of `db.system.name` on Spans and metrics of Infinispan cache calls.
+
+* `zorka.http.async.outcome=complete`: the servlet async request was completed by the application.
+
+* `zorka.http.async.outcome=timeout`: the container's async timeout ended the servlet async request.
+
+* `zorka.http.async.outcome=error`: an error ended the servlet async request.
+
+* `zorka.http.async.outcome=abort`: an I/O error (a client that went away) ended the servlet async request.
 
 ## Metrics
 

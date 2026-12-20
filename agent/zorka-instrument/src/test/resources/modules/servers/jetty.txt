@@ -6,9 +6,119 @@ metric gauge http.server.active_requests unit={request} zabbix=http.server.activ
 requires http
 requires jvm
 requires tracer
-sdef JETTY_HTTP chain ENTER: custom | custom
-sdef JETTY_HTTP chain ERROR: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
-sdef JETTY_HTTP chain RETURN: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
+sdef JETTY12_ASYNC_ABORT chain ERROR: GetterProcessor{attrChain=["_servletChannel", "servletContextRequest", "servletApiRequest"], dstField="KEY", srcField="THIS"} | custom
+sdef JETTY12_ASYNC_ABORT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JETTY12_ASYNC_ABORT group http.server
+sdef JETTY12_ASYNC_ABORT match 500: org.eclipse.jetty.ee10.servlet.HttpOutput/flush  ()**, [a=0x0000,f=0x0019]
+sdef JETTY12_ASYNC_ABORT match 500: org.eclipse.jetty.ee10.servlet.HttpOutput/write  ([BII**)**, [a=0x0000,f=0x0019]
+sdef JETTY12_ASYNC_ABORT match 500: org.eclipse.jetty.ee11.servlet.HttpOutput/flush  ()**, [a=0x0000,f=0x0019]
+sdef JETTY12_ASYNC_ABORT match 500: org.eclipse.jetty.ee11.servlet.HttpOutput/write  ([BII**)**, [a=0x0000,f=0x0019]
+sdef JETTY12_ASYNC_ABORT probe ENTER SpyTimeProbe(T1)
+sdef JETTY12_ASYNC_ABORT probe ERROR SpyArgProbe(THIS, 0)
+sdef JETTY12_ASYNC_ABORT probe ERROR SpyReturnProbe(EX)
+sdef JETTY12_ASYNC_ABORT probe ERROR SpyTimeProbe(T2)
+sdef JETTY12_ASYNC_ABORT probe RETURN SpyTimeProbe(T2)
+sdef JETTY12_ASYNC_END chain ENTER: GetterProcessor{attrChain=["servletChannel", "servletContextRequest", "servletApiRequest"], dstField="KEY", srcField="THIS"} | GetterProcessor{attrChain=["servletChannel", "servletContextResponse", "status"], dstField="STATUS", srcField="THIS"} | custom
+sdef JETTY12_ASYNC_END chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JETTY12_ASYNC_END group http.server
+sdef JETTY12_ASYNC_END match 500: org.eclipse.jetty.ee10.servlet.ServletChannelState/completed  (Ljava/lang/Throwable;**)**, [a=0x0000,f=0x0019]
+sdef JETTY12_ASYNC_END match 500: org.eclipse.jetty.ee11.servlet.ServletChannelState/completed  (Ljava/lang/Throwable;**)**, [a=0x0000,f=0x0019]
+sdef JETTY12_ASYNC_END probe ENTER SpyArgProbe(EX, 1)
+sdef JETTY12_ASYNC_END probe ENTER SpyArgProbe(THIS, 0)
+sdef JETTY12_ASYNC_END probe ENTER SpyTimeProbe(T1)
+sdef JETTY12_ASYNC_END probe ERROR SpyTimeProbe(T2)
+sdef JETTY12_ASYNC_END probe RETURN SpyTimeProbe(T2)
+sdef JETTY12_ASYNC_ERROR chain ENTER: GetterProcessor{attrChain=["servletChannel", "servletContextRequest", "servletApiRequest"], dstField="KEY", srcField="THIS"} | custom
+sdef JETTY12_ASYNC_ERROR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JETTY12_ASYNC_ERROR group http.server
+sdef JETTY12_ASYNC_ERROR match 500: org.eclipse.jetty.ee10.servlet.ServletChannelState/asyncError  (Ljava/lang/Throwable;**)**, [a=0x0000,f=0x0019]
+sdef JETTY12_ASYNC_ERROR match 500: org.eclipse.jetty.ee10.servlet.ServletChannelState/onError  (Ljava/lang/Throwable;**)**, [a=0x0000,f=0x0019]
+sdef JETTY12_ASYNC_ERROR match 500: org.eclipse.jetty.ee11.servlet.ServletChannelState/asyncError  (Ljava/lang/Throwable;**)**, [a=0x0000,f=0x0019]
+sdef JETTY12_ASYNC_ERROR match 500: org.eclipse.jetty.ee11.servlet.ServletChannelState/onError  (Ljava/lang/Throwable;**)**, [a=0x0000,f=0x0019]
+sdef JETTY12_ASYNC_ERROR probe ENTER SpyArgProbe(EX, 1)
+sdef JETTY12_ASYNC_ERROR probe ENTER SpyArgProbe(THIS, 0)
+sdef JETTY12_ASYNC_ERROR probe ENTER SpyTimeProbe(T1)
+sdef JETTY12_ASYNC_ERROR probe ERROR SpyTimeProbe(T2)
+sdef JETTY12_ASYNC_ERROR probe RETURN SpyTimeProbe(T2)
+sdef JETTY12_ASYNC_RESUME chain ENTER: custom | ResumeProcessor{keyField="KEY", substitute=false, traceType="async"}
+sdef JETTY12_ASYNC_RESUME chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JETTY12_ASYNC_RESUME group http.server
+sdef JETTY12_ASYNC_RESUME match 500: org.eclipse.jetty.ee10.servlet.ServletChannel/dispatchAsync  ()**, [a=0x0000,f=0x0019]
+sdef JETTY12_ASYNC_RESUME match 500: org.eclipse.jetty.ee11.servlet.ServletChannel/dispatchAsync  ()**, [a=0x0000,f=0x0019]
+sdef JETTY12_ASYNC_RESUME probe ENTER SpyArgProbe(THIS, 0)
+sdef JETTY12_ASYNC_RESUME probe ENTER SpyTimeProbe(T1)
+sdef JETTY12_ASYNC_RESUME probe ERROR SpyTimeProbe(T2)
+sdef JETTY12_ASYNC_RESUME probe RETURN SpyTimeProbe(T2)
+sdef JETTY12_ASYNC_START chain RETURN: GetterProcessor{attrChain=["servletChannel", "servletContextRequest", "servletApiRequest"], dstField="KEY", srcField="THIS"} | custom
+sdef JETTY12_ASYNC_START chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JETTY12_ASYNC_START group http.server
+sdef JETTY12_ASYNC_START match 500: org.eclipse.jetty.ee10.servlet.ServletChannelState/startAsync  (**)**, [a=0x0000,f=0x0019]
+sdef JETTY12_ASYNC_START match 500: org.eclipse.jetty.ee11.servlet.ServletChannelState/startAsync  (**)**, [a=0x0000,f=0x0019]
+sdef JETTY12_ASYNC_START probe ENTER SpyTimeProbe(T1)
+sdef JETTY12_ASYNC_START probe ERROR SpyTimeProbe(T2)
+sdef JETTY12_ASYNC_START probe RETURN SpyArgProbe(THIS, 0)
+sdef JETTY12_ASYNC_START probe RETURN SpyTimeProbe(T2)
+sdef JETTY12_ASYNC_TIMEOUT chain ENTER: GetterProcessor{attrChain=["servletChannel", "servletContextRequest", "servletApiRequest"], dstField="KEY", srcField="THIS"} | custom
+sdef JETTY12_ASYNC_TIMEOUT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JETTY12_ASYNC_TIMEOUT group http.server
+sdef JETTY12_ASYNC_TIMEOUT match 500: org.eclipse.jetty.ee10.servlet.ServletChannelState/onTimeout  ()**, [a=0x0000,f=0x0019]
+sdef JETTY12_ASYNC_TIMEOUT match 500: org.eclipse.jetty.ee11.servlet.ServletChannelState/onTimeout  ()**, [a=0x0000,f=0x0019]
+sdef JETTY12_ASYNC_TIMEOUT probe ENTER SpyArgProbe(THIS, 0)
+sdef JETTY12_ASYNC_TIMEOUT probe ENTER SpyTimeProbe(T1)
+sdef JETTY12_ASYNC_TIMEOUT probe ERROR SpyTimeProbe(T2)
+sdef JETTY12_ASYNC_TIMEOUT probe RETURN SpyTimeProbe(T2)
+sdef JETTY12_HTTP chain ENTER: custom | custom | custom | custom
+sdef JETTY12_HTTP chain ERROR: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1} | custom
+sdef JETTY12_HTTP chain RETURN: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1} | custom
+sdef JETTY12_HTTP chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | GetterProcessor{attrChain=["remoteUser"], dstField="USER", srcField="REQ"} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"enduser.id"="USER"}, traceId="<null>", type=1}]}
+sdef JETTY12_HTTP group http.server
+sdef JETTY12_HTTP guard http.server
+sdef JETTY12_HTTP match 500: org.eclipse.jetty.ee10.servlet.ServletChannel/handle  ()**, [a=0x0000,f=0x0019]
+sdef JETTY12_HTTP match 500: org.eclipse.jetty.ee11.servlet.ServletChannel/handle  ()**, [a=0x0000,f=0x0019]
+sdef JETTY12_HTTP probe ENTER SpyArgProbe(THIS, 0)
+sdef JETTY12_HTTP probe ENTER SpyTimeProbe(T1)
+sdef JETTY12_HTTP probe ERROR SpyReturnProbe(EX)
+sdef JETTY12_HTTP probe ERROR SpyTimeProbe(T2)
+sdef JETTY12_HTTP probe RETURN SpyTimeProbe(T2)
+sdef JETTY_ASYNC_ABORT chain ENTER: GetterProcessor{attrChain=["request"], dstField="KEY", srcField="THIS"} | custom
+sdef JETTY_ASYNC_ABORT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JETTY_ASYNC_ABORT group http.server
+sdef JETTY_ASYNC_ABORT match 500: org.eclipse.jetty.server.HttpChannel/abort  (Ljava/lang/Throwable;**)**, [a=0x0000,f=0x0019]
+sdef JETTY_ASYNC_ABORT probe ENTER SpyArgProbe(EX, 1)
+sdef JETTY_ASYNC_ABORT probe ENTER SpyArgProbe(THIS, 0)
+sdef JETTY_ASYNC_ABORT probe ENTER SpyTimeProbe(T1)
+sdef JETTY_ASYNC_ABORT probe ERROR SpyTimeProbe(T2)
+sdef JETTY_ASYNC_ABORT probe RETURN SpyTimeProbe(T2)
+sdef JETTY_ASYNC_END chain ENTER: GetterProcessor{attrChain=["baseRequest"], dstField="KEY", srcField="THIS"} | GetterProcessor{attrChain=["response", "status"], dstField="STATUS", srcField="KEY"} | custom
+sdef JETTY_ASYNC_END chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JETTY_ASYNC_END group http.server
+sdef JETTY_ASYNC_END match 500: org.eclipse.jetty.server.HttpChannelState/completed  (Ljava/lang/Throwable;**)**, [a=0x0000,f=0x0019]
+sdef JETTY_ASYNC_END probe ENTER SpyArgProbe(EX, 1)
+sdef JETTY_ASYNC_END probe ENTER SpyArgProbe(THIS, 0)
+sdef JETTY_ASYNC_END probe ENTER SpyTimeProbe(T1)
+sdef JETTY_ASYNC_END probe ERROR SpyTimeProbe(T2)
+sdef JETTY_ASYNC_END probe RETURN SpyTimeProbe(T2)
+sdef JETTY_ASYNC_ERROR chain ENTER: GetterProcessor{attrChain=["baseRequest"], dstField="KEY", srcField="THIS"} | custom
+sdef JETTY_ASYNC_ERROR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JETTY_ASYNC_ERROR group http.server
+sdef JETTY_ASYNC_ERROR match 500: org.eclipse.jetty.server.HttpChannelState/asyncError  (Ljava/lang/Throwable;**)**, [a=0x0000,f=0x0019]
+sdef JETTY_ASYNC_ERROR match 500: org.eclipse.jetty.server.HttpChannelState/onError  (Ljava/lang/Throwable;**)**, [a=0x0000,f=0x0019]
+sdef JETTY_ASYNC_ERROR probe ENTER SpyArgProbe(EX, 1)
+sdef JETTY_ASYNC_ERROR probe ENTER SpyArgProbe(THIS, 0)
+sdef JETTY_ASYNC_ERROR probe ENTER SpyTimeProbe(T1)
+sdef JETTY_ASYNC_ERROR probe ERROR SpyTimeProbe(T2)
+sdef JETTY_ASYNC_ERROR probe RETURN SpyTimeProbe(T2)
+sdef JETTY_ASYNC_TIMEOUT chain ENTER: GetterProcessor{attrChain=["baseRequest"], dstField="KEY", srcField="THIS"} | custom
+sdef JETTY_ASYNC_TIMEOUT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JETTY_ASYNC_TIMEOUT group http.server
+sdef JETTY_ASYNC_TIMEOUT match 500: org.eclipse.jetty.server.HttpChannelState/onTimeout  ()**, [a=0x0000,f=0x0019]
+sdef JETTY_ASYNC_TIMEOUT probe ENTER SpyArgProbe(THIS, 0)
+sdef JETTY_ASYNC_TIMEOUT probe ENTER SpyTimeProbe(T1)
+sdef JETTY_ASYNC_TIMEOUT probe ERROR SpyTimeProbe(T2)
+sdef JETTY_ASYNC_TIMEOUT probe RETURN SpyTimeProbe(T2)
+sdef JETTY_HTTP chain ENTER: custom | custom | custom
+sdef JETTY_HTTP chain ERROR: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1} | custom
+sdef JETTY_HTTP chain RETURN: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1} | custom
 sdef JETTY_HTTP chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | GetterProcessor{attrChain=["remoteUser"], dstField="USER", srcField="REQ"} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"enduser.id"="USER"}, traceId="<null>", type=1}]}
 sdef JETTY_HTTP group http.server
 sdef JETTY_HTTP guard http.server
