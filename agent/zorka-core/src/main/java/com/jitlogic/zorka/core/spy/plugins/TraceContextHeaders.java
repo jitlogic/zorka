@@ -71,14 +71,17 @@ public final class TraceContextHeaders {
      * Makes the context of an outbound call: a child of {@code parent} with a new span id.
      *
      * @param delFlags flags removed from the parent's flags
-     * @param addFlags flags added (a span kind among them)
+     * @param addFlags flags added; a span kind among them replaces the parent's kind, without one the parent's
+     *                 kind stays
      */
     public static DTraceContext childContext(DTraceContext parent, int delFlags, int addFlags) {
         DTraceContext ds = new DTraceContext(parent);
         ds.setTstart(System.currentTimeMillis());
         ds.setParentId(ds.getSpanId());
         ds.setSpanId(ThreadLocalRandom.current().nextLong());
-        ds.setFlags((ds.getFlags() & ~delFlags) | addFlags);
+        int flags = ds.getFlags() & ~delFlags;
+        if (0 != (addFlags & DFK_MASK)) flags &= ~DFK_MASK;
+        ds.setFlags(flags | addFlags);
         return ds;
     }
 
