@@ -45,12 +45,12 @@ public class HttpModuleConfigUnitTest {
     }
 
     @Test
-    public void traceAndCaptureFlagsFollowTracer() {
+    public void traceFollowsTracerAndCaptureIsOffByDefault() {
         HttpModule on = start(true);
         assertTrue(on.trace());
-        assertTrue(on.params());
-        assertTrue(on.cookies());
-        assertTrue(on.headers());
+        assertFalse(on.params());
+        assertFalse(on.cookies());
+        assertFalse(on.headers());
         fixture.close();
 
         HttpModule off = start(false);
@@ -61,32 +61,44 @@ public class HttpModuleConfigUnitTest {
     }
 
     @Test
-    public void captureFlagsFollowHttpTrace() {
-        HttpModule m = start(false, "http.trace", "yes", "http.cookies", "no");
+    public void headerCaptureNeedsAnIncludeListBeyondTheNeverList() {
+        assertFalse(start(true, "http.headers", "yes").headers());
+        fixture.close();
+        assertFalse(start(true, "http.headers", "yes", "http.headers.include", "Authorization,cookie").headers());
+        fixture.close();
+        assertTrue(start(true, "http.headers", "yes", "http.headers.include", "Authorization,x-test").headers());
+        fixture.close();
+        assertFalse(start(true, "http.headers.include", "x-test").headers());
+    }
+
+    @Test
+    public void captureFlagsAreIndependentOfHttpTrace() {
+        HttpModule m = start(false, "http.trace", "yes", "http.params", "yes");
         assertTrue(m.trace());
         assertTrue(m.params());
         assertFalse(m.cookies());
-        assertTrue(m.headers());
     }
 
     @Test
     public void statsDefaults() {
         HttpModule m = start(false);
         assertTrue(m.stats());
-        assertTrue(m.congestion());
         assertNotNull(m.uriQualifier());
         assertNotNull(m.serverEnter());
-        assertNotNull(m.serverStats());
-        fixture.close();
-
-        m = start(false, "http.stats.congestion", "no");
-        assertNull(m.serverEnter());
         assertNotNull(m.serverStats());
         fixture.close();
 
         m = start(false, "http.stats", "no");
         assertNull(m.serverEnter());
         assertNull(m.serverStats());
+    }
+
+    @Test
+    public void groupsAreHttpServerAndHttpClient() {
+        HttpModule m = start(false);
+        assertEquals("http.server", m.serverGroup().name());
+        assertEquals("http.client", m.clientGroup().name());
+        assertFalse(m.serverGroup().optional());
     }
 
     @Test
@@ -111,12 +123,12 @@ public class HttpModuleConfigUnitTest {
     }
 
     @Test
-    public void servletDefinitionOnlyWhenEnabled() {
+    public void servletDefinitionIsOnByDefaultAndFollowsTheServerGroup() {
         start(true);
-        assertNull(fixture.sdefs().get("SERVLET_HTTP"));
+        assertNotNull(fixture.sdefs().get("SERVLET_HTTP"));
         fixture.close();
 
-        start(true, "http.instrument.servlet", "yes");
-        assertNotNull(fixture.sdefs().get("SERVLET_HTTP"));
+        start(true, "http.server.instrument", "no");
+        assertNull(fixture.sdefs().get("SERVLET_HTTP"));
     }
 }

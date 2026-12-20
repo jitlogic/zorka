@@ -1,8 +1,9 @@
-prop jvm.httpclient.trace = yes
+group http.client optional=no enabled=yes
 requires tracer
-sdef SUN_HTTP_CLIENT_CONNECT chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=-1000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="http"}, TraceAttrProcessor{attrs={"span.kind"="CLIENT"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={}, traceId="<null>", type=2}]} | custom | InjectContextProcessor{carrierField="THIS", logged=false, spanKind=1048576} | ProcAttrProcessor{flags=2, path=[], prefix="http.request.header.", src="HDR_OUT"}
+sdef SUN_HTTP_CLIENT_CONNECT chain ENTER: TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=-1000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="http"} | TraceAttrProcessor{attrs={"span.kind"="CLIENT"}, traceId="<null>", type=2} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | InjectContextProcessor{carrierField="THIS", logged=false, spanKind=1048576}
 sdef SUN_HTTP_CLIENT_CONNECT chain ERROR: TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
-sdef SUN_HTTP_CLIENT_CONNECT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | TraceAttrProcessor{attrs={"url.full"="${THIS.URL}"}, traceId="<null>", type=2} | custom | TraceAttrProcessor{attrs={"http.response.status_code"="${STATUS}"}, traceId="<null>", type=2} | TraceAttrProcessor{attrs={"http.request.method"="${THIS.requestMethod}"}, traceId="<null>", type=2}
+sdef SUN_HTTP_CLIENT_CONNECT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom | TraceAttrProcessor{attrs={"http.response.status_code"="${STATUS}"}, traceId="<null>", type=2} | TraceAttrProcessor{attrs={"http.request.method"="${THIS.requestMethod}"}, traceId="<null>", type=2}
+sdef SUN_HTTP_CLIENT_CONNECT group http.client
 sdef SUN_HTTP_CLIENT_CONNECT match 500: sun.net.www.protocol.http.HttpURLConnection/plainConnect0  (**)**, [a=0x0000,f=0x0019]
 sdef SUN_HTTP_CLIENT_CONNECT probe ENTER SpyArgProbe(THIS, 0)
 sdef SUN_HTTP_CLIENT_CONNECT probe ENTER SpyTimeProbe(T1)

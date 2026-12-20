@@ -64,9 +64,9 @@ public class HttpClientModuleSmokeUnitTest {
 
     @Test
     public void httpClient3RecordsRequestAndHeaders() {
-        start(false);
+        start(false, "http.headers", "yes", "http.headers.include", "Accept,content-type,Authorization");
         FakeHc3Method method = new FakeHc3Method().requestHeader("Accept", "text/html")
-            .responseHeader("Content-Type", "text/plain");
+            .requestHeader("Authorization", "Bearer SECRET").responseHeader("Content-Type", "text/plain");
         Map<String, Object> rec = new HashMap<String, Object>();
         rec.put("METHOD", method);
         rec.put("RET", 200);
@@ -83,8 +83,24 @@ public class HttpClientModuleSmokeUnitTest {
         assertEquals("http", fixture.traceType());
         assertEquals("text/html", attrs.get("http.request.header.accept"));
         assertEquals("text/plain", attrs.get("http.response.header.content-type"));
+        assertFalse("never captured", attrs.containsKey("http.request.header.authorization"));
         for (String k : new String[]{"RET", "http.url", "http.method", "http.status_code", "http.status_line"}) {
             assertFalse(k, attrs.containsKey(k));
+        }
+    }
+
+    @Test
+    public void noHeaderIsCopiedByDefault() {
+        start(false);
+        FakeHc3Method method = new FakeHc3Method().requestHeader("Accept", "text/html")
+            .responseHeader("Content-Type", "text/plain");
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("METHOD", method);
+
+        fixture.run("APACHE_HTTPCLIENT3_EXECUTE", rec, SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
+
+        for (String k : fixture.traceAttrs().keySet()) {
+            assertFalse(k, k.startsWith("http.request.header.") || k.startsWith("http.response.header."));
         }
     }
 
@@ -151,7 +167,7 @@ public class HttpClientModuleSmokeUnitTest {
 
     @Test
     public void duplicateHeaderNamesKeepTheFirstValue() {
-        start(false);
+        start(false, "http.headers", "yes", "http.headers.include", "x");
         FakeHc3Method method = new FakeHc3Method().requestHeader("X", "1").requestHeader("X", "2");
         Map<String, Object> rec = new HashMap<String, Object>();
         rec.put("METHOD", method);
@@ -166,7 +182,7 @@ public class HttpClientModuleSmokeUnitTest {
 
     @Test
     public void httpClient4RecordsRequestResponseAndHeaders() {
-        start(false);
+        start(false, "http.headers", "yes", "http.headers.include", "Accept,content-type");
         Map<String, Object> rec = new HashMap<String, Object>();
         rec.put("REQ", new FakeHc4Request().header("Accept", "text/html"));
         rec.put("TGT", new FakeHc4Host());
@@ -201,7 +217,26 @@ public class HttpClientModuleSmokeUnitTest {
 
         fixture.run("APACHE_HTTPCLIENT_4_DO_EXECUTE", rec, SpyLib.ON_ENTER);
 
-        assertEquals("http://other.example.org/a/b?x=1", fixture.traceAttrs().get("url.full"));
+        assertEquals("no query", "http://other.example.org/a/b", fixture.traceAttrs().get("url.full"));
+    }
+
+    @Test
+    public void httpClient4UrlFullHasNoUserinfoQueryOrFragment() {
+        start(false);
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("REQ", new FakeHc4Request().uri("http://u:p@h/x?q=1"));
+
+        fixture.run("APACHE_HTTPCLIENT_4_DO_EXECUTE", rec, SpyLib.ON_ENTER);
+
+        assertEquals("http://h/x", fixture.traceAttrs().get("url.full"));
+        assertEquals("h", fixture.traceAttrs().get("server.address"));
+    }
+
+    @Test
+    public void probesAreInTheClientGroup() {
+        start(false, "http.client.instrument", "no");
+        assertNull(fixture.sdefs().get("APACHE_HTTPCLIENT3_EXECUTE"));
+        assertNull(fixture.sdefs().get("APACHE_HTTPCLIENT_4_DO_EXECUTE"));
     }
 
     @Test
@@ -285,7 +320,7 @@ public class HttpClientModuleSmokeUnitTest {
 
     @Test
     public void traceKeyOffRecordsNothing() {
-        start(true, "apache.httpclient.trace", "no");
+        start(true, "http.trace", "no");
         FakeHc4Request req = new FakeHc4Request();
         Map<String, Object> rec = new HashMap<String, Object>();
         rec.put("REQ", req);

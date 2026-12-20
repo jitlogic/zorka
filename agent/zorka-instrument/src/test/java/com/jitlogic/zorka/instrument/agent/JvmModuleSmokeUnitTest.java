@@ -5,6 +5,8 @@ import com.jitlogic.zorka.core.spy.SpyLib;
 import com.jitlogic.zorka.core.spy.TracerLib;
 import com.jitlogic.zorka.instrument.test.support.ContextHeaders;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
+import com.jitlogic.zorka.instrument.test.support.LogCapture;
+import org.slf4j.impl.ZorkaLogLevel;
 import com.jitlogic.zorka.instrument.test.support.ReadOnlyCarriers;
 import org.junit.After;
 import com.jitlogic.zorka.core.dyn.DynImpl;
@@ -24,8 +26,9 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertNull;
 
-/** {@code jvm.httpclient.trace}: header processor and carrier, and the chain on fake connections. */
+/** {@code SUN_HTTP_CLIENT_CONNECT} (Probe Group {@code http.client}): the carrier, and the chain on fake connections. */
 public class JvmModuleSmokeUnitTest {
 
     /** Stands in for {@code sun.net.www.MessageHeader}. */
@@ -108,28 +111,8 @@ public class JvmModuleSmokeUnitTest {
 
     private InstrumentFixture start(boolean dtrace) {
         fixture = InstrumentFixture.builder().tracer(true).dtrace(dtrace).modules("jvm")
-            .prop("jvm.httpclient.trace", "yes").prop(ReadOnlyCarriers.DEBUG_LOG, "DEBUG").start();
+            .prop(ReadOnlyCarriers.DEBUG_LOG, "DEBUG").start();
         return fixture;
-    }
-
-    @Test
-    public void headersProcessorPutsRequestPropertiesIntoHdrOut() throws Exception {
-        FakeHttpURLConnection conn = new FakeHttpURLConnection();
-        conn.setRequestProperty("Accept", "text/plain");
-
-        Map<String, Object> rec = JvmModule.httpClientHeaders().process(record(conn));
-
-        assertEquals("names in lower case", Collections.singletonMap("accept", Collections.singletonList("text/plain")),
-            rec.get("HDR_OUT"));
-        assertEquals(Collections.emptyList(), conn.requests.added);
-    }
-
-    @Test
-    public void recordWithoutConnectionPassesUnchanged() {
-        Map<String, Object> in = record("not a connection");
-
-        assertSame(in, JvmModule.httpClientHeaders().process(in));
-        assertEquals(null, in.get("HDR_OUT"));
     }
 
     @Test
@@ -212,7 +195,49 @@ public class JvmModuleSmokeUnitTest {
         fixture.run("SUN_HTTP_CLIENT_CONNECT", rec, SpyLib.ON_ENTER);
 
         assertEquals(Collections.emptyList(), conn.requests.added);
-        assertNotNull(rec.get("HDR_OUT"));
+    }
+
+    @Test
+    public void urlFullHasNoUserinfoQueryOrFragment() throws Exception {
+        start(false);
+        HttpURLConnection conn = new PlainHttpURLConnection() {
+            @Override
+            public URL getURL() {
+                try {
+                    return new URL("http://u:p@localhost:81/x?q=SECRET#f");
+                } catch (IOException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        };
+        fixture.run("SUN_HTTP_CLIENT_CONNECT", record(conn), SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
+
+        assertEquals("http://localhost:81/x", fixture.traceAttrs().get("url.full"));
+    }
+
+    @Test
+    public void onByDefaultAndOffWithTheClientGroup() {
+        start(false);
+        assertNotNull(fixture.sdefs().get("SUN_HTTP_CLIENT_CONNECT"));
+        fixture.close();
+        fixture = InstrumentFixture.builder().tracer(true).modules("jvm").prop("http.client.instrument", "no").start();
+        assertNull(fixture.sdefs().get("SUN_HTTP_CLIENT_CONNECT"));
+        assertFalse("jvm does not load http", fixture.createdModules().contains("http"));
+    }
+
+    @Test
+    public void obsoleteSwitchWarns() {
+        try (LogCapture log = LogCapture.start()) {
+            fixture = InstrumentFixture.builder().tracer(true).modules("jvm").prop("jvm.httpclient.trace", "yes")
+                .start();
+            int n = 0;
+            for (String l : log.lines(ZorkaLogLevel.WARN)) {
+                if (l.contains("'jvm.httpclient.trace'") && l.contains("http.client.instrument")) {
+                    n++;
+                }
+            }
+            assertEquals(1, n);
+        }
     }
 
     @Test
@@ -220,6 +245,7 @@ public class JvmModuleSmokeUnitTest {
         start(false);
         FakeHttpURLConnection conn = new FakeHttpURLConnection();
         conn.setRequestProperty("X-Foo", "Bar");
+        conn.setRequestProperty("Authorization", "Bearer SECRET");
         Map<String, Object> rec = record(conn);
         rec.put("STATUS", 200);
 
@@ -233,7 +259,9 @@ public class JvmModuleSmokeUnitTest {
         assertEquals("the default port of the scheme", 80, ((Number) attrs.get("server.port")).intValue());
         assertEquals("200", attrs.get("http.response.status_code"));
         assertEquals("GET", attrs.get("http.request.method"));
-        assertTrue(attrs.toString(), String.valueOf(attrs.get("http.request.header.x-foo")).contains("Bar"));
+        for (String k : attrs.keySet()) {
+            assertFalse("no header copy: " + k, k.startsWith("http.request.header."));
+        }
         for (String k : new String[]{"http.url", "http.path", "http.status_code", "http.method"}) {
             assertFalse(k, attrs.containsKey(k));
         }

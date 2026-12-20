@@ -23,82 +23,65 @@ import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
-import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
-import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 import com.jitlogic.zorka.instrument.http.HttpModule;
 
+import static com.jitlogic.zorka.instrument.http.HttpModule.F_EX;
+import static com.jitlogic.zorka.instrument.http.HttpModule.F_REQ;
+import static com.jitlogic.zorka.instrument.http.HttpModule.F_RESP;
+import static com.jitlogic.zorka.instrument.http.HttpModule.F_STATUS;
+
 /**
- * Tomcat / Catalina request tracing and statistics (Module {@code apache/catalina}): {@code CATALINA_HTTP} on
- * {@code StandardEngineValve.invoke} when {@code http.instrument.catalina} is on (default yes), built from the
- * {@link HttpModule} accessors.
+ * Tomcat / Catalina request tracing and metrics (Module {@code apache/catalina}): {@code CATALINA_HTTP} on
+ * {@code StandardEngineValve.invoke}, a server begin point of the HTTP span model, registered through the Probe Group
+ * {@code http.server} ({@code http.server.instrument}; the former switch {@code http.instrument.catalina} is obsolete).
  */
 public class CatalinaModule extends AgentModule {
 
     public CatalinaModule(ModuleContext ctx) {
         super(ctx);
         HttpModule http = ctx.require(HttpModule.class);
-        TracerModule tm = ctx.require(TracerModule.class);
 
-        if (ctx.config().bool("http.instrument.catalina", true)) {
-            instrument(http, tm.dtraceEnabled(), tm.dtraceInputFlags());
-        }
+        ctx.config().obsolete("http.instrument.catalina", "use http.server.instrument");
+        instrument(http);
 
         ZabbixModule.tagMetadata(ctx, "CATALINA");
     }
 
-    private void instrument(HttpModule http, boolean dtrace, int dtraceInputFlags) {
+    private void instrument(HttpModule http) {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
         // Null slots are skipped by the agent.
-        spy.add(spy.instrument("CATALINA_HTTP")
-            .onEnter(spy.fetchArg("REQ", 1), spy.fetchArg("RESP", 2),
-                spy.format("URI", "${REQ.request.requestURI}"),
-                http.trace() ? spy.subchain(
-                    http.uriQualifier(),
-                    tracer.begin(TraceTypes.HTTP, http.traceTime()),
-                    http.serverKind(),
-                    http.headers() ? http.headersProcessor(true, false) : null,
-                    dtrace && http.headers() ? tracer.dtraceInput(dtraceInputFlags, Tracer.DFK_SERVER) : null
-                ) : null,
-                http.serverEnter())
-            .onError(spy.fetchError("EX"), http.errorAttrs())
+        http.serverGroup().add(spy.instrument("CATALINA_HTTP")
+            .onEnter(spy.fetchArg(F_REQ, 1), spy.fetchArg(F_RESP, 2),
+                http.servletRequest(),
+                http.serverBegin(F_REQ, http.servletHeaders()))
+            .onReturn(spy.format(F_STATUS, "${RESP.status}"))
+            .onError(spy.fetchError(F_EX), spy.format(F_STATUS, "${RESP.status}"))
             .onSubmit(
-                spy.strTime("TIME"),
-                spy.format("STATUS", "${RESP.status}"),
-                spy.format("METHOD", "${REQ.method}"),
-                spy.get("USER", "REQ", "remoteUser"),
+                http.serverEnd(),
+                spy.get("USER", F_REQ, "remoteUser"),
                 http.trace() ? spy.subchain(
-                    http.uriQualifier(),
-                    tracer.formatAttrs(ctx.agentAttrs(), "url.path", "${URI}"),
-                    tracer.attr("http.request.method", "METHOD"),
-                    tracer.attr("http.response.status_code", "STATUS"),
                     tracer.attr("enduser.id", "USER"),
-                    tracer.filterBy("STATUS", null, http.errorCodes(), null, null),
-                    http.cookies() ? http.cookiesProcessor(true, true) : spy.put("COOKIES", ""),
-                    http.headers() ? headersOut(http, spy, tracer) : null,
-                    http.params() ? http.paramProcessor() : spy.put("PARAMS", "")
+                    http.cookies() ? http.cookiesProcessor(true, true) : null,
+                    http.headers() ? http.headersProcessor(true, false) : null,
+                    http.headers() ? tracer.copyAttrs(http.headerCopy(
+                        AttrCopy.named("names", "values", F_RESP, "coyoteResponse", "mimeHeaders"), false)) : null,
+                    http.params() ? http.paramProcessor() : null
                 ) : null,
-                http.statusError(true),
+                http.redirQualifier() != null ? redirect(ctx.dyn(), http) : null,
                 http.redirQualifier(),
-                http.serverStats(),
                 http.tagsChain())
-            .include(spy.byMethod("org.apache.catalina.core.StandardEngineValve", "invoke")));
+            .include(spy.byMethod("org.apache.catalina.core.StandardEngineValve", "invoke"))
+            .guard(HttpModule.SERVER_GUARD));
     }
 
-    /** Response headers from the coyote response's {@code MimeHeaders}, and {@code REDIRECT} from its Location. */
-    private SpyProcessor headersOut(HttpModule http, Spy spy, Tracer tracer) {
-        return spy.subchain(
-            tracer.copyAttrs(http.headerCopy(
-                AttrCopy.named("names", "values", "RESP", "coyoteResponse", "mimeHeaders"), false)),
-            redirect(ctx.dyn(), http));
-    }
-
+    /** {@code REDIRECT} from the Location of the coyote response's {@code MimeHeaders}. */
     private static SpyProcessor redirect(final Dyn dyn, final HttpModule http) {
         return rec -> {
             MimeHeadersView mh = dyn.as(MimeHeadersView.class,
-                dyn.get(rec.get("RESP"), "coyoteResponse", "mimeHeaders"));
+                dyn.get(rec.get(F_RESP), "coyoteResponse", "mimeHeaders"));
             http.location(rec, mh != null ? mh.getHeader("Location") : null);
             return rec;
         };

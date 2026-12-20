@@ -54,6 +54,13 @@ messaging.client.id
 messaging.rabbitmq.destination.routing_key
 http.request.header.<key>
 http.response.header.<key>
+url.scheme
+client.address
+network.protocol.version
+user_agent.original
+http.route
+http.request.resend_count
+http.request.body.size
 
 [values]
 messaging.system=jms
@@ -85,3 +92,4 @@ rpc.server.duration
 db.client.operation.duration
 http.server.request.duration
 http.client.request.duration
+http.server.active_requests

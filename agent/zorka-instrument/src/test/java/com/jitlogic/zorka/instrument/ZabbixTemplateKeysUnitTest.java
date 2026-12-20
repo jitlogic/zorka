@@ -61,8 +61,8 @@ public class ZabbixTemplateKeysUnitTest {
     }
 
     /**
-     * Each Zabbix family of the golden files has, in both templates of its owner's file, its totals items and its
-     * discovery rule with one prototype per stat; every file but {@code zorka_jvm.yaml} holds a family or Module key.
+     * Each Zabbix family of the golden files has, in both templates of its owner's file, its totals items and, when
+     * it has labels, its discovery rule with one prototype per stat (a prototype key needs a macro); every file but {@code zorka_jvm.yaml} holds a family or Module key.
      */
     @Test
     public void everyZabbixFamilyHasItsFile() throws Exception {
@@ -112,7 +112,9 @@ public class ZabbixTemplateKeysUnitTest {
         }
         Set<String> prototypes = new HashSet<String>();
         if (rule == null) {
-            problems.add(where + fam.name + ".discovery[]: no such discovery rule");
+            if (fam.labels.length > 0) {
+                problems.add(where + fam.name + ".discovery[]: no such discovery rule");
+            }
         } else {
             for (Map<?, ?> p : list(rule.get("item_prototypes"))) {
                 prototypes.add(String.valueOf(p.get("key")));
@@ -125,7 +127,7 @@ public class ZabbixTemplateKeysUnitTest {
                 problems.add(where + total + ": no such item");
             }
             String proto = fam.name + "." + stat + "[" + args + "]";
-            if (rule != null && !prototypes.contains(proto)) {
+            if (fam.labels.length > 0 && rule != null && !prototypes.contains(proto)) {
                 problems.add(where + proto + ": no such item prototype");
             }
         }
@@ -206,7 +208,7 @@ public class ZabbixTemplateKeysUnitTest {
                 Family fam = ret.get(name);
                 if (fam == null) {
                     String labels = kv.get("labels");
-                    fam = new Family(name, parts[1], labels == null || "-".equals(labels) ? new String[0]
+                    fam = new Family(name, parts[1], labels == null || labels.isEmpty() || "-".equals(labels) ? new String[0]
                         : labels.split(","));
                     ret.put(name, fam);
                 }

@@ -1,4 +1,4 @@
-# Zorka agent templates for Zabbix 7.0: Zabbix families http.client, spring.handler.
+# Zorka agent templates for Zabbix 7.0: Zabbix families spring.handler.
 zabbix_export:
   version: '7.0'
   template_groups:
@@ -8,51 +8,10 @@ zabbix_export:
   - uuid: 45fce5c2de1349fb8e237b5bd2fe9a25
     template: Zorka libs-spring5
     name: Zorka libs-spring5
-    description: 'Zabbix families http.client, spring.handler. Passive checks: link either this template or "Zorka libs-spring5 active", never both.'
+    description: 'Zabbix families spring.handler. Passive checks: link either this template or "Zorka libs-spring5 active", never both.'
     groups:
     - name: Templates/Applications
     items:
-    - uuid: 7a5cfdb0bbce4ce7afb27af99c75a88f
-      name: http.client calls
-      key: http.client.calls[]
-      history: 10d
-    - uuid: 6fa178f74a1f42f9bf116a4f61ff4cfa
-      name: http.client errors
-      key: http.client.errors[]
-      history: 10d
-    - uuid: 8631a0a6656844a6ab904fa73427cf1f
-      name: http.client total time
-      key: http.client.time[]
-      history: 10d
-      units: ms
-    - uuid: 9b1cc835932f4577969b7faddb8508a9
-      name: http.client max time
-      key: http.client.max[]
-      history: 10d
-      value_type: FLOAT
-      units: ms
-    - uuid: 92485c2713ba47d6b8ae37caf7f7b6ca
-      name: http.client average time (1 min)
-      key: http.client.avg1[]
-      history: 10d
-      value_type: FLOAT
-      units: ms
-    - uuid: e15d7fddc28542e8a4604714aaddc8ee
-      name: http.client average time (5 min)
-      key: http.client.avg5[]
-      history: 10d
-      value_type: FLOAT
-      units: ms
-    - uuid: 949ebd5948564246bd47079ef26320ed
-      name: http.client average time (15 min)
-      key: http.client.avg15[]
-      history: 10d
-      value_type: FLOAT
-      units: ms
-    - uuid: e0467e4d56984f5c90bd163bc09b0d21
-      name: http.client peak threads
-      key: http.client.threads[]
-      history: 10d
     - uuid: 9afbf45a5b934b659778772ff81d2d7d
       name: spring.handler calls
       key: spring.handler.calls[]
@@ -95,54 +54,6 @@ zabbix_export:
       key: spring.handler.threads[]
       history: 10d
     discovery_rules:
-    - uuid: 1bb7201fd5b34f1789dc51f71bb22c47
-      name: http.client discovery
-      key: http.client.discovery[]
-      delay: 1h
-      lifetime: 7d
-      description: 'Label value sets of http.client: http.request.method, server.address.'
-      item_prototypes:
-      - uuid: cc8e3c73cfe749b8bbe53ea0b9e58bcd
-        name: http.client calls {#METHOD} {#ADDRESS}
-        key: http.client.calls[{#METHOD},{#ADDRESS}]
-        history: 10d
-      - uuid: 43d856a92f9944af9352cb1aa44887c2
-        name: http.client errors {#METHOD} {#ADDRESS}
-        key: http.client.errors[{#METHOD},{#ADDRESS}]
-        history: 10d
-      - uuid: 01681c449c454ac48b8fb41919c63a41
-        name: http.client total time {#METHOD} {#ADDRESS}
-        key: http.client.time[{#METHOD},{#ADDRESS}]
-        history: 10d
-        units: ms
-      - uuid: 70d7dfb825f64b1698b6e9955c7e72e9
-        name: http.client max time {#METHOD} {#ADDRESS}
-        key: http.client.max[{#METHOD},{#ADDRESS}]
-        history: 10d
-        value_type: FLOAT
-        units: ms
-      - uuid: 17cdb81d26734e7fb434f8db5e4ed800
-        name: http.client average time (1 min) {#METHOD} {#ADDRESS}
-        key: http.client.avg1[{#METHOD},{#ADDRESS}]
-        history: 10d
-        value_type: FLOAT
-        units: ms
-      - uuid: b6e4813464b54e7aaf201269f0db63a5
-        name: http.client average time (5 min) {#METHOD} {#ADDRESS}
-        key: http.client.avg5[{#METHOD},{#ADDRESS}]
-        history: 10d
-        value_type: FLOAT
-        units: ms
-      - uuid: 197798670b5240efa87e3865dda06496
-        name: http.client average time (15 min) {#METHOD} {#ADDRESS}
-        key: http.client.avg15[{#METHOD},{#ADDRESS}]
-        history: 10d
-        value_type: FLOAT
-        units: ms
-      - uuid: b9968f0b17544b5e9462d12c34f8177b
-        name: http.client peak threads {#METHOD} {#ADDRESS}
-        key: http.client.threads[{#METHOD},{#ADDRESS}]
-        history: 10d
     - uuid: c948036e97cf4cecbe8cb1cef5c56a7d
       name: spring.handler discovery
       key: spring.handler.discovery[]
@@ -194,59 +105,10 @@ zabbix_export:
   - uuid: e702e66482c844e9994555e342b6981e
     template: Zorka libs-spring5 active
     name: Zorka libs-spring5 active
-    description: 'Zabbix families http.client, spring.handler. Active checks: link either this template or "Zorka libs-spring5", never both.'
+    description: 'Zabbix families spring.handler. Active checks: link either this template or "Zorka libs-spring5", never both.'
     groups:
     - name: Templates/Applications
     items:
-    - uuid: aac194d1220746faa9425e4f53548434
-      name: http.client calls
-      type: ZABBIX_ACTIVE
-      key: http.client.calls[]
-      history: 10d
-    - uuid: ab0ce9238f024793bdc66863f28d584d
-      name: http.client errors
-      type: ZABBIX_ACTIVE
-      key: http.client.errors[]
-      history: 10d
-    - uuid: bb2a2f74f79445f382052af31ad5e511
-      name: http.client total time
-      type: ZABBIX_ACTIVE
-      key: http.client.time[]
-      history: 10d
-      units: ms
-    - uuid: 792ab87f4e034acdac2f21193de7aa07
-      name: http.client max time
-      type: ZABBIX_ACTIVE
-      key: http.client.max[]
-      history: 10d
-      value_type: FLOAT
-      units: ms
-    - uuid: ff9fa9a7bec346d596b3ed513a007dec
-      name: http.client average time (1 min)
-      type: ZABBIX_ACTIVE
-      key: http.client.avg1[]
-      history: 10d
-      value_type: FLOAT
-      units: ms
-    - uuid: 81c82bd8f3174c50b72bca2e021d23e7
-      name: http.client average time (5 min)
-      type: ZABBIX_ACTIVE
-      key: http.client.avg5[]
-      history: 10d
-      value_type: FLOAT
-      units: ms
-    - uuid: 53adf4db40e440479f05668f29751150
-      name: http.client average time (15 min)
-      type: ZABBIX_ACTIVE
-      key: http.client.avg15[]
-      history: 10d
-      value_type: FLOAT
-      units: ms
-    - uuid: e3dcfcbb29e140b883baab75493cba5c
-      name: http.client peak threads
-      type: ZABBIX_ACTIVE
-      key: http.client.threads[]
-      history: 10d
     - uuid: eb22b810fe774ae7a8e6581adb887909
       name: spring.handler calls
       type: ZABBIX_ACTIVE
@@ -297,63 +159,6 @@ zabbix_export:
       key: spring.handler.threads[]
       history: 10d
     discovery_rules:
-    - uuid: 13eb38f6af1d4e10a7581f33b39285cc
-      name: http.client discovery
-      type: ZABBIX_ACTIVE
-      key: http.client.discovery[]
-      delay: 1h
-      lifetime: 7d
-      description: 'Label value sets of http.client: http.request.method, server.address.'
-      item_prototypes:
-      - uuid: bd62d9e005004cea94d728f6638fac44
-        name: http.client calls {#METHOD} {#ADDRESS}
-        type: ZABBIX_ACTIVE
-        key: http.client.calls[{#METHOD},{#ADDRESS}]
-        history: 10d
-      - uuid: 02a559a9b8f64018bc2d676298b3d335
-        name: http.client errors {#METHOD} {#ADDRESS}
-        type: ZABBIX_ACTIVE
-        key: http.client.errors[{#METHOD},{#ADDRESS}]
-        history: 10d
-      - uuid: b09dcaf865cf4fb79f8a90f791f9518e
-        name: http.client total time {#METHOD} {#ADDRESS}
-        type: ZABBIX_ACTIVE
-        key: http.client.time[{#METHOD},{#ADDRESS}]
-        history: 10d
-        units: ms
-      - uuid: f441773367a14b3eadc9ffbb97185939
-        name: http.client max time {#METHOD} {#ADDRESS}
-        type: ZABBIX_ACTIVE
-        key: http.client.max[{#METHOD},{#ADDRESS}]
-        history: 10d
-        value_type: FLOAT
-        units: ms
-      - uuid: b75ed51740a34b2abd870b8efc76f9b4
-        name: http.client average time (1 min) {#METHOD} {#ADDRESS}
-        type: ZABBIX_ACTIVE
-        key: http.client.avg1[{#METHOD},{#ADDRESS}]
-        history: 10d
-        value_type: FLOAT
-        units: ms
-      - uuid: 9c87f916033249609641a51af2f9186f
-        name: http.client average time (5 min) {#METHOD} {#ADDRESS}
-        type: ZABBIX_ACTIVE
-        key: http.client.avg5[{#METHOD},{#ADDRESS}]
-        history: 10d
-        value_type: FLOAT
-        units: ms
-      - uuid: 91967fa52f2e42109c8633ac9b58ed38
-        name: http.client average time (15 min) {#METHOD} {#ADDRESS}
-        type: ZABBIX_ACTIVE
-        key: http.client.avg15[{#METHOD},{#ADDRESS}]
-        history: 10d
-        value_type: FLOAT
-        units: ms
-      - uuid: ceb042fa0616405aaf29dcf8a0932787
-        name: http.client peak threads {#METHOD} {#ADDRESS}
-        type: ZABBIX_ACTIVE
-        key: http.client.threads[{#METHOD},{#ADDRESS}]
-        history: 10d
     - uuid: f03b3d2d403644b5b409e92a2be2f6f3
       name: spring.handler discovery
       type: ZABBIX_ACTIVE

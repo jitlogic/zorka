@@ -51,8 +51,7 @@ public class HttpModuleKeysUnitTest {
     }
 
     private InstrumentFixture start(String... props) {
-        InstrumentFixture.Builder b = InstrumentFixture.builder().tracer(true).modules("http")
-            .prop("http.instrument.servlet", "yes");
+        InstrumentFixture.Builder b = InstrumentFixture.builder().tracer(true).modules("http");
         for (int i = 0; i < props.length; i += 2) {
             b.prop(props[i], props[i + 1]);
         }
@@ -84,11 +83,11 @@ public class HttpModuleKeysUnitTest {
         call("/a", "GET", 404);
         call("/b", "GET", 200);
 
-        assertEquals(1L, fixture.zabbix("http.server.calls[GET,404]"));
-        assertEquals(1L, fixture.zabbix("http.server.calls[GET,200]"));
+        assertEquals(1L, fixture.zabbix("http.server.calls[GET,(unmatched),404]"));
+        assertEquals(1L, fixture.zabbix("http.server.calls[GET,(unmatched),200]"));
         assertEquals(2L, fixture.zabbix("http.server.calls[GET]"));
         assertEquals(2L, fixture.zabbix("http.server.calls[]"));
-        assertEquals(0L, fixture.zabbix("http.server.errors[GET,404]"));
+        assertEquals(0L, fixture.zabbix("http.server.errors[GET,(unmatched),404]"));
     }
 
     @Test
@@ -99,10 +98,10 @@ public class HttpModuleKeysUnitTest {
 
         assertEquals("404", failed.get(Spy.ERROR_TYPE));
         assertNull(ok.get(Spy.ERROR_TYPE));
-        assertEquals(1L, fixture.zabbix("http.server.errors[GET,404]"));
+        assertEquals(1L, fixture.zabbix("http.server.errors[GET,(unmatched),404]"));
         assertEquals(1L, fixture.zabbix("http.server.errors[]"));
-        assertEquals(0L, fixture.zabbix("http.server.errors[GET,200]"));
-        assertEquals(1L, fixture.zabbix("http.server.calls[GET,404]"));
+        assertEquals(0L, fixture.zabbix("http.server.errors[GET,(unmatched),200]"));
+        assertEquals(1L, fixture.zabbix("http.server.calls[GET,(unmatched),404]"));
     }
 
     @Test
@@ -113,13 +112,13 @@ public class HttpModuleKeysUnitTest {
         fixture.run("SERVLET_HTTP", rec, SpyLib.ON_ENTER, SpyLib.ON_ERROR, SpyLib.ON_SUBMIT);
 
         assertEquals("java.lang.IllegalStateException", rec.get(Spy.ERROR_TYPE));
-        assertEquals(1L, fixture.zabbix("http.server.errors[GET,500]"));
+        assertEquals(1L, fixture.zabbix("http.server.errors[GET,(unmatched),500]"));
         assertEquals("boom", fixture.traceAttrs().get("exception.message"));
         assertEquals("java.lang.IllegalStateException", fixture.traceAttrs().get("error.type"));
     }
 
     @Test
-    public void threadsIsThePeakOfOverlappingRequests() {
+    public void activeRequestsCountRequestsInProgress() {
         start();
         List<Map<String, Object>> recs = new ArrayList<Map<String, Object>>();
         for (int i = 0; i < 2; i++) {
@@ -127,22 +126,15 @@ public class HttpModuleKeysUnitTest {
             recs.add(r);
             fixture.run("SERVLET_HTTP", r, SpyLib.ON_ENTER);
         }
+        taskScheduler.runCycle("*");
+        assertEquals(2.0, (Double) fixture.zabbix("http.server.active_requests.value"), 0.0);
+
         for (Map<String, Object> r : recs) {
             fixture.run("SERVLET_HTTP", r, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
         }
         taskScheduler.runCycle("*");
-
-        assertEquals(2L, fixture.zabbix("http.server.threads"));
-    }
-
-    @Test
-    public void noCongestionNoInFlightCount() {
-        start("http.stats.congestion", "no");
-        call("/a", "GET", 200);
-        taskScheduler.runCycle("*");
-
-        assertEquals(0L, fixture.zabbix("http.server.threads"));
-        assertEquals(1L, fixture.zabbix("http.server.calls[]"));
+        assertEquals(0.0, (Double) fixture.zabbix("http.server.active_requests.value"), 0.0);
+        assertEquals(2L, fixture.zabbix("http.server.calls[]"));
     }
 
     @Test
@@ -153,6 +145,9 @@ public class HttpModuleKeysUnitTest {
 
         String json = String.valueOf(fixture.zabbix("http.server.discovery"));
         assertTrue(json, json.contains("{#METHOD}"));
+        assertTrue(json, json.contains("{#ROUTE}"));
+        assertTrue(json, json.contains("{#STATUS_CODE}"));
+        assertTrue(json, json.contains("\"(unmatched)\""));
         assertTrue(json, json.contains("\"GET\""));
         assertTrue(json, json.contains("\"404\""));
         assertTrue(json, json.contains("\"POST\""));
@@ -164,6 +159,8 @@ public class HttpModuleKeysUnitTest {
         call("/a", "GET", 200);
 
         assertNull(fixture.agent().getMetricStore().find("http.server.request.duration"));
+        assertNull(fixture.agent().getMetricStore().find("http.server.active_requests"));
+        assertNull(fixture.agent().getMetricStore().find("http.client.request.duration"));
     }
 
     @Test
@@ -200,20 +197,28 @@ public class HttpModuleKeysUnitTest {
     public void obsoleteKeysWarnOncePerKey() {
         try (LogCapture log = LogCapture.start()) {
             start("http.stats.mbean", "zorka:type=ZorkaStats,name=X", "http.tags", "yes",
+                "http.instrument.servlet", "yes", "http.stats.congestion", "no", "http.headers.exclude", "x",
                 "http.tags.1", "API", "http.tags.1.uri", "/api/.*", "http.tags.1.desc", "API calls",
                 "http.tags.0.desc", "Others");
 
             List<String> warns = log.lines(ZorkaLogLevel.WARN);
             assertEquals(warns.toString(), 1, count(warns, "'http.stats.mbean'"));
+            assertEquals(warns.toString(), 1, count(warns, "'http.instrument.servlet'", "http.server.instrument"));
+            assertEquals(warns.toString(), 1, count(warns, "'http.stats.congestion'", "http.server.active_requests"));
+            assertEquals(warns.toString(), 1, count(warns, "'http.headers.exclude'", "http.headers.include"));
             assertEquals(warns.toString(), 1, count(warns, "'http.tags.1.desc'"));
             assertEquals(warns.toString(), 1, count(warns, "'http.tags.0.desc'"));
         }
     }
 
     private static int count(List<String> lines, String needle) {
+        return count(lines, needle, "obsolete");
+    }
+
+    private static int count(List<String> lines, String needle, String hint) {
         int n = 0;
         for (String l : lines) {
-            if (l.contains(needle) && l.contains("obsolete")) {
+            if (l.contains(needle) && l.contains("obsolete") && l.contains(hint)) {
                 n++;
             }
         }

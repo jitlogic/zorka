@@ -61,6 +61,39 @@ public class FakeServletRequest {
         return Collections.enumeration(headers.keySet());
     }
 
+    public String getHeader(String name) {
+        for (Map.Entry<String, List<String>> e : headers.entrySet()) {
+            if (e.getKey().equalsIgnoreCase(name) && !e.getValue().isEmpty()) {
+                return e.getValue().get(0);
+            }
+        }
+        return null;
+    }
+
+    public String getScheme() {
+        return "http";
+    }
+
+    public String getServerName() {
+        return "shop.example";
+    }
+
+    public int getServerPort() {
+        return 8080;
+    }
+
+    public String getRemoteAddr() {
+        return "10.1.2.3";
+    }
+
+    public String getProtocol() {
+        return "HTTP/1.1";
+    }
+
+    public long getContentLengthLong() {
+        return -1L;
+    }
+
     public Enumeration<String> getHeaders(String name) {
         List<String> values = headers.get(name);
         return values != null ? Collections.enumeration(values) : null;

@@ -159,9 +159,11 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `zorka.tag`: keys of `zorka.tag.duration`: `zorka.tag.calls|errors|time|max|avg1|avg5|avg15|threads[<group>,<tag>]`, `zorka.tag.discovery`.
 
-* `http.server`: keys of `http.server.request.duration`: `http.server.calls`, `errors`, `time`, `max`, `avg1`, `avg5`, `avg15`, `threads` and `discovery`; arguments are the label values (method, status code), missing arguments sum all series.
+* `http.server`: keys of `http.server.request.duration`: `http.server.calls|errors|time|max|avg1|avg5|avg15|threads[<method>,<route>,<status>]` and `http.server.discovery` (macros `{#METHOD}`, `{#ROUTE}`, `{#STATUS_CODE}`); a request without a route has route `(unmatched)`; missing arguments sum all series.
 
-* `http.client`: the same keys for `http.client.request.duration` (labels method and `server.address`).
+* `http.server.active_requests`: the key `http.server.active_requests.value`, the number of server requests in progress (metric `http.server.active_requests`).
+
+* `http.client`: keys of `http.client.request.duration`: `http.client.calls|errors|time|max|avg1|avg5|avg15|threads[<method>,<server.address>,<status>]` and `http.client.discovery`.
 
 * `jaxrs.server`: the same keys for `jaxrs.server.request.duration` (label method).
 

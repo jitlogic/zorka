@@ -10,7 +10,7 @@ doc-idx-3: 60
 ---
 
 
-For Oracle Weblogic server, [HTTP](../common/http.md) and [EJB](../probes/ejb.md) monitoring support has been
+For Oracle Weblogic server, [HTTP](../probes/http.server.md) and [EJB](../probes/ejb.md) monitoring support has been
 implemented. All other appserver-independent functionalities are available if proper Modules are created
 ([SQL](../common/sql.md), [LDAP](../probes/ldap.md), [JMX](../common/jms.md), [SOAP](../probes/soap.md) etc.).
 
@@ -50,11 +50,11 @@ Directory convention:
 There are no WLS-specific configuration options for WebLogic right now (yet some may appear in future releases) except
 disabling HTTP instrumentation feature.
 
-HTTP instrumentation for WLS can be explicitly disabled by adding `http.server.instrument = no` in `zorka.properties`; the key `http.instrument.wls` is obsolete and ignored (the agent logs one warning when it is set). EJB instrumentation is switched by `ejb.instrument` (see [EJB](../probes/ejb.md)).
+HTTP instrumentation for WLS can be explicitly disabled by adding `http.server.instrument = no` in `zorka.properties` (the former WebLogic switch is obsolete, see [http.server](../probes/http.server.md)). EJB instrumentation is switched by `ejb.instrument` (see [EJB](../probes/ejb.md)).
 
 
 ### Zabbix templates
 
 
-HTTP request handling statistics are the Zabbix key family `http.server` (see [HTTP](../common/http.md)), in `zorka_http.yaml`; SQL and LDAP statistics are the family `db.client` (see [SQL](../common/sql.md), [LDAP](../probes/ldap.md)), in `zorka_ldap.yaml`. EJB statistics are the Zabbix key family `rpc.server` (see [EJB](../probes/ejb.md)), in `zorka_ejb.yaml`; JMS statistics are the key families `messaging.process` and `messaging.client` (see [JMS](../common/jms.md)), in `zorka_jms.yaml`.
+HTTP request handling statistics are the Zabbix key family `http.server` (see [HTTP](../probes/http.server.md)), in `zorka_http_server.yaml`; SQL and LDAP statistics are the family `db.client` (see [SQL](../common/sql.md), [LDAP](../probes/ldap.md)), in `zorka_ldap.yaml`. EJB statistics are the Zabbix key family `rpc.server` (see [EJB](../probes/ejb.md)), in `zorka_ejb.yaml`; JMS statistics are the key families `messaging.process` and `messaging.client` (see [JMS](../common/jms.md)), in `zorka_jms.yaml`.
 

@@ -12,11 +12,9 @@ doc-idx-3: 95
 Available since `1.90.7-SNAPSHOT`.
 
 Generic servlet monitoring can be used to instrument servlet containers that are not explicitly supported by Zorka.
-It is disabled by default and can be enabled using `http.instrument.servlet = yes` in `zorka.properties`. 
+It is on by default, as part of the Probe Group [http.server](../probes/http.server.md), and switched off together with
+the whole group by `http.server.instrument = no`.
 
-Note that generic servlet instrumentation also can be enabled with servlet containers supported by agent. In such cases
-each HTTP trace will be logged twice: once for generic instrumentation and once for application server instrumentation.
-
-In such cases application server instrumentation should be disabled using appropriate property, eg.
-`http.instrument.catalina = no`. See documentation for according application server for exact name.
+In servlet containers supported by the agent the container's Probe begins the request and the servlet runs inside it,
+so each request still has one HTTP Span.
 

@@ -19,96 +19,132 @@ package com.jitlogic.zorka.instrument.servers;
 
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.AttrCopy;
+import com.jitlogic.zorka.api.CarrierAccess;
 import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
-import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
-import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.http.HttpModule;
 
+import java.util.Map;
+
+import static com.jitlogic.zorka.instrument.http.HttpModule.F_EX;
+import static com.jitlogic.zorka.instrument.http.HttpModule.F_STATUS;
+
 /**
- * Undertow request tracing and statistics (Module {@code servers/undertow}): {@code UNDERTOW_HTTP_2} on
- * {@code Connectors.executeRootHandler} when {@code http.instrument.undertow} is on (default yes), built from the
- * {@link HttpModule} accessors. Parameters, cookies and headers of the {@code HttpServerExchange} are copied
- * declaratively ({@code AttrCopy}).
+ * Undertow request tracing and metrics (Module {@code servers/undertow}): {@code UNDERTOW_HTTP_2} on
+ * {@code Connectors.executeRootHandler}, a server begin point of the HTTP span model with the request fields of the
+ * {@code HttpServerExchange}, registered through the Probe Group {@code http.server} ({@code http.server.instrument};
+ * the former switch {@code http.instrument.undertow} is obsolete). Parameters, cookies and headers of the exchange
+ * are copied declaratively ({@code AttrCopy}).
  */
 public class UndertowModule extends AgentModule {
+
+    private static final String EXCH = "EXCH";
 
     public UndertowModule(ModuleContext ctx) {
         super(ctx);
         HttpModule http = ctx.require(HttpModule.class);
-        TracerModule tm = ctx.require(TracerModule.class);
 
-        if (ctx.config().bool("http.instrument.undertow", true)) {
-            instrument(http, tm.dtraceEnabled(), tm.dtraceInputFlags());
-        }
+        ctx.config().obsolete("http.instrument.undertow", "use http.server.instrument");
+        instrument(http);
     }
 
-    private void instrument(HttpModule http, boolean dtrace, int dtraceInputFlags) {
+    private void instrument(HttpModule http) {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
         // Null slots are skipped by the agent.
-        spy.add(spy.instrument("UNDERTOW_HTTP_2")
-            .onEnter(spy.fetchArg("EXCH", 1),
-                spy.format("URI", "${EXCH.requestURI}"),
-                http.trace() ? spy.subchain(
-                    http.uriQualifier(),
-                    tracer.begin(TraceTypes.HTTP, http.traceTime()),
-                    http.serverKind(),
-                    tracer.attr("url.path", "URI"),
-                    tracer.formatAttrs(ctx.agentAttrs()),
-                    http.headers() ? tracer.copyAttrs(http.headerCopy(headers("requestHeaders"), true)) : null,
-                    dtrace ? tracer.dtraceInput(dtraceInputFlags, Tracer.DFK_SERVER) : null
-                ) : null)
-            .onError(spy.fetchError("EX"), http.errorAttrs(),
-                http.trace() ? spy.subchain(http.uriQualifier(), tracer.markError()) : null)
+        http.serverGroup().add(spy.instrument("UNDERTOW_HTTP_2")
+            .onEnter(spy.fetchArg(EXCH, 1),
+                exchangeRequest(ctx.dyn()),
+                http.serverBegin(EXCH, new ExchangeHeaders(ctx.dyn())))
+            .onReturn(spy.format(F_STATUS, "${EXCH.responseCode}"))
+            .onError(spy.fetchError(F_EX), spy.format(F_STATUS, "${EXCH.responseCode}"))
             .onSubmit(
-                spy.strTime("TIME"),
-                spy.format("STATUS", "${EXCH.responseCode}"),
-                spy.format("METHOD", "${EXCH.requestMethod}"),
-                spy.get("USER", "EXCH", "securityContext", "authenticatedAccount", "principal", "name"),
+                http.serverEnd(),
+                spy.get("USER", EXCH, "securityContext", "authenticatedAccount", "principal", "name"),
                 http.trace() ? spy.subchain(
-                    http.uriQualifier(),
-                    tracer.attr("http.request.method", "METHOD"),
-                    tracer.attr("http.response.status_code", "STATUS"),
-                    tracer.filterBy("STATUS", null, http.errorCodes(), null, null),
                     tracer.attr("enduser.id", "USER"),
-                    http.cookies() ? cookies(http, spy, tracer) : spy.put("COOKIES", ""),
-                    http.headers() ? headersOut(http, spy, tracer) : null,
-                    http.params() ? tracer.copyAttrs(http.paramCopy(AttrCopy.map("EXCH", "queryParameters")))
-                        : spy.put("PARAMS", "")
+                    http.cookies() ? cookies(http, spy, tracer) : null,
+                    http.headers() ? tracer.copyAttrs(http.headerCopy(headers("requestHeaders"), true)) : null,
+                    http.headers() ? tracer.copyAttrs(http.headerCopy(headers("responseHeaders"), false)) : null,
+                    http.params() ? tracer.copyAttrs(http.paramCopy(AttrCopy.map(EXCH, "queryParameters"))) : null
                 ) : null,
-                http.statusError(true),
+                http.redirQualifier() != null ? redirect(ctx.dyn(), http) : null,
                 http.redirQualifier(),
-                http.serverStats(),
                 http.tagsChain())
-            .include(spy.byMethod(0, "io.undertow.server.Connectors", "executeRootHandler", (String) null)));
+            .include(spy.byMethod(0, "io.undertow.server.Connectors", "executeRootHandler", (String) null))
+            .guard(HttpModule.SERVER_GUARD));
+    }
+
+    /** The server fields of {@link HttpModule} from the exchange in {@code EXCH}. */
+    private static SpyProcessor exchangeRequest(final Dyn dyn) {
+        return rec -> {
+            Object x = rec.get(EXCH);
+            if (x != null) {
+                put(rec, HttpModule.F_METHOD, dyn.get(x, "requestMethod"));
+                put(rec, HttpModule.F_URI, dyn.get(x, "requestURI"));
+                put(rec, HttpModule.F_SCHEME, dyn.get(x, "requestScheme"));
+                put(rec, HttpModule.F_HOST, dyn.get(x, "hostName"));
+                Object port = dyn.get(x, "hostPort");
+                if (port instanceof Number) {
+                    rec.put(HttpModule.F_PORT, port);
+                }
+                put(rec, HttpModule.F_PROTO, dyn.get(x, "protocol"));
+                UndertowHeaderMap hm = dyn.as(UndertowHeaderMap.class, dyn.get(x, "requestHeaders"));
+                put(rec, HttpModule.F_UA, hm != null ? hm.getFirst("User-Agent") : null);
+                Object size = dyn.get(x, "requestContentLength");
+                if (size instanceof Number) {
+                    rec.put(HttpModule.F_REQ_SIZE, size);
+                }
+            }
+            return rec;
+        };
+    }
+
+    private static void put(Map<String, Object> rec, String field, Object value) {
+        if (value != null) {
+            rec.put(field, value.toString());
+        }
+    }
+
+    /** Read-only carrier over the request headers of an exchange ({@code UndertowHeaderMap} view). */
+    private static final class ExchangeHeaders implements CarrierAccess {
+        private final Dyn dyn;
+
+        ExchangeHeaders(Dyn dyn) {
+            this.dyn = dyn;
+        }
+
+        @Override
+        public String get(Object carrier, String name) {
+            UndertowHeaderMap hm = dyn.as(UndertowHeaderMap.class, dyn.get(carrier, "requestHeaders"));
+            return hm != null ? hm.getFirst(name) : null;
+        }
+
+        @Override
+        public void set(Object carrier, String name, String value) {
+            // read-only
+        }
     }
 
     /** Header names are {@code HttpString}s; they go to {@code get} as they are. */
     private static AttrCopy headers(String map) {
-        return AttrCopy.named("headerNames", "get", "EXCH", map);
+        return AttrCopy.named("headerNames", "get", EXCH, map);
     }
 
     /** Request and response cookies of the exchange. */
     private SpyProcessor cookies(HttpModule http, Spy spy, Tracer tracer) {
         return spy.subchain(
-            tracer.copyAttrs(http.cookieCopy(AttrCopy.pairs("EXCH", "requestCookies"), true)),
-            tracer.copyAttrs(http.cookieCopy(AttrCopy.pairs("EXCH", "responseCookies"), false)));
+            tracer.copyAttrs(http.cookieCopy(AttrCopy.pairs(EXCH, "requestCookies"), true)),
+            tracer.copyAttrs(http.cookieCopy(AttrCopy.pairs(EXCH, "responseCookies"), false)));
     }
 
-    /** Response headers, and {@code REDIRECT} from the first {@code Location} value. */
-    private SpyProcessor headersOut(HttpModule http, Spy spy, Tracer tracer) {
-        return spy.subchain(
-            tracer.copyAttrs(http.headerCopy(headers("responseHeaders"), false)),
-            redirect(ctx.dyn(), http));
-    }
-
+    /** {@code REDIRECT} from the first {@code Location} value. */
     private static SpyProcessor redirect(final Dyn dyn, final HttpModule http) {
         return rec -> {
-            UndertowHeaderMap hm = dyn.as(UndertowHeaderMap.class, dyn.get(rec.get("EXCH"), "responseHeaders"));
+            UndertowHeaderMap hm = dyn.as(UndertowHeaderMap.class, dyn.get(rec.get(EXCH), "responseHeaders"));
             http.location(rec, hm != null ? hm.getFirst("Location") : null);
             return rec;
         };

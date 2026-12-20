@@ -13,23 +13,23 @@ import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.http.HttpModule;
 
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.function.BiConsumer;
 
 /**
- * Spring 5 (Module {@code libs/spring5}): MVC handler invocation ({@code SPRING_WEB_INVOCABLE_HANDLER}),
- * {@code RestTemplate} client requests ({@code SPRING_WEB_HTTP_CLIENT}) and RabbitMQ sends and receives
- * ({@code SPRING_AMQP_RABBIT_SEND}, {@code SPRING_AMQP_RABBIT_RECV}).
+ * Spring 5 (Module {@code libs/spring5}): MVC handler invocation ({@code SPRING_WEB_INVOCABLE_HANDLER}, Probe Group
+ * {@code http.server}), {@code RestTemplate} client requests ({@code SPRING_WEB_HTTP_CLIENT}, an outer client begin
+ * point in Probe Group {@code http.client}) and RabbitMQ sends and receives ({@code SPRING_AMQP_RABBIT_SEND},
+ * {@code SPRING_AMQP_RABBIT_RECV}).
  */
 public class Spring5Module extends AgentModule {
 
     public Spring5Module(ModuleContext ctx) {
         super(ctx);
         TracerModule tm = ctx.require(TracerModule.class);
+        HttpModule http = ctx.require(HttpModule.class);
         ModuleConfig cfg = ctx.config();
 
         boolean trace = cfg.bool("spring.trace", tm.traceEnabled());
@@ -37,137 +37,63 @@ public class Spring5Module extends AgentModule {
         boolean stats = cfg.bool("spring.stats", true);
         cfg.obsolete("spring.stats.mbean", "Spring statistics are the metrics spring.handler.duration, "
             + "http.client.request.duration and the messaging metrics");
-        boolean instrumentAll = cfg.bool("spring.instrument.all", true);
+        cfg.obsolete("spring.instrument.all", "use http.server.instrument");
+        cfg.obsolete("spring.instrument.invocable.handler", "use http.server.instrument");
+        cfg.obsolete("spring.http.client", "use http.client.instrument");
+        cfg.obsolete("spring.http.client.trace", "use http.trace");
+        cfg.obsolete("spring.http.client.trace.time", "use http.trace.time");
         boolean dtrace = tm.dtraceEnabled();
         int dtraceFlags = tm.dtraceInputFlags();
 
-        if (cfg.bool("spring.instrument.invocable.handler", instrumentAll)) {
-            invocableHandler(trace, traceTime, stats, dtrace);
-        }
-
-        if (cfg.bool("spring.http.client", true)) {
-            httpClient(cfg.bool("spring.http.client.trace", tm.traceEnabled()),
-                cfg.longValue("spring.http.client.trace.time", tm.minTraceTime()), stats, dtrace);
-        }
+        invocableHandler(http, trace, traceTime, stats, dtrace);
+        httpClient(http);
 
         if (cfg.bool("spring.amqp.rabbit", true)) {
             rabbit(trace, stats, dtrace, dtraceFlags);
         }
     }
 
-    private void invocableHandler(boolean trace, long traceTime, boolean stats, boolean dtrace) {
+    private void invocableHandler(HttpModule http, boolean trace, long traceTime, boolean stats, boolean dtrace) {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
         CallMetric duration = stats ? ctx.metrics().call("spring.handler.duration", "s", "spring.handler",
             "code.function.name") : null;
-        spy.add(spy.instrument("SPRING_WEB_INVOCABLE_HANDLER")
-            .onEnter(spy.fetchArg("THIS", 0), spy.fetchArg("ARGS", 1),
+        // Not a begin point: it runs inside the server Span, so it carries no guard. No arguments or result.
+        http.serverGroup().add(spy.instrument("SPRING_WEB_INVOCABLE_HANDLER")
+            .onEnter(spy.fetchArg("THIS", 0),
                 spy.get("BT", "THIS", "beanType"),
                 spy.format("FN", "${BT.name}.${THIS.method.name}"),
                 trace ? spy.subchain(
                     tracer.begin(TraceTypes.SPRING, traceTime),
                     dtrace ? tracer.dtraceInput(0, Tracer.DFK_CLIENT) : null,
-                    tracer.formatAttrs(ctx.agentAttrs(), "code.function.name", "${FN}"),
-                    invokeArgs(tracer)
+                    tracer.formatAttrs(ctx.agentAttrs(), "code.function.name", "${FN}")
                 ) : null)
-            .onReturn(spy.fetchRetVal("RSLT"),
-                trace ? spy.subchain(tracer.formatAttr("zorka.call.result", "${RSLT}")) : null)
             .onError(spy.fetchError("EX"), spy.format(Spy.ERROR_TYPE, "${EX.class.name}"))
             .onSubmit(stats ? spy.callStats(duration, "T", "FN") : null)
             .include(spy.byMethod(0, "org.springframework.web.method.support.InvocableHandlerMethod", "doInvoke",
                 null)));
     }
 
-    /** Records the handler arguments (the {@code Object[]} in {@code ARGS}) as attributes {@code zorka.call.arg.<i>}. */
-    private static SpyProcessor invokeArgs(final Tracer tracer) {
-        return rec -> {
-            Object args = rec.get("ARGS");
-            if (args instanceof Object[]) {
-                Object[] a = (Object[]) args;
-                for (int i = 0; i < a.length; i++) {
-                    tracer.newAttr("zorka.call.arg." + i, String.valueOf(a[i]));
-                }
-            }
-            return rec;
-        };
-    }
-
-    private void httpClient(boolean trace, long traceTime, boolean stats, boolean dtrace) {
+    /** {@code RestTemplate}'s request execution: an outer client begin point of the HTTP span model. */
+    private void httpClient(HttpModule http) {
         Spy spy = ctx.spy();
-        Tracer tracer = ctx.tracer();
-        CallMetric duration = stats ? ctx.metrics().call("http.client.request.duration", "s", "http.client",
-            "http.request.method", "server.address") : null;
-        spy.add(spy.instrument("SPRING_WEB_HTTP_CLIENT")
-            .onEnter(spy.fetchArg("REQ", 0),
-                spy.get("HDR_OUT", "REQ", "headers"),
-                spy.format("METHOD", "${REQ.method}"),
-                requestTarget(ctx.dyn()),
-                trace ? spy.subchain(
-                    procHeaders(tracer, "HDR_OUT", "http.request.header."),
-                    tracer.begin(TraceTypes.HTTP, traceTime),
-                    tracer.formatAttr("span.kind", "CLIENT"),
-                    tracer.formatAttrs(ctx.agentAttrs(), "url.full", "${REQ.URI}"),
-                    tracer.attr("http.request.method", "METHOD"),
-                    tracer.attr("server.address", "HOST"),
-                    tracer.attr("server.port", "PORT"),
-                    dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, "HDR_OUT", new HttpHeadersCarrier(ctx.dyn())) : null)
-                : null)
-            .onReturn(spy.fetchRetVal("RESP"),
-                spy.get("HDR_IN", "RESP", "headers"),
-                trace ? spy.subchain(
-                    tracer.formatAttr("http.response.status_code", "${RESP.rawStatusCode|RESP.statusCode.value}"),
-                    procHeaders(tracer, "HDR_IN", "http.response.header."))
-                : null)
-            .onError(spy.fetchError("EX"), spy.format(Spy.ERROR_TYPE, "${EX.class.name}"),
-                tracer.flags(Tracer.SUBMIT_TRACE))
-            .onSubmit(stats ? spy.subchain(HttpModule.methodLabel("METHOD", "METHOD_LABEL"),
-                spy.callStats(duration, "T", "METHOD_LABEL", "HOST")) : null)
-            .include(spy.byMethod("org.springframework.http.client.AbstractClientHttpRequest", "execute")));
-    }
-
-    /**
-     * Puts {@code HOST} and {@code PORT} (null when unknown; the default port of the scheme when the URI has none)
-     * from the request's {@code getURI()}; the fields are always put, as the metric label {@code HOST} needs.
-     */
-    private static SpyProcessor requestTarget(final Dyn dyn) {
-        return rec -> {
-            String host = null;
-            Integer port = null;
-            Object uri = dyn.get(rec.get("REQ"), "URI");
-            if (uri instanceof URI) {
-                URI u = (URI) uri;
-                host = u.getHost();
-                port = u.getPort() >= 0 ? Integer.valueOf(u.getPort()) : HttpModule.defaultPort(u.getScheme());
-            }
-            rec.put("HOST", host);
-            rec.put("PORT", port);
-            return rec;
-        };
-    }
-
-    /**
-     * Records the entries of the header map (Spring's {@code HttpHeaders}, a {@code Map<String, List<String>>}) in
-     * {@code rec[hattr]} as attributes {@code prefix + name} (the name in lower case); a multi-value is rendered as
-     * {@code ""+list}.
-     */
-    private static SpyProcessor procHeaders(final Tracer tracer, final String hattr, final String prefix) {
-        return rec -> {
-            Object hdrs = rec.get(hattr);
-            if (hdrs instanceof Map) {
-                for (Map.Entry<?, ?> e : ((Map<?, ?>) hdrs).entrySet()) {
-                    Object v = e.getValue();
-                    if (v != null) {
-                        Object val = v;
-                        if (v instanceof List) {
-                            List<?> l = (List<?>) v;
-                            val = l.size() == 1 ? l.get(0) : String.valueOf(l);
-                        }
-                        tracer.newAttr(prefix + String.valueOf(e.getKey()).toLowerCase(Locale.ROOT), val);
-                    }
-                }
-            }
-            return rec;
-        };
+        HttpHeadersCarrier headers = new HttpHeadersCarrier(ctx.dyn());
+        // Null slots are skipped by the agent.
+        http.clientGroup().add(spy.instrument("SPRING_WEB_HTTP_CLIENT")
+            .onEnter(spy.fetchArg(HttpModule.F_REQ, 0),
+                spy.get("HDR_OUT", HttpModule.F_REQ, "headers"),
+                spy.format(HttpModule.F_METHOD, "${REQ.method}"),
+                spy.get(HttpModule.F_URL, HttpModule.F_REQ, "URI"),
+                http.clientBegin("HDR_OUT", headers))
+            .onReturn(spy.fetchRetVal(HttpModule.F_RESP),
+                spy.get("HDR_IN", HttpModule.F_RESP, "headers"),
+                spy.format(HttpModule.F_STATUS, "${RESP.rawStatusCode|RESP.statusCode.value}"),
+                http.headerAttrs("HDR_OUT", headers, true),
+                http.headerAttrs("HDR_IN", headers, false))
+            .onError(spy.fetchError(HttpModule.F_EX))
+            .onSubmit(http.clientEnd())
+            .include(spy.byMethod("org.springframework.http.client.AbstractClientHttpRequest", "execute"))
+            .guard(HttpModule.CLIENT_GUARD));
     }
 
     /** Spring's {@code HttpHeaders}: {@code getFirst(String)} (case-insensitive), {@code add(String, String)}. */

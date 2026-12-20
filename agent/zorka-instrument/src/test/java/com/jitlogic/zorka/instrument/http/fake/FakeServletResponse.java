@@ -45,7 +45,11 @@ public class FakeServletResponse {
     }
 
     public String getHeader(String name) {
-        List<String> values = headers.get(name);
-        return values != null && !values.isEmpty() ? values.get(0) : null;
+        for (Map.Entry<String, List<String>> e : headers.entrySet()) {
+            if (e.getKey().equalsIgnoreCase(name) && !e.getValue().isEmpty()) {
+                return e.getValue().get(0);
+            }
+        }
+        return null;
     }
 }

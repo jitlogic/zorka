@@ -25,7 +25,11 @@ public class CatalinaModuleSmokeUnitTest {
     public void setUp() {
         fixture = InstrumentFixture.builder().tracer(true).dtrace(true).modules("apache/catalina")
             .prop("http.error.codes", "500")
-            .prop("http.headers.exclude", "x-b3-traceid")
+            .prop("http.headers", "yes")
+            .prop("http.headers.include", "Accept,Location,Set-Cookie")
+            .prop("http.cookies", "yes")
+            .prop("http.params", "yes")
+            .prop("http.redir.errors", "/nowhere")
             .prop("agent.attrs.component", "web")
             .prop("agent.attrs.local.service", "shop")
             .start();
@@ -60,9 +64,8 @@ public class CatalinaModuleSmokeUnitTest {
             .cookie("y", "cy");
 
         Map<String, Object> rec = rec(req, resp);
-        fixture.run("CATALINA_HTTP", rec, SpyLib.ON_ENTER);
-        assertEquals("context header in the record although excluded", TRACE_ID, rec.get("x-b3-traceid"));
-        assertFalse(fixture.traceAttrs().containsKey("http.request.header.x-b3-traceid"));
+        fixture.run("CATALINA_HTTP", rec, SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
+        assertEquals("context header in the record although not listed", TRACE_ID, rec.get("x-b3-traceid"));
         assertEquals("text/html", fixture.traceAttrs().get("http.request.header.accept"));
 
         rec = fixture.run("CATALINA_HTTP", rec(req, resp), SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
@@ -87,11 +90,11 @@ public class CatalinaModuleSmokeUnitTest {
         assertEquals("cx", attrs.get("http.request.cookie.x"));
         assertEquals("cy", attrs.get("http.response.cookie.y"));
         assertEquals("/login", attrs.get("http.response.header.location"));
-        assertEquals("first value kept (Fix 4)", "y=cy", attrs.get("http.response.header.set-cookie"));
+        assertFalse("never captured", attrs.containsKey("http.response.header.set-cookie"));
         assertFalse(attrs.containsKey("http.request.header.x-b3-traceid"));
         assertFalse(attrs.containsKey("REDIRECT"));
-        assertEquals("one call in the server duration metric", 1L, fixture.zabbix("http.server.calls[POST,500]"));
-        assertEquals("a status error", 1L, fixture.zabbix("http.server.errors[POST,500]"));
+        assertEquals("one call per request in the server duration metric", 2L, fixture.zabbix("http.server.calls[POST,(unmatched),500]"));
+        assertEquals("a status error each", 2L, fixture.zabbix("http.server.errors[POST,(unmatched),500]"));
     }
 
     @Test

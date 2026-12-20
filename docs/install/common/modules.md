@@ -64,7 +64,8 @@ created by `init`; options: [Metrics](../monitor/metrics.md);
 ### Web and servlet containers
 
 * `http` - shared HTTP and servlet monitoring: statistics, tracing, request parameters, cookies and headers;
-Module Trigger: `javax.servlet`; options: [HTTP](http.md);
+Module Triggers: `javax.servlet`, `jakarta.servlet`; options: [http.server](../probes/http.server.md),
+[http.client](../probes/http.client.md);
 
 * `apache/catalina` - Tomcat / Catalina request tracing and statistics; Module Triggers: `org.apache.catalina`,
 `org.apache.coyote`; options: [Tomcat](../appsrv/tomcat.md);

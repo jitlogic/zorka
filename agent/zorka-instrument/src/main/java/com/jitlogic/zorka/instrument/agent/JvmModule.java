@@ -36,14 +36,11 @@ import com.jitlogic.zorka.core.perfmon.HiccupMeter;
 import com.jitlogic.zorka.core.perfmon.PerfMonLib;
 import com.jitlogic.zorka.core.perfmon.ThreadMonitor;
 import com.jitlogic.zorka.core.perfmon.ThreadMonitorDumper;
+import com.jitlogic.zorka.instrument.http.HttpModule;
 
 import java.lang.management.ManagementFactory;
 import java.net.URL;
 import java.net.URLConnection;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 
 /**
  * JVM monitoring (Module {@code jvm}): hiccup meter, thread monitor and dumper, HTTP client tracing of the JDK's
@@ -80,8 +77,9 @@ public class JvmModule extends AgentModule {
             dtrace = tm.dtraceEnabled();
         }
 
-        if (cfg.bool("jvm.httpclient.trace", false)) {
-            httpClientTrace(trace, dtrace);
+        cfg.obsolete("jvm.httpclient.trace", "use http.client.instrument");
+        if (trace) {
+            httpClientTrace(dtrace);
         }
 
         if (cfg.bool("jvm.thread.monitor", false)) {
@@ -95,45 +93,37 @@ public class JvmModule extends AgentModule {
         ZabbixModule.tagMetadata(ctx, "JVM");
     }
 
-    private void httpClientTrace(boolean trace, boolean dtrace) {
+    /**
+     * {@code SUN_HTTP_CLIENT_CONNECT}: {@code HttpURLConnection} connects as {@code http} client Spans, with the tracer
+     * on; joins the Probe Group {@code http.client} by name, so this Module does not load {@code http}.
+     */
+    private void httpClientTrace(boolean dtrace) {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
         // Null slots are skipped by the agent.
-        spy.add(spy.instrument("SUN_HTTP_CLIENT_CONNECT")
+        ctx.group("http.client").add(spy.instrument("SUN_HTTP_CLIENT_CONNECT")
             .onEnter(spy.fetchArg("THIS", 0),
-                trace ? spy.subchain(
-                    tracer.begin(TraceTypes.HTTP),
-                    tracer.formatAttr("span.kind", "CLIENT"),
-                    tracer.formatAttrs(ctx.agentAttrs())
-                ) : null,
-                httpClientHeaders(),
-                dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, "THIS", new HttpUrlConnectionCarrier(ctx.dyn())) : null,
-                tracer.procAttr(Tracer.PA_MAP_OF_LISTS_1, "http.request.header.", "HDR_OUT"))
+                tracer.begin(TraceTypes.HTTP),
+                tracer.formatAttr("span.kind", "CLIENT"),
+                tracer.formatAttrs(ctx.agentAttrs()),
+                dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, "THIS", new HttpUrlConnectionCarrier(ctx.dyn())) : null)
             .onReturn(spy.fetchRetVal("STATUS"))
             .onError(tracer.markError())
             .onSubmit(
-                tracer.formatAttr("url.full", "${THIS.URL}"),
+                httpClientUrl(tracer),
                 httpClientServer(tracer),
                 tracer.formatAttr("http.response.status_code", "${STATUS}"),
                 tracer.formatAttr("http.request.method", "${THIS.requestMethod}"))
             .include(spy.byMethod(0, "sun.net.www.protocol.http.HttpURLConnection", "plainConnect0", null)));
     }
 
-    /**
-     * Puts the request headers of the connection in {@code THIS} into {@code HDR_OUT}, the names in lower case
-     * (the first of names that differ only in case wins).
-     */
-    static SpyProcessor httpClientHeaders() {
+    /** Sets {@code url.full} of the connection's URL, without userinfo, query and fragment. */
+    private static SpyProcessor httpClientUrl(final Tracer tracer) {
         return rec -> {
             Object obj = rec.get("THIS");
-            if (obj instanceof URLConnection) {
-                Map<String, List<String>> out = new LinkedHashMap<String, List<String>>();
-                for (Map.Entry<String, List<String>> e : ((URLConnection) obj).getRequestProperties().entrySet()) {
-                    if (e.getKey() != null && !out.containsKey(e.getKey().toLowerCase(Locale.ROOT))) {
-                        out.put(e.getKey().toLowerCase(Locale.ROOT), e.getValue());
-                    }
-                }
-                rec.put("HDR_OUT", out);
+            String url = obj instanceof URLConnection ? HttpModule.fullUrl(((URLConnection) obj).getURL()) : null;
+            if (url != null) {
+                tracer.newAttr("url.full", url);
             }
             return rec;
         };

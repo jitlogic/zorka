@@ -19,44 +19,47 @@ import java.net.URISyntaxException;
 
 /**
  * Apache HTTP clients (Module {@code apache/httpclient}): commons-httpclient 3.x ({@code APACHE_HTTPCLIENT3_EXECUTE})
- * and httpcomponents 4.x ({@code APACHE_HTTPCLIENT_4_DO_EXECUTE}) requests as {@code http} traces.
+ * and httpcomponents 4.x ({@code APACHE_HTTPCLIENT_4_DO_EXECUTE}) requests as {@code http} client Spans, registered
+ * through the Probe Group {@code http.client} and traced as {@code http.trace} / {@code http.trace.time} say.
  */
 public class HttpClientModule extends AgentModule {
 
     public HttpClientModule(ModuleContext ctx) {
         super(ctx);
         TracerModule tm = ctx.require(TracerModule.class);
+        HttpModule http = ctx.require(HttpModule.class);
         ModuleConfig cfg = ctx.config();
-        boolean trace = cfg.bool("apache.httpclient.trace", tm.traceEnabled());
-        long traceTime = cfg.longValue("apache.httpclient.trace.time", tm.minTraceTime());
+        cfg.obsolete("apache.httpclient.trace", "use http.trace");
+        cfg.obsolete("apache.httpclient.trace.time", "use http.trace.time");
         boolean dtrace = tm.dtraceEnabled();
 
-        httpClient3(trace, traceTime, dtrace);
-        httpClient4(trace, traceTime, dtrace);
+        httpClient3(http, dtrace);
+        httpClient4(http, dtrace);
 
         ZabbixModule.tagMetadata(ctx, "HTTP:CLIENT");
     }
 
-    private void httpClient3(boolean trace, long traceTime, boolean dtrace) {
+    private void httpClient3(HttpModule http, boolean dtrace) {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
-        spy.add(spy.instrument("APACHE_HTTPCLIENT3_EXECUTE")
+        boolean trace = http.trace();
+        http.clientGroup().add(spy.instrument("APACHE_HTTPCLIENT3_EXECUTE")
             .onEnter(spy.fetchArg("METHOD", 2),
                 trace ? spy.subchain(
-                    tracer.begin(TraceTypes.HTTP, traceTime),
+                    tracer.begin(TraceTypes.HTTP, http.traceTime()),
                     tracer.formatAttr("span.kind", "CLIENT"),
-                    tracer.formatAttrs(ctx.agentAttrs(),
-                        "url.full", "${METHOD.URI}", "http.request.method", "${METHOD.name}"),
+                    tracer.formatAttrs(ctx.agentAttrs(), "http.request.method", "${METHOD.name}"),
+                    fullUrl(ctx.dyn(), tracer, "METHOD", "URI"),
                     dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, "METHOD", new Http3Carrier(ctx.dyn())) : null) : null)
             .onError(tracer.flags(Tracer.SUBMIT_TRACE))
             .onSubmit(
                 trace ? spy.subchain(
                     tracer.formatAttr("http.response.status_code", "${METHOD.statusCode}"),
                     tracer.formatAttr("http.response.reason_phrase", "${METHOD.statusText}"),
-                    tracer.copyAttrs(AttrCopy.pairs("METHOD", "requestHeaders").prefix("http.request.header.")
-                        .lowerCase()),
-                    tracer.copyAttrs(AttrCopy.pairs("METHOD", "responseHeaders").prefix("http.response.header.")
-                        .lowerCase())
+                    http.headers() ? tracer.copyAttrs(http.headerCopy(AttrCopy.pairs("METHOD", "requestHeaders"),
+                        true)) : null,
+                    http.headers() ? tracer.copyAttrs(http.headerCopy(AttrCopy.pairs("METHOD", "responseHeaders"),
+                        false)) : null
                 ) : null)
             .include(spy.byMethod(0, "org.apache.commons.httpclient.HttpClient", "executeMethod", "int",
                 "org.apache.commons.httpclient.HostConfiguration",
@@ -64,13 +67,14 @@ public class HttpClientModule extends AgentModule {
                 "org.apache.commons.httpclient.HttpState")));
     }
 
-    private void httpClient4(boolean trace, long traceTime, boolean dtrace) {
+    private void httpClient4(HttpModule http, boolean dtrace) {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
-        spy.add(spy.instrument("APACHE_HTTPCLIENT_4_DO_EXECUTE")
+        boolean trace = http.trace();
+        http.clientGroup().add(spy.instrument("APACHE_HTTPCLIENT_4_DO_EXECUTE")
             .onEnter(spy.fetchArg("REQ", 2), spy.fetchArg("TGT", 1),
                 trace ? spy.subchain(
-                    tracer.begin(TraceTypes.HTTP, traceTime),
+                    tracer.begin(TraceTypes.HTTP, http.traceTime()),
                     tracer.formatAttr("span.kind", "CLIENT"),
                     tracer.formatAttrs(ctx.agentAttrs(), "http.request.method", "${REQ.requestLine.method}"),
                     target(ctx.dyn(), tracer),
@@ -83,14 +87,25 @@ public class HttpClientModule extends AgentModule {
                 ) : null)
             .onError(tracer.flags(Tracer.SUBMIT_TRACE))
             .onSubmit(
-                trace ? spy.subchain(
-                    tracer.copyAttrs(AttrCopy.pairs("RET", "allHeaders").prefix("http.response.header.").lowerCase()),
-                    tracer.copyAttrs(AttrCopy.pairs("REQ", "allHeaders").prefix("http.request.header.").lowerCase())
+                trace && http.headers() ? spy.subchain(
+                    tracer.copyAttrs(http.headerCopy(AttrCopy.pairs("RET", "allHeaders"), false)),
+                    tracer.copyAttrs(http.headerCopy(AttrCopy.pairs("REQ", "allHeaders"), true))
                 ) : null)
             .include(spy.byMethod(0, "org.apache.**", "doExecute",
                 "org.apache.http.client.methods.CloseableHttpResponse",
                 "org.apache.http.HttpHost", "org.apache.http.HttpRequest",
                 "org.apache.http.protocol.HttpContext")));
+    }
+
+    /** {@code url.full} ({@link HttpModule#fullUrl}) of the object at {@code path} of record field {@code src}. */
+    private static SpyProcessor fullUrl(final Dyn dyn, final Tracer tracer, final String src, final String... path) {
+        return rec -> {
+            String url = HttpModule.fullUrl(dyn.get(rec.get(src), path));
+            if (url != null) {
+                tracer.newAttr("url.full", url);
+            }
+            return rec;
+        };
     }
 
     /**
@@ -117,7 +132,7 @@ public class HttpClientModule extends AgentModule {
             String full = uri;
             if (uri != null && (uri.startsWith("http://") || uri.startsWith("https://"))) {
                 try {
-                    URI parsed = new URI(uri);
+                    URI parsed = new URI(HttpModule.fullUrl(uri));
                     host = host != null ? host : parsed.getHost();
                     scheme = scheme != null ? scheme : parsed.getScheme();
                     port = port >= 0 ? port : parsed.getPort();
@@ -133,7 +148,7 @@ public class HttpClientModule extends AgentModule {
                 port = dp != null ? dp : port;
             }
             if (full != null) {
-                tracer.newAttr("url.full", full);
+                tracer.newAttr("url.full", HttpModule.fullUrl(full));
             }
             if (host != null) {
                 tracer.newAttr("server.address", host);

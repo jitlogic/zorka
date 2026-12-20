@@ -203,7 +203,6 @@ tracer.net.http.url = http://zico.example.com:8640
 tracer.distributed = yes
 tracer.propagation = zipkin
 tracer.min.trace.time = 0
-spring.http.client = no
 agent.attrs.local.service = myapp
 ```
 
@@ -215,8 +214,6 @@ agent.attrs.local.service = myapp
 - `tracer.net.http.url` — the collector URL: host and port of zico, `https` when TLS is on.
 - `tracer.distributed = yes` and `tracer.propagation = zipkin` — bind traces of several applications into one trace.
 - `tracer.min.trace.time = 0` — send every trace; raise it (ms) to send only slower ones.
-- `spring.http.client = no` — turns off the Spring HTTP client instrumentation of Module `libs/spring`; HTTP calls are
-  traced by Module `apache/httpclient`.
 - `agent.attrs.local.service` — the service name that the console shows and filters on.
 
 ## Command-line tools

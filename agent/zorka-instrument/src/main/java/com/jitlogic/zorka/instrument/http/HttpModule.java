@@ -20,9 +20,12 @@ package com.jitlogic.zorka.instrument.http;
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.AttrCopy;
 import com.jitlogic.zorka.api.CallMetric;
+import com.jitlogic.zorka.api.CarrierAccess;
 import com.jitlogic.zorka.api.Dyn;
+import com.jitlogic.zorka.api.GaugeMetric;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
+import com.jitlogic.zorka.api.ProbeGroup;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.api.TraceTypes;
@@ -30,24 +33,113 @@ import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.LongAdder;
 
 /**
- * Shared HTTP setup (Module {@code http}): reads the {@code http.*} keys once and builds the pieces every servlet
- * container Module uses (qualifiers, the tags chain, parameter, cookie and header copies); instruments generic
- * servlets ({@code SERVLET_HTTP}) when {@code http.instrument.servlet} is on. Declares the metric
- * {@code http.server.request.duration} (Zabbix family {@code http.server}) that the server Modules feed through
- * {@link #serverEnter()} and {@link #serverStats()}, and {@code zorka.tag.duration} for {@code http.tags}.
+ * The shared HTTP span model (Module {@code http}): the Probe Groups {@code http.server} and {@code http.client},
+ * the begin points every HTTP server and client Probe builds its chain around, the state of each server request
+ * (attribute setters for other Modules, one terminal event under one CAS), the client slot of each thread, the
+ * privacy rules and the core HTTP metrics ({@code http.server.request.duration}, {@code http.server.active_requests},
+ * {@code http.client.request.duration}). Instruments generic servlets ({@code SERVLET_HTTP}, javax and jakarta).
+ *
+ * <p>A server begin point fills the {@code F_*} fields, puts {@link #serverBegin} last in ENTER and
+ * {@link #serverEnd} first in ON_SUBMIT, and carries {@code .guard(SERVER_GUARD)}; its RETURN and ERROR chains
+ * never drop the record and set {@link #F_STATUS} (and {@link #F_EX}). Client begin points do the same with
+ * {@link #clientBegin}/{@link #clientEnd} ({@link #CLIENT_GUARD}) or {@link #wireBegin}/{@link #wireEnd}
+ * ({@link #WIRE_GUARD}).</p>
  */
 public class HttpModule extends AgentModule {
 
+    /** Guard name of server begin points. */
+    public static final String SERVER_GUARD = "http.server";
+    /** Guard name of outer client begin points. */
+    public static final String CLIENT_GUARD = "http.client";
+    /** Guard name of wire clients. */
+    public static final String WIRE_GUARD = "http.client.wire";
+
+    /** {@code http.route} metric label of a request for which nothing set a route; never a Span attribute. */
+    public static final String UNMATCHED_ROUTE = "(unmatched)";
+
+    /** Name of the client pool gauge (unit {@code {connection}}), declared by the pool-owning client leaves. */
+    public static final String OPEN_CONNECTIONS = "http.client.open_connections";
+    /** Label of {@link #OPEN_CONNECTIONS}: {@code idle} or {@code active}. */
+    public static final String CONNECTION_STATE = "http.connection.state";
+    /** Label of {@link #OPEN_CONNECTIONS}: the pool name. */
+    public static final String POOL_NAME = "http.client.connection.pool.name";
+
+    /** Record field: the request object (servlet request, client request). */
+    public static final String F_REQ = "REQ";
+    /** Record field: the response object. */
+    public static final String F_RESP = "RESP";
+    /** Record field: the request method. */
+    public static final String F_METHOD = "METHOD";
+    /** Record field: the server request path, without the query. */
+    public static final String F_URI = "URI";
+    /** Record field: the client request URL ({@code String}, {@code URI} or {@code URL}). */
+    public static final String F_URL = "URL";
+    /** Record field: the response status. */
+    public static final String F_STATUS = "STATUS";
+    /** Record field: the error thrown. */
+    public static final String F_EX = "EX";
+    /** Record field (server, optional): {@code url.scheme}. */
+    public static final String F_SCHEME = "SCHEME";
+    /** Record field (server, optional): {@code server.address}. */
+    public static final String F_HOST = "HOST";
+    /** Record field (server, optional): {@code server.port}. */
+    public static final String F_PORT = "PORT";
+    /** Record field (server, optional): {@code client.address}. */
+    public static final String F_PEER = "PEER";
+    /** Record field (server, optional): the protocol, e.g. {@code HTTP/1.1}. */
+    public static final String F_PROTO = "PROTO";
+    /** Record field (server, optional): {@code user_agent.original}. */
+    public static final String F_UA = "UA";
+    /** Record field (server, optional): {@code http.request.body.size}. */
+    public static final String F_REQ_SIZE = "REQ_SIZE";
+
+    /** Record field holding the {@link ServerRequest} of a begin point's record. */
+    static final String F_SERVER_STATE = "HTTP_SERVER_STATE";
+    /** Record field holding the {@link ClientSlot} the record owns. */
+    static final String F_CLIENT_SLOT = "HTTP_CLIENT_SLOT";
+    /** Record field holding the {@link ClientSlot} of an inner wire record. */
+    static final String F_WIRE_INNER = "HTTP_WIRE_INNER";
+    /** Record field holding the map that captures the client Span's context for "inject at wire". */
+    private static final String F_CTX_CAPTURE = "HTTP_CTX_CAPTURE";
+
+    /** Headers of a trace context that a carrier set by the application may already hold. */
+    private static final String[] CTX_PRESENT = {"traceparent", "b3", "x-b3-traceid", "uber-trace-id"};
+
+    /** Carrier over the {@code Map<String, String>} that captures injected headers. */
+    private static final CarrierAccess CAPTURE = new CarrierAccess() {
+        @Override
+        public String get(Object carrier, String name) {
+            return carrier instanceof Map ? (String) ((Map<?, ?>) carrier).get(name) : null;
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public void set(Object carrier, String name, String value) {
+            if (carrier instanceof Map) {
+                ((Map<String, String>) carrier).put(name, value);
+            }
+        }
+    };
+
     private static final String TAG_DESC_HINT = "the Zabbix discovery of zorka.tag.calls lists tag names only";
+
+    /** Header names never captured, even when listed in {@code http.headers.include}. */
+    static final List<String> NEVER_HEADERS = Collections.unmodifiableList(Arrays.asList(
+        "authorization", "proxy-authorization", "cookie", "set-cookie"));
 
     /** Methods of RFC 9110 and PATCH: the other ones are {@code _OTHER} in the metric labels. */
     private static final Set<String> KNOWN_METHODS = new HashSet<String>(Arrays.asList(
@@ -55,9 +147,14 @@ public class HttpModule extends AgentModule {
 
     private final boolean trace;
     private final boolean stats;
-    private final boolean congestion;
+    private final boolean dtrace;
+    private final int dtraceInputFlags;
+    private final ProbeGroup serverGroup;
+    private final ProbeGroup clientGroup;
     private final CallMetric serverDuration;
+    private final CallMetric clientDuration;
     private final CallMetric tagDuration;
+    private final LongAdder activeRequests = new LongAdder();
     private final boolean params;
     private final boolean cookies;
     private final boolean headers;
@@ -78,12 +175,18 @@ public class HttpModule extends AgentModule {
     private final String headerInPrefix;
     private final String headerOutPrefix;
     private final List<String> headerIncludes;
-    private final List<String> headerExcludes;
+    private final List<String> headerNames;
     private final int headerMaxLen;
 
     private final SpyProcessor uriQualifier;
     private final SpyProcessor redirQualifier;
     private final SpyProcessor tagsChain;
+    private final SpyProcessor markRecordError;
+    private final CarrierAccess servletHeaders;
+
+    private final RequestRegistry registry;
+    private final ThreadLocal<ServerRequest> boundServer = new ThreadLocal<ServerRequest>();
+    private final ThreadLocal<ClientSlot> clientSlot = new ThreadLocal<ClientSlot>();
 
     public HttpModule(ModuleContext ctx) {
         super(ctx);
@@ -92,39 +195,69 @@ public class HttpModule extends AgentModule {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
 
-        stats = cfg.bool("http.stats", true);
-        congestion = cfg.bool("http.stats.congestion", true);
+        cfg.obsolete("http.instrument.servlet", "use http.server.instrument");
+        cfg.obsolete("http.stats.congestion", "requests in progress are the metric http.server.active_requests");
+        cfg.obsolete("http.headers.exclude", "use http.headers.include");
         cfg.obsolete("http.stats.mbean", "HTTP statistics are the metric http.server.request.duration");
-        serverDuration = stats ? ctx.metrics().call("http.server.request.duration", "s", "http.server",
-            "http.request.method", "http.response.status_code") : null;
+
+        serverGroup = ctx.group("http.server");
+        clientGroup = ctx.group("http.client");
+
+        dtrace = tm.dtraceEnabled();
+        dtraceInputFlags = tm.dtraceInputFlags();
+        stats = cfg.bool("http.stats", true);
+        serverDuration = stats ? serverGroup.metrics().call("http.server.request.duration", "s", "http.server",
+            "http.request.method", "http.route", "http.response.status_code") : null;
+        clientDuration = stats ? clientGroup.metrics().call("http.client.request.duration", "s", "http.client",
+            "http.request.method", "server.address", "http.response.status_code") : null;
+
+        registry = new RequestRegistry(cfg.intValue("tracer.async.max", 10000),
+            cfg.longValue("tracer.async.timeout", 300000L) * 1000000L, System::nanoTime, this::expired);
+
+        if (stats) {
+            final GaugeMetric active = serverGroup.metrics().gauge("http.server.active_requests", "{request}",
+                "http.server.active_requests");
+            serverGroup.metrics().onCollect(() -> {
+                registry.sweep();
+                active.set(activeRequests.sum());
+            });
+        }
 
         trace = cfg.bool("http.trace", tm.traceEnabled());
         traceTime = cfg.longValue("http.trace.time", tm.minTraceTime());
 
-        params = cfg.bool("http.params", trace);
+        params = cfg.bool("http.params", false);
         paramPrefix = cfg.string("http.params.prefix", "http.request.param.");
         paramIncludes = cfg.list("http.params.include");
         paramExcludes = cfg.list("http.params.exclude");
         paramMaxLen = cfg.intValue("http.param.maxlen", 256);
 
-        cookies = cfg.bool("http.cookies", trace);
+        cookies = cfg.bool("http.cookies", false);
         cookieInPrefix = cfg.string("http.cookies.iprefix", "http.request.cookie.");
         cookieOutPrefix = cfg.string("http.cookies.oprefix", "http.response.cookie.");
         cookieIncludes = cfg.list("http.cookies.include");
         cookieExcludes = cfg.list("http.cookies.exclude");
         cookieMaxLen = cfg.intValue("http.cookie.maxlen", 128);
 
-        headers = cfg.bool("http.headers", trace);
         headerInPrefix = cfg.string("http.headers.iprefix", "http.request.header.");
         headerOutPrefix = cfg.string("http.headers.oprefix", "http.response.header.");
-        headerIncludes = cfg.list("http.headers.include");
-        headerExcludes = cfg.list("http.headers.exclude");
+        headerIncludes = allowedHeaders(cfg.list("http.headers.include"));
+        List<String> names = new ArrayList<String>();
+        for (String h : headerIncludes) {
+            if (!h.startsWith("~")) {
+                names.add(h.toLowerCase(Locale.ROOT));
+            }
+        }
+        headerNames = Collections.unmodifiableList(names);
+        headers = cfg.bool("http.headers", false) && !headerIncludes.isEmpty();
         headerMaxLen = cfg.intValue("http.headers.maxlen", 256);
 
         uriQualifier = spy.stringMatcher("URI", cfg.list("http.trace.include"),
-            cfg.list("http.trace.exclude", "/favicon.ico"));
+            cfg.list("http.trace.exclude", "/favicon.ico", "/actuator/prometheus"));
 
         errorCodes = Collections.unmodifiableSet(cfg.set("http.error.codes"));
+        markRecordError = spy.markError();
+        servletHeaders = new ServletHeaders(ctx.dyn());
 
         redirQualifier = cfg.has("http.redir.errors")
             ? spy.subchain(
@@ -143,10 +276,18 @@ public class HttpModule extends AgentModule {
             "zorka.tag.group", "zorka.tag") : null;
         tagsChain = tags ? tagsChain(cfg, spy) : null;
 
-        if (cfg.bool("http.instrument.servlet", false)) {
-            ctx.log().info("Instrumenting generic HTTP servlets enabled.");
-            servlet(spy, tracer, tm.dtraceEnabled(), tm.dtraceInputFlags());
+        servlet(spy, tracer);
+    }
+
+    /** @return the include list without the never-captured names (case-insensitive) */
+    private static List<String> allowedHeaders(List<String> includes) {
+        List<String> ret = new ArrayList<String>();
+        for (String h : includes) {
+            if (!NEVER_HEADERS.contains(h.toLowerCase(Locale.ROOT))) {
+                ret.add(h);
+            }
         }
+        return Collections.unmodifiableList(ret);
     }
 
     /** One flat chain: the tag by the first matching {@code http.tags.N.uri}, counted in {@code zorka.tag.duration}. */
@@ -166,44 +307,47 @@ public class HttpModule extends AgentModule {
         return spy.subchain(chain.toArray(new SpyProcessor[0]));
     }
 
-    private void servlet(Spy spy, Tracer tracer, boolean dtrace, int dtraceInputFlags) {
+    /** {@code SERVLET_HTTP}: generic {@code Servlet.service}, javax and jakarta, a server begin point. */
+    private void servlet(Spy spy, Tracer tracer) {
         // Null slots are skipped by the agent.
-        spy.add(spy.instrument("SERVLET_HTTP")
+        serverGroup.add(spy.instrument("SERVLET_HTTP")
             .onEnter(
-                spy.fetchArg("THIS", 0), spy.fetchArg("REQ", 1), spy.fetchArg("RESP", 2),
-                spy.format("URI", "${REQ.requestURI}"),
-                trace ? spy.subchain(
-                    uriQualifier,
-                    tracer.begin(TraceTypes.HTTP, traceTime),
-                    serverKind(),
-                    tracer.attr("url.path", "URI"),
-                    tracer.formatAttrs(ctx.agentAttrs(), "servlet.info", "${THIS.servletInfo}"),
-                    headers ? headersProcessor(true, false) : null,
-                    dtrace && headers ? tracer.dtraceInput(dtraceInputFlags, Tracer.DFK_SERVER) : null
-                ) : null,
-                serverEnter())
-            .onError(spy.fetchError("EX"), errorAttrs())
+                spy.fetchArg("THIS", 0), spy.fetchArg(F_REQ, 1), spy.fetchArg(F_RESP, 2),
+                servletRequest(),
+                serverBegin(F_REQ, servletHeaders))
+            .onReturn(spy.format(F_STATUS, "${RESP.status}"))
+            .onError(spy.fetchError(F_EX), spy.format(F_STATUS, "${RESP.status}"))
             .onSubmit(
-                spy.strTime("TIME"),
-                spy.format("STATUS", "${RESP.status}"),
-                spy.format("METHOD", "${REQ.method}"),
-                spy.get("USER", "REQ", "remoteUser"),
+                serverEnd(),
+                spy.get("USER", F_REQ, "remoteUser"),
                 trace ? spy.subchain(
-                    uriQualifier,
-                    tracer.attr("http.response.status_code", "STATUS"),
-                    tracer.attr("http.request.method", "METHOD"),
-                    tracer.filterBy("STATUS", null, errorCodes, null, null),
+                    tracer.formatAttr("servlet.info", "${THIS.servletInfo}"),
                     tracer.attr("enduser.id", "USER"),
-                    cookies ? cookiesProcessor(true, true) : spy.put("COOKIES", ""),
-                    headers ? headersProcessor(false, true) : null,
-                    params ? paramProcessor() : spy.put("PARAMS", "")
+                    cookies ? cookiesProcessor(true, true) : null,
+                    headers ? headersProcessor(true, true) : null,
+                    params ? paramProcessor() : null
                 ) : null,
-                statusError(true),
+                !headers && redirQualifier != null ? redirect(ctx.dyn(), this) : null,
                 redirQualifier,
-                serverStats(),
                 tagsChain)
-            .include(spy.byInterfaceAndMethod(0, "javax.servlet.Servlet", "service", "void",
-                "javax.servlet.ServletRequest", "javax.servlet.ServletResponse")));
+            .include(
+                spy.byAnyInterfaceAndMethod(0, "javax.servlet.Servlet", "service", "void",
+                    "javax.servlet.ServletRequest", "javax.servlet.ServletResponse"),
+                spy.byAnyInterfaceAndMethod(0, "jakarta.servlet.Servlet", "service", "void",
+                    "jakarta.servlet.ServletRequest", "jakarta.servlet.ServletResponse"))
+            .guard(SERVER_GUARD));
+    }
+
+    // Groups
+
+    /** @return Probe Group {@code http.server}: every HTTP server Probe is added through it */
+    public ProbeGroup serverGroup() {
+        return serverGroup;
+    }
+
+    /** @return Probe Group {@code http.client}: every HTTP client Probe is added through it */
+    public ProbeGroup clientGroup() {
+        return clientGroup;
     }
 
     // Accessors
@@ -213,49 +357,86 @@ public class HttpModule extends AgentModule {
         return trace;
     }
 
-    /** @return {@code http.stats}: collect request statistics (default yes) */
+    /** @return {@code http.stats}: collect request metrics (default yes) */
     public boolean stats() {
         return stats;
     }
 
-    /** @return {@code http.stats.congestion}: count requests in progress (default yes) */
-    public boolean congestion() {
-        return congestion;
-    }
-
-    /** @return {@code http.params}: copy request parameters (default: {@link #trace()}) */
+    /** @return {@code http.params}: copy request parameters (default no) */
     public boolean params() {
         return params;
     }
 
-    /** @return {@code http.cookies}: copy cookies (default: {@link #trace()}) */
+    /** @return {@code http.cookies}: copy cookies (default no) */
     public boolean cookies() {
         return cookies;
     }
 
-    /** @return {@code http.headers}: copy headers (default: {@link #trace()}) */
+    /**
+     * @return header capture is on: {@code http.headers} (default no) and a non-empty {@code http.headers.include}
+     *         once the never-captured names ({@code authorization}, {@code proxy-authorization}, {@code cookie},
+     *         {@code set-cookie}) are taken out
+     */
     public boolean headers() {
         return headers;
     }
 
+    /** @return {@code http.trace.time} in ms (default: {@code tracer.min.trace.time}) */
+    public long traceTime() {
+        return traceTime;
+    }
+
+    /** @return {@code http.error.codes}: status codes that mark a request as an error (unmodifiable) */
+    public Set<String> errorCodes() {
+        return errorCodes;
+    }
+
+    /** @return filter on {@code URI} by {@code http.trace.include} / {@code http.trace.exclude} */
+    public SpyProcessor uriQualifier() {
+        return uriQualifier;
+    }
+
+    /** @return marks the trace as an error when {@code REDIRECT} matches {@code http.redir.errors}; null when unset */
+    public SpyProcessor redirQualifier() {
+        return redirQualifier;
+    }
+
+    /** @return tags the request by {@code http.tags.N.uri} and counts it by tag; null when {@code http.tags} is off */
+    public SpyProcessor tagsChain() {
+        return tagsChain;
+    }
+
+    // Probes without request state (servers/wls, servers/grizzly)
+
     /**
-     * @return counts the request as in flight in {@code http.server.request.duration} (the family's {@code threads});
-     *         null without {@code http.stats} and {@code http.stats.congestion}. Put it in {@code onEnter}, after
-     *         every filter, as {@link Spy#callEnter} says.
+     * @return counts the request in {@code http.server.active_requests}; null without {@code http.stats}. For server
+     *         Probes without request state: put it in {@code onEnter} after every filter, and {@link #serverStats()}
+     *         in {@code onSubmit}.
      */
     public SpyProcessor serverEnter() {
-        return stats && congestion ? ctx.spy().callEnter(serverDuration) : null;
+        return stats ? rec -> {
+            activeRequests.increment();
+            return rec;
+        } : null;
     }
 
     /**
-     * @return records the request in {@code http.server.request.duration} (use it in {@code onSubmit}): the label
-     *         values are the {@code METHOD} field normalised by {@link #methodLabel} (into {@code METHOD_LABEL}) and
-     *         {@code STATUS}; an error is the error stage of the record with {@code ERROR_TYPE} as the type. Null
-     *         without {@code http.stats}. Put it after {@link #statusError} and ahead of nothing that drops records.
+     * @return records the request in {@code http.server.request.duration} with route {@value #UNMATCHED_ROUTE} and
+     *         takes it out of {@code http.server.active_requests} (use it in {@code onSubmit}, with
+     *         {@link #serverEnter()}): the label values are the {@code METHOD} field normalised by
+     *         {@link #methodLabel} (into {@code METHOD_LABEL}) and {@code STATUS}; an error is the error stage of the
+     *         record with {@code ERROR_TYPE} as the type. Null without {@code http.stats}. Put it after
+     *         {@link #statusError} and ahead of nothing that drops records.
      */
     public SpyProcessor serverStats() {
-        return stats ? ctx.spy().subchain(methodLabel("METHOD", "METHOD_LABEL"),
-            ctx.spy().callStats(serverDuration, "T", "METHOD_LABEL", "STATUS")) : null;
+        Spy spy = ctx.spy();
+        return stats ? spy.subchain(methodLabel(F_METHOD, "METHOD_LABEL"),
+            spy.put("ROUTE_LABEL", UNMATCHED_ROUTE),
+            rec -> {
+                activeRequests.decrement();
+                return rec;
+            },
+            spy.callStats(serverDuration, "T", "METHOD_LABEL", "ROUTE_LABEL", F_STATUS)) : null;
     }
 
     /**
@@ -266,10 +447,10 @@ public class HttpModule extends AgentModule {
     public SpyProcessor statusError(boolean traceMark) {
         Spy spy = ctx.spy();
         return spy.subchain(
-            spy.valSetFilter("STATUS", errorCodes),
+            spy.valSetFilter(F_STATUS, errorCodes),
             rec -> {
                 if (rec.get(Spy.ERROR_TYPE) == null) {
-                    rec.put(Spy.ERROR_TYPE, rec.get("STATUS"));
+                    rec.put(Spy.ERROR_TYPE, rec.get(F_STATUS));
                 }
                 return rec;
             },
@@ -299,6 +480,679 @@ public class HttpModule extends AgentModule {
         return ctx.tracer().formatAttr("span.kind", "SERVER");
     }
 
+    // Server requests
+
+    /**
+     * @return ENTER processor reading the javax or jakarta servlet request in {@link #F_REQ} (through {@link Dyn})
+     *         into the server fields: {@code METHOD}, {@code URI}, {@code SCHEME}, {@code HOST}, {@code PORT},
+     *         {@code PEER}, {@code PROTO}, {@code UA}, {@code REQ_SIZE}; absent values are not put
+     */
+    public SpyProcessor servletRequest() {
+        final Dyn dyn = ctx.dyn();
+        return rec -> {
+            Object req = rec.get(F_REQ);
+            if (req != null) {
+                putCall(rec, F_METHOD, dyn, req, "getMethod");
+                putCall(rec, F_URI, dyn, req, "getRequestURI");
+                putCall(rec, F_SCHEME, dyn, req, "getScheme");
+                putCall(rec, F_HOST, dyn, req, "getServerName");
+                putCall(rec, F_PORT, dyn, req, "getServerPort");
+                putCall(rec, F_PEER, dyn, req, "getRemoteAddr");
+                putCall(rec, F_PROTO, dyn, req, "getProtocol");
+                putCall(rec, F_UA, dyn, req, "getHeader", "user-agent");
+                putCall(rec, F_REQ_SIZE, dyn, req, "getContentLengthLong");
+            }
+            return rec;
+        };
+    }
+
+    private static void putCall(Map<String, Object> rec, String field, Dyn dyn, Object obj, String method,
+                                Object... args) {
+        Object v = dyn.call(obj, method, args);
+        if (v != null) {
+            rec.put(field, v);
+        }
+    }
+
+    /** @return read-only carrier over a servlet request or response ({@code getHeader}); {@code set} does nothing */
+    public CarrierAccess servletHeaders() {
+        return servletHeaders;
+    }
+
+    /**
+     * Last ENTER processor of a server begin point (definition with {@code .guard(SERVER_GUARD)}): drops the record
+     * of a request whose {@code URI} is excluded by {@code http.trace.include/exclude}; else opens the request
+     * state, binds the thread to it, counts it in {@code http.server.active_requests} and, with {@code http.trace},
+     * begins the {@code http} Span with the server attributes; with distributed tracing it reads the trace context
+     * headers through {@code access} from the carrier in {@code carrierField}.
+     *
+     * @param carrierField record field of the request headers carrier (null: none)
+     * @param access       reads the carrier
+     */
+    public SpyProcessor serverBegin(final String carrierField, final CarrierAccess access) {
+        Tracer tracer = ctx.tracer();
+        final SpyProcessor begin = trace ? tracer.begin(TraceTypes.HTTP, traceTime) : null;
+        final SpyProcessor agentAttrs = trace ? tracer.formatAttrs(ctx.agentAttrs()) : null;
+        final SpyProcessor dtraceIn = trace && dtrace && carrierField != null && access != null
+            ? tracer.dtraceInput(dtraceInputFlags, Tracer.DFK_SERVER) : null;
+        return rec -> {
+            if (uriQualifier.process(rec) == null) {
+                return null;
+            }
+            Object m = rec.get(F_METHOD);
+            ServerRequest r = new ServerRequest(System.nanoTime(), m != null ? m.toString() : null, trace);
+            boundServer.set(r);
+            rec.put(F_SERVER_STATE, r);
+            activeRequests.increment();
+            if (trace) {
+                begin.process(rec);
+                agentAttrs.process(rec);
+                serverAttrs(ctx.tracer(), rec);
+                if (dtraceIn != null) {
+                    Object carrier = rec.get(carrierField);
+                    if (carrier != null) {
+                        for (String h : Tracer.CTX_HEADERS) {
+                            String v = getHeader(access, carrier, h);
+                            if (v != null) {
+                                rec.put(h, v);
+                            }
+                        }
+                    }
+                    dtraceIn.process(rec);
+                }
+            }
+            return rec;
+        };
+    }
+
+    private static String getHeader(CarrierAccess access, Object carrier, String name) {
+        try {
+            return access.get(carrier, name);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static void serverAttrs(Tracer tracer, Map<String, Object> rec) {
+        tracer.newAttr("span.kind", "SERVER");
+        newAttr(tracer, "http.request.method", rec.get(F_METHOD));
+        newAttr(tracer, "url.path", rec.get(F_URI));
+        newAttr(tracer, "url.scheme", rec.get(F_SCHEME));
+        newAttr(tracer, "server.address", rec.get(F_HOST));
+        Object port = rec.get(F_PORT);
+        if (port instanceof Number && ((Number) port).intValue() > 0) {
+            tracer.newAttr("server.port", port);
+        }
+        newAttr(tracer, "client.address", rec.get(F_PEER));
+        Object proto = rec.get(F_PROTO);
+        if (proto != null) {
+            String p = proto.toString();
+            int slash = p.indexOf('/');
+            newAttr(tracer, "network.protocol.version", slash >= 0 ? p.substring(slash + 1) : p);
+        }
+        newAttr(tracer, "user_agent.original", rec.get(F_UA));
+        Object size = rec.get(F_REQ_SIZE);
+        if (size instanceof Number && ((Number) size).longValue() >= 0) {
+            tracer.newAttr("http.request.body.size", ((Number) size).longValue());
+        }
+    }
+
+    private static void newAttr(Tracer tracer, String name, Object value) {
+        if (value != null) {
+            tracer.newAttr(name, value.toString());
+        }
+    }
+
+    /**
+     * First ON_SUBMIT processor of a server begin point: unbinds the thread; for a request not made pending by
+     * {@link #serverAsync}, the terminal event (status from {@code STATUS}, error from {@code EX}); flushes the
+     * request's attributes onto the thread's Span when the terminal event has happened.
+     */
+    public SpyProcessor serverEnd() {
+        return rec -> {
+            Object o = rec.get(F_SERVER_STATE);
+            if (!(o instanceof ServerRequest)) {
+                return rec;
+            }
+            ServerRequest r = (ServerRequest) o;
+            boundServer.remove();
+            if (!r.pending && terminal(r, rec.get(F_STATUS), rec.get(F_EX), rec)) {
+                r.ended();
+            }
+            if (r.dispatched()) {
+                flushOnThread(r);
+            }
+            return rec;
+        };
+    }
+
+    /** @return true while the calling thread is bound to an open server request */
+    public boolean serverActive() {
+        ServerRequest r = boundServer.get();
+        return r != null && !r.isClaimed();
+    }
+
+    /** @return sets attribute {@code attrName} of the thread's server request from record field {@code srcField} */
+    public SpyProcessor serverAttr(final String attrName, final String srcField) {
+        return rec -> {
+            setServerAttr(attrName, rec.get(srcField));
+            return rec;
+        };
+    }
+
+    /** Sets an attribute of the server Span of the request bound to the calling thread; nothing without one. */
+    public void setServerAttr(String attrName, Object value) {
+        ServerRequest r = boundServer.get();
+        if (r != null) {
+            r.attr(attrName, value);
+        }
+    }
+
+    /** Sets an attribute of the server Span of the request registered under {@code key} (else the thread's). */
+    public void setServerAttr(Object key, String attrName, Object value) {
+        ServerRequest r = request(key);
+        if (r != null) {
+            r.attr(attrName, value);
+        }
+    }
+
+    /** @return sets the route template ({@code http.route}) of the thread's request from {@code srcField} */
+    public SpyProcessor serverRoute(final String srcField) {
+        return rec -> {
+            Object v = rec.get(srcField);
+            setServerRoute(v != null ? v.toString() : null);
+            return rec;
+        };
+    }
+
+    /** Sets the route template ({@code http.route}) of the thread's request; null changes nothing. */
+    public void setServerRoute(String template) {
+        route(boundServer.get(), template);
+    }
+
+    /** Sets the route template of the request registered under {@code key} (else the thread's). */
+    public void setServerRoute(Object key, String template) {
+        route(request(key), template);
+    }
+
+    private static void route(ServerRequest r, String template) {
+        if (r != null && template != null && !r.isClaimed()) {
+            r.route = template;
+        }
+    }
+
+    /** @return sets the error (a {@code Throwable} or an {@code error.type} string) of the thread's request */
+    public SpyProcessor serverError(final String srcField) {
+        return rec -> {
+            setServerError(rec.get(srcField));
+            return rec;
+        };
+    }
+
+    /** Sets the error of the thread's request: a request that ends without an exception (handled exception). */
+    public void setServerError(Object error) {
+        error(boundServer.get(), error);
+    }
+
+    /** Sets the error of the request registered under {@code key} (else the thread's). */
+    public void setServerError(Object key, Object error) {
+        error(request(key), error);
+    }
+
+    private static void error(ServerRequest r, Object error) {
+        if (r != null && error != null && !r.isClaimed()) {
+            r.error = error;
+        }
+    }
+
+    /** Registers the thread's open request under one more key (a hand-off target); removed at the terminal event. */
+    public void serverKey(Object key) {
+        ServerRequest r = boundServer.get();
+        if (r != null && !r.isClaimed()) {
+            registry.put(key, r);
+        }
+    }
+
+    /**
+     * On the request thread: the request stays pending under {@code key} after this dispatch, so the dispatch's
+     * {@link #serverEnd} is no terminal event; {@link #endServer} ends it. Nothing when the registry is full (the
+     * request then ends with its dispatch).
+     */
+    public void serverAsync(Object key) {
+        ServerRequest r = boundServer.get();
+        if (r != null && !r.isClaimed() && registry.put(key, r)) {
+            r.asyncKey(key);
+            r.pending = true;
+        }
+    }
+
+    /** @return true while a request is registered under {@code key} and not ended */
+    public boolean serverOpen(Object key) {
+        ServerRequest r = registry.get(key);
+        return r != null && !r.isClaimed();
+    }
+
+    /** Binds the calling thread to the open request under {@code key} (a later dispatch), for the thread forms. */
+    public void bindServer(Object key) {
+        ServerRequest r = registry.get(key);
+        if (r != null && !r.isClaimed()) {
+            boundServer.set(r);
+        }
+    }
+
+    /** Unbinds the calling thread from its server request. */
+    public void unbindServer() {
+        boundServer.remove();
+    }
+
+    /**
+     * Terminal event of the request under {@code key}, from any thread: status, error, metric, keys removed; when
+     * its dispatch has returned, the attributes go to the key's Async Span, which is ended.
+     *
+     * @param status response status, or null (the one known, if any)
+     * @param error  a {@code Throwable}, an {@code error.type} string, or null
+     * @return true only for the call that ended the request
+     */
+    public boolean endServer(Object key, Object status, Object error) {
+        ServerRequest r = registry.get(key);
+        if (r == null || !terminal(r, status, error, null)) {
+            return false;
+        }
+        if (r.ended()) {
+            Object k = r.asyncKey();
+            flushAsync(r, k != null ? k : key);
+        }
+        return true;
+    }
+
+    private ServerRequest request(Object key) {
+        ServerRequest r = key != null ? registry.get(key) : null;
+        return r != null ? r : boundServer.get();
+    }
+
+    /** The terminal event, once per request: @return true for the call that claimed it */
+    private boolean terminal(ServerRequest r, Object status, Object error, Map<String, Object> rec) {
+        if (!r.claim()) {
+            return false;
+        }
+        if (status != null) {
+            r.status = status;
+        }
+        if (error != null) {
+            r.error = error;
+        }
+        String st = r.status != null ? r.status.toString() : null;
+        Object err = r.error;
+        String errorType = err instanceof Throwable ? err.getClass().getName()
+            : err != null ? err.toString() : st != null && errorCodes.contains(st) ? st : null;
+        r.errorType = errorType;
+        registry.remove(r);
+        activeRequests.decrement();
+        if (serverDuration != null) {
+            serverDuration.record(System.nanoTime() - r.start, errorType, normMethod(r.method),
+                r.route != null ? r.route : UNMATCHED_ROUTE, st);
+        }
+        if (rec != null && errorType != null) {
+            rec.put(Spy.ERROR_TYPE, errorType);
+            markRecordError.process(rec);
+        }
+        return true;
+    }
+
+    /** An expired (or no longer reachable) request: out of the active requests, no metric. */
+    private void expired(ServerRequest r) {
+        if (r.claim()) {
+            activeRequests.decrement();
+        }
+    }
+
+    private void flushOnThread(ServerRequest r) {
+        if (!r.startFlush() || !r.traced) {
+            return;
+        }
+        Tracer tracer = ctx.tracer();
+        for (Map.Entry<String, Object> e : r.attrs().entrySet()) {
+            tracer.newAttr(e.getKey(), e.getValue());
+        }
+        if (r.status != null) {
+            tracer.newAttr("http.response.status_code", r.status.toString());
+        }
+        if (r.route != null) {
+            tracer.newAttr("http.route", r.route);
+        }
+        if (r.errorType != null) {
+            tracer.newAttr("error.type", r.errorType);
+            String msg = message(r.error);
+            if (msg != null) {
+                tracer.newAttr("exception.message", msg);
+            }
+            tracer.newFlags(Tracer.SUBMIT_TRACE | Tracer.ERROR_MARK);
+        }
+    }
+
+    /** Message of an application exception, or {@code null}; a throwing {@code getMessage} gives {@code null}. */
+    private static String message(Object err) {
+        if (!(err instanceof Throwable)) {
+            return null;
+        }
+        try {
+            return ((Throwable) err).getMessage();
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private void flushAsync(ServerRequest r, Object key) {
+        if (!r.startFlush()) {
+            return;
+        }
+        Tracer tracer = ctx.tracer();
+        if (r.traced) {
+            for (Map.Entry<String, Object> e : r.attrs().entrySet()) {
+                tracer.asyncSpanAttr(key, e.getKey(), e.getValue());
+            }
+            if (r.status != null) {
+                tracer.asyncSpanAttr(key, "http.response.status_code", r.status.toString());
+            }
+            if (r.route != null) {
+                tracer.asyncSpanAttr(key, "http.route", r.route);
+            }
+            if (r.errorType != null) {
+                tracer.asyncSpanAttr(key, "error.type", r.errorType);
+                String msg = message(r.error);
+                if (msg != null) {
+                    tracer.asyncSpanAttr(key, "exception.message", msg);
+                }
+            }
+        }
+        tracer.asyncSpanEnd(key, r.error instanceof Throwable ? r.error : r.errorType);
+    }
+
+    // Client requests
+
+    /**
+     * Last ENTER processor of an outer client begin point (definition with {@code .guard(CLIENT_GUARD)}): opens the
+     * thread's client slot and, with {@code http.trace}, begins the {@code http} client Span ({@code METHOD},
+     * {@code URL}) and injects the trace context into the carrier in {@code carrierField}. A {@code null}
+     * {@code carrierField} (the method holds no request headers) makes every wire call of the request inject. Inside
+     * a wire client's request the call is inner: no Span, header or metric.
+     */
+    public SpyProcessor clientBegin(final String carrierField, final CarrierAccess access) {
+        final ClientOpen open = new ClientOpen(carrierField, access, false);
+        return rec -> {
+            ClientSlot s = clientSlot.get();
+            if (s != null && s.wire) {
+                return rec;
+            }
+            open.open(rec);
+            return rec;
+        };
+    }
+
+    /** First ON_SUBMIT processor of an outer client begin point: ends the request it opened. */
+    public SpyProcessor clientEnd() {
+        return rec -> {
+            Object o = rec.get(F_CLIENT_SLOT);
+            if (o instanceof ClientSlot) {
+                endClient((ClientSlot) o, rec);
+            }
+            return rec;
+        };
+    }
+
+    /**
+     * Last ENTER processor of a wire client (definition with {@code .guard(WIRE_GUARD)}): inside an outer client
+     * request it counts one attempt and is inner (no Span); it injects into its own carrier only when the outer begin
+     * point holds no headers. Without an outer request it acts as {@link #clientBegin}, owning the request.
+     */
+    public SpyProcessor wireBegin(final String carrierField, final CarrierAccess access) {
+        final ClientOpen open = new ClientOpen(carrierField, access, true);
+        final SpyProcessor linkApp = carrierField != null && access != null
+            ? ctx.tracer().linkFrom(carrierField, access) : null;
+        return rec -> {
+            ClientSlot s = clientSlot.get();
+            if (s != null && !s.wire) {
+                s.attempts++;
+                rec.put(F_WIRE_INNER, s);
+                if (s.ctxHeaders != null && linkApp != null) {
+                    injectAtWire(rec, carrierField, access, linkApp, s.ctxHeaders);
+                }
+                return rec;
+            }
+            open.open(rec);
+            return rec;
+        };
+    }
+
+    /**
+     * First ON_SUBMIT processor of a wire client: an inner one reports {@code STATUS} to the outer request (and its
+     * Span); the owner ends the request as {@link #clientEnd} does.
+     */
+    public SpyProcessor wireEnd() {
+        return rec -> {
+            Object o = rec.get(F_CLIENT_SLOT);
+            if (o instanceof ClientSlot) {
+                endClient((ClientSlot) o, rec);
+                return rec;
+            }
+            o = rec.get(F_WIRE_INNER);
+            Object status = rec.get(F_STATUS);
+            if (o instanceof ClientSlot && status != null) {
+                ClientSlot s = (ClientSlot) o;
+                s.wireStatus = status;
+                if (s.traced) {
+                    ctx.tracer().newAttr("http.response.status_code", status.toString());
+                }
+            }
+            return rec;
+        };
+    }
+
+    /**
+     * Writes the client Span's context into a wire carrier, every attempt the same; a carrier holding a trace context
+     * already (set by the application) is left as it is, and its context becomes a link of the client Span
+     * ({@code linkApp}, the tracer's {@code linkFrom}).
+     */
+    private static void injectAtWire(Map<String, Object> rec, String carrierField, CarrierAccess access,
+                                     SpyProcessor linkApp, Map<String, String> ctxHeaders) {
+        Object carrier = rec.get(carrierField);
+        if (carrier == null || ctxHeaders.isEmpty()) {
+            return;
+        }
+        for (String h : CTX_PRESENT) {
+            if (getHeader(access, carrier, h) != null) {
+                linkApp.process(rec);
+                return;
+            }
+        }
+        try {
+            for (Map.Entry<String, String> e : ctxHeaders.entrySet()) {
+                access.set(carrier, e.getKey(), e.getValue());
+            }
+        } catch (RuntimeException e) {
+            // read-only or sent carrier: skipped
+        }
+    }
+
+    /** @return true while the calling thread has an open client request */
+    public boolean clientActive() {
+        return clientSlot.get() != null;
+    }
+
+    /** Opens client slots for one begin point: the processors it needs, made once. */
+    private final class ClientOpen {
+        private final boolean wire;
+        private final boolean injectAtWire;
+        private final SpyProcessor begin;
+        private final SpyProcessor agentAttrs;
+        private final SpyProcessor inject;
+
+        ClientOpen(String carrierField, CarrierAccess access, boolean wire) {
+            Tracer tracer = ctx.tracer();
+            this.wire = wire;
+            this.injectAtWire = !wire && carrierField == null;
+            this.begin = trace ? tracer.begin(TraceTypes.HTTP, traceTime) : null;
+            this.agentAttrs = trace ? tracer.formatAttrs(ctx.agentAttrs()) : null;
+            // Inject at wire: the context is made once, captured, and written into each wire carrier.
+            this.inject = !trace || !dtrace ? null
+                : injectAtWire ? tracer.injectContext(Tracer.DFK_CLIENT, F_CTX_CAPTURE, CAPTURE)
+                : tracer.injectContext(Tracer.DFK_CLIENT, carrierField, access);
+        }
+
+        void open(Map<String, Object> rec) {
+            Object m = rec.get(F_METHOD);
+            String method = m != null ? m.toString() : null;
+            Object url = rec.get(F_URL);
+            ClientSlot s = new ClientSlot(System.nanoTime(), method, host(url), wire, injectAtWire, trace);
+            clientSlot.set(s);
+            rec.put(F_CLIENT_SLOT, s);
+            if (trace) {
+                Tracer tracer = ctx.tracer();
+                begin.process(rec);
+                agentAttrs.process(rec);
+                newAttr(tracer, "http.request.method", method);
+                urlAttrs(tracer, url);
+                if (inject != null) {
+                    if (injectAtWire) {
+                        Map<String, String> captured = new LinkedHashMap<String, String>();
+                        rec.put(F_CTX_CAPTURE, captured);
+                        inject.process(rec);
+                        rec.remove(F_CTX_CAPTURE);
+                        s.ctxHeaders = captured;
+                    } else {
+                        inject.process(rec);
+                    }
+                } else {
+                    tracer.newAttr("span.kind", "CLIENT");
+                }
+            }
+        }
+    }
+
+    private void endClient(ClientSlot s, Map<String, Object> rec) {
+        if (clientSlot.get() == s) {
+            clientSlot.remove();
+        }
+        Object status = rec.get(F_STATUS);
+        if (status == null) {
+            status = s.wireStatus;
+        }
+        String st = status != null ? status.toString() : null;
+        Object ex = rec.get(F_EX);
+        String errorType = ex instanceof Throwable ? ex.getClass().getName()
+            : statusCode(st) >= 400 ? st : null;
+        if (s.traced) {
+            Tracer tracer = ctx.tracer();
+            if (st != null) {
+                tracer.newAttr("http.response.status_code", st);
+            }
+            if (s.attempts - 1 >= 1) {
+                tracer.newAttr("http.request.resend_count", s.attempts - 1);
+            }
+            if (errorType != null) {
+                tracer.newAttr("error.type", errorType);
+                String msg = message(ex);
+                if (msg != null) {
+                    tracer.newAttr("exception.message", msg);
+                }
+            }
+            if (ex instanceof Throwable) {
+                tracer.newFlags(Tracer.SUBMIT_TRACE | Tracer.ERROR_MARK);
+            }
+        }
+        if (clientDuration != null) {
+            clientDuration.record(System.nanoTime() - s.start, errorType, normMethod(s.method), s.address, st);
+        }
+    }
+
+    private static int statusCode(String status) {
+        if (status == null) {
+            return -1;
+        }
+        try {
+            return Integer.parseInt(status.trim());
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    // URLs
+
+    /**
+     * @return {@code url.full} of a client URL ({@code String}, {@code URI}, {@code URL}): without userinfo, query
+     *         and fragment; null for null
+     */
+    public static String fullUrl(Object url) {
+        if (url == null) {
+            return null;
+        }
+        String s = url.toString();
+        int q = s.indexOf('?');
+        int f = s.indexOf('#');
+        int cut = q < 0 ? f : f < 0 ? q : Math.min(q, f);
+        if (cut >= 0) {
+            s = s.substring(0, cut);
+        }
+        int sch = s.indexOf("://");
+        if (sch >= 0) {
+            int hostStart = sch + 3;
+            int slash = s.indexOf('/', hostStart);
+            int end = slash < 0 ? s.length() : slash;
+            int at = s.lastIndexOf('@', end - 1);
+            if (at >= hostStart) {
+                s = s.substring(0, hostStart) + s.substring(at + 1);
+            }
+        }
+        return s;
+    }
+
+    /** @return the host of a client URL, or null */
+    static String host(Object url) {
+        URI u = uri(url);
+        return u != null ? u.getHost() : null;
+    }
+
+    private static URI uri(Object url) {
+        String s = fullUrl(url);
+        if (s == null) {
+            return null;
+        }
+        try {
+            return new URI(s);
+        } catch (URISyntaxException e) {
+            return null;
+        }
+    }
+
+    /**
+     * @return sets {@code url.full} ({@link #fullUrl}), {@code server.address} and {@code server.port} (the default
+     *         of the scheme when the URL has none) from the URL in record field {@code srcField}
+     */
+    public SpyProcessor urlAttrs(final String srcField) {
+        return rec -> {
+            urlAttrs(ctx.tracer(), rec.get(srcField));
+            return rec;
+        };
+    }
+
+    private static void urlAttrs(Tracer tracer, Object url) {
+        String full = fullUrl(url);
+        if (full == null) {
+            return;
+        }
+        tracer.newAttr("url.full", full);
+        URI u = uri(url);
+        if (u != null && u.getHost() != null) {
+            tracer.newAttr("server.address", u.getHost());
+            Integer port = u.getPort() >= 0 ? Integer.valueOf(u.getPort()) : defaultPort(u.getScheme());
+            if (port != null) {
+                tracer.newAttr("server.port", port);
+            }
+        }
+    }
+
+    // Labels
+
     /**
      * @return puts {@code dst} (even when the source is null, then as null: the label is absent): the method in
      *         {@code src} when it is one of GET, HEAD, POST, PUT, DELETE, CONNECT, OPTIONS, TRACE or PATCH
@@ -307,41 +1161,20 @@ public class HttpModule extends AgentModule {
     public static SpyProcessor methodLabel(final String src, final String dst) {
         return rec -> {
             Object m = rec.get(src);
-            String s = m != null ? m.toString() : null;
-            rec.put(dst, s == null ? null : KNOWN_METHODS.contains(s) ? s : "_OTHER");
+            rec.put(dst, normMethod(m != null ? m.toString() : null));
             return rec;
         };
+    }
+
+    /** @return the method label of {@link #methodLabel} for a method; null for null */
+    public static String normMethod(String method) {
+        return method == null ? null : KNOWN_METHODS.contains(method) ? method : "_OTHER";
     }
 
     /** @return 443 for {@code https}, 80 for {@code http} (case-insensitive), else null: the {@code server.port} default */
     public static Integer defaultPort(String scheme) {
         return "https".equalsIgnoreCase(scheme) ? Integer.valueOf(443)
             : "http".equalsIgnoreCase(scheme) ? Integer.valueOf(80) : null;
-    }
-
-    /** @return {@code http.trace.time} in ms (default: {@code tracer.min.trace.time}) */
-    public long traceTime() {
-        return traceTime;
-    }
-
-    /** @return {@code http.error.codes}: status codes that mark a request as an error (unmodifiable) */
-    public Set<String> errorCodes() {
-        return errorCodes;
-    }
-
-    /** @return filter on {@code URI} by {@code http.trace.include} / {@code http.trace.exclude} */
-    public SpyProcessor uriQualifier() {
-        return uriQualifier;
-    }
-
-    /** @return marks the trace as an error when {@code REDIRECT} matches {@code http.redir.errors}; null when unset */
-    public SpyProcessor redirQualifier() {
-        return redirQualifier;
-    }
-
-    /** @return tags the request by {@code http.tags.N.uri} and counts it by tag; null when {@code http.tags} is off */
-    public SpyProcessor tagsChain() {
-        return tagsChain;
     }
 
     // Copies
@@ -369,45 +1202,76 @@ public class HttpModule extends AgentModule {
     /**
      * @param shape where a container keeps its headers
      * @param in    true for request headers (context headers also go into the record), false for response headers
-     * @return {@code shape} with the {@code http.headers.*} prefix, filters and maxlen; the first value of each
-     *         header under {@code <prefix><name>}, the name in lower case
+     * @return {@code shape} with the {@code http.headers.*} prefix, the names of {@code http.headers.include}
+     *         (case-insensitive) without the never-captured ones, and maxlen; the first value of each header under
+     *         {@code <prefix><name>}, the name in lower case. Use it only when {@link #headers()} is on: an empty
+     *         include list copies every header.
      */
     public AttrCopy headerCopy(AttrCopy shape, boolean in) {
         AttrCopy c = shape.prefix(in ? headerInPrefix : headerOutPrefix).include(headerIncludes)
-            .exclude(headerExcludes).ignoreCase().lowerCase().maxLen(headerMaxLen).first();
+            .exclude(NEVER_HEADERS).ignoreCase().lowerCase().maxLen(headerMaxLen).first();
         return in ? c.ctxHeaders() : c;
+    }
+
+    /**
+     * Header capture by name: for each name of {@code http.headers.include} (without the never-captured ones and
+     * regular expressions), {@code access.get} on the carrier in {@code carrierField} gives
+     * {@code http.request.header.<name>} or {@code http.response.header.<name>}. Never iterates the carrier.
+     *
+     * @return the processor; null when header capture is off
+     */
+    public SpyProcessor headerAttrs(final String carrierField, final CarrierAccess access, boolean request) {
+        if (!headers) {
+            return null;
+        }
+        final String prefix = request ? headerInPrefix : headerOutPrefix;
+        return rec -> {
+            Object carrier = rec.get(carrierField);
+            if (carrier != null) {
+                Tracer tracer = ctx.tracer();
+                for (String name : headerNames) {
+                    String v = getHeader(access, carrier, name);
+                    if (v != null) {
+                        tracer.newAttr(prefix + name,
+                            headerMaxLen > 0 && v.length() > headerMaxLen ? v.substring(0, headerMaxLen) : v);
+                    }
+                }
+            }
+            return rec;
+        };
     }
 
     // Processors on servlet-style REQ / RESP
 
     /** @return copies the parameters of the servlet request {@code REQ} ({@code getParameterMap()}) */
     public SpyProcessor paramProcessor() {
-        return ctx.tracer().copyAttrs(paramCopy(AttrCopy.map("REQ", "parameterMap")));
+        return ctx.tracer().copyAttrs(paramCopy(AttrCopy.map(F_REQ, "parameterMap")));
     }
 
     /** @return copies the cookies of the servlet request {@code REQ} and / or response {@code RESP} */
     public SpyProcessor cookiesProcessor(boolean in, boolean out) {
         Tracer tracer = ctx.tracer();
         return chain(
-            in ? tracer.copyAttrs(cookieCopy(AttrCopy.pairs("REQ", "cookies"), true)) : null,
-            out ? tracer.copyAttrs(cookieCopy(AttrCopy.pairs("RESP", "cookies"), false)) : null);
+            in ? tracer.copyAttrs(cookieCopy(AttrCopy.pairs(F_REQ, "cookies"), true)) : null,
+            out ? tracer.copyAttrs(cookieCopy(AttrCopy.pairs(F_RESP, "cookies"), false)) : null);
     }
 
     /**
      * @return copies the headers of the servlet request {@code REQ} and / or response {@code RESP}; for the response
-     *         also sets record field {@code REDIRECT} from its {@code Location} header (see {@link #location})
+     *         also sets record field {@code REDIRECT} from its {@code Location} header (see {@link #location}). Use
+     *         it only when {@link #headers()} is on.
      */
     public SpyProcessor headersProcessor(boolean in, boolean out) {
         Tracer tracer = ctx.tracer();
         return chain(
-            in ? tracer.copyAttrs(headerCopy(AttrCopy.named("headerNames", "getHeaders", "REQ"), true)) : null,
-            out ? tracer.copyAttrs(headerCopy(AttrCopy.named("headerNames", "getHeaders", "RESP"), false)) : null,
+            in ? tracer.copyAttrs(headerCopy(AttrCopy.named("headerNames", "getHeaders", F_REQ), true)) : null,
+            out ? tracer.copyAttrs(headerCopy(AttrCopy.named("headerNames", "getHeaders", F_RESP), false)) : null,
             out ? redirect(ctx.dyn(), this) : null);
     }
 
     private static SpyProcessor redirect(final Dyn dyn, final HttpModule http) {
         return rec -> {
-            Object resp = rec.get("RESP");
+            Object resp = rec.get(F_RESP);
             http.location(rec, resp != null ? dyn.call(resp, "getHeader", "Location") : null);
             return rec;
         };
@@ -416,7 +1280,7 @@ public class HttpModule extends AgentModule {
     /**
      * Sets the record field {@code REDIRECT} that {@code http.redir.errors} matches, from the {@code Location} of
      * a response. Nothing for a null location. The Location attribute itself is written by {@link #headerCopy}
-     * with the other response headers, under {@code http.headers.oprefix}, {@code exclude} and {@code maxlen}.
+     * with the other response headers, only when listed in {@code http.headers.include}.
      */
     public void location(Map<String, Object> rec, Object location) {
         if (location != null) {
@@ -432,5 +1296,15 @@ public class HttpModule extends AgentModule {
             }
         }
         return l.size() == 1 ? l.get(0) : ctx.spy().subchain(l.toArray(new SpyProcessor[0]));
+    }
+
+    /** @return number of requests in progress (for tests and the gauge) */
+    long activeRequests() {
+        return activeRequests.sum();
+    }
+
+    /** @return the key registry (for tests) */
+    RequestRegistry registry() {
+        return registry;
     }
 }

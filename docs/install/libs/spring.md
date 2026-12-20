@@ -57,16 +57,9 @@ submitted as separate trace;
 `http.client.request.duration`, `messaging.client.operation.duration` and `messaging.process.duration`; the agent
 logs a warning when the key is set;
 
-* `spring.instrument.all = yes` - default for `spring.instrument.*` options below;
-
-* `spring.instrument.invocable.handler = ${spring.instrument.all}` - enables instrumenting of Spring Web MVC
-handler invocations;
-
-* `spring.http.client = yes` - enables instrumenting of Spring HTTP client (`RestTemplate`);
-
-* `spring.http.client.trace = ${tracer}` - enables tracing of Spring HTTP client requests;
-
-* `spring.http.client.trace.time = ${tracer.min.trace.time}` - minimum execution time for traced requests;
+* Spring Web MVC handler invocations belong to the Probe Group [http.server](../probes/http.server.md) and the Spring
+HTTP client (`RestTemplate`) to [http.client](../probes/http.client.md); they are switched by `http.server.instrument`
+and `http.client.instrument`, and traced following `http.trace` and `http.trace.time`;
 
 * `spring.amqp.rabbit = yes` - enables instrumenting of Spring AMQP (RabbitMQ) sends and receives;
 

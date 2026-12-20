@@ -12,11 +12,11 @@ doc-idx-3: 30
 
 In addition to standard JVM monitoring, support for Wildfly (Undertow based) provides the following functionalities:
 
-* (zabbix) standard metrics provided by Zorka instrumentation - [HTTP](../common/http.md), [SQL](../common/sql.md),
+* (zabbix) standard metrics provided by Zorka instrumentation - [HTTP](../probes/http.server.md), [SQL](../common/sql.md),
 [EJB](../probes/ejb.md), [LDAP](../probes/ldap.md) etc. (in some cases adequate Modules need to be listed in `modules`
 and configured);
 
-* (ZICO) tracing for certain types of requests: [HTTP](../common/http.md), [SQL](../common/sql.md),
+* (ZICO) tracing for certain types of requests: [HTTP](../probes/http.server.md), [SQL](../common/sql.md),
 [EJB](../probes/ejb.md), [LDAP](../probes/ldap.md) etc.;
 
 * a set of zabbix templates for (most of) above features;
@@ -103,8 +103,8 @@ to listen on separate ports and use separate log/trace files.
 ### Configuration Settings
 
 HTTP monitoring and tracing is done by Module `servers/undertow`, which is created automatically (its Module Trigger is
-`io.undertow`). It implements standard [HTTP](../common/http.md) monitoring, so standard options for HTTP apply. HTTP
-instrumentation can be explicitly disabled by adding `http.instrument.undertow = no` in `zorka.properties`.
+`io.undertow`). It implements standard [HTTP](../probes/http.server.md) monitoring, so standard options for HTTP apply. HTTP
+instrumentation can be explicitly disabled by adding `http.server.instrument = no` in `zorka.properties`.
 
 `ejb` and `servers/jbossejb` have no Module Trigger, and `jms` should exist before the first JMS classes load, so list
 all three in `modules`:
@@ -126,5 +126,5 @@ Modules are created. See [Tracer](../common/tracer.md) for more information.
 
 ### Zabbix Templates for Wildfly
 
-HTTP request handling statistics are the Zabbix key family `http.server` (see [HTTP](../common/http.md)), in `zorka_http.yaml`; SQL and LDAP statistics are the family `db.client` (see [SQL](../common/sql.md), [LDAP](../probes/ldap.md)), in `zorka_ldap.yaml`. EJB statistics are the Zabbix key family `rpc.server` (see [EJB](../probes/ejb.md)), in `zorka_ejb.yaml`; JMS statistics are the key families `messaging.process` and `messaging.client` (see [JMS](../common/jms.md)), in `zorka_jms.yaml`.
+HTTP request handling statistics are the Zabbix key family `http.server` (see [HTTP](../probes/http.server.md)), in `zorka_http_server.yaml`; SQL and LDAP statistics are the family `db.client` (see [SQL](../common/sql.md), [LDAP](../probes/ldap.md)), in `zorka_ldap.yaml`. EJB statistics are the Zabbix key family `rpc.server` (see [EJB](../probes/ejb.md)), in `zorka_ejb.yaml`; JMS statistics are the key families `messaging.process` and `messaging.client` (see [JMS](../common/jms.md)), in `zorka_jms.yaml`.
 

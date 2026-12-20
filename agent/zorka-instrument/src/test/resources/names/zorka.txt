@@ -80,6 +80,7 @@ activemq
 agent
 jvm
 http.server
+http.server.active_requests
 http.client
 jaxrs.server
 soap.server

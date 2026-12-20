@@ -122,17 +122,17 @@ public class ModuleGoldenUnitTest {
             assertEquals(r.entry().id(), "yes", r.props().get(CatalogRuns.OPTIONAL_KEY));
         }
         assertEquals(ids, runIds);
-        CatalogRuns.Run http = null;
+        CatalogRuns.Run jms = null;
         for (CatalogRuns.Run r : runs) {
-            if (r.entry().id().equals("http")) {
-                http = r;
+            if (r.entry().id().equals("jms")) {
+                jms = r;
             }
         }
-        assertNotNull("catalog entry http", http);
-        assertEquals("yes", http.props().get("http.instrument.servlet"));
-        assertEquals("yes", http.fileProps().get("http.instrument.servlet"));
-        assertFalse(http.fileProps().containsKey(CatalogRuns.OPTIONAL_KEY));
-        assertEquals(http.fileProps().size() + 1, http.props().size());
+        assertNotNull("catalog entry jms", jms);
+        assertEquals("yes", jms.props().get("jms.fetch.all"));
+        assertEquals("yes", jms.fileProps().get("jms.fetch.all"));
+        assertFalse(jms.fileProps().containsKey(CatalogRuns.OPTIONAL_KEY));
+        assertEquals(jms.fileProps().size() + 1, jms.props().size());
     }
 
     private static Set<String> goldenIds(File root, File dir, Set<String> ids) {

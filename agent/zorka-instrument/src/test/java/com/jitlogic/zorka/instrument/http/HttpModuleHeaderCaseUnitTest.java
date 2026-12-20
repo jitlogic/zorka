@@ -14,10 +14,10 @@ import java.util.Map;
 
 import static org.junit.Assert.*;
 
-/** {@code http.headers.include} / {@code .exclude} match header names ignoring case (HTTP/2 sends lower-case names). */
+/** {@code http.headers.include} matches header names ignoring case (HTTP/2 sends lower-case names). */
 public class HttpModuleHeaderCaseUnitTest {
 
-    private static final String[] SPELLINGS = {"authorization", "AUTHORIZATION", "Authorization"};
+    private static final String[] SPELLINGS = {"x-test", "X-TEST", "X-Test"};
 
     private InstrumentFixture fixture;
 
@@ -29,59 +29,48 @@ public class HttpModuleHeaderCaseUnitTest {
         }
     }
 
-    private Map<String, Object> run(String key, String value) {
+    private Map<String, Object> run(String include, String spelling) {
         fixture = InstrumentFixture.builder().tracer(true).modules("http")
-            .prop("http.instrument.servlet", "yes")
-            .prop(key, value)
+            .prop("http.headers", "yes")
+            .prop("http.headers.include", include)
             .start();
 
-        FakeServletRequest req = new FakeServletRequest("/x", "GET", null).header("Accept", "text/html");
-        FakeServletResponse resp = new FakeServletResponse(200).header("Accept", "text/plain");
-        for (String s : SPELLINGS) {
-            req.header(s, "secret-in");
-            resp.header(s, "secret-out");
-        }
+        FakeServletRequest req = new FakeServletRequest("/x", "GET", null).header("Accept", "text/html")
+            .header(spelling, "in");
+        FakeServletResponse resp = new FakeServletResponse(200).header("Accept", "text/plain")
+            .header(spelling, "out");
 
         Map<String, Object> rec = new HashMap<String, Object>();
         rec.put("THIS", new FakeServlet());
         rec.put("REQ", req);
         rec.put("RESP", resp);
-        rec.put("T", 2000000L);
-        rec.put("T1", 1000000L);
-        rec.put("T2", 3000000L);
         fixture.run("SERVLET_HTTP", rec, SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
         return fixture.traceAttrs();
     }
 
-    private static void assertExcluded(Map<String, Object> attrs) {
-        for (String s : SPELLINGS) {
-            assertFalse(s + " in: " + attrs, attrs.containsKey("http.request.header." + s.toLowerCase(Locale.ROOT)));
-            assertFalse(s + " out: " + attrs, attrs.containsKey("http.response.header." + s.toLowerCase(Locale.ROOT)));
-        }
-        assertEquals(attrs.toString(), "text/html", attrs.get("http.request.header.accept"));
-        assertEquals(attrs.toString(), "text/plain", attrs.get("http.response.header.accept"));
-    }
-
     private static void assertOnlyIncluded(Map<String, Object> attrs) {
-        assertEquals(attrs.toString(), "secret-in", attrs.get("http.request.header.authorization"));
-        assertEquals(attrs.toString(), "secret-out", attrs.get("http.response.header.authorization"));
+        assertEquals(attrs.toString(), "in", attrs.get("http.request.header.x-test"));
+        assertEquals(attrs.toString(), "out", attrs.get("http.response.header.x-test"));
         assertFalse(attrs.toString(), attrs.containsKey("http.request.header.accept"));
         assertFalse(attrs.toString(), attrs.containsKey("http.response.header.accept"));
     }
 
     @Test
-    public void excludeMatchesAllSpellings() {
-        assertExcluded(run("http.headers.exclude", "Authorization"));
-    }
-
-    @Test
     public void includeMatchesAllSpellings() {
-        assertOnlyIncluded(run("http.headers.include", "Authorization"));
+        for (String include : SPELLINGS) {
+            for (String sent : SPELLINGS) {
+                assertOnlyIncluded(run(include, sent));
+                tearDown();
+            }
+        }
     }
 
     @Test
-    public void excludeRegexMatchesAllSpellings() {
-        assertExcluded(run("http.headers.exclude", "~Authori.ation"));
+    public void includeRegexMatchesAllSpellings() {
+        for (String sent : SPELLINGS) {
+            assertOnlyIncluded(run("~x-t.st", sent));
+            tearDown();
+        }
     }
 
     @Test
@@ -89,9 +78,7 @@ public class HttpModuleHeaderCaseUnitTest {
         Locale saved = Locale.getDefault();
         try {
             Locale.setDefault(new Locale("tr", "TR"));
-            assertExcluded(run("http.headers.exclude", "Authorization"));
-            tearDown();
-            assertOnlyIncluded(run("http.headers.include", "Authorization"));
+            assertOnlyIncluded(run("X-TEST", "x-test"));
         } finally {
             Locale.setDefault(saved);
         }

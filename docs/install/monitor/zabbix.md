@@ -34,8 +34,8 @@ Zabbix keys (a Probe Group or a Module):
 * `zorka_jvm.yaml` - JVM: memory, memory pools and garbage collectors (low-level discovery), threads, file
 descriptors, agent ping and version; with triggers;
 
-* `zorka_<owner>.yaml` - the Zabbix families of a Probe Group or Module, for example `zorka_http.yaml`
-(`http.server`), `zorka_ldap.yaml` (`db.client`), `zorka_jms.yaml` (`messaging.client`, `messaging.process`),
+* `zorka_<owner>.yaml` - the Zabbix families of a Probe Group or Module, for example `zorka_http_server.yaml`
+(`http.server`, `http.server.active_requests`), `zorka_http_client.yaml` (`http.client`), `zorka_ldap.yaml` (`db.client`), `zorka_jms.yaml` (`messaging.client`, `messaging.process`),
 `zorka_ejb.yaml`, `zorka_soap.yaml`, `zorka_jaxrs.yaml`, `zorka_libs-spring5.yaml`, `zorka_libs-quartz.yaml`; each
 family has its totals items (`<family>.calls[]`, ...) and a discovery rule `<family>.discovery[]` with one item
 prototype per statistic (see [Metrics](metrics.md));

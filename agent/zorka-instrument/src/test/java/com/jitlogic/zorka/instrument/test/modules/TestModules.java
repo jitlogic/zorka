@@ -34,6 +34,11 @@ public final class TestModules {
         return MetricTestModules.catalog();
     }
 
+    /** Fixture Module {@code test/http-ext} of the HTTP span model tests (requires {@code http} of the builtins). */
+    public static ModuleCatalog http() {
+        return HttpExtTestModule.catalog();
+    }
+
     /** Modules declaring state gauges; a separate catalog, like {@link #groups()}. */
     public static ModuleCatalog state() {
         return StateTestModules.catalog();

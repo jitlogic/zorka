@@ -76,9 +76,11 @@ public class Spring5ModuleSmokeUnitTest {
 
         assertNotNull(out);
         assertEquals(attrs.toString(), fn, attrs.get("code.function.name"));
-        assertEquals("alice", attrs.get("zorka.call.arg.0"));
-        assertEquals("3", attrs.get("zorka.call.arg.1"));
-        assertEquals("alice3", attrs.get("zorka.call.result"));
+        assertNull("no arguments", attrs.get("zorka.call.arg.0"));
+        assertNull("no result", attrs.get("zorka.call.result"));
+        for (Object v : attrs.values()) {
+            assertFalse(String.valueOf(v), String.valueOf(v).contains("alice"));
+        }
         assertEquals("spring", fixture.traceType());
         assertEquals(fn, out.get("FN"));
         for (String k : new String[]{"CLASS", "METHOD", "ARG[0]", "ARG[1]", "RSLT"}) {
@@ -118,16 +120,16 @@ public class Spring5ModuleSmokeUnitTest {
     }
 
     @Test
-    public void invocableHandlerCanBeSwitchedOff() {
-        start(false, "spring.instrument.invocable.handler", "no");
+    public void webProbesFollowTheirProbeGroups() {
+        start(false, "http.server.instrument", "no");
         assertFalse(fixture.sdefs().containsKey("SPRING_WEB_INVOCABLE_HANDLER"));
         assertTrue(fixture.sdefs().containsKey("SPRING_WEB_HTTP_CLIENT"));
-    }
+        assertTrue(fixture.sdefs().containsKey("SPRING_AMQP_RABBIT_SEND"));
+        fixture.close();
 
-    @Test
-    public void instrumentAllOffSwitchesTheHandlerOffByDefault() {
-        start(false, "spring.instrument.all", "no");
-        assertFalse(fixture.sdefs().containsKey("SPRING_WEB_INVOCABLE_HANDLER"));
+        start(false, "http.client.instrument", "no");
+        assertTrue(fixture.sdefs().containsKey("SPRING_WEB_INVOCABLE_HANDLER"));
+        assertFalse(fixture.sdefs().containsKey("SPRING_WEB_HTTP_CLIENT"));
     }
 
     // RestTemplate client
@@ -142,7 +144,7 @@ public class Spring5ModuleSmokeUnitTest {
 
     @Test
     public void httpClientRecordsHeadersAndRequestAttributes() {
-        start(false);
+        start(false, "http.headers", "yes", "http.headers.include", "Accept,X-Multi,content-type");
         FakeHttpHeaders out = new FakeHttpHeaders().with("Accept", "text/html").with("X-Multi", "a", "b");
         FakeHttpHeaders in = new FakeHttpHeaders().with("Content-Type", "application/json");
 
@@ -159,10 +161,22 @@ public class Spring5ModuleSmokeUnitTest {
         assertEquals("CLIENT", attrs.get("span.kind"));
         assertEquals("http", fixture.traceType());
         assertEquals("text/html", attrs.get("http.request.header.accept"));
-        assertEquals("[a, b]", attrs.get("http.request.header.x-multi"));
+        assertEquals("first value", "a", attrs.get("http.request.header.x-multi"));
         assertEquals("application/json", attrs.get("http.response.header.content-type"));
-        assertEquals(1L, calls("http.client.calls[POST,shop]"));
+        assertEquals(1L, calls("http.client.calls[POST,shop,201]"));
         assertEquals(1L, calls("http.client.calls[]"));
+    }
+
+    @Test
+    public void httpClientCopiesNoHeaderByDefault() {
+        start(false);
+        FakeHttpHeaders out = new FakeHttpHeaders().with("Accept", "text/html").with("Authorization", "Bearer S");
+        fixture.run("SPRING_WEB_HTTP_CLIENT", clientRec(out, new FakeHttpHeaders().with("Set-Cookie", "s=1")),
+            SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
+
+        for (String k : fixture.traceAttrs().keySet()) {
+            assertFalse(k, k.startsWith("http.request.header.") || k.startsWith("http.response.header."));
+        }
     }
 
     @Test
@@ -255,13 +269,13 @@ public class Spring5ModuleSmokeUnitTest {
 
     @Test
     public void httpClientCanBeSwitchedOff() {
-        start(false, "spring.http.client", "no");
+        start(false, "http.client.instrument", "no");
         assertFalse(fixture.sdefs().containsKey("SPRING_WEB_HTTP_CLIENT"));
     }
 
     @Test
-    public void httpClientTraceFollowsItsOwnKey() {
-        start(false, "spring.http.client.trace", "no");
+    public void httpClientTraceFollowsHttpTrace() {
+        start(false, "http.trace", "no");
         Map<String, Object> rec = clientRec(new FakeHttpHeaders().with("A", "1"), new FakeHttpHeaders());
 
         fixture.run("SPRING_WEB_HTTP_CLIENT", rec, SpyLib.ON_ENTER);

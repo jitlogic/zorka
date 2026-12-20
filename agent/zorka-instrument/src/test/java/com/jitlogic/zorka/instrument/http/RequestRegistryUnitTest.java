@@ -1,0 +1,218 @@
+package com.jitlogic.zorka.instrument.http;
+
+import org.junit.Test;
+
+import java.lang.ref.Reference;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
+
+import static org.junit.Assert.*;
+
+/** The keyed registry of server requests, with an injected clock: identity keys, the size bound, expiry. */
+public class RequestRegistryUnitTest {
+
+    private final AtomicLong now = new AtomicLong(1000L);
+    private final List<ServerRequest> expired = new ArrayList<ServerRequest>();
+
+    private RequestRegistry registry(int max, long timeout) {
+        return new RequestRegistry(max, timeout, now::get, expired::add);
+    }
+
+    private static ServerRequest req() {
+        return new ServerRequest(0L, "GET", false);
+    }
+
+    /** A request whose dispatch has ended (an async request waiting for its terminal event). */
+    private static ServerRequest dispatched() {
+        ServerRequest r = req();
+        r.dispatched();
+        return r;
+    }
+
+    /** Simulates the collection of the referent of the request's registry key {@code i}. */
+    private static void collect(ServerRequest r, int i) {
+        Reference<?> h = (Reference<?>) r.keyHandles().get(i);
+        h.clear();
+        h.enqueue();
+    }
+
+    @Test
+    public void keysAreComparedByIdentity() {
+        RequestRegistry r = registry(10, 100);
+        ServerRequest a = req();
+        String key = new String("k");
+
+        assertTrue(r.put(key, a));
+        assertSame(a, r.get(key));
+        assertNull(r.get(new String("k")));
+        assertNull(r.get(null));
+    }
+
+    @Test
+    public void aKeyHeldByAnotherRequestStays() {
+        RequestRegistry r = registry(10, 100);
+        ServerRequest a = req(), b = req();
+        Object key = new Object();
+
+        assertTrue(r.put(key, a));
+        assertTrue("same request again", r.put(key, a));
+        assertFalse(r.put(key, b));
+        assertSame(a, r.get(key));
+        assertEquals(1, r.size());
+    }
+
+    @Test
+    public void removeTakesEveryKeyOfTheRequest() {
+        RequestRegistry r = registry(10, 100);
+        ServerRequest a = req();
+        Object k1 = new Object(), k2 = new Object();
+        r.put(k1, a);
+        r.put(k2, a);
+
+        r.remove(a);
+
+        assertNull(r.get(k1));
+        assertNull(r.get(k2));
+        assertEquals(0, r.size());
+    }
+
+    @Test
+    public void boundRefusesKeysBeyondMax() {
+        RequestRegistry r = registry(2, 100);
+        assertTrue(r.put(new Object(), req()));
+        assertTrue(r.put(new Object(), req()));
+        Object third = new Object();
+
+        assertFalse(r.put(third, req()));
+        assertNull(r.get(third));
+        assertEquals(2, r.size());
+    }
+
+    @Test
+    public void expiredRequestIsRemovedAtLookupAndReported() {
+        RequestRegistry r = registry(10, 100);
+        ServerRequest a = dispatched();
+        Object key = new Object();
+        r.put(key, a);
+
+        now.addAndGet(100);
+        assertSame("not yet", a, r.get(key));
+        now.addAndGet(1);
+
+        assertNull(r.get(key));
+        assertEquals(1, expired.size());
+        assertSame(a, expired.get(0));
+        assertEquals(0, r.size());
+    }
+
+    @Test
+    public void sweepExpiresWithoutLookup() {
+        RequestRegistry r = registry(10, 100);
+        ServerRequest a = dispatched(), b = dispatched();
+        r.put(new Object(), a);
+        now.addAndGet(50);
+        Object kb = new Object();
+        r.put(kb, b);
+        now.addAndGet(60);
+
+        r.sweep();
+
+        assertEquals(1, expired.size());
+        assertSame(a, expired.get(0));
+        assertSame(b, r.get(kb));
+    }
+
+    @Test
+    public void expiryCountsFromTheFirstRegistration() {
+        RequestRegistry r = registry(10, 100);
+        ServerRequest a = dispatched();
+        Object k1 = new Object(), k2 = new Object();
+        r.put(k1, a);
+        now.addAndGet(90);
+        r.put(k2, a);
+        now.addAndGet(20);
+
+        assertNull(r.get(k2));
+        assertNull(r.get(k1));
+        assertEquals(0, r.size());
+    }
+
+    @Test
+    public void aRequestStillInItsDispatchNeverExpires() {
+        RequestRegistry r = registry(10, 100);
+        ServerRequest a = req();
+        Object key = new Object();
+        r.put(key, a);
+        now.addAndGet(1000);
+
+        r.sweep();
+        assertSame("a slow sync request keeps its hand-off key", a, r.get(key));
+        assertTrue(expired.isEmpty());
+
+        a.dispatched();
+        assertNull(r.get(key));
+        assertEquals(1, expired.size());
+    }
+
+    @Test
+    public void aCollectedHandOffKeyRemovesOnlyItsHandle() {
+        RequestRegistry r = registry(10, 100);
+        ServerRequest a = dispatched();
+        Object async = new Object(), handOff = new Object();
+        r.put(async, a);
+        a.asyncKey(async);
+        r.put(handOff, a);
+
+        collect(a, 1);
+        r.sweep();
+
+        assertTrue("no expiry: the request can still be ended through its async key", expired.isEmpty());
+        assertSame(a, r.get(async));
+        assertEquals(1, r.size());
+        assertEquals(1, a.keyHandles().size());
+    }
+
+    @Test
+    public void aCollectedKeyOfASyncRequestInItsDispatchRemovesOnlyItsHandle() {
+        RequestRegistry r = registry(10, 100);
+        ServerRequest a = req();
+        Object k1 = new Object(), k2 = new Object();
+        r.put(k1, a);
+        r.put(k2, a);
+
+        collect(a, 0);
+        r.sweep();
+
+        assertTrue(expired.isEmpty());
+        assertSame(a, r.get(k2));
+        assertEquals(1, r.size());
+    }
+
+    @Test
+    public void aCollectedAsyncKeyExpiresTheRequestUnderAllItsKeys() {
+        RequestRegistry r = registry(10, 100);
+        ServerRequest a = dispatched();
+        Object async = new Object(), handOff = new Object();
+        r.put(async, a);
+        a.asyncKey(async);
+        r.put(handOff, a);
+
+        a.asyncKey(null); // the async key's referent is collected: its weak references are cleared together
+        collect(a, 0);
+        r.sweep();
+
+        assertEquals(1, expired.size());
+        assertSame(a, expired.get(0));
+        assertNull(r.get(handOff));
+        assertEquals(0, r.size());
+    }
+
+    @Test
+    public void emptyRegistryLookupIsCheap() {
+        RequestRegistry r = registry(10, 100);
+        assertNull(r.get(new Object()));
+        r.sweep();
+        assertTrue(expired.isEmpty());
+    }
+}

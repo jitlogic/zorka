@@ -1,7 +1,14 @@
+group http.client optional=no enabled=yes
+group http.server optional=no enabled=yes
+metric call http.client.request.duration unit=s zabbix=http.client labels=http.request.method,server.address,http.response.status_code group=http.client
+metric call http.server.request.duration unit=s zabbix=http.server labels=http.request.method,http.route,http.response.status_code group=http.server
+metric gauge http.server.active_requests unit={request} zabbix=http.server.active_requests labels= group=http.server
+requires http
 requires tracer
-sdef APACHE_HTTPCLIENT3_EXECUTE chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="http"}, TraceAttrProcessor{attrs={"span.kind"="CLIENT"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"http.request.method"="${METHOD.name}", "url.full"="${METHOD.URI}"}, traceId="<null>", type=2}, InjectContextProcessor{carrierField="METHOD", logged=false, spanKind=1048576}]}
+sdef APACHE_HTTPCLIENT3_EXECUTE chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="http"}, TraceAttrProcessor{attrs={"span.kind"="CLIENT"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"http.request.method"="${METHOD.name}"}, traceId="<null>", type=2}, custom, InjectContextProcessor{carrierField="METHOD", logged=false, spanKind=1048576}]}
 sdef APACHE_HTTPCLIENT3_EXECUTE chain ERROR: TraceFlagsProcessor{checkField=null, flags=2, traceId="<null>"}
-sdef APACHE_HTTPCLIENT3_EXECUTE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"http.response.status_code"="${METHOD.statusCode}"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"http.response.reason_phrase"="${METHOD.statusText}"}, traceId="<null>", type=2}, AttrCopyProcessor{path=["requestHeaders"], spec=AttrCopy{ctxHeaders=false, excludes=[], ignoreCase=false, includes=[], lowerCase=true, maxLen=0, mode=FIRST, namesAttr=null, path=["requestHeaders"], prefix="http.request.header.", queryKey=null, shape=PAIRS, src="METHOD", valuesMethod=null}, warned=false}, AttrCopyProcessor{path=["responseHeaders"], spec=AttrCopy{ctxHeaders=false, excludes=[], ignoreCase=false, includes=[], lowerCase=true, maxLen=0, mode=FIRST, namesAttr=null, path=["responseHeaders"], prefix="http.response.header.", queryKey=null, shape=PAIRS, src="METHOD", valuesMethod=null}, warned=false}]}
+sdef APACHE_HTTPCLIENT3_EXECUTE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"http.response.status_code"="${METHOD.statusCode}"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"http.response.reason_phrase"="${METHOD.statusText}"}, traceId="<null>", type=2}]}
+sdef APACHE_HTTPCLIENT3_EXECUTE group http.client
 sdef APACHE_HTTPCLIENT3_EXECUTE match 500: org.apache.commons.httpclient.HttpClient/executeMethod  (Lorg/apache/commons/httpclient/HostConfiguration;Lorg/apache/commons/httpclient/HttpMethod;Lorg/apache/commons/httpclient/HttpState;**)I, [a=0x0000,f=0x0019]
 sdef APACHE_HTTPCLIENT3_EXECUTE probe ENTER SpyArgProbe(METHOD, 2)
 sdef APACHE_HTTPCLIENT3_EXECUTE probe ENTER SpyTimeProbe(T1)
@@ -10,7 +17,8 @@ sdef APACHE_HTTPCLIENT3_EXECUTE probe RETURN SpyTimeProbe(T2)
 sdef APACHE_HTTPCLIENT_4_DO_EXECUTE chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="http"}, TraceAttrProcessor{attrs={"span.kind"="CLIENT"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"http.request.method"="${REQ.requestLine.method}"}, traceId="<null>", type=2}, custom, InjectContextProcessor{carrierField="REQ", logged=false, spanKind=1048576}]}
 sdef APACHE_HTTPCLIENT_4_DO_EXECUTE chain ERROR: TraceFlagsProcessor{checkField=null, flags=2, traceId="<null>"}
 sdef APACHE_HTTPCLIENT_4_DO_EXECUTE chain RETURN: LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"http.response.status_code"="${RET.statusLine.statusCode}"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"http.response.reason_phrase"="${RET.statusLine.reasonPhrase}"}, traceId="<null>", type=2}]}
-sdef APACHE_HTTPCLIENT_4_DO_EXECUTE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | LogicalFilterProcessor{mode=0, processors=[AttrCopyProcessor{path=["allHeaders"], spec=AttrCopy{ctxHeaders=false, excludes=[], ignoreCase=false, includes=[], lowerCase=true, maxLen=0, mode=FIRST, namesAttr=null, path=["allHeaders"], prefix="http.response.header.", queryKey=null, shape=PAIRS, src="RET", valuesMethod=null}, warned=false}, AttrCopyProcessor{path=["allHeaders"], spec=AttrCopy{ctxHeaders=false, excludes=[], ignoreCase=false, includes=[], lowerCase=true, maxLen=0, mode=FIRST, namesAttr=null, path=["allHeaders"], prefix="http.request.header.", queryKey=null, shape=PAIRS, src="REQ", valuesMethod=null}, warned=false}]}
+sdef APACHE_HTTPCLIENT_4_DO_EXECUTE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef APACHE_HTTPCLIENT_4_DO_EXECUTE group http.client
 sdef APACHE_HTTPCLIENT_4_DO_EXECUTE match 500: org.apache.*/doExecute  (Lorg/apache/http/HttpHost;Lorg/apache/http/HttpRequest;Lorg/apache/http/protocol/HttpContext;**)Lorg/apache/http/client/methods/CloseableHttpResponse;, [a=0x0000,f=0x0019]
 sdef APACHE_HTTPCLIENT_4_DO_EXECUTE probe ENTER SpyArgProbe(REQ, 2)
 sdef APACHE_HTTPCLIENT_4_DO_EXECUTE probe ENTER SpyArgProbe(TGT, 1)
@@ -18,6 +26,21 @@ sdef APACHE_HTTPCLIENT_4_DO_EXECUTE probe ENTER SpyTimeProbe(T1)
 sdef APACHE_HTTPCLIENT_4_DO_EXECUTE probe ERROR SpyTimeProbe(T2)
 sdef APACHE_HTTPCLIENT_4_DO_EXECUTE probe RETURN SpyReturnProbe(RET)
 sdef APACHE_HTTPCLIENT_4_DO_EXECUTE probe RETURN SpyTimeProbe(T2)
+sdef SERVLET_HTTP chain ENTER: custom | custom
+sdef SERVLET_HTTP chain ERROR: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
+sdef SERVLET_HTTP chain RETURN: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
+sdef SERVLET_HTTP chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | GetterProcessor{attrChain=["remoteUser"], dstField="USER", srcField="REQ"} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"servlet.info"="${THIS.servletInfo}"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"enduser.id"="USER"}, traceId="<null>", type=1}]}
+sdef SERVLET_HTTP group http.server
+sdef SERVLET_HTTP guard http.server
+sdef SERVLET_HTTP match 500: jakarta.servlet.Servlet/service  (Ljakarta/servlet/ServletRequest;Ljakarta/servlet/ServletResponse;**)V, [a=0x0000,f=0x101c]
+sdef SERVLET_HTTP match 500: javax.servlet.Servlet/service  (Ljavax/servlet/ServletRequest;Ljavax/servlet/ServletResponse;**)V, [a=0x0000,f=0x101c]
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(REQ, 1)
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(RESP, 2)
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(THIS, 0)
+sdef SERVLET_HTTP probe ENTER SpyTimeProbe(T1)
+sdef SERVLET_HTTP probe ERROR SpyReturnProbe(EX)
+sdef SERVLET_HTTP probe ERROR SpyTimeProbe(T2)
+sdef SERVLET_HTTP probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]

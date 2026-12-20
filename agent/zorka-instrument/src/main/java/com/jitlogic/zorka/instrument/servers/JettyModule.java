@@ -20,17 +20,21 @@ package com.jitlogic.zorka.instrument.servers;
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
-import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.JvmModule;
-import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 import com.jitlogic.zorka.instrument.http.HttpModule;
 
+import static com.jitlogic.zorka.instrument.http.HttpModule.F_EX;
+import static com.jitlogic.zorka.instrument.http.HttpModule.F_REQ;
+import static com.jitlogic.zorka.instrument.http.HttpModule.F_RESP;
+import static com.jitlogic.zorka.instrument.http.HttpModule.F_STATUS;
+
 /**
- * Jetty request tracing and statistics (Module {@code servers/jetty}): {@code JETTY_HTTP} on
- * {@code ServletHandler.doHandle} when {@code http.instrument.jetty} is on (default yes), built from the
- * {@link HttpModule} accessors. Required by {@code apache/activemq}.
+ * Jetty request tracing and metrics (Module {@code servers/jetty}): {@code JETTY_HTTP} on
+ * {@code ServletHandler.doHandle}, a server begin point of the HTTP span model, registered through the Probe Group
+ * {@code http.server} ({@code http.server.instrument}; the former switch {@code http.instrument.jetty} is obsolete).
+ * Required by {@code apache/activemq}.
  */
 public class JettyModule extends AgentModule {
 
@@ -38,53 +42,36 @@ public class JettyModule extends AgentModule {
         super(ctx);
         JvmModule jvm = ctx.require(JvmModule.class);
         HttpModule http = ctx.require(HttpModule.class);
-        TracerModule tm = ctx.require(TracerModule.class);
 
-        if (ctx.config().bool("http.instrument.jetty", true)) {
-            instrument(http, tm.dtraceEnabled(), tm.dtraceInputFlags());
-        }
+        ctx.config().obsolete("http.instrument.jetty", "use http.server.instrument");
+        instrument(http);
 
         ZabbixModule.tagMetadata(ctx, "JETTY");
 
         jvm.autoregister();
     }
 
-    private void instrument(HttpModule http, boolean dtrace, int dtraceInputFlags) {
+    private void instrument(HttpModule http) {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
-        // Null slots are skipped by the agent; as before, a status error does not mark the trace.
-        spy.add(spy.instrument("JETTY_HTTP")
-            .onEnter(spy.fetchArg("REQ", 2), spy.fetchArg("RESP", 4),
-                spy.format("URI", "${REQ.requestURI}"),
-                http.trace() ? spy.subchain(
-                    http.uriQualifier(),
-                    tracer.begin(TraceTypes.HTTP, http.traceTime()),
-                    http.serverKind(),
-                    tracer.formatAttrs(ctx.agentAttrs(), "url.path", "${URI}"),
-                    http.headers() ? http.headersProcessor(true, false) : null
-                ) : null,
-                http.trace() && dtrace && http.headers()
-                    ? tracer.dtraceInput(dtraceInputFlags, Tracer.DFK_SERVER) : null,
-                http.serverEnter())
-            .onError(spy.fetchError("EX"), http.errorAttrs())
+        // Null slots are skipped by the agent.
+        http.serverGroup().add(spy.instrument("JETTY_HTTP")
+            .onEnter(spy.fetchArg(F_REQ, 2), spy.fetchArg(F_RESP, 4),
+                http.servletRequest(),
+                http.serverBegin(F_REQ, http.servletHeaders()))
+            .onReturn(spy.format(F_STATUS, "${RESP.status}"))
+            .onError(spy.fetchError(F_EX), spy.format(F_STATUS, "${RESP.status}"))
             .onSubmit(
-                spy.strTime("TIME"),
-                spy.format("STATUS", "${RESP.status}"),
-                spy.format("METHOD", "${REQ.method}"),
-                spy.get("USER", "REQ", "remoteUser"),
+                http.serverEnd(),
+                spy.get("USER", F_REQ, "remoteUser"),
                 http.trace() ? spy.subchain(
-                    http.uriQualifier(),
-                    tracer.attr("http.request.method", "METHOD"),
-                    tracer.attr("http.response.status_code", "STATUS"),
-                    tracer.filterBy("STATUS", null, http.errorCodes(), null, null),
                     tracer.attr("enduser.id", "USER"),
                     http.params() ? http.paramProcessor() : null,
                     http.cookies() ? http.cookiesProcessor(true, false) : null,
-                    http.headers() ? http.headersProcessor(false, true) : null
+                    http.headers() ? http.headersProcessor(true, true) : null
                 ) : null,
-                http.statusError(false),
-                http.serverStats(),
                 http.tagsChain())
-            .include(spy.byMethod("org.eclipse.jetty.servlet.ServletHandler", "doHandle")));
+            .include(spy.byMethod("org.eclipse.jetty.servlet.ServletHandler", "doHandle"))
+            .guard(HttpModule.SERVER_GUARD));
     }
 }

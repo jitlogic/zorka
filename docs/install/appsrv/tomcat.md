@@ -13,10 +13,10 @@ Tomcat monitoring provides the following things:
 
 * access to tomcat-specific JMX metrics - thread pools, request processors, JSPs, servlets etc.
 
-* standard metrics provided by Zorka instrumentation - [HTTP](../common/http.md), [SQL](../common/sql.md),
+* standard metrics provided by Zorka instrumentation - [HTTP](../probes/http.server.md), [SQL](../common/sql.md),
  [LDAP](../probes/ldap.md) etc. (in some cases adequate Modules need to be created and configured);
 
-* tracing for certain types of requests: [HTTP](../common/http.md), [SQL](../common/sql.md) etc.;
+* tracing for certain types of requests: [HTTP](../probes/http.server.md), [SQL](../common/sql.md) etc.;
 
 * zabbix templates for (most of) above features: both common features and tomcat mbeans have some ready to use templates;
 
@@ -40,12 +40,12 @@ In order to install zorka agent on Tomcat:
 
 ### Configuration settings
 
-Tomcat Modules `apache/tomcat` and `apache/catalina` (created automatically, their Module Triggers are `org.apache.tomcat`, `org.apache.catalina` and `org.apache.coyote`) implement standard [HTTP](../common/http.md) monitoring, so standard options
+Tomcat Modules `apache/tomcat` and `apache/catalina` (created automatically, their Module Triggers are `org.apache.tomcat`, `org.apache.catalina` and `org.apache.coyote`) implement standard [HTTP](../probes/http.server.md) monitoring, so standard options
 for HTTP do apply. Also, consider [SQL](../common/sql.md) and/or [LDAP](../probes/ldap.md) monitoring if your
 application uses SQL database(s) and/or LDAP. Modules for frameworks and libraries, eg. [Spring](../libs/spring.md)
 should also be considered. There are no specific settings for Tomcat.
 
-HTTP instrumentation for Tomcat can be explicitly disabled by adding `http.instrument.catalina = no` in `zorka.properties`.
+HTTP instrumentation can be explicitly disabled by adding `http.server.instrument = no` in `zorka.properties` (this switches off the whole Probe Group `http.server`).
 
 
 ### Tracing tomcat
@@ -63,7 +63,7 @@ Depending on application and libraries it uses, additions [tracer tuning](../com
 `Zorka apache-tomcat active`; with low-level discovery they monitor request processors (AJP/HTTP traffic), thread
 pools, servlets and JSP pages through Tomcat's JMX beans and the `tomcat.*` keys.
 
-HTTP request handling statistics are the Zabbix key family `http.server` (see [HTTP](../common/http.md)), in
-`zorka_http.yaml`; SQL and LDAP statistics are the family `db.client` (see [SQL](../common/sql.md),
+HTTP request handling statistics are the Zabbix key family `http.server` (see [HTTP](../probes/http.server.md)), in
+`zorka_http_server.yaml`; SQL and LDAP statistics are the family `db.client` (see [SQL](../common/sql.md),
 [LDAP](../probes/ldap.md)), in `zorka_ldap.yaml`.
 
