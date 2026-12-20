@@ -254,21 +254,10 @@ public class SpyClassTransformer implements ClassFileTransformer {
 
             sdefs.remove(sdef.getName());
 
-            Set<SpyContext> ctxs = new HashSet<SpyContext>();
-            Set<Integer> ids = new HashSet<Integer>();
-
-            for (Map.Entry<Integer, SpyContext> e : ctxById.entrySet()) {
-                ids.add(e.getKey());
-                ctxs.add(e.getValue());
-            }
-
-            for (Integer id : ids) {
-                ctxById.remove(id);
-            }
-
-            for (SpyContext ctx : ctxs) {
-                ctxInstances.remove(ctx);
-            }
+            // Only the contexts of the removed definition. Iterator removal, not remove(key): SpyContext.hashCode
+            // depends on its (mutable) definition, which add() may have re-pointed while it sits as a key.
+            ctxById.values().removeIf(ctx -> ctx.getSpyDefinition() == sdef);
+            ctxInstances.values().removeIf(ctx -> ctx.getSpyDefinition() == sdef);
 
             if (retransformer.isEnabled()) {
                 retransformer.retransform(null, sdef.getMatcherSet(), true);

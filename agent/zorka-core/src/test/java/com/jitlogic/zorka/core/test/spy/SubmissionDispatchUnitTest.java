@@ -179,6 +179,26 @@ public class SubmissionDispatchUnitTest extends ZorkaFixture {
     }
 
 
+    @Test
+    public void testRemovingOneDefinitionKeepsTheContextsOfAnother() throws Exception {
+        AtomicInteger runsB = new AtomicInteger();
+        SpyDefinition a = engine.add(spy.instance("a").onEnter(count(new AtomicInteger())));
+        SpyDefinition b = engine.add(spy.instance("b").onEnter(count(runsB)));
+        SpyContext actx = engine.lookup(new SpyContext(a, "Class", "a", "()V", 1));
+        SpyContext bctx = engine.lookup(new SpyContext(b, "Class", "b", "()V", 1));
+
+        engine.remove(a);
+
+        assertNull("a's context is dropped", engine.getContext(actx.getId()));
+        assertSame("b's context is kept by id", bctx, engine.getContext(bctx.getId()));
+        assertSame("b's context is kept by instance", bctx,
+                engine.lookup(new SpyContext(b, "Class", "b", "()V", 1)));
+
+        pairs(bctx, 1);
+        assertEquals("submit for b reaches b's processors", 1, runsB.get());
+    }
+
+
     // TODO test if SpyRecord marks stages properly
 
     // TODO test submission stages are marked by DispatchingSubmitter
