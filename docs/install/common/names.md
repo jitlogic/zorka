@@ -121,6 +121,8 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `messaging.rabbitmq.message.header.<key>`: a header of a RabbitMQ message, one attribute per header name.
 
+* `spring.data.operation`: the Spring Data template or repository operation on whose thread a store Span begins.
+
 ## Attribute values
 
 * `rpc.system=ejb`: `rpc.system` of an Enterprise JavaBeans call.
@@ -130,6 +132,12 @@ Attributes of a Span that are not OpenTelemetry names.
 * `breaker.system=hystrix`: `breaker.system` of a Hystrix command.
 
 * `db.system.name=ldap`: the value of `db.system.name` on `db` Spans and metrics of LDAP calls (OpenTelemetry has no name for LDAP).
+
+* `db.system.name=sap.ase`: the value of `db.system.name` for SAP ASE (Sybase) JDBC URLs (`jdbc:sybase:`, `jdbc:jtds:sybase:`; OpenTelemetry has no name for it).
+
+* `db.system.name=hazelcast`: the value of `db.system.name` on Spans and metrics of Hazelcast data-structure calls.
+
+* `db.system.name=infinispan`: the value of `db.system.name` on Spans and metrics of Infinispan cache calls.
 
 ## Metrics
 
@@ -157,7 +165,17 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `job`: keys of `job.duration`: `job.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<job>]`, `job.discovery`.
 
-* `db.client`: keys of the metric `db.client.operation.duration` (`db.client.calls[<system>,<namespace>,<operation>]`, `db.client.errors[...]`, `db.client.time[...]`, `db.client.max[...]`, `db.client.avg1|avg5|avg15[...]`, `db.client.discovery`); empty or missing arguments mean any.
+* `db.client`: keys of the metric `db.client.operation.duration`, labels `db.system.name`, `db.namespace`, `db.operation.name`, `db.collection.name`, `server.address` (`db.client.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<namespace>,<operation>,<collection>,<server>]`, `db.client.discovery` with macros `{#DB_SYSTEM_NAME}`, `{#DB_NAMESPACE}`, `{#DB_OPERATION_NAME}`, `{#DB_COLLECTION_NAME}`, `{#SERVER_ADDRESS}`); empty or missing arguments mean any; template `zorka_db.yaml`.
+
+* `db.client.returned_rows`: keys of `db.client.response.returned_rows` (a counter of rows): `db.client.returned_rows.count[<system>,<namespace>]`, `db.client.returned_rows.discovery`.
+
+* `db.client.connection`: connection pool gauges per `db.client.connection.pool.name`: `db.client.connection.count[<pool>,used|idle]`, `db.client.connection.max[<pool>]`, `db.client.connection.pending_requests[<pool>]`, `db.client.connection.discovery`.
+
+* `db.client.connection.idle`: the idle bounds of a pool: `db.client.connection.idle.max[<pool>]`, `db.client.connection.idle.min[<pool>]`, `db.client.connection.idle.discovery`.
+
+* `db.client.connection.timeouts`: keys of `db.client.connection.timeouts`: `db.client.connection.timeouts.count[<pool>]`, `db.client.connection.timeouts.discovery`.
+
+* `db.client.connection.wait`: keys of `db.client.connection.wait_time`: `db.client.connection.wait.calls|errors|time|max|avg1|avg5|avg15|threads[<pool>]`, `db.client.connection.wait.discovery`.
 
 * `zorka.tag`: keys of `zorka.tag.duration`: `zorka.tag.calls|errors|time|max|avg1|avg5|avg15|threads[<group>,<tag>]`, `zorka.tag.discovery`.
 

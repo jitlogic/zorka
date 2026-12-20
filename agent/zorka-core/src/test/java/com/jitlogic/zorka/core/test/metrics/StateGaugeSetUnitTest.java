@@ -507,4 +507,149 @@ public class StateGaugeSetUnitTest {
         assertEquals(1.0, gauge("fixture.pool.running").value("b"), 0);
         assertNull(gauge("fixture.pool.running").value("a"));
     }
+    /** A pool of another library: other getter paths. */
+    public static class OtherPool {
+        public int getUsedConnections() {
+            return 4;
+        }
+    }
+
+    @Test
+    public void testSetsOfOneFamilyShareKeysAndDiscovery() {
+        long errors = AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS);
+        StateGaugeSet s1 = poolSet();
+        StateGaugeSet s2 = set("fixture.pool")
+                .gauge("fixture.pool.connection.count", "{connection}", "state=active", "usedConnections");
+        s1.track(new Pool(), "p1");
+        s2.track(new OtherPool(), "p2");
+        s1.collect();
+        s2.collect();
+
+        assertEquals(errors, AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS));
+        assertEquals(3.0, key("fixture.pool.count", "p1", "active"));
+        assertEquals(4.0, key("fixture.pool.count", "p2", "active"));
+        assertNull(key("fixture.pool.count", "p2", "idle"));
+        assertEquals(1.0, key("fixture.pool.running", "p1"));
+        assertNull(key("fixture.pool.running", "p2"));
+        assertEquals("{\"data\":[{\"{#NAME}\":\"p1\"},{\"{#NAME}\":\"p2\"}]}", key("fixture.pool.discovery"));
+
+        s1.close();
+        assertEquals("{\"data\":[{\"{#NAME}\":\"p2\"}]}", key("fixture.pool.discovery"));
+        assertEquals(4.0, key("fixture.pool.count", "p2", "active"));
+        assertNull(key("fixture.pool.count", "p1", "active"));
+
+        s2.close();
+        assertTrue(keys.names().isEmpty());
+        assertNotNull("family released", store.declare(
+                new MetricDefinition(MetricKind.GAUGE, "x.value", "1", "fixture.pool"), null));
+        assertEquals(errors, AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS));
+    }
+
+    @Test
+    public void testSetOfOneFamilyWithAnotherInstanceLabelHasNoKeys() {
+        StateGaugeSet s1 = poolSet();
+        long errors = AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS);
+        StateGaugeSet s2 = new StateGaugeSet(store, keys, "fixture.pool", "other.name", null, "test", dyn, null)
+                .gauge("other.size", "1", null, "active");
+        assertEquals(errors + 1, AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS));
+        s2.track(new Pool(), "x");
+        s2.collect();
+        assertEquals(3.0, gauge("other.size").value("x"), 0);
+        assertNull(keys.lookup("fixture.pool.size"));
+        s2.close();
+        assertNotNull("the first set keeps its keys", keys.lookup("fixture.pool.discovery"));
+        s1.close();
+    }
+
+    @Test
+    public void testStatOfAnotherArityInOneFamilyHasNoKey() {
+        StateGaugeSet s1 = poolSet();
+        long errors = AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS);
+        StateGaugeSet s2 = set("fixture.pool").gauge("other.count", "1", null, "active");
+        assertEquals(errors + 1, AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS));
+        assertEquals(2, keys.lookup("fixture.pool.count").maxArgs());
+        s2.track(new Pool(), "q");
+        s2.collect();
+        assertEquals("gauge kept", 3.0, gauge("other.count").value("q"), 0);
+        assertNull(key("fixture.pool.count", "q"));
+        s1.close();
+        s2.close();
+        assertTrue(keys.names().isEmpty());
+    }
+
+    @Test
+    public void testOneObjectKeepsItsNameInEverySetOfOneLabel() {
+        StateGaugeSet s1 = poolSet();
+        StateGaugeSet s2 = set("fixture.pool.idle").gauge("fixture.pool.idle.max", "{connection}", null, "idle");
+        Pool p = new Pool(), other = new Pool();
+        s1.track(p, "p1");
+        s2.track(p, "p1");
+        s2.track(other, "p1");
+        s1.collect();
+        s2.collect();
+        assertEquals(Arrays.asList("p1"), s1.instances());
+        assertEquals(Arrays.asList("p1", "p1#2"), s2.instances());
+        assertEquals(5.0, key("fixture.pool.idle.max", "p1"));
+
+        // Inside one family the name stays unique: a second set of s1's family gets another name for p.
+        StateGaugeSet s4 = set("fixture.pool").gauge("fixture.pool.idle", "{connection}", null, "idle");
+        s4.track(p, "p1");
+        s4.collect();
+        assertEquals(Arrays.asList("p1#3"), s4.instances());
+        s4.close();
+
+        s1.close();
+        StateGaugeSet s3 = set(null).gauge("fixture.pool.running", "{instance}", null, "running");
+        s3.track(new Pool(), "p1");
+        s3.collect();
+        assertEquals("p1 is still held by s2", Arrays.asList("p1#3"), s3.instances());
+        s2.close();
+        s3.close();
+    }
+
+    @Test
+    public void testReplacedObjectCollectedBeforeTheCycleKeepsTheNameInEverySet() {
+        StateGaugeSet s1 = poolSet();
+        StateGaugeSet s2 = set("fixture.pool.idle").gauge("fixture.pool.idle.max", "{connection}", null, "idle");
+        WeakReference<Object> old = trackInBothAndForget(s1, s2, "p1");
+        s1.collect();
+        s2.collect();
+        assertEquals(Arrays.asList("p1"), s1.instances());
+        assertEquals(Arrays.asList("p1"), s2.instances());
+
+        Pool replacement = new Pool();
+        replacement.active = 7;
+        replacement.idle = 9;
+        s1.track(replacement, "p1");
+        s2.track(replacement, "p1");
+        awaitCollected(old);
+        s1.collect();
+        s2.collect();
+        assertEquals(Arrays.asList("p1"), s1.instances());
+        assertEquals(Arrays.asList("p1"), s2.instances());
+        assertEquals(7.0, count("p1", "active"), 0.0);
+        assertEquals(9.0, key("fixture.pool.idle.max", "p1"));
+
+        s1.close();
+        StateGaugeSet s3 = set(null).gauge("fixture.pool.running", "{instance}", null, "running");
+        s3.track(new Pool(), "p1");
+        s3.collect();
+        assertEquals("p1 is still held by s2", Arrays.asList("p1#2"), s3.instances());
+        s3.close();
+        s2.close();
+        StateGaugeSet s5 = set(null).gauge("fixture.pool.running", "{instance}", null, "running");
+        s5.track(new Pool(), "p1");
+        s5.collect();
+        assertEquals("every set released p1", Arrays.asList("p1"), s5.instances());
+        s5.close();
+        assertNotNull(replacement);
+    }
+
+    /** Tracks a pool in two sets; its only strong reference is dropped on return. */
+    private static WeakReference<Object> trackInBothAndForget(StateGaugeSet s1, StateGaugeSet s2, String name) {
+        Pool p = new Pool();
+        s1.track(p, name);
+        s2.track(p, name);
+        return new WeakReference<Object>(p);
+    }
 }

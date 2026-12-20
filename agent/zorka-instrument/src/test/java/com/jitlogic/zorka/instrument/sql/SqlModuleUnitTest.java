@@ -292,10 +292,13 @@ public class SqlModuleUnitTest {
         execute("SELECT 1", "jdbc:jtds:sqlserver://sql.example.com:1433/master;instance=X");
         assertEquals("microsoft.sql_server", fixture.traceAttrs().get("db.system.name"));
         execute("SELECT 1", "jdbc:jtds:sybase://syb.example.com:5000/pubs");
+        assertEquals("sap.ase", fixture.traceAttrs().get("db.system.name"));
+        execute("SELECT 1", "jdbc:frob://frob.example.com/stock");
         assertEquals("other_sql", fixture.traceAttrs().get("db.system.name"));
 
         assertEquals(1L, fixture.zabbix("db.client.calls[microsoft.sql_server,master]"));
-        assertEquals(1L, fixture.zabbix("db.client.calls[other_sql,pubs]"));
+        assertEquals(1L, fixture.zabbix("db.client.calls[sap.ase,pubs]"));
+        assertEquals(1L, fixture.zabbix("db.client.calls[other_sql,stock]"));
     }
 
     @Test

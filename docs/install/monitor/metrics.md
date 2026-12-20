@@ -220,7 +220,18 @@ instead: `server.address` and `client.address` give `{#SERVER_ADDRESS}` and `{#C
 * State gauges (pools, executors, servers, caches read from live objects) have keys
 `<family>.<stat>[<instance>,<const label values…>]` and a `<family>.discovery` with one row per live instance, the
 macro made from the instance label (`{"data":[{"{#NAME}":"pool-1"}]}`). A set tracks at most `metrics.series.max`
-objects; further ones are counted in the agent diagnostics counter `StateDropped`.
+objects; further ones are counted in the agent diagnostics counter `StateDropped`. Gauge sets of one family and
+instance label declared by several Modules or pool libraries share the family's keys and its discovery, and an object
+tracked in sets of several families of one instance label keeps one instance name (within one family, names stay
+unique).
+
+* Database metrics are shared by every store (SQL, LDAP and the data stores): `db.client.operation.duration`
+(family `db.client`, labels `db.system.name`, `db.namespace`, `db.operation.name`, `db.collection.name`,
+`server.address`, a missing one is absent), `db.client.response.returned_rows` (a counter of rows, family
+`db.client.returned_rows`), the pool gauges `db.client.connection.count|max|pending_requests` (family
+`db.client.connection`) and `db.client.connection.idle.max|idle.min` (family `db.client.connection.idle`), labelled
+`db.client.connection.pool.name`, `db.client.connection.timeouts` and `db.client.connection.wait_time` (families
+`db.client.connection.timeouts`, `db.client.connection.wait`); their Zabbix 7.0 templates are in `zorka_db.yaml`.
 
 
 ### Filtering metrics

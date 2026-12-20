@@ -47,6 +47,19 @@ public class ZabbixTemplateKeysUnitTest {
 
     private static final String[] CALL_STATS = {"calls", "errors", "time", "max", "avg1", "avg5", "avg15", "threads"};
 
+    /**
+     * Shared families: declared by several Modules or Probe Groups, owned by one template file
+     * ({@code zorka_<owner>.yaml}) whoever declares them.
+     */
+    static final Map<String, String> SHARED_FAMILIES = new TreeMap<String, String>();
+
+    static {
+        for (String f : new String[]{"db.client", "db.client.returned_rows", "db.client.connection",
+            "db.client.connection.idle", "db.client.connection.timeouts", "db.client.connection.wait"}) {
+            SHARED_FAMILIES.put(f, "db");
+        }
+    }
+
     /** Every key of the bundled templates resolves with all built-in Modules (and optional Probe Groups) created. */
     @Test
     public void bundledTemplatesResolve() {
@@ -160,8 +173,15 @@ public class ZabbixTemplateKeysUnitTest {
             this.labels = labels;
         }
 
-        /** The Probe Group (alphabetically first) or, without one, the first declaring Module ({@code /} as {@code -}). */
+        /**
+         * The owner of a shared family ({@link #SHARED_FAMILIES}), else the Probe Group (alphabetically first) or,
+         * without one, the first declaring Module ({@code /} as {@code -}).
+         */
         String owner() {
+            String shared = SHARED_FAMILIES.get(name);
+            if (shared != null) {
+                return shared;
+            }
             return groups.isEmpty() ? modules.iterator().next().replace('/', '-') : groups.iterator().next();
         }
 

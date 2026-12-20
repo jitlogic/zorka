@@ -17,16 +17,16 @@ package com.jitlogic.zorka.core.metrics;
 
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.core.ext.Extension;
+import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.IntSupplier;
@@ -54,8 +54,10 @@ public final class MetricStore {
     private final Map<String, StoredMetric<?>> metrics = new LinkedHashMap<String, StoredMetric<?>>();
     /** Zabbix family to the name of the metric that holds it (guarded by this). */
     private final Map<String, String> families = new HashMap<String, String>();
+    /** Zabbix family to the gauge sets sharing its keys (guarded by this). */
+    private final Map<String, StateGaugeFamily> gaugeFamilies = new HashMap<String, StateGaugeFamily>();
     /** Instance names of gauge sets in use, per instance label (guarded by this). */
-    private final Map<String, Set<String>> names = new HashMap<String, Set<String>>();
+    private final Map<String, Map<String, Claim>> names = new HashMap<String, Map<String, Claim>>();
     private final List<MetricListener> listeners = new CopyOnWriteArrayList<MetricListener>();
     private final List<Observer> observers = new CopyOnWriteArrayList<Observer>();
 
@@ -156,56 +158,126 @@ public final class MetricStore {
         return seriesMax.getAsInt();
     }
 
-    /**
-     * Reserves a Zabbix family for a holder other than a metric (a gauge set): families of metrics and gauge sets
-     * share one namespace.
-     *
-     * @return false when the family is already used (nothing reserved)
-     */
-    public synchronized boolean reserveFamily(String family, String holder) {
-        if (families.containsKey(family)) {
-            return false;
-        }
-        families.put(family, holder);
-        return true;
-    }
-
-    /** @return the holder of a family (a metric name or what {@link #reserveFamily} was given), or null */
+    /** @return the holder of a family (a metric name or a gauge family's holder), or null */
     public synchronized String familyHolder(String family) {
         return families.get(family);
     }
 
-    /** Gives up a family reserved by {@link #reserveFamily}, if the holder still holds it. */
-    public synchronized void releaseFamily(String family, String holder) {
-        if (holder.equals(families.get(family))) {
-            families.remove(family);
+    /**
+     * Joins a gauge set to the shared keys of its Zabbix family: the first set reserves the family (families of
+     * metrics and gauge sets share one namespace) and registers its discovery key.
+     *
+     * @return the family, or null when the family is held by a metric or by sets of another instance label or key
+     *         registry (nothing joined)
+     */
+    synchronized StateGaugeFamily joinGaugeFamily(String family, String instanceLabel, ZabbixKeyRegistry keys,
+                                                  Extension owner, StateGaugeSet set) {
+        StateGaugeFamily f = gaugeFamilies.get(family);
+        if (f == null) {
+            if (families.containsKey(family)) {
+                return null;
+            }
+            f = new StateGaugeFamily(family, instanceLabel, keys);
+            families.put(family, f.holder);
+            gaugeFamilies.put(family, f);
+            f.start(owner);
+        } else if (!f.instanceLabel.equals(instanceLabel) || f.keys != keys) {
+            return null;
+        }
+        f.join(set);
+        return f;
+    }
+
+    /**
+     * Registers the key of a stat of a gauge family on its first declaration.
+     *
+     * @return false when the stat already has a key of another arity
+     */
+    synchronized boolean gaugeFamilyStat(StateGaugeFamily f, String stat, int arity, Extension owner) {
+        return f.stat(stat, arity, owner);
+    }
+
+    /** Leaves a gauge family; the last member removes its keys and releases the family. */
+    synchronized void leaveGaugeFamily(StateGaugeFamily f, StateGaugeSet set) {
+        if (f.leave(set) && gaugeFamilies.get(f.family) == f) {
+            f.removeKeys();
+            gaugeFamilies.remove(f.family);
+            if (f.holder.equals(families.get(f.family))) {
+                families.remove(f.family);
+            }
+        }
+    }
+
+    /**
+     * A claimed instance name: the object it names (weakly, null for none) and the family of each set holding it (one
+     * entry per claim, null for a set with no family).
+     */
+    private static final class Claim {
+        WeakReference<Object> ref;
+        final List<String> families = new ArrayList<String>(2);
+
+        Claim(Object obj, String family) {
+            this.ref = obj != null ? new WeakReference<Object>(obj) : null;
+            families.add(family);
+        }
+
+        /**
+         * @return true when a set of {@code family} may share this name for {@code obj}: the claim names the same
+         * object, or an object already collected (its sets release it on their next cycle), and no set of that family
+         * holds the name yet
+         */
+        boolean shareableWith(Object obj, String family) {
+            if (obj == null || ref == null || (family != null && families.contains(family))) {
+                return false;
+            }
+            Object named = ref.get();
+            return named == obj || named == null;
         }
     }
 
     /**
      * Claims an instance name under an instance label, unique agent-wide: {@code base} when free, else
-     * {@code base#2}, {@code base#3}, ….
+     * {@code base#2}, {@code base#3}, …. The same object claiming the same base again from a set of another family (or
+     * of no family) gets the name it already has; so does an object replacing one already collected whose sets have
+     * not released the name yet (the claim is taken over).
      *
-     * @return the claimed name
+     * @param obj    the object named, or null
+     * @param family the Zabbix family of the claiming set, or null
+     * @return the claimed name (release it once per claim, with the same family)
      */
-    public synchronized String claimName(String label, String base) {
-        Set<String> taken = names.get(label);
+    public synchronized String claimName(String label, String base, Object obj, String family) {
+        Map<String, Claim> taken = names.get(label);
         if (taken == null) {
-            taken = new HashSet<String>();
+            taken = new HashMap<String, Claim>();
             names.put(label, taken);
         }
         String name = base;
-        for (int i = 2; !taken.add(name); i++) {
+        for (int i = 2; ; i++) {
+            Claim c = taken.get(name);
+            if (c == null) {
+                taken.put(name, new Claim(obj, family));
+                return name;
+            }
+            if (c.shareableWith(obj, family)) {
+                if (c.ref.get() == null) {
+                    c.ref = new WeakReference<Object>(obj);
+                }
+                c.families.add(family);
+                return name;
+            }
             name = base + "#" + i;
         }
-        return name;
     }
 
-    /** Releases a name claimed by {@link #claimName}. */
-    public synchronized void releaseName(String label, String name) {
-        Set<String> taken = names.get(label);
-        if (taken != null && taken.remove(name) && taken.isEmpty()) {
-            names.remove(label);
+    /** Releases one claim of a name claimed by {@link #claimName}. */
+    public synchronized void releaseName(String label, String name, String family) {
+        Map<String, Claim> taken = names.get(label);
+        Claim c = taken != null ? taken.get(name) : null;
+        if (c != null && c.families.remove(family) && c.families.isEmpty()) {
+            taken.remove(name);
+            if (taken.isEmpty()) {
+                names.remove(label);
+            }
         }
     }
 

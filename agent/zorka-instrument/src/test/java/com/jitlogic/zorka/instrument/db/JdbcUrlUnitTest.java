@@ -1,4 +1,4 @@
-package com.jitlogic.zorka.instrument.sql;
+package com.jitlogic.zorka.instrument.db;
 
 import org.junit.Test;
 
@@ -143,22 +143,49 @@ public class JdbcUrlUnitTest {
         assertNull(g.serverAddress());
         assertNull(g.serverPort());
         assertNull(g.namespace());
-        assertEquals("other_sql", JdbcUrl.system(garbage.toString()));
     }
 
     @Test
-    public void systemNames() {
-        assertEquals("postgresql", JdbcUrl.system("jdbc:postgresql://h/db"));
-        assertEquals("mysql", JdbcUrl.system("jdbc:mysql://h/db"));
-        assertEquals("oracle.db", JdbcUrl.system("jdbc:oracle:thin:@h:1521:x"));
-        assertEquals("microsoft.sql_server", JdbcUrl.system("jdbc:sqlserver://h"));
-        assertEquals("microsoft.sql_server", JdbcUrl.system("jdbc:jtds:sqlserver://h/db"));
-        assertEquals("ibm.db2", JdbcUrl.system("jdbc:db2://h:50000/db"));
-        assertEquals("h2database", JdbcUrl.system("jdbc:h2:mem:t"));
-        assertEquals("other_sql", JdbcUrl.system("jdbc:jtds:sybase://h/db"));
-        assertEquals("other_sql", JdbcUrl.system("jdbc:foo:bar"));
-        assertEquals("other_sql", JdbcUrl.system(null));
-        assertEquals("other_sql", JdbcUrl.system(""));
-        assertEquals("postgresql", JdbcUrl.system("JDBC:PostgreSQL://h/db"));
+    public void jdbcWrappersAreSkipped() {
+        check("jdbc:p6spy:postgresql://scott:tiger@db.example.com:5433/shop?password=secret", "db.example.com", 5433, "shop");
+        check("jdbc:log4jdbc:mysql://db.example.com/orders", "db.example.com", null, "orders");
+        check("jdbc:otel:oracle:thin:@ora.example.com:1521:ORCL", "ora.example.com", 1521, "ORCL");
+        check("jdbc:p6spy:h2:mem:test", null, null, "test");
+    }
+
+    @Test
+    public void r2dbcAuthorityForm() {
+        check("r2dbc:postgresql://scott:tiger@db.example.com:5433/shop?password=secret&user=scott", "db.example.com", 5433, "shop");
+        check("r2dbc:mysql://db.example.com/orders", "db.example.com", null, "orders");
+        check("r2dbc:mariadb://db.example.com:3306", "db.example.com", 3306, null);
+        check("r2dbc:mssql://sql.example.com:1433/inventory;user=scott", "sql.example.com", 1433, "inventory");
+        check("r2dbc:oracle:thin://ora.example.com:1521/orders", "ora.example.com", 1521, "orders");
+        check("r2dbc:h2:tcp://h2.example.com:9092/~/shop", "h2.example.com", 9092, "~/shop");
+        check("R2DBC:PostgreSQL://[::1]:5432/shop", "::1", 5432, "shop");
+    }
+
+    @Test
+    public void r2dbcWrappersAreSkipped() {
+        check("r2dbc:pool:postgresql://scott:tiger@db.example.com:5432/shop?maxSize=20&password=secret", "db.example.com", 5432, "shop");
+        check("r2dbc:proxy:mysql://db.example.com/orders", "db.example.com", null, "orders");
+        check("r2dbc:proxy:pool:mariadb://db.example.com/orders", "db.example.com", null, "orders");
+    }
+
+    @Test
+    public void r2dbcH2MemoryAndFile() {
+        check("r2dbc:h2:mem:///test", null, null, "test");
+        check("r2dbc:h2:mem:///test?options=DB_CLOSE_DELAY=-1;USER=scott", null, null, "test");
+        check("r2dbc:h2:file//data/shop", null, null, "data/shop");
+        check("r2dbc:h2:file///var/data/shop;USER=scott;PASSWORD=tiger", null, null, "/var/data/shop");
+        check("r2dbc:pool:h2:mem:///pooled", null, null, "pooled");
+    }
+
+    @Test
+    public void r2dbcUnparseableGivesNulls() {
+        check("r2dbc:", null, null, null);
+        check("r2dbc:postgresql:shop", null, null, null);
+        check("r2dbc:postgresql://", null, null, null);
+        check("r2dbc:h2:mem:", null, null, null);
+        check("r2dbc:pool:", null, null, null);
     }
 }

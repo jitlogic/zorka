@@ -65,5 +65,5 @@ pools, servlets and JSP pages through Tomcat's JMX beans and the `tomcat.*` keys
 
 HTTP request handling statistics are the Zabbix key family `http.server` (see [HTTP](../probes/http.server.md)), in
 `zorka_http_server.yaml`; SQL and LDAP statistics are the family `db.client` (see [SQL](../common/sql.md),
-[LDAP](../probes/ldap.md)), in `zorka_ldap.yaml`.
+[LDAP](../probes/ldap.md)), in `zorka_db.yaml`.
 

@@ -54,12 +54,16 @@ messaging.rabbitmq.message.delivery_mode
 messaging.rabbitmq.message.content_type
 messaging.rabbitmq.message.priority
 messaging.rabbitmq.message.header.<key>
+spring.data.operation
 
 [values]
 rpc.system=ejb
 job.system=quartz
 breaker.system=hystrix
 db.system.name=ldap
+db.system.name=sap.ase
+db.system.name=hazelcast
+db.system.name=infinispan
 
 [metrics]
 jvm.thread.started
@@ -76,6 +80,11 @@ rpc.server
 rpc.client
 job
 db.client
+db.client.returned_rows
+db.client.connection
+db.client.connection.idle
+db.client.connection.timeouts
+db.client.connection.wait
 zorka.tag
 activemq
 agent

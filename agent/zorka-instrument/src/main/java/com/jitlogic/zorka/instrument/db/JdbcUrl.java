@@ -15,22 +15,20 @@
  * along with this software. If not, see <http://www.gnu.org/licenses/>.
  */
 
-package com.jitlogic.zorka.instrument.sql;
+package com.jitlogic.zorka.instrument.db;
 
 import java.util.Locale;
 
 /**
- * Connection data of a JDBC URL: {@code server.address}, {@code server.port} and {@code db.namespace}. Pure string
- * code: it never throws, loads no class and keeps neither user info nor any property of the URL. What it does not
- * understand gives nulls. Forms: {@code jdbc:<sub>[:<sub2>]://host[:port][/db]} (also with a list of hosts, the
+ * Connection data of a JDBC or R2DBC URL: {@code server.address}, {@code server.port} and {@code db.namespace}. Pure
+ * string code: it never throws, loads no class and keeps neither user info nor any property of the URL. What it does
+ * not understand gives nulls. Forms: {@code jdbc:<sub>[:<sub2>]://host[:port][/db]} (also with a list of hosts, the
  * first is taken), SQL Server {@code ;databaseName=}, Oracle {@code @host:port:SID}, {@code @//host:port/service},
  * {@code @host:port/service} and {@code @(DESCRIPTION=...)}, H2 {@code mem:}, {@code file:}, a plain path and
- * {@code tcp://}.
+ * {@code tcp://}; R2DBC {@code r2dbc:<driver>[:<protocol>]://[user:pw@]host[:port][/db][?...]}, H2
+ * {@code r2dbc:h2:mem:///name} and {@code r2dbc:h2:file//path}. Wrapper prefixes ({@link DbSystems#body}) are skipped.
  */
 public final class JdbcUrl {
-
-    /** {@code db.system.name} of an unknown JDBC driver. */
-    public static final String OTHER_SQL = "other_sql";
 
     private static final int MAX_URL = 4096;
     private static final int MAX_NAMESPACE = 256;
@@ -77,58 +75,64 @@ public final class JdbcUrl {
         }
     }
 
-    /**
-     * Maps a JDBC URL to the {@code db.system.name} of its driver.
-     *
-     * @param url JDBC URL, may be null or garbage
-     * @return {@code postgresql}, {@code mysql}, {@code oracle.db}, {@code microsoft.sql_server}, {@code ibm.db2},
-     * {@code h2database}, or {@link #OTHER_SQL}
-     */
-    public static String system(String url) {
-        if (url == null || url.length() > MAX_URL) {
-            return OTHER_SQL;
-        }
-        String s = url.trim().toLowerCase(Locale.ROOT);
-        if (!s.startsWith("jdbc:")) {
-            return OTHER_SQL;
-        }
-        s = s.substring(5);
-        if (s.startsWith("postgresql:")) {
-            return "postgresql";
-        } else if (s.startsWith("mysql:")) {
-            return "mysql";
-        } else if (s.startsWith("oracle:")) {
-            return "oracle.db";
-        } else if (s.startsWith("sqlserver:") || s.startsWith("jtds:sqlserver:")) {
-            return "microsoft.sql_server";
-        } else if (s.startsWith("db2:")) {
-            return "ibm.db2";
-        } else if (s.startsWith("h2:")) {
-            return "h2database";
-        }
-        return OTHER_SQL;
-    }
-
     private static JdbcUrl doParse(String url) {
         if (url == null || url.length() > MAX_URL) {
             return NONE;
         }
         String s = url.trim();
-        if (!s.regionMatches(true, 0, "jdbc:", 0, 5)) {
-            return NONE;
+        int b = DbSystems.body(s, DbSystems.JDBC);
+        if (b >= 0) {
+            return jdbc(s.substring(b));
         }
-        String rest = s.substring(5);
+        b = DbSystems.body(s, DbSystems.R2DBC);
+        return b >= 0 ? r2dbc(s.substring(b)) : NONE;
+    }
+
+    private static JdbcUrl jdbc(String rest) {
         String lower = rest.toLowerCase(Locale.ROOT);
         if (lower.startsWith("oracle:")) {
             return oracle(rest.substring(7));
         } else if (lower.startsWith("h2:")) {
             return h2(rest.substring(3));
         }
+        return generic(rest, lower.startsWith("db2:"));
+    }
+
+    /** {@code <sub>[:<sub2>]://authority...}: the subprotocol part ends with a colon right before the slashes. */
+    private static JdbcUrl generic(String rest, boolean colonProps) {
         int slashes = rest.indexOf("//");
         if (slashes < 2 || rest.charAt(slashes - 1) != ':' || !subprotocol(rest, slashes - 1)) {
             return NONE;
         }
-        return authorityForm(rest.substring(slashes + 2), lower.startsWith("db2:"));
+        return authorityForm(rest.substring(slashes + 2), colonProps);
+    }
+
+    /**
+     * {@code <driver>[:<protocol>]://[user:pw@]host[:port][/db][?...]}, H2 {@code h2:mem:///name} and
+     * {@code h2:file//path}.
+     */
+    private static JdbcUrl r2dbc(String rest) {
+        String lower = rest.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("h2:mem:")) {
+            return new JdbcUrl(null, null, name(r2dbcPath(rest.substring(7))));
+        } else if (lower.startsWith("h2:file:") || lower.startsWith("h2:file/")) {
+            String path = rest.substring(lower.startsWith("h2:file:") ? 8 : 7);
+            if (path.startsWith("//")) {
+                path = path.substring(2);
+            }
+            return new JdbcUrl(null, null, name(cutProps(path)));
+        }
+        return generic(rest, false);
+    }
+
+    /** {@code ///name} of {@code h2:mem:}: the slashes and options dropped. */
+    private static String r2dbcPath(String s) {
+        return trimSlashes(cutProps(s));
+    }
+
+    private static String cutProps(String s) {
+        int cut = firstOf(s, "?;");
+        return cut < 0 ? s : s.substring(0, cut);
     }
 
     private static boolean subprotocol(String s, int end) {

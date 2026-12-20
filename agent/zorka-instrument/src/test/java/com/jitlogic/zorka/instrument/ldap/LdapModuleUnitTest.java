@@ -124,6 +124,8 @@ public class LdapModuleUnitTest {
         assertEquals("(&(objectClass=?)(uid=?))", a.get("db.query.text"));
         assertNoSecrets(a);
         assertEquals(1L, fixture.zabbix("db.client.calls[ldap,,search]"));
+        assertEquals("a JNDI search knows no server", 1L, fixture.zabbix("db.client.calls[ldap,,search,,]"));
+        assertEquals(0L, fixture.zabbix("db.client.calls[ldap,,search,,ldap1.example.com]"));
     }
 
     /** (c): {@code search(String, Attributes)}: the matching attributes are no filter and are not recorded. */
@@ -193,6 +195,7 @@ public class LdapModuleUnitTest {
         assertFalse(a.containsKey("error.type"));
         assertNoSecrets(a);
         assertEquals(1L, fixture.zabbix("db.client.calls[ldap,,bind]"));
+        assertEquals(1L, fixture.zabbix("db.client.calls[ldap,,bind,,ldap1.example.com]"));
         assertEquals(0L, fixture.zabbix("db.client.errors[ldap,,bind]"));
     }
 

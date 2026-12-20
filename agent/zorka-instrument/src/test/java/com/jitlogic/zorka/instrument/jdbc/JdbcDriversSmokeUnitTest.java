@@ -243,11 +243,11 @@ public class JdbcDriversSmokeUnitTest {
     }
 
     @Test
-    public void jtdsSybaseIsOtherSql() {
+    public void jtdsSybaseIsSapAse() {
         start("jdbc/jtds");
         JtdsStatement s = new JtdsStatement();
         s.connection.url = "jdbc:jtds:sybase://syb:5000/pubs;user=sa;password=x";
-        stmt("JTDS_SQLJDBC_1", s, "SELECT 1", conn("other_sql", "syb", "5000", "pubs"));
+        stmt("JTDS_SQLJDBC_1", s, "SELECT 1", conn("sap.ase", "syb", "5000", "pubs"));
     }
 
     // Microsoft SQL Server: connection.sCatalog, sqlCommand

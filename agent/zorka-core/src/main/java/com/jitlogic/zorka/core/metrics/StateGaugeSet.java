@@ -18,9 +18,7 @@ package com.jitlogic.zorka.core.metrics;
 import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.api.GaugeSet;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
-import com.jitlogic.zorka.common.util.JSONWriter;
 import com.jitlogic.zorka.core.ext.Extension;
-import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyInfo;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,7 +49,8 @@ import java.util.function.Consumer;
  * bound and offer to a lock-free queue; they neither read the configuration nor log. {@link #collect()} (collector
  * thread) reads {@code metrics.series.max}, logs, and owns the entries; it changes them under this set's monitor,
  * which {@link #close()} also takes, and calls getters and instance-name {@code toString()} with no lock held. Zabbix
- * keys read the published names and the metric cells.</p>
+ * keys ({@link StateGaugeFamily}, shared by the sets of one family and instance label) read the published names and
+ * the metric cells. Lock order: this set, then the store.</p>
  */
 public final class StateGaugeSet implements GaugeSet {
 
@@ -65,16 +64,14 @@ public final class StateGaugeSet implements GaugeSet {
     private final String ownerName;
     private final Dyn dyn;
     private final Consumer<MetricDefinition> declared;
-    /** Holder name under which the family is reserved in the store. */
-    private final String holder;
-    private final boolean keysOn;
+    /** The shared keys of the family, or null for no keys. */
+    private final StateGaugeFamily shared;
 
     /** Gauges in declaration order (written by {@link #gauge}, read by the collector and Zabbix keys). */
     private final List<StateGauge> gauges = new CopyOnWriteArrayList<StateGauge>();
     /** Metrics held by this set, by name, and its Zabbix stats (guarded by this). */
     private final Map<String, StoredGauge> metrics = new LinkedHashMap<String, StoredGauge>();
     private final Map<String, String> stats = new HashMap<String, String>();
-    private final List<ZabbixKeyInfo> registered = new ArrayList<ZabbixKeyInfo>();
 
     private final ConcurrentLinkedQueue<Pending> queue = new ConcurrentLinkedQueue<Pending>();
     private final AtomicInteger pending = new AtomicInteger();
@@ -130,30 +127,26 @@ public final class StateGaugeSet implements GaugeSet {
         this.ownerName = ownerName;
         this.dyn = dyn;
         this.declared = declared;
-        this.holder = "gauge set " + this.family + " of " + ownerName;
-        this.keysOn = reserveKeys();
+        this.shared = joinFamily();
         this.seriesMax = store.seriesMax();
     }
 
-    private boolean reserveKeys() {
-        if (family == null || keys == null) {
-            return false;
+    /**
+     * Joins the shared keys of the family: sets of one family and instance label (of different libraries, groups or
+     * Modules) share its keys and discovery.
+     */
+    private StateGaugeFamily joinFamily() {
+        if (family == null || keys == null || !keys.checkPrefix(owner, "gauge set " + family + " of " + ownerName,
+                family)) {
+            return null;
         }
-        if (!store.reserveFamily(family, holder)) {
-            MetricStore.configError(owner, ownerName + ": Zabbix family '" + family + "' of a gauge set is already "
-                    + "used by " + store.familyHolder(family) + ": no keys for it.");
-            return false;
+        StateGaugeFamily f = store.joinGaugeFamily(family, instanceLabel, keys, owner, this);
+        if (f == null) {
+            MetricStore.configError(owner, ownerName + ": Zabbix family '" + family + "' of a gauge set with instance "
+                    + "label '" + instanceLabel + "' is already used by " + store.familyHolder(family)
+                    + ": no keys for it.");
         }
-        if (!keys.checkPrefix(owner, holder, family)) {
-            store.releaseFamily(family, holder);
-            return false;
-        }
-        final String[] macros = FamilyKeys.macros(new String[] { instanceLabel });
-        ZabbixKeyInfo info = keys.register(owner, holder, family + ".discovery", args -> discovery(macros[0]), -1);
-        if (info != null) {
-            registered.add(info);
-        }
-        return true;
+        return f;
     }
 
     /** @return the Zabbix family, or null */
@@ -230,7 +223,11 @@ public final class StateGaugeSet implements GaugeSet {
         gauges.add(new StateGauge(metric, stat, consts[0], consts[1], path.clone()));
         if (statName == null) {
             stats.put(stat, otelName);
-            registerStat(stat, consts[0].length);
+            if (shared != null && !store.gaugeFamilyStat(shared, stat, 1 + consts[0].length, owner)) {
+                MetricStore.configError(owner, ownerName + ": gauge '" + otelName + "' gives Zabbix key '" + family
+                        + "." + stat + "' " + (1 + consts[0].length) + " arguments, another gauge set of the family "
+                        + "gives it another number: no key for it.");
+            }
         }
     }
 
@@ -259,19 +256,8 @@ public final class StateGaugeSet implements GaugeSet {
         return new String[][] { names, values };
     }
 
-    private void registerStat(final String stat, final int constCount) {
-        if (!keysOn) {
-            return;
-        }
-        ZabbixKeyInfo info = keys.register(owner, holder, family + "." + stat, args -> value(stat, args),
-                1 + constCount);
-        if (info != null) {
-            registered.add(info);
-        }
-    }
-
     /** Zabbix value: needs the instance and every const label value; an instance not live in this set gives null. */
-    private Object value(String stat, String[] args) {
+    Object value(String stat, String[] args) {
         if (args == null || args.length == 0 || !liveNames.contains(args[0])) {
             return null;
         }
@@ -282,14 +268,6 @@ public final class StateGaugeSet implements GaugeSet {
             }
         }
         return null;
-    }
-
-    private String discovery(String macro) {
-        List<Map<String, Object>> data = new ArrayList<Map<String, Object>>();
-        for (String name : liveNames) {
-            data.add(Collections.<String, Object>singletonMap(macro, name));
-        }
-        return new JSONWriter().write(Collections.singletonMap("data", data));
     }
 
     @Override
@@ -358,7 +336,7 @@ public final class StateGaugeSet implements GaugeSet {
                 return;
             }
             for (int i = 0; i < bases.length; i++) {
-                entries.add(new Entry(accepted.get(i).obj, store.claimName(instanceLabel, bases[i])));
+                entries.add(new Entry(accepted.get(i).obj, store.claimName(instanceLabel, bases[i], accepted.get(i).obj, family)));
             }
             live = new ArrayList<Entry>(entries);
         }
@@ -460,7 +438,7 @@ public final class StateGaugeSet implements GaugeSet {
 
     private void forget(Entry e) {
         removeSeries(e);
-        store.releaseName(instanceLabel, e.name);
+        store.releaseName(instanceLabel, e.name, family);
     }
 
     /** @return names of the live instances as of the last cycle */
@@ -469,8 +447,8 @@ public final class StateGaugeSet implements GaugeSet {
     }
 
     /**
-     * Ends the set (Module stop): removes its keys, its entries and their series, and gives up its metrics, family
-     * and names. Idempotent.
+     * Ends the set (Module stop): removes its entries and their series, gives up its metrics and names, and leaves
+     * its family (the last member removes the family's keys). Idempotent.
      */
     public void close() {
         synchronized (this) {
@@ -478,10 +456,6 @@ public final class StateGaugeSet implements GaugeSet {
                 return;
             }
             closed = true;
-            for (ZabbixKeyInfo info : registered) {
-                keys.remove(info);
-            }
-            registered.clear();
             for (Entry e : entries) {
                 forget(e);
             }
@@ -491,8 +465,8 @@ public final class StateGaugeSet implements GaugeSet {
                 store.release(m);
             }
             metrics.clear();
-            if (keysOn) {
-                store.releaseFamily(family, holder);
+            if (shared != null) {
+                store.leaveGaugeFamily(shared, this);
             }
         }
         queue.clear();

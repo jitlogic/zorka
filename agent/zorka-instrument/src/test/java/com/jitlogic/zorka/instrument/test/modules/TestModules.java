@@ -39,6 +39,11 @@ public final class TestModules {
         return HttpExtTestModule.catalog();
     }
 
+    /** The Module declaring the shared DB metrics; a separate catalog, like {@link #groups()}. */
+    public static ModuleCatalog db() {
+        return DbTestModules.catalog();
+    }
+
     /** Modules declaring state gauges; a separate catalog, like {@link #groups()}. */
     public static ModuleCatalog state() {
         return StateTestModules.catalog();

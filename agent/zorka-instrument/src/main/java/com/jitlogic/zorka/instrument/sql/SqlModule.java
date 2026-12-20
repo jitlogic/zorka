@@ -29,6 +29,9 @@ import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
+import com.jitlogic.zorka.instrument.db.DbMetrics;
+import com.jitlogic.zorka.instrument.db.DbSystems;
+import com.jitlogic.zorka.instrument.db.JdbcUrl;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -59,9 +62,6 @@ public class SqlModule extends AgentModule {
         NONE
     }
 
-    /** Longest database name used as the {@code db.namespace} label of the metric. */
-    static final int MAX_NS_LABEL = 64;
-
     /** Most distinct {@code DB} values a definition remembers the parsed form of. */
     private static final int MAX_CACHED = 256;
 
@@ -81,8 +81,8 @@ public class SqlModule extends AgentModule {
         tracerModule = ctx.require(TracerModule.class);
 
         boolean stats = cfg.bool("sql.stats", true);
-        cfg.obsolete("sql.stats.mbean", "SQL statistics are the metric " + DbClientMetric.NAME
-            + ", read with the Zabbix keys " + DbClientMetric.FAMILY + ".*");
+        cfg.obsolete("sql.stats.mbean", "SQL statistics are the metric " + DbMetrics.OPERATION_DURATION
+            + ", read with the Zabbix keys " + DbMetrics.OPERATIONS_FAMILY + ".*");
         params = cfg.bool("sql.params", false);
         trace = cfg.bool("sql.trace", tracerModule.traceEnabled());
         traceTime = cfg.longValue("sql.trace.time", tracerModule.minTraceTime());
@@ -92,7 +92,7 @@ public class SqlModule extends AgentModule {
         SpyProcessor chain = null;
         if (stats) {
             List<SpyProcessor> items = new ArrayList<SpyProcessor>();
-            items.add(DbClientMetric.callStats(spy, DbClientMetric.declare(ctx.metrics())));
+            items.add(DbMetrics.operations(ctx.metrics()).stats(spy, "T"));
             if (cfg.bool("sql.tags", false)) {
                 items.add(tagsChain(cfg));
             }
@@ -198,7 +198,7 @@ public class SqlModule extends AgentModule {
                 tr.add(tracer.attr("db.namespace", "DB_NAMESPACE"));
                 break;
             case POOL:
-                tr.add(tracer.attr("db.client.connection.pool.name", "DB_POOL"));
+                tr.add(tracer.attr(DbMetrics.POOL, "DB_POOL"));
                 break;
             default:
                 break;
@@ -215,7 +215,6 @@ public class SqlModule extends AgentModule {
         final String address;
         final Integer port;
         final String namespace;
-        final String label;
         final String pool;
 
         Conn(String system, String address, Integer port, String namespace, String pool) {
@@ -223,7 +222,6 @@ public class SqlModule extends AgentModule {
             this.address = address;
             this.port = port;
             this.namespace = namespace;
-            this.label = namespace != null && namespace.length() <= MAX_NS_LABEL ? namespace : null;
             this.pool = pool;
         }
     }
@@ -241,7 +239,7 @@ public class SqlModule extends AgentModule {
             String value = db != null && kind != DbValue.NONE ? db.toString() : null;
             Conn conn;
             if (value == null) {
-                conn = empty != null ? empty : new Conn(JdbcUrl.system(null), null, null, null, null);
+                conn = empty != null ? empty : new Conn(DbSystems.OTHER_SQL, null, null, null, null);
             } else {
                 conn = cache.get(value);
                 if (conn == null) {
@@ -252,9 +250,9 @@ public class SqlModule extends AgentModule {
                 }
             }
             rec.put("DB_SYSTEM", conn.system);
-            // a label field must exist in the record, null leaves the label absent (Spy.callStats)
-            rec.put("DB_NS_LABEL", conn.label);
-            rec.put("DB_OP", null);
+            rec.put(DbMetrics.SYSTEM, conn.system);
+            // null leaves the label absent; DbMetrics drops a namespace too long for a label
+            rec.put(DbMetrics.NAMESPACE, conn.namespace);
             if (conn.address != null) {
                 rec.put("DB_ADDR", conn.address);
             }
@@ -272,7 +270,10 @@ public class SqlModule extends AgentModule {
     }
 
     private static Conn conn(String value, String dbSystem, DbValue kind) {
-        String system = dbSystem != null ? dbSystem : JdbcUrl.system(value);
+        String system = dbSystem != null ? dbSystem : DbSystems.ofJdbcUrl(value);
+        if (system == null) {
+            system = DbSystems.OTHER_SQL;
+        }
         switch (kind) {
             case URL:
                 JdbcUrl url = JdbcUrl.parse(value);

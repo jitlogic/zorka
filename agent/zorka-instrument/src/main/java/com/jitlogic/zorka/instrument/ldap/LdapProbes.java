@@ -16,7 +16,6 @@
  */
 package com.jitlogic.zorka.instrument.ldap;
 
-import com.jitlogic.zorka.api.CallMetric;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.ProbeGroup;
@@ -26,7 +25,8 @@ import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
-import com.jitlogic.zorka.instrument.sql.DbClientMetric;
+import com.jitlogic.zorka.instrument.db.DbMetrics;
+import com.jitlogic.zorka.instrument.db.DbSystems;
 
 import java.net.URI;
 import java.util.Map;
@@ -58,7 +58,7 @@ public final class LdapProbes {
     private final Spy spy;
     private final Tracer tracer;
     private final ProbeGroup group;
-    private final CallMetric metric;
+    private final DbMetrics.Operations metric;
     private final boolean trace;
     private final boolean dtrace;
     private final long traceTime;
@@ -78,7 +78,7 @@ public final class LdapProbes {
         this.trace = tm.traceEnabled();
         this.dtrace = tm.dtraceEnabled();
         this.traceTime = cfg.longValue("ldap.trace.time", tm.minTraceTime());
-        this.metric = DbClientMetric.declare(group.metrics());
+        this.metric = DbMetrics.operations(group.metrics());
     }
 
     /** @return the Probe Group {@code ldap}, which every LDAP Module registers its Probes through */
@@ -103,7 +103,7 @@ public final class LdapProbes {
      */
     public SpyProcessor begin(SpyProcessor op) {
         return spy.subchain(
-            spy.put("DB_SYSTEM", "ldap"), spy.put("DB_NS_LABEL", null), op,
+            spy.put(DbMetrics.SYSTEM, DbSystems.LDAP), op,
             trace ? spy.subchain(
                 tracer.begin(TraceTypes.DB, traceTime),
                 dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, null, null) : null,
@@ -219,9 +219,20 @@ public final class LdapProbes {
         }
     }
 
-    /** @return the metric record of a finished call (use it in {@code onSubmit}) */
+    /**
+     * @return the metric record of a finished call (use it in {@code onSubmit}): operation from {@code DB_OP},
+     *         {@code server.address} from {@code HOST} when the record has it
+     */
     public SpyProcessor stats() {
-        return DbClientMetric.callStats(spy, metric);
+        final SpyProcessor stats = metric.stats(spy, "T");
+        return safe(rec -> {
+            rec.put(DbMetrics.OPERATION, rec.get("DB_OP"));
+            Object host = rec.get("HOST");
+            if (host != null) {
+                rec.put(DbMetrics.SERVER, host);
+            }
+            return stats.process(rec);
+        });
     }
 
     /**

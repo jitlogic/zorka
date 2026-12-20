@@ -47,7 +47,7 @@ Every SQL call is a Span of Trace Type `db` with these attributes:
 
 * `db.query.text` - the SQL text;
 
-* `db.system.name` - `postgresql`, `mysql`, `oracle.db`, `microsoft.sql_server`, `ibm.db2`, `h2database`, or `other_sql`
+* `db.system.name` - `postgresql`, `mysql`, `oracle.db`, `microsoft.sql_server`, `sap.ase` (jTDS Sybase), `ibm.db2`, `h2database`, or `other_sql`
 (the jTDS driver tells it by the JDBC URL);
 
 * `server.address`, `server.port`, `db.namespace` - host, port and database name; where the driver knows the JDBC URL
@@ -65,8 +65,9 @@ The JDBC URL itself is never recorded: user names, passwords and connection prop
 ### Metrics and Zabbix keys
 
 Calls are counted in the metric `db.client.operation.duration` (seconds) with the labels `db.system.name`,
-`db.namespace` (the database name, empty when it is unknown or longer than 64 characters) and `db.operation.name`
-(empty for SQL). Failed calls count as errors with the `error.type` of the exception class. The Zabbix keys of the family
+`db.namespace` (the database name, empty when it is unknown or longer than 64 characters), `db.operation.name`
+(empty for SQL), `db.collection.name` (empty for SQL) and `server.address` (empty for SQL), in this order; the metric
+is shared with LDAP and the data stores. Failed calls count as errors with the `error.type` of the exception class. The Zabbix keys of the family
 `db.client` read it, with the label values as arguments, for example:
 
 * `db.client.calls[postgresql,shop]` - number of calls to database `shop`, `db.client.calls[]` - all calls;
@@ -76,10 +77,12 @@ Calls are counted in the metric `db.client.operation.duration` (seconds) with th
 * `db.client.time[...]`, `db.client.max[...]`, `db.client.avg1[...]`, `db.client.avg5[...]`, `db.client.avg15[...]` -
 time statistics;
 
-* `db.client.discovery` - low level discovery of the series.
+* `db.client.discovery` - low level discovery of the series, macros `{#DB_SYSTEM_NAME}`, `{#DB_NAMESPACE}`,
+`{#DB_OPERATION_NAME}`, `{#DB_COLLECTION_NAME}`, `{#SERVER_ADDRESS}`.
 
 The keys `sql.discovery`, `sql.calls`, `sql.errors`, `sql.peak`, `sql.avg5` and `sql.avg15` are gone; use the keys
-above. The Zabbix 7.0 templates of the family are in `templates/zabbix7/zorka_ldap.yaml`. With `sql.tags = yes` calls are also counted in the metric
+above. The Zabbix 7.0 templates of the family are in `templates/zabbix7/zorka_db.yaml` (templates `Zorka db` and
+`Zorka db active`). With `sql.tags = yes` calls are also counted in the metric
 `zorka.tag.duration`, labelled `zorka.tag.group` (`sql`) and `zorka.tag` (the tag of the statement), read with
 `zorka.tag.calls[sql,<tag>]` and the other `zorka.tag.*` keys.
 

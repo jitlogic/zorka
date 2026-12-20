@@ -56,5 +56,5 @@ HTTP instrumentation for WLS can be explicitly disabled by adding `http.server.i
 ### Zabbix templates
 
 
-HTTP request handling statistics are the Zabbix key family `http.server` (see [HTTP](../probes/http.server.md)), in `zorka_http_server.yaml`; SQL and LDAP statistics are the family `db.client` (see [SQL](../common/sql.md), [LDAP](../probes/ldap.md)), in `zorka_ldap.yaml`. EJB statistics are the Zabbix key family `rpc.server` (see [EJB](../probes/ejb.md)), in `zorka_ejb.yaml`; JMS statistics are the key families `messaging.process` and `messaging.client` (see [JMS](../common/jms.md)), in `zorka_jms.yaml`.
+HTTP request handling statistics are the Zabbix key family `http.server` (see [HTTP](../probes/http.server.md)), in `zorka_http_server.yaml`; SQL and LDAP statistics are the family `db.client` (see [SQL](../common/sql.md), [LDAP](../probes/ldap.md)), in `zorka_db.yaml`. EJB statistics are the Zabbix key family `rpc.server` (see [EJB](../probes/ejb.md)), in `zorka_ejb.yaml`; JMS statistics are the key families `messaging.process` and `messaging.client` (see [JMS](../common/jms.md)), in `zorka_jms.yaml`.
 

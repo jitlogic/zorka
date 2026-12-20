@@ -1,9 +1,9 @@
-metric call db.client.operation.duration unit=s zabbix=db.client labels=db.system.name,db.namespace,db.operation.name group=-
+metric call db.client.operation.duration unit=s zabbix=db.client labels=db.system.name,db.namespace,db.operation.name,db.collection.name,server.address group=-
 requires sql
 requires tracer
 sdef WASJDBC_SQL_1 chain ENTER: StringFormatProcessor{dstField="DB", expr="${THIS.dsConfig.value.jndiName}", len=-1} | custom | LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"}, TraceAttrProcessor{attrs={"db.query.text"="${SQL}", "db.system.name"="other_sql"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"db.client.connection.pool.name"="DB_POOL"}, traceId="<null>", type=1}, InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576}]}
 sdef WASJDBC_SQL_1 chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1} | TraceFlagsProcessor{checkField=null, flags=2, traceId="<null>"}
-sdef WASJDBC_SQL_1 chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | LogicalFilterProcessor{mode=0, processors=[CallStatsProcessor{labelFields=["DB_SYSTEM", "DB_NS_LABEL", "DB_OP"], timeField="T"}]}
+sdef WASJDBC_SQL_1 chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | LogicalFilterProcessor{mode=0, processors=[custom]}
 sdef WASJDBC_SQL_1 match 500: com.ibm.ws.rsadapter.jdbc.*/execut*  (Ljava/lang/String;**)**, [a=0x0001,f=0x0019]
 sdef WASJDBC_SQL_1 probe ENTER SpyArgProbe(SQL, 1)
 sdef WASJDBC_SQL_1 probe ENTER SpyArgProbe(THIS, 0)
@@ -13,7 +13,7 @@ sdef WASJDBC_SQL_1 probe ERROR SpyTimeProbe(T2)
 sdef WASJDBC_SQL_1 probe RETURN SpyTimeProbe(T2)
 sdef WASJDBC_SQL_2 chain ENTER: StringFormatProcessor{dstField="SQL", expr="${THIS.sql}", len=-1} | StringFormatProcessor{dstField="DB", expr="${THIS.dsConfig.value.jndiName}", len=-1} | custom | LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"}, TraceAttrProcessor{attrs={"db.query.text"="${SQL}", "db.system.name"="other_sql"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"db.client.connection.pool.name"="DB_POOL"}, traceId="<null>", type=1}, InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576}]}
 sdef WASJDBC_SQL_2 chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1} | TraceFlagsProcessor{checkField=null, flags=2, traceId="<null>"}
-sdef WASJDBC_SQL_2 chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | LogicalFilterProcessor{mode=0, processors=[CallStatsProcessor{labelFields=["DB_SYSTEM", "DB_NS_LABEL", "DB_OP"], timeField="T"}]}
+sdef WASJDBC_SQL_2 chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | LogicalFilterProcessor{mode=0, processors=[custom]}
 sdef WASJDBC_SQL_2 match 500: com.ibm.ws.rsadapter.jdbc.*/execut*  ()**, [a=0x0001,f=0x0019]
 sdef WASJDBC_SQL_2 probe ENTER SpyArgProbe(THIS, 0)
 sdef WASJDBC_SQL_2 probe ENTER SpyTimeProbe(T1)

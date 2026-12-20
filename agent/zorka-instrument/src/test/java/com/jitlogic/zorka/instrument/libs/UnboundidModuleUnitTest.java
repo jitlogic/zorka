@@ -174,6 +174,7 @@ public class UnboundidModuleUnitTest {
         assertEquals("ldap.example.com", a.get("server.address"));
         assertEquals(389, a.get("server.port"));
         assertEquals(1L, fixture.zabbix("db.client.calls[ldap,,connect]"));
+        assertEquals(1L, fixture.zabbix("db.client.calls[ldap,,connect,,ldap.example.com]"));
     }
 
     /**
@@ -262,6 +263,7 @@ public class UnboundidModuleUnitTest {
         assertEquals("0", a.get("db.response.status_code"));
         assertEquals("ldap.example.com", a.get("server.address"));
         assertEquals(1L, fixture.zabbix("db.client.calls[ldap,,search]"));
+        assertEquals(1L, fixture.zabbix("db.client.calls[ldap,,search,,ldap.example.com]"));
     }
 
     @Test
