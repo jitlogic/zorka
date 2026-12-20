@@ -32,7 +32,7 @@ these instructions administrator can perform basic installation and configuratio
 More detailed description of configuration options for particular subsystems (common across application servers)
 is located in Common options section: [JVM](jvm.md), [HTTP](http.md), 
 [SOAP](../probes/soap.md), [SQL](sql.md), [EJB](../probes/ejb.md), 
-[JMS](jms.md), [LDAP](ldap.md).
+[JMS](jms.md), [LDAP](../probes/ldap.md).
 Popular libraries and application frameworks are also supported out of the box:
 [Spring](../libs/spring.md), [Quartz](../libs/quartz.md) and
 [CXF](../libs/cxf.md) are supported, more to come. The complete list of built-in Modules is in

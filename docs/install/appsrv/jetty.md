@@ -32,7 +32,7 @@ In order to install zorka agent on Jetty:
 ### Configuration settings
 
 Jetty Module `servers/jetty` (created automatically, its Module Trigger is `org.eclipse.jetty`) implements standard [HTTP](../common/http.md) monitoring, so standard options
-for HTTP do apply. Also, consider [SQL](../common/sql.md) and/or [LDAP](../common/ldap.md) monitoring if your
+for HTTP do apply. Also, consider [SQL](../common/sql.md) and/or [LDAP](../probes/ldap.md) monitoring if your
 application uses SQL database(s) or LDAP. There are no other specific settings for Jetty.
 
 HTTP instrumentation for Jetty can be explicitly disabled by adding `http.instrument.jetty = no` in `zorka.properties`.

@@ -17,103 +17,39 @@
 package com.jitlogic.zorka.instrument.ldap;
 
 import com.jitlogic.zorka.api.AgentModule;
-import com.jitlogic.zorka.api.CallMetric;
-import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
-import com.jitlogic.zorka.api.SpyProcessor;
-import com.jitlogic.zorka.api.TraceTypes;
-import com.jitlogic.zorka.api.Tracer;
-import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
-import com.jitlogic.zorka.instrument.sql.DbClientMetric;
 
-import java.text.MessageFormat;
-
-/** JNDI LDAP tracing (Module {@code ldap}): {@code LDAP_SEARCH} and {@code LDAP_SEARCH_ATTRS}. */
+/**
+ * JNDI LDAP tracing (Module {@code ldap}), Probe Group {@code ldap}: {@code LDAP_SEARCH} on every
+ * {@code InitialDirContext.search} overload and {@code LDAP_BIND} on the JDK LDAP context factory (the connect and
+ * bind of {@code new InitialDirContext(env)}). The filter is recorded only when it is a {@code String}, sanitised by
+ * {@link LdapFilters#sanitize}; filter arguments, matching attributes and environment keys other than
+ * {@code java.naming.provider.url} are never read.
+ */
 public class LdapModule extends AgentModule {
 
     public LdapModule(ModuleContext ctx) {
         super(ctx);
-        TracerModule tm = ctx.require(TracerModule.class);
-        ModuleConfig cfg = ctx.config();
-        boolean trace = cfg.bool("ldap.trace", tm.traceEnabled());
-        long traceTime = cfg.longValue("ldap.trace.time", tm.minTraceTime());
-        boolean dtrace = tm.dtraceEnabled();
+        LdapProbes ldap = new LdapProbes(ctx);
         Spy spy = ctx.spy();
-        Tracer tracer = ctx.tracer();
-        CallMetric metric = DbClientMetric.declare(ctx.metrics());
 
         ZabbixModule.tagMetadata(ctx, "LDAP");
 
-        spy.add(spy.instrument("LDAP_SEARCH")
-            .onEnter(spy.fetchArg("NAME", 1), spy.fetchArg("FILTER", 2),
-                DbClientMetric.ldapLabels(spy, "search"),
-                trace ? spy.subchain(
-                    tracer.begin(TraceTypes.DB, traceTime),
-                    dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, null, null) : null,
-                    tracer.formatAttrs(ctx.agentAttrs(), "db.system.name", "ldap", "db.operation.name", "search",
-                        "ldap.base_dn", "${NAME}", "db.query.text", "${FILTER}")
-                ) : null)
-            .onError(spy.fetchError("ERR"), spy.format(Spy.ERROR_TYPE, "${ERR.class.name}"),
-                trace ? tracer.flags(Tracer.SUBMIT_TRACE) : null)
-            .onSubmit(DbClientMetric.callStats(spy, metric))
-            .include(
-                spy.byMethod(0, "javax.naming.directory.InitialDirContext", "search", null,
-                    "javax.naming.Name"),
-                spy.byMethod(0, "javax.naming.directory.InitialDirContext", "search", null,
-                    "String", "javax.naming.directory.Attributes"),
-                spy.byMethod(0, "javax.naming.directory.InitialDirContext", "search", null,
-                    "String", "String", "javax.naming.directory.SearchControls")
-            ));
-
-        spy.add(spy.instrument("LDAP_SEARCH_ATTRS")
-            .onEnter(spy.fetchArg("NAME", 1), spy.fetchArg("FILTER", 2), spy.fetchArg("ARGS", 3),
-                DbClientMetric.ldapLabels(spy, "search"),
-                trace ? spy.subchain(
-                    tracer.begin(TraceTypes.DB, traceTime),
-                    dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, null, null) : null,
-                    tracer.formatAttrs(ctx.agentAttrs(), "db.system.name", "ldap", "db.operation.name", "search",
-                        "ldap.base_dn", "${NAME}"),
-                    argsFormatter(tracer)
-                ) : null)
-            .onError(spy.fetchError("ERR"), spy.format(Spy.ERROR_TYPE, "${ERR.class.name}"))
-            .onSubmit(DbClientMetric.callStats(spy, metric))
-            .include(
-                spy.byMethod(0, "javax.naming.directory.InitialDirContext", "search", null,
-                    "String", "String", "Object[]", "javax.naming.directory.SearchControls")
-            ));
-    }
-
-    private static String text(Object obj) {
-        try {
-            return String.valueOf(obj);
-        } catch (RuntimeException e) {
-            return "<" + obj.getClass().getName() + ">";
-        }
-    }
-
-    /**
-     * Formats the search filter with its arguments ({@link MessageFormat}) into the {@code db.query.text} attribute;
-     * when that fails, records {@code <err> '<filter>' [arg, arg, ]} there instead.
-     */
-    static SpyProcessor argsFormatter(final Tracer tracer) {
-        return rec -> {
-            try {
-                tracer.newAttr("db.query.text", MessageFormat.format((String) rec.get("FILTER"), (Object[]) rec.get("ARGS")));
-            } catch (Exception e) {
-                StringBuilder sb = new StringBuilder();
-                sb.append("<err> '").append(text(rec.get("FILTER"))).append("' [");
-                Object args = rec.get("ARGS");
-                if (args instanceof Object[]) {
-                    for (Object arg : (Object[]) args) {
-                        sb.append(text(arg)).append(", ");
-                    }
-                }
-                sb.append("]");
-                tracer.newAttr("db.query.text", sb.toString());
-            }
-            return rec;
-        };
+        ldap.group().add(
+            ldap.instrument("LDAP_SEARCH")
+                .onEnter(spy.fetchArg("BASE", 1), spy.fetchArg("FILTER", 2),
+                    ldap.begin("search"), ldap.searchAttrs())
+                .onError(spy.fetchError("ERR"), ldap.error())
+                .onSubmit(ldap.stats())
+                .include(spy.byMethod(0, "javax.naming.directory.InitialDirContext", "search", null)),
+            ldap.instrument("LDAP_BIND")
+                .onEnter(spy.fetchArg("ENV", 1), ldap.begin("bind"),
+                    ldap.trace() ? LdapProbes.jndiServer("ENV") : null, ldap.serverAttrs())
+                .onError(spy.fetchError("ERR"), ldap.error())
+                .onSubmit(ldap.stats())
+                .include(spy.byMethod(0, "com.sun.jndi.ldap.LdapCtxFactory", "getInitialContext", null,
+                    "java.util.Hashtable")));
     }
 }

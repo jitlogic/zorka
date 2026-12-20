@@ -305,7 +305,7 @@ public class SqlModuleUnitTest {
         define("postgresql", SqlModule.DbValue.NAME);
         execute("SELECT 1", "shop");
         Map<String, Object> rec = new HashMap<String, Object>();
-        rec.put("NAME", "dc=example,dc=com");
+        rec.put("BASE", "dc=example,dc=com");
         rec.put("FILTER", "(cn=ann)");
         rec.put("T", 1000000L);
         assertNotNull(fixture.run("LDAP_SEARCH", rec, Spy.ON_ENTER, Spy.ON_RETURN, Spy.ON_SUBMIT));

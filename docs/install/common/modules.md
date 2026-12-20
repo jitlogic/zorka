@@ -143,9 +143,12 @@ driver Module or listed in `modules`; options: [SQL](sql.md);
 * `jdbc/wasjdbc` - IBM WebSphere JDBC adapter; Module Trigger: `com.ibm.ws.rsadapter.jdbc`; options: [SQL](sql.md);
 
 * `ldap` - JNDI LDAP client tracing; Module Triggers: `javax.naming.directory.InitialDirContext`,
-`javax.naming.spi.NamingManager`; options: [LDAP](ldap.md);
+`javax.naming.spi.NamingManager`; options: [LDAP](../probes/ldap.md);
 
-* `libs/unboundid` - UnboundID LDAP SDK tracing; Module Trigger: `com.unboundid.ldap`; options: [LDAP](ldap.md);
+* `ldap/spring` - Spring LDAP tracing (`LdapTemplate` and every other `LdapOperations`, `ContextSource` binds); Module
+Trigger: `org.springframework.ldap`; options: [LDAP](../probes/ldap.md);
+
+* `libs/unboundid` - UnboundID LDAP SDK tracing; Module Trigger: `com.unboundid.ldap`; options: [LDAP](../probes/ldap.md);
 
 ### Libraries and languages
 

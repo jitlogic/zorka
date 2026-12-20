@@ -1,0 +1,88 @@
+group ldap optional=no enabled=yes
+metric call db.client.operation.duration unit=s zabbix=db.client labels=db.system.name,db.namespace,db.operation.name group=ldap
+requires tracer
+sdef SPRING_LDAP_BIND chain ENTER: LogicalFilterProcessor{mode=0, processors=[ConstValProcessor{dst="DB_SYSTEM", val="ldap"}, ConstValProcessor{dst="DB_NS_LABEL", val=null}, ConstValProcessor{dst="DB_OP", val="bind"}, LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"}, InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576}, TraceAttrProcessor{attrs={"db.system.name"="ldap"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"db.operation.name"="DB_OP"}, traceId="<null>", type=1}]}]}
+sdef SPRING_LDAP_BIND chain ERROR: custom
+sdef SPRING_LDAP_BIND chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["DB_SYSTEM", "DB_NS_LABEL", "DB_OP"], timeField="T"}
+sdef SPRING_LDAP_BIND group ldap
+sdef SPRING_LDAP_BIND guard ldap
+sdef SPRING_LDAP_BIND match 500: org.springframework.ldap.core.ContextSource/getContext  (Ljava/lang/String;Ljava/lang/String;**)**, [a=0x0000,f=0x101c]
+sdef SPRING_LDAP_BIND probe ENTER SpyTimeProbe(T1)
+sdef SPRING_LDAP_BIND probe ERROR SpyReturnProbe(ERR)
+sdef SPRING_LDAP_BIND probe ERROR SpyTimeProbe(T2)
+sdef SPRING_LDAP_BIND probe RETURN SpyTimeProbe(T2)
+sdef SPRING_LDAP_OP chain ENTER: LogicalFilterProcessor{mode=0, processors=[ConstValProcessor{dst="DB_SYSTEM", val="ldap"}, ConstValProcessor{dst="DB_NS_LABEL", val=null}, GetterProcessor{attrChain=["methodName"], dstField="DB_OP", srcField=".CTX"}, LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"}, InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576}, TraceAttrProcessor{attrs={"db.system.name"="ldap"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"db.operation.name"="DB_OP"}, traceId="<null>", type=1}]}]} | LogicalFilterProcessor{mode=0, processors=[custom, custom]}
+sdef SPRING_LDAP_OP chain ERROR: custom
+sdef SPRING_LDAP_OP chain RETURN: custom | custom
+sdef SPRING_LDAP_OP chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["DB_SYSTEM", "DB_NS_LABEL", "DB_OP"], timeField="T"}
+sdef SPRING_LDAP_OP group ldap
+sdef SPRING_LDAP_OP guard ldap
+sdef SPRING_LDAP_OP match 500: org.springframework.ldap.core.LdapOperations/(authenticate|lookup|lookupContext|list|listBindings|bind|unbind|rebind|rename|modifyAttributes|searchForContext|searchForStream|findOne|findForStream|findAll|findByDn|create|update|delete|executeReadOnly|executeReadWrite)  (**)Ljava/lang/Object;, [a=0x0000,f=0x101c]
+sdef SPRING_LDAP_OP match 500: org.springframework.ldap.core.LdapOperations/(authenticate|lookup|lookupContext|list|listBindings|bind|unbind|rebind|rename|modifyAttributes|searchForContext|searchForStream|findOne|findForStream|findAll|findByDn|create|update|delete|executeReadOnly|executeReadWrite)  (**)Ljava/util/List;, [a=0x0000,f=0x101c]
+sdef SPRING_LDAP_OP match 500: org.springframework.ldap.core.LdapOperations/(authenticate|lookup|lookupContext|list|listBindings|bind|unbind|rebind|rename|modifyAttributes|searchForContext|searchForStream|findOne|findForStream|findAll|findByDn|create|update|delete|executeReadOnly|executeReadWrite)  (**)Ljava/util/stream/Stream;, [a=0x0000,f=0x101c]
+sdef SPRING_LDAP_OP match 500: org.springframework.ldap.core.LdapOperations/(authenticate|lookup|lookupContext|list|listBindings|bind|unbind|rebind|rename|modifyAttributes|searchForContext|searchForStream|findOne|findForStream|findAll|findByDn|create|update|delete|executeReadOnly|executeReadWrite)  (**)Lorg/springframework/ldap/core/DirContextOperations;, [a=0x0000,f=0x101c]
+sdef SPRING_LDAP_OP match 500: org.springframework.ldap.core.LdapOperations/(authenticate|lookup|lookupContext|list|listBindings|bind|unbind|rebind|rename|modifyAttributes|searchForContext|searchForStream|findOne|findForStream|findAll|findByDn|create|update|delete|executeReadOnly|executeReadWrite)  (**)Z, [a=0x0000,f=0x101c]
+sdef SPRING_LDAP_OP match 500: org.springframework.ldap.core.LdapOperations/find  (Lorg/springframework/ldap/query/LdapQuery;**)Ljava/util/List;, [a=0x0000,f=0x101c]
+sdef SPRING_LDAP_OP match 500: org.springframework.ldap.core.LdapOperations/search  (Lorg/springframework/ldap/query/LdapQuery;**)Ljava/util/List;, [a=0x0000,f=0x101c]
+sdef SPRING_LDAP_OP match 500: org.springframework.ldap.core.LdapOperations/searchForObject  (Lorg/springframework/ldap/query/LdapQuery;**)Ljava/lang/Object;, [a=0x0000,f=0x101c]
+sdef SPRING_LDAP_OP probe ENTER SpyArgProbe(ARG1, 1)
+sdef SPRING_LDAP_OP probe ENTER SpyTimeProbe(T1)
+sdef SPRING_LDAP_OP probe ERROR SpyReturnProbe(ERR)
+sdef SPRING_LDAP_OP probe ERROR SpyTimeProbe(T2)
+sdef SPRING_LDAP_OP probe RETURN SpyReturnProbe(RET)
+sdef SPRING_LDAP_OP probe RETURN SpyTimeProbe(T2)
+sdef SPRING_LDAP_OP_VOID chain ENTER: LogicalFilterProcessor{mode=0, processors=[ConstValProcessor{dst="DB_SYSTEM", val="ldap"}, ConstValProcessor{dst="DB_NS_LABEL", val=null}, GetterProcessor{attrChain=["methodName"], dstField="DB_OP", srcField=".CTX"}, LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"}, InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576}, TraceAttrProcessor{attrs={"db.system.name"="ldap"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"db.operation.name"="DB_OP"}, traceId="<null>", type=1}]}]} | LogicalFilterProcessor{mode=0, processors=[custom, custom]}
+sdef SPRING_LDAP_OP_VOID chain ERROR: custom
+sdef SPRING_LDAP_OP_VOID chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["DB_SYSTEM", "DB_NS_LABEL", "DB_OP"], timeField="T"}
+sdef SPRING_LDAP_OP_VOID group ldap
+sdef SPRING_LDAP_OP_VOID guard ldap
+sdef SPRING_LDAP_OP_VOID match 500: org.springframework.ldap.core.LdapOperations/(authenticate|lookup|lookupContext|list|listBindings|bind|unbind|rebind|rename|modifyAttributes|searchForContext|searchForStream|findOne|findForStream|findAll|findByDn|create|update|delete|executeReadOnly|executeReadWrite)  (**)V, [a=0x0000,f=0x101c]
+sdef SPRING_LDAP_OP_VOID match 500: org.springframework.ldap.core.LdapOperations/search  (Lorg/springframework/ldap/core/SearchExecutor;**)V, [a=0x0000,f=0x101c]
+sdef SPRING_LDAP_OP_VOID match 500: org.springframework.ldap.core.LdapOperations/search  (Lorg/springframework/ldap/query/LdapQuery;**)V, [a=0x0000,f=0x101c]
+sdef SPRING_LDAP_OP_VOID probe ENTER SpyArgProbe(ARG1, 1)
+sdef SPRING_LDAP_OP_VOID probe ENTER SpyTimeProbe(T1)
+sdef SPRING_LDAP_OP_VOID probe ERROR SpyReturnProbe(ERR)
+sdef SPRING_LDAP_OP_VOID probe ERROR SpyTimeProbe(T2)
+sdef SPRING_LDAP_OP_VOID probe RETURN SpyTimeProbe(T2)
+sdef SPRING_LDAP_SEARCH chain ENTER: LogicalFilterProcessor{mode=0, processors=[ConstValProcessor{dst="DB_SYSTEM", val="ldap"}, ConstValProcessor{dst="DB_NS_LABEL", val=null}, GetterProcessor{attrChain=["methodName"], dstField="DB_OP", srcField=".CTX"}, LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"}, InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576}, TraceAttrProcessor{attrs={"db.system.name"="ldap"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"db.operation.name"="DB_OP"}, traceId="<null>", type=1}]}]} | LogicalFilterProcessor{mode=0, processors=[custom, custom]}
+sdef SPRING_LDAP_SEARCH chain ERROR: custom
+sdef SPRING_LDAP_SEARCH chain RETURN: custom | custom
+sdef SPRING_LDAP_SEARCH chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["DB_SYSTEM", "DB_NS_LABEL", "DB_OP"], timeField="T"}
+sdef SPRING_LDAP_SEARCH group ldap
+sdef SPRING_LDAP_SEARCH guard ldap
+sdef SPRING_LDAP_SEARCH match 500: org.springframework.ldap.core.LdapOperations/find  (Ljavax/naming/Name;Lorg/springframework/ldap/filter/Filter;**)Ljava/util/List;, [a=0x0000,f=0x101c]
+sdef SPRING_LDAP_SEARCH match 500: org.springframework.ldap.core.LdapOperations/search  (Ljava/lang/String;Ljava/lang/String;**)Ljava/util/List;, [a=0x0000,f=0x101c]
+sdef SPRING_LDAP_SEARCH match 500: org.springframework.ldap.core.LdapOperations/search  (Ljavax/naming/Name;Ljava/lang/String;**)Ljava/util/List;, [a=0x0000,f=0x101c]
+sdef SPRING_LDAP_SEARCH match 500: org.springframework.ldap.core.LdapOperations/searchForObject  (Ljava/lang/String;Ljava/lang/String;**)Ljava/lang/Object;, [a=0x0000,f=0x101c]
+sdef SPRING_LDAP_SEARCH match 500: org.springframework.ldap.core.LdapOperations/searchForObject  (Ljavax/naming/Name;Ljava/lang/String;**)Ljava/lang/Object;, [a=0x0000,f=0x101c]
+sdef SPRING_LDAP_SEARCH probe ENTER SpyArgProbe(ARG1, 1)
+sdef SPRING_LDAP_SEARCH probe ENTER SpyArgProbe(ARG2, 2)
+sdef SPRING_LDAP_SEARCH probe ENTER SpyTimeProbe(T1)
+sdef SPRING_LDAP_SEARCH probe ERROR SpyReturnProbe(ERR)
+sdef SPRING_LDAP_SEARCH probe ERROR SpyTimeProbe(T2)
+sdef SPRING_LDAP_SEARCH probe RETURN SpyReturnProbe(RET)
+sdef SPRING_LDAP_SEARCH probe RETURN SpyTimeProbe(T2)
+sdef SPRING_LDAP_SEARCH_VOID chain ENTER: LogicalFilterProcessor{mode=0, processors=[ConstValProcessor{dst="DB_SYSTEM", val="ldap"}, ConstValProcessor{dst="DB_NS_LABEL", val=null}, GetterProcessor{attrChain=["methodName"], dstField="DB_OP", srcField=".CTX"}, LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"}, InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576}, TraceAttrProcessor{attrs={"db.system.name"="ldap"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"db.operation.name"="DB_OP"}, traceId="<null>", type=1}]}]} | LogicalFilterProcessor{mode=0, processors=[custom, custom]}
+sdef SPRING_LDAP_SEARCH_VOID chain ERROR: custom
+sdef SPRING_LDAP_SEARCH_VOID chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["DB_SYSTEM", "DB_NS_LABEL", "DB_OP"], timeField="T"}
+sdef SPRING_LDAP_SEARCH_VOID group ldap
+sdef SPRING_LDAP_SEARCH_VOID guard ldap
+sdef SPRING_LDAP_SEARCH_VOID match 500: org.springframework.ldap.core.LdapOperations/search  (Ljava/lang/String;Ljava/lang/String;**)V, [a=0x0000,f=0x101c]
+sdef SPRING_LDAP_SEARCH_VOID match 500: org.springframework.ldap.core.LdapOperations/search  (Ljavax/naming/Name;Ljava/lang/String;**)V, [a=0x0000,f=0x101c]
+sdef SPRING_LDAP_SEARCH_VOID probe ENTER SpyArgProbe(ARG1, 1)
+sdef SPRING_LDAP_SEARCH_VOID probe ENTER SpyArgProbe(ARG2, 2)
+sdef SPRING_LDAP_SEARCH_VOID probe ENTER SpyTimeProbe(T1)
+sdef SPRING_LDAP_SEARCH_VOID probe ERROR SpyReturnProbe(ERR)
+sdef SPRING_LDAP_SEARCH_VOID probe ERROR SpyTimeProbe(T2)
+sdef SPRING_LDAP_SEARCH_VOID probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.proxy.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger org.springframework.ldap

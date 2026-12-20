@@ -67,9 +67,7 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `job.quartz.stateful`: Quartz: whether the job is stateful (Quartz 1.x).
 
-* `ldap.base_dn`: the search base of an LDAP search (the distinguished name the search starts from), set on `db` Spans of LDAP calls.
-
-* `ldap.bind_dn`: the distinguished name an LDAP bind authenticates as (never the password), set on the `db` Span of a bind.
+* `ldap.base_dn`: search base of an LDAP search (the distinguished name the search starts from), set on `db` Spans of LDAP searches only.
 
 * `breaker.group`: the group of a circuit breaker command (Hystrix command group).
 

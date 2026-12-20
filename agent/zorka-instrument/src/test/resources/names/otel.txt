@@ -41,6 +41,8 @@ network.peer.port
 server.address
 server.port
 db.namespace
+db.response.returned_rows
+db.response.status_code
 db.client.connection.pool.name
 db.query.parameter.<key>
 http.request.method

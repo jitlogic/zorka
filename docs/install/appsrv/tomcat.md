@@ -14,7 +14,7 @@ Tomcat monitoring provides the following things:
 * access to tomcat-specific JMX metrics - thread pools, request processors, JSPs, servlets etc.
 
 * standard metrics provided by Zorka instrumentation - [HTTP](../common/http.md), [SQL](../common/sql.md),
- [LDAP](../common/ldap.md) etc. (in some cases adequate Modules need to be created and configured);
+ [LDAP](../probes/ldap.md) etc. (in some cases adequate Modules need to be created and configured);
 
 * tracing for certain types of requests: [HTTP](../common/http.md), [SQL](../common/sql.md) etc.;
 
@@ -41,7 +41,7 @@ In order to install zorka agent on Tomcat:
 ### Configuration settings
 
 Tomcat Modules `apache/tomcat` and `apache/catalina` (created automatically, their Module Triggers are `org.apache.tomcat`, `org.apache.catalina` and `org.apache.coyote`) implement standard [HTTP](../common/http.md) monitoring, so standard options
-for HTTP do apply. Also, consider [SQL](../common/sql.md) and/or [LDAP](../common/ldap.md) monitoring if your
+for HTTP do apply. Also, consider [SQL](../common/sql.md) and/or [LDAP](../probes/ldap.md) monitoring if your
 application uses SQL database(s) and/or LDAP. Modules for frameworks and libraries, eg. [Spring](../libs/spring.md)
 should also be considered. There are no specific settings for Tomcat.
 
@@ -65,5 +65,5 @@ pools, servlets and JSP pages through Tomcat's JMX beans and the `tomcat.*` keys
 
 HTTP request handling statistics are the Zabbix key family `http.server` (see [HTTP](../common/http.md)), in
 `zorka_http.yaml`; SQL and LDAP statistics are the family `db.client` (see [SQL](../common/sql.md),
-[LDAP](../common/ldap.md)), in `zorka_ldap.yaml`.
+[LDAP](../probes/ldap.md)), in `zorka_ldap.yaml`.
 

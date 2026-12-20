@@ -29,7 +29,6 @@ job.quartz.concurrency_disallowed
 job.quartz.stateful
 breaker.group
 ldap.base_dn
-ldap.bind_dn
 camel.context.name
 messaging.message.body
 messaging.jms.message.timestamp

@@ -12,7 +12,7 @@ doc-idx-3: 70
 GlassFish is a reference J2EE implementation. It uses OSGi for modularity and Grizzly as web container. Both
 [HTTP](../common/http.md) and [EJB](../probes/ejb.md). There is also partial support for GlassFish default
 [REST](../probes/jaxrs.md) implementation. All common things, eg. [SQL](../common/sql.md), [JMS](../common/jms.md)
-or [LDAP](../common/ldap.md) are available as soon as proper Modules are created (automatically, or listed in `modules` in `zorka.properties`).
+or [LDAP](../probes/ldap.md) are available as soon as proper Modules are created (automatically, or listed in `modules` in `zorka.properties`).
 
 Zorka has been tested on GlassFish 4.0. It might require additional tweaks for previous versions.
 

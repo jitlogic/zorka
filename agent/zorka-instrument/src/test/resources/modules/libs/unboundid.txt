@@ -1,17 +1,24 @@
-metric call db.client.operation.duration unit=s zabbix=db.client labels=db.system.name,db.namespace,db.operation.name group=-
+group ldap optional=no enabled=yes
+metric call db.client.operation.duration unit=s zabbix=db.client labels=db.system.name,db.namespace,db.operation.name group=ldap
 requires tracer
-sdef UNBOUNDID_BIND chain ENTER: LogicalFilterProcessor{mode=0, processors=[ConstValProcessor{dst="DB_SYSTEM", val="ldap"}, ConstValProcessor{dst="DB_NS_LABEL", val=null}, ConstValProcessor{dst="DB_OP", val="bind"}]} | LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"}, InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576}, TraceAttrProcessor{attrs={"db.operation.name"="bind", "db.system.name"="ldap", "ldap.bind_dn"="${REQ.bindDN}"}, traceId="<null>", type=2}]}
-sdef UNBOUNDID_BIND chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1}
+sdef UNBOUNDID_BIND chain ENTER: LogicalFilterProcessor{mode=0, processors=[ConstValProcessor{dst="DB_SYSTEM", val="ldap"}, ConstValProcessor{dst="DB_NS_LABEL", val=null}, ConstValProcessor{dst="DB_OP", val="bind"}, LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"}, InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576}, TraceAttrProcessor{attrs={"db.system.name"="ldap"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"db.operation.name"="DB_OP"}, traceId="<null>", type=1}]}]} | LogicalFilterProcessor{mode=0, processors=[GetterProcessor{attrChain=["connectedAddress"], dstField="HOST", srcField="THIS"}, GetterProcessor{attrChain=["connectedPort"], dstField="PORT", srcField="THIS"}, LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"server.address"="HOST"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"server.port"="PORT"}, traceId="<null>", type=1}]}]}
+sdef UNBOUNDID_BIND chain ERROR: GetterProcessor{attrChain=["resultCode", "intValue"], dstField="RC", srcField="ERR"} | custom
+sdef UNBOUNDID_BIND chain RETURN: GetterProcessor{attrChain=["resultCode", "intValue"], dstField="RC", srcField="RET"} | custom
 sdef UNBOUNDID_BIND chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["DB_SYSTEM", "DB_NS_LABEL", "DB_OP"], timeField="T"}
+sdef UNBOUNDID_BIND group ldap
+sdef UNBOUNDID_BIND guard ldap
 sdef UNBOUNDID_BIND match 500: com.unboundid.ldap.sdk.LDAPConnection/bind  (Lcom/unboundid/ldap/sdk/BindRequest;**)Lcom/unboundid/ldap/sdk/BindResult;, [a=0x0000,f=0x0019]
-sdef UNBOUNDID_BIND probe ENTER SpyArgProbe(REQ, 1)
+sdef UNBOUNDID_BIND probe ENTER SpyArgProbe(THIS, 0)
 sdef UNBOUNDID_BIND probe ENTER SpyTimeProbe(T1)
 sdef UNBOUNDID_BIND probe ERROR SpyReturnProbe(ERR)
 sdef UNBOUNDID_BIND probe ERROR SpyTimeProbe(T2)
+sdef UNBOUNDID_BIND probe RETURN SpyReturnProbe(RET)
 sdef UNBOUNDID_BIND probe RETURN SpyTimeProbe(T2)
-sdef UNBOUNDID_CONNECT chain ENTER: LogicalFilterProcessor{mode=0, processors=[ConstValProcessor{dst="DB_SYSTEM", val="ldap"}, ConstValProcessor{dst="DB_NS_LABEL", val=null}, ConstValProcessor{dst="DB_OP", val="connect"}]} | LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"}, InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576}, TraceAttrProcessor{attrs={"db.operation.name"="connect", "db.system.name"="ldap"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"server.address"="HOST"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"server.port"="PORT"}, traceId="<null>", type=1}]}
-sdef UNBOUNDID_CONNECT chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1}
+sdef UNBOUNDID_CONNECT chain ENTER: LogicalFilterProcessor{mode=0, processors=[ConstValProcessor{dst="DB_SYSTEM", val="ldap"}, ConstValProcessor{dst="DB_NS_LABEL", val=null}, ConstValProcessor{dst="DB_OP", val="connect"}, LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"}, InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576}, TraceAttrProcessor{attrs={"db.system.name"="ldap"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"db.operation.name"="DB_OP"}, traceId="<null>", type=1}]}]} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"server.address"="HOST"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"server.port"="PORT"}, traceId="<null>", type=1}]}
+sdef UNBOUNDID_CONNECT chain ERROR: GetterProcessor{attrChain=["resultCode", "intValue"], dstField="RC", srcField="ERR"} | custom
 sdef UNBOUNDID_CONNECT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["DB_SYSTEM", "DB_NS_LABEL", "DB_OP"], timeField="T"}
+sdef UNBOUNDID_CONNECT group ldap
+sdef UNBOUNDID_CONNECT guard ldap
 sdef UNBOUNDID_CONNECT match 500: com.unboundid.ldap.sdk.LDAPConnection/connect  (Ljava/lang/String;Ljava/net/InetAddress;II**)V, [a=0x0000,f=0x0019]
 sdef UNBOUNDID_CONNECT probe ENTER SpyArgProbe(HOST, 1)
 sdef UNBOUNDID_CONNECT probe ENTER SpyArgProbe(PORT, 3)
@@ -19,14 +26,19 @@ sdef UNBOUNDID_CONNECT probe ENTER SpyTimeProbe(T1)
 sdef UNBOUNDID_CONNECT probe ERROR SpyReturnProbe(ERR)
 sdef UNBOUNDID_CONNECT probe ERROR SpyTimeProbe(T2)
 sdef UNBOUNDID_CONNECT probe RETURN SpyTimeProbe(T2)
-sdef UNBOUNDID_SEARCH chain ENTER: LogicalFilterProcessor{mode=0, processors=[ConstValProcessor{dst="DB_SYSTEM", val="ldap"}, ConstValProcessor{dst="DB_NS_LABEL", val=null}, ConstValProcessor{dst="DB_OP", val="search"}]} | LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"}, InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576}, TraceAttrProcessor{attrs={"db.operation.name"="search", "db.query.text"="${REQ.filter}", "db.system.name"="ldap", "ldap.base_dn"="${REQ.baseDN}"}, traceId="<null>", type=2}]}
-sdef UNBOUNDID_SEARCH chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1}
+sdef UNBOUNDID_SEARCH chain ENTER: LogicalFilterProcessor{mode=0, processors=[ConstValProcessor{dst="DB_SYSTEM", val="ldap"}, ConstValProcessor{dst="DB_NS_LABEL", val=null}, ConstValProcessor{dst="DB_OP", val="search"}, LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"}, InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576}, TraceAttrProcessor{attrs={"db.system.name"="ldap"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"db.operation.name"="DB_OP"}, traceId="<null>", type=1}]}]} | LogicalFilterProcessor{mode=0, processors=[GetterProcessor{attrChain=["connectedAddress"], dstField="HOST", srcField="THIS"}, GetterProcessor{attrChain=["connectedPort"], dstField="PORT", srcField="THIS"}, LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"server.address"="HOST"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"server.port"="PORT"}, traceId="<null>", type=1}]}, GetterProcessor{attrChain=["baseDN"], dstField="BASE", srcField="REQ"}, GetterProcessor{attrChain=["filter"], dstField="FILTER_OBJ", srcField="REQ"}, custom, custom]}
+sdef UNBOUNDID_SEARCH chain ERROR: GetterProcessor{attrChain=["resultCode", "intValue"], dstField="RC", srcField="ERR"} | custom
+sdef UNBOUNDID_SEARCH chain RETURN: GetterProcessor{attrChain=["resultCode", "intValue"], dstField="RC", srcField="RET"} | GetterProcessor{attrChain=["entryCount"], dstField="ROWS", srcField="RET"} | custom
 sdef UNBOUNDID_SEARCH chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["DB_SYSTEM", "DB_NS_LABEL", "DB_OP"], timeField="T"}
+sdef UNBOUNDID_SEARCH group ldap
+sdef UNBOUNDID_SEARCH guard ldap
 sdef UNBOUNDID_SEARCH match 500: com.unboundid.ldap.sdk.LDAPConnection/search  (Lcom/unboundid/ldap/sdk/SearchRequest;**)Lcom/unboundid/ldap/sdk/SearchResult;, [a=0x0000,f=0x0019]
 sdef UNBOUNDID_SEARCH probe ENTER SpyArgProbe(REQ, 1)
+sdef UNBOUNDID_SEARCH probe ENTER SpyArgProbe(THIS, 0)
 sdef UNBOUNDID_SEARCH probe ENTER SpyTimeProbe(T1)
 sdef UNBOUNDID_SEARCH probe ERROR SpyReturnProbe(ERR)
 sdef UNBOUNDID_SEARCH probe ERROR SpyTimeProbe(T2)
+sdef UNBOUNDID_SEARCH probe RETURN SpyReturnProbe(RET)
 sdef UNBOUNDID_SEARCH probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]

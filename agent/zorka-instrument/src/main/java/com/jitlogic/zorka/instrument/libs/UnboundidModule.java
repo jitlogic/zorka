@@ -17,76 +17,56 @@
 package com.jitlogic.zorka.instrument.libs;
 
 import com.jitlogic.zorka.api.AgentModule;
-import com.jitlogic.zorka.api.CallMetric;
-import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
-import com.jitlogic.zorka.api.TraceTypes;
-import com.jitlogic.zorka.api.Tracer;
-import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
-import com.jitlogic.zorka.instrument.sql.DbClientMetric;
+import com.jitlogic.zorka.instrument.ldap.LdapProbes;
 
 /**
- * UnboundID LDAP SDK tracing (Module {@code libs/unboundid}): {@code UNBOUNDID_CONNECT}, {@code _BIND}, {@code _SEARCH}.
- * Every public {@code connect} overload of {@code LDAPConnection} ends in {@code connect(String, InetAddress, int, int)}:
- * only that one is matched, so a connect is one Span and one count.
+ * UnboundID LDAP SDK tracing (Module {@code libs/unboundid}), Probe Group {@code ldap}: {@code UNBOUNDID_CONNECT},
+ * {@code _BIND}, {@code _SEARCH}. Every public {@code connect} overload of {@code LDAPConnection} ends in
+ * {@code connect(String, InetAddress, int, int)}: only that one is matched, so a connect is one Span and one count.
+ * Bind and search record the connected server, the result code and (search) the entry count and the sanitised
+ * filter; never the bind DN or the bind request's credentials.
  */
 public class UnboundidModule extends AgentModule {
 
+    private static final String CONNECTION = "com.unboundid.ldap.sdk.LDAPConnection";
+
     public UnboundidModule(ModuleContext ctx) {
         super(ctx);
-        TracerModule tm = ctx.require(TracerModule.class);
-        ModuleConfig cfg = ctx.config();
-        boolean trace = cfg.bool("ldap.trace", tm.traceEnabled());
-        long traceTime = cfg.longValue("ldap.trace.time", tm.minTraceTime());
-        boolean dtrace = tm.dtraceEnabled();
+        LdapProbes ldap = new LdapProbes(ctx);
         Spy spy = ctx.spy();
-        Tracer tracer = ctx.tracer();
-        CallMetric metric = DbClientMetric.declare(ctx.metrics());
+        boolean trace = ldap.trace();
 
-        spy.add(spy.instrument("UNBOUNDID_CONNECT")
-            .onEnter(spy.fetchArg("HOST", 1), spy.fetchArg("PORT", 3),
-                DbClientMetric.ldapLabels(spy, "connect"),
-                trace ? spy.subchain(
-                    tracer.begin(TraceTypes.DB, traceTime),
-                    dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, null, null) : null,
-                    tracer.formatAttrs(ctx.agentAttrs(), "db.system.name", "ldap", "db.operation.name", "connect"),
-                    tracer.attr("server.address", "HOST"),
-                    tracer.attr("server.port", "PORT")
-                ) : null)
-            .onError(spy.fetchError("ERR"), spy.format(Spy.ERROR_TYPE, "${ERR.class.name}"))
-            .onSubmit(DbClientMetric.callStats(spy, metric))
-            .include(spy.byMethod(0, "com.unboundid.ldap.sdk.LDAPConnection", "connect", "void",
-                "java.lang.String", "java.net.InetAddress", "int", "int")));
-
-        spy.add(spy.instrument("UNBOUNDID_BIND")
-            .onEnter(spy.fetchArg("REQ", 1),
-                DbClientMetric.ldapLabels(spy, "bind"),
-                trace ? spy.subchain(
-                    tracer.begin(TraceTypes.DB, traceTime),
-                    dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, null, null) : null,
-                    tracer.formatAttrs(ctx.agentAttrs(), "ldap.bind_dn", "${REQ.bindDN}", "db.system.name", "ldap",
-                        "db.operation.name", "bind")
-                ) : null)
-            .onError(spy.fetchError("ERR"), spy.format(Spy.ERROR_TYPE, "${ERR.class.name}"))
-            .onSubmit(DbClientMetric.callStats(spy, metric))
-            .include(spy.byMethod(0, "com.unboundid.ldap.sdk.LDAPConnection", "bind",
-                "com.unboundid.ldap.sdk.BindResult", "com.unboundid.ldap.sdk.BindRequest")));
-
-        spy.add(spy.instrument("UNBOUNDID_SEARCH")
-            .onEnter(spy.fetchArg("REQ", 1),
-                DbClientMetric.ldapLabels(spy, "search"),
-                trace ? spy.subchain(
-                    tracer.begin(TraceTypes.DB, traceTime),
-                    dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, null, null) : null,
-                    tracer.formatAttrs(ctx.agentAttrs(), "ldap.base_dn", "${REQ.baseDN}", "db.system.name", "ldap",
-                        "db.operation.name", "search", "db.query.text", "${REQ.filter}")
-                ) : null)
-            .onError(spy.fetchError("ERR"), spy.format(Spy.ERROR_TYPE, "${ERR.class.name}"))
-            .onSubmit(DbClientMetric.callStats(spy, metric))
-            .include(spy.byMethod(0, "com.unboundid.ldap.sdk.LDAPConnection", "search",
-                "com.unboundid.ldap.sdk.SearchResult", "com.unboundid.ldap.sdk.SearchRequest")));
+        ldap.group().add(
+            ldap.instrument("UNBOUNDID_CONNECT")
+                .onEnter(spy.fetchArg("HOST", 1), spy.fetchArg("PORT", 3), ldap.begin("connect"), ldap.serverAttrs())
+                .onError(spy.fetchError("ERR"), spy.get("RC", "ERR", "resultCode", "intValue"), ldap.error())
+                .onSubmit(ldap.stats())
+                .include(spy.byMethod(0, CONNECTION, "connect", "void",
+                    "java.lang.String", "java.net.InetAddress", "int", "int")),
+            ldap.instrument("UNBOUNDID_BIND")
+                .onEnter(spy.fetchArg("THIS", 0), ldap.begin("bind"),
+                    trace ? spy.subchain(spy.get("HOST", "THIS", "connectedAddress"),
+                        spy.get("PORT", "THIS", "connectedPort"), ldap.serverAttrs()) : null)
+                .onReturn(spy.fetchRetVal("RET"), spy.get("RC", "RET", "resultCode", "intValue"), ldap.returned())
+                .onError(spy.fetchError("ERR"), spy.get("RC", "ERR", "resultCode", "intValue"), ldap.error())
+                .onSubmit(ldap.stats())
+                .include(spy.byMethod(0, CONNECTION, "bind",
+                    "com.unboundid.ldap.sdk.BindResult", "com.unboundid.ldap.sdk.BindRequest")),
+            ldap.instrument("UNBOUNDID_SEARCH")
+                .onEnter(spy.fetchArg("THIS", 0), spy.fetchArg("REQ", 1), ldap.begin("search"),
+                    trace ? spy.subchain(spy.get("HOST", "THIS", "connectedAddress"),
+                        spy.get("PORT", "THIS", "connectedPort"), ldap.serverAttrs(),
+                        spy.get("BASE", "REQ", "baseDN"), spy.get("FILTER_OBJ", "REQ", "filter"),
+                        LdapProbes.text("FILTER", "FILTER_OBJ"), ldap.searchAttrs()) : null)
+                .onReturn(spy.fetchRetVal("RET"), spy.get("RC", "RET", "resultCode", "intValue"),
+                    spy.get("ROWS", "RET", "entryCount"), ldap.returned())
+                .onError(spy.fetchError("ERR"), spy.get("RC", "ERR", "resultCode", "intValue"), ldap.error())
+                .onSubmit(ldap.stats())
+                .include(spy.byMethod(0, CONNECTION, "search",
+                    "com.unboundid.ldap.sdk.SearchResult", "com.unboundid.ldap.sdk.SearchRequest")));
 
         ZabbixModule.tagMetadata(ctx, "LDAP");
     }
