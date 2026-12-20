@@ -123,6 +123,10 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `spring.data.operation`: the Spring Data template or repository operation on whose thread a store Span begins.
 
+* `spring.mvc.view.name`: the view of a Spring MVC response: the view name (`mvc/greeting`); `redirect` or `forward` for a name that starts with `redirect:` or `forward:` (the rest can carry URLs, ids and query strings); the simple class name of a `View` object that has no name.
+
+* `spring.mvc.view.render_duration`: the time in seconds Spring MVC spent in `DispatcherServlet.render`, view resolution included (a double).
+
 ## Attribute values
 
 * `rpc.system=ejb`: `rpc.system` of an Enterprise JavaBeans call.
@@ -148,8 +152,6 @@ Attributes of a Span that are not OpenTelemetry names.
 * `jaxrs.server.request.duration`: the duration of a JAX-RS (Jersey, CXF REST) server request in seconds, per HTTP method; a histogram with an error count.
 
 * `soap.server.request.duration`: the duration of a SOAP service call (Axis2, CXF) in seconds, per `rpc.service` and `rpc.method`.
-
-* `spring.handler.duration`: the duration of a Spring MVC handler method in seconds, per `code.function.name`.
 
 * `zorka.tag.duration`: the duration in seconds of calls, by `zorka.tag.group` and `zorka.tag` (Zabbix family `zorka.tag`), e.g. per tag of a classifier (`http.tags`).
 
@@ -188,8 +190,6 @@ Attributes of a Span that are not OpenTelemetry names.
 * `jaxrs.server`: the same keys for `jaxrs.server.request.duration` (label method).
 
 * `soap.server`: the same keys for `soap.server.request.duration` (labels `rpc.service`, `rpc.method`).
-
-* `spring.handler`: the same keys for `spring.handler.duration` (label `code.function.name`).
 
 * `activemq`: keys that read the ActiveMQ broker itself (`activemq.health`).
 

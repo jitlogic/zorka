@@ -12,8 +12,8 @@ doc-idx-3: 40
 Spring support is provided by Modules `libs/spring` and `libs/spring5` distributed with zorka agent. The hooks of
 Spring 5, 6 and 7 are always registered. The Modules provide monitoring of the following Spring components:
 
-* Spring Web MVC - handler (controller) invocations (`code.function.name`, `zorka.call.arg.<i>` and
-`zorka.call.result` trace attributes, the metric `spring.handler.duration`);
+* Spring Web MVC - the route, handler method, resolved exception and view render of a request, as attributes of the
+`http` server Span (Module `http/spring-mvc`, see [http.server](../probes/http.server.md));
 
 * Spring HTTP client - `RestTemplate` requests (`http` Spans with `url.full`, `server.address`, `server.port`, the
 metric `http.client.request.duration`);
@@ -48,16 +48,16 @@ The following spring-related properties in `zorka.properties` can be set (along 
 * `spring.trace = ${tracer}` - enables or disables tracing and basic trace attributes for instrumented
 methods from Spring library;
 
-* `spring.trace.time = ${tracer.min.trace.time}` - minimum execution time for traced spring methods to be
-submitted as separate trace;
+* `spring.trace.time` - obsolete, ignored (the agent logs a warning when it is set): no Probe of Module `libs/spring5`
+reads it any more;
 
 * `spring.stats = yes` - enables or disables statistics collection for Spring;
 
-* `spring.stats.mbean` - obsolete: Spring statistics are the metrics `spring.handler.duration`,
-`http.client.request.duration`, `messaging.client.operation.duration` and `messaging.process.duration`; the agent
+* `spring.stats.mbean` - obsolete: Spring statistics are the metrics `http.client.request.duration`,
+`messaging.client.operation.duration` and `messaging.process.duration`; the agent
 logs a warning when the key is set;
 
-* Spring Web MVC handler invocations belong to the Probe Group [http.server](../probes/http.server.md) and the Spring
+* Spring Web MVC belongs to the Probe Group [http.server](../probes/http.server.md) and the Spring
 HTTP client (`RestTemplate`) to [http.client](../probes/http.client.md); they are switched by `http.server.instrument`
 and `http.client.instrument`, and traced following `http.trace` and `http.trace.time`;
 

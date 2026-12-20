@@ -1,7 +1,12 @@
 package com.jitlogic.zorka.instrument.http;
 
-import com.example.http.TestRequest;
-import com.example.http.TestResponse;
+import com.example.http.mvc.DispatcherType;
+import com.example.http.mvc.MvcChain;
+import com.example.http.mvc.MvcHandlerMethod;
+import com.example.http.mvc.MvcModelAndView;
+import com.example.http.mvc.MvcRequest;
+import com.example.http.mvc.MvcResponse;
+import com.example.http.mvc.Scenario;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.instrument.test.support.HttpDispatchFixture;
 import org.junit.After;
@@ -14,8 +19,8 @@ import static org.junit.Assert.*;
 
 /**
  * Privacy at defaults through the real dispatch: a request with a secret in the query, a cookie, the
- * {@code Authorization} header and a handler argument ({@code SPRING_WEB_INVOCABLE_HANDLER}) leaves no secret in any
- * Span; with header capture on, only the listed, allowed header is recorded.
+ * {@code Authorization} header and a redirect view whose URL carries a secret ({@code SPRING_MVC_RENDER}) leaves no
+ * secret in any Span; with header capture on, only the listed, allowed header is recorded.
  */
 public class HttpPrivacyDispatchUnitTest {
 
@@ -29,26 +34,31 @@ public class HttpPrivacyDispatchUnitTest {
     }
 
     private List<TraceRecord> request(String... props) throws Exception {
-        f = HttpDispatchFixture.start(new String[]{"http", "apache/catalina", "libs/spring5"}, props);
-        final Object handler = f.instantiate("org.springframework.web.method.support.InvocableHandlerMethod");
+        f = HttpDispatchFixture.start(new String[]{"http", "apache/catalina", "http/spring-mvc"}, props);
+        Scenario scenario = new Scenario();
+        scenario.chain = new MvcChain(MvcHandlerMethod.show());
+        scenario.view = new MvcModelAndView("redirect:/next?token=SECRET4", null);
+        final Object dispatcher = f.instantiate("org.springframework.web.servlet.DispatcherServlet", scenario);
+        final MvcRequest req = MvcRequest.of(DispatcherType.REQUEST, "POST", "/p", "/p");
+        req.query("t=SECRET1");
+        req.param("t", "SECRET1");
+        req.header("Cookie", "s=SECRET2");
+        req.header("Authorization", "Bearer SECRET3");
+        req.header("X-Test", "v");
+        final MvcResponse res = new MvcResponse();
         Object servlet = f.instantiate("com.example.http.TestServlet", (Runnable) () -> {
             try {
-                handler.getClass().getMethod("doInvoke", Object[].class)
-                    .invoke(handler, (Object) new Object[]{"{\"token\":\"SECRET4\"}"});
+                dispatcher.getClass().getMethod("dispatch", javax.servlet.http.HttpServletRequest.class,
+                    javax.servlet.http.HttpServletResponse.class).invoke(dispatcher, req, res);
             } catch (Exception e) {
                 throw new IllegalStateException(e);
             }
         });
         Object valve = f.instantiate("org.apache.catalina.core.StandardEngineValve", servlet);
-        TestRequest req = new TestRequest("POST", "/p")
-            .query("t=SECRET1")
-            .param("t", "SECRET1")
-            .header("Cookie", "s=SECRET2")
-            .header("Authorization", "Bearer SECRET3")
-            .header("X-Test", "v");
-        valve.getClass().getMethod("invoke", Object.class, Object.class).invoke(valve, req, new TestResponse(200));
+        valve.getClass().getMethod("invoke", Object.class, Object.class).invoke(valve, req, res);
         List<TraceRecord> spans = f.spans();
-        assertEquals(spans.toString(), 2, spans.size());
+        assertEquals(spans.toString(), 1, spans.size());
+        assertEquals("redirect", f.attrs(spans.get(0)).get("spring.mvc.view.name"));
         return spans;
     }
 

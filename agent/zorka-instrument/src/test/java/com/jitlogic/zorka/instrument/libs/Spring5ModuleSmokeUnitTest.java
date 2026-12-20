@@ -6,7 +6,6 @@ import com.jitlogic.zorka.core.spy.TracerLib;
 import com.jitlogic.zorka.instrument.libs.fake.FakeClientRequest;
 import com.jitlogic.zorka.instrument.libs.fake.FakeClientResponse;
 import com.jitlogic.zorka.instrument.libs.fake.FakeClientResponse7;
-import com.jitlogic.zorka.instrument.libs.fake.FakeHandlerMethod;
 import com.jitlogic.zorka.instrument.libs.fake.FakeHttpHeaders;
 import com.jitlogic.zorka.instrument.libs.fake.FakeRabbit;
 import com.jitlogic.zorka.instrument.test.support.ContextHeaders;
@@ -58,52 +57,6 @@ public class Spring5ModuleSmokeUnitTest {
         return ((Number) fixture.zabbix(key)).longValue();
     }
 
-    // MVC handler
-
-    @Test
-    public void invocableHandlerRecordsSpringTraceAndOneCallOfTheHandlerMetric() {
-        start(false);
-        Map<String, Object> rec = new HashMap<String, Object>();
-        rec.put("THIS", new FakeHandlerMethod());
-        rec.put("ARGS", new Object[]{"alice", 3});
-        rec.put("RSLT", "alice3");
-        rec.put("T", 2000000L);
-
-        Map<String, Object> out = fixture.run("SPRING_WEB_INVOCABLE_HANDLER", rec,
-            SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
-        Map<String, Object> attrs = fixture.traceAttrs();
-        String fn = FakeHandlerMethod.ShopController.class.getName() + ".cart";
-
-        assertNotNull(out);
-        assertEquals(attrs.toString(), fn, attrs.get("code.function.name"));
-        assertNull("no arguments", attrs.get("zorka.call.arg.0"));
-        assertNull("no result", attrs.get("zorka.call.result"));
-        for (Object v : attrs.values()) {
-            assertFalse(String.valueOf(v), String.valueOf(v).contains("alice"));
-        }
-        assertEquals("spring", fixture.traceType());
-        assertEquals(fn, out.get("FN"));
-        for (String k : new String[]{"CLASS", "METHOD", "ARG[0]", "ARG[1]", "RSLT"}) {
-            assertFalse(k, attrs.containsKey(k));
-        }
-        assertEquals(1L, calls("spring.handler.calls[]"));
-        assertEquals(1L, calls("spring.handler.calls[" + fn + "]"));
-    }
-
-    @Test
-    public void invocableHandlerCountsWithTracingOff() {
-        start(false, "spring.trace", "no");
-        Map<String, Object> rec = new HashMap<String, Object>();
-        rec.put("THIS", new FakeHandlerMethod());
-        rec.put("ARGS", new Object[]{"alice", 3});
-        rec.put("T", 2000000L);
-
-        fixture.run("SPRING_WEB_INVOCABLE_HANDLER", rec, SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
-
-        assertNull(fixture.traceAttrs().get("code.function.name"));
-        assertEquals(1L, calls("spring.handler.calls[]"));
-    }
-
     @Test
     public void obsoleteStatsMbeanKeyWarnsOnce() {
         try (com.jitlogic.zorka.instrument.test.support.LogCapture log =
@@ -122,14 +75,13 @@ public class Spring5ModuleSmokeUnitTest {
     @Test
     public void webProbesFollowTheirProbeGroups() {
         start(false, "http.server.instrument", "no");
-        assertFalse(fixture.sdefs().containsKey("SPRING_WEB_INVOCABLE_HANDLER"));
         assertTrue(fixture.sdefs().containsKey("SPRING_WEB_HTTP_CLIENT"));
         assertTrue(fixture.sdefs().containsKey("SPRING_AMQP_RABBIT_SEND"));
         fixture.close();
 
         start(false, "http.client.instrument", "no");
-        assertTrue(fixture.sdefs().containsKey("SPRING_WEB_INVOCABLE_HANDLER"));
         assertFalse(fixture.sdefs().containsKey("SPRING_WEB_HTTP_CLIENT"));
+        assertTrue(fixture.sdefs().containsKey("SPRING_AMQP_RABBIT_SEND"));
     }
 
     // RestTemplate client

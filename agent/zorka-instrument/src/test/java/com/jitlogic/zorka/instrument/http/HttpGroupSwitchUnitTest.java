@@ -13,9 +13,9 @@ import static org.junit.Assert.*;
 public class HttpGroupSwitchUnitTest {
 
     private static final String[] MODULES = {"http", "apache/catalina", "servers/jetty", "servers/undertow",
-        "servers/grizzly", "libs/spring5", "apache/httpclient", "jvm"};
+        "servers/grizzly", "libs/spring5", "http/spring-mvc", "apache/httpclient", "jvm"};
     private static final String[] SERVER_PROBES = {"SERVLET_HTTP", "CATALINA_HTTP", "JETTY_HTTP", "UNDERTOW_HTTP_2",
-        "GRIZZLY_HTTP", "SPRING_WEB_INVOCABLE_HANDLER"};
+        "GRIZZLY_HTTP", "SPRING_MVC_HANDLER", "SPRING_MVC_EXCEPTION", "SPRING_MVC_RENDER"};
     private static final String[] CLIENT_PROBES = {"SPRING_WEB_HTTP_CLIENT", "APACHE_HTTPCLIENT3_EXECUTE",
         "APACHE_HTTPCLIENT_4_DO_EXECUTE", "SUN_HTTP_CLIENT_CONNECT"};
 

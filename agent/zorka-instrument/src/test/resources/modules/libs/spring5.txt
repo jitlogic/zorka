@@ -4,7 +4,6 @@ metric call http.client.request.duration unit=s zabbix=http.client labels=http.r
 metric call http.server.request.duration unit=s zabbix=http.server labels=http.request.method,http.route,http.response.status_code group=http.server
 metric call messaging.client.operation.duration unit=s zabbix=messaging.client labels=messaging.system,messaging.operation.name group=-
 metric call messaging.process.duration unit=s zabbix=messaging.process labels=messaging.system,messaging.operation.name group=-
-metric call spring.handler.duration unit=s zabbix=spring.handler labels=code.function.name group=-
 metric gauge http.server.active_requests unit={request} zabbix=http.server.active_requests labels= group=http.server
 requires http
 requires tracer
@@ -57,16 +56,6 @@ sdef SPRING_WEB_HTTP_CLIENT probe ERROR SpyReturnProbe(EX)
 sdef SPRING_WEB_HTTP_CLIENT probe ERROR SpyTimeProbe(T2)
 sdef SPRING_WEB_HTTP_CLIENT probe RETURN SpyReturnProbe(RESP)
 sdef SPRING_WEB_HTTP_CLIENT probe RETURN SpyTimeProbe(T2)
-sdef SPRING_WEB_INVOCABLE_HANDLER chain ENTER: GetterProcessor{attrChain=["beanType"], dstField="BT", srcField="THIS"} | StringFormatProcessor{dstField="FN", expr="${BT.name}.${THIS.method.name}", len=-1} | LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="spring"}, DTraceInputProcessor{addFlags=1048576, defFlags=0}, TraceAttrProcessor{attrs={"code.function.name"="${FN}"}, traceId="<null>", type=2}]}
-sdef SPRING_WEB_INVOCABLE_HANDLER chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${EX.class.name}", len=-1}
-sdef SPRING_WEB_INVOCABLE_HANDLER chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["FN"], timeField="T"}
-sdef SPRING_WEB_INVOCABLE_HANDLER group http.server
-sdef SPRING_WEB_INVOCABLE_HANDLER match 500: org.springframework.web.method.support.InvocableHandlerMethod/doInvoke  (**)**, [a=0x0000,f=0x0019]
-sdef SPRING_WEB_INVOCABLE_HANDLER probe ENTER SpyArgProbe(THIS, 0)
-sdef SPRING_WEB_INVOCABLE_HANDLER probe ENTER SpyTimeProbe(T1)
-sdef SPRING_WEB_INVOCABLE_HANDLER probe ERROR SpyReturnProbe(EX)
-sdef SPRING_WEB_INVOCABLE_HANDLER probe ERROR SpyTimeProbe(T2)
-sdef SPRING_WEB_INVOCABLE_HANDLER probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]

@@ -19,10 +19,10 @@ import java.util.Map;
 import java.util.function.BiConsumer;
 
 /**
- * Spring 5 (Module {@code libs/spring5}): MVC handler invocation ({@code SPRING_WEB_INVOCABLE_HANDLER}, Probe Group
- * {@code http.server}), {@code RestTemplate} client requests ({@code SPRING_WEB_HTTP_CLIENT}, an outer client begin
- * point in Probe Group {@code http.client}) and RabbitMQ sends and receives ({@code SPRING_AMQP_RABBIT_SEND},
- * {@code SPRING_AMQP_RABBIT_RECV}).
+ * Spring 5 (Module {@code libs/spring5}): {@code RestTemplate} client requests ({@code SPRING_WEB_HTTP_CLIENT}, an outer
+ * client begin point in Probe Group {@code http.client}) and RabbitMQ sends and receives
+ * ({@code SPRING_AMQP_RABBIT_SEND}, {@code SPRING_AMQP_RABBIT_RECV}). Spring MVC route, handler, resolved exception
+ * and view render are the Module {@code http/spring-mvc}.
  */
 public class Spring5Module extends AgentModule {
 
@@ -33,10 +33,10 @@ public class Spring5Module extends AgentModule {
         ModuleConfig cfg = ctx.config();
 
         boolean trace = cfg.bool("spring.trace", tm.traceEnabled());
-        long traceTime = cfg.longValue("spring.trace.time", tm.minTraceTime());
         boolean stats = cfg.bool("spring.stats", true);
-        cfg.obsolete("spring.stats.mbean", "Spring statistics are the metrics spring.handler.duration, "
-            + "http.client.request.duration and the messaging metrics");
+        cfg.obsolete("spring.stats.mbean", "Spring statistics are the metrics http.client.request.duration and the "
+            + "messaging metrics");
+        cfg.obsolete("spring.trace.time", "no Probe of libs/spring5 reads it any more");
         cfg.obsolete("spring.instrument.all", "use http.server.instrument");
         cfg.obsolete("spring.instrument.invocable.handler", "use http.server.instrument");
         cfg.obsolete("spring.http.client", "use http.client.instrument");
@@ -45,33 +45,11 @@ public class Spring5Module extends AgentModule {
         boolean dtrace = tm.dtraceEnabled();
         int dtraceFlags = tm.dtraceInputFlags();
 
-        invocableHandler(http, trace, traceTime, stats, dtrace);
         httpClient(http);
 
         if (cfg.bool("spring.amqp.rabbit", true)) {
             rabbit(trace, stats, dtrace, dtraceFlags);
         }
-    }
-
-    private void invocableHandler(HttpModule http, boolean trace, long traceTime, boolean stats, boolean dtrace) {
-        Spy spy = ctx.spy();
-        Tracer tracer = ctx.tracer();
-        CallMetric duration = stats ? ctx.metrics().call("spring.handler.duration", "s", "spring.handler",
-            "code.function.name") : null;
-        // Not a begin point: it runs inside the server Span, so it carries no guard. No arguments or result.
-        http.serverGroup().add(spy.instrument("SPRING_WEB_INVOCABLE_HANDLER")
-            .onEnter(spy.fetchArg("THIS", 0),
-                spy.get("BT", "THIS", "beanType"),
-                spy.format("FN", "${BT.name}.${THIS.method.name}"),
-                trace ? spy.subchain(
-                    tracer.begin(TraceTypes.SPRING, traceTime),
-                    dtrace ? tracer.dtraceInput(0, Tracer.DFK_CLIENT) : null,
-                    tracer.formatAttrs(ctx.agentAttrs(), "code.function.name", "${FN}")
-                ) : null)
-            .onError(spy.fetchError("EX"), spy.format(Spy.ERROR_TYPE, "${EX.class.name}"))
-            .onSubmit(stats ? spy.callStats(duration, "T", "FN") : null)
-            .include(spy.byMethod(0, "org.springframework.web.method.support.InvocableHandlerMethod", "doInvoke",
-                null)));
     }
 
     /** {@code RestTemplate}'s request execution: an outer client begin point of the HTTP span model. */

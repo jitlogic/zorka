@@ -71,7 +71,7 @@ public class SpringModuleUnitTest {
     public void unsetKeyCreatesSpring5ModuleWithoutWarning() {
         Set<String> names = sdefNames(null);
 
-        assertTrue(names.toString(), names.contains("SPRING_WEB_INVOCABLE_HANDLER"));
+        assertTrue(names.toString(), names.contains("SPRING_WEB_HTTP_CLIENT"));
         assertEquals(warnings.toString(), 0, warnings.size());
     }
 

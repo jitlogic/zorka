@@ -55,6 +55,8 @@ messaging.rabbitmq.message.content_type
 messaging.rabbitmq.message.priority
 messaging.rabbitmq.message.header.<key>
 spring.data.operation
+spring.mvc.view.name
+spring.mvc.view.render_duration
 
 [values]
 rpc.system=ejb
@@ -71,7 +73,6 @@ job.duration
 zorka.tag.duration
 jaxrs.server.request.duration
 soap.server.request.duration
-spring.handler.duration
 
 [zabbix]
 messaging.process
@@ -94,5 +95,4 @@ http.server.active_requests
 http.client
 jaxrs.server
 soap.server
-spring.handler
 tomcat

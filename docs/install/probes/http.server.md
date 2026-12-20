@@ -13,7 +13,7 @@ The Probe Group `http.server` traces and counts the HTTP requests a JVM serves. 
 one call in `http.server.request.duration`, however many begin points it passes: a request that enters through the
 Tomcat engine valve and then reaches a servlet is begun by the valve, and the servlet's Probe runs as an inner call
 of it. Its settings are read by Module `http`, which the container Modules (`apache/catalina`, `servers/jetty`,
-`servers/undertow`, `servers/wls`, `servers/grizzly`) and `libs/spring5` create; Module `http` is itself created by
+`servers/undertow`, `servers/wls`, `servers/grizzly`), `libs/spring5` and `http/spring-mvc` create; Module `http` is itself created by
 its Module Triggers `javax.servlet` and `jakarta.servlet`.
 
 ## Key and default
@@ -28,8 +28,8 @@ its Module Triggers `javax.servlet` and `jakarta.servlet`.
 
 ## Libraries and Boot lines
 
-- Servlet API `javax.servlet` up to 4.0 and `jakarta.servlet` from 5.0 (Probe `SERVLET_HTTP` serves both). Tomcat (embedded or standalone), Jetty with the `org.eclipse.jetty.servlet` handler, Undertow, Spring Web from 5.x, Oracle WebLogic and Grizzly (GlassFish).
-- Boot lines: the servlet API, `tomcat-embed-core`, `jetty-servlet`, `undertow-core` and `spring-web` are managed by every Boot line. WebLogic and Grizzly are not managed by any Boot line; no e2e stack.
+- Servlet API `javax.servlet` up to 4.0 and `jakarta.servlet` from 5.0 (Probe `SERVLET_HTTP` serves both). Tomcat (embedded or standalone), Jetty with the `org.eclipse.jetty.servlet` handler, Undertow, Spring Web MVC (`spring-webmvc`) from 5.x, Oracle WebLogic and Grizzly (GlassFish).
+- Boot lines: the servlet API, `tomcat-embed-core`, `jetty-servlet`, `undertow-core` and `spring-webmvc` are managed by every Boot line. WebLogic and Grizzly are not managed by any Boot line; no e2e stack.
 
 ## Probes
 
@@ -37,13 +37,24 @@ its Module Triggers `javax.servlet` and `jakarta.servlet`.
 - Probe `CATALINA_HTTP` (Module `apache/catalina`): hooks `org.apache.catalina.core.StandardEngineValve#invoke`; begins the request of Tomcat and records cookies, parameters and response headers when switched on.
 - Probe `JETTY_HTTP` (Module `servers/jetty`): hooks `org.eclipse.jetty.servlet.ServletHandler#doHandle`; begins the request of Jetty.
 - Probe `UNDERTOW_HTTP_2` (Module `servers/undertow`): hooks `io.undertow.server.Connectors#executeRootHandler`; begins the request of Undertow from its exchange.
-- Probe `SPRING_WEB_INVOCABLE_HANDLER` (Module `libs/spring5`): hooks `org.springframework.web.method.support.InvocableHandlerMethod#doInvoke`; records the handler method (`code.function.name`) and counts it in `spring.handler.duration`; it records no arguments and no result.
+- Probe `SPRING_MVC_HANDLER` (Module `http/spring-mvc`): hooks `org.springframework.web.servlet.DispatcherServlet#getHandler`; records the route (`http.route`) and, for an annotated controller method, `code.function.name` (`<controller class>.<method>`). Not a begin point: it runs inside the request's server Span. It records no arguments and no result.
+- Probe `SPRING_MVC_EXCEPTION` (Module `http/spring-mvc`): hooks `DispatcherServlet#processHandlerException`; marks the request as failed (`error.type` is the exception class) when the exception is resolved into a status of 500 or more, or when no resolver resolves it and `DispatcherServlet` rethrows it. An exception resolved into a status below 500 (a `409` answered by an `@ExceptionHandler`) records no `error.type`.
+- Probe `SPRING_MVC_RENDER` (Module `http/spring-mvc`): hooks `DispatcherServlet#render`; records `spring.mvc.view.name` and `spring.mvc.view.render_duration`. It reads no model value and no rendered output.
 - Probe `WLS_HTTP` (Module `servers/wls`) and Probe `GRIZZLY_HTTP` (Module `servers/grizzly`): count the requests of WebLogic and Grizzly in the metrics of the group, with route `(unmatched)`.
 
 ## Trace Types and attributes
 
-- Trace Type `http`; technology attribute `span.kind` (`SERVER`); attributes `http.request.method`, `url.path` (the path, never the query), `url.scheme`, `server.address`, `server.port`, `client.address`, `network.protocol.version`, `user_agent.original`, `http.request.body.size` (when the request declares a length), `http.response.status_code`, `http.route` (when a framework Module sets the route template), `enduser.id` (the authenticated user), `error.type` and `exception.message` (a failed request), `servlet.info` (a servlet that no container Probe begun). With capture switched on: `http.request.header.<key>`, `http.response.header.<key>`, `http.request.param.<key>`, `http.request.cookie.<key>`, `http.response.cookie.<key>`. Names are described in `install/common/names.md`.
+- Trace Type `http`; technology attribute `span.kind` (`SERVER`); attributes `http.request.method`, `url.path` (the path, never the query), `url.scheme`, `server.address`, `server.port`, `client.address`, `network.protocol.version`, `user_agent.original`, `http.request.body.size` (when the request declares a length), `http.response.status_code`, `http.route` (when a framework Module sets the route template, for example Spring MVC), `enduser.id` (the authenticated user), `error.type` and `exception.message` (a failed request), `servlet.info` (a servlet that no container Probe begun). With capture switched on: `http.request.header.<key>`, `http.response.header.<key>`, `http.request.param.<key>`, `http.request.cookie.<key>`, `http.response.cookie.<key>`. Names are described in `install/common/names.md`.
 - Other Modules add to the server Span through Module `http`: an attribute, the route and a handled error, from the request thread or, after the request was registered under a key, from any thread. The request ends once, at its terminal event, whichever thread reports it.
+
+## Spring MVC
+
+Module `http/spring-mvc` (Module Trigger `org.springframework.web.servlet`) adds the Spring MVC data to the server Span of the request. It has no Span, metric or Zabbix family of its own: the route is the label of `http.server.request.duration`, which replaces the former `spring.handler.duration`, and the Spring `spring` Span of the handler is gone. One registration serves Spring Framework 5.3 (`javax.servlet`) and 6.0 to 7.1 (`jakarta.servlet`).
+
+- `http.route`: the pattern Spring matched, without the context path (`/mvc/items/{id}`); the static-resource catch-all `/**` counts as a match. Only the first (`REQUEST`) dispatch of a request sets it: a forward, an include, an `/error` dispatch or an asynchronous dispatch never replaces the route or the handler. A request that no mapping matched (including requests that never reach `DispatcherServlet`) has no `http.route` and is counted with the route `(unmatched)`, so URLs with ids never become series.
+- `code.function.name`: `<controller class>.<method>` of the handler method, set with the route. Functional endpoints (`RouterFunction`) and `HttpRequestHandler`s have a route but no `code.function.name`.
+- `error.type`: follows the OpenTelemetry HTTP rules. An exception resolved into a 4xx response records none; a resolved 5xx and an unresolved exception record the exception class. The request still ends in exactly one terminal event, with the status the application sent.
+- `spring.mvc.view.name`: the view of the response: its name (`mvc/greeting`), `redirect` or `forward` for a name that starts with `redirect:` or `forward:` (the rest can carry URLs, ids and query strings), or the simple class name of a `View` object that has no name. `spring.mvc.view.render_duration`: seconds spent in `DispatcherServlet.render`, view resolution included. The view is recorded in every dispatch type; a later render (an error view) overwrites the earlier one.
 
 ## Metrics
 
@@ -57,4 +68,5 @@ its Module Triggers `javax.servlet` and `jakarta.servlet`.
 
 ## Limits
 
+- Spring MVC: the render Probe does not depend on the template engine, but only Thymeleaf is tested; handler arguments, results and a per-handler metric are not recorded.
 - Not covered: request and response bodies; the query string (never recorded); reactive servers (WebFlux on Netty) and asynchronous servlet requests that end on another thread, which later Modules add through the same request state. Unsupported backends: see `docs/UNSUPPORTED_BACKENDS.md`.
