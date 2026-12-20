@@ -22,9 +22,11 @@ import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.IntSupplier;
@@ -52,6 +54,8 @@ public final class MetricStore {
     private final Map<String, StoredMetric<?>> metrics = new LinkedHashMap<String, StoredMetric<?>>();
     /** Zabbix family to the name of the metric that holds it (guarded by this). */
     private final Map<String, String> families = new HashMap<String, String>();
+    /** Instance names of gauge sets in use, per instance label (guarded by this). */
+    private final Map<String, Set<String>> names = new HashMap<String, Set<String>>();
     private final List<MetricListener> listeners = new CopyOnWriteArrayList<MetricListener>();
     private final List<Observer> observers = new CopyOnWriteArrayList<Observer>();
 
@@ -78,7 +82,17 @@ public final class MetricStore {
      * @return the metric, or null after a configuration error (a different definition under the same name): nothing
      *         is held
      */
-    public synchronized StoredMetric<?> declare(MetricDefinition def, Extension owner) {
+    public StoredMetric<?> declare(MetricDefinition def, Extension owner) {
+        return declare(def, owner, -1);
+    }
+
+    /**
+     * Declares a metric as {@link #declare(MetricDefinition, Extension)} does, with its own series cap when it is
+     * created (an existing metric keeps its cap).
+     *
+     * @param seriesCap the most series of a new metric, or -1 for {@code metrics.series.max}
+     */
+    public synchronized StoredMetric<?> declare(MetricDefinition def, Extension owner, int seriesCap) {
         StoredMetric<?> known = metrics.get(def.otelName());
         if (known != null) {
             if (!known.definition().equals(def)) {
@@ -89,7 +103,7 @@ public final class MetricStore {
             known.references++;
             return known;
         }
-        StoredMetric<?> m = create(def, owner);
+        StoredMetric<?> m = create(def, owner, seriesCap >= 0 ? seriesCap : seriesMax.getAsInt());
         m.references = 1;
         String family = def.zabbixFamily();
         if (family != null) {
@@ -97,7 +111,8 @@ public final class MetricStore {
             if (holder != null) {
                 m.rejectFamily();
                 configError(owner, "Zabbix family '" + family + "' of metric '" + def.otelName()
-                        + "' is already used by metric '" + holder + "': no keys for it.");
+                        + "' is already used by " + (metrics.containsKey(holder) ? "metric '" + holder + "'" : holder)
+                        + ": no keys for it.");
             } else {
                 families.put(family, def.otelName());
             }
@@ -109,8 +124,7 @@ public final class MetricStore {
         return m;
     }
 
-    private StoredMetric<?> create(MetricDefinition def, Extension owner) {
-        int max = seriesMax.getAsInt();
+    private StoredMetric<?> create(MetricDefinition def, Extension owner, int max) {
         switch (def.kind()) {
             case CALL:
                 return new StoredCall(def, owner, max);
@@ -134,6 +148,64 @@ public final class MetricStore {
         }
         for (MetricListener l : listeners) {
             l.metricRemoved(metric);
+        }
+    }
+
+    /** @return {@code metrics.series.max}, read now */
+    public int seriesMax() {
+        return seriesMax.getAsInt();
+    }
+
+    /**
+     * Reserves a Zabbix family for a holder other than a metric (a gauge set): families of metrics and gauge sets
+     * share one namespace.
+     *
+     * @return false when the family is already used (nothing reserved)
+     */
+    public synchronized boolean reserveFamily(String family, String holder) {
+        if (families.containsKey(family)) {
+            return false;
+        }
+        families.put(family, holder);
+        return true;
+    }
+
+    /** @return the holder of a family (a metric name or what {@link #reserveFamily} was given), or null */
+    public synchronized String familyHolder(String family) {
+        return families.get(family);
+    }
+
+    /** Gives up a family reserved by {@link #reserveFamily}, if the holder still holds it. */
+    public synchronized void releaseFamily(String family, String holder) {
+        if (holder.equals(families.get(family))) {
+            families.remove(family);
+        }
+    }
+
+    /**
+     * Claims an instance name under an instance label, unique agent-wide: {@code base} when free, else
+     * {@code base#2}, {@code base#3}, ….
+     *
+     * @return the claimed name
+     */
+    public synchronized String claimName(String label, String base) {
+        Set<String> taken = names.get(label);
+        if (taken == null) {
+            taken = new HashSet<String>();
+            names.put(label, taken);
+        }
+        String name = base;
+        for (int i = 2; !taken.add(name); i++) {
+            name = base + "#" + i;
+        }
+        return name;
+    }
+
+    /** Releases a name claimed by {@link #claimName}. */
+    public synchronized void releaseName(String label, String name) {
+        Set<String> taken = names.get(label);
+        if (taken != null && taken.remove(name) && taken.isEmpty()) {
+            names.remove(label);
         }
     }
 

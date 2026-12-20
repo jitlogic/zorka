@@ -2,6 +2,7 @@ package com.jitlogic.zorka.core.ext;
 
 import com.jitlogic.zorka.api.CallMetric;
 import com.jitlogic.zorka.api.CounterMetric;
+import com.jitlogic.zorka.api.GaugeSet;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyDefinition;
 import com.jitlogic.zorka.api.SpyMatcher;
@@ -185,6 +186,11 @@ final class GuardedSpy implements Spy {
     @Override
     public SpyProcessor callEnter(CallMetric metric) {
         return spy.callEnter(metric);
+    }
+
+    @Override
+    public SpyProcessor trackState(GaugeSet set, String objField, String instanceField) {
+        return spy.trackState(set, objField, instanceField);
     }
 
     @Override

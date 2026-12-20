@@ -55,4 +55,14 @@ public interface Metrics {
      * logged once, and the other observers still run.
      */
     void onCollect(Runnable observer);
+
+    /**
+     * Declares a set of state gauges read from tracked objects (see {@link GaugeSet}). Its Zabbix keys are
+     * {@code <zabbixFamily>.<stat>[<instance>,…]} and {@code <zabbixFamily>.discovery}, one row per live instance.
+     *
+     * @param zabbixFamily  prefix of the Zabbix keys of the set, or null for no Zabbix keys
+     * @param instanceLabel OpenTelemetry attribute holding the instance name, e.g.
+     *                      {@code db.client.connection.pool.name}
+     */
+    GaugeSet gaugeSet(String zabbixFamily, String instanceLabel);
 }

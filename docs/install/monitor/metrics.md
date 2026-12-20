@@ -217,6 +217,11 @@ instead: `server.address` and `client.address` give `{#SERVER_ADDRESS}` and `{#C
 
 * `/` is written as `\/` (valid JSON, which Zabbix reads as `/`).
 
+* State gauges (pools, executors, servers, caches read from live objects) have keys
+`<family>.<stat>[<instance>,<const label values…>]` and a `<family>.discovery` with one row per live instance, the
+macro made from the instance label (`{"data":[{"{#NAME}":"pool-1"}]}`). A set tracks at most `metrics.series.max`
+objects; further ones are counted in the agent diagnostics counter `StateDropped`.
+
 
 ### Filtering metrics
 

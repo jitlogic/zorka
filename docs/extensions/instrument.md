@@ -331,6 +331,69 @@ group.add(spy.instrument("MY_SERVER")
   `zabbixFamily` that another metric already uses is also a configuration error; the metric works, but no Zabbix keys
   are registered for it.
 
+## State gauges
+
+A Module that wants gauges of live library objects (connection pools, executors, servers, caches) tracks the objects
+in a gauge set; the agent reads their getters on every collection cycle and exports them through the metrics above.
+The API is new in API 1.1:
+
+```java
+ProbeGroup group = ctx.group("my.pool");
+GaugeSet pools = group.metrics().gaugeSet("my.pool", "db.client.connection.pool.name")
+    .gauge("db.client.connection.count", "{connection}", "state=used", "numActive")
+    .gauge("db.client.connection.count", "{connection}", "state=idle", "numIdle")
+    .gauge("db.client.connection.max", "{connection}", null, "maxTotal");
+
+Spy spy = ctx.spy();
+group.add(spy.instrument("MY_POOL")
+    .include(spy.byMethod("com.example.Pool", "start"))
+    .onEnter(spy.fetchArg("THIS", 0), spy.get("NAME", "THIS", "poolName"))
+    .onReturn(spy.trackState(pools, "THIS", "NAME")));
+```
+
+* `gaugeSet(zabbixFamily, instanceLabel)` declares a set. `instanceLabel` is the OpenTelemetry attribute that holds
+  the instance name; `zabbixFamily` is the prefix of the set's Zabbix keys, or null for none.
+
+* `gauge(otelName, unit, constLabels, getterPath...)` adds a gauge: a metric `otelName` labelled with the instance
+  label, then the names of `constLabels` (comma-separated `name=value` pairs, or null). Several gauges may share a
+  name with different const label values. `getterPath` is a path of fields and getters as `Dyn.get` follows it
+  (`numActive` reads `getNumActive()`, `isNumActive()`, a public no-argument method named `numActive()`, or the
+  field, in this order). A path element ending in `()` (a method call) is
+  a configuration error and the gauge is not added; so are a missing argument, malformed const labels, a const label
+  named like the instance label, and a gauge whose Zabbix key another gauge of the set already has.
+
+* `Spy.trackState(set, objField, instanceField)` tracks the object of a record field, typically where the object is
+  constructed or started; `set.track(obj, instance)` does the same from glue code. Tracking only puts the object on a
+  lock-free queue: no getter is read on the application thread. A record without the object passes unchanged.
+
+* The collector holds a tracked object by weak reference, so tracking never keeps it alive. A queued object is held
+  strongly until the next cycle takes it, at most one interval. When the object is garbage collected, its series are
+  removed at the next cycle.
+
+* The instance name is the `toString()` of the instance field, taken on the collector thread. A null or empty one
+  gives `<SimpleClassName>@<identityHashCode hex>`; a name another live object already has gets `#2`, `#3`, ….
+  Tracking an object that is already tracked does nothing.
+
+* On each cycle every gauge reads its path with `Dyn.get` on the collector thread, which holds no lock of its own
+  while doing so: a `Number` sets the series, a `Boolean` sets 1 or 0, anything else (null, a missing member, a getter
+  that throws) removes that series for the cycle. The collector never calls methods with arguments, but a path
+  element can call a no-argument method of that name: never name one that changes state (`clear`, `shutdown`).
+  Choose getters that are cheap reads and take no heavy locks: they run on every cycle.
+
+* A set tracks at most `metrics.series.max` live objects, and queues at most as many objects per interval. Further
+  objects are not tracked, the agent logs one warning for the set (saying which bound was hit), and the agent
+  diagnostics counter `StateDropped` counts them. Repeated tracking of one object in an interval counts against the
+  queue bound, so track where an object is constructed or started. A slot frees when its object is collected.
+
+* Zabbix keys: `<zabbixFamily>.<stat>[<instance>,<const label values…>]`, `stat` being the last segment of the
+  gauge's name (`db.client.connection.count` → `my.pool.count[pool-1,idle]`); an instance or series that is not there
+  answers null. `<zabbixFamily>.discovery` lists the live instances, one row each, with the macro made from the
+  instance label (`{"data":[{"{#NAME}":"pool-1"}]}`). The family shares its namespace with the families of metrics: a
+  family already in use is a configuration error, and the set is exported without Zabbix keys.
+
+* A disabled group gives an inert set: nothing is declared, tracked or exported. When the Module stops, its sets'
+  objects, series and keys are removed.
+
 ## Obsolete keys and Module aliases
 
 Two calls retire what the configuration used to say.

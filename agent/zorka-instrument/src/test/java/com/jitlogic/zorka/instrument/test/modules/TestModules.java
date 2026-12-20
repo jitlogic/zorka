@@ -34,6 +34,11 @@ public final class TestModules {
         return MetricTestModules.catalog();
     }
 
+    /** Modules declaring state gauges; a separate catalog, like {@link #groups()}. */
+    public static ModuleCatalog state() {
+        return StateTestModules.catalog();
+    }
+
     public static ModuleCatalog good() {
         return only("test/good");
     }

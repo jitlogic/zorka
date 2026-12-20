@@ -18,6 +18,7 @@ package com.jitlogic.zorka.core.metrics;
 import com.jitlogic.zorka.api.CallMetric;
 import com.jitlogic.zorka.api.CounterMetric;
 import com.jitlogic.zorka.api.GaugeMetric;
+import com.jitlogic.zorka.api.GaugeSet;
 import com.jitlogic.zorka.api.Metrics;
 
 /**
@@ -27,6 +28,18 @@ import com.jitlogic.zorka.api.Metrics;
 public final class InertMetrics implements Metrics, CallMetric, CounterMetric, GaugeMetric {
 
     public static final InertMetrics INSTANCE = new InertMetrics();
+
+    /** The inert gauge set: declares and tracks nothing. */
+    public static final GaugeSet GAUGE_SET = new GaugeSet() {
+        @Override
+        public GaugeSet gauge(String otelName, String unit, String constLabels, String... getterPath) {
+            return this;
+        }
+
+        @Override
+        public void track(Object obj, String instance) {
+        }
+    };
 
     private InertMetrics() {
     }
@@ -48,6 +61,11 @@ public final class InertMetrics implements Metrics, CallMetric, CounterMetric, G
 
     @Override
     public void onCollect(Runnable observer) {
+    }
+
+    @Override
+    public GaugeSet gaugeSet(String zabbixFamily, String instanceLabel) {
+        return GAUGE_SET;
     }
 
     @Override

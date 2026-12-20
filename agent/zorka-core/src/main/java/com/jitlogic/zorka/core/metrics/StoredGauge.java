@@ -38,6 +38,12 @@ public final class StoredGauge extends StoredMetric<GaugeCell> implements GaugeM
         }
     }
 
+    /** @return the value of the series of exactly these label values, or null when there is none */
+    public Double value(String... labelValues) {
+        GaugeCell cell = find(labelValues);
+        return cell != null ? cell.value() : null;
+    }
+
     @Override
     public void remove(String... labelValues) {
         removeSeries(labelValues);

@@ -153,6 +153,11 @@ public abstract class StoredMetric<C> {
         }
     }
 
+    /** @return the cell of exactly these label values (no error type), or null when there is no such series */
+    final C find(String[] labelValues) {
+        return labelValues != null ? series.get(new SeriesKey(labelValues, null)) : null;
+    }
+
     /** Removes a series (gauges); false when there is none or the label count is wrong. */
     final boolean removeSeries(String[] labelValues) {
         String[] labels = labelValues != null ? labelValues : NO_LABELS;

@@ -173,6 +173,14 @@ public class NameCheckUnitTest {
             run(metric("gauge", "url.path", "-", "jvm.thread.started")));
     }
 
+    @Test
+    public void gaugeSetLineGivesItsFamilyAndInstanceLabel() {
+        assertEquals(Arrays.asList("a/b.txt: a/b: attribute fixture.pool.name", "a/b.txt: a/b: zabbix family fixture.pool"),
+            run("gaugeset fixture.pool instance=fixture.pool.name group=fixture.pool"));
+        assertEquals(Collections.emptyList(), run("gaugeset zorka.jvm instance=url.path group=-"));
+        assertEquals(Collections.emptyList(), run("gaugeset - instance=component group=x"));
+    }
+
     // ---------------------------------------------------------------------------------------------------- values
 
     @Test

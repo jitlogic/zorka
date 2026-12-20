@@ -18,12 +18,15 @@ package com.jitlogic.zorka.core.mod;
 import com.jitlogic.zorka.api.CallMetric;
 import com.jitlogic.zorka.api.CounterMetric;
 import com.jitlogic.zorka.api.GaugeMetric;
+import com.jitlogic.zorka.api.GaugeSet;
 import com.jitlogic.zorka.api.Metrics;
+import com.jitlogic.zorka.core.dyn.DynImpl;
 import com.jitlogic.zorka.core.ext.Extension;
 import com.jitlogic.zorka.core.metrics.InertMetrics;
 import com.jitlogic.zorka.core.metrics.MetricDefinition;
 import com.jitlogic.zorka.core.metrics.MetricKind;
 import com.jitlogic.zorka.core.metrics.MetricStore;
+import com.jitlogic.zorka.core.metrics.StateGaugeSet;
 import com.jitlogic.zorka.core.metrics.StoredMetric;
 
 /**
@@ -104,5 +107,26 @@ final class SlotMetrics implements Metrics {
         }
         final MetricStore.Registration registration = registry.metricStore().onCollect(slot.faults().guard(observer));
         slot.onStop(registration);
+    }
+
+    @Override
+    public GaugeSet gaugeSet(String zabbixFamily, String instanceLabel) {
+        if (off()) {
+            return InertMetrics.GAUGE_SET;
+        }
+        if (instanceLabel == null || instanceLabel.trim().isEmpty()) {
+            MetricStore.configError(slot.faults().extension(), "Module " + slot.id()
+                    + ": instance label of gauge set '" + zabbixFamily + "' is missing.");
+            return InertMetrics.GAUGE_SET;
+        }
+        final String groupName = group != null ? group.name() : null;
+        final StateGaugeSet set = new StateGaugeSet(registry.metricStore(), registry.zabbixKeys(), zabbixFamily,
+                instanceLabel, slot.faults().extension(), "Module " + slot.id(), DynImpl.instance(),
+                def -> slot.declareMetric(new MetricDeclaration(def, groupName)));
+        slot.declareGaugeSet(new GaugeSetDeclaration(set.family(), instanceLabel, groupName));
+        // Stop actions run last first: the observer goes before the set closes.
+        slot.onStop(set::close);
+        slot.onStop(registry.metricStore().onCollect(slot.faults().guard(set::collect)));
+        return set;
     }
 }

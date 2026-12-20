@@ -3,6 +3,7 @@ package com.jitlogic.zorka.instrument.test.support;
 import com.jitlogic.zorka.api.ModuleCatalog;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.core.metrics.MetricDefinition;
+import com.jitlogic.zorka.core.mod.GaugeSetDeclaration;
 import com.jitlogic.zorka.core.mod.MetricDeclaration;
 import com.jitlogic.zorka.core.mod.ModuleSlot;
 import com.jitlogic.zorka.core.mod.ProbeGroupImpl;
@@ -32,6 +33,7 @@ import java.util.Set;
  * sdef &lt;name&gt; chain &lt;STAGE&gt;: &lt;p1&gt; | &lt;p2&gt; ...    a processor chain ({@link ProcessorShape})
  * metric &lt;call|counter|gauge&gt; &lt;otelName&gt; unit=&lt;unit&gt; zabbix=&lt;family|-&gt; labels=&lt;a,b&gt; group=&lt;group|-&gt;
  *                                                  a metric a created Module declared (not an inert one)
+ * gaugeset &lt;family|-&gt; instance=&lt;label&gt; group=&lt;group|-&gt;  a gauge set a created Module declared (not inert)
  * tracer include|exclude &lt;matcher&gt;               a tracer matcher
  * </pre>
  */
@@ -78,6 +80,12 @@ public final class ModuleSnapshot {
                 lines.add("metric " + def.kind().text() + " " + def.otelName() + " unit=" + def.unit()
                     + " zabbix=" + (def.zabbixFamily() != null ? def.zabbixFamily() : "-")
                     + " labels=" + String.join(",", def.labelAttrs())
+                    + " group=" + (d.group() != null ? d.group() : "-"));
+            }
+        }
+        for (ModuleSlot slot : f.slots()) {
+            for (GaugeSetDeclaration d : slot.gaugeSets()) {
+                lines.add("gaugeset " + (d.family() != null ? d.family() : "-") + " instance=" + d.instanceLabel()
                     + " group=" + (d.group() != null ? d.group() : "-"));
             }
         }

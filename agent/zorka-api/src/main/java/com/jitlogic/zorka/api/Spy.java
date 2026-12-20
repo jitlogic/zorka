@@ -256,6 +256,18 @@ public interface Spy {
      */
     SpyProcessor callEnter(CallMetric metric);
 
+    /**
+     * Tracks the object of a record field in a gauge set (use it where the object is constructed or started). Only
+     * enqueues the object: no getter is read on the application thread. A record whose object field is null or
+     * missing is passed on unchanged; the processor never throws.
+     *
+     * @param set           gauge set (an inert or null one makes the processor pass records through)
+     * @param objField      field holding the object to track
+     * @param instanceField field holding the instance name (taken with {@code toString()} on the collector thread),
+     *                      or null for a generated name
+     */
+    SpyProcessor trackState(GaugeSet set, String objField, String instanceField);
+
     /** Adds one to a counter per record; label fields as in {@link #callStats}. */
     SpyProcessor count(CounterMetric metric, String... labelFields);
 

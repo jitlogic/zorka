@@ -120,6 +120,13 @@ public final class NameCheck {
             public void extract(String line, List<Found> out) {
                 metricLine(line, out);
             }
+        },
+        // declared gauge sets: Zabbix family, instance label
+        new Extractor() {
+            @Override
+            public void extract(String line, List<Found> out) {
+                gaugeSetLine(line, out);
+            }
         }
     ));
 
@@ -129,6 +136,7 @@ public final class NameCheck {
     private static final String ATTRS = "TraceAttrProcessor{attrs={";
     private static final Pattern METRIC_LINE =
         Pattern.compile("^metric \\S+ (\\S+) unit=\\S* zabbix=(\\S+) labels=(\\S*) group=\\S+$");
+    private static final Pattern GAUGESET_LINE = Pattern.compile("^gaugeset (\\S+) instance=(\\S+) group=\\S+$");
     private static final Pattern BULLET = Pattern.compile("^\\*\\s+`([^`]+)`");
 
     private NameCheck() {
@@ -240,6 +248,21 @@ public final class NameCheck {
                 }
             }
         };
+    }
+
+    /**
+     * A {@code gaugeset <family|-> instance=<label> group=<group|->} line: a family other than {@code -} is a Zabbix
+     * family, the instance label an attribute (its gauges have their own {@code metric} lines).
+     */
+    private static void gaugeSetLine(String line, List<Found> out) {
+        Matcher m = GAUGESET_LINE.matcher(line);
+        if (!m.matches()) {
+            return;
+        }
+        out.add(new Found(Kind.ATTRIBUTE, m.group(2)));
+        if (!"-".equals(m.group(1))) {
+            out.add(new Found(Kind.ZABBIX_FAMILY, m.group(1)));
+        }
     }
 
     /**

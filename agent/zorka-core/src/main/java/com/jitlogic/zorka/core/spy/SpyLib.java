@@ -19,6 +19,7 @@ package com.jitlogic.zorka.core.spy;
 
 import com.jitlogic.zorka.api.CallMetric;
 import com.jitlogic.zorka.api.CounterMetric;
+import com.jitlogic.zorka.api.GaugeSet;
 import com.jitlogic.zorka.api.SpyDefArg;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
@@ -27,6 +28,8 @@ import com.jitlogic.zorka.core.metrics.CallStatsProcessor;
 import com.jitlogic.zorka.core.metrics.CountProcessor;
 import com.jitlogic.zorka.core.metrics.StoredCall;
 import com.jitlogic.zorka.core.metrics.StoredCounter;
+import com.jitlogic.zorka.core.metrics.StateGaugeSet;
+import com.jitlogic.zorka.core.metrics.TrackStateProcessor;
 import com.jitlogic.zorka.common.util.*;
 import com.jitlogic.zorka.core.mbeans.MBeanServerRegistry;
 import com.jitlogic.zorka.core.spy.plugins.*;
@@ -561,6 +564,11 @@ public class SpyLib implements com.jitlogic.zorka.api.Spy {
     @Override
     public SpyProcessor count(CounterMetric metric, String... labelFields) {
         return metric instanceof StoredCounter ? new CountProcessor((StoredCounter) metric, labelFields) : PASS;
+    }
+
+    @Override
+    public SpyProcessor trackState(GaugeSet set, String objField, String instanceField) {
+        return set instanceof StateGaugeSet ? new TrackStateProcessor((StateGaugeSet) set, objField, instanceField) : PASS;
     }
 
     /** The processor given an inert or missing metric: passes every record on. */

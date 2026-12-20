@@ -45,6 +45,8 @@ public class ModuleSlot {
 
     private final List<MetricDeclaration> metrics = new ArrayList<MetricDeclaration>();
 
+    private final List<GaugeSetDeclaration> gaugeSets = new ArrayList<GaugeSetDeclaration>();
+
     private final List<AutoCloseable> onStop = new ArrayList<AutoCloseable>();
     private boolean stopping;
     private boolean stopped;
@@ -95,6 +97,16 @@ public class ModuleSlot {
     /** @return the metrics this Module declared, in declaration order (a copy) */
     public synchronized List<MetricDeclaration> metrics() {
         return new ArrayList<MetricDeclaration>(metrics);
+    }
+
+    /** Records a gauge set this Module declared (not an inert one). */
+    synchronized void declareGaugeSet(GaugeSetDeclaration declaration) {
+        gaugeSets.add(declaration);
+    }
+
+    /** @return the gauge sets this Module declared, in declaration order (a copy) */
+    public synchronized List<GaugeSetDeclaration> gaugeSets() {
+        return new ArrayList<GaugeSetDeclaration>(gaugeSets);
     }
 
     /** @return the Module, or null while it is being created or when its creation failed */

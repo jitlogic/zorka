@@ -81,6 +81,8 @@ public class AgentDiagnostics {
     public static final int RESUME_MISSES    = 46;
     /** Updates of declared metrics counted in an overflow series because the metric reached {@code metrics.series.max}. */
     public static final int METRIC_OVERFLOWS = 47;
+    /** Objects not tracked by a state gauge set because it already held {@code metrics.series.max} live objects. */
+    public static final int STATE_DROPPED    = 48;
 
 
     private static final String[] counterNames = {
@@ -132,6 +134,7 @@ public class AgentDiagnostics {
             "Resumes",              // 45
             "ResumeMisses",         // 46
             "MetricOverflows",      // 47
+            "StateDropped",         // 48
     };
 
 
