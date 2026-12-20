@@ -16,6 +16,7 @@
 
 package com.jitlogic.zorka.core.spy.ltracer;
 
+import com.jitlogic.zorka.api.CarrierAccess;
 import com.jitlogic.zorka.common.ZorkaService;
 import com.jitlogic.zorka.common.ZorkaSubmitter;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
@@ -28,6 +29,8 @@ import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.core.AgentConfigProps;
 import com.jitlogic.zorka.core.spy.Tracer;
+import com.jitlogic.zorka.core.spy.TracerLib;
+import com.jitlogic.zorka.core.spy.plugins.TraceContextHeaders;
 import com.jitlogic.zorka.core.spy.tuner.TracerTuner;
 import com.jitlogic.zorka.core.spy.tuner.ZtxMatcherSet;
 
@@ -102,6 +105,21 @@ public class LTracer extends Tracer {
      * @param mid       method id shown as the method of the Span
      */
     public void asyncBegin(String traceType, Object key, int mid) {
+        begin(traceType, key, mid, false, null, null);
+    }
+
+
+    /**
+     * Begins an Async Span of an inbound call ({@code span.kind=server}). In no Span it is a Root Span that continues
+     * the trace context of the carrier (or a new trace when the carrier has none); in a Span it is a child of that
+     * Span and the carrier's context becomes a link. A carrier that throws counts as one without a context.
+     */
+    public void asyncBeginFrom(String traceType, Object key, int mid, Object carrier, CarrierAccess access) {
+        begin(traceType, key, mid, true, carrier, access);
+    }
+
+
+    private void begin(String traceType, Object key, int mid, boolean inbound, Object carrier, CarrierAccess access) {
         AsyncTable table = asyncTable;
         if (key == null || !asyncEnabled || table.get(key) != null) {
             return;
@@ -112,9 +130,21 @@ public class LTracer extends Tracer {
         boolean root = parent == null || parent.getSpanId() == 0;
         TraceGroup group = root ? new TraceGroup() : handler.currentGroup();
 
+        DTraceContext ctx;
+        String link = null;
+        if (!root) {
+            ctx = LTraceHandler.spanContext(parent);
+            if (inbound) {
+                link = carrierLink(carrier, access);
+            }
+        } else {
+            DTraceContext remote = inbound ? remoteContext(carrier, access) : null;
+            ctx = remote != null ? remoteChild(remote) : LTraceHandler.spanContext(null);
+        }
+
         TraceMarker marker = new TraceMarker(symbolRegistry.symbolId(traceType), System.currentTimeMillis());
         marker.setMinimumTime(TraceMarker.getMinTraceTime());
-        marker.setDstate(LTraceHandler.spanContext(parent));
+        marker.setDstate(ctx);
         marker.setGroup(group, root);
 
         TraceRecord record = new TraceRecord();
@@ -124,9 +154,100 @@ public class LTracer extends Tracer {
         record.markFlag(TraceRecord.TRACE_BEGIN);
         record.setMarker(marker);
         record.setAttr(symbolRegistry.symbolId("component"), TraceHandler.truncAttr(traceType));
+        if (inbound) {
+            record.setAttr(symbolRegistry.symbolId("span.kind"), TracerLib.SPAN_KINDS.get(TracerLib.DFK_SERVER));
+        }
+        if (link != null) {
+            LTraceHandler.addLink(record, linksAttr(), linksDroppedAttr(), link);
+        }
 
         if (table.putIfAbsent(key, new AsyncSpan(record, group, root)) == AsyncTable.Put.ADDED) {
             AgentDiagnostics.inc(AgentDiagnostics.ASYNC_BEGUN);
+        }
+    }
+
+
+    /** @return the remote context of an inbound carrier (with span id), or null when none parses or it throws */
+    private static DTraceContext remoteContext(final Object carrier, final CarrierAccess access) {
+        if (carrier == null || access == null) {
+            return null;
+        }
+        try {
+            DTraceContext r = TraceContextHeaders.parseInbound(name -> access.get(carrier, name), null);
+            return r != null && (r.getTraceId1() != 0 || r.getTraceId2() != 0) && r.getSpanId() != 0 ? r : null;
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+
+    /** @return the carrier's context as a link, or null when it has none, it does not parse, or it throws */
+    private static String carrierLink(Object carrier, CarrierAccess access) {
+        if (carrier == null || access == null) {
+            return null;
+        }
+        try {
+            String link = TraceContextHeaders.existingLink(access, carrier);
+            return link != TraceContextHeaders.NO_CONTEXT && !link.isEmpty() ? link : null;
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+
+    /** @return the context of a server Span continuing the remote Span: its trace, it as parent, a new span id */
+    private static DTraceContext remoteChild(DTraceContext remote) {
+        DTraceContext ctx = LTraceHandler.spanContext(remote);
+        ctx.setFlags(ctx.getFlags() | TracerLib.DFK_SERVER);
+        ctx.setTraceState(remote.getTraceState());
+        ctx.getBaggage().putAll(remote.getBaggage());
+        return ctx;
+    }
+
+
+    int linksAttr() {
+        return symbolRegistry.symbolId("zorka.links");
+    }
+
+
+    int linksDroppedAttr() {
+        return symbolRegistry.symbolId("zorka.links.dropped");
+    }
+
+
+    /**
+     * Writes the key's open Async Span's own context into an outbound carrier (never replacing a header; an existing
+     * context becomes a link of the Async Span; a failing carrier is skipped) and sets its {@code span.kind}.
+     *
+     * @param spanKind     {@code DFK_*} kind of the call
+     * @param fallbackMode propagation mode ({@code DFM_*}) used when the Span's context has none
+     */
+    public void asyncInject(Object key, int spanKind, final Object carrier, CarrierAccess access, int fallbackMode) {
+        if (key == null || !asyncEnabled) {
+            return;
+        }
+        AsyncTable.Entry e = asyncTable.get(key);
+        if (!(e instanceof AsyncSpan)) {
+            return;
+        }
+        AsyncSpan span = (AsyncSpan) e;
+        String kind = TracerLib.SPAN_KINDS.get(spanKind & TracerLib.DFK_MASK);
+        if (kind != null) {
+            span.setAttr(symbolRegistry.symbolId("span.kind"), kind);
+        }
+        if (carrier == null || access == null) {
+            return;
+        }
+        final DTraceContext ctx = span.getContext();
+        int m = ctx.getFlags() & TracerLib.DFM_MASK;
+        final int mode = m != 0 ? m : fallbackMode;
+        try {
+            String link = TraceContextHeaders.inject(access, carrier, h -> TraceContextHeaders.formatOwn(ctx, mode, h));
+            if (link != null) {
+                span.addLink(linksAttr(), linksDroppedAttr(), link);
+            }
+        } catch (Throwable t) {
+            // a carrier of the application must never break it
         }
     }
 
@@ -143,32 +264,113 @@ public class LTracer extends Tracer {
     }
 
 
+    /** @return the attribute of the key's open Async Span, or null when there is none */
+    public Object asyncGet(Object key, int attrId) {
+        if (key == null || !asyncEnabled) {
+            return null;
+        }
+        AsyncTable.Entry e = asyncTable.get(key);
+        return e instanceof AsyncSpan ? ((AsyncSpan) e).getAttr(attrId) : null;
+    }
+
+
     /**
      * Ends the key's Async Span on the calling thread and emits it by the rules of its trace group.
      *
      * @param error null or {@code Boolean.FALSE}: no error; a Throwable: error and recorded exception; other: error
+     * @return the duration of the ended Span (ns), or -1 when this call ended no open Async Span
      */
-    public void asyncEnd(Object key, Object error) {
+    public long asyncEnd(Object key, Object error) {
         AsyncTable table = asyncTable;
         if (key == null || !asyncEnabled || !(table.get(key) instanceof AsyncSpan)) {
-            return;
+            return -1;
         }
         AsyncTable.Entry e = table.remove(key);
         if (!(e instanceof AsyncSpan)) {
-            return;
+            return -1;
         }
         AsyncSpan span = (AsyncSpan) e;
-        AgentDiagnostics.inc(AgentDiagnostics.ASYNC_ENDED);
-
-        TraceRecord record = span.finish(table.now(), error, symbolRegistry);
-        TraceMarker marker = record.getMarker();
-        boolean ownSubmit = record.getDuration() >= marker.getMinimumTime() || marker.hasFlag(TraceMarker.SUBMIT_TRACE);
-
-        if (span.isOwner()) {
-            TraceGroupRules.ownerEnded(this, symbolRegistry, record, ownSubmit);
-        } else {
-            TraceGroupRules.memberEnded(this, record, span.getGroup(), ownSubmit);
+        long tstop = table.now();
+        switch (span.end(tstop, error)) {
+            case AsyncSpan.END_NOW:
+                AgentDiagnostics.inc(AgentDiagnostics.ASYNC_ENDED);
+                return TraceGroupRules.asyncEnded(this, symbolRegistry, span, tstop, error).getDuration();
+            case AsyncSpan.END_DEFERRED:
+                // a detached Span whose thread has not left its frame yet: the thread emits it then
+                AgentDiagnostics.inc(AgentDiagnostics.ASYNC_ENDED);
+                return tstop - span.getTstart();
+            case AsyncSpan.END_ABANDONED:
+                // a detach its thread abandoned: never emitted, counted as it would be at its expiry
+                AgentDiagnostics.inc(AgentDiagnostics.ASYNC_EXPIRED);
+                return -1;
+            default:
+                return -1;
         }
+    }
+
+
+    /**
+     * On the return or error path of a method whose frame began a Span: makes that Span the open Async Span of the
+     * key once the frame returns, instead of submitting or dropping it. The key is claimed now, so an end that comes
+     * before the return is kept and emitted at the return. Does nothing for a null key, when the innermost frame
+     * began no Span (or is not the method {@code mid}), or when the key has an entry already.
+     *
+     * @param mid method id the innermost frame must have (the Probe's method), 0 for any (direct form)
+     */
+    public void detach(Object key, int mid) {
+        if (key == null || !asyncEnabled) {
+            return;
+        }
+        LTraceHandler handler = getLtHandler();
+        TraceRecord top = handler.realTop();
+        if (top == null || !top.hasFlag(TraceRecord.TRACE_BEGIN) || top.getMarker() == null
+                || (mid != 0 && top.getMid() != mid) || handler.isDetaching()) {
+            return;
+        }
+        AsyncTable table = asyncTable;
+        if (table.get(key) != null) {
+            return;
+        }
+
+        handler.currentSpanContext(); // ids now, so that resume on the key can name this Span as parent
+        TraceMarker marker = top.getMarker();
+        TraceGroup group = marker.getGroup();
+        boolean owner = marker.isGroupOwner();
+        boolean joins = group == null;
+        if (joins) {
+            boolean outermost = true;
+            for (TraceRecord tr = top.getParent(); tr != null; tr = tr.getParent()) {
+                if (tr.hasFlag(TraceRecord.TRACE_BEGIN)) {
+                    outermost = false;
+                    break;
+                }
+            }
+            group = outermost ? new TraceGroup() : handler.currentGroup();
+            owner = outermost;
+        }
+
+        AsyncSpan span = new AsyncSpan(top, group, owner, true);
+        if (table.putIfAbsent(key, span) == AsyncTable.Put.ADDED) {
+            // only now: a Span that is not detached (full table, key taken meanwhile) must pop as it would have
+            if (joins) {
+                marker.setGroup(group, owner);
+                span.setJoinedGroup();
+            }
+            AgentDiagnostics.inc(AgentDiagnostics.ASYNC_BEGUN);
+            handler.setDetaching(span);
+        }
+    }
+
+
+    /**
+     * Moves the open Async Span or hand-off of the old key to the new key, keeping its timing, attributes and
+     * context. Does nothing when the old key has none, the new key has one, or either is null.
+     */
+    public void rekey(Object oldKey, Object newKey) {
+        if (oldKey == null || newKey == null || !asyncEnabled) {
+            return;
+        }
+        asyncTable.rekey(oldKey, newKey);
     }
 
 

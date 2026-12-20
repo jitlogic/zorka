@@ -48,25 +48,6 @@ public class DTraceInputProcessor implements SpyProcessor {
         this.rand = new Random();
     }
 
-    /** Parses standard zipkin context (bunch of headers). */
-    public static DTraceContext parseZipkinCtx(Map<String,Object> rec) {
-        return TraceContextHeaders.parseZipkin((String) rec.get(DH_B3_TRACEID), (String) rec.get(DH_B3_SPANID),
-                (String) rec.get(DH_B3_PARENTID), (String) rec.get(DH_B3_SAMPLED), (String) rec.get(DH_B3_FLAGS));
-    }
-
-    private DTraceContext parseJaegerCtx(Map<String,Object> rec) {
-        DTraceContext ds = TraceContextHeaders.parseJaeger((String) rec.get(DH_UBER_TID));
-        if (ds != null) {
-            for (Map.Entry<String,Object> e : rec.entrySet()) {
-                String k = e.getKey();
-                if (k.startsWith(DH_UBER_CTX) && e.getValue() != null) {
-                    ds.getBaggage().put(k.substring(DH_UBER_CTX.length()), e.getValue().toString());
-                }
-            }
-        }
-        return ds;
-    }
-
     private DTraceContext newCtx() {
         return new DTraceContext(rand.nextLong(), rand.nextLong(), 0, rand.nextLong(),
                 System.currentTimeMillis(), defFlags);
@@ -82,14 +63,11 @@ public class DTraceInputProcessor implements SpyProcessor {
         if (ds != null) {
             ds = new DTraceContext(ds);
             ds.setTstart(System.currentTimeMillis());
-        } else if (rec.containsKey(DH_B3_TRACEID)) {
-            ds = parseZipkinCtx(rec);
-        } else if (rec.containsKey(DH_B3)) {
-            ds = TraceContextHeaders.parseZipkinB3((String) rec.get(DH_B3));
-        } else if (rec.containsKey(DH_UBER_TID)) {
-            ds = parseJaegerCtx(rec);
-        } else if (rec.containsKey(DH_W3_TRACEPARENT)) {
-            ds = TraceContextHeaders.parseW3((String) rec.get(DH_W3_TRACEPARENT), (String) rec.get(DH_W3_TRACESTATE));
+        } else {
+            ds = TraceContextHeaders.parseInbound(name -> {
+                Object v = rec.get(name);
+                return v != null ? v.toString() : null;
+            }, rec);
         }
 
         if (ds == null) {

@@ -23,7 +23,6 @@ import com.jitlogic.zorka.core.spy.TracerLib;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static com.jitlogic.zorka.core.spy.TracerLib.*;
@@ -82,17 +81,8 @@ public class InjectContextProcessor implements SpyProcessor {
 
     private void inject(final Object carrier, DTraceContext ds) {
         try {
-            String existing = TraceContextHeaders.existingLink(access, carrier);
-            if (existing == TraceContextHeaders.NO_CONTEXT) {
-                Map<String, Object> headers = new LinkedHashMap<String, Object>();
-                TraceContextHeaders.format(ds, headers);
-                for (Map.Entry<String, Object> e : headers.entrySet()) {
-                    // never replace a header the application set (x-b3-sampled, tracestate, baggage, ...)
-                    if (e.getValue() != null && access.get(carrier, e.getKey()) == null) {
-                        access.set(carrier, e.getKey(), e.getValue().toString());
-                    }
-                }
-            } else if (!existing.isEmpty()) {
+            String existing = TraceContextHeaders.inject(access, carrier, h -> TraceContextHeaders.format(ds, h));
+            if (existing != null) {
                 tracerLib.addLink(existing);
             }
         } catch (Throwable e) {

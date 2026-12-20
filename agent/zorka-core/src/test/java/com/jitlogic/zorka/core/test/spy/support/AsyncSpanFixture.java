@@ -61,6 +61,10 @@ public class AsyncSpanFixture {
     public void root(Object key) {
     }
 
+    /** An inbound call: begins an Async Span from the trace context of the carrier (second argument). */
+    public void inbound(Object key, Object carrier) {
+    }
+
     /** Sets attribute "myattr" of the key's Async Span to the second argument. */
     public void attr(Object key, String value) {
     }

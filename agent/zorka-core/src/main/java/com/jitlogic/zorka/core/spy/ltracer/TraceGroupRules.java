@@ -37,6 +37,35 @@ public final class TraceGroupRules {
     }
 
     /**
+     * An Async Span (or a detached Span) ended: finishes it and emits it by its own rule and the rules of its group,
+     * as the thread's trace would have gone out.
+     *
+     * @return the finished record
+     */
+    public static TraceRecord asyncEnded(ZorkaSubmitter<SymbolicRecord> output, SymbolRegistry symbols, AsyncSpan span,
+                                         long tstop, Object error) {
+        TraceRecord record = span.finish(tstop, error, symbols);
+        boolean ownSubmit = ownSubmit(record);
+        if (span.isOwner()) {
+            ownerEnded(output, symbols, record, ownSubmit);
+        } else {
+            memberEnded(output, record, span.getGroup(), ownSubmit);
+        }
+        return record;
+    }
+
+    /**
+     * The own rule of a Span: submitted when it took its minimum time or made enough calls and is not marked
+     * DROP_TRACE, or when it is marked SUBMIT_TRACE.
+     */
+    public static boolean ownSubmit(TraceRecord record) {
+        TraceMarker marker = record.getMarker();
+        int flags = marker.getFlags();
+        return ((record.getDuration() >= marker.getMinimumTime() || record.getCalls() >= TraceHandler.getMinTraceCalls())
+                && 0 == (flags & TraceMarker.DROP_TRACE)) || 0 != (flags & TraceMarker.SUBMIT_TRACE);
+    }
+
+    /**
      * The owner of the group ended. Submits or drops the owner's record by the group's decision, then its pending
      * member records in order.
      *

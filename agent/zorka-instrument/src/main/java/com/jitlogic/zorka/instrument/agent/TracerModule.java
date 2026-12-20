@@ -51,7 +51,7 @@ public class TracerModule extends AgentModule {
 
         traceEnabled = cfg.bool("tracer", false);
         dtraceEnabled = traceEnabled && cfg.bool("tracer.distributed", false);
-        dtraceInputFlags = propagation(cfg.string("tracer.propagation", "zipkin"));
+        dtraceInputFlags = TracerLib.propagation(cfg.string("tracer.propagation", "zipkin"));
         minTraceTime = cfg.longValue("tracer.min.trace.time", 1000);
 
         if (traceEnabled) {
@@ -129,17 +129,6 @@ public class TracerModule extends AgentModule {
             ZorkaSubmitter<SymbolicRecord> zipkin = tracer.toDtraceOutput(
                 tracer.zipkinJsonFormatter(TracerLib.OPENTRACING_TAGS), http);
             AgentModules.output(ctx, zipkin, http);
-        }
-    }
-
-    private static int propagation(String name) {
-        switch (name.trim().toLowerCase()) {
-            case "jaeger":
-                return TracerLib.DJM_JAEGER;
-            case "w3c":
-                return TracerLib.DFM_W3C;
-            default:
-                return TracerLib.DFM_ZIPKIN;
         }
     }
 

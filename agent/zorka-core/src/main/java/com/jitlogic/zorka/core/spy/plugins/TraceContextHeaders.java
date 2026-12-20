@@ -22,9 +22,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.math.BigInteger;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -99,10 +102,40 @@ public final class TraceContextHeaders {
         }
     }
 
+    /**
+     * Writes the headers of a Span's own context into {@code out}: its span id as the span id of the headers, its
+     * parent as their parent.
+     *
+     * @param mode propagation mode ({@code DFM_*}); with {@code DFM_ZIPKIN} the context's {@code F_B3_HDR} flag
+     *             chooses the single {@code b3} header
+     */
+    public static void formatOwn(DTraceContext ds, int mode, Map<String, Object> out) {
+        String parent = ds.getParentIdHex();
+        switch (mode & DFM_MASK) {
+            case DFM_ZIPKIN:
+                if (0 != (ds.getFlags() & F_B3_HDR)) {
+                    out.put(DH_B3, b3(ds, ds.getSpanIdHex(), parent));
+                } else {
+                    zipkin(ds, ds.getSpanIdHex(), parent, out);
+                }
+                break;
+            case DJM_JAEGER:
+                jaeger(ds, ds.getSpanIdHex(), parent != null ? parent : "0", out);
+                break;
+            case DFM_W3C:
+                w3(ds, ds.getSpanIdHex(), out);
+                break;
+        }
+    }
+
     private static void formatZipkin(DTraceContext ds, Map<String, Object> out) {
+        zipkin(ds, ds.getSpanIdHex(), ds.getParentIdHex(), out);
+    }
+
+    private static void zipkin(DTraceContext ds, String spanId, String parentId, Map<String, Object> out) {
         out.put(DH_B3_TRACEID, ds.getTraceIdHex());
-        out.put(DH_B3_SPANID, ds.getSpanIdHex());
-        out.put(DH_B3_PARENTID, ds.getParentIdHex());
+        out.put(DH_B3_SPANID, spanId);
+        out.put(DH_B3_PARENTID, parentId);
         int flags = ds.getFlags();
         if (0 != (flags & F_SAMPLE)) out.put(DH_B3_SAMPLED, "1");
         if (0 != (flags & F_DROP)) out.put(DH_B3_SAMPLED, "0");
@@ -110,17 +143,25 @@ public final class TraceContextHeaders {
     }
 
     private static void formatZipkinB3(DTraceContext ds, Map<String, Object> out) {
+        // legacy field order: the parent in the span id position
+        out.put(DH_B3, b3(ds, ds.getParentIdHex(), ds.getSpanIdHex()));
+    }
+
+    private static String b3(DTraceContext ds, String spanId, String parentId) {
         int flags = ds.getFlags();
         if (0 != (flags & F_DROP)) {
-            out.put(DH_B3, "0");
-        } else {
-            String f = (0 != (flags & F_SAMPLE)) ? "1" : (0 != (flags & F_DEBUG)) ? "d" : "0";
-            out.put(DH_B3, ds.getTraceIdHex() + "-" + ds.getParentIdHex() + "-" + f + "-" + ds.getSpanIdHex());
+            return "0";
         }
+        String f = (0 != (flags & F_SAMPLE)) ? "1" : (0 != (flags & F_DEBUG)) ? "d" : "0";
+        return ds.getTraceIdHex() + "-" + spanId + "-" + f + (parentId != null ? "-" + parentId : "");
     }
 
     private static void formatJaeger(DTraceContext ds, Map<String, Object> out) {
-        out.put(DH_UBER_TID, ds.getTraceIdHex() + ":" + ds.getSpanIdHex() + ":" + ds.getParentId() + ":" +
+        jaeger(ds, ds.getSpanIdHex(), "" + ds.getParentId(), out);
+    }
+
+    private static void jaeger(DTraceContext ds, String spanId, String parentId, Map<String, Object> out) {
+        out.put(DH_UBER_TID, ds.getTraceIdHex() + ":" + spanId + ":" + parentId + ":" +
                 String.format("%02x", (ds.getFlags() & 0xff) | (0 != (ds.getFlags() & F_DEBUG) ? 0x02 : 0x00)));
         for (Map.Entry<String, String> e : ds.getBaggage().entrySet()) {
             out.put(DH_UBER_CTX + e.getKey(), e.getValue());
@@ -128,9 +169,39 @@ public final class TraceContextHeaders {
     }
 
     private static void formatW3(DTraceContext ds, Map<String, Object> out) {
-        String s = "00-" + ds.getTraceIdHex() + "-" + ds.getParentIdHex() + "-" + String.format("%02x", ds.getFlags() & 0xff);
+        // legacy: the header's parent-id field is the context's parent (the current Span)
+        w3(ds, ds.getParentIdHex(), out);
+    }
+
+    private static void w3(DTraceContext ds, String spanId, Map<String, Object> out) {
+        String s = "00-" + ds.getTraceIdHex() + "-" + spanId + "-" + String.format("%02x", ds.getFlags() & 0xff);
         out.put(DH_W3_TRACEPARENT, s);
         if (ds.getTraceState() != null) out.put(DH_W3_TRACESTATE, ds.getTraceState());
+    }
+
+    /**
+     * Writes a trace context into a carrier, never replacing a header the application set. A carrier that has a
+     * context already is left as it is.
+     *
+     * @param headers fills in the headers to write; called only when the carrier has no context
+     * @return the carrier's existing context as a link ({@code <traceId>-<spanId>}), or null when it had none (the
+     * headers were written) or an unparseable one
+     * @throws RuntimeException whatever the carrier throws: the caller skips the carrier
+     */
+    public static String inject(CarrierAccess access, Object carrier, Consumer<Map<String, Object>> headers) {
+        String existing = existingLink(access, carrier);
+        if (existing == NO_CONTEXT) {
+            Map<String, Object> h = new LinkedHashMap<String, Object>();
+            headers.accept(h);
+            for (Map.Entry<String, Object> e : h.entrySet()) {
+                // never replace a header the application set (x-b3-sampled, tracestate, baggage, ...)
+                if (e.getValue() != null && access.get(carrier, e.getKey()) == null) {
+                    access.set(carrier, e.getKey(), e.getValue().toString());
+                }
+            }
+            return null;
+        }
+        return existing.isEmpty() ? null : existing;
     }
 
     // ---- Input ---------------------------------------------------------------------------------------------
@@ -225,7 +296,10 @@ public final class TraceContextHeaders {
         return null;
     }
 
-    /** Parses the value of {@code traceparent} (and {@code tracestate}, may be null); null when unparseable. */
+    /**
+     * Parses the value of {@code traceparent} (and {@code tracestate}, may be null): the span id is the header's
+     * parent-id field (the remote Span); null when unparseable.
+     */
     public static DTraceContext parseW3(String pidStr, String traceState) {
         if (pidStr != null) {
             Matcher m = RE_W3.matcher(pidStr);
@@ -233,16 +307,55 @@ public final class TraceContextHeaders {
                 int flags = DFM_W3C;
                 int f = Integer.parseInt(m.group(4), 16);
                 if (0 != (f & 0x01)) flags |= F_SAMPLE;
-                DTraceContext ds = dtrace(m.group(2), null, m.group(3), flags);
+                DTraceContext ds = dtrace(m.group(2), m.group(3), null, flags);
                 if (ds != null) {
                     ds.setTraceState(traceState);
-                    ds.setSpanId(ThreadLocalRandom.current().nextLong());
                 }
                 return ds;
             }
         }
 
         log.warn("Cannot parse w3c context ctx: " + pidStr);
+        return null;
+    }
+
+    /**
+     * Parses the trace context of an inbound call: the first of {@code x-b3-traceid} (with the other
+     * {@code x-b3-*}), {@code b3}, {@code uber-trace-id} (with baggage) and {@code traceparent} (with
+     * {@code tracestate}) present.
+     *
+     * @param headers reads a header by its lower-case name (null when absent)
+     * @param baggage source of the {@code uberctx-*} baggage entries, or null for none
+     * @return the remote Span's own context ({@code spanId} is the remote span id), or null when there is none or
+     * it cannot be parsed
+     */
+    public static DTraceContext parseInbound(Function<String, String> headers, Map<String, ?> baggage) {
+        String v = headers.apply(DH_B3_TRACEID);
+        if (v != null) {
+            return parseZipkin(v, headers.apply(DH_B3_SPANID), headers.apply(DH_B3_PARENTID),
+                    headers.apply(DH_B3_SAMPLED), headers.apply(DH_B3_FLAGS));
+        }
+        v = headers.apply(DH_B3);
+        if (v != null) {
+            return parseZipkinB3(v);
+        }
+        v = headers.apply(DH_UBER_TID);
+        if (v != null) {
+            DTraceContext ds = parseJaeger(v);
+            if (ds != null && baggage != null) {
+                for (Map.Entry<String, ?> e : baggage.entrySet()) {
+                    String k = e.getKey();
+                    if (k != null && k.startsWith(DH_UBER_CTX) && e.getValue() != null) {
+                        ds.getBaggage().put(k.substring(DH_UBER_CTX.length()), e.getValue().toString());
+                    }
+                }
+            }
+            return ds;
+        }
+        v = headers.apply(DH_W3_TRACEPARENT);
+        if (v != null) {
+            return parseW3(v, headers.apply(DH_W3_TRACESTATE));
+        }
         return null;
     }
 

@@ -87,6 +87,54 @@ public class AsyncTableUnitTest {
     }
 
     @Test
+    public void rekeyMovesTheEntryWithItsCreationTimeAndKeepsTheSize() {
+        AsyncTable t = table(10, 1000);
+        Object a = new Object(), b = new Object();
+        E e = new E();
+        t.putIfAbsent(a, e);
+        long created = e.getCreated();
+        clock.addAndGet(500 * MS);
+
+        assertTrue(t.rekey(a, b));
+
+        assertNull(t.get(a));
+        assertSame(e, t.get(b));
+        assertEquals(created, e.getCreated());
+        assertEquals(1, t.size());
+        clock.addAndGet(501 * MS);
+        assertNull("expires by its first creation time", t.get(b));
+        assertEquals(0, t.size());
+    }
+
+    @Test
+    public void rekeyToAnOccupiedKeyOrFromAFreeOneChangesNothing() {
+        AsyncTable t = table(10, 1000);
+        Object a = new Object(), b = new Object(), free = new Object();
+        E ea = new E(), eb = new E();
+        t.putIfAbsent(a, ea);
+        t.putIfAbsent(b, eb);
+
+        assertFalse(t.rekey(a, b));
+        assertFalse(t.rekey(free, new Object()));
+
+        assertSame(ea, t.get(a));
+        assertSame(eb, t.get(b));
+        assertEquals(2, t.size());
+    }
+
+    @Test
+    public void rekeyOfAnExpiredEntryMovesNothing() {
+        AsyncTable t = table(10, 1000);
+        Object a = new Object(), b = new Object();
+        t.putIfAbsent(a, new E());
+        clock.addAndGet(1001 * MS);
+
+        assertFalse(t.rekey(a, b));
+        assertNull(t.get(b));
+        assertEquals(0, t.size());
+    }
+
+    @Test
     public void putBeyondMaxIsAnOverflowAndCounted() {
         AsyncTable t = table(100, 1000);
         List<Object> keys = new ArrayList<Object>();

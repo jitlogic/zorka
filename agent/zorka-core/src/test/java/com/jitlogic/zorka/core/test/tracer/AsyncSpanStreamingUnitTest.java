@@ -19,7 +19,9 @@ package com.jitlogic.zorka.core.test.tracer;
 import com.jitlogic.zorka.common.ZorkaSubmitter;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
+import com.jitlogic.zorka.core.spy.TracerLib;
 import com.jitlogic.zorka.core.spy.stracer.STracer;
+import com.jitlogic.zorka.core.test.spy.support.MapCarrierAccess;
 import com.jitlogic.zorka.core.test.support.ZorkaFixture;
 import org.junit.Test;
 
@@ -29,7 +31,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.*;
 
-/** With the streaming tracer the Async Span processors run without exception and emit nothing. */
+/** With the streaming tracer the Async Span processors and their additions run without exception and emit nothing. */
 public class AsyncSpanStreamingUnitTest extends ZorkaFixture {
 
     public AsyncSpanStreamingUnitTest() {
@@ -63,6 +65,23 @@ public class AsyncSpanStreamingUnitTest extends ZorkaFixture {
             tracer.asyncSpanBegin("t", key);
             tracer.asyncSpanAttr(key, "a", "v");
             tracer.asyncSpanEnd(key, null);
+
+            Map<String, String> carrier = new HashMap<String, String>();
+            rec.put("C", carrier);
+            rec.put("KEY2", new Object());
+            tracer.asyncBeginFrom("t", "KEY", "C", new MapCarrierAccess()).process(rec);
+            tracer.asyncInject("KEY", TracerLib.DFK_CLIENT, "C", new MapCarrierAccess()).process(rec);
+            tracer.asyncGet("KEY", "component", "M").process(rec);
+            tracer.asyncRekey("KEY", "KEY2").process(rec);
+            tracer.asyncDetach("KEY").process(rec);
+            tracer.asyncSpanBeginFrom("t", key, carrier, new MapCarrierAccess());
+            tracer.asyncSpanInject(key, TracerLib.DFK_CLIENT, carrier, new MapCarrierAccess());
+            assertNull(tracer.asyncSpanGet(key, "component"));
+            tracer.asyncSpanRekey(key, rec.get("KEY2"));
+            tracer.asyncSpanDetach(key);
+            assertEquals(-1L, tracer.asyncSpanEnd(key, null));
+            assertTrue(carrier.isEmpty());
+            assertFalse(rec.containsKey("M"));
         }
 
         assertEquals(0, submitted.get());

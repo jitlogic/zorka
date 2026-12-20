@@ -448,6 +448,77 @@ spy.add(spy.instrument("LISTENER_END")
     .onEnter(spy.fetchArg("THIS", 0), spy.fetchArg("ERR", 1), tracer.asyncEnd("THIS", "ERR")));
 ```
 
+Five more calls, all new in API 1.1, each with a processor and a direct form. They follow the rules above (key,
+bounds, expiry, trace group, `tracer = yes` and the local tracer); with `tracer = no` or `tracer.type = streaming` they
+do nothing, and a carrier or key of the application that fails never makes them throw.
+
+**Detach** keeps a thread's Span open past the method that began it, for example a servlet request that goes async:
+
+* `asyncDetach(keyField)` goes into the return and error stages of the method whose frame began the Span (`begin` on
+  the same Probe). When that method returns, its Span is neither submitted nor dropped: it becomes the open Async Span
+  of the key, with its Call Tree, attributes, ids and trace group. `asyncAttr`, `asyncEnd` (on any thread, the end
+  time is the end of the Span) and `resume` on the key then work on it. The direct form `asyncSpanDetach(key)` acts on
+  the Span of the innermost traced method of the calling thread; call it only on that method's return or error path.
+
+* Nothing happens for a null key, when the Probe's method frame began no Span (an untraced method never detaches
+  its caller's Span), or when the key has an open Async Span already: the Span then ends as usual.
+
+* The key is taken at the processor, so an `asyncEnd` that comes before the method has returned is kept, and the
+  Span goes out once, when the method returns. `AsyncBegun` counts the detach, `AsyncEnded` the end; a detached Span
+  that is not ended within `tracer.async.timeout` is never emitted and counts in `AsyncExpired` (or `AsyncCollected`).
+
+* A detached Span that began the trace takes the submit decision of its trace group at its end, by its own rule
+  (`tracer.min.trace.time` or the minimum time of its `begin`, `SUBMIT_TRACE`, an error), so Spans of the group that
+  ended earlier wait for it. A detached nested Span leaves the Call Tree of its parent and follows the decision about
+  its parent's trace. It goes out as the thread's trace would have, to every output.
+
+**Inbound begin** continues the trace of an incoming call that is handled on other threads (WebFlux, gRPC servers):
+
+* `asyncBeginFrom(traceType, keyField, carrierField, access)` is `asyncBegin` with the carrier of the call in
+  `carrierField`, read through a `CarrierAccess` (see Trace headers). On a thread in no Span the Async Span is a Root
+  Span that continues the carrier's context: `x-b3-*`, `b3`, `uber-trace-id` or `traceparent` (with `tracestate`), the
+  first found in that order, as for a synchronous incoming request. It has the carrier's trace id, the carrier's span
+  id as parent and a new span id. Without a parseable context (also a `b3: 0` drop context, or a carrier that throws)
+  it begins a new trace.
+
+* On a thread inside a Span it is a child of that Span, and a parseable carrier context becomes a link. The link is
+  taken in another order, the one `asyncInject` uses to find a context already present: `traceparent`, `b3`, `x-b3-*`,
+  then `uber-trace-id`.
+
+* Every Span it begins gets `span.kind=SERVER`. The direct form is `asyncSpanBeginFrom(traceType, key, carrier,
+  access)`. Baggage (`uberctx-*`) is not read from the carrier, as `CarrierAccess` cannot list header names.
+
+**Inject** writes an Async Span's own context into an outbound call (async HTTP clients, gRPC and RSocket clients):
+
+* `asyncInject(keyField, spanKind, carrierField, access)` writes the trace id and span id of the key's open Async
+  Span into the carrier, with the rules of `injectContext`: a header the application set is never overwritten, a
+  carrier with a context of its own is left as it is and that context becomes a link of the Async Span, and a carrier
+  that cannot be written is skipped. It sets `span.kind` of the Async Span from `spanKind` (`DFK_CLIENT`,
+  `DFK_PRODUCER`). Without an open Async Span it does nothing. The direct form is `asyncSpanInject(key, spanKind,
+  carrier, access)`.
+
+* The headers are those of the propagation mode of the Span's context (the one of the inbound call it continues);
+  without one, those of `tracer.propagation`. Modules call it only with `tracer.distributed` on, as `injectContext`.
+
+**Get and duration** read an Async Span at its end, for metrics counted once per Span:
+
+* `asyncGet(keyField, attrName, dstField)` copies an attribute of the key's open Async Span into the record; it sets
+  nothing without an open Async Span or attribute. The direct form `asyncSpanGet(key, attrName)` returns it, or null.
+  Between `asyncDetach` and the return of its method, it sees the attributes the Span had at the detach and those
+  set through the key since; one that the thread's own Probes set after the detach shows only after the return.
+
+* `asyncEnd` puts the duration of the Span it ended (a `Long`, in nanoseconds) into the record field
+  `Tracer.ASYNC_DURATION`, only when this call ended an open Async Span. A `callStats` after `asyncEnd` that takes its
+  time from this field counts each Span once, and a late second terminal event counts nothing. The direct form
+  `asyncSpanEnd(key, error)` returns the duration, or -1 when it ended nothing. With `tracer = no` the field is never
+  set, so such metrics count nothing.
+
+**Rekey** moves an Async Span to another key (RSocket requester, where the request object changes):
+
+* `asyncRekey(oldKeyField, newKeyField)` moves the open Async Span (or hand-off) of the old key to the new key, with
+  its start time, attributes and context; its expiry still counts from its begin. It does nothing when the old key has
+  none, the new key has one already, or either key is null. The direct form is `asyncSpanRekey(oldKey, newKey)`.
+
 ### Context hand-off
 
 Work that one thread submits and another runs, such as a task given to a pool or to a new thread, is not part of the

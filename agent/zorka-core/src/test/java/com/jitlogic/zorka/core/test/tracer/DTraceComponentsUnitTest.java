@@ -253,6 +253,8 @@ public class DTraceComponentsUnitTest extends ZorkaFixture {
         DTraceContext ds = inputOf("traceparent", "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01");
         assertEquals("0af7651916cd43dd8448eb211c80319c", ds.getTraceIdHex());
         assertTrue(ds.hasFlags(F_SAMPLE));
+        assertEquals("the header span id is the parent", "b7ad6b7169203331", ds.getParentIdHex());
+        assertNotEquals("b7ad6b7169203331", ds.getSpanIdHex());
     }
 
     @Test

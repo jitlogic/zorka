@@ -17,11 +17,15 @@
 package com.jitlogic.zorka.core.spy.plugins;
 
 import com.jitlogic.zorka.api.SpyProcessor;
+import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.core.spy.TracerLib;
 
 import java.util.Map;
 
-/** Ends the open Async Span of the object in a record field; the error is read from another field (or none). */
+/**
+ * Ends the open Async Span of the object in a record field; the error is read from another field (or none). When the
+ * call ended an open Async Span, its duration (ns) goes into {@code ASYNC_DURATION}.
+ */
 public class AsyncEndProcessor implements SpyProcessor {
 
     private final TracerLib tracerLib;
@@ -38,7 +42,10 @@ public class AsyncEndProcessor implements SpyProcessor {
     public Map<String, Object> process(Map<String, Object> record) {
         Object key = record.get(keyField);
         if (key != null) {
-            tracerLib.asyncSpanEnd(key, errorField != null ? record.get(errorField) : null);
+            long duration = tracerLib.asyncSpanEnd(key, errorField != null ? record.get(errorField) : null);
+            if (duration >= 0) {
+                record.put(Tracer.ASYNC_DURATION, duration);
+            }
         }
         return record;
     }

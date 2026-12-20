@@ -191,6 +191,69 @@ public interface Tracer {
      */
     SpyProcessor asyncEnd(String keyField, String errorField);
 
+    /**
+     * Record field set by {@link #asyncEnd} to the duration of the Async Span it ended ({@code Long}, nanoseconds).
+     * It is set only when the call ended an open Async Span, so a {@code callStats} after {@code asyncEnd} counts
+     * each Span once and a late duplicate terminal event counts nothing.
+     *
+     * @since 1.1
+     */
+    String ASYNC_DURATION = "ASYNC_DURATION";
+
+    /**
+     * On the return or error path of the method whose frame began a Span: when that Span ends it is neither
+     * submitted nor dropped but becomes the open Async Span of the object in {@code keyField}, with its Call Tree,
+     * attributes, ids and trace group; {@link #asyncAttr}, {@link #asyncEnd} and {@link #resume} then work on it
+     * from any thread. Nothing happens for a null key, when no Span was begun on the Probe's method frame, or when
+     * the key has an open Async Span already: the Span then ends as usual.
+     *
+     * @since 1.1
+     */
+    SpyProcessor asyncDetach(String keyField);
+
+    /**
+     * Like {@link #asyncBegin}, for an inbound call: when the Probe's thread is in no Span, the Async Span is a Root
+     * Span that continues the trace context of the carrier in record field {@code carrierField} ({@code traceparent}
+     * with {@code tracestate}, {@code b3}, {@code x-b3-*}, {@code uber-trace-id}): the carrier's trace id, its span
+     * id as parent and a new span id. Without a parseable context it begins a new trace. Inside a Span it is a child
+     * of that Span, and a parseable carrier context becomes a link. The Span gets {@code span.kind=server}. A carrier
+     * that cannot be read counts as one without a context.
+     *
+     * @since 1.1
+     */
+    SpyProcessor asyncBeginFrom(String traceType, String keyField, String carrierField, CarrierAccess access);
+
+    /**
+     * Writes the trace context of the open Async Span of the object in {@code keyField} (its own trace and span id)
+     * into the carrier in record field {@code carrierField}, with the rules of {@link #injectContext}: a header the
+     * application set is never overwritten, an existing trace context becomes a link of the Async Span, and a
+     * carrier that cannot be written is skipped. Sets {@code span.kind} of the Async Span. Does nothing without an
+     * open Async Span.
+     *
+     * @param spanKind {@link #DFK_CLIENT} or {@link #DFK_PRODUCER}
+     * @since 1.1
+     */
+    SpyProcessor asyncInject(String keyField, int spanKind, String carrierField, CarrierAccess access);
+
+    /**
+     * Copies attribute {@code attrName} of the open Async Span of the object in {@code keyField} into record field
+     * {@code dstField}; sets nothing without an open Async Span or without the attribute. Between {@link #asyncDetach}
+     * and the return of its method it sees the attributes the Span had at the detach and those set through the key
+     * since, not ones the thread sets after the detach.
+     *
+     * @since 1.1
+     */
+    SpyProcessor asyncGet(String keyField, String attrName, String dstField);
+
+    /**
+     * Moves the open Async Span (or context hand-off) of the object in {@code oldKeyField} to the object in
+     * {@code newKeyField}, keeping its timing, attributes and context. Does nothing when the old key has none, when
+     * the new key has one already, or when either key is null.
+     *
+     * @since 1.1
+     */
+    SpyProcessor asyncRekey(String oldKeyField, String newKeyField);
+
     // Calls from processors of your own
 
     /** Attaches an attribute to the current trace. */
@@ -245,9 +308,48 @@ public interface Tracer {
     /**
      * Ends the open Async Span of {@code key}; same rules as {@link #asyncEnd}, with {@code error} the value itself.
      *
+     * @return the duration of the Span this call ended (nanoseconds), or -1 when it ended none (the direct form of
+     * {@link #ASYNC_DURATION})
      * @since 1.1
      */
-    void asyncSpanEnd(Object key, Object error);
+    long asyncSpanEnd(Object key, Object error);
+
+    /**
+     * Direct-call form of {@link #asyncDetach}: acts on the Span begun on the frame of the innermost Method Call of
+     * the calling thread. Call it only on the return or error path of that method.
+     *
+     * @since 1.1
+     */
+    void asyncSpanDetach(Object key);
+
+    /**
+     * Direct-call form of {@link #asyncBeginFrom}; the method shown is chosen as in {@link #asyncSpanBegin}.
+     *
+     * @since 1.1
+     */
+    void asyncSpanBeginFrom(String traceType, Object key, Object carrier, CarrierAccess access);
+
+    /**
+     * Direct-call form of {@link #asyncInject}.
+     *
+     * @since 1.1
+     */
+    void asyncSpanInject(Object key, int spanKind, Object carrier, CarrierAccess access);
+
+    /**
+     * Direct-call form of {@link #asyncGet}.
+     *
+     * @return the attribute of the key's open Async Span, or null when there is none
+     * @since 1.1
+     */
+    Object asyncSpanGet(Object key, String attrName);
+
+    /**
+     * Direct-call form of {@link #asyncRekey}.
+     *
+     * @since 1.1
+     */
+    void asyncSpanRekey(Object oldKey, Object newKey);
 
     /**
      * At a submit point (for example {@code execute(Runnable)}, with the task fetched into {@code keyField}): binds

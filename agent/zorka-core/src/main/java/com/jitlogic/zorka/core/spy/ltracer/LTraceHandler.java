@@ -47,6 +47,9 @@ public class LTraceHandler extends TraceHandler {
      */
     private TraceRecord ttop = new TraceRecord(null);
 
+    /** A Span detached on this thread whose frame has not returned yet (cleared at the next Span's pop). */
+    private AsyncSpan detaching;
+
     /**
      * Number of records collected so far
      */
@@ -351,23 +354,32 @@ public class LTraceHandler extends TraceHandler {
     public void addLink(int linksAttr, int droppedAttr, String link) {
         for (TraceRecord tr = realTop(); tr != null; tr = tr.getParent()) {
             if (tr.hasFlag(TraceRecord.TRACE_BEGIN)) {
-                Object cur = tr.getAttr(linksAttr);
-                int count = 0;
-                if (cur instanceof String) {
-                    String s = (String) cur;
-                    count = 1;
-                    for (int i = 0; i < s.length(); i++) {
-                        if (s.charAt(i) == ' ') count++;
-                    }
-                }
-                if (count < MAX_LINKS) {
-                    tr.setAttr(linksAttr, cur instanceof String ? cur + " " + link : link);
-                } else {
-                    Object d = tr.getAttr(droppedAttr);
-                    tr.setAttr(droppedAttr, d instanceof Integer ? (Integer) d + 1 : 1);
-                }
+                addLink(tr, linksAttr, droppedAttr, link);
                 return;
             }
+        }
+    }
+
+
+    /**
+     * Adds a link to a Span's record: appended to the space-separated links attribute, or counted in the dropped
+     * attribute when the Span has {@link #MAX_LINKS} already.
+     */
+    public static void addLink(TraceRecord tr, int linksAttr, int droppedAttr, String link) {
+        Object cur = tr.getAttr(linksAttr);
+        int count = 0;
+        if (cur instanceof String) {
+            String s = (String) cur;
+            count = 1;
+            for (int i = 0; i < s.length(); i++) {
+                if (s.charAt(i) == ' ') count++;
+            }
+        }
+        if (count < MAX_LINKS) {
+            tr.setAttr(linksAttr, cur instanceof String ? cur + " " + link : link);
+        } else {
+            Object d = tr.getAttr(droppedAttr);
+            tr.setAttr(droppedAttr, d instanceof Integer ? (Integer) d + 1 : 1);
         }
     }
 
@@ -390,11 +402,19 @@ public class LTraceHandler extends TraceHandler {
 
         popException();
 
+        if (detaching != null && ttop.hasFlag(TraceRecord.TRACE_BEGIN)) {
+            AsyncSpan span = detaching;
+            detaching = null;
+            if (span.getRecord() == ttop) {
+                popDetached(span, parent);
+                return traceEnd;
+            }
+            span.abandon(); // not the frame that detached it: it expires in the table, never emitted
+        }
+
         // Submit data if trace marker found
         if (ttop.hasFlag(TraceRecord.TRACE_BEGIN)) {
-            int flags = ttop.getMarker().getFlags();
-            boolean ownSubmit = ((ttop.getDuration() >= ttop.getMarker().getMinimumTime() || ttop.getCalls() >= minTraceCalls)
-                && 0 == (flags & TraceMarker.DROP_TRACE)) || 0 != (flags & TraceMarker.SUBMIT_TRACE);
+            boolean ownSubmit = TraceGroupRules.ownSubmit(ttop);
 
             if (ttop.getMarker().isGroupOwner() && ttop.getMarker().getGroup() != null) {
                 // Async Spans of this trace decide with it, see TraceGroup
@@ -450,6 +470,39 @@ public class LTraceHandler extends TraceHandler {
         }
 
         return traceEnd;
+    }
+
+
+    /**
+     * The Span on top leaves the thread as a detached Async Span: neither submitted nor dropped nor reparented. The
+     * handler moves to the parent (or to a new empty root) and keeps no reference to it.
+     */
+    private void popDetached(AsyncSpan span, TraceRecord parent) {
+        TraceRecord detached = ttop;
+        if (parent != null) {
+            parent.setCalls(parent.getCalls() + detached.getCalls());
+            parent.setErrors(parent.getErrors() + detached.getErrors());
+            detached.setParent(null);
+            ttop = parent;
+        } else {
+            ttop = new TraceRecord(null);
+            numRecords = 0;
+        }
+        if (span.release()) {
+            TraceGroupRules.asyncEnded(output, symbols, span, span.getPendingStop(), span.getPendingError());
+        }
+    }
+
+
+    /** @return true while a Span detached on this thread waits for its frame to return */
+    public boolean isDetaching() {
+        return detaching != null;
+    }
+
+
+    /** Called by {@link LTracer#detach}: the Span's frame returns next, and then it leaves this thread. */
+    void setDetaching(AsyncSpan span) {
+        detaching = span;
     }
 
 

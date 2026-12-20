@@ -167,6 +167,34 @@ public class AsyncTable {
         return map.replace(new WeakIdentityKey(key, null), old, entry);
     }
 
+    /**
+     * Moves the old key's live entry to the new key, with its creation time (so it expires as before). While it
+     * moves, the entry is briefly reachable under both keys: the size counts mappings, and the caller of
+     * {@link #remove} must make sure an entry is finished only once.
+     *
+     * @return true when moved; false when the old key has no live entry or the new key has one
+     */
+    public boolean rekey(Object oldKey, Object newKey) {
+        Entry e = get(oldKey);
+        if (e == null || get(newKey) != null) {
+            return false;
+        }
+        size.incrementAndGet();
+        if (map.putIfAbsent(new WeakIdentityKey(newKey, queue), e) != null) {
+            size.decrementAndGet();
+            return false;
+        }
+        if (map.remove(new WeakIdentityKey(oldKey, null), e)) {
+            size.decrementAndGet();
+            return true;
+        }
+        // the entry left the old key meanwhile (ended or expired): take it back from the new key
+        if (map.remove(new WeakIdentityKey(newKey, null), e)) {
+            size.decrementAndGet();
+        }
+        return false;
+    }
+
     /** @return the key's live entry, now removed (only one caller gets it), or null */
     public Entry remove(Object key) {
         drain();

@@ -1,5 +1,6 @@
 package com.jitlogic.zorka.core.test.tracer;
 
+import com.jitlogic.zorka.common.tracedata.DTraceContext;
 import com.jitlogic.zorka.core.spy.plugins.TraceContextHeaders;
 import com.jitlogic.zorka.core.test.spy.support.MapCarrierAccess;
 import org.junit.Test;
@@ -9,8 +10,8 @@ import java.util.Map;
 
 import static com.jitlogic.zorka.core.spy.plugins.TraceContextHeaders.NO_CONTEXT;
 import static com.jitlogic.zorka.core.spy.plugins.TraceContextHeaders.UNPARSEABLE;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
+import static com.jitlogic.zorka.core.spy.TracerLib.*;
+import static org.junit.Assert.*;
 
 public class TraceContextHeadersUnitTest {
 
@@ -94,5 +95,68 @@ public class TraceContextHeadersUnitTest {
                 "1111111111111111:2222222222222222:0000000000000000:01", "b3", "3333333333333333-4444444444444444-1"));
         // an unparseable earlier header still wins: the carrier has a context
         assertEquals(UNPARSEABLE, existing("traceparent", "bad", "b3", "3333333333333333-4444444444444444-1"));
+    }
+
+    // ---- Inbound: the remote Span's own context ----
+
+    private static DTraceContext inbound(Map<String, String> baggage, String... nameValue) {
+        final Map<String, String> h = new HashMap<String, String>();
+        for (int i = 0; i < nameValue.length; i += 2) h.put(nameValue[i], nameValue[i + 1]);
+        return TraceContextHeaders.parseInbound(h::get, baggage);
+    }
+
+    @Test
+    public void inboundTraceparentGivesTheHeaderTraceAndSpanIdWithTracestate() {
+        DTraceContext ds = inbound(null, "traceparent", "00-" + TID + "-" + SID + "-01", "tracestate", "a=b");
+        assertEquals(TID, ds.getTraceIdHex());
+        assertEquals(SID, ds.getSpanIdHex());
+        assertEquals("a=b", ds.getTraceState());
+        assertEquals(DFM_W3C | F_SAMPLE, ds.getFlags());
+    }
+
+    @Test
+    public void inboundSingleB3GivesTheHeaderTraceAndSpanId() {
+        DTraceContext ds = inbound(null, "b3", TID + "-" + SID + "-1");
+        assertEquals(TID, ds.getTraceIdHex());
+        assertEquals(SID, ds.getSpanIdHex());
+        assertEquals(DFM_ZIPKIN | F_B3_HDR | F_SAMPLE, ds.getFlags());
+    }
+
+    @Test
+    public void inboundMultiB3GivesTheHeaderTraceAndSpanId() {
+        DTraceContext ds = inbound(null, "x-b3-traceid", TID, "x-b3-spanid", SID, "x-b3-sampled", "1");
+        assertEquals(TID, ds.getTraceIdHex());
+        assertEquals(SID, ds.getSpanIdHex());
+        assertEquals(DFM_ZIPKIN | F_SAMPLE, ds.getFlags());
+    }
+
+    @Test
+    public void inboundUberGivesTheHeaderTraceAndSpanIdAndBaggageOfTheSource() {
+        Map<String, String> baggage = new HashMap<String, String>();
+        baggage.put("uberctx-user", "bob");
+        baggage.put("accept", "*/*");
+        DTraceContext ds = inbound(baggage, "uber-trace-id", TID + ":" + SID + ":0000000000000000:01");
+        assertEquals(TID, ds.getTraceIdHex());
+        assertEquals(SID, ds.getSpanIdHex());
+        assertEquals("bob", ds.getBaggage().get("user"));
+        assertEquals(1, ds.getBaggage().size());
+        assertEquals(DJM_JAEGER | F_SAMPLE, ds.getFlags());
+    }
+
+    @Test
+    public void inboundWithoutContextOrUnparseableIsNull() {
+        assertNull(inbound(null, "accept", "*/*"));
+        assertNull(inbound(null, "traceparent", "garbage"));
+    }
+
+    @Test
+    public void inboundLooksAtB3BeforeUberBeforeTraceparent() {
+        DTraceContext ds = inbound(null, "traceparent", "00-" + TID + "-" + SID + "-01",
+                "uber-trace-id", "1111111111111111:2222222222222222:0000000000000000:01",
+                "b3", "3333333333333333-4444444444444444-1");
+        assertEquals("4444444444444444", ds.getSpanIdHex());
+        ds = inbound(null, "traceparent", "00-" + TID + "-" + SID + "-01",
+                "uber-trace-id", "1111111111111111:2222222222222222:0000000000000000:01");
+        assertEquals("2222222222222222", ds.getSpanIdHex());
     }
 }

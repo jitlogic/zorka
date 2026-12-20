@@ -84,6 +84,8 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
     public final static String DH_W3_TRACEPARENT = "traceparent";
     public final static String DH_W3_TRACESTATE = "tracestate";
     public final static String DTRACE = "DTRACE";
+    /** Record field of the duration of the Async Span that {@code asyncEnd} ended (ns). */
+    public final static String ASYNC_DURATION = "ASYNC_DURATION";
 
     public final static Set<String> CTX_HEADERS = ZorkaUtil.constSet(DH_B3_TRACEID, DH_B3_SPANID, DH_B3_PARENTID,
             DH_B3_FLAGS, DH_B3_SAMPLED, DH_B3, DH_UBER_TID, DH_W3_TRACEPARENT, DH_W3_TRACESTATE);
@@ -121,6 +123,9 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
 
     /** Warned once: Async Spans are not supported by the streaming tracer. */
     private static final AtomicBoolean asyncWarned = new AtomicBoolean();
+
+    /** Propagation mode of {@code tracer.propagation}, read at first use (0: not yet). */
+    private volatile int propagationMode;
 
     /** Symbol ids of the link attributes, resolved once. */
     private final int linksAttr, linksDroppedAttr;
@@ -629,10 +634,119 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
     }
 
     @Override
-    public void asyncSpanEnd(Object key, Object error) {
+    public long asyncSpanEnd(Object key, Object error) {
+        LTracer lt = asyncTarget();
+        return lt != null && key != null ? lt.asyncEnd(key, error) : -1;
+    }
+
+    @Override
+    public SpyProcessor asyncGet(String keyField, String attrName, String dstField) {
+        return new AsyncGetProcessor(this, keyField, attrName, dstField);
+    }
+
+    @Override
+    public Object asyncSpanGet(Object key, String attrName) {
+        LTracer lt = asyncTarget();
+        return lt != null && key != null && attrName != null
+                ? lt.asyncGet(key, symbolRegistry.symbolId(attrName)) : null;
+    }
+
+    @Override
+    public SpyProcessor asyncDetach(String keyField) {
+        return new AsyncDetachProcessor(this, keyField);
+    }
+
+    @Override
+    public void asyncSpanDetach(Object key) {
+        asyncSpanDetach(key, null);
+    }
+
+    /**
+     * Detaches the Span of the Probe's method frame.
+     *
+     * @param ctx context of the Probe ({@code .CTX} of the record): the innermost frame must be its method; null
+     *            for the direct form (any innermost frame)
+     */
+    public void asyncSpanDetach(Object key, SpyContext ctx) {
         LTracer lt = asyncTarget();
         if (lt != null && key != null) {
-            lt.asyncEnd(key, error);
+            lt.detach(key, ctx != null
+                    ? symbolRegistry.methodId(ctx.getClassName(), ctx.getMethodName(), ctx.getMethodSignature()) : 0);
+        }
+    }
+
+    @Override
+    public SpyProcessor asyncBeginFrom(String traceType, String keyField, String carrierField, CarrierAccess access) {
+        return new AsyncBeginFromProcessor(this, traceType, keyField, carrierField, access);
+    }
+
+    @Override
+    public void asyncSpanBeginFrom(String traceType, Object key, Object carrier, CarrierAccess access) {
+        asyncSpanBeginFrom(traceType, key, carrier, access, null);
+    }
+
+    /**
+     * Begins an inbound Async Span for a Probe: the method shown is the one of the Probe's context.
+     *
+     * @param ctx context of the Probe ({@code .CTX} of the record), null for the rule of the direct form
+     */
+    public void asyncSpanBeginFrom(String traceType, Object key, Object carrier, CarrierAccess access,
+                                   SpyContext ctx) {
+        LTracer lt = asyncTarget();
+        if (lt != null && key != null) {
+            lt.asyncBeginFrom(traceType, key, asyncMid(lt, ctx, key), carrier, access);
+        }
+    }
+
+    @Override
+    public SpyProcessor asyncInject(String keyField, int spanKind, String carrierField, CarrierAccess access) {
+        return new AsyncInjectProcessor(this, keyField, spanKind, carrierField, access);
+    }
+
+    @Override
+    public void asyncSpanInject(Object key, int spanKind, Object carrier, CarrierAccess access) {
+        LTracer lt = asyncTarget();
+        if (lt != null && key != null) {
+            lt.asyncInject(key, spanKind, carrier, access, propagationMode());
+        }
+    }
+
+    /** @return the propagation mode ({@code DFM_*}) of {@code tracer.propagation} */
+    public int propagationMode() {
+        int m = propagationMode;
+        if (m == 0) {
+            m = propagation(config != null ? config.stringCfg("tracer.propagation", "zipkin") : "zipkin");
+            propagationMode = m;
+        }
+        return m;
+    }
+
+    /**
+     * @param name value of {@code tracer.propagation}
+     * @return its propagation mode: {@link #DJM_JAEGER} for jaeger, {@link #DFM_W3C} for w3c, {@link #DFM_ZIPKIN}
+     * for zipkin and any other value
+     */
+    public static int propagation(String name) {
+        switch (name.trim().toLowerCase(Locale.ROOT)) {
+            case "jaeger":
+                return DJM_JAEGER;
+            case "w3c":
+                return DFM_W3C;
+            default:
+                return DFM_ZIPKIN;
+        }
+    }
+
+    @Override
+    public SpyProcessor asyncRekey(String oldKeyField, String newKeyField) {
+        return new AsyncRekeyProcessor(this, oldKeyField, newKeyField);
+    }
+
+    @Override
+    public void asyncSpanRekey(Object oldKey, Object newKey) {
+        LTracer lt = asyncTarget();
+        if (lt != null && oldKey != null && newKey != null) {
+            lt.rekey(oldKey, newKey);
         }
     }
 
