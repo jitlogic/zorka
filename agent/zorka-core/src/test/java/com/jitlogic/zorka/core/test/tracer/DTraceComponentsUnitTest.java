@@ -188,7 +188,7 @@ public class DTraceComponentsUnitTest extends ZorkaFixture {
         Map<String, Object> rec = outputOf(DFM_ZIPKIN | F_B3_HDR, F_SAMPLE);
         DTraceContext ds = (DTraceContext) rec.get(DTRACE);
 
-        assertEquals("0af7651916cd43dd8448eb211c80319c-2222222222222222-1-" + String.format("%016x", ds.getSpanId()),
+        assertEquals("0af7651916cd43dd8448eb211c80319c-" + String.format("%016x", ds.getSpanId()) + "-1-2222222222222222",
                 rec.get("b3"));
         assertNull(rec.get("x-b3-traceid"));
     }
@@ -224,7 +224,7 @@ public class DTraceComponentsUnitTest extends ZorkaFixture {
         tracer.dtraceOutput(0, DFK_CLIENT).process(rec);
         DTraceContext ds = (DTraceContext) rec.get(DTRACE);
 
-        assertEquals("00-0af7651916cd43dd8448eb211c80319c-2222222222222222-"
+        assertEquals("00-0af7651916cd43dd8448eb211c80319c-" + String.format("%016x", ds.getSpanId()) + "-"
                 + String.format("%02x", ds.getFlags() & 0xff), rec.get("traceparent"));
         assertEquals("vendor=x", rec.get("tracestate"));
     }

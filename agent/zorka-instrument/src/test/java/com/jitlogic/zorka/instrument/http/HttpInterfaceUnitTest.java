@@ -236,10 +236,9 @@ public class HttpInterfaceUnitTest {
         assertNotNull(tp);
         assertEquals(tp, carriers.get(1).get("traceparent"));
         assertEquals(tp, span.getMarker().getDstate().getTraceIdHex(), tp.split("-")[1]);
-        // the id core's W3C format writes for the client Span (TraceContextHeaders.formatW3, legacy: its context's
-        // parent), as an outer carrier would get it
+        // the parent-id of the traceparent is the client Span's own id, as an outer carrier would get it
         assertEquals("parent of the wire request is the client Span: " + tp,
-            span.getMarker().getDstate().getParentIdHex(), tp.split("-")[2]);
+            span.getMarker().getDstate().getSpanIdHex(), tp.split("-")[2]);
     }
 
     @Test

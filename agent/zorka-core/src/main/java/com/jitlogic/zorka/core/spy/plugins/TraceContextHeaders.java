@@ -82,23 +82,16 @@ public final class TraceContextHeaders {
         return ds;
     }
 
-    /** Writes the headers of the propagation mode of the context's flags into {@code out}. */
+    /**
+     * Writes the headers of the propagation mode of the context's flags into {@code out}. The context is the one of
+     * the outbound call: its span id is the client Span, which is what a receiver takes as its parent.
+     */
     public static void format(DTraceContext ds, Map<String, Object> out) {
         int flags = ds.getFlags();
-        switch (flags & DFM_MASK) {
-            case DFM_ZIPKIN:
-                if (0 != (flags & F_B3_HDR)) {
-                    formatZipkinB3(ds, out);
-                } else {
-                    formatZipkin(ds, out);
-                }
-                break;
-            case DJM_JAEGER:
-                formatJaeger(ds, out);
-                break;
-            case DFM_W3C:
-                formatW3(ds, out);
-                break;
+        if (DJM_JAEGER == (flags & DFM_MASK)) {
+            formatJaeger(ds, out);
+        } else {
+            formatOwn(ds, flags, out);
         }
     }
 
@@ -128,10 +121,6 @@ public final class TraceContextHeaders {
         }
     }
 
-    private static void formatZipkin(DTraceContext ds, Map<String, Object> out) {
-        zipkin(ds, ds.getSpanIdHex(), ds.getParentIdHex(), out);
-    }
-
     private static void zipkin(DTraceContext ds, String spanId, String parentId, Map<String, Object> out) {
         out.put(DH_B3_TRACEID, ds.getTraceIdHex());
         out.put(DH_B3_SPANID, spanId);
@@ -140,11 +129,6 @@ public final class TraceContextHeaders {
         if (0 != (flags & F_SAMPLE)) out.put(DH_B3_SAMPLED, "1");
         if (0 != (flags & F_DROP)) out.put(DH_B3_SAMPLED, "0");
         if (0 != (flags & F_DEBUG)) out.put(DH_B3_FLAGS, "1");
-    }
-
-    private static void formatZipkinB3(DTraceContext ds, Map<String, Object> out) {
-        // legacy field order: the parent in the span id position
-        out.put(DH_B3, b3(ds, ds.getParentIdHex(), ds.getSpanIdHex()));
     }
 
     private static String b3(DTraceContext ds, String spanId, String parentId) {
@@ -166,11 +150,6 @@ public final class TraceContextHeaders {
         for (Map.Entry<String, String> e : ds.getBaggage().entrySet()) {
             out.put(DH_UBER_CTX + e.getKey(), e.getValue());
         }
-    }
-
-    private static void formatW3(DTraceContext ds, Map<String, Object> out) {
-        // legacy: the header's parent-id field is the context's parent (the current Span)
-        w3(ds, ds.getParentIdHex(), out);
     }
 
     private static void w3(DTraceContext ds, String spanId, Map<String, Object> out) {

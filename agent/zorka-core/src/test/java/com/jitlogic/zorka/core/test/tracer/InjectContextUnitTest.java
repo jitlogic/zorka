@@ -5,6 +5,7 @@ import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.DTraceContext;
 import com.jitlogic.zorka.core.spy.ltracer.LTraceHandler;
 import com.jitlogic.zorka.core.spy.ltracer.LTracer;
+import com.jitlogic.zorka.core.spy.plugins.TraceContextHeaders;
 import com.jitlogic.zorka.core.test.spy.support.MapCarrierAccess;
 import com.jitlogic.zorka.core.test.support.ZorkaFixture;
 import org.junit.Before;
@@ -73,7 +74,7 @@ public class InjectContextUnitTest extends ZorkaFixture {
         parent(DFM_ZIPKIN | F_B3_HDR | F_SAMPLE);
         inject(DFK_CLIENT, new MapCarrierAccess());
 
-        assertEquals(TID + "-2222222222222222-1-" + String.format("%016x", child().getSpanId()), carrier.get("b3"));
+        assertEquals(TID + "-" + String.format("%016x", child().getSpanId()) + "-1-2222222222222222", carrier.get("b3"));
         assertEquals(1, carrier.size());
     }
 
@@ -99,10 +100,26 @@ public class InjectContextUnitTest extends ZorkaFixture {
         child0().setTraceState("vendor=x");
         inject(DFK_PRODUCER, new MapCarrierAccess());
 
-        assertEquals("00-" + TID + "-2222222222222222-" + String.format("%02x", child().getFlags() & 0xff),
-                carrier.get("traceparent"));
+        assertEquals("00-" + TID + "-" + String.format("%016x", child().getSpanId()) + "-"
+                + String.format("%02x", child().getFlags() & 0xff), carrier.get("traceparent"));
         assertEquals("vendor=x", carrier.get("tracestate"));
         assertEquals("PRODUCER", attr("span.kind"));
+    }
+
+    @Test
+    public void receiverParentIsTheClientSpanInEveryMode() {
+        int[] modes = {DFM_ZIPKIN | F_SAMPLE, DFM_ZIPKIN | F_B3_HDR | F_SAMPLE, DFM_W3C | F_SAMPLE};
+        for (int mode : modes) {
+            carrier.clear();
+            parent(mode);
+            inject(DFK_CLIENT, new MapCarrierAccess());
+
+            DTraceContext received = TraceContextHeaders.parseInbound(carrier::get, null);
+
+            assertNotNull("mode " + mode, received);
+            assertEquals("mode " + mode, child().getSpanId(), received.getSpanId());
+            assertEquals("mode " + mode, TID, received.getTraceIdHex());
+        }
     }
 
     @Test
@@ -126,8 +143,8 @@ public class InjectContextUnitTest extends ZorkaFixture {
         inject(DFK_CLIENT, new MapCarrierAccess());
 
         assertEquals("app=y", carrier.get("tracestate"));
-        assertEquals("00-" + TID + "-2222222222222222-" + String.format("%02x", child().getFlags() & 0xff),
-                carrier.get("traceparent"));
+        assertEquals("00-" + TID + "-" + String.format("%016x", child().getSpanId()) + "-"
+                + String.format("%02x", child().getFlags() & 0xff), carrier.get("traceparent"));
     }
 
     @Test
