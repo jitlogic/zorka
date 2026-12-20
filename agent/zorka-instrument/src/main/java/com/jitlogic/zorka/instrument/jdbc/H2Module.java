@@ -35,10 +35,11 @@ public class H2Module extends AgentModule {
         SqlModule sql = ctx.require(SqlModule.class);
         TracerModule tracer = ctx.require(TracerModule.class);
 
-        spy.add(sql.instrumentStmt("H2_SQL_1", "${THIS.conn.url}")
+        spy.add(sql.instrumentStmt("H2_SQL_1", "h2database", SqlModule.DbValue.URL, "${THIS.conn.url}")
             .include(spy.byMethod(Spy.AC_PUBLIC, "org.h2.jdbc.JdbcStatement", "execut*", null, "String")));
 
-        spy.add(sql.instrumentPStmt("H2_SQL_2", "${THIS.conn.url}", "${THIS.sqlStatement|THIS.command.sql}")
+        spy.add(sql.instrumentPStmt("H2_SQL_2", "h2database", SqlModule.DbValue.URL,
+            "${THIS.conn.url}", "${THIS.sqlStatement|THIS.command.sql}")
             .include(
                 spy.byMethod("org.h2.jdbc.JdbcPreparedStatement", "execut*"),
                 spy.byMethod("org.h2.jdbc.JdbcCallableStatement", "execut*")));

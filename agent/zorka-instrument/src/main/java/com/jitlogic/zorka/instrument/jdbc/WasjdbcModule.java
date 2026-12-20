@@ -30,10 +30,12 @@ public class WasjdbcModule extends AgentModule {
         Spy spy = ctx.spy();
         SqlModule sql = ctx.require(SqlModule.class);
 
-        spy.add(sql.instrumentStmt("WASJDBC_SQL_1", "${THIS.dsConfig.value.jndiName}")
+        spy.add(sql.instrumentStmt("WASJDBC_SQL_1", "other_sql", SqlModule.DbValue.POOL,
+            "${THIS.dsConfig.value.jndiName}")
             .include(spy.byMethod(Spy.AC_PUBLIC, "com.ibm.ws.rsadapter.jdbc.**", "execut*", null, "String")));
 
-        spy.add(sql.instrumentPStmt("WASJDBC_SQL_2", "${THIS.dsConfig.value.jndiName}", "${THIS.sql}")
+        spy.add(sql.instrumentPStmt("WASJDBC_SQL_2", "other_sql", SqlModule.DbValue.POOL,
+            "${THIS.dsConfig.value.jndiName}", "${THIS.sql}")
             .include(spy.byMethod(Spy.AC_PUBLIC, "com.ibm.ws.rsadapter.jdbc.**", "execut*", null, Spy.SM_NOARGS)));
     }
 }

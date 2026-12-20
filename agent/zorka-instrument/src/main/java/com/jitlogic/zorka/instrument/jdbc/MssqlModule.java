@@ -32,11 +32,13 @@ public class MssqlModule extends AgentModule {
         SqlModule sql = ctx.require(SqlModule.class);
         TracerModule tracer = ctx.require(TracerModule.class);
 
-        spy.add(sql.instrumentStmt("MSSQL_SQLJDBC_1", "${THIS.connection.sCatalog}")
+        spy.add(sql.instrumentStmt("MSSQL_SQLJDBC_1", "microsoft.sql_server", SqlModule.DbValue.NAME,
+            "${THIS.connection.sCatalog}")
             .include(spy.byMethod(Spy.AC_PUBLIC, "com.microsoft.sqlserver.jdbc.SQLServerStatement", "execut*", null,
                 "String")));
 
-        spy.add(sql.instrumentPStmt("MSSQL_SQLJDBC_2", "${THIS.connection.sCatalog}", "${THIS.sqlCommand}")
+        spy.add(sql.instrumentPStmt("MSSQL_SQLJDBC_2", "microsoft.sql_server", SqlModule.DbValue.NAME,
+            "${THIS.connection.sCatalog}", "${THIS.sqlCommand}")
             .include(
                 spy.byMethod(Spy.AC_PUBLIC, "com.microsoft.sqlserver.jdbc.SQLServerStatement", "execut*", null,
                     Spy.SM_NOARGS),

@@ -32,10 +32,11 @@ public class MysqlModule extends AgentModule {
         SqlModule sql = ctx.require(SqlModule.class);
         TracerModule tracer = ctx.require(TracerModule.class);
 
-        spy.add(sql.instrumentStmt("MYSQL_1", "${THIS.connection.database}")
+        spy.add(sql.instrumentStmt("MYSQL_1", "mysql", SqlModule.DbValue.NAME, "${THIS.connection.database}")
             .include(spy.byMethod(Spy.AC_PUBLIC, "com.mysql.jdbc.StatementImpl", "execut*", null, "String")));
 
-        spy.add(sql.instrumentPStmt("MYSQL_2", "${THIS.connection.database}", "${THIS.originalSql}")
+        spy.add(sql.instrumentPStmt("MYSQL_2", "mysql", SqlModule.DbValue.NAME,
+            "${THIS.connection.database}", "${THIS.originalSql}")
             .include(
                 spy.byMethod("com.mysql.jdbc.PreparedStatement", "execut*"),
                 spy.byMethod("com.mysql.jdbc.JDBC4PreparedStatement", "execut*"),

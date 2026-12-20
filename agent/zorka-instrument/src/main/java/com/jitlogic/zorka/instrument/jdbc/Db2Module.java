@@ -32,13 +32,13 @@ public class Db2Module extends AgentModule {
         SqlModule sql = ctx.require(SqlModule.class);
         TracerModule tracer = ctx.require(TracerModule.class);
 
-        spy.add(sql.instrumentStmt("DB2_SQL_1", "DB2")
+        spy.add(sql.instrumentStmt("DB2_SQL_1", "ibm.db2", SqlModule.DbValue.NONE, null)
             .include(spy.byMethod(Spy.AC_PUBLIC, "com.ibm.db2.jcc**", "execut*", null, "String")));
 
-        spy.add(sql.instrumentPStmt("DB2_SQL_2", "DB2", "${THIS.Gb}")
+        spy.add(sql.instrumentPStmt("DB2_SQL_2", "ibm.db2", SqlModule.DbValue.NONE, null, "${THIS.Gb}")
             .include(spy.byMethod(Spy.AC_PUBLIC, "com.ibm.db2.jcc.c.lh", "execut*", null, Spy.SM_NOARGS)));
 
-        spy.add(sql.instrumentPStmt("DB2_SQL_3", "DB2", "${THIS.Uc}")
+        spy.add(sql.instrumentPStmt("DB2_SQL_3", "ibm.db2", SqlModule.DbValue.NONE, null, "${THIS.Uc}")
             .include(spy.byMethod(Spy.AC_PUBLIC, "com.ibm.db2.jcc.am.um", "execut*", null, Spy.SM_NOARGS)));
 
         if (tracer.traceEnabled()) {

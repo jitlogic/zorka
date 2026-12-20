@@ -77,7 +77,3 @@ In addition some generic templates can be used:
 
 * `Template_Zorka_HTTP.xml` - HTTP request handling statistics;
 
-* `Template_Zorka_LDAP.xml` - statistics for LDAP queries (if Module `ldap` is created);
-
-* `Template_Zorka_SQL.xml` - statistics for SQL queries (if some JDBC Module is created);
-

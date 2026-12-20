@@ -32,11 +32,12 @@ public class JtdsModule extends AgentModule {
         SqlModule sql = ctx.require(SqlModule.class);
         TracerModule tracer = ctx.require(TracerModule.class);
 
-        spy.add(sql.instrumentStmt("JTDS_SQLJDBC_1", "${THIS.connection.url}")
+        spy.add(sql.instrumentStmt("JTDS_SQLJDBC_1", null, SqlModule.DbValue.URL, "${THIS.connection.url}")
             .include(spy.byMethod(Spy.AC_PUBLIC, "net.sourceforge.jtds.jdbc.JtdsStatement", "execut*", null,
                 "String")));
 
-        spy.add(sql.instrumentPStmt("JTDS_SQLJDBC_2", "${THIS.connection.url}", "${THIS.sql}")
+        spy.add(sql.instrumentPStmt("JTDS_SQLJDBC_2", null, SqlModule.DbValue.URL,
+            "${THIS.connection.url}", "${THIS.sql}")
             .include(
                 spy.byMethod(Spy.AC_PUBLIC, "net.sourceforge.jtds.jdbc.JtdsPreparedStatement", "execut*", null,
                     Spy.SM_NOARGS),

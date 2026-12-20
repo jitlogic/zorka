@@ -20,7 +20,16 @@ explicitly, add it to `modules` in `zorka.properties`, for example:
 
     modules = init, apache/tomcat, ldap
 
-Ready to use zabbix template for collecting LDAP statistics `Template_Zorka_LDAP.xml` is also available.
+### Attributes, metrics and Zabbix keys
+
+LDAP requests are Spans of Trace Type `db` with these attributes: `db.system.name` = `ldap`, `db.operation.name`
+(`search`, `bind` or `connect`), `db.query.text` (the search filter), `ldap.base_dn` (the search base), `ldap.bind_dn`
+(the name of a bind; never the password), `server.address` and `server.port` (of a connection).
+
+The duration of each request is recorded in the metric `db.client.operation.duration` (the same metric as for SQL, with
+`db.system.name` = `ldap`, no `db.namespace` and the `db.operation.name`); failed requests count as errors. Read it with
+the Zabbix keys of the family `db.client`, for example `db.client.calls[ldap]`, `db.client.calls[ldap,,search]` and
+`db.client.errors[ldap]`. The Zabbix template `Template_Zorka_LDAP.xml` is gone.
 
 ### Config options for LDAP monitoring
 

@@ -60,9 +60,5 @@ In addition some generic templates can be used:
 
 * `Template_Zorka_HTTP.xml` - HTTP request handling statistics;
 
-* `Template_Zorka_LDAP.xml` - statistics for LDAP queries (if Module `ldap` is created);
-
-* `Template_Zorka_SQL.xml` - statistics for SQL queries (if some JDBC Module is created);
-
-EJB and JMS statistics have no templates: they are the Zabbix key families `rpc.server` (see [EJB](../common/ejb.md)) and `messaging.process`, `messaging.client` (see [JMS](../common/jms.md)).
+SQL and LDAP statistics have no templates: they are the Zabbix key family `db.client` (see [SQL](../common/sql.md), [LDAP](../common/ldap.md)). EJB and JMS statistics have no templates either: they are the Zabbix key families `rpc.server` (see [EJB](../common/ejb.md)) and `messaging.process`, `messaging.client` (see [JMS](../common/jms.md)).
 

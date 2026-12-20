@@ -32,10 +32,12 @@ public class OracleModule extends AgentModule {
         SqlModule sql = ctx.require(SqlModule.class);
         TracerModule tracer = ctx.require(TracerModule.class);
 
-        spy.add(sql.instrumentStmt("ORACLE_OJDBC6_1", "${THIS.connection.metaData.URL}")
+        spy.add(sql.instrumentStmt("ORACLE_OJDBC6_1", "oracle.db", SqlModule.DbValue.URL,
+            "${THIS.connection.metaData.URL}")
             .include(spy.byMethod(0, "oracle.jdbc.driver.OracleStatement", "execute*", null, "String")));
 
-        spy.add(sql.instrumentPStmt("ORACLE_OJDBC6_2", "${THIS.connection.metaData.URL}", "${THIS.originalSql}")
+        spy.add(sql.instrumentPStmt("ORACLE_OJDBC6_2", "oracle.db", SqlModule.DbValue.URL,
+            "${THIS.connection.metaData.URL}", "${THIS.originalSql}")
             .include(
                 spy.byMethod(0, "oracle.jdbc.driver.OraclePreparedStatement", "~execute[^I].*", null,
                     Spy.SM_NOARGS),

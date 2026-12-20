@@ -1,0 +1,431 @@
+/*
+ * Copyright 2012-2020 Rafal Lewczuk <rafal.lewczuk@jitlogic.com>
+ * <p/>
+ * This is free software. You can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software
+ * Foundation, either version 3 of the License, or (at your option) any later
+ * version.
+ * <p/>
+ * This software is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
+ * details.
+ * <p/>
+ * You should have received a copy of the GNU General Public License
+ * along with this software. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.jitlogic.zorka.instrument.sql;
+
+import java.util.Locale;
+
+/**
+ * Connection data of a JDBC URL: {@code server.address}, {@code server.port} and {@code db.namespace}. Pure string
+ * code: it never throws, loads no class and keeps neither user info nor any property of the URL. What it does not
+ * understand gives nulls. Forms: {@code jdbc:<sub>[:<sub2>]://host[:port][/db]} (also with a list of hosts, the
+ * first is taken), SQL Server {@code ;databaseName=}, Oracle {@code @host:port:SID}, {@code @//host:port/service},
+ * {@code @host:port/service} and {@code @(DESCRIPTION=...)}, H2 {@code mem:}, {@code file:}, a plain path and
+ * {@code tcp://}.
+ */
+public final class JdbcUrl {
+
+    /** {@code db.system.name} of an unknown JDBC driver. */
+    public static final String OTHER_SQL = "other_sql";
+
+    private static final int MAX_URL = 4096;
+    private static final int MAX_NAMESPACE = 256;
+    private static final JdbcUrl NONE = new JdbcUrl(null, null, null);
+    private static final String[] H2_KINDS = {"mem:", "file:", "zip:", "nio:", "niomapped:", "async:", "split:"};
+
+    private final String serverAddress;
+    private final Integer serverPort;
+    private final String namespace;
+
+    private JdbcUrl(String serverAddress, Integer serverPort, String namespace) {
+        this.serverAddress = serverAddress;
+        this.serverPort = serverPort;
+        this.namespace = namespace;
+    }
+
+    /** @return host name or address of the server; null when the URL has none or is not understood */
+    public String serverAddress() {
+        return serverAddress;
+    }
+
+    /** @return port of the server when the URL says it; null otherwise (no default is filled in) */
+    public Integer serverPort() {
+        return serverPort;
+    }
+
+    /** @return database name, service, SID or H2 name/path; null when the URL has none or is not understood */
+    public String namespace() {
+        return namespace;
+    }
+
+    /**
+     * Parses a JDBC URL.
+     *
+     * @param url JDBC URL, may be null or garbage
+     * @return the connection data; never null, every part null when nothing is understood
+     */
+    public static JdbcUrl parse(String url) {
+        try {
+            JdbcUrl parsed = doParse(url);
+            return parsed != null ? parsed : NONE;
+        } catch (RuntimeException e) {
+            return NONE;
+        }
+    }
+
+    /**
+     * Maps a JDBC URL to the {@code db.system.name} of its driver.
+     *
+     * @param url JDBC URL, may be null or garbage
+     * @return {@code postgresql}, {@code mysql}, {@code oracle.db}, {@code microsoft.sql_server}, {@code ibm.db2},
+     * {@code h2database}, or {@link #OTHER_SQL}
+     */
+    public static String system(String url) {
+        if (url == null || url.length() > MAX_URL) {
+            return OTHER_SQL;
+        }
+        String s = url.trim().toLowerCase(Locale.ROOT);
+        if (!s.startsWith("jdbc:")) {
+            return OTHER_SQL;
+        }
+        s = s.substring(5);
+        if (s.startsWith("postgresql:")) {
+            return "postgresql";
+        } else if (s.startsWith("mysql:")) {
+            return "mysql";
+        } else if (s.startsWith("oracle:")) {
+            return "oracle.db";
+        } else if (s.startsWith("sqlserver:") || s.startsWith("jtds:sqlserver:")) {
+            return "microsoft.sql_server";
+        } else if (s.startsWith("db2:")) {
+            return "ibm.db2";
+        } else if (s.startsWith("h2:")) {
+            return "h2database";
+        }
+        return OTHER_SQL;
+    }
+
+    private static JdbcUrl doParse(String url) {
+        if (url == null || url.length() > MAX_URL) {
+            return NONE;
+        }
+        String s = url.trim();
+        if (!s.regionMatches(true, 0, "jdbc:", 0, 5)) {
+            return NONE;
+        }
+        String rest = s.substring(5);
+        String lower = rest.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("oracle:")) {
+            return oracle(rest.substring(7));
+        } else if (lower.startsWith("h2:")) {
+            return h2(rest.substring(3));
+        }
+        int slashes = rest.indexOf("//");
+        if (slashes < 2 || rest.charAt(slashes - 1) != ':' || !subprotocol(rest, slashes - 1)) {
+            return NONE;
+        }
+        return authorityForm(rest.substring(slashes + 2), lower.startsWith("db2:"));
+    }
+
+    private static boolean subprotocol(String s, int end) {
+        for (int i = 0; i < end; i++) {
+            char c = s.charAt(i);
+            if (!(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == ':' || c == '.'
+                || c == '_' || c == '-' || c == '+')) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** {@code [user[:pw]@]host[:port][,host...][/name][;props|?props]}, the part after {@code //}. */
+    private static JdbcUrl authorityForm(String after, boolean colonProps) {
+        after = dropUserInfo(after);
+        int cut = firstOf(after, "?;");
+        String head = cut < 0 ? after : after.substring(0, cut);
+        String props = cut < 0 ? "" : after.substring(cut + 1);
+        int slash = head.indexOf('/');
+        String authority = slash < 0 ? head : head.substring(0, slash);
+        String path = slash < 0 ? "" : head.substring(slash + 1);
+        if (colonProps) {
+            int colon = path.indexOf(':');
+            path = colon < 0 ? path : path.substring(0, colon);
+        }
+        String[] hp = hostPort(authority);
+        if (hp == null || hp[0] == null) {
+            return NONE;
+        }
+        String ns = name(trimSlashes(path));
+        if (ns == null) {
+            ns = name(property(props, "databaseName"));
+        }
+        return new JdbcUrl(hp[0], port(hp[1]), ns);
+    }
+
+    /**
+     * Drops the user info: everything up to the last {@code @} before the first {@code ?} or {@code =} (a property
+     * value may contain an {@code @}), whatever reserved characters an unescaped password holds.
+     */
+    private static String dropUserInfo(String after) {
+        int end = firstOf(after, "?=");
+        int at = (end < 0 ? after : after.substring(0, end)).lastIndexOf('@');
+        return at < 0 ? after : after.substring(at + 1);
+    }
+
+    private static JdbcUrl oracle(String rest) {
+        int paren = rest.indexOf('(');
+        int at = paren >= 0 ? rest.lastIndexOf('@', paren) : -1;
+        if (at < 0) {
+            at = rest.lastIndexOf('@');
+        }
+        if (at < 0) {
+            return NONE;
+        }
+        String tail = rest.substring(at + 1).trim();
+        if (tail.startsWith("(")) {
+            return oracleDescription(tail);
+        }
+        boolean easyConnect = tail.startsWith("//");
+        if (easyConnect) {
+            tail = tail.substring(2);
+        }
+        if (tail.contains("://")) {
+            return NONE;
+        }
+        int cut = firstOf(tail, "?;");
+        if (cut >= 0) {
+            tail = tail.substring(0, cut);
+        }
+        if (!easyConnect && tail.indexOf(':') < 0 && tail.indexOf('/') < 0) {
+            return NONE; // a TNS alias is a logical name, not a host
+        }
+        String hostPart = tail;
+        String ns = null;
+        int slash = tail.indexOf('/');
+        if (slash >= 0) {
+            hostPart = tail.substring(0, slash);
+            ns = tail.substring(slash + 1);
+        } else if (tail.indexOf(':') != tail.lastIndexOf(':')) {
+            int second = tail.indexOf(':', tail.indexOf(':') + 1);
+            hostPart = tail.substring(0, second);
+            ns = tail.substring(second + 1);
+        }
+        String[] hp = hostPort(hostPart);
+        if (hp == null || hp[0] == null) {
+            return NONE;
+        }
+        return new JdbcUrl(hp[0], port(hp[1]), name(ns));
+    }
+
+    private static JdbcUrl oracleDescription(String d) {
+        String lower = d.toLowerCase(Locale.ROOT);
+        String host = descriptor(d, lower, "host");
+        String port = descriptor(d, lower, "port");
+        String ns = descriptor(d, lower, "service_name");
+        if (ns == null) {
+            ns = descriptor(d, lower, "sid");
+        }
+        String[] hp = host == null ? new String[]{null, null} : hostPort(host);
+        if (hp == null) {
+            return NONE;
+        }
+        if (port != null && port(port) == null) {
+            return NONE;
+        }
+        return new JdbcUrl(hp[0], port(port), name(ns));
+    }
+
+    /** @return value of the first {@code (key=value)} of an Oracle descriptor, or null */
+    private static String descriptor(String d, String lower, String key) {
+        int i = lower.indexOf("(" + key + "=");
+        if (i < 0) {
+            return null;
+        }
+        int start = i + key.length() + 2;
+        int end = d.indexOf(')', start);
+        if (end < 0) {
+            return null;
+        }
+        String v = d.substring(start, end).trim();
+        return v.isEmpty() ? null : v;
+    }
+
+    private static JdbcUrl h2(String rest) {
+        String lower = rest.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("tcp:") || lower.startsWith("ssl:")) {
+            int slashes = rest.indexOf("//");
+            return slashes < 0 ? NONE : authorityForm(rest.substring(slashes + 2), false);
+        }
+        int semicolon = rest.indexOf(';');
+        String path = (semicolon < 0 ? rest : rest.substring(0, semicolon)).trim();
+        String lowerPath = path.toLowerCase(Locale.ROOT);
+        for (String kind : H2_KINDS) {
+            if (lowerPath.startsWith(kind)) {
+                path = path.substring(kind.length());
+                break;
+            }
+        }
+        return new JdbcUrl(null, null, name(path));
+    }
+
+    /** @return {host, port} (port may be null, the host is null for an empty one), or null when invalid */
+    private static String[] hostPort(String hostPort) {
+        String s = hostPort;
+        int comma = s.indexOf(',');
+        if (comma >= 0) {
+            s = s.substring(0, comma);
+        }
+        s = s.trim();
+        String host;
+        String port = null;
+        if (s.startsWith("[")) {
+            int close = s.indexOf(']');
+            if (close < 0) {
+                return null;
+            }
+            host = s.substring(1, close);
+            String rest = s.substring(close + 1);
+            if (!rest.isEmpty()) {
+                if (rest.charAt(0) != ':') {
+                    return null;
+                }
+                port = rest.substring(1);
+            }
+            if (!validIpv6(host)) {
+                return null;
+            }
+        } else {
+            int colon = s.indexOf(':');
+            if (colon >= 0) {
+                if (s.indexOf(':', colon + 1) >= 0) {
+                    return null;
+                }
+                host = s.substring(0, colon);
+                port = s.substring(colon + 1);
+            } else {
+                host = s;
+            }
+            int backslash = host.indexOf('\\');
+            if (backslash >= 0) {
+                host = host.substring(0, backslash);
+            }
+            if (!validHost(host)) {
+                return null;
+            }
+        }
+        if (port != null && port(port) == null) {
+            return null;
+        }
+        return new String[]{host.isEmpty() ? null : host, port};
+    }
+
+    private static boolean validHost(String host) {
+        if (host.length() > 255) {
+            return false;
+        }
+        for (int i = 0; i < host.length(); i++) {
+            char c = host.charAt(i);
+            if (!(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '.' || c == '-'
+                || c == '_')) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean validIpv6(String host) {
+        if (host.isEmpty() || host.length() > 64) {
+            return false;
+        }
+        for (int i = 0; i < host.length(); i++) {
+            char c = host.charAt(i);
+            if (!(c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F' || c >= '0' && c <= '9' || c == ':' || c == '.')) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** @return the port, or null when {@code s} is null or not a port number */
+    private static Integer port(String s) {
+        if (s == null || s.isEmpty() || s.length() > 5) {
+            return null;
+        }
+        int n = 0;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c < '0' || c > '9') {
+                return null;
+            }
+            n = n * 10 + (c - '0');
+        }
+        return n >= 1 && n <= 65535 ? Integer.valueOf(n) : null;
+    }
+
+    private static String trimSlashes(String s) {
+        int b = 0;
+        int e = s.length();
+        while (b < e && s.charAt(b) == '/') {
+            b++;
+        }
+        while (e > b && s.charAt(e - 1) == '/') {
+            e--;
+        }
+        return s.substring(b, e);
+    }
+
+    /** @return the trimmed name, or null when empty, too long or holding control characters */
+    private static String name(String s) {
+        if (s == null) {
+            return null;
+        }
+        String n = s.trim();
+        if (n.startsWith("{") && n.endsWith("}") && n.length() > 1) {
+            n = n.substring(1, n.length() - 1).trim();
+        }
+        if (n.isEmpty() || n.length() > MAX_NAMESPACE) {
+            return null;
+        }
+        for (int i = 0; i < n.length(); i++) {
+            if (n.charAt(i) < ' ') {
+                return null;
+            }
+        }
+        return n;
+    }
+
+    /** @return value of the property {@code key} (case-insensitive) in {@code a=b;c=d} or {@code a=b&c=d}, or null */
+    private static String property(String props, String key) {
+        int start = 0;
+        while (start <= props.length()) {
+            int end = firstOf(props, ";&", start);
+            String item = end < 0 ? props.substring(start) : props.substring(start, end);
+            int eq = item.indexOf('=');
+            if (eq > 0 && item.substring(0, eq).trim().equalsIgnoreCase(key)) {
+                return item.substring(eq + 1);
+            }
+            if (end < 0) {
+                break;
+            }
+            start = end + 1;
+        }
+        return null;
+    }
+
+    private static int firstOf(String s, String chars) {
+        return firstOf(s, chars, 0);
+    }
+
+    private static int firstOf(String s, String chars, int from) {
+        for (int i = from; i < s.length(); i++) {
+            if (chars.indexOf(s.charAt(i)) >= 0) {
+                return i;
+            }
+        }
+        return -1;
+    }
+}

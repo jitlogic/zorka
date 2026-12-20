@@ -18,38 +18,59 @@
 package com.jitlogic.zorka.instrument.sql;
 
 import com.jitlogic.zorka.api.AgentModule;
-import com.jitlogic.zorka.api.Jmx;
+import com.jitlogic.zorka.api.CallMetric;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyDefArg;
 import com.jitlogic.zorka.api.SpyDefinition;
 import com.jitlogic.zorka.api.SpyProcessor;
+import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
-import com.jitlogic.zorka.api.ZabbixKey;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * SQL instrumentation shared by the JDBC driver Modules (Module {@code sql}): statistics (optionally tagged by
- * statement), trace attributes, distributed tracing and the {@code sql.*} Zabbix keys. A driver Module builds its
- * spy definitions with {@link #instrumentStmt} and {@link #instrumentPStmt} and adds a matcher to each.
+ * SQL instrumentation shared by the JDBC driver Modules (Module {@code sql}): statistics in the metric
+ * {@code db.client.operation.duration} (optionally tagged by statement, in {@code zorka.tag.duration}), trace
+ * attributes and distributed tracing. A driver Module builds its spy definitions with {@link #instrumentStmt} and
+ * {@link #instrumentPStmt} and adds a matcher to each.
+ * <p>
+ * A driver gives the {@code DB} value (what its connection tells about the database) and its kind
+ * ({@link DbValue}); the Module turns it into connection fields of the record once per call, outside the trace
+ * subchain, so the metric works with tracing off. The raw value is never an attribute or a label.
  */
 public class SqlModule extends AgentModule {
 
-    private static final String MBS = "java";
+    /** What the {@code DB} value of a driver is. */
+    public enum DbValue {
+        /** A JDBC URL: server address, port and database name are taken from it ({@link JdbcUrl}). */
+        URL,
+        /** A database name: {@code db.namespace}. */
+        NAME,
+        /** A JNDI (data source) name: {@code db.client.connection.pool.name}. */
+        POOL,
+        /** Nothing worth recording. */
+        NONE
+    }
+
+    /** Longest database name used as the {@code db.namespace} label of the metric. */
+    static final int MAX_NS_LABEL = 64;
+
+    /** Most distinct {@code DB} values a definition remembers the parsed form of. */
+    private static final int MAX_CACHED = 256;
 
     private final Spy spy;
     private final Tracer tracer;
-    private final Jmx jmx;
     private final TracerModule tracerModule;
     private final boolean trace;
     private final long traceTime;
     private final boolean params;
-    private final String mbean;
     private final SpyProcessor statsChain;
 
     public SqlModule(ModuleContext ctx) {
@@ -57,29 +78,23 @@ public class SqlModule extends AgentModule {
         ModuleConfig cfg = ctx.config();
         spy = ctx.spy();
         tracer = ctx.tracer();
-        jmx = ctx.jmx();
         tracerModule = ctx.require(TracerModule.class);
 
         boolean stats = cfg.bool("sql.stats", true);
-        mbean = cfg.string("sql.stats.mbean", "zorka:type=ZorkaStats,name=SqlStats");
+        cfg.obsolete("sql.stats.mbean", "SQL statistics are the metric " + DbClientMetric.NAME
+            + ", read with the Zabbix keys " + DbClientMetric.FAMILY + ".*");
         params = cfg.bool("sql.params", false);
         trace = cfg.bool("sql.trace", tracerModule.traceEnabled());
         traceTime = cfg.longValue("sql.trace.time", tracerModule.minTraceTime());
 
         ZabbixModule.tagMetadata(ctx, "SQL");
 
-        SpyProcessor tagsChain = null;
-        if (stats && cfg.bool("sql.tags", false)) {
-            tagsChain = tagsChain(cfg);
-        }
-
         SpyProcessor chain = null;
         if (stats) {
             List<SpyProcessor> items = new ArrayList<SpyProcessor>();
-            items.add(spy.zorkaStats(MBS, mbean, "stats", "ALL"));
-            items.add(spy.zorkaStats(MBS, mbean, "stats", "${DB}"));
-            if (tagsChain != null) {
-                items.add(tagsChain);
+            items.add(DbClientMetric.callStats(spy, DbClientMetric.declare(ctx.metrics())));
+            if (cfg.bool("sql.tags", false)) {
+                items.add(tagsChain(cfg));
             }
             chain = spy.subchain(items.toArray(new SpyProcessor[0]));
         }
@@ -88,7 +103,10 @@ public class SqlModule extends AgentModule {
 
     private SpyProcessor tagsChain(ModuleConfig cfg) {
         ctx.log().info("Enabling SQL tagging ...");
+        CallMetric tagMetric = ctx.metrics().call("zorka.tag.duration", "s", "zorka.tag", "zorka.tag.group",
+            "zorka.tag");
         List<SpyProcessor> items = new ArrayList<SpyProcessor>();
+        items.add(spy.put("TAG_GROUP", "sql"));
         items.add(spy.put("TAG", cfg.string("sql.tags.0", "OTHER")));
         for (int i = 1; cfg.has("sql.tags." + i + ".sql"); i++) {
             String regex = cfg.string("sql.tags." + i + ".sql", null);
@@ -96,7 +114,7 @@ public class SqlModule extends AgentModule {
             ctx.log().info("SQL_TAG: " + regex + " -> " + tag);
             items.add(spy.transform("TAG", "SQL", regex, tag));
         }
-        items.add(spy.zorkaStats(MBS, mbean, "byTag", "${TAG}"));
+        items.add(spy.callStats(tagMetric, "T", "TAG_GROUP", "TAG"));
         return spy.subchain(items.toArray(new SpyProcessor[0]));
     }
 
@@ -105,10 +123,13 @@ public class SqlModule extends AgentModule {
      * argument 0 and {@code SQL} argument 1. The caller adds the matchers.
      *
      * @param name     spy definition name
-     * @param dbFormat format of the database name or URL, for example {@code ${THIS.connection.url}}
+     * @param dbSystem {@code db.system.name} of the driver; null when the URL tells (jTDS)
+     * @param kind     what the {@code DB} value is
+     * @param dbFormat format of the {@code DB} value, for example {@code ${THIS.connection.url}}; null for
+     *                 {@link DbValue#NONE}
      */
-    public SpyDefinition instrumentStmt(String name, String dbFormat) {
-        return definition(name, spy.fetchArg("SQL", 1), dbFormat);
+    public SpyDefinition instrumentStmt(String name, String dbSystem, DbValue kind, String dbFormat) {
+        return definition(name, spy.fetchArg("SQL", 1), dbSystem, kind, dbFormat);
     }
 
     /**
@@ -116,36 +137,38 @@ public class SqlModule extends AgentModule {
      * argument 0 and {@code SQL} is formatted from {@code sqlFormat}. The caller adds the matchers.
      *
      * @param name      spy definition name
-     * @param dbFormat  format of the database name or URL
+     * @param dbSystem  {@code db.system.name} of the driver; null when the URL tells (jTDS)
+     * @param kind      what the {@code DB} value is
+     * @param dbFormat  format of the {@code DB} value; null for {@link DbValue#NONE}
      * @param sqlFormat format of the SQL text, for example {@code ${THIS.sql}}
      */
-    public SpyDefinition instrumentPStmt(String name, String dbFormat, String sqlFormat) {
-        return definition(name, spy.format("SQL", sqlFormat), dbFormat);
+    public SpyDefinition instrumentPStmt(String name, String dbSystem, DbValue kind, String dbFormat,
+                                         String sqlFormat) {
+        return definition(name, spy.format("SQL", sqlFormat), dbSystem, kind, dbFormat);
     }
 
-    private SpyDefinition definition(String name, SpyDefArg sqlArg, String dbFormat) {
+    private SpyDefinition definition(String name, SpyDefArg sqlArg, String dbSystem, DbValue kind, String dbFormat) {
         List<SpyDefArg> enter = new ArrayList<SpyDefArg>();
         enter.add(spy.fetchArg("THIS", 0));
         enter.add(sqlArg);
-        enter.add(spy.format("DB", dbFormat));
+        if (dbFormat != null) {
+            enter.add(spy.format("DB", dbFormat));
+        }
+        if (trace || statsChain != null) {
+            enter.add(connection(dbSystem, kind));
+        }
         if (trace) {
-            List<SpyProcessor> tr = new ArrayList<SpyProcessor>();
-            tr.add(tracer.begin("db", traceTime));
-            tr.add(tracer.formatAttrs(ctx.agentAttrs(), "db.statement", "${SQL}", "db.url", "${DB}", "db.type", "sql"));
-            if (tracerModule.dtraceEnabled()) {
-                tr.add(tracer.injectContext(Tracer.DFK_CLIENT, null, null));
-            }
-            enter.add(spy.subchain(tr.toArray(new SpyProcessor[0])));
+            enter.add(spy.subchain(traceChain(dbSystem, kind)));
         }
 
         List<SpyDefArg> error = new ArrayList<SpyDefArg>();
         error.add(spy.fetchError("ERR"));
+        error.add(spy.format(Spy.ERROR_TYPE, "${ERR.class.name}"));
         if (trace) {
             error.add(tracer.flags(Tracer.SUBMIT_TRACE));
         }
 
         List<SpyDefArg> submit = new ArrayList<SpyDefArg>();
-        submit.add(spy.strTime("TIME"));
         if (statsChain != null) {
             submit.add(statsChain);
         }
@@ -156,48 +179,115 @@ public class SqlModule extends AgentModule {
             .onSubmit(submit.toArray(new SpyDefArg[0]));
     }
 
+    private SpyProcessor[] traceChain(String dbSystem, DbValue kind) {
+        List<SpyProcessor> tr = new ArrayList<SpyProcessor>();
+        tr.add(tracer.begin(TraceTypes.DB, traceTime));
+        if (dbSystem != null) {
+            tr.add(tracer.formatAttrs(ctx.agentAttrs(), "db.query.text", "${SQL}", "db.system.name", dbSystem));
+        } else {
+            tr.add(tracer.formatAttrs(ctx.agentAttrs(), "db.query.text", "${SQL}"));
+            tr.add(tracer.attr("db.system.name", "DB_SYSTEM"));
+        }
+        switch (kind) {
+            case URL:
+                tr.add(tracer.attr("server.address", "DB_ADDR"));
+                tr.add(tracer.attr("server.port", "DB_PORT"));
+                tr.add(tracer.attr("db.namespace", "DB_NAMESPACE"));
+                break;
+            case NAME:
+                tr.add(tracer.attr("db.namespace", "DB_NAMESPACE"));
+                break;
+            case POOL:
+                tr.add(tracer.attr("db.client.connection.pool.name", "DB_POOL"));
+                break;
+            default:
+                break;
+        }
+        if (tracerModule.dtraceEnabled()) {
+            tr.add(tracer.injectContext(Tracer.DFK_CLIENT, null, null));
+        }
+        return tr.toArray(new SpyProcessor[0]);
+    }
+
+    /** Connection data of one {@code DB} value, as record fields. */
+    private static final class Conn {
+        final String system;
+        final String address;
+        final Integer port;
+        final String namespace;
+        final String label;
+        final String pool;
+
+        Conn(String system, String address, Integer port, String namespace, String pool) {
+            this.system = system;
+            this.address = address;
+            this.port = port;
+            this.namespace = namespace;
+            this.label = namespace != null && namespace.length() <= MAX_NS_LABEL ? namespace : null;
+            this.pool = pool;
+        }
+    }
+
+    /**
+     * Puts the connection fields into the record: {@code DB_SYSTEM}, {@code DB_NS_LABEL} (label of the metric, null
+     * when unknown or longer than {@link #MAX_NS_LABEL}), {@code DB_OP} (null) and by kind {@code DB_ADDR}, {@code DB_PORT},
+     * {@code DB_NAMESPACE} or {@code DB_POOL}. Parsed values are remembered per distinct {@code DB} value.
+     */
+    private SpyProcessor connection(final String dbSystem, final DbValue kind) {
+        final Map<String, Conn> cache = new ConcurrentHashMap<String, Conn>();
+        final Conn empty = dbSystem != null ? new Conn(dbSystem, null, null, null, null) : null;
+        return rec -> {
+            Object db = rec.get("DB");
+            String value = db != null && kind != DbValue.NONE ? db.toString() : null;
+            Conn conn;
+            if (value == null) {
+                conn = empty != null ? empty : new Conn(JdbcUrl.system(null), null, null, null, null);
+            } else {
+                conn = cache.get(value);
+                if (conn == null) {
+                    conn = conn(value, dbSystem, kind);
+                    if (cache.size() < MAX_CACHED) {
+                        cache.put(value, conn);
+                    }
+                }
+            }
+            rec.put("DB_SYSTEM", conn.system);
+            // a label field must exist in the record, null leaves the label absent (Spy.callStats)
+            rec.put("DB_NS_LABEL", conn.label);
+            rec.put("DB_OP", null);
+            if (conn.address != null) {
+                rec.put("DB_ADDR", conn.address);
+            }
+            if (conn.port != null) {
+                rec.put("DB_PORT", conn.port);
+            }
+            if (conn.namespace != null) {
+                rec.put("DB_NAMESPACE", conn.namespace);
+            }
+            if (conn.pool != null) {
+                rec.put("DB_POOL", conn.pool);
+            }
+            return rec;
+        };
+    }
+
+    private static Conn conn(String value, String dbSystem, DbValue kind) {
+        String system = dbSystem != null ? dbSystem : JdbcUrl.system(value);
+        switch (kind) {
+            case URL:
+                JdbcUrl url = JdbcUrl.parse(value);
+                return new Conn(system, url.serverAddress(), url.serverPort(), url.namespace(), null);
+            case NAME:
+                return new Conn(system, null, null, value, null);
+            case POOL:
+                return new Conn(system, null, null, null, value);
+            default:
+                return new Conn(system, null, null, null, null);
+        }
+    }
+
     /** @return true when statement parameters are attached to traces ({@code sql.params}, default no) */
     public boolean params() {
         return params;
-    }
-
-    /** @return the discovery document of the stats of attribute {@code attr}, one entry per {@code tag} */
-    @ZabbixKey("sql.discovery")
-    public String discovery(String attr, String tag) {
-        return jmx.discovery(jmx.query(MBS, mbean, "name", "type").get(attr).listAs("**", tag));
-    }
-
-    /** @return number of calls of stats {@code attr}/{@code tag}; 0 when absent */
-    @ZabbixKey("sql.calls")
-    public Object calls(String attr, String tag) {
-        return orZero(jmx.get(MBS, mbean, attr, tag, "calls"));
-    }
-
-    /** @return number of errors of stats {@code attr}/{@code tag}; 0 when absent */
-    @ZabbixKey("sql.errors")
-    public Object errors(String attr, String tag) {
-        return orZero(jmx.get(MBS, mbean, attr, tag, "errors"));
-    }
-
-    /** @return longest time of stats {@code attr}/{@code tag} (collected since last read); 0 when absent */
-    @ZabbixKey("sql.peak")
-    public Object peak(String attr, String tag) {
-        return orZero(jmx.get(MBS, mbean, attr, tag, "maxTimeCLR"));
-    }
-
-    /** @return 5 minutes average time per call of stats {@code attr}/{@code tag}; null when not known yet */
-    @ZabbixKey("sql.avg5")
-    public Double avg5(String attr, String tag) {
-        return jmx.rate(MBS, mbean, attr, tag, "time", "calls", "AVG5");
-    }
-
-    /** @return 15 minutes average time per call of stats {@code attr}/{@code tag}; null when not known yet */
-    @ZabbixKey("sql.avg15")
-    public Double avg15(String attr, String tag) {
-        return jmx.rate(MBS, mbean, attr, tag, "time", "calls", "AVG15");
-    }
-
-    private static Object orZero(Object value) {
-        return value != null ? value : Integer.valueOf(0);
     }
 }

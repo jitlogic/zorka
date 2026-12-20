@@ -67,6 +67,10 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `job.quartz.stateful`: Quartz: whether the job is stateful (Quartz 1.x).
 
+* `ldap.base_dn`: the search base of an LDAP search (the distinguished name the search starts from), set on `db` Spans of LDAP calls.
+
+* `ldap.bind_dn`: the distinguished name an LDAP bind authenticates as (never the password), set on the `db` Span of a bind.
+
 * `breaker.group`: the group of a circuit breaker command (Hystrix command group).
 
 * `camel.context.name`: the name of the Apache Camel context a Span runs in.
@@ -95,7 +99,7 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `zorka.tag`: a classifier set by the `*.tags` settings (`ejb.tags`); a label of `zorka.tag.duration`.
 
-* `zorka.tag.group`: the feature whose classifier `zorka.tag` is (`ejb`); a label of `zorka.tag.duration`.
+* `zorka.tag.group`: the feature whose classifier `zorka.tag` is (`sql`, `ejb`); a label of `zorka.tag.duration`.
 
 ## Attribute values
 
@@ -104,6 +108,8 @@ Attributes of a Span that are not OpenTelemetry names.
 * `job.system=quartz`: `job.system` of a Quartz job.
 
 * `breaker.system=hystrix`: `breaker.system` of a Hystrix command.
+
+* `db.system.name=ldap`: the value of `db.system.name` on `db` Spans and metrics of LDAP calls (OpenTelemetry has no name for LDAP).
 
 ## Metrics
 
@@ -122,6 +128,8 @@ Attributes of a Span that are not OpenTelemetry names.
 * `rpc.server`: keys of `rpc.server.duration`: `rpc.server.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<service>,<method>]`, `rpc.server.discovery`.
 
 * `job`: keys of `job.duration`: `job.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<job>]`, `job.discovery`.
+
+* `db.client`: keys of the metric `db.client.operation.duration` (`db.client.calls[<system>,<namespace>,<operation>]`, `db.client.errors[...]`, `db.client.time[...]`, `db.client.max[...]`, `db.client.avg1|avg5|avg15[...]`, `db.client.discovery`); empty or missing arguments mean any.
 
 * `zorka.tag`: keys of `zorka.tag.duration`: `zorka.tag.calls|errors|time|max|avg1|avg5|avg15|threads[<group>,<tag>]`, `zorka.tag.discovery`.
 

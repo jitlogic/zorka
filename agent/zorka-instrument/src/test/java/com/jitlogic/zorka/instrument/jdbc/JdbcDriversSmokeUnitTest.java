@@ -1,5 +1,6 @@
 package com.jitlogic.zorka.instrument.jdbc;
 
+import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.instrument.test.support.ChainRunner;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
 import org.junit.After;
@@ -7,24 +8,22 @@ import org.junit.Test;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 /**
  * Per driver: a statement and a prepared statement record built from fake classes with the member names of the
  * real driver, run through the chains of the driver Module's spy definitions. Shows that the {@code ${...}} paths
- * reach the SQL and the database name, and that traces and stats get them. Bytecode matching is covered by the
- * golden files of ModuleGoldenUnitTest (no instrumentation here).
+ * reach the SQL and the connection data, and that Spans and the metric {@code db.client.operation.duration} get
+ * them (and never the raw URL). Bytecode matching is covered by the golden files of ModuleGoldenUnitTest (no
+ * instrumentation here).
  */
 public class JdbcDriversSmokeUnitTest {
 
-    private static final AtomicInteger SEQ = new AtomicInteger();
-
     private InstrumentFixture fixture;
-    private String mbean;
 
     @After
     public void tearDown() {
@@ -33,51 +32,101 @@ public class JdbcDriversSmokeUnitTest {
         }
     }
 
-    /** Starts a fixture with the tracer on, {@code jvm} (registers the {@code java} MBean server) and a driver. */
+    /** Starts a fixture with the tracer on and a driver. */
     private void start(String driver, String... props) {
-        mbean = "zorka:type=ZorkaStats,name=SqlStatsSmoke" + SEQ.incrementAndGet(); // stats MBeans are JVM-wide
-        InstrumentFixture.Builder b = InstrumentFixture.builder().tracer(true).modules("jvm", driver)
-            .prop("jvm.hiccup", "no").prop("sql.stats.mbean", mbean);
+        InstrumentFixture.Builder b = InstrumentFixture.builder().tracer(true).modules(driver);
         for (int i = 0; i < props.length; i += 2) {
             b.prop(props[i], props[i + 1]);
         }
         fixture = b.start();
     }
 
+    /** What a driver's Probe puts on the Span (and the namespace in the metric) for a connection. */
+    private static final class Conn {
+        final String system;
+        final String address;
+        final String port;
+        final String namespace;
+        final String pool;
+
+        Conn(String system, String address, String port, String namespace, String pool) {
+            this.system = system;
+            this.address = address;
+            this.port = port;
+            this.namespace = namespace;
+            this.pool = pool;
+        }
+    }
+
+    private static Conn conn(String system, String address, String port, String namespace) {
+        return new Conn(system, address, port, namespace, null);
+    }
+
     /** Runs a statement definition: the SQL is the argument of the executed method. */
-    private ChainRunner.Result stmt(String sdef, Object stmt, String sql, String db) {
-        return run(sdef, stmt, sql, sql, db);
+    private ChainRunner.Result stmt(String sdef, Object stmt, String sql, Conn expected) {
+        return run(sdef, stmt, sql, sql, expected);
     }
 
     /** Runs a prepared statement definition: the SQL is inside the statement object. */
-    private ChainRunner.Result pstmt(String sdef, Object stmt, String sql, String db) {
-        return run(sdef, stmt, null, sql, db);
+    private ChainRunner.Result pstmt(String sdef, Object stmt, String sql, Conn expected) {
+        return run(sdef, stmt, null, sql, expected);
     }
 
-    /** Runs a spy definition of the started driver and checks what the trace and the stats got. */
-    private ChainRunner.Result run(String sdef, Object stmt, String argSql, String sql, String db) {
+    /** Runs a spy definition of the started driver and checks what the Span and the metric got. */
+    private ChainRunner.Result run(String sdef, Object stmt, String argSql, String sql, Conn expected) {
+        String series = expected.system + "," + (expected.namespace != null ? expected.namespace : "");
+        long allBefore = calls("");
+        long seriesBefore = calls(series);
+        ChainRunner.Result r = ChainRunner.run(fixture, sdef, args(stmt, argSql));
+        assertNotNull(r.record());
+        Map<String, Object> attrs = r.traceAttrs();
+        assertEquals(sdef, "db", attrs.get("component"));
+        assertEquals(sdef, sql, attrs.get("db.query.text"));
+        assertEquals(sdef, expected.system, attrs.get("db.system.name"));
+        assertEquals(sdef, expected.address, attrs.get("server.address"));
+        assertEquals(sdef, expected.port, attrs.containsKey("server.port") ? String.valueOf(attrs.get("server.port")) : null);
+        assertEquals(sdef, expected.namespace, attrs.get("db.namespace"));
+        assertEquals(sdef, expected.pool, attrs.get("db.client.connection.pool.name"));
+        for (String name : new String[]{"db.statement", "db.url", "db.type", "db.instance", "peer.host", "peer.port"}) {
+            assertFalse(sdef + " has " + name, attrs.containsKey(name));
+        }
+        for (Map.Entry<String, Object> e : attrs.entrySet()) {
+            assertFalse(sdef + ": " + e.getKey() + " holds a raw URL: " + e.getValue(),
+                String.valueOf(e.getValue()).contains("jdbc:"));
+        }
+        assertEquals(sdef, allBefore + 1, calls(""));
+        assertEquals(sdef, seriesBefore + 1, calls(series));
+        String discovery = (String) fixture.zabbix("db.client.discovery");
+        assertTrue(sdef + ": " + discovery, discovery.contains(expected.system));
+        failing(sdef, stmt, argSql, expected);
+        return r;
+    }
+
+    private static Map<String, Object> args(Object stmt, String argSql) {
         Map<String, Object> args = new HashMap<String, Object>();
         args.put("THIS", stmt);
         if (argSql != null) {
             args.put("SQL", argSql); // what the probe fetching argument 1 would have put there
         }
-        long allBefore = calls("ALL");
-        long dbBefore = calls(db);
-        ChainRunner.Result r = ChainRunner.run(fixture, sdef, args);
-        assertNotNull(r.record());
-        Map<String, Object> attrs = r.traceAttrs();
-        assertEquals(sdef, "db", attrs.get("component"));
-        assertEquals(sdef, sql, attrs.get("db.statement"));
-        assertEquals(sdef, db, attrs.get("db.url"));
-        assertEquals(sdef, "sql", attrs.get("db.type"));
-        assertEquals(sdef, allBefore + 1, calls("ALL"));
-        assertEquals(sdef, dbBefore + 1, calls(db));
-        return r;
+        return args;
     }
 
-    private long calls(String key) {
-        Object v = fixture.agent().getZorkaLib().jmx("java", mbean, "stats", key, "calls");
-        return v != null ? ((Number) v).longValue() : 0;
+    /** A call that fails with an exception counts as an error of the system, with the exception class. */
+    private void failing(String sdef, Object stmt, String argSql, Conn expected) {
+        String key = "db.client.errors[" + expected.system + "]";
+        long before = ((Number) fixture.zabbix(key)).longValue();
+        Map<String, Object> rec = args(stmt, argSql);
+        rec.put("T", 1000000L);
+        rec.put("ERR", new java.sql.SQLException("boom"));
+        Map<String, Object> r = fixture.run(sdef, rec, Spy.ON_ENTER, Spy.ON_ERROR, Spy.ON_SUBMIT);
+        assertNotNull(r);
+        assertEquals(sdef, "java.sql.SQLException", r.get(Spy.ERROR_TYPE));
+        assertEquals(sdef, before + 1, ((Number) fixture.zabbix(key)).longValue());
+    }
+
+    /** Calls of the series {@code labels} (comma separated values of the leading labels; empty: all). */
+    private long calls(String labels) {
+        return ((Number) fixture.zabbix("db.client.calls[" + labels + "]")).longValue();
     }
 
     // H2
@@ -123,24 +172,26 @@ public class JdbcDriversSmokeUnitTest {
         }
     }
 
+    private static final Conn H2 = conn("h2database", null, null, "test");
+
     @Test
     public void h2Statement() {
         start("jdbc/h2");
-        stmt("H2_SQL_1", new H2Statement(), "SELECT 1", "jdbc:h2:mem:test");
+        stmt("H2_SQL_1", new H2Statement(), "SELECT 1", H2);
     }
 
     @Test
     public void h2PreparedStatementOf14() {
         start("jdbc/h2");
-        pstmt("H2_SQL_2", new H2PreparedStatement14("SELECT 2"), "SELECT 2", "jdbc:h2:mem:test");
+        pstmt("H2_SQL_2", new H2PreparedStatement14("SELECT 2"), "SELECT 2", H2);
     }
 
     @Test
     public void h2PreparedStatementOf2x() {
         start("jdbc/h2");
-        pstmt("H2_SQL_2", new H2PreparedStatement2x("SELECT 3"), "SELECT 3", "jdbc:h2:mem:test");
+        pstmt("H2_SQL_2", new H2PreparedStatement2x("SELECT 3"), "SELECT 3", H2);
     }
-    // DB2 (database name is the constant DB2; SQL in Gb, Uc)
+    // DB2 (no database data; SQL in Gb, Uc)
 
     static class Db2Statement {
     }
@@ -164,15 +215,16 @@ public class JdbcDriversSmokeUnitTest {
     @Test
     public void db2() {
         start("jdbc/db2");
-        stmt("DB2_SQL_1", new Db2Statement(), "SELECT 1", "DB2");
-        pstmt("DB2_SQL_2", new Db2PreparedStatementGb("SELECT 2"), "SELECT 2", "DB2");
-        pstmt("DB2_SQL_3", new Db2PreparedStatementUc("SELECT 3"), "SELECT 3", "DB2");
+        Conn db2 = conn("ibm.db2", null, null, null);
+        stmt("DB2_SQL_1", new Db2Statement(), "SELECT 1", db2);
+        pstmt("DB2_SQL_2", new Db2PreparedStatementGb("SELECT 2"), "SELECT 2", db2);
+        pstmt("DB2_SQL_3", new Db2PreparedStatementUc("SELECT 3"), "SELECT 3", db2);
     }
 
     // jTDS: connection.url, sql
 
     static class JtdsConnection {
-        String url = "jdbc:jtds:sqlserver://host/db";
+        String url = "jdbc:jtds:sqlserver://host:1433/db;user=sa;password=x";
     }
 
     static class JtdsStatement {
@@ -183,10 +235,19 @@ public class JdbcDriversSmokeUnitTest {
     @Test
     public void jtds() {
         start("jdbc/jtds");
-        stmt("JTDS_SQLJDBC_1", new JtdsStatement(), "SELECT 1", "jdbc:jtds:sqlserver://host/db");
+        Conn jtds = conn("microsoft.sql_server", "host", "1433", "db");
+        stmt("JTDS_SQLJDBC_1", new JtdsStatement(), "SELECT 1", jtds);
         JtdsStatement p = new JtdsStatement();
         p.sql = "SELECT 2";
-        pstmt("JTDS_SQLJDBC_2", p, "SELECT 2", "jdbc:jtds:sqlserver://host/db");
+        pstmt("JTDS_SQLJDBC_2", p, "SELECT 2", jtds);
+    }
+
+    @Test
+    public void jtdsSybaseIsOtherSql() {
+        start("jdbc/jtds");
+        JtdsStatement s = new JtdsStatement();
+        s.connection.url = "jdbc:jtds:sybase://syb:5000/pubs;user=sa;password=x";
+        stmt("JTDS_SQLJDBC_1", s, "SELECT 1", conn("other_sql", "syb", "5000", "pubs"));
     }
 
     // Microsoft SQL Server: connection.sCatalog, sqlCommand
@@ -203,10 +264,11 @@ public class JdbcDriversSmokeUnitTest {
     @Test
     public void mssql() {
         start("jdbc/mssql");
-        stmt("MSSQL_SQLJDBC_1", new MssqlStatement(), "SELECT 1", "master");
+        Conn mssql = conn("microsoft.sql_server", null, null, "master");
+        stmt("MSSQL_SQLJDBC_1", new MssqlStatement(), "SELECT 1", mssql);
         MssqlStatement p = new MssqlStatement();
         p.sqlCommand = "SELECT 2";
-        pstmt("MSSQL_SQLJDBC_2", p, "SELECT 2", "master");
+        pstmt("MSSQL_SQLJDBC_2", p, "SELECT 2", mssql);
     }
 
     // MySQL: connection.database, originalSql
@@ -223,16 +285,17 @@ public class JdbcDriversSmokeUnitTest {
     @Test
     public void mysql() {
         start("jdbc/mysql");
-        stmt("MYSQL_1", new MysqlStatement(), "SELECT 1", "shop");
+        Conn mysql = conn("mysql", null, null, "shop");
+        stmt("MYSQL_1", new MysqlStatement(), "SELECT 1", mysql);
         MysqlStatement p = new MysqlStatement();
         p.originalSql = "SELECT 2";
-        pstmt("MYSQL_2", p, "SELECT 2", "shop");
+        pstmt("MYSQL_2", p, "SELECT 2", mysql);
     }
 
     // Oracle: connection.metaData.URL, originalSql
 
     static class OracleMetaData {
-        String URL = "jdbc:oracle:thin:@host:1521:orcl";
+        String URL = "jdbc:oracle:thin:scott/tiger@host:1521:orcl";
     }
 
     static class OracleConnection {
@@ -247,15 +310,16 @@ public class JdbcDriversSmokeUnitTest {
     @Test
     public void oracle() {
         start("jdbc/oracle");
-        stmt("ORACLE_OJDBC6_1", new OracleStatement(), "SELECT 1", "jdbc:oracle:thin:@host:1521:orcl");
+        Conn oracle = conn("oracle.db", "host", "1521", "orcl");
+        stmt("ORACLE_OJDBC6_1", new OracleStatement(), "SELECT 1", oracle);
         OracleStatement p = new OracleStatement();
         p.originalSql = "SELECT 2";
-        pstmt("ORACLE_OJDBC6_2", p, "SELECT 2", "jdbc:oracle:thin:@host:1521:orcl");
+        pstmt("ORACLE_OJDBC6_2", p, "SELECT 2", oracle);
     }
     // PostgreSQL: connection.creatingURL, preparedQuery, preparedQuery.query, preparedParameters (protected)
 
     static class PgConnection {
-        String creatingURL = "jdbc:postgresql://host/db";
+        String creatingURL = "jdbc:postgresql://scott:tiger@host:5432/db?password=secret";
     }
 
     /** {@code CachedQuery}, which {@code toString()} gives the SQL of. */
@@ -300,32 +364,62 @@ public class JdbcDriversSmokeUnitTest {
         }
     }
 
+    private static final Conn PG = conn("postgresql", "host", "5432", "db");
+
     @Test
     public void pgsql() {
         start("jdbc/pgsql");
-        stmt("PGSQL_1", new PgStatement(), "SELECT 1", "jdbc:postgresql://host/db");
-        pstmt("PGSQL_2", new PgPreparedStatement("SELECT 2", null), "SELECT 2", "jdbc:postgresql://host/db");
-        ChainRunner.Result r = pstmt("PGSQL_3", new PgPreparedStatement("SELECT 3", new PgParameters()), "SELECT 3",
-            "jdbc:postgresql://host/db");
-        assertFalse(r.traceAttrs().containsKey("args.count"));
+        stmt("PGSQL_1", new PgStatement(), "SELECT 1", PG);
+        pstmt("PGSQL_2", new PgPreparedStatement("SELECT 2", null), "SELECT 2", PG);
+        ChainRunner.Result r = pstmt("PGSQL_3", new PgPreparedStatement("SELECT 3", new PgParameters()), "SELECT 3", PG);
+        for (String name : r.traceAttrs().keySet()) {
+            assertFalse(name, name.startsWith("db.query.parameter.") || name.startsWith("args."));
+        }
     }
 
     @Test
     public void pgsqlWithParams() {
         start("jdbc/pgsql", "sql.params", "yes");
-        ChainRunner.Result r = pstmt("PGSQL_3", new PgPreparedStatement("SELECT 3", new PgParameters()), "SELECT 3",
-            "jdbc:postgresql://host/db");
-        assertEquals("2", r.traceAttrs().get("args.count"));
-        assertEquals("'v1'", r.traceAttrs().get("args.1"));
-        assertEquals("'v2'", r.traceAttrs().get("args.2"));
-        assertFalse(r.traceAttrs().containsKey("args.3"));
+        ChainRunner.Result r = pstmt("PGSQL_3", new PgPreparedStatement("SELECT 3", new PgParameters()), "SELECT 3", PG);
+        assertEquals("'v1'", r.traceAttrs().get("db.query.parameter.0"));
+        assertEquals("'v2'", r.traceAttrs().get("db.query.parameter.1"));
+        assertFalse(r.traceAttrs().containsKey("db.query.parameter.2"));
+        for (String name : r.traceAttrs().keySet()) {
+            assertFalse(name, name.startsWith("args."));
+        }
     }
 
     @Test
     public void pgsqlWithParamsAndNoParameterList() {
         start("jdbc/pgsql", "sql.params", "yes");
-        ChainRunner.Result r = pstmt("PGSQL_3", new PgPreparedStatement("SELECT 3", null), "SELECT 3",
-            "jdbc:postgresql://host/db");
-        assertFalse(r.traceAttrs().containsKey("args.count"));
+        ChainRunner.Result r = pstmt("PGSQL_3", new PgPreparedStatement("SELECT 3", null), "SELECT 3", PG);
+        for (String name : r.traceAttrs().keySet()) {
+            assertFalse(name, name.startsWith("db.query.parameter.") || name.startsWith("args."));
+        }
+    }
+
+    // WebSphere (the data source's JNDI name is the pool name)
+
+    static class WasDataSourceProperties {
+        String jndiName = "jdbc/shopDS";
+    }
+
+    static class WasDataSourceConfig {
+        WasDataSourceProperties value = new WasDataSourceProperties();
+    }
+
+    static class WasStatement {
+        WasDataSourceConfig dsConfig = new WasDataSourceConfig();
+        String sql;
+    }
+
+    @Test
+    public void wasjdbc() {
+        start("jdbc/wasjdbc");
+        Conn was = new Conn("other_sql", null, null, null, "jdbc/shopDS");
+        stmt("WASJDBC_SQL_1", new WasStatement(), "SELECT 1", was);
+        WasStatement p = new WasStatement();
+        p.sql = "SELECT 2";
+        pstmt("WASJDBC_SQL_2", p, "SELECT 2", was);
     }
 }

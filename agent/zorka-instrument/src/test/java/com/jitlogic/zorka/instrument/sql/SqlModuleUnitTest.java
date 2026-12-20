@@ -1,244 +1,322 @@
 package com.jitlogic.zorka.instrument.sql;
 
-import com.jitlogic.zorka.common.util.ZorkaUtil;
-import com.jitlogic.zorka.core.ZorkaCallback;
-import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyInfo;
-import com.jitlogic.zorka.instrument.test.support.ChainRunner;
+import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
 import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
+import org.slf4j.impl.ZorkaLogLevel;
+import org.slf4j.impl.ZorkaLoggerFactory;
+import org.slf4j.impl.ZorkaTrapper;
+import org.slf4j.impl.ZorkaTrapperLogger;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
-/** Statistics, tags and Zabbix Keys of {@link SqlModule}, on records run through its chains. */
+/**
+ * Statistics, tags, attributes and the obsolete key of {@link SqlModule}, on records run through its chains: the
+ * statistics are the metric {@code db.client.operation.duration}, read with its Zabbix family keys.
+ */
 public class SqlModuleUnitTest {
 
     private InstrumentFixture fixture;
-    private String mbean;
+    private final List<String> warnings = new ArrayList<String>();
+    private ZorkaTrapper previous;
+
+    @Before
+    public void captureLog() {
+        previous = ZorkaLoggerFactory.getInstance().swapTrapper(new ZorkaTrapper() {
+            @Override
+            public void trap(ZorkaLogLevel level, String tag, String msg, Throwable e, Object... args) {
+                String text = ZorkaTrapperLogger.format(msg, args != null ? args : new Object[0]);
+                if (level == ZorkaLogLevel.WARN && text.contains("sql.stats.mbean")) {
+                    warnings.add(text);
+                }
+                if (previous != null) {
+                    previous.trap(level, tag, msg, e, args);
+                }
+            }
+        });
+        warnings.clear(); // the swap replays the lines the old trapper held
+    }
 
     @After
     public void tearDown() {
         if (fixture != null) {
             fixture.close();
         }
+        ZorkaLoggerFactory.getInstance().swapTrapper(previous);
     }
 
-    /**
-     * Starts a fixture with the tracer on and {@code sql} loaded ({@code jvm} registers the {@code java} MBean
-     * server the stats go to), using an MBean of its own (stats MBeans are
-     * JVM-wide), and registers a statement definition {@code T_STMT} whose database name is the record's DBNAME.
-     */
-    private void start(String name, String... props) {
-        mbean = "zorka:type=ZorkaStats,name=SqlStats" + name;
-        InstrumentFixture.Builder b = InstrumentFixture.builder().tracer(true).modules("jvm", "sql")
-            .prop("jvm.hiccup", "no").prop("sql.stats.mbean", mbean);
+    /** Starts a fixture with the tracer on and {@code sql} loaded. */
+    private void start(String... props) {
+        InstrumentFixture.Builder b = InstrumentFixture.builder().tracer(true).modules("sql");
         for (int i = 0; i < props.length; i += 2) {
             b.prop(props[i], props[i + 1]);
         }
         fixture = b.start();
-        fixture.agent().getSpyLib().add(fixture.module(SqlModule.class).instrumentStmt("T_STMT", "${DBNAME}")
-            .include(fixture.agent().getSpyLib().byMethod("fake.Statement", "execute")));
     }
 
-    private void execute(String sql, String db) {
-        execute(sql, db, 1);
+    /** Registers a statement definition {@code T_STMT} whose {@code DB} value is the record's DBNAME. */
+    private void define(String dbSystem, SqlModule.DbValue kind) {
+        Spy spy = fixture.agent().getSpyLib();
+        fixture.agent().getSpyLib().add(fixture.module(SqlModule.class)
+            .instrumentStmt("T_STMT", dbSystem, kind, "${DBNAME}").include(spy.byMethod("fake.Statement", "execute")));
     }
 
-    /** Runs a statement that took {@code ms} milliseconds. */
-    private void execute(String sql, String db, long ms) {
-        Map<String, Object> args = new HashMap<String, Object>();
-        args.put("THIS", new Object());
-        args.put("SQL", sql);
-        args.put("DBNAME", db);
-        args.put("T", ms * 1000000L);
-        ChainRunner.Result r = ChainRunner.run(fixture, "T_STMT", args);
-        assertNotNull(r.record());
+    private Map<String, Object> execute(String sql, String db) {
+        return execute(sql, db, 1, null);
     }
 
-    private long count(String attr, String key, String field) {
-        Object v = fixture.agent().getZorkaLib().jmx("java", mbean, attr, key, field);
-        return v != null ? ((Number) v).longValue() : 0;
+    /** Runs a statement of {@code ms} milliseconds; with {@code error} the statement failed with it. */
+    private Map<String, Object> execute(String sql, String db, long ms, Throwable error) {
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("THIS", new Object());
+        rec.put("SQL", sql);
+        rec.put("DBNAME", db);
+        rec.put("T", ms * 1000000L);
+        if (error != null) {
+            rec.put("ERR", error);
+            Map<String, Object> r = fixture.run("T_STMT", rec, Spy.ON_ENTER, Spy.ON_ERROR, Spy.ON_SUBMIT);
+            assertNotNull(r);
+            return r;
+        }
+        Map<String, Object> r = fixture.run("T_STMT", rec, Spy.ON_ENTER, Spy.ON_RETURN, Spy.ON_SUBMIT);
+        assertNotNull(r);
+        return r;
     }
+
+    // statistics
 
     @Test
-    public void statsChainCountsAllAndTheDatabase() {
-        start("Stats");
+    public void callsGoIntoTheDbClientMetricByDatabase() {
+        start();
+        define("postgresql", SqlModule.DbValue.NAME);
         execute("SELECT 1", "db1");
         execute("SELECT 2", "db1");
         execute("SELECT 3", "db2");
 
-        assertEquals(3, count("stats", "ALL", "calls"));
-        assertEquals(2, count("stats", "db1", "calls"));
-        assertEquals(1, count("stats", "db2", "calls"));
-        assertNull(fixture.agent().getZorkaLib().jmx("java", mbean, "byTag", "OTHER", "calls"));
+        assertEquals(3L, fixture.zabbix("db.client.calls[]"));
+        assertEquals(3L, fixture.zabbix("db.client.calls[postgresql]"));
+        assertEquals(2L, fixture.zabbix("db.client.calls[postgresql,db1]"));
+        assertEquals(1L, fixture.zabbix("db.client.calls[postgresql,db2]"));
+        assertEquals(0L, fixture.zabbix("db.client.calls[mysql]"));
+        String discovery = (String) fixture.zabbix("db.client.discovery");
+        assertTrue(discovery, discovery.contains("postgresql") && discovery.contains("db1") && discovery.contains("db2"));
     }
 
     @Test
-    public void tagsChainSortsStatementsIntoTags() {
-        start("Tags", "sql.tags", "yes", "sql.tags.1.sql", "^SELECT.*", "sql.tags.1", "SELECT");
+    public void failedCallsCountAsErrorsWithTheExceptionClass() {
+        start();
+        define("postgresql", SqlModule.DbValue.NAME);
+        execute("SELECT 1", "db1");
+        Map<String, Object> r = execute("SELECT 2", "db1", 2, new IllegalStateException("boom"));
+
+        assertEquals("java.lang.IllegalStateException", r.get(Spy.ERROR_TYPE));
+        assertEquals(2L, fixture.zabbix("db.client.calls[postgresql,db1]"));
+        assertEquals(1L, fixture.zabbix("db.client.errors[postgresql]"));
+        assertEquals(0L, fixture.zabbix("db.client.errors[mysql]"));
+    }
+
+    @Test
+    public void tagsGoIntoTheTagMetric() {
+        start("sql.tags", "yes", "sql.tags.1.sql", "^SELECT.*", "sql.tags.1", "SELECT");
+        define("postgresql", SqlModule.DbValue.NAME);
         execute("SELECT * FROM t", "db1");
         execute("UPDATE t SET a = 1", "db1");
 
-        assertEquals(1, count("byTag", "SELECT", "calls"));
-        assertEquals(1, count("byTag", "OTHER", "calls"));
-        assertEquals(2, count("stats", "ALL", "calls"));
-    }
-    // Zabbix Keys
-
-    /** Asks the agent a Zabbix request; the answer is in the first element, an error in the second. */
-    private Object[] ask(String request) throws Exception {
-        final Object[] ret = new Object[2];
-        final CountDownLatch done = new CountDownLatch(1);
-        fixture.agent().getZabbixKeyDispatcher().dispatch(request, new ZorkaCallback() {
-            @Override
-            public void handleResult(Object rslt) {
-                ret[0] = rslt;
-                done.countDown();
-            }
-
-            @Override
-            public void handleError(Throwable e) {
-                ret[1] = e;
-                done.countDown();
-            }
-        });
-        assertTrue("no answer to " + request, done.await(5, TimeUnit.SECONDS));
-        return ret;
-    }
-
-    /** Answers a Zabbix request as the agent does; fails on an error. */
-    private Object query(String request) throws Exception {
-        Object[] ret = ask(request);
-        if (ret[1] != null) {
-            throw new AssertionError(request + ": " + ret[1], (Throwable) ret[1]);
-        }
-        return ret[0];
-    }
-
-
-    private void assertKey(String name) {
-        ZabbixKeyInfo info = fixture.agent().getZabbixKeyRegistry().lookup(name);
-        assertNotNull("no key " + name + " in " + fixture.agent().getZabbixKeyRegistry().names(), info);
-        assertEquals("sql", info.owner());
-        assertTrue(name + " does not accept 2 arguments", info.accepts(2));
+        assertEquals(1L, fixture.zabbix("zorka.tag.calls[sql,SELECT]"));
+        assertEquals(1L, fixture.zabbix("zorka.tag.calls[sql,OTHER]"));
+        assertEquals(2L, fixture.zabbix("zorka.tag.calls[sql]"));
+        assertEquals(2L, fixture.zabbix("db.client.calls[]"));
     }
 
     @Test
-    public void everySqlKeyOfTheTemplatesIsRegistered() {
-        start("Registry");
-        // sql.avg1 is in Template_Zorka_SQL_Multi.xml, but no script ever produced it (removed with TEMPLATES)
-        for (String key : new String[]{"discovery", "calls", "errors", "peak", "avg5", "avg15"}) {
-            assertKey("sql." + key);
-        }
-    }
-
-    @Test
-    public void keysAnswerAsTheScriptDid() throws Exception {
-        start("Keys", "sql.tags", "yes", "sql.tags.1.sql", "^SELECT.*", "sql.tags.1", "SELECT");
-        execute("SELECT 1", "db1", 7);
-        execute("SELECT 2", "db1", 3);
-        execute("UPDATE t SET a = 1", "db1", 5);
-
-        com.jitlogic.zorka.core.ZorkaLib zorka = fixture.agent().getZorkaLib();
-        assertEquals(3L, ((Number) query("sql.calls[\"stats\",\"ALL\"]")).longValue());
-        assertEquals(zorka.jmx("java", mbean, "stats", "ALL", "calls"), query("sql.calls[\"stats\",\"ALL\"]"));
-        assertEquals(zorka.jmx("java", mbean, "byTag", "SELECT", "calls"), query("sql.calls[\"byTag\",\"SELECT\"]"));
-        assertEquals(zorka.jmx("java", mbean, "stats", "ALL", "errors"), query("sql.errors[\"stats\",\"ALL\"]"));
-        // maxTimeCLR clears on read: the key sees the longest call, and a second read sees nothing
-        // (it would still be 7 if the key read maxTime)
-        assertEquals(7L, query("sql.peak[\"stats\",\"ALL\"]"));
-        assertEquals(0L, query("sql.peak[\"stats\",\"ALL\"]"));
-        assertEquals(Integer.valueOf(0), query("sql.calls[\"nosuchattr\",\"ALL\"]"));
-        assertEquals(Integer.valueOf(0), query("sql.errors[\"nosuchattr\",\"ALL\"]"));
-        assertEquals(Integer.valueOf(0), query("sql.peak[\"nosuchattr\",\"ALL\"]"));
-
-        String expected = fixture.agent().getZabbixLib().discovery(
-            zorka.query("java", mbean, "name", "type").get("byTag").listAs("**", "TAG"));
-        assertTrue(expected, expected.contains("SELECT") && expected.contains("OTHER"));
-        assertEquals(expected, query("sql.discovery[\"byTag\",\"TAG\"]"));
-    }
-
-    @Test
-    public void threadsIsNoZabbixKey() throws Exception {
-        start("NoThreads");
+    public void noTagMetricWithoutTags() {
+        start();
+        define("postgresql", SqlModule.DbValue.NAME);
         execute("SELECT 1", "db1");
-        assertNull(fixture.agent().getZabbixKeyRegistry().lookup("sql.threads"));
-        // no result: the request fails as an unknown key does
-        assertNotNull("sql.threads answers an error", ask("sql.threads[\"stats\",\"ALL\"]")[1]);
+        assertNull(fixture.agent().getZabbixKeyRegistry().lookup("zorka.tag.calls"));
     }
 
-    /** A clock the test sets by hand; {@code RateAggregate} reads its time from {@link ZorkaUtil}. */
-    private static final class Clock extends ZorkaUtil {
-        private volatile long now = 1000000000000L;
-
-        static Clock install() {
-            Clock clock = new Clock();
-            instanceRef.set(clock);
-            return clock;
-        }
-
-        static void uninstall() {
-            instanceRef.set(null);
-        }
-
-        @Override
-        public long currentTimeMillis() {
-            return now;
-        }
-    }
-
-    /** Runs the same {@code n} statements of {@code ms} milliseconds on both databases. */
-    private void executeOnBoth(int n, long ms) {
-        for (int i = 0; i < n; i++) {
-            execute("SELECT " + i, "db1", ms);
-            execute("SELECT " + i, "db2", ms);
-        }
-    }
-
-    /**
-     * {@code zorka.rate} keeps its samples per path, so the key reads database {@code db1} and the script's own call
-     * reads {@code db2}, which got the same statements at the same times; their answers are compared with each other
-     * and with the expected time per call.
-     */
     @Test
-    public void averagesAreRatesOfTimePerCall() throws Exception {
-        start("Rates");
-        Clock clock = Clock.install();
-        try {
-            // 2 calls of 2 ms: the first sample of each horizon (no rate yet)
-            executeOnBoth(2, 2);
-            assertSameRates(0.0, 0.0);
-            // a minute later 3 calls of 4 ms: both horizons see (16 - 4) ms / (5 - 2) calls
-            clock.now += 60000L;
-            executeOnBoth(3, 4);
-            assertSameRates(4.0, 4.0);
-            // ten minutes later 2 calls of 10 ms: the 5 minutes horizon lost the older samples, the 15 minutes one
-            // did not: (36 - 4) ms / (7 - 2) calls
-            clock.now += 600000L;
-            executeOnBoth(2, 10);
-            assertSameRates(0.0, 6.4);
-        } finally {
-            Clock.uninstall();
+    public void statsOffKeepsAttributesAndDeclaresNothing() {
+        start("sql.stats", "no");
+        define("postgresql", SqlModule.DbValue.NAME);
+        execute("SELECT 1", "db1");
+
+        assertEquals("SELECT 1", fixture.traceAttrs().get("db.query.text"));
+        assertEquals("db1", fixture.traceAttrs().get("db.namespace"));
+        assertNull(fixture.agent().getZabbixKeyRegistry().lookup("db.client.calls"));
+    }
+
+    @Test
+    public void metricsWorkWithTracingOff() {
+        fixture = InstrumentFixture.builder().tracer(false).modules("sql").start();
+        define("postgresql", SqlModule.DbValue.NAME);
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("THIS", new Object());
+        rec.put("SQL", "SELECT 1");
+        rec.put("DBNAME", "db1");
+        rec.put("T", 1000000L);
+        assertNotNull(fixture.run("T_STMT", rec, Spy.ON_ENTER, Spy.ON_RETURN, Spy.ON_SUBMIT));
+        assertEquals(1L, fixture.zabbix("db.client.calls[postgresql,db1]"));
+    }
+
+    @Test
+    public void longDatabaseNamesAreAttributesButNotLabels() {
+        start();
+        define("postgresql", SqlModule.DbValue.NAME);
+        StringBuilder longName = new StringBuilder();
+        for (int i = 0; i < 65; i++) {
+            longName.append('d');
+        }
+        execute("SELECT 1", longName.toString());
+        assertEquals(longName.toString(), fixture.traceAttrs().get("db.namespace"));
+        execute("SELECT 1", "d");
+
+        assertEquals(2L, fixture.zabbix("db.client.calls[postgresql]"));
+        assertEquals(1L, fixture.zabbix("db.client.calls[postgresql,d]"));
+        assertFalse(((String) fixture.zabbix("db.client.discovery")).contains(longName));
+    }
+
+    // keys
+
+    @Test
+    public void noSqlZabbixKeyIsRegisteredAndTheMbeanKeyIsObsolete() {
+        start("sql.stats.mbean", "zorka:type=ZorkaStats,name=SqlStats");
+
+        assertEquals(warnings.toString(), 1, warnings.size());
+        assertEquals("Configuration key 'sql.stats.mbean' is obsolete and ignored: "
+            + "SQL statistics are the metric db.client.operation.duration, read with the Zabbix keys db.client.*",
+            warnings.get(0));
+        for (String name : fixture.agent().getZabbixKeyRegistry().names()) {
+            assertFalse(name, name.startsWith("sql."));
         }
     }
 
-    private void assertSameRates(double avg5, double avg15) throws Exception {
-        assertRate(avg5, "5");
-        assertRate(avg15, "15");
+    @Test
+    public void unsetMbeanKeyDrawsNoWarning() {
+        start();
+        assertEquals(warnings.toString(), 0, warnings.size());
     }
 
-    private void assertRate(double expected, String horizon) throws Exception {
-        Object key = query("sql.avg" + horizon + "[\"stats\",\"db1\"]");
-        Double script = fixture.agent().getZorkaLib().rate("java", mbean, "stats", "db2", "time", "calls", "AVG" + horizon);
-        assertEquals("script, AVG" + horizon, expected, script, 1e-9);
-        assertEquals("key, AVG" + horizon, script, key);
+    // attributes by kind of the DB value
+
+    @Test
+    public void urlKindParsesTheUrlAndNeverRecordsIt() {
+        start();
+        define("postgresql", SqlModule.DbValue.URL);
+        execute("SELECT 1", "jdbc:postgresql://scott:tiger@pg.example.com:5433/shop?password=secret");
+
+        Map<String, Object> a = fixture.traceAttrs();
+        assertEquals("db", a.get("component"));
+        assertEquals("SELECT 1", a.get("db.query.text"));
+        assertEquals("postgresql", a.get("db.system.name"));
+        assertEquals("pg.example.com", a.get("server.address"));
+        assertEquals("5433", String.valueOf(a.get("server.port")));
+        assertEquals("shop", a.get("db.namespace"));
+        for (Object v : a.values()) {
+            assertFalse(String.valueOf(v), String.valueOf(v).contains("jdbc:") || String.valueOf(v).contains("tiger"));
+        }
+        assertEquals(1L, fixture.zabbix("db.client.calls[postgresql,shop]"));
+    }
+
+    @Test
+    public void unparseableUrlGivesOnlyTheSystem() {
+        start();
+        define("h2database", SqlModule.DbValue.URL);
+        execute("SELECT 1", "not a url");
+
+        Map<String, Object> a = fixture.traceAttrs();
+        assertEquals("h2database", a.get("db.system.name"));
+        assertNull(a.get("server.address"));
+        assertNull(a.get("server.port"));
+        assertNull(a.get("db.namespace"));
+        assertEquals(1L, fixture.zabbix("db.client.calls[h2database]"));
+        assertEquals(0L, fixture.zabbix("db.client.calls[h2database,not a url]"));
+    }
+
+    @Test
+    public void nameKindIsTheNamespace() {
+        start();
+        define("mysql", SqlModule.DbValue.NAME);
+        execute("SELECT 1", "shop");
+
+        Map<String, Object> a = fixture.traceAttrs();
+        assertEquals("mysql", a.get("db.system.name"));
+        assertEquals("shop", a.get("db.namespace"));
+        assertNull(a.get("server.address"));
+    }
+
+    @Test
+    public void poolKindIsThePoolName() {
+        start();
+        define("other_sql", SqlModule.DbValue.POOL);
+        execute("SELECT 1", "jdbc/shopDS");
+
+        Map<String, Object> a = fixture.traceAttrs();
+        assertEquals("other_sql", a.get("db.system.name"));
+        assertEquals("jdbc/shopDS", a.get("db.client.connection.pool.name"));
+        assertNull(a.get("db.namespace"));
+        assertEquals(1L, fixture.zabbix("db.client.calls[other_sql]"));
+        assertEquals("no namespace label", 0L, fixture.zabbix("db.client.calls[other_sql,jdbc/shopDS]"));
+    }
+
+    @Test
+    public void noneKindHasOnlyTheSystem() {
+        start();
+        define("ibm.db2", SqlModule.DbValue.NONE);
+        execute("SELECT 1", "ignored");
+
+        Map<String, Object> a = fixture.traceAttrs();
+        assertEquals("ibm.db2", a.get("db.system.name"));
+        assertNull(a.get("db.namespace"));
+        assertNull(a.get("server.address"));
+        assertNull(a.get("db.client.connection.pool.name"));
+    }
+
+    @Test
+    public void unknownSystemComesFromTheUrlPerCall() {
+        start();
+        define(null, SqlModule.DbValue.URL);
+        execute("SELECT 1", "jdbc:jtds:sqlserver://sql.example.com:1433/master;instance=X");
+        assertEquals("microsoft.sql_server", fixture.traceAttrs().get("db.system.name"));
+        execute("SELECT 1", "jdbc:jtds:sybase://syb.example.com:5000/pubs");
+        assertEquals("other_sql", fixture.traceAttrs().get("db.system.name"));
+
+        assertEquals(1L, fixture.zabbix("db.client.calls[microsoft.sql_server,master]"));
+        assertEquals(1L, fixture.zabbix("db.client.calls[other_sql,pubs]"));
+    }
+
+    @Test
+    public void metricIsDeclaredOnceForAllDriversAndLdap() {
+        fixture = InstrumentFixture.builder().tracer(true).modules("sql", "ldap").start();
+        assertNotNull(fixture.agent().getZabbixKeyRegistry().lookup("db.client.calls"));
+        define("postgresql", SqlModule.DbValue.NAME);
+        execute("SELECT 1", "shop");
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("NAME", "dc=example,dc=com");
+        rec.put("FILTER", "(cn=ann)");
+        rec.put("T", 1000000L);
+        assertNotNull(fixture.run("LDAP_SEARCH", rec, Spy.ON_ENTER, Spy.ON_RETURN, Spy.ON_SUBMIT));
+        assertEquals(2L, fixture.zabbix("db.client.calls[]"));
+        assertEquals(1L, fixture.zabbix("db.client.calls[postgresql]"));
+        assertEquals(1L, fixture.zabbix("db.client.calls[ldap]"));
+        try {
+            fixture.zabbix("sql.calls[stats,ALL]");
+            fail("sql.calls must be gone");
+        } catch (IllegalStateException expected) {
+            // the key is not registered
+        }
     }
 }

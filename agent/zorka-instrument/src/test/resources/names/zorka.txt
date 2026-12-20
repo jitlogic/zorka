@@ -28,6 +28,8 @@ job.quartz.volatile
 job.quartz.concurrency_disallowed
 job.quartz.stateful
 breaker.group
+ldap.base_dn
+ldap.bind_dn
 camel.context.name
 messaging.message.body
 messaging.jms.message.timestamp
@@ -47,6 +49,7 @@ zorka.tag.group
 rpc.system=ejb
 job.system=quartz
 breaker.system=hystrix
+db.system.name=ldap
 
 [metrics]
 jvm.thread.started
@@ -58,6 +61,7 @@ messaging.process
 messaging.client
 rpc.server
 job
+db.client
 zorka.tag
 activemq
 agent

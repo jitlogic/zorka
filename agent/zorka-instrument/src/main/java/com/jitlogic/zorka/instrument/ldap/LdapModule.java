@@ -17,13 +17,16 @@
 package com.jitlogic.zorka.instrument.ldap;
 
 import com.jitlogic.zorka.api.AgentModule;
+import com.jitlogic.zorka.api.CallMetric;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
+import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
+import com.jitlogic.zorka.instrument.sql.DbClientMetric;
 
 import java.text.MessageFormat;
 
@@ -36,23 +39,25 @@ public class LdapModule extends AgentModule {
         ModuleConfig cfg = ctx.config();
         boolean trace = cfg.bool("ldap.trace", tm.traceEnabled());
         long traceTime = cfg.longValue("ldap.trace.time", tm.minTraceTime());
-        String mbean = "zorka:type=ZorkaStats,name=Ldap";
         boolean dtrace = tm.dtraceEnabled();
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
+        CallMetric metric = DbClientMetric.declare(ctx.metrics());
 
         ZabbixModule.tagMetadata(ctx, "LDAP");
 
         spy.add(spy.instrument("LDAP_SEARCH")
             .onEnter(spy.fetchArg("NAME", 1), spy.fetchArg("FILTER", 2),
+                DbClientMetric.ldapLabels(spy, "search"),
                 trace ? spy.subchain(
-                    tracer.begin("db", traceTime),
+                    tracer.begin(TraceTypes.DB, traceTime),
                     dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, null, null) : null,
-                    tracer.formatAttrs(ctx.agentAttrs(), "db.type", "ldap",
-                        "db.instance", "${NAME}", "db.statement", "${FILTER}")
+                    tracer.formatAttrs(ctx.agentAttrs(), "db.system.name", "ldap", "db.operation.name", "search",
+                        "ldap.base_dn", "${NAME}", "db.query.text", "${FILTER}")
                 ) : null)
-            .onError(trace ? tracer.flags(Tracer.SUBMIT_TRACE) : null)
-            .onSubmit(spy.zorkaStats("java", mbean, "stats", "ALL"))
+            .onError(spy.fetchError("ERR"), spy.format(Spy.ERROR_TYPE, "${ERR.class.name}"),
+                trace ? tracer.flags(Tracer.SUBMIT_TRACE) : null)
+            .onSubmit(DbClientMetric.callStats(spy, metric))
             .include(
                 spy.byMethod(0, "javax.naming.directory.InitialDirContext", "search", null,
                     "javax.naming.Name"),
@@ -64,13 +69,16 @@ public class LdapModule extends AgentModule {
 
         spy.add(spy.instrument("LDAP_SEARCH_ATTRS")
             .onEnter(spy.fetchArg("NAME", 1), spy.fetchArg("FILTER", 2), spy.fetchArg("ARGS", 3),
+                DbClientMetric.ldapLabels(spy, "search"),
                 trace ? spy.subchain(
-                    tracer.begin("db", traceTime),
+                    tracer.begin(TraceTypes.DB, traceTime),
                     dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, null, null) : null,
-                    tracer.formatAttrs(ctx.agentAttrs(), "db.type", "ldap", "db.instance", "${NAME}"),
+                    tracer.formatAttrs(ctx.agentAttrs(), "db.system.name", "ldap", "db.operation.name", "search",
+                        "ldap.base_dn", "${NAME}"),
                     argsFormatter(tracer)
                 ) : null)
-            .onSubmit(spy.zorkaStats("java", mbean, "stats", "ALL"))
+            .onError(spy.fetchError("ERR"), spy.format(Spy.ERROR_TYPE, "${ERR.class.name}"))
+            .onSubmit(DbClientMetric.callStats(spy, metric))
             .include(
                 spy.byMethod(0, "javax.naming.directory.InitialDirContext", "search", null,
                     "String", "String", "Object[]", "javax.naming.directory.SearchControls")
@@ -86,13 +94,13 @@ public class LdapModule extends AgentModule {
     }
 
     /**
-     * Formats the search filter with its arguments ({@link MessageFormat}) into the {@code db.statement} attribute;
+     * Formats the search filter with its arguments ({@link MessageFormat}) into the {@code db.query.text} attribute;
      * when that fails, records {@code <err> '<filter>' [arg, arg, ]} there instead.
      */
     static SpyProcessor argsFormatter(final Tracer tracer) {
         return rec -> {
             try {
-                tracer.newAttr("db.statement", MessageFormat.format((String) rec.get("FILTER"), (Object[]) rec.get("ARGS")));
+                tracer.newAttr("db.query.text", MessageFormat.format((String) rec.get("FILTER"), (Object[]) rec.get("ARGS")));
             } catch (Exception e) {
                 StringBuilder sb = new StringBuilder();
                 sb.append("<err> '").append(text(rec.get("FILTER"))).append("' [");
@@ -103,7 +111,7 @@ public class LdapModule extends AgentModule {
                     }
                 }
                 sb.append("]");
-                tracer.newAttr("db.statement", sb.toString());
+                tracer.newAttr("db.query.text", sb.toString());
             }
             return rec;
         };

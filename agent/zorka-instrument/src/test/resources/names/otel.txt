@@ -38,9 +38,21 @@ process.pid
 host.name
 network.peer.address
 network.peer.port
+server.address
+server.port
+db.namespace
+db.client.connection.pool.name
+db.query.parameter.<key>
 
 [values]
 messaging.system=jms
+db.system.name=postgresql
+db.system.name=mysql
+db.system.name=oracle.db
+db.system.name=microsoft.sql_server
+db.system.name=ibm.db2
+db.system.name=h2database
+db.system.name=other_sql
 
 [metrics]
 jvm.memory.used
@@ -58,3 +70,4 @@ process.uptime
 messaging.process.duration
 messaging.client.operation.duration
 rpc.server.duration
+db.client.operation.duration
