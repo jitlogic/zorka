@@ -174,6 +174,9 @@ options: [Spring](../libs/spring.md);
 
 * `libs/quartz` - Quartz job tracing and statistics; Module Trigger: `org.quartz`; options: [Quartz](../libs/quartz.md);
 
+* `libs/graphql` - Spring GraphQL executions on GraphQL Java (Probe Group `graphql`); Module Trigger:
+`org.springframework.graphql`; options: [GraphQL](../probes/graphql.md);
+
 * `libs/grpc` - grpc-java server and client calls (Probe Group `grpc`); Module Trigger: `io.grpc`;
 options: [gRPC](../probes/grpc.md);
 

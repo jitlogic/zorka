@@ -1,0 +1,42 @@
+group graphql optional=no enabled=yes
+metric call graphql.server.request.duration unit=s zabbix=graphql.server labels=graphql.operation.type,graphql.operation.name group=graphql
+requires tracer
+sdef GRAPHQL_EXECUTE chain ENTER: AsyncBeginProcessor{keyField="INPUT", traceType="graphql"} | custom | custom
+sdef GRAPHQL_EXECUTE chain ERROR: custom
+sdef GRAPHQL_EXECUTE chain RETURN: custom
+sdef GRAPHQL_EXECUTE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef GRAPHQL_EXECUTE group graphql
+sdef GRAPHQL_EXECUTE guard graphql
+sdef GRAPHQL_EXECUTE match 500: graphql.GraphQL/executeAsync  (Lgraphql/ExecutionInput;**)**, [a=0x0000,f=0x0019]
+sdef GRAPHQL_EXECUTE probe ENTER SpyArgProbe(INPUT, 1)
+sdef GRAPHQL_EXECUTE probe ENTER SpyTimeProbe(T1)
+sdef GRAPHQL_EXECUTE probe ERROR SpyTimeProbe(T2)
+sdef GRAPHQL_EXECUTE probe RETURN SpyTimeProbe(T2)
+sdef GRAPHQL_OPERATION chain ENTER: custom
+sdef GRAPHQL_OPERATION chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef GRAPHQL_OPERATION group graphql
+sdef GRAPHQL_OPERATION match 500: graphql.execution.Execution/executeOperation  (Lgraphql/execution/ExecutionContext;Ljava/lang/Object;Lgraphql/language/OperationDefinition;**)**, [a=0x0000,f=0x0019]
+sdef GRAPHQL_OPERATION probe ENTER SpyArgProbe(OP, 3)
+sdef GRAPHQL_OPERATION probe ENTER SpyTimeProbe(T1)
+sdef GRAPHQL_OPERATION probe ERROR SpyTimeProbe(T2)
+sdef GRAPHQL_OPERATION probe RETURN SpyTimeProbe(T2)
+sdef GRAPHQL_RESPONSE chain RETURN: custom
+sdef GRAPHQL_RESPONSE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef GRAPHQL_RESPONSE group graphql
+sdef GRAPHQL_RESPONSE match 500: org.springframework.graphql.support.DefaultExecutionGraphQlResponse/<init>  (Lgraphql/ExecutionInput;Lgraphql/ExecutionResult;**)V, [a=0x0000,f=0x0019]
+sdef GRAPHQL_RESPONSE probe ENTER SpyTimeProbe(T1)
+sdef GRAPHQL_RESPONSE probe ERROR SpyTimeProbe(T2)
+sdef GRAPHQL_RESPONSE probe RETURN SpyArgProbe(INPUT, 1)
+sdef GRAPHQL_RESPONSE probe RETURN SpyArgProbe(RESULT, 2)
+sdef GRAPHQL_RESPONSE probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.proxy.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger org.springframework.graphql

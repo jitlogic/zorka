@@ -1,0 +1,218 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix family graphql.server (Probe Group graphql).
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: 11e5de5699a64b50944f32d95f8b5cf6
+    template: Zorka graphql
+    name: Zorka graphql
+    description: 'Spring GraphQL executions: Zabbix family graphql.server. Passive checks: link either this template or "Zorka graphql active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 1b000361dd974711ba610cc427cae0a6
+      name: graphql.server calls
+      key: graphql.server.calls[]
+      history: 10d
+    - uuid: bbb3068d53cc4390a304cf7a65821760
+      name: graphql.server errors
+      key: graphql.server.errors[]
+      history: 10d
+    - uuid: d88c7e57b56047abad92335a898a34b4
+      name: graphql.server total time
+      key: graphql.server.time[]
+      history: 10d
+      units: ms
+    - uuid: e91aa6ff94334d69bab56823bf0b3ea1
+      name: graphql.server max time
+      key: graphql.server.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 5d92b2a23aa043afa2d8a81499c45e38
+      name: graphql.server average time (1 min)
+      key: graphql.server.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 02e284368b704892a953989923c0cd21
+      name: graphql.server average time (5 min)
+      key: graphql.server.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 105d30cf7d5d413cb3dbecaf1e841758
+      name: graphql.server average time (15 min)
+      key: graphql.server.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 35f0b1446a8b48fa88932ffd0513080d
+      name: graphql.server peak threads
+      key: graphql.server.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: 4f4f56e61c21468e92bf98c4aaab41ab
+      name: graphql.server discovery
+      key: graphql.server.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of graphql.server: graphql.operation.type, graphql.operation.name.'
+      item_prototypes:
+      - uuid: 55fb633a0ef147a899b80da4f87ccd93
+        name: graphql.server calls {#TYPE} {#NAME}
+        key: graphql.server.calls[{#TYPE},{#NAME}]
+        history: 10d
+      - uuid: b8f96b4fe17246929365ad4f4be5c7b7
+        name: graphql.server errors {#TYPE} {#NAME}
+        key: graphql.server.errors[{#TYPE},{#NAME}]
+        history: 10d
+      - uuid: 29e4985c99104378a1f3a635b7c913f4
+        name: graphql.server total time {#TYPE} {#NAME}
+        key: graphql.server.time[{#TYPE},{#NAME}]
+        history: 10d
+        units: ms
+      - uuid: 3e10dfdd79564600b01934a5a86ab5f2
+        name: graphql.server max time {#TYPE} {#NAME}
+        key: graphql.server.max[{#TYPE},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 55ee101bda2f4231bdd601ffb6e3a035
+        name: graphql.server average time (1 min) {#TYPE} {#NAME}
+        key: graphql.server.avg1[{#TYPE},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 6b13f809f09d4552a2a89019671046e4
+        name: graphql.server average time (5 min) {#TYPE} {#NAME}
+        key: graphql.server.avg5[{#TYPE},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: afc9a83b460c4c94b001f0fd0e23ee50
+        name: graphql.server average time (15 min) {#TYPE} {#NAME}
+        key: graphql.server.avg15[{#TYPE},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 3b7e95588ec7497db10f7cfb67e05867
+        name: graphql.server peak threads {#TYPE} {#NAME}
+        key: graphql.server.threads[{#TYPE},{#NAME}]
+        history: 10d
+  - uuid: 2c602541a9524cde92ca483f482f9525
+    template: Zorka graphql active
+    name: Zorka graphql active
+    description: 'Spring GraphQL executions: Zabbix family graphql.server. Active checks: link either this template or "Zorka graphql", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: bfd8cab4781c4d4eb3fe82b7b416afb6
+      name: graphql.server calls
+      type: ZABBIX_ACTIVE
+      key: graphql.server.calls[]
+      history: 10d
+    - uuid: e101596b671d482aad2e23d8e5811a02
+      name: graphql.server errors
+      type: ZABBIX_ACTIVE
+      key: graphql.server.errors[]
+      history: 10d
+    - uuid: ea99aa234d174a2fb4bfe8836156470c
+      name: graphql.server total time
+      type: ZABBIX_ACTIVE
+      key: graphql.server.time[]
+      history: 10d
+      units: ms
+    - uuid: 06ee0b9ffc634f68bc36eabe761c283e
+      name: graphql.server max time
+      type: ZABBIX_ACTIVE
+      key: graphql.server.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 036bc260d62443fa8346a21e7c9fc75c
+      name: graphql.server average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: graphql.server.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: db7dc51431bd48c8b02dbcde7535f168
+      name: graphql.server average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: graphql.server.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: c273c4c5a7824e4c89bb2062bce93549
+      name: graphql.server average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: graphql.server.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 0b8d0ddda04a4782a3fb3c4e1429acd9
+      name: graphql.server peak threads
+      type: ZABBIX_ACTIVE
+      key: graphql.server.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: 0c2a62dd66154eb6b3e5e421085a283a
+      name: graphql.server discovery
+      type: ZABBIX_ACTIVE
+      key: graphql.server.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of graphql.server: graphql.operation.type, graphql.operation.name.'
+      item_prototypes:
+      - uuid: 7e65b7b5615f40178237e25f9b0b9fd0
+        name: graphql.server calls {#TYPE} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: graphql.server.calls[{#TYPE},{#NAME}]
+        history: 10d
+      - uuid: 10baad2c90f44b3682ac06acbe034b4c
+        name: graphql.server errors {#TYPE} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: graphql.server.errors[{#TYPE},{#NAME}]
+        history: 10d
+      - uuid: 7b4769b019d545dd8d3adc766be0110f
+        name: graphql.server total time {#TYPE} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: graphql.server.time[{#TYPE},{#NAME}]
+        history: 10d
+        units: ms
+      - uuid: de2ee4f718814ee1befd256182b5f3a6
+        name: graphql.server max time {#TYPE} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: graphql.server.max[{#TYPE},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 48748ae96cc748e497785f5c58dec334
+        name: graphql.server average time (1 min) {#TYPE} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: graphql.server.avg1[{#TYPE},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 4b0bfdc0efab41e5bbf4820aec1c8f30
+        name: graphql.server average time (5 min) {#TYPE} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: graphql.server.avg5[{#TYPE},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: eba25ef84bd34122bc9d599e1717921d
+        name: graphql.server average time (15 min) {#TYPE} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: graphql.server.avg15[{#TYPE},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 7306270fd882489ebf46e5ced92b39b9
+        name: graphql.server peak threads {#TYPE} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: graphql.server.threads[{#TYPE},{#NAME}]
+        history: 10d

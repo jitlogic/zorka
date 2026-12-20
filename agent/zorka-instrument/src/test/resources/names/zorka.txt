@@ -60,6 +60,7 @@ spring.mvc.view.name
 spring.mvc.view.render_duration
 zorka.http.async.outcome
 netty.eventloop.group
+graphql.operation.error_count
 
 [values]
 messaging.destination.name=(temporary)
@@ -84,6 +85,7 @@ jaxrs.server.request.duration
 soap.server.request.duration
 netty.eventloop.pending_tasks
 netty.server.connection.count
+graphql.server.request.duration
 
 [zabbix]
 messaging.process
@@ -111,3 +113,4 @@ soap.server
 tomcat
 netty.eventloops
 netty.server.connections
+graphql.server

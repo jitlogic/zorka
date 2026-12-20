@@ -134,6 +134,8 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `netty.eventloop.group`: label of `netty.eventloop.pending_tasks`: the thread-name prefix of a Reactor Netty loop group (`reactor-http-nio`).
 
+* `graphql.operation.error_count`: the number of errors in the result of a GraphQL execution, on its `graphql` Span when there is at least one (OpenTelemetry has no attribute for it).
+
 ## Attribute values
 
 * `rpc.system=ejb`: `rpc.system` of an Enterprise JavaBeans call.
@@ -177,6 +179,8 @@ RSocket.
 
 * `netty.server.connection.count`: the open connections of a Reactor Netty server, per `server.port` (a gauge).
 
+* `graphql.server.request.duration`: the duration in seconds of Spring GraphQL executions, by `graphql.operation.type` and `graphql.operation.name` (`(anonymous)` for an unnamed operation or none selected; Zabbix family `graphql.server`).
+
 * `zorka.tag.duration`: the duration in seconds of calls, by `zorka.tag.group` and `zorka.tag` (Zabbix family `zorka.tag`), e.g. per tag of a classifier (`http.tags`).
 
 ## Zabbix key families
@@ -218,6 +222,8 @@ RSocket.
 * `jaxrs.server`: the same keys for `jaxrs.server.request.duration` (label method).
 
 * `soap.server`: the same keys for `soap.server.request.duration` (labels `rpc.service`, `rpc.method`).
+
+* `graphql.server`: keys of `graphql.server.request.duration`: `graphql.server.calls|errors|time|max|avg1|avg5|avg15|threads[<type>,<name>]` and `graphql.server.discovery` (macros `{#TYPE}`, `{#NAME}`); template `zorka_graphql.yaml`.
 
 * `activemq`: keys that read the ActiveMQ broker itself (`activemq.health`).
 
