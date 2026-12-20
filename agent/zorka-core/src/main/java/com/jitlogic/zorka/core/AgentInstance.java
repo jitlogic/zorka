@@ -24,6 +24,7 @@ import com.jitlogic.zorka.common.stats.ValGetter;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.core.integ.zabbix.*;
 import com.jitlogic.zorka.core.mbeans.AttrGetter;
+import com.jitlogic.zorka.core.metrics.MetricStore;
 import com.jitlogic.zorka.common.tracedata.MetricsRegistry;
 import com.jitlogic.zorka.core.perfmon.PerfMonLib;
 import com.jitlogic.zorka.core.spy.*;
@@ -127,6 +128,8 @@ public class AgentInstance implements ZorkaService {
      * Reference to syslog library
      */
     private SyslogLib syslogLib;
+
+    private MetricStore metricStore;
 
     private UtilLib utilLib;
 
@@ -536,6 +539,21 @@ public class AgentInstance implements ZorkaService {
         }
 
         return spyLib;
+    }
+
+
+    /**
+     * Returns the store of the metrics Modules declare through the metrics API: one per agent.
+     *
+     * @return the metric store
+     */
+    public synchronized MetricStore getMetricStore() {
+
+        if (metricStore == null) {
+            metricStore = new MetricStore(() -> config.intCfg(METRICS_SERIES_MAX_PROP, METRICS_SERIES_MAX_DEFV));
+        }
+
+        return metricStore;
     }
 
 

@@ -79,6 +79,8 @@ public class AgentDiagnostics {
     public static final int RESUMES          = 45;
     /** {@code resume} calls that found no live hand-off or Async Span entry for their key. */
     public static final int RESUME_MISSES    = 46;
+    /** Updates of declared metrics counted in an overflow series because the metric reached {@code metrics.series.max}. */
+    public static final int METRIC_OVERFLOWS = 47;
 
 
     private static final String[] counterNames = {
@@ -129,6 +131,7 @@ public class AgentDiagnostics {
             "HandOffs",             // 44
             "Resumes",              // 45
             "ResumeMisses",         // 46
+            "MetricOverflows",      // 47
     };
 
 

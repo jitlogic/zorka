@@ -41,4 +41,11 @@ public interface ProbeGroup {
      * @throws IllegalArgumentException when a definition already belongs to another group
      */
     void add(SpyDefinition... sdefs);
+
+    /**
+     * @return declares metrics that belong to this group: while the group is off (read at each declaration) every
+     *         declaration returns an inert handle, nothing is stored or exported and Spy processors given such a
+     *         handle pass records through
+     */
+    Metrics metrics();
 }

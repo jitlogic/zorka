@@ -1,0 +1,2 @@
+prop fixture.metrics.instrument = no
+group fixture.metrics optional=no enabled=no

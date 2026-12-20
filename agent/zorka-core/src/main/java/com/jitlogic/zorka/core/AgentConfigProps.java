@@ -113,6 +113,10 @@ public class AgentConfigProps {
     public static final String TRACER_ASYNC_TIMEOUT_PROP = "tracer.async.timeout";
     public static final long TRACER_ASYNC_TIMEOUT_DEFV = 300000L;
 
+    /** Maximum number of series of one declared metric; label combinations beyond it go to one overflow series. */
+    public static final String METRICS_SERIES_MAX_PROP = "metrics.series.max";
+    public static final int METRICS_SERIES_MAX_DEFV = 1000;
+
     /** Selects tracer type. */
     public static final String TRACER_TYPE_PROP = "tracer.type";
     public static final String TRACER_TYPE_LOCAL = "local";

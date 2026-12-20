@@ -52,6 +52,9 @@ public interface Spy {
     /** {@link #zorkaStats} action: count method exit. */
     int ACTION_EXIT = 0x04;
 
+    /** Record field read by {@link #callStats} as the {@code error.type} of a failed call. */
+    String ERROR_TYPE = "ERROR_TYPE";
+
     /** Access flag: public methods. */
     int AC_PUBLIC = 0x000001;
     /** Access flag: protected methods. */
@@ -226,6 +229,35 @@ public interface Spy {
      */
     SpyProcessor zorkaStats(String mbsName, String beanName, String attrName, String keyExpr, String timeField,
                             String throughputField, int actions);
+
+    /**
+     * Records a finished call in a call metric (use it in {@code onSubmit}). The call counts as an error when the
+     * record has the error stage ({@link #markError()}); its {@code error.type} is then the value of the field
+     * {@link #ERROR_TYPE}, or {@code _OTHER}. When the same Probe has {@link #callEnter}, the call also leaves the
+     * in-flight count. Records whose time or label fields are missing are passed on without updating the metric;
+     * the processor never throws.
+     *
+     * @param metric      call metric (an inert or null one makes the processor pass records through)
+     * @param timeField   field holding the duration in nanoseconds (a {@code Long})
+     * @param labelFields fields holding the label values, in the order of the metric's label attributes; a value is
+     *                    taken with {@code toString()}, a null one leaves the label absent
+     */
+    SpyProcessor callStats(CallMetric metric, String timeField, String... labelFields);
+
+    /**
+     * Counts a call as in flight (use it in {@code onEnter}) for the peak number of simultaneous calls of the
+     * metric; {@link #callStats} on the same Probe ends it. Optional.
+     * <p>
+     * Every record that {@code callEnter} marks must reach {@code callStats}: the call leaves the in-flight count
+     * only there. A filter that drops a marked record before {@code callStats} (in {@code onReturn}, {@code onError},
+     * or in {@code onSubmit} ahead of it, or in {@code onEnter} after {@code callEnter}) leaves the count raised for
+     * good, and the peak drifts upward. Put filters before {@code callEnter} in {@code onEnter}, or after
+     * {@code callStats}.
+     */
+    SpyProcessor callEnter(CallMetric metric);
+
+    /** Adds one to a counter per record; label fields as in {@link #callStats}. */
+    SpyProcessor count(CounterMetric metric, String... labelFields);
 
     /** Puts record fields on a shelf, to be taken off by {@link #unshelve} in another method. */
     SpyProcessor shelve(String shelfName, int timeout, boolean useHashCodes, String keyAttr, String... vAttrs);

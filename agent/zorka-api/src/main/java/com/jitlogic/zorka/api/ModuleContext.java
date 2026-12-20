@@ -58,6 +58,9 @@ public interface ModuleContext {
      */
     ProbeGroup optionalGroup(String name);
 
+    /** @return declares the metrics of this Module (metrics of a Probe Group: {@link ProbeGroup#metrics()}). */
+    Metrics metrics();
+
     /** @return the tracer DSL. */
     Tracer tracer();
 

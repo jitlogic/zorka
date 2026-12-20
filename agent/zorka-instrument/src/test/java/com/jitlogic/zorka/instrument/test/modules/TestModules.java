@@ -29,6 +29,11 @@ public final class TestModules {
         return GroupTestModules.catalog();
     }
 
+    /** Modules declaring metrics; a separate catalog, like {@link #groups()}. */
+    public static ModuleCatalog metrics() {
+        return MetricTestModules.catalog();
+    }
+
     public static ModuleCatalog good() {
         return only("test/good");
     }

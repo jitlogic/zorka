@@ -1,0 +1,17 @@
+group fixture.metrics optional=no enabled=yes
+metric call fixture.request.duration unit=s zabbix=fixture.calls labels=http.route,http.request.method group=fixture.metrics
+metric counter fixture.request.count unit=1 zabbix=fixture.hits labels=http.route group=fixture.metrics
+metric gauge fixture.queue.depth unit={item} zabbix=fixture.level labels= group=fixture.metrics
+sdef FX_CALLS chain ENTER: CallEnterProcessor{}
+sdef FX_CALLS chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["ROUTE", "METHOD"], timeField="T"}
+sdef FX_CALLS group fixture.metrics
+sdef FX_CALLS match 500: com.example.fakeapp.FakeAppClass/run  (**)**, [a=0x0001,f=0x0009]
+sdef FX_CALLS probe ENTER SpyTimeProbe(T1)
+sdef FX_CALLS probe ERROR SpyTimeProbe(T2)
+sdef FX_CALLS probe RETURN SpyTimeProbe(T2)
+sdef FX_COUNT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CountProcessor{labelFields=["ROUTE"]}
+sdef FX_COUNT group fixture.metrics
+sdef FX_COUNT match 500: com.example.fakeapp.FakeAppClass/run  (**)**, [a=0x0001,f=0x0009]
+sdef FX_COUNT probe ENTER SpyTimeProbe(T1)
+sdef FX_COUNT probe ERROR SpyTimeProbe(T2)
+sdef FX_COUNT probe RETURN SpyTimeProbe(T2)

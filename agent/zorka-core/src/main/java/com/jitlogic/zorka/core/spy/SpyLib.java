@@ -17,9 +17,16 @@
 
 package com.jitlogic.zorka.core.spy;
 
+import com.jitlogic.zorka.api.CallMetric;
+import com.jitlogic.zorka.api.CounterMetric;
 import com.jitlogic.zorka.api.SpyDefArg;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
+import com.jitlogic.zorka.core.metrics.CallEnterProcessor;
+import com.jitlogic.zorka.core.metrics.CallStatsProcessor;
+import com.jitlogic.zorka.core.metrics.CountProcessor;
+import com.jitlogic.zorka.core.metrics.StoredCall;
+import com.jitlogic.zorka.core.metrics.StoredCounter;
 import com.jitlogic.zorka.common.util.*;
 import com.jitlogic.zorka.core.mbeans.MBeanServerRegistry;
 import com.jitlogic.zorka.core.spy.plugins.*;
@@ -138,6 +145,9 @@ public class SpyLib implements com.jitlogic.zorka.api.Spy {
     public static final int ON_RETURN = 1;
     public static final int ON_ERROR = 2;
     public static final int ON_SUBMIT = 3;
+
+    /** Record field read by {@link #callStats} as the error type of a failed call. */
+    public static final String ERROR_TYPE = "ERROR_TYPE";
 
     public static final int AC_PUBLIC = 0x000001;
     public static final int AC_PRIVATE = 0x000002;
@@ -538,14 +548,38 @@ public class SpyLib implements com.jitlogic.zorka.api.Spy {
         return new SpyFlagsProcessor(true);
     }
 
+    @Override
+    public SpyProcessor callStats(CallMetric metric, String timeField, String... labelFields) {
+        return metric instanceof StoredCall ? new CallStatsProcessor((StoredCall) metric, timeField, labelFields) : PASS;
+    }
+
+    @Override
+    public SpyProcessor callEnter(CallMetric metric) {
+        return metric instanceof StoredCall ? new CallEnterProcessor((StoredCall) metric) : PASS;
+    }
+
+    @Override
+    public SpyProcessor count(CounterMetric metric, String... labelFields) {
+        return metric instanceof StoredCounter ? new CountProcessor((StoredCounter) metric, labelFields) : PASS;
+    }
+
+    /** The processor given an inert or missing metric: passes every record on. */
+    private static final SpyProcessor PASS = rec -> rec;
+
+    @Override
     public void markError(Map<String,Object> record) {
-        int f = (Integer)record.get(".STAGES");
-        record.put(".STAGES", ((f | SpyLib.ON_ERROR) & ~SpyLib.ON_RETURN));
+        int f = stages(record);
+        record.put(".STAGES", ((f | (1 << SpyLib.ON_ERROR)) & ~(1 << SpyLib.ON_RETURN)));
     }
 
     public void unmarkError(Map<String,Object> record) {
-        int f = (Integer)record.get(".STAGES");
-        record.put(".STAGES", ((f | SpyLib.ON_RETURN) & ~SpyLib.ON_ERROR));
+        int f = stages(record);
+        record.put(".STAGES", ((f | (1 << SpyLib.ON_RETURN)) & ~(1 << SpyLib.ON_ERROR)));
+    }
+
+    private static int stages(Map<String,Object> record) {
+        Object f = record.get(".STAGES");
+        return f instanceof Integer ? (Integer) f : 0;
     }
 
     /**

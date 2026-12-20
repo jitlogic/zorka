@@ -30,6 +30,7 @@ import com.jitlogic.zorka.core.LegacyConfig;
 import com.jitlogic.zorka.core.ext.Extension;
 import com.jitlogic.zorka.core.ext.ExtensionCatalog;
 import com.jitlogic.zorka.core.ext.ModuleFaults;
+import com.jitlogic.zorka.core.metrics.MetricStore;
 
 import static com.jitlogic.zorka.core.AgentConfigProps.MODULES_AUTO_DVAL;
 import static com.jitlogic.zorka.core.AgentConfigProps.MODULES_AUTO_PROP;
@@ -119,6 +120,7 @@ public class ModuleRegistry {
     private final Spy spyLib;
     private final Tracer tracerLib;
     private final Jmx jmxLib;
+    private final MetricStore metricStore;
 
     /**
      * Builds a registry. Resolves the agent libraries (which takes the {@code AgentInstance} monitor), so it must
@@ -139,6 +141,7 @@ public class ModuleRegistry {
         this.spyLib = instance.getSpyLib();
         this.tracerLib = instance.getTracerLib();
         this.jmxLib = instance.getJmxLib();
+        this.metricStore = instance.getMetricStore();
 
         for (ModuleCatalog catalog : catalogs) {
             addCatalog(catalog);
@@ -645,6 +648,10 @@ public class ModuleRegistry {
 
     Spy spyLib() {
         return spyLib;
+    }
+
+    MetricStore metricStore() {
+        return metricStore;
     }
 
     Tracer tracerLib() {

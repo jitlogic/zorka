@@ -21,6 +21,7 @@ import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.api.Jmx;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
+import com.jitlogic.zorka.api.Metrics;
 import com.jitlogic.zorka.api.ModuleLog;
 import com.jitlogic.zorka.api.ProbeGroup;
 import com.jitlogic.zorka.api.Spy;
@@ -40,11 +41,13 @@ public class ModuleContextImpl implements ModuleContext {
     private final ModuleSlot slot;
     private final ModuleLog log;
     private volatile Spy spy;
+    private final Metrics metrics;
 
     public ModuleContextImpl(ModuleRegistry registry, ModuleSlot slot) {
         this.registry = registry;
         this.slot = slot;
         this.log = new ModuleLogImpl(slot.id());
+        this.metrics = new SlotMetrics(registry, slot, null);
     }
 
     @Override
@@ -91,6 +94,11 @@ public class ModuleContextImpl implements ModuleContext {
         ProbeGroupImpl.checkName(name);
         registry.declareGroup(name, optional, slot.id());
         return slot.declareGroup(new ProbeGroupImpl(this, name, optional));
+    }
+
+    @Override
+    public Metrics metrics() {
+        return metrics;
     }
 
     @Override
@@ -144,6 +152,10 @@ public class ModuleContextImpl implements ModuleContext {
     /** @return the agent instance behind this context (for agent-internal Modules only) */
     public AgentInstance agentInstance() {
         return registry.agentInstance();
+    }
+
+    ModuleRegistry registry() {
+        return registry;
     }
 
     public ModuleSlot slot() {

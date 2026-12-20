@@ -254,6 +254,83 @@ in place of `spy.add(...)`.
 
 * `name()` and `optional()` return what was declared.
 
+## Metrics
+
+A Module declares metrics with OpenTelemetry names and feeds them from its Probes. The agent keeps them in one store
+for the exporters and the Zabbix keys that read it. The API is new in API 1.1. The declaration is `ctx.metrics()` for
+the Module as a whole, or `group.metrics()` for metrics that belong to a Probe Group:
+
+```java
+ProbeGroup group = ctx.group("my.server");
+Metrics metrics = group.metrics();
+CallMetric calls = metrics.call("my.server.request.duration", "s", "my.calls", "http.route", "http.request.method");
+CounterMetric hits = metrics.counter("my.server.request.hits", "1", "my.hits", "http.route");
+GaugeMetric depth = metrics.gauge("my.server.queue.depth", "{item}", null);
+metrics.onCollect(() -> depth.set(queue.size()));
+
+Spy spy = ctx.spy();
+group.add(spy.instrument("MY_SERVER")
+    .include(spy.byMethod("com.example.Server", "handle"))
+    .onEnter(spy.fetchArg("REQ", 1), spy.callEnter(calls),
+        spy.get("ROUTE", "REQ", "servletPath"), spy.get("METHOD", "REQ", "method"))
+    .onSubmit(spy.callStats(calls, "T", "ROUTE", "METHOD"), spy.count(hits, "ROUTE")));
+```
+
+* `call(otelName, unit, zabbixFamily, labelAttrs...)` declares a call metric, an OpenTelemetry histogram of durations:
+  per label combination it keeps the number of calls, their total duration and the longest call of the last interval;
+  per metric, it keeps the peak number of calls in flight. Its unit is `s` or `ms`. `counter(...)` declares a monotonic counter and
+  `gauge(...)` a gauge; their unit is a UCUM unit (`1`, `By`, `{item}`).
+
+* `zabbixFamily` is the prefix of the Zabbix keys of the metric, or null for no Zabbix keys. `labelAttrs` are the
+  names of the label attributes, as OpenTelemetry names them (`http.route`, `db.system`); the label values of every
+  update are given in this order.
+
+* A disabled group gives inert handles: their methods do nothing, nothing is stored, and the Spy processors below
+  pass records through. The group is read at each declaration, as `enabled()` is.
+
+* Updating a metric from your own code is `calls.record(durationNanos, errorType, labelValues...)` (`errorType` is
+  null for a success), `calls.setTotals(count, sumNanos, labelValues...)`, `hits.add(delta, labelValues...)`,
+  `hits.setTotal(total, labelValues...)`, `depth.set(value, labelValues...)` and `depth.remove(labelValues...)`. The
+  `setTotals` and `setTotal` forms replace the values of a series for sources that report totals, such as a JMX
+  counter read in `onCollect`; do not mix them with `record` or `add` on one series.
+
+* `onCollect(observer)` runs the observer on the collector thread before each collection, to refresh gauges and
+  cumulative metrics. It is removed when the Module stops. An observer that throws is logged once and the other
+  observers still run.
+
+* `Spy.callStats(metric, timeField, labelFields...)` records a finished call in `onSubmit`. The time is the `Long`
+  nanoseconds in `timeField` (`T`, filled by `spy.instrument`). Each label value is the `toString()` of its record
+  field; a field that is null leaves the label absent. The call is an error when the record carries the error stage
+  (`spy.markError()` or `spy.markError(record)`); its `error.type` is then the value of the record field
+  `Spy.ERROR_TYPE`, or `_OTHER`. Calls with an error are kept as separate series.
+
+* `Spy.callEnter(metric)` in `onEnter` counts the call as in flight, and `callStats` on the same Probe ends it, so the
+  metric knows the peak number of calls in flight. It is optional; without it the peak is 0. Every record that
+  `callEnter` marks must reach `callStats`: a call leaves the in-flight count only there. Put filters before
+  `callEnter` in `onEnter`, or after `callStats`; a filter in between (in `onReturn`, `onError`, or in `onSubmit`
+  ahead of `callStats`) leaves the count raised for good and the peak drifts upward. `Spy.count(metric,
+  labelFields...)` adds one to a counter per record.
+
+* The processors never throw into the application. A record without the time field (or with a time that is not a
+  `Long`), without one of the label fields, or whose label value cannot be turned into a string is passed on
+  without an update. A null or inert metric gives a processor that passes records through.
+
+* Label values must be bounded: route templates, method names, status classes, a database system. Never put a raw URL,
+  SQL text, a user name or an id in a label. A metric keeps at most `metrics.series.max` series (default `1000`; read
+  when the metric is created); the label combinations beyond it are counted in one series whose only label is
+  `otel.metric.overflow=true`, the agent logs one warning for the metric, and the agent diagnostics counter
+  `MetricOverflows` counts every update that went there. Totals set with `setTotals` or `setTotal` for a combination
+  beyond the cap are not kept (cumulative totals cannot be summed). Error types count as part of the combination.
+
+* A metric is shared by name. Declaring an equal metric (same kind, name, unit, family and labels, in this order) from
+  another Module or group returns the same metric, with the same series. The metric is removed, with its series and
+  observers of the Module, when the last Module that declared it stops.
+
+* A declaration that differs from the existing metric of the same name is a configuration error: it is logged,
+  counted as `ConfigErrors` (for an Extension also in its configuration errors) and returns an inert handle. A
+  `zabbixFamily` that another metric already uses is also a configuration error; the metric works, but no Zabbix keys
+  are registered for it.
+
 ## Obsolete keys and Module aliases
 
 Two calls retire what the configuration used to say.

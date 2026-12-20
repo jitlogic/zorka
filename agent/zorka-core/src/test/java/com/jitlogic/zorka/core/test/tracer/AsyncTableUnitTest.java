@@ -246,6 +246,6 @@ public class AsyncTableUnitTest {
         assertEquals("AsyncExpired", AgentDiagnostics.getName(ASYNC_EXPIRED));
         assertEquals("AsyncCollected", AgentDiagnostics.getName(ASYNC_COLLECTED));
         assertEquals("AsyncOverflow", AgentDiagnostics.getName(ASYNC_OVERFLOW));
-        assertEquals(47, AgentDiagnostics.numCounters());
+        assertEquals(48, AgentDiagnostics.numCounters());
     }
 }

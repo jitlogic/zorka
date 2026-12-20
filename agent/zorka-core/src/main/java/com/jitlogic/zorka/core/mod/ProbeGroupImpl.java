@@ -16,6 +16,7 @@
 
 package com.jitlogic.zorka.core.mod;
 
+import com.jitlogic.zorka.api.Metrics;
 import com.jitlogic.zorka.api.ModuleLog;
 import com.jitlogic.zorka.api.ProbeGroup;
 import com.jitlogic.zorka.api.SpyDefinition;
@@ -33,11 +34,13 @@ public class ProbeGroupImpl implements ProbeGroup {
     private final ModuleContextImpl ctx;
     private final String name;
     private final boolean optional;
+    private final Metrics metrics;
 
     ProbeGroupImpl(ModuleContextImpl ctx, String name, boolean optional) {
         this.ctx = ctx;
         this.name = name;
         this.optional = optional;
+        this.metrics = new SlotMetrics(ctx.registry(), ctx.slot(), this);
     }
 
     /** @throws IllegalArgumentException when the name is not a valid group name */
@@ -89,6 +92,11 @@ public class ProbeGroupImpl implements ProbeGroup {
             return;
         }
         ctx.spy().add(out);
+    }
+
+    @Override
+    public Metrics metrics() {
+        return metrics;
     }
 
     @Override
