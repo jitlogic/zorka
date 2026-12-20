@@ -24,6 +24,7 @@ import com.jitlogic.zorka.common.stats.ValGetter;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.core.integ.zabbix.*;
 import com.jitlogic.zorka.core.mbeans.AttrGetter;
+import com.jitlogic.zorka.core.metrics.FamilyKeys;
 import com.jitlogic.zorka.core.metrics.MetricCollector;
 import com.jitlogic.zorka.core.metrics.MetricStore;
 import com.jitlogic.zorka.common.tracedata.MetricsRegistry;
@@ -558,6 +559,8 @@ public class AgentInstance implements ZorkaService {
                     () -> config.intCfg(METRICS_INTERVAL_PROP, METRICS_INTERVAL_DEFV),
                     () -> config.intCfg(METRICS_DELAY_PROP, METRICS_DELAY_DEFV));
             metricStore.addListener(metricCollector);
+            // The final registry field, not getZabbixKeyRegistry(): listeners run under the store lock.
+            metricStore.addListener(new FamilyKeys(zabbixKeyRegistry));
         }
 
         return metricStore;

@@ -1,0 +1,306 @@
+/*
+ * Copyright 2012-2020 Rafal Lewczuk <rafal.lewczuk@jitlogic.com>
+ * <p/>
+ * This is free software. You can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software
+ * Foundation, either version 3 of the License, or (at your option) any later
+ * version.
+ * <p/>
+ * This software is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * <p/>
+ * You should have received a copy of the GNU General Public License
+ * along with this software. If not, see <http://www.gnu.org/licenses/>.
+ */
+package com.jitlogic.zorka.core.metrics;
+
+import com.jitlogic.zorka.common.util.JSONWriter;
+import com.jitlogic.zorka.common.util.ZorkaUtil;
+import com.jitlogic.zorka.core.ext.Extension;
+import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyFunction;
+import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyInfo;
+import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyRegistry;
+import com.jitlogic.zorka.core.perfmon.AvgRateCounter;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Zabbix family keys of declared metrics: {@code <family>.<stat>[<label values>]} and {@code <family>.discovery},
+ * registered when a metric with an accepted family enters the store and removed when it leaves.
+ *
+ * <p>Arguments are label values in the order of the definition's label attributes; a missing or empty argument
+ * matches any value; the values of matched series are summed (maximum for {@code .max}). Stats: call metric
+ * {@code calls, errors, time} (ms), {@code max} (ms, last interval), {@code avg1, avg5, avg15} (ms per call),
+ * {@code threads} (in-flight peak of the last interval); counter {@code count}; gauge {@code value}.</p>
+ *
+ * <p>Called by the store with its lock held: never calls the store or the agent back.</p>
+ */
+public final class FamilyKeys implements MetricListener {
+
+    private static final double NANOS_PER_MS = 1000000.0;
+
+    private final ZabbixKeyRegistry registry;
+    /** Keys registered per metric (guarded by this). */
+    private final Map<StoredMetric<?>, List<ZabbixKeyInfo>> keys = new HashMap<StoredMetric<?>, List<ZabbixKeyInfo>>();
+
+    public FamilyKeys(ZabbixKeyRegistry registry) {
+        this.registry = registry;
+    }
+
+    @Override
+    public synchronized void metricAdded(StoredMetric<?> metric) {
+        MetricDefinition def = metric.definition();
+        String family = def.zabbixFamily();
+        if (family == null || !metric.familyAccepted()) {
+            return;
+        }
+        Extension ext = metric.owner();
+        String owner = "metric " + def.otelName();
+        if (!registry.checkPrefix(ext, owner, family)) {
+            return;
+        }
+        List<ZabbixKeyInfo> registered = new ArrayList<ZabbixKeyInfo>();
+        for (Map.Entry<String, ZabbixKeyFunction> e : functions(metric).entrySet()) {
+            String stat = e.getKey();
+            int maxArgs = "threads".equals(stat) || "discovery".equals(stat) ? -1 : def.labelCount();
+            ZabbixKeyInfo info = registry.register(ext, owner, family + "." + stat, e.getValue(), maxArgs);
+            if (info != null) {
+                registered.add(info);
+            }
+        }
+        keys.put(metric, registered);
+    }
+
+    @Override
+    public synchronized void metricRemoved(StoredMetric<?> metric) {
+        List<ZabbixKeyInfo> registered = keys.remove(metric);
+        if (registered != null) {
+            for (ZabbixKeyInfo info : registered) {
+                registry.remove(info);
+            }
+        }
+    }
+
+    /** @return the key functions of a metric by stat name, in a stable order */
+    private static Map<String, ZabbixKeyFunction> functions(StoredMetric<?> metric) {
+        Map<String, ZabbixKeyFunction> fns = new LinkedHashMap<String, ZabbixKeyFunction>();
+        if (metric instanceof StoredCall) {
+            final StoredCall call = (StoredCall) metric;
+            fns.put("calls", args -> callTotals(call, args)[0]);
+            fns.put("errors", args -> callTotals(call, args)[2]);
+            fns.put("time", args -> callTotals(call, args)[1] / 1000000L);
+            fns.put("max", args -> maxMs(call, args));
+            fns.put("avg1", new Avg(call, AvgRateCounter.AVG1));
+            fns.put("avg5", new Avg(call, AvgRateCounter.AVG5));
+            fns.put("avg15", new Avg(call, AvgRateCounter.AVG15));
+            fns.put("threads", args -> call.lastIntervalPeak());
+        } else if (metric instanceof StoredCounter) {
+            final StoredCounter counter = (StoredCounter) metric;
+            fns.put("count", args -> {
+                long sum = 0;
+                for (Series<CounterCell> s : counter.series()) {
+                    if (matches(s, args)) {
+                        sum += s.cell().value();
+                    }
+                }
+                return sum;
+            });
+        } else if (metric instanceof StoredGauge) {
+            final StoredGauge gauge = (StoredGauge) metric;
+            fns.put("value", args -> {
+                Double sum = null;
+                for (Series<GaugeCell> s : gauge.series()) {
+                    if (matches(s, args)) {
+                        sum = (sum != null ? sum : 0.0) + s.cell().value();
+                    }
+                }
+                return sum;
+            });
+        }
+        final String[] macros = macros(metric.definition().labelAttrs());
+        fns.put("discovery", args -> discovery(metric, macros));
+        return fns;
+    }
+
+    /**
+     * @return true when every non-empty argument equals the series' label value at its position; the overflow
+     *         series matches only when every argument is empty (so that totals stay complete)
+     */
+    static boolean matches(Series<?> s, String[] args) {
+        String[] labels = s.labelValues();
+        for (int i = 0; i < args.length; i++) {
+            String a = args[i];
+            if (a == null || a.isEmpty()) {
+                continue;
+            }
+            if (s.overflow() || i >= labels.length || !a.equals(labels[i])) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** @return {count, sumNanos, errorCount, matchedSeries} over the matched series */
+    private static long[] callTotals(StoredCall call, String[] args) {
+        long[] t = new long[4];
+        for (Series<CallCell> s : call.series()) {
+            if (matches(s, args)) {
+                t[3]++;
+                long n = s.cell().count();
+                t[0] += n;
+                t[1] += s.cell().sumNanos();
+                if (s.errorType() != null) {
+                    t[2] += n;
+                }
+            }
+        }
+        return t;
+    }
+
+    private static double maxMs(StoredCall call, String[] args) {
+        long max = 0;
+        for (Series<CallCell> s : call.series()) {
+            if (matches(s, args)) {
+                max = Math.max(max, s.cell().lastMax());
+            }
+        }
+        return max / NANOS_PER_MS;
+    }
+
+    /**
+     * Average call time (ms) over a sliding window, one window per set of arguments that matches a series; fed on each
+     * read. The value is measured from the oldest read within the horizon, or from the previous read when that one is
+     * older than the horizon, so every read after the first has a value however far apart the reads are.
+     */
+    private static final class Avg implements ZabbixKeyFunction {
+
+        private final StoredCall call;
+        private final long horizon;
+        private final ConcurrentHashMap<String, Window> windows = new ConcurrentHashMap<String, Window>();
+
+        Avg(StoredCall call, long horizon) {
+            this.call = call;
+            this.horizon = horizon;
+        }
+
+        @Override
+        public Object get(String... args) {
+            String tag = tag(args, call.definition().labelCount());
+            Window w = windows.get(tag);
+            if (w == null) {
+                if (callTotals(call, args)[3] == 0) {
+                    return null;
+                }
+                Window fresh = new Window();
+                w = windows.putIfAbsent(tag, fresh);
+                if (w == null) {
+                    w = fresh;
+                }
+            }
+            synchronized (w) {
+                long[] t = callTotals(call, args);
+                if (t[3] == 0) {
+                    return null;
+                }
+                long now = ZorkaUtil.getInstance().currentTimeMillis();
+                w.samples.addLast(new long[] { now, t[0], t[1] });
+                long oldest = now - horizon;
+                while (w.samples.size() > 2 && w.samples.getFirst()[0] < oldest) {
+                    w.samples.removeFirst();
+                }
+                if (w.samples.size() < 2) {
+                    return null;
+                }
+                long[] first = w.samples.getFirst();
+                long calls = t[0] - first[1], nanos = t[1] - first[2];
+                return calls != 0 ? nanos / NANOS_PER_MS / calls : 0.0;
+            }
+        }
+
+        /** Reads of one set of arguments: {timeMillis, count, sumNanos}, oldest first. */
+        private static final class Window {
+            final LinkedList<long[]> samples = new LinkedList<long[]>();
+        }
+
+        /** @return the arguments with a missing one written as empty, so equal queries share a window */
+        private static String tag(String[] args, int labels) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < Math.max(labels, args.length); i++) {
+                if (i > 0) {
+                    sb.append('\u0000');
+                }
+                if (i < args.length && args[i] != null) {
+                    sb.append(args[i]);
+                }
+            }
+            return sb.toString();
+        }
+    }
+
+    /** @return Zabbix LLD JSON with one row per distinct label set (error types folded, overflow left out) */
+    private static String discovery(StoredMetric<?> metric, String[] macros) {
+        Set<List<String>> seen = new LinkedHashSet<List<String>>();
+        for (Series<?> s : metric.series()) {
+            if (!s.overflow()) {
+                List<String> row = new ArrayList<String>(macros.length);
+                String[] labels = s.labelValues();
+                for (int i = 0; i < macros.length; i++) {
+                    row.add(i < labels.length && labels[i] != null ? labels[i] : "");
+                }
+                seen.add(row);
+            }
+        }
+        List<Map<String, Object>> data = new ArrayList<Map<String, Object>>();
+        for (List<String> row : seen) {
+            Map<String, Object> m = new LinkedHashMap<String, Object>();
+            for (int i = 0; i < macros.length; i++) {
+                m.put(macros[i], row.get(i));
+            }
+            data.add(m);
+        }
+        return new JSONWriter().write(Collections.singletonMap("data", data));
+    }
+
+    /**
+     * @return LLD macro names of label attributes: {@code {#X}}, X the last dot-separated segment upper-cased with
+     *         every character outside {@code [A-Z0-9]} as {@code _}; the whole attribute name for every label when two
+     *         labels share a macro that way
+     */
+    static String[] macros(String[] attrs) {
+        String[] macros = new String[attrs.length];
+        Set<String> unique = new HashSet<String>();
+        boolean clash = false;
+        for (int i = 0; i < attrs.length; i++) {
+            macros[i] = macro(attrs[i].substring(attrs[i].lastIndexOf('.') + 1));
+            clash |= !unique.add(macros[i]);
+        }
+        if (clash) {
+            for (int i = 0; i < attrs.length; i++) {
+                macros[i] = macro(attrs[i]);
+            }
+        }
+        return macros;
+    }
+
+    private static String macro(String name) {
+        String up = name.toUpperCase(Locale.ROOT);
+        StringBuilder sb = new StringBuilder("{#");
+        for (int i = 0; i < up.length(); i++) {
+            char c = up.charAt(i);
+            sb.append((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ? c : '_');
+        }
+        return sb.append('}').toString();
+    }
+}

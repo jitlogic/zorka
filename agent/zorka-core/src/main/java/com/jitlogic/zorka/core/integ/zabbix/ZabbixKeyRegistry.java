@@ -37,7 +37,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Zabbix Keys of the agent: public methods annotated with {@link ZabbixKey} of core libs (registered for the life
- * of the JVM) and of Modules (dropped when the Module Registry stops). Thread safe: Modules register from
+ * of the JVM) and of Modules (dropped when the Module Registry stops), and keys answered by a
+ * {@link ZabbixKeyFunction} (the family keys of declared metrics; removed one by one). Thread safe: Modules register from
  * transformer threads while requests read.
  */
 public class ZabbixKeyRegistry {
@@ -76,6 +77,51 @@ public class ZabbixKeyRegistry {
                 it.remove();
             }
         }
+    }
+
+    /**
+     * Registers a key answered by a function, under the rules of Module keys: an Extension's key must start with
+     * {@code <extId>.}, a built-in key replaces an Extension's key of the same name, and no other key is replaced.
+     *
+     * @param ext     the owning Extension, or null for a built-in owner
+     * @param owner   what owns the key (logs; never {@value #CORE}: {@link #dropModuleKeys()} drops it)
+     * @param maxArgs the most arguments accepted, -1 for any number
+     * @return the registered key (pass it to {@link #remove}), or null when it was refused
+     */
+    public ZabbixKeyInfo register(Extension ext, String owner, String key, ZabbixKeyFunction function, int maxArgs) {
+        if (!checkPrefix(ext, owner, key)) {
+            return null;
+        }
+        ZabbixKeyInfo info = new ZabbixKeyInfo(key, owner, function, ext, maxArgs);
+        return put(info, ext, "function") ? info : null;
+    }
+
+    /**
+     * Removes a key registered by {@link #register}: only while that very key holds its name, so a key that
+     * replaced or refused it stays.
+     *
+     * @return true when it was removed
+     */
+    public boolean remove(ZabbixKeyInfo info) {
+        return keys.remove(info.name(), info);
+    }
+
+    /**
+     * The Extension prefix rule: names of an Extension's keys start with {@code <extId>.}. A refused name is logged and
+     * counted in {@code CONFIG_ERRORS} and the Extension's configuration errors.
+     *
+     * @param ext the Extension, or null (built-in: any name)
+     * @return true when the name may be used
+     */
+    public boolean checkPrefix(Extension ext, String owner, String name) {
+        if (ext == null || name.startsWith(ext.id() + ".")) {
+            return true;
+        }
+        log.error("Zabbix key '{}' of {} refused: keys of extension {} must start with '{}.'.", name, owner,
+                ext.id(), ext.id());
+        AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
+        configError(ext);
+        return false;
     }
 
     /** @return the key or null */
@@ -131,11 +177,7 @@ public class ZabbixKeyRegistry {
                 configError(ext);
                 continue;
             }
-            if (ext != null && !name.startsWith(ext.id() + ".")) {
-                log.error("Zabbix key '{}' of {} refused: keys of extension {} must start with '{}.'.", name, owner,
-                        ext.id(), ext.id());
-                AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
-                configError(ext);
+            if (!checkPrefix(ext, owner, name)) {
                 continue;
             }
             Method m = e.getValue().get(0);
@@ -144,24 +186,37 @@ public class ZabbixKeyRegistry {
             } catch (RuntimeException ex) {
                 // invoke() will report the problem when the key is called
             }
-            ZabbixKeyInfo info = new ZabbixKeyInfo(name, owner, target, m, faults);
-            ZabbixKeyInfo prev = keys.putIfAbsent(name, info);
-            if (prev == null) {
-                continue;
-            }
-            if (ext == null && !CORE.equals(owner) && prev.extension() != null && keys.replace(name, prev, info)) {
-                // Built-in Modules win over Extensions, whatever the creation order.
-                log.error("Zabbix key '{}' of {} (extension {}) refused: built-in module {} has it.", name,
-                        prev.owner(), prev.extension().id(), owner);
-                AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
-                configError(prev.extension());
-                continue;
-            }
-            log.error("Zabbix key '{}' of {} ({}) is already registered by {}: ignored.", name, owner,
-                    target.getClass().getName(), prev.owner());
-            AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
-            configError(ext);
+            put(new ZabbixKeyInfo(name, owner, target, m, faults), ext, target.getClass().getName());
         }
+    }
+
+    /**
+     * Puts a key unless its name is taken. A built-in Module's key replaces an Extension's key of the same name;
+     * any other clash keeps the registered key. Refusals are logged and counted in {@code CONFIG_ERRORS} and the
+     * losing Extension's configuration errors.
+     *
+     * @return true when the key is now registered
+     */
+    private boolean put(ZabbixKeyInfo info, Extension ext, String what) {
+        String name = info.name();
+        String owner = info.owner();
+        ZabbixKeyInfo prev = keys.putIfAbsent(name, info);
+        if (prev == null) {
+            return true;
+        }
+        if (ext == null && !CORE.equals(owner) && prev.extension() != null && keys.replace(name, prev, info)) {
+            // Built-in Modules win over Extensions, whatever the creation order.
+            log.error("Zabbix key '{}' of {} (extension {}) refused: built-in module {} has it.", name,
+                    prev.owner(), prev.extension().id(), owner);
+            AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
+            configError(prev.extension());
+            return true;
+        }
+        log.error("Zabbix key '{}' of {} ({}) is already registered by {}: ignored.", name, owner, what,
+                prev.owner());
+        AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
+        configError(ext);
+        return false;
     }
 
     private static void configError(Extension ext) {

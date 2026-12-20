@@ -65,6 +65,7 @@ public final class InstrumentFixture implements AutoCloseable {
         private boolean dtrace;
         private String modules = "";
         private final List<String> unset = new ArrayList<String>();
+        private final Map<String, ModuleCatalog> extensions = new LinkedHashMap<String, ModuleCatalog>();
 
         private Builder() {
         }
@@ -72,6 +73,15 @@ public final class InstrumentFixture implements AutoCloseable {
         /** Catalogs the agent gets, in order; {@code BuiltinModules.catalog()} when never called. */
         public Builder catalog(ModuleCatalog... catalogs) {
             this.catalogs.addAll(Arrays.asList(catalogs));
+            return this;
+        }
+
+        /**
+         * Attaches a catalog as Extension {@code id} before the agent starts (as {@code ExtensionTestKit} does): its
+         * Module ids start with {@code id + "/"} and are listed in {@code modules} like any other.
+         */
+        public Builder extension(String id, ModuleCatalog catalog) {
+            extensions.put(id, catalog);
             return this;
         }
 
@@ -142,7 +152,7 @@ public final class InstrumentFixture implements AutoCloseable {
                     props.remove(k);
                 }
             }
-            return new InstrumentFixture(home, props, cs);
+            return new InstrumentFixture(home, props, cs, extensions);
         }
     }
 
@@ -173,7 +183,8 @@ public final class InstrumentFixture implements AutoCloseable {
     private boolean closed;
     private Map<String, Object> traceAttrs = Collections.emptyMap();
 
-    private InstrumentFixture(File home, Properties props, List<ModuleCatalog> catalogs) {
+    private InstrumentFixture(File home, Properties props, List<ModuleCatalog> catalogs,
+                              Map<String, ModuleCatalog> extensions) {
         this.home = home;
         AgentConfig.persistent = false;
         SpyClassLookup.INSTANCE = new SpyClassLookup();
@@ -181,6 +192,9 @@ public final class InstrumentFixture implements AutoCloseable {
         this.zorkaMBeansBefore = platformZorkaMBeans();
         this.agent = new AgentInstance(new AgentConfig(props), new TestSpyRetransformer(), catalogs);
         try {
+            for (Map.Entry<String, ModuleCatalog> e : extensions.entrySet()) {
+                agent.getExtensionManager().attach(e.getKey(), "classpath", e.getValue());
+            }
             agent.start();
         } catch (RuntimeException | Error e) {
             try {

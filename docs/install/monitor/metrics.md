@@ -98,6 +98,83 @@ the `zorka:type=ZorkaStats,*` MBeans, that is of the statistics Modules collect 
 are never registered as MBeans and never appear in `zorka_stats`.
 
 
+### Zabbix family keys
+
+A declared metric with a Zabbix family (for example `http.server` for `http.server.request.duration`) is also
+answered by the Zabbix agent as keys `<family>.<stat>[<label values>]`. The keys exist while the metric is
+declared: they appear when a Module declares it (in an enabled Probe Group) and go when the last Module declaring
+it stops. A Zabbix family is not the same thing as the metric's exported name.
+
+* Arguments are label values in the order of the metric's labels (for example route, then method). A missing
+or empty argument matches any value: `http.server.calls[]` counts all calls, `http.server.calls[/a]` the calls on
+`/a` with any method, `http.server.calls[,GET]` the `GET` calls on any route.
+
+* The values of all matching series are summed (`max` takes the maximum). Series of failed calls (error types)
+count with the others. Series past `metrics.series.max` count only for a key without arguments, or with all of them
+empty.
+
+* No matching series: `0`; averages and gauge values are not available (no value) instead.
+
+* More arguments than the metric has labels: the request fails with `wrong number of arguments`.
+
+Statistics of a call metric (times in milliseconds whatever the metric's unit):
+
+* `<family>.calls` - number of calls;
+
+* `<family>.errors` - number of calls that ended in an error (with an `error.type`);
+
+* `<family>.time` - total time of the calls (ms, an integer);
+
+* `<family>.max` - longest call of the last collection interval (ms, decimal), as of the last collector cycle
+(`metrics.interval`);
+
+* `<family>.avg1`, `<family>.avg5`, `<family>.avg15` - average call time (ms per call) over the last 1, 5 or 15
+minutes, measured between the reads of the key: the first read of a key with given arguments has no value, a later
+read gives (time - time then) / (calls - calls then), measured from the oldest read within the window, or from the
+previous read when that one is older than the window; `0` when the matching series had no calls in between; no value
+on any read when no series matches;
+
+* `<family>.threads` - peak number of calls in flight in the last collection interval, for the Probes that count
+calls when they begin; `0` otherwise; arguments are ignored.
+
+Counter: `<family>.count` (sum of the counted values). Gauge: `<family>.value` (sum of the current values).
+
+Keys of a metric declared by an Extension Module must start with `<extension id>.`, as every key of an Extension:
+a family without that prefix gives no keys and one configuration error, and the metric is still exported. A key a
+built-in Module already has is kept; the Extension's key is refused (a configuration error), and a built-in key
+replaces an Extension's key of the same name. Two metrics with the same family: the second one gets no keys (a
+configuration error).
+
+Examples:
+
+```
+http.server.calls[/a,GET]
+http.server.errors[]
+http.server.avg5[/a]
+```
+
+
+### Low-level discovery
+
+`<family>.discovery` returns the label value sets of the metric for Zabbix low-level discovery, one row per
+distinct set (error types folded into it, the overflow series left out); arguments are ignored:
+
+```
+{"data":[{"{#ROUTE}":"\/a","{#METHOD}":"GET"},{"{#ROUTE}":"\/b","{#METHOD}":"POST"}]}
+```
+
+* A macro is `{#X}`, X being the last `.`-separated part of the label's attribute name in upper case, with every
+character other than `A-Z` and `0-9` turned into `_`: `http.route` gives `{#ROUTE}`, `http.request.method`
+`{#METHOD}`.
+
+* When two labels of a metric would get the same macro, every label of that metric uses its whole attribute name
+instead: `server.address` and `client.address` give `{#SERVER_ADDRESS}` and `{#CLIENT_ADDRESS}`.
+
+* An absent label value is an empty string in a row, matched by an empty argument.
+
+* `/` is written as `\/` (valid JSON, which Zabbix reads as `/`).
+
+
 ### Filtering metrics
 
 There are two settings that can be used for filtering metrics: `metrics.filter.include.<name>` and

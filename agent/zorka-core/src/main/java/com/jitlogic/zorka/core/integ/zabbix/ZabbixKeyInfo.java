@@ -34,6 +34,17 @@ public final class ZabbixKeyInfo {
     private final int minArgs;
     private final int maxArgs;
     private final ModuleFaults faults;
+    private final Extension extension;
+
+    private static final Method FUNCTION_GET;
+
+    static {
+        try {
+            FUNCTION_GET = ZabbixKeyFunction.class.getMethod("get", String[].class);
+        } catch (NoSuchMethodException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 
     /**
      * @param faults error accounting of an Extension Module's key, null for core and built-in keys
@@ -41,6 +52,7 @@ public final class ZabbixKeyInfo {
     ZabbixKeyInfo(String name, String owner, Object target, Method method, ModuleFaults faults) {
         this.name = name;
         this.faults = faults;
+        this.extension = faults != null ? faults.extension() : null;
         this.owner = owner;
         this.target = target;
         this.method = method;
@@ -54,6 +66,24 @@ public final class ZabbixKeyInfo {
         }
     }
 
+    /**
+     * A key answered by a function: any number of arguments up to {@code maxArgs}, passed as text.
+     *
+     * @param extension the Extension owning the key (the dispatcher refuses it while the Extension is tripped), or
+     *                  null; a failing function is not counted as the Extension's error
+     * @param maxArgs   the most arguments accepted, -1 for any number
+     */
+    ZabbixKeyInfo(String name, String owner, ZabbixKeyFunction function, Extension extension, int maxArgs) {
+        this.name = name;
+        this.owner = owner;
+        this.target = function;
+        this.method = FUNCTION_GET;
+        this.faults = null;
+        this.extension = extension;
+        this.minArgs = 0;
+        this.maxArgs = maxArgs < 0 ? -1 : maxArgs;
+    }
+
     public String name() {
         return name;
     }
@@ -65,7 +95,7 @@ public final class ZabbixKeyInfo {
 
     /** @return the Extension owning this key, or null for a core or built-in key */
     public Extension extension() {
-        return faults != null ? faults.extension() : null;
+        return extension;
     }
 
     public int minArgs() {
