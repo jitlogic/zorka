@@ -196,4 +196,34 @@ public class TraceTuningStatsUnitTest {
         assertTrue("fastest release took " + fastest + "ns", fastest < 1000000L);
         assertEquals(10, AgentDiagnostics.get(AgentDiagnostics.TUNER_DROPS) - drops0);
     }
+
+    @Test
+    public void exchangeWithFullQueueCountsDrop() {
+        Properties props = new Properties();
+        props.setProperty("tracer.tuner.qlen", "1");
+        // Not started: nothing drains the queue.
+        TracerTuner tuner = new TracerTuner(new ZorkaConfig(props), null, null, null);
+        tuner.release(new TraceTuningStats());
+
+        long drops0 = AgentDiagnostics.get(AgentDiagnostics.TUNER_DROPS);
+        // The submit timeout (1 ms) passes, the stats are dropped and counted.
+        TraceTuningStats s = tuner.exchange(new TraceTuningStats());
+
+        assertNotNull(s);
+        assertEquals(1, AgentDiagnostics.get(AgentDiagnostics.TUNER_DROPS) - drops0);
+    }
+
+    @Test
+    public void exchangeWithRoomCountsNoDrop() {
+        Properties props = new Properties();
+        props.setProperty("tracer.tuner.qlen", "2");
+        // Not started: the queue has room, so submits succeed.
+        TracerTuner tuner = new TracerTuner(new ZorkaConfig(props), null, null, null);
+
+        long drops0 = AgentDiagnostics.get(AgentDiagnostics.TUNER_DROPS);
+        assertNotNull(tuner.exchange(new TraceTuningStats()));
+        assertNotNull(tuner.exchange(null));
+
+        assertEquals(0, AgentDiagnostics.get(AgentDiagnostics.TUNER_DROPS) - drops0);
+    }
 }

@@ -280,9 +280,16 @@ public class TracerTuner extends ZorkaAsyncThread<TraceTuningStats> {
         return sb.toString();
     }
 
+    /**
+     * Hands stats to the tuner and returns fresh or recycled stats for the next trace. Waits up to the submit timeout
+     * (1 ms) when the queue is full; then the stats are dropped and counted as {@code TunerDrops}. The returned stats
+     * are a fresh or recycled instance either way.
+     */
     public TraceTuningStats exchange(TraceTuningStats stats) {
 
-        if (stats != null) submit(stats);
+        if (stats != null && !submit(stats)) {
+            AgentDiagnostics.inc(TUNER_DROPS);
+        }
 
         TraceTuningStats s  = statCache.pollLast();
 
