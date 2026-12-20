@@ -180,6 +180,9 @@ public abstract class TraceHandler {
 
     public abstract boolean isInTrace(int traceId);
 
+    /** @return true when the calling thread is inside a trace (a Span begun on it) of any Trace Type */
+    public abstract boolean isInAnyTrace();
+
     public abstract void traceReturn(long tstamp);
 
     public abstract void traceEnter(int mid, long tstamp);

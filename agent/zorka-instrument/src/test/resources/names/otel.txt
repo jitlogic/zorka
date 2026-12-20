@@ -15,6 +15,7 @@ db.operation.name
 messaging.system
 messaging.destination.name
 messaging.operation.name
+messaging.consumer.group.name
 rpc.system
 rpc.method
 rpc.service
@@ -113,6 +114,8 @@ jvm.cpu.recent_utilization
 process.uptime
 messaging.process.duration
 messaging.client.operation.duration
+messaging.client.sent.messages
+messaging.client.consumed.messages
 rpc.server.duration
 rpc.client.duration
 db.client.operation.duration

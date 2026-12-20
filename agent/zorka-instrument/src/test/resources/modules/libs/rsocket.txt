@@ -115,7 +115,7 @@ sdef RSOCKET_REQUEST_SENT probe ENTER SpyTimeProbe(T1)
 sdef RSOCKET_REQUEST_SENT probe ERROR SpyReturnProbe(ERR)
 sdef RSOCKET_REQUEST_SENT probe ERROR SpyTimeProbe(T2)
 sdef RSOCKET_REQUEST_SENT probe RETURN SpyTimeProbe(T2)
-sdef RSOCKET_RESPOND chain ENTER: custom | AsyncBeginFromProcessor{carrierField="MD", keyField="KEY", traceType="rpc"} | AsyncAttrProcessor{attrName="rpc.system", keyField="KEY", srcField="RPC_SYSTEM"} | AsyncAttrProcessor{attrName="rpc.service", keyField="KEY", srcField="RPC_SERVICE"} | AsyncAttrProcessor{attrName="rpc.method", keyField="KEY", srcField="RPC_METHOD"} | custom | AsyncAttrProcessor{attrName="rpc.rsocket.interaction", keyField="KEY", srcField="INTERACTION"}
+sdef RSOCKET_RESPOND chain ENTER: custom | AsyncBeginFromProcessor{carrierField="MD", keyField="KEY", spanKind=2097152, traceType="rpc"} | AsyncAttrProcessor{attrName="rpc.system", keyField="KEY", srcField="RPC_SYSTEM"} | AsyncAttrProcessor{attrName="rpc.service", keyField="KEY", srcField="RPC_SERVICE"} | AsyncAttrProcessor{attrName="rpc.method", keyField="KEY", srcField="RPC_METHOD"} | custom | AsyncAttrProcessor{attrName="rpc.rsocket.interaction", keyField="KEY", srcField="INTERACTION"}
 sdef RSOCKET_RESPOND chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef RSOCKET_RESPOND group rsocket
 sdef RSOCKET_RESPOND match 500: io.rsocket.core.RSocketResponder/fireAndForget  (Lio/rsocket/Payload;**)**, [a=0x0000,f=0x0019]

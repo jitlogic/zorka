@@ -278,6 +278,16 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
         return new TraceCheckerProcessor(tracer, symbolRegistry.symbolId(traceName));
     }
 
+    @Override
+    public SpyProcessor ifInTrace() {
+        return new TraceCheckerProcessor(tracer);
+    }
+
+    @Override
+    public boolean inTrace() {
+        return tracer.getHandler().isInAnyTrace();
+    }
+
     public boolean isInTrace(String traceName) {
         return tracer.getHandler().isInTrace(symbolRegistry.symbolId(traceName));
     }
@@ -676,7 +686,18 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
 
     @Override
     public SpyProcessor asyncBeginFrom(String traceType, String keyField, String carrierField, CarrierAccess access) {
-        return new AsyncBeginFromProcessor(this, traceType, keyField, carrierField, access);
+        return new AsyncBeginFromProcessor(this, traceType, keyField, carrierField, access, DFK_SERVER);
+    }
+
+    @Override
+    public SpyProcessor asyncBeginFrom(String traceType, String keyField, String carrierField, CarrierAccess access,
+                                       int spanKind) {
+        return new AsyncBeginFromProcessor(this, traceType, keyField, carrierField, access, spanKind);
+    }
+
+    @Override
+    public void asyncSpanBeginFrom(String traceType, Object key, Object carrier, CarrierAccess access, int spanKind) {
+        asyncSpanBeginFrom(traceType, key, carrier, access, null, spanKind);
     }
 
     @Override
@@ -691,9 +712,19 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
      */
     public void asyncSpanBeginFrom(String traceType, Object key, Object carrier, CarrierAccess access,
                                    SpyContext ctx) {
+        asyncSpanBeginFrom(traceType, key, carrier, access, ctx, DFK_SERVER);
+    }
+
+    /**
+     * Begins an inbound Async Span of the given {@code DFK_*} kind for a Probe.
+     *
+     * @param ctx context of the Probe ({@code .CTX} of the record), null for the rule of the direct form
+     */
+    public void asyncSpanBeginFrom(String traceType, Object key, Object carrier, CarrierAccess access,
+                                   SpyContext ctx, int spanKind) {
         LTracer lt = asyncTarget();
         if (lt != null && key != null) {
-            lt.asyncBeginFrom(traceType, key, asyncMid(lt, ctx, key), carrier, access);
+            lt.asyncBeginFrom(traceType, key, asyncMid(lt, ctx, key), carrier, access, spanKind);
         }
     }
 

@@ -577,6 +577,17 @@ public class LTraceHandler extends TraceHandler {
 
 
     @Override
+    public boolean isInAnyTrace() {
+        for (TraceRecord tr = realTop(); tr != null; tr = tr.getParent()) {
+            if (tr.hasFlag(TraceRecord.TRACE_BEGIN) && tr.getMarker() != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+
+    @Override
     public boolean isInTrace(int traceId) {
         for (TraceRecord tr = realTop(); tr != null; tr = tr.getParent()) {
             TraceMarker tm = tr.getMarker();

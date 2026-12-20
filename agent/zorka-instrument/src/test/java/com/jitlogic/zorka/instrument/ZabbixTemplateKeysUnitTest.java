@@ -58,6 +58,9 @@ public class ZabbixTemplateKeysUnitTest {
             "db.client.connection.idle", "db.client.connection.timeouts", "db.client.connection.wait"}) {
             SHARED_FAMILIES.put(f, "db");
         }
+        for (String f : new String[]{"messaging.client", "messaging.process", "messaging.sent", "messaging.consumed"}) {
+            SHARED_FAMILIES.put(f, "messaging");
+        }
     }
 
     /** Every key of the bundled templates resolves with all built-in Modules (and optional Probe Groups) created. */

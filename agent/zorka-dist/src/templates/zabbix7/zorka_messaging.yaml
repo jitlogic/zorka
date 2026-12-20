@@ -1,0 +1,479 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix families messaging.client, messaging.process, messaging.sent, messaging.consumed (shared by the messaging client Modules and Probe Groups).
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: dbf27a12359842d3812e50ecf4bb77de
+    template: Zorka messaging
+    name: Zorka messaging
+    description: 'Zabbix families messaging.client, messaging.process, messaging.sent, messaging.consumed. Passive checks: link either this template or "Zorka messaging active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 0d2c458f88bc450896f43683e2af3e19
+      name: messaging.client calls
+      key: messaging.client.calls[]
+      history: 10d
+    - uuid: 7f82e7273c5640da9c99705dafe657de
+      name: messaging.client errors
+      key: messaging.client.errors[]
+      history: 10d
+    - uuid: 9ecbbaafbdb34fe59eacfeaaf1a24a89
+      name: messaging.client total time
+      key: messaging.client.time[]
+      history: 10d
+      units: ms
+    - uuid: 6d196246a0db421b80de9c41d672fc6b
+      name: messaging.client max time
+      key: messaging.client.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 2ce1a6ee0128433da9eca96fb1b2670f
+      name: messaging.client average time (1 min)
+      key: messaging.client.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 44528f9f91694b2ab41a9654798c54b6
+      name: messaging.client average time (5 min)
+      key: messaging.client.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 279c9c8d5b234a4dba421c428e6109dc
+      name: messaging.client average time (15 min)
+      key: messaging.client.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 72b3e1f6654a47c0b580beadd155683a
+      name: messaging.client peak threads
+      key: messaging.client.threads[]
+      history: 10d
+    - uuid: a36e5dc179bf4f5eae3d1595cb7956a4
+      name: messaging.process calls
+      key: messaging.process.calls[]
+      history: 10d
+    - uuid: f802c3e46acc4e0db0e2b3779884fdfc
+      name: messaging.process errors
+      key: messaging.process.errors[]
+      history: 10d
+    - uuid: 59fd4c2338714aff8dea5efeeb3a6505
+      name: messaging.process total time
+      key: messaging.process.time[]
+      history: 10d
+      units: ms
+    - uuid: 21e87d820fb4428c9a657508c4b2ad57
+      name: messaging.process max time
+      key: messaging.process.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 1e08050994a547c1b6fedee66f9d25b8
+      name: messaging.process average time (1 min)
+      key: messaging.process.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 94f4ff72bc6f4645b84d1c93a059eca7
+      name: messaging.process average time (5 min)
+      key: messaging.process.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: d934ee8c857740ce94721a722ec582f4
+      name: messaging.process average time (15 min)
+      key: messaging.process.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 5bac844b367045ff90c7b4d4889897ae
+      name: messaging.process peak threads
+      key: messaging.process.threads[]
+      history: 10d
+    - uuid: 16109297a43648438354245ce677562c
+      name: messaging.sent sent messages
+      key: messaging.sent.count[]
+      history: 10d
+    - uuid: f6b3b731c3e24437af6d2bc1958401fb
+      name: messaging.consumed consumed messages
+      key: messaging.consumed.count[]
+      history: 10d
+    discovery_rules:
+    - uuid: 9f13c35823e44ad3a0ecdb512484df77
+      name: messaging.client discovery
+      key: messaging.client.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.client: messaging.system, messaging.operation.name, messaging.destination.name, messaging.consumer.group.name.'
+      item_prototypes:
+      - uuid: 11580fce161c4fb5a0bae4d5f5ad8ef6
+        name: messaging.client calls {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        key: messaging.client.calls[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+      - uuid: 30a34f379e7843678e4ebe40bc95d263
+        name: messaging.client errors {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        key: messaging.client.errors[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+      - uuid: bf73e33f79db4344a8c67ed472d2391a
+        name: messaging.client total time {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        key: messaging.client.time[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+        units: ms
+      - uuid: 53aa2bdbd1934cc3a378d49a9700227c
+        name: messaging.client max time {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        key: messaging.client.max[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 2f25db3fdf454c03af52f81d2cfde7d3
+        name: messaging.client average time (1 min) {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        key: messaging.client.avg1[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 70e5b9712ba74f84acb05ea158a4b7e7
+        name: messaging.client average time (5 min) {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        key: messaging.client.avg5[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 910333d6b5ea4c979b1ee9807b40aa93
+        name: messaging.client average time (15 min) {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        key: messaging.client.avg15[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: c0b52cff3e0b4ea8b5094671c47f1917
+        name: messaging.client peak threads {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        key: messaging.client.threads[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+    - uuid: f5b02dd6f4aa4e2ea30404bf0ac2124a
+      name: messaging.process discovery
+      key: messaging.process.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.process: messaging.system, messaging.operation.name, messaging.destination.name, messaging.consumer.group.name.'
+      item_prototypes:
+      - uuid: 1b3e4f4e403940a0a2db9b4f6d3a6248
+        name: messaging.process calls {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        key: messaging.process.calls[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+      - uuid: f5724e06aa4044c49cc037b245acf7a4
+        name: messaging.process errors {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        key: messaging.process.errors[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+      - uuid: 9695f006f5bc471ca76d2c7b46222758
+        name: messaging.process total time {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        key: messaging.process.time[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+        units: ms
+      - uuid: fe53a5df051a41519a1a4085dc139ac0
+        name: messaging.process max time {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        key: messaging.process.max[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: d36c2d3ed35649cbba4064b5d7f93616
+        name: messaging.process average time (1 min) {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        key: messaging.process.avg1[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 61b35834d3864ab3a051e599ec221886
+        name: messaging.process average time (5 min) {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        key: messaging.process.avg5[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: ed7a80b564e0460ab87a15150d409ccc
+        name: messaging.process average time (15 min) {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        key: messaging.process.avg15[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 250cc7fddcca4b3b9c49c1a6387501dd
+        name: messaging.process peak threads {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        key: messaging.process.threads[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+    - uuid: 67c93ed2bc684a139b7af8c88335f0bf
+      name: messaging.sent discovery
+      key: messaging.sent.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.sent: messaging.system, messaging.operation.name, messaging.destination.name, messaging.consumer.group.name.'
+      item_prototypes:
+      - uuid: 4b666e777b0a4e6d8a9ef6a992854922
+        name: messaging.sent sent messages {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        key: messaging.sent.count[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+    - uuid: 3b582d23651242329e9dc2b72ed1ce17
+      name: messaging.consumed discovery
+      key: messaging.consumed.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.consumed: messaging.system, messaging.operation.name, messaging.destination.name, messaging.consumer.group.name.'
+      item_prototypes:
+      - uuid: 31e5ae0db7ea4bc2842add4d8439db63
+        name: messaging.consumed consumed messages {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        key: messaging.consumed.count[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+  - uuid: 9cc8871946cc445a90e2861aa80b9922
+    template: Zorka messaging active
+    name: Zorka messaging active
+    description: 'Zabbix families messaging.client, messaging.process, messaging.sent, messaging.consumed. Active checks: link either this template or "Zorka messaging", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 8119165124474b7f9df080753ded8c46
+      name: messaging.client calls
+      type: ZABBIX_ACTIVE
+      key: messaging.client.calls[]
+      history: 10d
+    - uuid: 020a40737f004401ba37a50cd1e01d3c
+      name: messaging.client errors
+      type: ZABBIX_ACTIVE
+      key: messaging.client.errors[]
+      history: 10d
+    - uuid: 41d0f7303e834f228ecaed6f4674aa75
+      name: messaging.client total time
+      type: ZABBIX_ACTIVE
+      key: messaging.client.time[]
+      history: 10d
+      units: ms
+    - uuid: 43eace7031904fa3b037a984a44b5a83
+      name: messaging.client max time
+      type: ZABBIX_ACTIVE
+      key: messaging.client.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 922d84786e0a4b82adf800157a99d5a7
+      name: messaging.client average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: messaging.client.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 467eaf9cbe4f4ccfa6335242881d2749
+      name: messaging.client average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: messaging.client.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 43aaefa824624efdac4015e554ec4103
+      name: messaging.client average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: messaging.client.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 2b5174fae09f4908b4d66831e68e241b
+      name: messaging.client peak threads
+      type: ZABBIX_ACTIVE
+      key: messaging.client.threads[]
+      history: 10d
+    - uuid: 0fd5ce4bf9364f00a6898cb997d9430f
+      name: messaging.process calls
+      type: ZABBIX_ACTIVE
+      key: messaging.process.calls[]
+      history: 10d
+    - uuid: 21734f0ec2f942059580b2121f5bc867
+      name: messaging.process errors
+      type: ZABBIX_ACTIVE
+      key: messaging.process.errors[]
+      history: 10d
+    - uuid: 3269503a461f4ca2af001ec8065bbfcb
+      name: messaging.process total time
+      type: ZABBIX_ACTIVE
+      key: messaging.process.time[]
+      history: 10d
+      units: ms
+    - uuid: 96e94021332c4506ad9c3533a48fa520
+      name: messaging.process max time
+      type: ZABBIX_ACTIVE
+      key: messaging.process.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 2e8c6db7b6ef4efaa21472b7a4aa06eb
+      name: messaging.process average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: messaging.process.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 8c047669866f41a992347745ecdead75
+      name: messaging.process average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: messaging.process.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 38c326025e6c4241a449ce150ef53644
+      name: messaging.process average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: messaging.process.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 1642d099ee0b46adaca5eb2dc73a9ea6
+      name: messaging.process peak threads
+      type: ZABBIX_ACTIVE
+      key: messaging.process.threads[]
+      history: 10d
+    - uuid: 347bcff38c354101af13627fb67324a5
+      name: messaging.sent sent messages
+      type: ZABBIX_ACTIVE
+      key: messaging.sent.count[]
+      history: 10d
+    - uuid: 9d112a4ea8b141df8651f9fae29c9b30
+      name: messaging.consumed consumed messages
+      type: ZABBIX_ACTIVE
+      key: messaging.consumed.count[]
+      history: 10d
+    discovery_rules:
+    - uuid: 8a135e241ae143e294a8e5cbe5be8866
+      name: messaging.client discovery
+      type: ZABBIX_ACTIVE
+      key: messaging.client.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.client: messaging.system, messaging.operation.name, messaging.destination.name, messaging.consumer.group.name.'
+      item_prototypes:
+      - uuid: 0fa59f2c97c14b228274a36378248a22
+        name: messaging.client calls {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.client.calls[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+      - uuid: 641116a4bbaf4bf08101a03554434197
+        name: messaging.client errors {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.client.errors[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+      - uuid: 4a01c47c0fe7441ca722266143830549
+        name: messaging.client total time {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.client.time[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+        units: ms
+      - uuid: 0ee1dd5eb185477a98773d632be5dcb7
+        name: messaging.client max time {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.client.max[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 4fd7471acc9e41c5b410193b72602f2d
+        name: messaging.client average time (1 min) {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.client.avg1[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: eeb58ca4546a462c95d927ceeeaf3bf4
+        name: messaging.client average time (5 min) {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.client.avg5[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: f7bcca723e2e4792928026cac51db183
+        name: messaging.client average time (15 min) {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.client.avg15[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 1e3426ec8ad24cbd89961d5c7a147a2b
+        name: messaging.client peak threads {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.client.threads[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+    - uuid: d118d2381d9e433688823e1ce23aabba
+      name: messaging.process discovery
+      type: ZABBIX_ACTIVE
+      key: messaging.process.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.process: messaging.system, messaging.operation.name, messaging.destination.name, messaging.consumer.group.name.'
+      item_prototypes:
+      - uuid: bbd439b5912246deb9cec99fbf56b7fd
+        name: messaging.process calls {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.process.calls[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+      - uuid: f85bc9dd07534b4697f5f882dbbb1ccf
+        name: messaging.process errors {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.process.errors[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+      - uuid: af1b50d1bf7640bcabec38c246d6a562
+        name: messaging.process total time {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.process.time[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+        units: ms
+      - uuid: 24cf6eb292314e34b6fc56adaa4e8e66
+        name: messaging.process max time {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.process.max[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 1258282694ae49e789715008126eebcb
+        name: messaging.process average time (1 min) {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.process.avg1[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: a33bcb55c34f47cfa3900091df9d626b
+        name: messaging.process average time (5 min) {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.process.avg5[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: d438b706c7114d2b8c01fcefa3932838
+        name: messaging.process average time (15 min) {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.process.avg15[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 8e75d86c52b345428bec34df7c955185
+        name: messaging.process peak threads {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.process.threads[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+    - uuid: 71bfac8a0414443e88e16528dd5842ba
+      name: messaging.sent discovery
+      type: ZABBIX_ACTIVE
+      key: messaging.sent.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.sent: messaging.system, messaging.operation.name, messaging.destination.name, messaging.consumer.group.name.'
+      item_prototypes:
+      - uuid: e449439fcde144b6a6bd57f5aa1d459c
+        name: messaging.sent sent messages {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.sent.count[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+    - uuid: 248be2bf468549d081905734f10dca37
+      name: messaging.consumed discovery
+      type: ZABBIX_ACTIVE
+      key: messaging.consumed.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.consumed: messaging.system, messaging.operation.name, messaging.destination.name, messaging.consumer.group.name.'
+      item_prototypes:
+      - uuid: f1cb0c974e344d98b97780a5ff770458
+        name: messaging.consumed consumed messages {#MESSAGING_SYSTEM} {#MESSAGING_OPERATION_NAME} {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.consumed.count[{#MESSAGING_SYSTEM},{#MESSAGING_OPERATION_NAME},{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d

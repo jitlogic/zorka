@@ -18,7 +18,6 @@ package com.jitlogic.zorka.instrument.jms;
 
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.AttrCopy;
-import com.jitlogic.zorka.api.CallMetric;
 import com.jitlogic.zorka.api.CarrierAccess;
 import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.api.ModuleConfig;
@@ -29,6 +28,7 @@ import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
+import com.jitlogic.zorka.instrument.messaging.MessagingMetrics;
 
 
 /**
@@ -45,8 +45,7 @@ public class JmsModule extends AgentModule {
     private final long traceTime;
     private final boolean traceComms;
     private final boolean stats;
-    private final CallMetric processMetric;
-    private final CallMetric clientMetric;
+    private final MessagingMetrics messaging;
     private final boolean dtrace;
     private final int dtraceInputFlags;
 
@@ -68,10 +67,7 @@ public class JmsModule extends AgentModule {
         cfg.obsolete("jms.stats.mbean", "statistics are the metrics messaging.process.duration and "
             + "messaging.client.operation.duration (Zabbix families messaging.process and messaging.client)");
         // The same declarations as of the other messaging Modules: the metric is shared
-        processMetric = stats ? ctx.metrics().call("messaging.process.duration", "s", "messaging.process",
-            "messaging.system", "messaging.operation.name") : null;
-        clientMetric = stats ? ctx.metrics().call("messaging.client.operation.duration", "s", "messaging.client",
-            "messaging.system", "messaging.operation.name") : null;
+        messaging = stats ? MessagingMetrics.declare(ctx.metrics()) : null;
 
         boolean fetchAll = cfg.bool("jms.fetch.all", false);
         boolean fetchAttrsOn = cfg.bool("jms.fetch.attrs", jms);
@@ -140,7 +136,7 @@ public class JmsModule extends AgentModule {
                 dtrace ? tracer.dtraceInput(dtraceInputFlags, Tracer.DFK_CONSUMER) : null,
                 fetchAttrs, fetchText, fetchMap, fetchProps)
             .onError(spy.fetchError("ERR"), spy.format(Spy.ERROR_TYPE, "${ERR.class.name}"), spy.markError())
-            .onSubmit(submit(processMetric, "process"))
+            .onSubmit(submit(false, "process"))
             .include(spy.byInterfaceAndMethod(0, "javax.jms.MessageListener", "onMessage", "void",
                 "javax.jms.Message")));
 
@@ -151,7 +147,7 @@ public class JmsModule extends AgentModule {
                 injectCtx,
                 fetchAttrs, fetchText, fetchMap, fetchProps)
             .onError(spy.fetchError("ERR"), spy.format(Spy.ERROR_TYPE, "${ERR.class.name}"))
-            .onSubmit(submit(clientMetric, "send"))
+            .onSubmit(submit(true, "send"))
             .include(spy.byInterfaceAndMethod(0, "javax.jms.MessageProducer", "send", "void",
                 "javax.jms.Message")));
 
@@ -162,7 +158,7 @@ public class JmsModule extends AgentModule {
                 injectCtx,
                 fetchAttrs, fetchText, fetchMap, fetchProps)
             .onError(spy.fetchError("ERR"), spy.format(Spy.ERROR_TYPE, "${ERR.class.name}"))
-            .onSubmit(submit(clientMetric, "send"))
+            .onSubmit(submit(true, "send"))
             .include(spy.byInterfaceAndMethod(0, "javax.jms.MessageProducer", "send", "void",
                 "javax.jms.Destination", "javax.jms.Message")));
 
@@ -173,7 +169,7 @@ public class JmsModule extends AgentModule {
                 dtrace ? tracer.dtraceInput(dtraceInputFlags, Tracer.DFK_CONSUMER) : null,
                 fetchAttrs, fetchText, fetchMap, fetchProps)
             .onError(spy.fetchError("ERR"), spy.format(Spy.ERROR_TYPE, "${ERR.class.name}"))
-            .onSubmit(submit(clientMetric, "receive"))
+            .onSubmit(submit(true, "receive"))
             .include(spy.byInterfaceAndMethod(0, "javax.jms.MessageConsumer", "~receive.*", "javax.jms.Message")));
     }
 
@@ -185,12 +181,12 @@ public class JmsModule extends AgentModule {
                 "messaging.system", SYSTEM, "messaging.operation.type", op, "messaging.operation.name", op));
     }
 
-    /** Counts the call in the metric (null when statistics are off): the constant labels go through record fields. */
-    private SpyProcessor submit(CallMetric metric, String op) {
+    /** Counts the call in the client or process metric (null when statistics are off): constant labels as record fields. */
+    private SpyProcessor submit(boolean client, String op) {
         Spy spy = ctx.spy();
-        return metric == null ? null : spy.subchain(
-            spy.put("MSG_SYSTEM", SYSTEM), spy.put("MSG_OP", op),
-            spy.callStats(metric, "T", "MSG_SYSTEM", "MSG_OP"));
+        return messaging == null ? null : spy.subchain(
+            spy.put(MessagingMetrics.SYSTEM, SYSTEM), spy.put(MessagingMetrics.OPERATION, op),
+            client ? messaging.operationStats(spy, "T") : messaging.processStats(spy, "T"));
     }
 
     /**

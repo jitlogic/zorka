@@ -255,7 +255,8 @@ public class InjectContextUnitTest extends ZorkaFixture {
     }
 
     @Test
-    public void withoutDistributedContextNothingHappens() {
+    public void withoutASpanNothingHappens() {
+        th.traceReturn(100L); // a Span that is the root of its trace gets a context: InjectContextRootUnitTest
         inject(DFK_CLIENT, new MapCarrierAccess());
 
         assertNull(rec.get(DTRACE));
@@ -269,7 +270,9 @@ public class InjectContextUnitTest extends ZorkaFixture {
 
         inject(DFK_CLIENT, new MapCarrierAccess());
 
-        assertEquals("not a context", rec.get(DTRACE));
-        assertTrue(carrier.isEmpty());
+        assertTrue("the value is replaced by the Span's own context", rec.get(DTRACE) instanceof DTraceContext);
+        assertSame(th.getDTraceState(), rec.get(DTRACE));
+        assertEquals(child().getTraceIdHex(), TraceContextHeaders.parseInbound(carrier::get, null).getTraceIdHex());
+        assertEquals(child().getSpanId(), TraceContextHeaders.parseInbound(carrier::get, null).getSpanId());
     }
 }

@@ -1,7 +1,6 @@
 package com.jitlogic.zorka.instrument.libs;
 
 import com.jitlogic.zorka.api.AgentModule;
-import com.jitlogic.zorka.api.CallMetric;
 import com.jitlogic.zorka.api.CarrierAccess;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
@@ -10,6 +9,7 @@ import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
+import com.jitlogic.zorka.instrument.messaging.MessagingMetrics;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -46,10 +46,8 @@ public class Spring5Module extends AgentModule {
     private void rabbit(boolean trace, boolean stats, boolean dtrace, int dtraceFlags) {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
-        CallMetric sends = stats ? ctx.metrics().call("messaging.client.operation.duration", "s",
-            "messaging.client", "messaging.system", "messaging.operation.name") : null;
-        CallMetric receives = stats ? ctx.metrics().call("messaging.process.duration", "s",
-            "messaging.process", "messaging.system", "messaging.operation.name") : null;
+        // The same declarations as of the other messaging Modules: the metrics are shared
+        MessagingMetrics messaging = stats ? MessagingMetrics.declare(ctx.metrics()) : null;
 
         spy.add(spy.instrument("SPRING_AMQP_RABBIT_SEND")
             .onEnter(spy.fetchArg("CHANNEL", 1),
@@ -75,8 +73,8 @@ public class Spring5Module extends AgentModule {
             .onError(spy.fetchError("EX"), spy.format(Spy.ERROR_TYPE, "${EX.class.name}"),
                 tracer.flags(Tracer.SUBMIT_TRACE))
             .onSubmit(stats ? spy.subchain(
-                spy.put("MSG_SYSTEM", "rabbitmq"), spy.put("MSG_OPERATION", "send"),
-                spy.callStats(sends, "T", "MSG_SYSTEM", "MSG_OPERATION")) : null)
+                spy.put(MessagingMetrics.SYSTEM, "rabbitmq"), spy.put(MessagingMetrics.OPERATION, "send"),
+                messaging.operationStats(spy, "T")) : null)
             .include(spy.byMethod(Spy.AC_PROTECTED,
                 "org.springframework.amqp.rabbit.core.RabbitTemplate", "sendToRabbit",
                 "void", "com.rabbitmq.client.Channel", "String", "String", "boolean",
@@ -106,8 +104,8 @@ public class Spring5Module extends AgentModule {
             .onError(spy.fetchError("EX"), spy.format(Spy.ERROR_TYPE, "${EX.class.name}"),
                 tracer.flags(Tracer.SUBMIT_TRACE))
             .onSubmit(stats ? spy.subchain(
-                spy.put("MSG_SYSTEM", "rabbitmq"), spy.put("MSG_OPERATION", "process"),
-                spy.callStats(receives, "T", "MSG_SYSTEM", "MSG_OPERATION")) : null)
+                spy.put(MessagingMetrics.SYSTEM, "rabbitmq"), spy.put(MessagingMetrics.OPERATION, "process"),
+                messaging.processStats(spy, "T")) : null)
             .include(spy.byMethod(Spy.AC_PROTECTED,
                 "org.springframework.amqp.rabbit.listener.AbstractMessageListenerContainer", "executeListener",
                 "void", "com.rabbitmq.client.Channel", "org.springframework.amqp.core.Message")));

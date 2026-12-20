@@ -446,6 +446,10 @@ attach attributes to the current trace.
   access)` links the Span to the context a carrier holds; see Trace headers below. `dtraceOutput(delFlags, addFlags)`
   is deprecated in favour of `injectContext`.
 
+* `ifInTrace()` passes the record on only when the calling thread is inside a trace of any Trace Type (a Span begun
+  on it, a resumed hand-off child included) and stops the chain otherwise; an Async Span that is open on another
+  thread does not count. Put it before processors that only make sense in a Span. The direct form is `inTrace()`.
+
 * `exclude(patterns...)` excludes classes and methods from tracing. A pattern is `my.package.MyClass`, optionally
   followed by `/` and a method name pattern (`my.package.MyClass/myMethod`), optionally preceded by a priority and a
   colon (`999:my.package.MyClass/myMethod`); class and method patterns follow the rules above.
@@ -549,8 +553,14 @@ do nothing, and a carrier or key of the application that fails never makes them 
   taken in another order, the one `asyncInject` uses to find a context already present: `traceparent`, `b3`, `x-b3-*`,
   then `uber-trace-id`.
 
-* Every Span it begins gets `span.kind=SERVER`. The direct form is `asyncSpanBeginFrom(traceType, key, carrier,
-  access)`. Baggage (`uberctx-*`) is not read from the carrier, as `CarrierAccess` cannot list header names.
+* Every Span it begins gets `span.kind=SERVER`, and the server kind in its context (the Zipkin output reads it there).
+  The direct form is `asyncSpanBeginFrom(traceType, key, carrier, access)`. Baggage (`uberctx-*`) is not read from the
+  carrier, as `CarrierAccess` cannot list header names.
+
+* `asyncBeginFrom(traceType, keyField, carrierField, access, spanKind)` takes the kind of the Span: it is the value of
+  `span.kind` and the kind in the context, for a Span that continues the carrier's context and for one begun inside
+  another Span. A received message uses `Tracer.DFK_CONSUMER`. The direct form is `asyncSpanBeginFrom(traceType, key,
+  carrier, access, spanKind)`.
 
 **Inject** writes an Async Span's own context into an outbound call (async HTTP clients, gRPC and RSocket clients):
 
@@ -576,6 +586,24 @@ do nothing, and a carrier or key of the application that fails never makes them 
   time from this field counts each Span once, and a late second terminal event counts nothing. The direct form
   `asyncSpanEnd(key, error)` returns the duration, or -1 when it ended nothing. With `tracer = no` the field is never
   set, so such metrics count nothing.
+
+* When `asyncEnd` ends an open Async Span with an error (the error field holds something that is not null and not
+  `Boolean.FALSE`), it also marks the record as an error, as `markError()` does, so that the `callStats` after it counts
+  the call as failed. For a `Throwable` with `Spy.ERROR_TYPE` still unset, the field gets the class name of the error;
+  for another kind of error it stays as the Probe set it (`callStats` uses `_OTHER` without it). A second `asyncEnd` on
+  the same key changes nothing in the record.
+
+* A messaging receive or process Probe reads the labels of the Span, ends it and counts it once, with its error:
+
+```java
+spy.add(spy.instrument("MY_CLIENT_DONE")
+    .onEnter(spy.fetchArg("REQ", 1), spy.fetchArg("ERR", 2),
+        tracer.asyncGet("REQ", MessagingMetrics.SYSTEM, MessagingMetrics.SYSTEM),
+        tracer.asyncGet("REQ", MessagingMetrics.DESTINATION, MessagingMetrics.DESTINATION),
+        tracer.asyncEnd("REQ", "ERR"),
+        messaging.processStats(spy, Tracer.ASYNC_DURATION))
+    .include(spy.byMethod("my.Client", "done")));
+```
 
 **Rekey** moves an Async Span to another key (RSocket requester, where the request object changes):
 
@@ -654,8 +682,15 @@ never overwrites a context the application put there itself. What it reads and w
   `carrierField`. `spanKind` is `DFK_CLIENT` or `DFK_PRODUCER`. With a distributed context (from `dtraceInput` or an
   earlier Span) it makes the context of the outbound call, with a new span id, sets it as the state of the current
   Span, puts it into the record as `DTRACE` and sets the `span.kind` attribute. Then it writes the headers of the
-  `tracer.propagation` mode into the carrier. Without a current Span or distributed context it does nothing.
+  `tracer.propagation` mode into the carrier. Without a current Span it does nothing.
   `dtraceOutput` (deprecated) wrote the headers into the record and overwrote those already there; use `injectContext`.
+
+* When no context is found above the current Span (no `dtraceInput`, no earlier Span with a context), `injectContext`
+  gives the Span a context of its own first, in the `tracer.propagation` mode. A lone root Span gets new trace and span
+  ids. A Span nested in Spans that have no context yet (a job, a scheduled task, an `@Async` method) first gives
+  them contexts, outermost first, and joins their trace with the nearest of them as its parent. The headers carry the
+  Span's own ids, so the receiver's parent is this Span, as for a Span nested in another one. A synchronous publish
+  Span of a message client that can be the root of a trace, or sit in a context-less Span, uses this.
 
 * A carrier that already holds a trace context is left as it is. The agent looks for `traceparent`, `b3`,
   `x-b3-traceid` (with `x-b3-spanid`) and `uber-trace-id`, in that order, and the first header found is the context of

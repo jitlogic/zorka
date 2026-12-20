@@ -62,6 +62,7 @@ zorka.http.async.outcome
 netty.eventloop.group
 
 [values]
+messaging.destination.name=(temporary)
 rpc.system=ejb
 rpc.system=rsocket
 job.system=quartz
@@ -87,6 +88,8 @@ netty.server.connection.count
 [zabbix]
 messaging.process
 messaging.client
+messaging.sent
+messaging.consumed
 rpc.server
 rpc.client
 job

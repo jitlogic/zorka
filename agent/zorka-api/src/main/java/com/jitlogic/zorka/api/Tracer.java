@@ -97,9 +97,33 @@ public interface Tracer {
     SpyProcessor dtraceOutput(int delFlags, int addFlags);
 
     /**
+     * Passes the record on when the calling thread is inside a trace of any Trace Type (a Span begun on it, a
+     * resumed hand-off child included), and stops the chain (returns {@code null}) otherwise. An Async Span that is
+     * open elsewhere does not count. With the streaming tracer it checks the trace the thread's stack is in.
+     *
+     * @since 1.1
+     */
+    SpyProcessor ifInTrace();
+
+    /**
+     * Direct-call form of {@link #ifInTrace}.
+     *
+     * @return true when the calling thread is inside a trace of any Trace Type
+     * @since 1.1
+     */
+    boolean inTrace();
+
+    /**
      * Makes the context of an outbound call (a child of the current Span's context, with a new span id) and writes it
      * into the carrier in record field {@code carrierField}, in the headers of the {@code tracer.propagation} mode;
-     * sets the {@code span.kind} attribute. Nothing happens without a current Span or distributed context.
+     * sets the {@code span.kind} attribute. Nothing happens without a current Span.
+     * <p>
+     * When no context is found above the current Span, it gets a context of its own, in the
+     * {@code tracer.propagation} mode (or the one it has already). A lone root Span gets new trace and span ids. A
+     * Span nested in Spans that have no context yet first gives them contexts, outermost first, and joins their trace
+     * with the nearest of them as its parent. The context is written as it is, so the receiver's parent is this
+     * Span, as it is for a Span nested in another one. This makes a synchronous publish Span that can be a root, or
+     * sit in a context-less Span, usable as the producer side of a message.
      * <p>
      * A carrier that already has a trace context (any of {@code traceparent}, {@code b3}, {@code x-b3-traceid},
      * {@code uber-trace-id}) is left as it is: its trace and span ids become a link of the current Span. A carrier
@@ -186,6 +210,12 @@ public interface Tracer {
      * Ends the open Async Span of the object in {@code keyField}, on any thread. The error comes from record field
      * {@code errorField}: when it is null, or its value is null or {@code Boolean.FALSE}, there is no error; a
      * {@code Throwable} is an error with a recorded exception; any other value is an error.
+     * <p>
+     * When the call ended an open Async Span with an error, the record is also marked as an error
+     * ({@link Spy#markError()}), and for a {@code Throwable} with {@link Spy#ERROR_TYPE} still unset that field gets
+     * the class name of the error. For an error that is not a {@code Throwable} the field is left to the Probe
+     * ({@code callStats} uses {@code _OTHER} without it). A {@code callStats} on {@link #ASYNC_DURATION} later in the
+     * chain then counts each Async Span once, with its error.
      *
      * @since 1.1
      */
@@ -194,7 +224,8 @@ public interface Tracer {
     /**
      * Record field set by {@link #asyncEnd} to the duration of the Async Span it ended ({@code Long}, nanoseconds).
      * It is set only when the call ended an open Async Span, so a {@code callStats} after {@code asyncEnd} counts
-     * each Span once and a late duplicate terminal event counts nothing.
+     * each Span once and a late duplicate terminal event counts nothing. A {@code callStats} for it sees the Span's
+     * error as {@link #asyncEnd} describes.
      *
      * @since 1.1
      */
@@ -222,6 +253,18 @@ public interface Tracer {
      * @since 1.1
      */
     SpyProcessor asyncBeginFrom(String traceType, String keyField, String carrierField, CarrierAccess access);
+
+    /**
+     * Like {@link #asyncBeginFrom(String, String, String, CarrierAccess)} with the kind of the Span given: it is the
+     * value of {@code span.kind} and of the kind in the Span's context (the Zipkin output reads it there), also for
+     * a Span begun inside another Span. Messaging receive and process Spans use {@link #DFK_CONSUMER}; the
+     * four-argument form is {@link #DFK_SERVER}.
+     *
+     * @param spanKind {@link #DFK_SERVER}, {@link #DFK_CONSUMER} or another {@code DFK_*} kind
+     * @since 1.1
+     */
+    SpyProcessor asyncBeginFrom(String traceType, String keyField, String carrierField, CarrierAccess access,
+                                int spanKind);
 
     /**
      * Writes the trace context of the open Async Span of the object in {@code keyField} (its own trace and span id)
@@ -328,6 +371,13 @@ public interface Tracer {
      * @since 1.1
      */
     void asyncSpanBeginFrom(String traceType, Object key, Object carrier, CarrierAccess access);
+
+    /**
+     * Direct-call form of {@link #asyncBeginFrom(String, String, String, CarrierAccess, int)}.
+     *
+     * @since 1.1
+     */
+    void asyncSpanBeginFrom(String traceType, Object key, Object carrier, CarrierAccess access, int spanKind);
 
     /**
      * Direct-call form of {@link #asyncInject}.

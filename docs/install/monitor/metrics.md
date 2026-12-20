@@ -233,6 +233,13 @@ unique).
 `db.client.connection.pool.name`, `db.client.connection.timeouts` and `db.client.connection.wait_time` (families
 `db.client.connection.timeouts`, `db.client.connection.wait`); their Zabbix 7.0 templates are in `zorka_db.yaml`.
 
+* Messaging metrics are shared by every messaging client (JMS, Kafka, RabbitMQ, ...): `messaging.client.operation.duration`
+(family `messaging.client`), `messaging.process.duration` (family `messaging.process`), and the counters
+`messaging.client.sent.messages` (family `messaging.sent`) and `messaging.client.consumed.messages` (family
+`messaging.consumed`), labelled `messaging.system`, `messaging.operation.name`, `messaging.destination.name` and
+`messaging.consumer.group.name`; a label a client does not know is absent (an empty Zabbix argument), and a temporary or
+anonymous destination is labelled `(temporary)`. Their Zabbix 7.0 templates are in `zorka_messaging.yaml`.
+
 
 ### Filtering metrics
 

@@ -35,14 +35,16 @@ public class AsyncBeginFromProcessor implements SpyProcessor {
     private final String keyField;
     private final String carrierField;
     private final CarrierAccess access;
+    private final int spanKind;
 
     public AsyncBeginFromProcessor(TracerLib tracerLib, String traceType, String keyField, String carrierField,
-                                   CarrierAccess access) {
+                                   CarrierAccess access, int spanKind) {
         this.tracerLib = tracerLib;
         this.traceType = traceType;
         this.keyField = keyField;
         this.carrierField = carrierField;
         this.access = access;
+        this.spanKind = spanKind;
     }
 
     @Override
@@ -50,7 +52,8 @@ public class AsyncBeginFromProcessor implements SpyProcessor {
         Object key = record.get(keyField);
         if (key != null) {
             tracerLib.asyncSpanBeginFrom(ObjectInspector.substitute(traceType, record), key,
-                    carrierField != null ? record.get(carrierField) : null, access, (SpyContext) record.get(".CTX"));
+                    carrierField != null ? record.get(carrierField) : null, access, (SpyContext) record.get(".CTX"),
+                    spanKind);
         }
         return record;
     }

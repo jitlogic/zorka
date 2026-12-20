@@ -18,22 +18,35 @@ package com.jitlogic.zorka.core.spy.plugins;
 
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.core.spy.Tracer;
+import com.jitlogic.zorka.core.spy.ltracer.TraceHandler;
 
 import java.util.Map;
 
 public class TraceCheckerProcessor implements SpyProcessor {
 
-    private int traceId;
+    private final int traceId;
 
-    private Tracer tracer;
+    private final boolean any;
 
+    private final Tracer tracer;
+
+    /** Passes the record on inside a trace of the given Trace Type only. */
     public TraceCheckerProcessor(Tracer tracer, int traceId) {
         this.tracer = tracer;
         this.traceId = traceId;
+        this.any = false;
+    }
+
+    /** Passes the record on inside a trace of any Trace Type. */
+    public TraceCheckerProcessor(Tracer tracer) {
+        this.tracer = tracer;
+        this.traceId = 0;
+        this.any = true;
     }
 
     @Override
     public Map<String, Object> process(Map<String, Object> record) {
-        return tracer.getHandler().isInTrace(traceId) ? record : null;
+        TraceHandler handler = tracer.getHandler();
+        return (any ? handler.isInAnyTrace() : handler.isInTrace(traceId)) ? record : null;
     }
 }

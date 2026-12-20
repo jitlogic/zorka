@@ -18,11 +18,17 @@ package com.jitlogic.zorka.core.spy.plugins;
 import com.jitlogic.zorka.api.CarrierAccess;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.common.tracedata.DTraceContext;
+import com.jitlogic.zorka.common.tracedata.TraceMarker;
+import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.core.spy.Tracer;
+import com.jitlogic.zorka.core.spy.ltracer.LTraceHandler;
+import com.jitlogic.zorka.core.spy.ltracer.TraceHandler;
 import com.jitlogic.zorka.core.spy.TracerLib;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import static com.jitlogic.zorka.core.spy.TracerLib.*;
@@ -57,15 +63,19 @@ public class InjectContextProcessor implements SpyProcessor {
     @Override
     public Map<String, Object> process(Map<String, Object> rec) {
 
+        TraceHandler handler = tracer.getHandler();
         Object cur = rec.get(DTRACE);
         DTraceContext ds = cur instanceof DTraceContext ? (DTraceContext) cur : null;
-        if (ds == null) ds = tracer.getHandler().parentDTraceState();
-        if (ds == null) {
-            return rec;
+        if (ds == null) ds = handler.parentDTraceState();
+        if (ds != null) {
+            ds = TraceContextHeaders.childContext(ds, 0, spanKind);
+            handler.setDTraceState(ds);
+        } else {
+            ds = ownContext(handler);
+            if (ds == null) {
+                return rec;
+            }
         }
-
-        ds = TraceContextHeaders.childContext(ds, 0, spanKind);
-        tracer.getHandler().setDTraceState(ds);
         rec.put(DTRACE, ds);
 
         String kind = SPAN_KINDS.get(spanKind & DFK_MASK);
@@ -77,6 +87,57 @@ public class InjectContextProcessor implements SpyProcessor {
         }
 
         return rec;
+    }
+
+    /**
+     * The context of the calling thread's own Span, when no context above it gives it a parent: the one it has, or a
+     * new one. Spans above it that have no context get one first, outermost first, so the Span joins their trace
+     * with the nearest of them as parent; a lone Span gets new ids and no parent. The contexts made here get the
+     * propagation mode of {@code tracer.propagation}, so that later calls nested in those Spans write headers too; the
+     * Span's own context gets it when it has none, and the kind of the call.
+     *
+     * @return the context, or null when the thread is in no Span (or its Span cannot hold one)
+     */
+    private DTraceContext ownContext(TraceHandler handler) {
+        if (!handler.isInAnyTrace()) {
+            return null;
+        }
+        DTraceContext ds = handler.getDTraceState();
+        if (ds == null) {
+            if (!(handler instanceof LTraceHandler)) {
+                return null; // the tracer keeps no contexts
+            }
+            ds = madeSpanContexts((LTraceHandler) handler);
+        } else if (ds.getSpanId() == 0) {
+            return null; // a dropped context
+        }
+        int flags = ds.getFlags();
+        if ((flags & DFM_MASK) == 0) flags |= tracerLib.propagationMode();
+        if ((flags & DFK_MASK) == 0) flags |= spanKind;
+        ds.setFlags(flags);
+        return ds;
+    }
+
+    /**
+     * {@link LTraceHandler#currentSpanContext()}, giving the contexts it makes for Spans that had none the propagation
+     * mode of {@code tracer.propagation}. Contexts the Spans already had are left as they are.
+     */
+    private DTraceContext madeSpanContexts(LTraceHandler handler) {
+        List<TraceMarker> contextless = new ArrayList<TraceMarker>(2);
+        for (TraceRecord tr = handler.realTop(); tr != null; tr = tr.getParent()) {
+            TraceMarker tm = tr.getMarker();
+            if (tr.hasFlag(TraceRecord.TRACE_BEGIN) && tm != null && tm.getDstate() == null) contextless.add(tm);
+        }
+        DTraceContext ds = handler.currentSpanContext();
+        for (TraceMarker tm : contextless) {
+            DTraceContext made = tm.getDstate();
+            // a context made below a dropped one is dropped too: it gets no mode, so it writes no headers
+            if (made != null && (made.getTraceId1() != 0 || made.getTraceId2() != 0)
+                    && (made.getFlags() & (DFM_MASK | F_DROP)) == 0) {
+                made.setFlags(made.getFlags() | tracerLib.propagationMode());
+            }
+        }
+        return ds;
     }
 
     private void inject(final Object carrier, DTraceContext ds) {

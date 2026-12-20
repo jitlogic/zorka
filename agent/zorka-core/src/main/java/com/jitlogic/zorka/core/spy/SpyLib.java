@@ -576,6 +576,11 @@ public class SpyLib implements com.jitlogic.zorka.api.Spy {
 
     @Override
     public void markError(Map<String,Object> record) {
+        markErrorStage(record);
+    }
+
+    /** Marks the record as an error (the error stage set, the return stage cleared); see {@link #markError(Map)}. */
+    public static void markErrorStage(Map<String,Object> record) {
         int f = stages(record);
         record.put(".STAGES", ((f | (1 << SpyLib.ON_ERROR)) & ~(1 << SpyLib.ON_RETURN)));
     }

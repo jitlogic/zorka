@@ -35,7 +35,7 @@ Zabbix keys (a Probe Group or a Module):
 descriptors, agent ping and version; with triggers;
 
 * `zorka_<owner>.yaml` - the Zabbix families of a Probe Group or Module, for example `zorka_http_server.yaml`
-(`http.server`, `http.server.active_requests`), `zorka_http_client.yaml` (`http.client`), `zorka_db.yaml` (`db.client` and the other shared database families), `zorka_jms.yaml` (`messaging.client`, `messaging.process`),
+(`http.server`, `http.server.active_requests`), `zorka_http_client.yaml` (`http.client`), `zorka_db.yaml` (`db.client` and the other shared database families), `zorka_messaging.yaml` (`messaging.client`, `messaging.process`, `messaging.sent`, `messaging.consumed`),
 `zorka_ejb.yaml`, `zorka_grpc.yaml` (`rpc.client`, and the gRPC series of `rpc.server` under the discovery key
 `rpc.server.discovery[grpc]`), `zorka_rsocket.yaml` (the RSocket series of `rpc.client` and `rpc.server`, under
 `rpc.client.discovery[rsocket]` and `rpc.server.discovery[rsocket]`), `zorka_soap.yaml`, `zorka_jaxrs.yaml`, `zorka_libs-quartz.yaml`; each

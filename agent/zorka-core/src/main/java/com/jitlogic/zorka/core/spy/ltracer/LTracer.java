@@ -115,11 +115,30 @@ public class LTracer extends Tracer {
      * Span and the carrier's context becomes a link. A carrier that throws counts as one without a context.
      */
     public void asyncBeginFrom(String traceType, Object key, int mid, Object carrier, CarrierAccess access) {
-        begin(traceType, key, mid, true, carrier, access);
+        asyncBeginFrom(traceType, key, mid, carrier, access, TracerLib.DFK_SERVER);
+    }
+
+
+    /**
+     * Like {@link #asyncBeginFrom(String, Object, int, Object, CarrierAccess)} with the span kind of the Async Span
+     * given: it goes into {@code span.kind} and into the flags of the Span's context (where the Zipkin output reads
+     * it). A value that is not a {@code DFK_*} kind gives a Span without a kind.
+     *
+     * @param spanKind {@code DFK_*} kind, e.g. {@link TracerLib#DFK_CONSUMER} for a received message
+     */
+    public void asyncBeginFrom(String traceType, Object key, int mid, Object carrier, CarrierAccess access,
+                               int spanKind) {
+        begin(traceType, key, mid, true, carrier, access, spanKind & TracerLib.DFK_MASK);
     }
 
 
     private void begin(String traceType, Object key, int mid, boolean inbound, Object carrier, CarrierAccess access) {
+        begin(traceType, key, mid, inbound, carrier, access, 0);
+    }
+
+
+    private void begin(String traceType, Object key, int mid, boolean inbound, Object carrier, CarrierAccess access,
+                       int kind) {
         AsyncTable table = asyncTable;
         if (key == null || !asyncEnabled || table.get(key) != null) {
             return;
@@ -141,6 +160,7 @@ public class LTracer extends Tracer {
             DTraceContext remote = inbound ? remoteContext(carrier, access) : null;
             ctx = remote != null ? remoteChild(remote) : LTraceHandler.spanContext(null);
         }
+        ctx.setFlags((ctx.getFlags() & ~TracerLib.DFK_MASK) | kind);
 
         TraceMarker marker = new TraceMarker(symbolRegistry.symbolId(traceType), System.currentTimeMillis());
         marker.setMinimumTime(TraceMarker.getMinTraceTime());
@@ -154,8 +174,9 @@ public class LTracer extends Tracer {
         record.markFlag(TraceRecord.TRACE_BEGIN);
         record.setMarker(marker);
         record.setAttr(symbolRegistry.symbolId("component"), TraceHandler.truncAttr(traceType));
-        if (inbound) {
-            record.setAttr(symbolRegistry.symbolId("span.kind"), TracerLib.SPAN_KINDS.get(TracerLib.DFK_SERVER));
+        String kindName = inbound ? TracerLib.SPAN_KINDS.get(kind) : null;
+        if (kindName != null) {
+            record.setAttr(symbolRegistry.symbolId("span.kind"), kindName);
         }
         if (link != null) {
             LTraceHandler.addLink(record, linksAttr(), linksDroppedAttr(), link);
@@ -198,7 +219,6 @@ public class LTracer extends Tracer {
     /** @return the context of a server Span continuing the remote Span: its trace, it as parent, a new span id */
     private static DTraceContext remoteChild(DTraceContext remote) {
         DTraceContext ctx = LTraceHandler.spanContext(remote);
-        ctx.setFlags(ctx.getFlags() | TracerLib.DFK_SERVER);
         ctx.setTraceState(remote.getTraceState());
         ctx.getBaggage().putAll(remote.getBaggage());
         return ctx;

@@ -35,8 +35,8 @@ servers provide their own implementations);
 
 * `jms.stats.mbean` - obsolete and ignored (logs a warning when set): JMS statistics are the metrics
 `messaging.process.duration` (listeners) and `messaging.client.operation.duration` (sends and receives), labelled by
-`messaging.system` and `messaging.operation.name`. Their Zabbix keys are `messaging.process.calls|errors|time|max|avg1|avg5|avg15|threads[jms,<operation>]`
-and `messaging.client.*[jms,<operation>]` (operation: `process`, `send` or `receive`), with discovery keys
+`messaging.system` and `messaging.operation.name` (the destination and consumer group labels are absent). Their Zabbix keys are `messaging.process.calls|errors|time|max|avg1|avg5|avg15|threads[jms,<operation>,,]`
+and `messaging.client.*[jms,<operation>,,]` (operation: `process`, `send` or `receive`), with discovery keys
 `messaging.process.discovery` and `messaging.client.discovery`;
 
 * `jms.fetch.map.prefix = messaging.jms.message.map.` - prefix of the attributes that hold entries of map messages

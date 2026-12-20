@@ -153,6 +153,8 @@ RSocket.
 
 * `db.system.name=infinispan`: the value of `db.system.name` on Spans and metrics of Infinispan cache calls.
 
+* `messaging.destination.name=(temporary)`: the value of the metric label `messaging.destination.name` for a temporary or anonymous destination (a JMS temporary queue, a server-named RabbitMQ reply queue), whose real name differs per connection; Spans keep the real name and set `messaging.destination.temporary` or `messaging.destination.anonymous`.
+
 * `zorka.http.async.outcome=complete`: the async server request completed: a servlet async request was completed by the application, or the response of a WebFlux request was written.
 
 * `zorka.http.async.outcome=timeout`: the container's async timeout ended the servlet async request.
@@ -179,9 +181,13 @@ RSocket.
 
 ## Zabbix key families
 
-* `messaging.process`: keys of `messaging.process.duration`: `messaging.process.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<operation>]`, `messaging.process.discovery`.
+* `messaging.process`: keys of `messaging.process.duration`, labels `messaging.system`, `messaging.operation.name`, `messaging.destination.name`, `messaging.consumer.group.name`: `messaging.process.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<operation>,<destination>,<group>]`, `messaging.process.discovery` with macros `{#MESSAGING_SYSTEM}`, `{#MESSAGING_OPERATION_NAME}`, `{#MESSAGING_DESTINATION_NAME}`, `{#MESSAGING_CONSUMER_GROUP_NAME}`; empty or missing arguments mean any; template `zorka_messaging.yaml`.
 
 * `messaging.client`: keys of `messaging.client.operation.duration`, as `messaging.process`.
+
+* `messaging.sent`: keys of `messaging.client.sent.messages` (a counter of messages), as `messaging.process`: `messaging.sent.count[<system>,<operation>,<destination>,<group>]`, `messaging.sent.discovery`.
+
+* `messaging.consumed`: keys of `messaging.client.consumed.messages` (a counter of messages), as `messaging.sent`: `messaging.consumed.count[...]`, `messaging.consumed.discovery`.
 
 * `rpc.server`: keys of `rpc.server.duration`: `rpc.server.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<service>,<method>]`, `rpc.server.discovery`.
 

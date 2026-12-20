@@ -44,6 +44,11 @@ public final class TestModules {
         return DbTestModules.catalog();
     }
 
+    /** The Module declaring the shared messaging metrics; a separate catalog, like {@link #groups()}. */
+    public static ModuleCatalog messaging() {
+        return MessagingTestModules.catalog();
+    }
+
     /** Modules declaring state gauges; a separate catalog, like {@link #groups()}. */
     public static ModuleCatalog state() {
         return StateTestModules.catalog();

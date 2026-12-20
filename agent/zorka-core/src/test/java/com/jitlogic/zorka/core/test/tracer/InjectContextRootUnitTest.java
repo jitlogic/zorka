@@ -1,0 +1,274 @@
+package com.jitlogic.zorka.core.test.tracer;
+
+import com.jitlogic.zorka.common.tracedata.DTraceContext;
+import com.jitlogic.zorka.core.spy.ltracer.LTraceHandler;
+import com.jitlogic.zorka.core.spy.ltracer.LTracer;
+import com.jitlogic.zorka.core.spy.plugins.TraceContextHeaders;
+import com.jitlogic.zorka.core.test.spy.support.MapCarrierAccess;
+import com.jitlogic.zorka.core.test.support.ZorkaFixture;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import static com.jitlogic.zorka.core.spy.TracerLib.*;
+import static org.junit.Assert.*;
+
+/**
+ * {@code injectContext} in a publish Span that is the root of its trace: the Span gets a context of its own and the
+ * receiver's parent is that Span, as when the publish Span is nested in another one.
+ */
+public class InjectContextRootUnitTest extends ZorkaFixture {
+
+    private static final String TID = "0af7651916cd43dd8448eb211c80319c";
+
+    private LTraceHandler th;
+    private Map<String, String> carrier;
+    private Map<String, Object> rec;
+
+    public InjectContextRootUnitTest() {
+        configProperties.setProperty("tracer", "yes");
+    }
+
+    @Before
+    public void setUp() {
+        th = ((LTracer) agentInstance.getTracer()).getLtHandler();
+        carrier = new HashMap<String, String>();
+        rec = new HashMap<String, Object>();
+        rec.put("C", carrier);
+    }
+
+    private void rootSpan() {
+        th.traceEnter(42, 42L);
+        th.traceBegin(sid("JMS"), 42L, 0);
+    }
+
+    private void inject(int kind) {
+        tracer.injectContext(kind, "C", new MapCarrierAccess()).process(rec);
+    }
+
+    private Object attr(String name) {
+        return th.realTop().getAttr(sid(name));
+    }
+
+    private void assertReceiverIsAChildOfTheRootSpan(int mode) {
+        rootSpan();
+        inject(DFK_PRODUCER);
+
+        DTraceContext own = th.getDTraceState();
+        assertNotNull(own);
+        assertSame(own, rec.get(DTRACE));
+        assertEquals(0, own.getParentId());
+        assertTrue(own.getSpanId() != 0 && own.getTraceId1() != 0);
+        assertEquals(mode, own.getFlags() & DFM_MASK);
+        assertEquals(DFK_PRODUCER, own.getFlags() & DFK_MASK);
+        assertEquals("PRODUCER", attr("span.kind"));
+
+        DTraceContext received = TraceContextHeaders.parseInbound(carrier::get, null);
+        assertNotNull("headers written", received);
+        assertEquals(own.getTraceIdHex(), received.getTraceIdHex());
+        assertEquals(own.getSpanId(), received.getSpanId());
+    }
+
+    @Test
+    public void zipkinRootSpanWritesItsOwnIdsAsTheReceiversParent() {
+        assertReceiverIsAChildOfTheRootSpan(DFM_ZIPKIN);
+
+        assertEquals(String.format("%016x", th.getDTraceState().getSpanId()), carrier.get("x-b3-spanid"));
+        assertEquals("1", carrier.get("x-b3-sampled"));
+    }
+
+    @Test
+    public void w3cRootSpanWritesItsOwnIdsAsTheReceiversParent() {
+        configProperties.setProperty("tracer.propagation", "w3c");
+        assertReceiverIsAChildOfTheRootSpan(DFM_W3C);
+
+        assertEquals("00-" + th.getDTraceState().getTraceIdHex() + "-"
+                + String.format("%016x", th.getDTraceState().getSpanId()) + "-01", carrier.get("traceparent"));
+    }
+
+    @Test
+    public void jaegerRootSpanWritesItsOwnIdsAsTheReceiversParent() {
+        configProperties.setProperty("tracer.propagation", "jaeger");
+        rootSpan();
+        inject(DFK_PRODUCER);
+
+        DTraceContext own = th.getDTraceState();
+        assertEquals(DJM_JAEGER, own.getFlags() & DFM_MASK);
+        String[] parts = carrier.get("uber-trace-id").split(":");
+        assertEquals(own.getTraceIdHex(), parts[0]);
+        assertEquals(String.format("%016x", own.getSpanId()), parts[1]);
+        assertEquals("0", parts[2].replaceAll("^0+(?=.)", ""));
+    }
+
+    @Test
+    public void rootAndNestedSpansGiveTheSameRelationBetweenSpanAndReceiver() {
+        rootSpan();
+        inject(DFK_PRODUCER);
+        DTraceContext rootOwn = th.getDTraceState();
+        DTraceContext rootReceived = TraceContextHeaders.parseInbound(carrier::get, null);
+        th.traceReturn(100L);
+
+        carrier.clear();
+        rec.clear();
+        rec.put("C", carrier);
+        th.traceEnter(50, 50L);
+        th.traceBegin(sid("HTTP"), 50L, 0);
+        DTraceContext outer = new DTraceContext(0x0af7651916cd43ddL, 0x8448eb211c80319cL, 0,
+                0x2222222222222222L, 1L, DFM_ZIPKIN | F_SAMPLE);
+        th.setDTraceState(outer);
+        th.traceEnter(51, 51L);
+        th.traceBegin(sid("JMS"), 51L, 0);
+        inject(DFK_PRODUCER);
+        DTraceContext nestedOwn = th.getDTraceState();
+        DTraceContext nestedReceived = TraceContextHeaders.parseInbound(carrier::get, null);
+
+        assertEquals(rootOwn.getSpanId(), rootReceived.getSpanId());
+        assertEquals(nestedOwn.getSpanId(), nestedReceived.getSpanId());
+        assertEquals(rootOwn.getTraceIdHex(), rootReceived.getTraceIdHex());
+        assertEquals(nestedOwn.getTraceIdHex(), nestedReceived.getTraceIdHex());
+        assertEquals(outer.getSpanId(), nestedOwn.getParentId());
+        assertEquals(0, rootOwn.getParentId());
+    }
+
+    @Test
+    public void publishSpanNestedInASpanWithoutAContextJoinsThatSpansTrace() {
+        th.traceEnter(40, 40L);
+        th.traceBegin(sid("JOB"), 40L, 0);
+        assertNull(th.getDTraceState());
+        th.traceEnter(41, 41L);
+        th.traceBegin(sid("JMS"), 41L, 0);
+
+        inject(DFK_PRODUCER);
+
+        DTraceContext own = th.getDTraceState();
+        assertNotNull(own);
+        th.traceReturn(100L);
+        DTraceContext outer = th.getDTraceState();
+        assertNotNull("the enclosing Span got a context", outer);
+        assertEquals(0, outer.getParentId());
+        assertEquals(outer.getTraceIdHex(), own.getTraceIdHex());
+        assertEquals(outer.getSpanId(), own.getParentId());
+        assertTrue(own.getSpanId() != outer.getSpanId());
+        assertEquals(DFK_PRODUCER, own.getFlags() & DFK_MASK);
+
+        DTraceContext received = TraceContextHeaders.parseInbound(carrier::get, null);
+        assertNotNull("headers written", received);
+        assertEquals(outer.getTraceIdHex(), received.getTraceIdHex());
+        assertEquals(own.getSpanId(), received.getSpanId());
+    }
+
+    @Test
+    public void everyOutboundCallInAContextlessSpanWritesHeadersInThatSpansTrace() {
+        th.traceEnter(40, 40L);
+        th.traceBegin(sid("JOB"), 40L, 0);
+        assertNull(th.getDTraceState());
+
+        DTraceContext[] own = new DTraceContext[3];
+        DTraceContext[] received = new DTraceContext[3];
+        int[] kinds = {DFK_PRODUCER, DFK_PRODUCER, DFK_CLIENT};
+        for (int i = 0; i < kinds.length; i++) {
+            carrier.clear();
+            rec.clear();
+            rec.put("C", carrier);
+            th.traceEnter(41 + i, 41L + i);
+            th.traceBegin(sid(i < 2 ? "JMS" : "HTTP"), 41L + i, 0);
+            inject(kinds[i]);
+            own[i] = th.getDTraceState();
+            assertFalse("carrier " + i + " is empty", carrier.isEmpty());
+            received[i] = TraceContextHeaders.parseInbound(carrier::get, null);
+            assertNotNull("headers " + i + " parse", received[i]);
+            th.traceReturn(100L + i);
+        }
+
+        DTraceContext outer = th.getDTraceState();
+        assertNotNull(outer);
+        for (int i = 0; i < kinds.length; i++) {
+            assertEquals(outer.getTraceIdHex(), received[i].getTraceIdHex());
+            assertEquals(outer.getSpanId(), own[i].getParentId());
+            assertEquals(own[i].getSpanId(), received[i].getSpanId());
+        }
+    }
+
+    private void assertNestedCallInADroppedTraceWritesNothing(String propagation) {
+        configProperties.setProperty("tracer.propagation", propagation);
+        th.traceEnter(40, 40L);
+        th.traceBegin(sid("HTTP"), 40L, 0);
+        Map<String, Object> in = new HashMap<String, Object>();
+        in.put("b3", "0");
+        tracer.dtraceInput(DFM_ZIPKIN, DFK_SERVER).process(in);
+        assertTrue("inbound trace dropped", th.getDTraceState().hasFlags(F_DROP));
+        th.traceEnter(41, 41L);
+        th.traceBegin(sid("JMS"), 41L, 0);
+
+        inject(DFK_PRODUCER);
+
+        assertTrue(propagation + " wrote headers in a dropped trace: " + carrier, carrier.isEmpty());
+    }
+
+    @Test
+    public void zipkinNestedCallInADroppedTraceWritesNothing() {
+        assertNestedCallInADroppedTraceWritesNothing("zipkin");
+    }
+
+    @Test
+    public void w3cNestedCallInADroppedTraceWritesNothing() {
+        assertNestedCallInADroppedTraceWritesNothing("w3c");
+    }
+
+    @Test
+    public void jaegerNestedCallInADroppedTraceWritesNothing() {
+        assertNestedCallInADroppedTraceWritesNothing("jaeger");
+    }
+
+    @Test
+    public void withoutAnyCurrentSpanNothingIsWritten() {
+        th.traceEnter(42, 42L);
+
+        inject(DFK_PRODUCER);
+
+        assertNull(rec.get(DTRACE));
+        assertTrue(carrier.isEmpty());
+    }
+
+    @Test
+    public void rootSpanWithAContextAlreadyKeepsIt() {
+        rootSpan();
+        DTraceContext own = new DTraceContext(0x0af7651916cd43ddL, 0x8448eb211c80319cL, 0,
+                0x3333333333333333L, 1L, DFM_W3C | F_SAMPLE);
+        th.setDTraceState(own);
+
+        inject(DFK_PRODUCER);
+
+        assertSame(own, th.getDTraceState());
+        assertEquals(TID, TraceContextHeaders.parseInbound(carrier::get, null).getTraceIdHex());
+        assertEquals(0x3333333333333333L, TraceContextHeaders.parseInbound(carrier::get, null).getSpanId());
+    }
+
+    @Test
+    public void rootSpanWithASingleB3ContextWritesTheSingleHeader() {
+        rootSpan();
+        DTraceContext own = new DTraceContext(0x0af7651916cd43ddL, 0x8448eb211c80319cL, 0,
+                0x3333333333333333L, 1L, DFM_ZIPKIN | F_B3_HDR | F_SAMPLE);
+        th.setDTraceState(own);
+
+        inject(DFK_PRODUCER);
+
+        assertEquals(TID + "-3333333333333333-1", carrier.get("b3"));
+        assertEquals(1, carrier.size());
+        DTraceContext received = TraceContextHeaders.parseInbound(carrier::get, null);
+        assertEquals(0x3333333333333333L, received.getSpanId());
+    }
+
+    @Test
+    public void headerTheCarrierAlreadyHoldsIsNotOverwrittenAndBecomesALink() {
+        rootSpan();
+        carrier.put("traceparent", "00-" + TID + "-b7ad6b7169203331-01");
+
+        inject(DFK_PRODUCER);
+
+        assertEquals("00-" + TID + "-b7ad6b7169203331-01", carrier.get("traceparent"));
+        assertEquals(TID + "-b7ad6b7169203331", attr("zorka.links"));
+    }
+}

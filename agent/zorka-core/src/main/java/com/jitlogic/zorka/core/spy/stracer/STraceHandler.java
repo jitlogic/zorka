@@ -429,6 +429,16 @@ public class STraceHandler extends TraceHandler {
     }
 
 
+    public boolean isInAnyTrace() {
+        for (int i = stackPos - W0_OFF; i >= 0; i -= 3) {
+            if ((stack[i] & TRACEID_MASK) != 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+
     public boolean isInTrace(int traceId) {
         for (int i = stackPos - W0_OFF; i >= 0; i -= 3) {
             if ((int) ((stack[i] & TRACEID_MASK) >> TSTAMP_BITS) == traceId) {

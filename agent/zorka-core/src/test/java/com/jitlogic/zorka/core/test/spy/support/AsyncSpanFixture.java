@@ -72,4 +72,12 @@ public class AsyncSpanFixture {
     /** Ends the key's Async Span; the second argument is the error (null: none). */
     public void end(Object key, Object error) {
     }
+
+    /** Ends the key's Async Span (second argument: the error) and counts it into a metric. */
+    public void endStats(Object key, Object error) {
+    }
+
+    /** Like {@link #endStats}, with {@code ERROR_TYPE} preset by the Probe. */
+    public void endPreset(Object key, Object error) {
+    }
 }
