@@ -124,12 +124,13 @@ serves Spring Framework 6.0 to 7.1 and Reactor Netty 1.1 to 1.4.
 
 - Undertow: a request handled entirely on the XNIO I/O thread (a plain `HttpHandler` that answers without
   dispatching to a worker, no servlet) is not traced and not counted.
-- Jetty 12: a redispatch requested during the first dispatch (a `DeferredResult` set or a `CompletableFuture`
-  completed while the handler runs, a `dispatch()` called before the first dispatch returns) runs inside the first
-  dispatch, on the same thread. It makes no `async` child Span: its calls are part of the first dispatch's server
-  Span.
-- Undertow: a redispatch that runs on another thread before the first dispatch has returned begins no second server
-  Span, but it also makes no `async` child Span: its Call Tree is not recorded.
+- Jetty 12: a redispatch requested while the first dispatch is still handling (a `DeferredResult` set or a
+  `CompletableFuture` completed while the handler runs, a `dispatch()` called while the handler runs) runs inside
+  the first dispatch, on the same thread. It makes no `async` child Span: its calls are part of the first
+  dispatch's server Span.
+- Undertow, and rarely Jetty 12: a redispatch that runs on another thread before the first dispatch has returned
+  begins no second server Span, but it also makes no `async` child Span: its Call Tree is not recorded. On Jetty 12
+  this happens only in the short window after the first dispatch has stopped handling and before it has returned.
 - Spring MVC: the render Probe does not depend on the template engine, but only Thymeleaf is tested; handler arguments, results and a per-handler metric are not recorded.
 - Spring WebFlux: only on Reactor Netty and servlet containers; WebFlux on Undertow or Jetty 12 core handlers has no Async Span. A request that never reaches a terminal callback (a WebSocket upgrade) ends at `tracer.async.timeout` without a metric call. WebClient, streaming responses, codecs and WebSockets are not covered by these Probes. Each request sends at least two trace records (its server Span and the Span of the event loop), so bursts fill the trace output queue (`tracer.net.http.qlen`, 64 records) twice as fast as servlet requests; records that find it full are dropped.
 - Not covered: request and response bodies; the query string (never recorded). Unsupported backends: see `docs/UNSUPPORTED_BACKENDS.md`.
