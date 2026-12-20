@@ -46,8 +46,8 @@ public class DTraceFormatterZJ implements DTraceFormatter {
             }
         }
 
-        this.remoteIpAttr = symbols.symbolId("peer.ipv4");
-        this.remotePortAttr = symbols.symbolId("peer.port");
+        this.remoteIpAttr = symbols.symbolId("network.peer.address");
+        this.remotePortAttr = symbols.symbolId("network.peer.port");
         this.localIpAttr = symbols.symbolId("local.ipv4");
         this.localPortAttr = symbols.symbolId("local.port");
     }

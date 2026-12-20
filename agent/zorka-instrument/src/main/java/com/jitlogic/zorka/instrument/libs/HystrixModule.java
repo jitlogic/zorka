@@ -19,6 +19,7 @@ package com.jitlogic.zorka.instrument.libs;
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
+import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 
@@ -37,25 +38,25 @@ public class HystrixModule extends AgentModule {
         spy.add(spy.instrument("HYSTRIX_COMMAND_OUT")
             .onEnter(
                 spy.fetchArg("THIS", 0),
-                trace ? tracer.begin("breaker") : null,
+                trace ? tracer.begin(TraceTypes.BREAKER) : null,
                 dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, null, null) : null,
                 dtrace ? spy.shelve("HYSTRIX", 120000, true, "THIS", "DTRACE") : null)
             .onError(tracer.markError())
             .onSubmit(
-                trace ? tracer.formatAttrs(ctx.agentAttrs(), "breaker.type", "hystrix",
-                    "breaker.group", "${THIS.commandGroup}", "breaker.key", "${THIS.commandKey}") : null)
+                trace ? tracer.formatAttrs(ctx.agentAttrs(), "breaker.system", "hystrix",
+                    "breaker.group", "${THIS.commandGroup}", "breaker.name", "${THIS.commandKey}") : null)
             .include(spy.byMethod("com.netflix.hystrix.HystrixCommand", "execute")));
 
         spy.add(spy.instrument("HYSTRIX_COMMAND_IN")
             .onEnter(
                 spy.fetchArg("THIS", 0),
-                trace ? tracer.begin("breaker") : null,
+                trace ? tracer.begin(TraceTypes.BREAKER) : null,
                 dtrace ? spy.unshelve("HYSTRIX", true, "THIS", "DTRACE") : null,
                 dtrace ? tracer.dtraceInput(dtraceFlags, Tracer.DFK_SERVER) : null)
             .onError(tracer.markError())
             .onSubmit(
-                trace ? tracer.formatAttrs(ctx.agentAttrs(), "breaker.type", "hystrix",
-                    "breaker.group", "${THIS.commandGroup}", "breaker.key", "${THIS.commandKey}") : null)
+                trace ? tracer.formatAttrs(ctx.agentAttrs(), "breaker.system", "hystrix",
+                    "breaker.group", "${THIS.commandGroup}", "breaker.name", "${THIS.commandKey}") : null)
             .include(
                 spy.byMethod(0, ctx.config().string("hystrix.command.class",
                     "com.netflix.hystrix.contrib.javanica.command.GenericCommand"), "run", null),

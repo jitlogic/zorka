@@ -43,14 +43,16 @@ public class DTraceOutputsUnitTest extends ZorkaFixture {
         tm.setDstate(ds);
         tr.setMarker(tm);
 
-        tr.setAttr(sid("peer.ipv4"), "1.2.3.4");
-        tr.setAttr(sid("peer.port"), "80");
+        tr.setAttr(sid("network.peer.address"), "1.2.3.4");
+        tr.setAttr(sid("network.peer.port"), "80");
         tr.setAttr(sid("local.ipv4"), "5.6.7.8");
         tr.setAttr(sid("local.port"), 8080);
 
-        tr.setAttr(sid("http.url"), "/test.jsp");
-        tr.setAttr(sid("http.method"), "GET");
-        tr.setAttr(sid("http.status_code"), 200);
+        tr.setAttr(sid("url.path"), "/test.jsp");
+        tr.setAttr(sid("http.request.method"), "GET");
+        tr.setAttr(sid("http.response.status_code"), 200);
+        tr.setAttr(sid("http.url"), "/old.jsp");
+        tr.setAttr(sid("peer.ipv4"), "9.9.9.9");
 
         return tr;
     }
@@ -77,6 +79,11 @@ public class DTraceOutputsUnitTest extends ZorkaFixture {
         assertEquals("SERVER", get(json, "0", "kind"));
         assertEquals("1.2.3.4", get(json, "0", "remoteEndpoint", "ipv4"));
         assertEquals((Object) 80L, get(json, "0", "remoteEndpoint", "port"));
+        assertEquals("/test.jsp", get(json, "0", "tags", "url.path"));
+        assertEquals("GET", get(json, "0", "tags", "http.request.method"));
+        assertEquals("200", get(json, "0", "tags", "http.response.status_code"));
+        assertNull(get(json, "0", "tags", "http.url"));
+        assertNull(get(json, "0", "tags", "peer.ipv4"));
 
     }
 

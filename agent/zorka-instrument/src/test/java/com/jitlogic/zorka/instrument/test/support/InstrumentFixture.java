@@ -182,6 +182,7 @@ public final class InstrumentFixture implements AutoCloseable {
     private final Set<ObjectName> zorkaMBeansBefore;
     private boolean closed;
     private Map<String, Object> traceAttrs = Collections.emptyMap();
+    private String traceType;
 
     private InstrumentFixture(File home, Properties props, List<ModuleCatalog> catalogs,
                               Map<String, ModuleCatalog> extensions) {
@@ -291,6 +292,8 @@ public final class InstrumentFixture implements AutoCloseable {
                     break;
                 }
             }
+            traceType = h.realTop().getMarker() != null
+                ? symbols.symbolName(h.realTop().getMarker().getTraceId()) : null;
             Map<Integer, Object> top = h.realTop().getAttrs();
             if (top != null) {
                 for (Map.Entry<Integer, Object> e : top.entrySet()) {
@@ -302,6 +305,11 @@ public final class InstrumentFixture implements AutoCloseable {
         }
         traceAttrs = Collections.unmodifiableMap(attrs);
         return r;
+    }
+
+    /** @return Trace Type (name of the begun trace) of the last {@link #run}; null when it begun none */
+    public String traceType() {
+        return traceType;
     }
 
     /** @return attributes (by name) of the trace of the last {@link #run}; empty before any run */

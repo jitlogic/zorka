@@ -33,7 +33,17 @@ Settings for JMS statistics:
 * `jms.generic = yes` - instrument generic JMS interfaces (this can be disabled if Modules for specific application
 servers provide their own implementations);
 
-* `jms.stats.mbean = zorka:type=ZorkaStats,name=JMS` - mbean name for JMS statistics;
+* `jms.stats.mbean` - obsolete and ignored (logs a warning when set): JMS statistics are the metrics
+`messaging.process.duration` (listeners) and `messaging.client.operation.duration` (sends and receives), labelled by
+`messaging.system` and `messaging.operation.name`. Their Zabbix keys are `messaging.process.calls|errors|time|max|avg1|avg5|avg15|threads[jms,<operation>]`
+and `messaging.client.*[jms,<operation>]` (operation: `process`, `send` or `receive`), with discovery keys
+`messaging.process.discovery` and `messaging.client.discovery`;
+
+* `jms.fetch.map.prefix = messaging.jms.message.map.` - prefix of the attributes that hold entries of map messages
+(`jms.fetch.map`);
+
+* `jms.fetch.props.prefix = messaging.jms.message.property.` - prefix of the attributes that hold message properties
+(`jms.fetch.props`);
 
 
 JMS listeners tracing:
@@ -43,11 +53,9 @@ JMS listeners tracing:
 * `jms.trace.time = ${tracer.min.trace.time}` - minimum query execution time to be submitted;
 
 
-### Zabbix templates
+### Zabbix keys
 
-Templates described below have been created for generic JMS monitoring and should work with all JMS-aware application
-servers and JMS client libraries:
-
-* `Template_Zorka_JMS.xml` - general JMS statistics;
+JMS statistics are served by the Zabbix key families `messaging.process` and `messaging.client` (see above). Spans of
+JMS messages have Trace Type `messaging` and `messaging.system=jms`.
 
 

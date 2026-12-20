@@ -110,7 +110,7 @@ The context is what a Module gets from the agent. One context per Module, passed
 * `config()` is the read-only configuration, a `ModuleConfig`, described below.
 
 * `agentAttrs()` is a read-only map of the attributes that describe this agent: the entries `agent.attrs.*` of the
-  configuration (without the prefix), plus `local.pid` and `local.host`, which are always present. It is built at each
+  configuration (without the prefix), plus `process.pid` and `host.name`, which are always present. It is built at each
   start.
 
 * `spy()`, `tracer()` and `jmx()` are the DSL libraries: see [Instrumentation](instrument.md) and

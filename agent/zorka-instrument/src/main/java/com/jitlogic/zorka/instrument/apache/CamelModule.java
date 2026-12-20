@@ -19,6 +19,7 @@ package com.jitlogic.zorka.instrument.apache;
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
+import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
@@ -38,10 +39,10 @@ public class CamelModule extends AgentModule {
         spy.add(spy.instrument("CAMEL_PROCESSOR")
             .onEnter(spy.fetchArg("THIS", 0), spy.fetchArg("EXCH", 1),
                 trace ? spy.subchain(
-                    tracer.begin("camel"),
+                    tracer.begin(TraceTypes.INTEGRATION),
                     dtrace ? tracer.dtraceInput(dtraceFlags, Tracer.DFK_COMPONENT) : null,
-                    tracer.formatAttrs(ctx.agentAttrs(), "camel.component.class", "${THIS.class.name}",
-                        "camel.context.name", "${EXCH.context.name}")
+                    tracer.formatAttrs(ctx.agentAttrs(), "code.function.name", "${THIS.class.name}.process",
+                        "camel.context.name", "${EXCH.context.name}", "integration.route", "${EXCH.fromRouteId}")
                 ) : null)
             .include(
                 spy.byInterfaceAndMethod("org.apache.camel.Processor", "process"),

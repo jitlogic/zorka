@@ -224,15 +224,17 @@ public class ModuleContextUnitTest extends ZorkaFixture {
     }
 
     @Test
-    public void agentAttrsHoldConfiguredAttrsAndLocalPidHost() {
+    public void agentAttrsHoldConfiguredAttrsAndProcessPidHostName() {
         Map<String, String> attrs = context("c").agentAttrs();
         String[] pidHost = ManagementFactory.getRuntimeMXBean().getName().split("@");
         Map<String, String> expected = new HashMap<String, String>();
         expected.put("env", "test");
         expected.put("dc.name", "dc1");
-        expected.put("local.pid", pidHost[0]);
-        expected.put("local.host", pidHost[1]);
+        expected.put("process.pid", pidHost[0]);
+        expected.put("host.name", pidHost[1]);
         assertEquals(expected, attrs);
+        assertFalse(attrs.containsKey("local.pid"));
+        assertFalse(attrs.containsKey("local.host"));
     }
 
     @Test(expected = UnsupportedOperationException.class)
@@ -241,13 +243,13 @@ public class ModuleContextUnitTest extends ZorkaFixture {
     }
 
     @Test
-    public void configuredLocalPidHostWin() {
-        configProperties.setProperty("agent.attrs.local.pid", "123");
-        configProperties.setProperty("agent.attrs.local.host", "h1");
+    public void configuredProcessPidHostNameWin() {
+        configProperties.setProperty("agent.attrs.process.pid", "123");
+        configProperties.setProperty("agent.attrs.host.name", "h1");
         agentInstance.getModuleManager().start();
         Map<String, String> attrs = context("c").agentAttrs();
-        assertEquals("123", attrs.get("local.pid"));
-        assertEquals("h1", attrs.get("local.host"));
+        assertEquals("123", attrs.get("process.pid"));
+        assertEquals("h1", attrs.get("host.name"));
     }
 
     @Test

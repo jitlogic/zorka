@@ -274,11 +274,11 @@ public class ModuleRegistry {
         Map<String, String> attrs = new HashMap<String, String>(config.mapCfg("agent.attrs"));
         String name = ManagementFactory.getRuntimeMXBean().getName();
         int ix = name.indexOf('@');
-        if (!attrs.containsKey("local.pid")) {
-            attrs.put("local.pid", ix > 0 ? name.substring(0, ix) : name);
+        if (!attrs.containsKey("process.pid")) {
+            attrs.put("process.pid", ix > 0 ? name.substring(0, ix) : name);
         }
-        if (!attrs.containsKey("local.host")) {
-            attrs.put("local.host", ix > 0 ? name.substring(ix + 1) : "localhost");
+        if (!attrs.containsKey("host.name")) {
+            attrs.put("host.name", ix > 0 ? name.substring(ix + 1) : "localhost");
         }
         return Collections.unmodifiableMap(attrs);
     }

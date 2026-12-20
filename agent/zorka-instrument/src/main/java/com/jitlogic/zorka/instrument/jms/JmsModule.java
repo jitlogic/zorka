@@ -18,12 +18,14 @@ package com.jitlogic.zorka.instrument.jms;
 
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.AttrCopy;
+import com.jitlogic.zorka.api.CallMetric;
 import com.jitlogic.zorka.api.CarrierAccess;
 import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
+import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
@@ -37,13 +39,14 @@ import com.jitlogic.zorka.instrument.agent.ZabbixModule;
  */
 public class JmsModule extends AgentModule {
 
-    private static final String MBS = "java";
+    private static final String SYSTEM = "jms";
 
     private final boolean trace;
     private final long traceTime;
     private final boolean traceComms;
     private final boolean stats;
-    private final String mbean;
+    private final CallMetric processMetric;
+    private final CallMetric clientMetric;
     private final boolean dtrace;
     private final int dtraceInputFlags;
 
@@ -62,15 +65,21 @@ public class JmsModule extends AgentModule {
         boolean jms = cfg.bool("jms", true);
         boolean generic = cfg.bool("jms.generic", true);
         stats = cfg.bool("jms.stats", true);
-        mbean = cfg.string("jms.stats.mbean", "zorka:type=ZorkaStats,name=JMS");
+        cfg.obsolete("jms.stats.mbean", "statistics are the metrics messaging.process.duration and "
+            + "messaging.client.operation.duration (Zabbix families messaging.process and messaging.client)");
+        // The same declarations as of the other messaging Modules: the metric is shared
+        processMetric = stats ? ctx.metrics().call("messaging.process.duration", "s", "messaging.process",
+            "messaging.system", "messaging.operation.name") : null;
+        clientMetric = stats ? ctx.metrics().call("messaging.client.operation.duration", "s", "messaging.client",
+            "messaging.system", "messaging.operation.name") : null;
 
         boolean fetchAll = cfg.bool("jms.fetch.all", false);
         boolean fetchAttrsOn = cfg.bool("jms.fetch.attrs", jms);
         boolean fetchTextOn = cfg.bool("jms.fetch.text", fetchAll);
         boolean fetchMapOn = cfg.bool("jms.fetch.map", fetchAll);
-        String mapPrefix = cfg.string("jms.fetch.map.prefix", "message.map.");
+        String mapPrefix = cfg.string("jms.fetch.map.prefix", "messaging.jms.message.map.");
         boolean fetchPropsOn = cfg.bool("jms.fetch.props", fetchAll);
-        String propPrefix = cfg.string("jms.fetch.props.prefix", "message.props.");
+        String propPrefix = cfg.string("jms.fetch.props.prefix", "messaging.jms.message.property.");
 
         trace = cfg.bool("jms.trace", tm.traceEnabled());
         traceTime = cfg.longValue("jms.trace.time", tm.minTraceTime());
@@ -82,20 +91,23 @@ public class JmsModule extends AgentModule {
         ZabbixModule.tagMetadata(ctx, "JMS");
 
         fetchAttrs = fetchAttrsOn ? spy.subchain(
-            spy.get("ID", "MSG", "JMSMessageID"), tracer.attr("message.id", "ID"),
+            spy.get("ID", "MSG", "JMSMessageID"), tracer.attr("messaging.message.id", "ID"),
             spy.get("TSTAMP", "MSG", "JMSTimestamp"), spy.strClock("TSTAMP", "TSTAMP"),
-            tracer.attr("message.tstamp", "TSTAMP"),
+            tracer.attr("messaging.jms.message.timestamp", "TSTAMP"),
             spy.get("CORRELATION", "MSG", "JMSCorrelationID"),
-            tracer.attr("message.correlation_id", "CORRELATION"),
-            spy.get("PERSIST", "MSG", "JMSDeliveryMode"), tracer.attr("message.persist", "PERSIST"),
-            spy.get("REDELIVERY", "MSG", "JMSRedelivered"), tracer.attr("message.redelivery", "REDELIVERY"),
-            spy.get("JMSTYPE", "MSG", "JMSType"), tracer.attr("message.jms_type", "JMSTYPE"),
-            spy.get("PRIORITY", "MSG", "JMSPriority"), tracer.attr("message.priority", "PRIORITY"),
-            spy.get("EXPIRATION", "MSG", "JMSExpiration"), tracer.attr("message.expiration", "EXPIRATION")
+            tracer.attr("messaging.message.conversation_id", "CORRELATION"),
+            spy.get("PERSIST", "MSG", "JMSDeliveryMode"),
+            tracer.attr("messaging.jms.message.delivery_mode", "PERSIST"),
+            spy.get("REDELIVERY", "MSG", "JMSRedelivered"),
+            tracer.attr("messaging.jms.message.redelivered", "REDELIVERY"),
+            spy.get("JMSTYPE", "MSG", "JMSType"), tracer.attr("messaging.jms.message.type", "JMSTYPE"),
+            spy.get("PRIORITY", "MSG", "JMSPriority"), tracer.attr("messaging.jms.message.priority", "PRIORITY"),
+            spy.get("EXPIRATION", "MSG", "JMSExpiration"),
+            tracer.attr("messaging.jms.message.expiration", "EXPIRATION")
         ) : null;
 
         fetchText = fetchTextOn ? spy.subchain(
-            spy.get("TEXT", "MSG", "text"), tracer.attr("TEXT", "TEXT")
+            spy.get("TEXT", "MSG", "text"), tracer.attr("messaging.message.body", "TEXT")
         ) : null;
 
         // Skips the rest of the chain for messages that are not map messages (they have no mapNames).
@@ -123,56 +135,62 @@ public class JmsModule extends AgentModule {
         // Chains as in the jms script, null slots included (the agent skips them).
         spy.add(spy.instrument("JAVAX_JMS_LISTENER")
             .onEnter(spy.fetchArg("MSG", 1),
-                trace ? spy.subchain(
-                    tracer.begin("jms", traceTime),
-                    tracer.formatAttrs(ctx.agentAttrs())
-                ) : null,
+                trace ? begin("process") : null,
                 dtrace ? dtraceResp : null,
                 dtrace ? tracer.dtraceInput(dtraceInputFlags, Tracer.DFK_CONSUMER) : null,
                 fetchAttrs, fetchText, fetchMap, fetchProps)
-            .onError(spy.fetchError("ERR"), spy.strTime("TIME"), spy.markError())
-            .onSubmit(spy.strTime("TIME"),
-                stats ? spy.zorkaStats(MBS, mbean, "handled", "ALL") : null)
+            .onError(spy.fetchError("ERR"), spy.format(Spy.ERROR_TYPE, "${ERR.class.name}"), spy.markError())
+            .onSubmit(submit(processMetric, "process"))
             .include(spy.byInterfaceAndMethod(0, "javax.jms.MessageListener", "onMessage", "void",
                 "javax.jms.Message")));
 
         spy.add(spy.instrument("JAVAX_JMS_PRODUCER1")
             .onEnter(
-                traceComms ? spy.subchain(
-                    tracer.begin("jms", traceTime),
-                    tracer.formatAttrs(ctx.agentAttrs())
-                ) : null,
+                traceComms ? begin("send") : null,
                 spy.fetchArg("MSG", 1),
                 injectCtx,
                 fetchAttrs, fetchText, fetchMap, fetchProps)
-            .onSubmit(stats ? spy.zorkaStats(MBS, mbean, "sent", "ALL") : null)
+            .onError(spy.fetchError("ERR"), spy.format(Spy.ERROR_TYPE, "${ERR.class.name}"))
+            .onSubmit(submit(clientMetric, "send"))
             .include(spy.byInterfaceAndMethod(0, "javax.jms.MessageProducer", "send", "void",
                 "javax.jms.Message")));
 
         spy.add(spy.instrument("JAVAX_JMS_PRODUCER2")
             .onEnter(
-                traceComms ? spy.subchain(
-                    tracer.begin("jms", traceTime),
-                    tracer.formatAttrs(ctx.agentAttrs())
-                ) : null,
+                traceComms ? begin("send") : null,
                 spy.fetchArg("MSG", 2),
                 injectCtx,
                 fetchAttrs, fetchText, fetchMap, fetchProps)
-            .onSubmit(stats ? spy.zorkaStats(MBS, mbean, "sent", "ALL") : null)
+            .onError(spy.fetchError("ERR"), spy.format(Spy.ERROR_TYPE, "${ERR.class.name}"))
+            .onSubmit(submit(clientMetric, "send"))
             .include(spy.byInterfaceAndMethod(0, "javax.jms.MessageProducer", "send", "void",
                 "javax.jms.Destination", "javax.jms.Message")));
 
         spy.add(spy.instrument("JAVAX_JMX_CONSUMER")
-            .onEnter(traceComms ? spy.subchain(
-                tracer.begin("jms", traceTime),
-                tracer.formatAttrs(ctx.agentAttrs())
-            ) : null)
+            .onEnter(traceComms ? begin("receive") : null)
             .onReturn(spy.fetchRetVal("MSG"),
                 dtrace ? dtraceResp : null,
                 dtrace ? tracer.dtraceInput(dtraceInputFlags, Tracer.DFK_CONSUMER) : null,
                 fetchAttrs, fetchText, fetchMap, fetchProps)
-            .onSubmit(stats ? spy.zorkaStats(MBS, mbean, "received", "ALL") : null)
+            .onError(spy.fetchError("ERR"), spy.format(Spy.ERROR_TYPE, "${ERR.class.name}"))
+            .onSubmit(submit(clientMetric, "receive"))
             .include(spy.byInterfaceAndMethod(0, "javax.jms.MessageConsumer", "~receive.*", "javax.jms.Message")));
+    }
+
+    /** Begins the Span of a messaging operation: Trace Type, technology and operation, agent attributes. */
+    private SpyProcessor begin(String op) {
+        return ctx.spy().subchain(
+            ctx.tracer().begin(TraceTypes.MESSAGING, traceTime),
+            ctx.tracer().formatAttrs(ctx.agentAttrs(),
+                "messaging.system", SYSTEM, "messaging.operation.type", op, "messaging.operation.name", op));
+    }
+
+    /** Counts the call in the metric (null when statistics are off): the constant labels go through record fields. */
+    private SpyProcessor submit(CallMetric metric, String op) {
+        Spy spy = ctx.spy();
+        return metric == null ? null : spy.subchain(
+            spy.put("MSG_SYSTEM", SYSTEM), spy.put("MSG_OP", op),
+            spy.callStats(metric, "T", "MSG_SYSTEM", "MSG_OP"));
     }
 
     /**

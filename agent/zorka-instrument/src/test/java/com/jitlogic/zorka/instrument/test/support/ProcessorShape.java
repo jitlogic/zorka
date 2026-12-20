@@ -40,7 +40,7 @@ public final class ProcessorShape {
     }
 
     /** Attribute names that differ between agents and runs; left out of attribute maps. */
-    private static final Set<String> AGENT_ATTRS = set("local.pid", "local.host");
+    private static final Set<String> AGENT_ATTRS = set("process.pid", "host.name");
 
     private static final String UNRENDERABLE = new String("<unrenderable>");
     private static final String CYCLE = "<cycle>";

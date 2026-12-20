@@ -106,32 +106,19 @@ public class WlsModule extends AgentModule {
 
     private void wlsEjb(EjbModule ejb, boolean dtrace, int dtraceInputFlags) {
         Spy spy = ctx.spy();
-        Tracer tracer = ctx.tracer();
         // As the wls script (it ignores the ejb switch), plus the METHOD and CLASS formats it never had (Fix: as JBOSS_EJB).
         spy.add(spy.instrument("WLS_EJB")
             .onEnter(
                 spy.fetchArg("IWRAP", 2), spy.fetchArg("ARGS", 3),
                 spy.format("METHOD", "${IWRAP.methodDescriptor.method.name}"),
                 spy.format("CLASS", "${IWRAP.methodDescriptor.method.declaringClass.name}"),
-                ejb.trace() ? spy.subchain(
-                    tracer.begin("ejb", ejb.traceTime()),
-                    dtrace ? tracer.dtraceInput(dtraceInputFlags, Tracer.DFK_COMPONENT) : null,
-                    tracer.formatAttrs(ctx.agentAttrs(),
-                        "ejb.method", "${IWRAP.methodDescriptor.method.name}",
-                        "ejb.class", "${IWRAP.methodDescriptor.method.declaringClass.name}")
-                ) : null)
-            .onError(
-                ejb.trace() ? tracer.flags(Tracer.SUBMIT_TRACE) : null,
-                spy.fetchError("ERR"),
-                spy.format("MSG", "${ERR.message}"))
+                ejb.rpcBegin(dtrace, dtraceInputFlags))
+            .onError(spy.fetchError("ERR"), ejb.errorChain())
             .onReturn(
                 ejb.params() ? spy.fetchRetVal("RET") : spy.put("RET", ""))
             .onSubmit(
                 ejb.params() ? ejb.argProcessor() : spy.put("PARAMS", ""),
-                ejb.trace() ? tracer.attr("ejb.result", "RET") : null,
-                ejb.stats() ? spy.zorkaStats(MBS, ejb.mbean(), "byMethod", "${CLASS}.${METHOD}") : null,
-                ejb.stats() ? spy.zorkaStats(MBS, ejb.mbean(), "stats", "ALL") : null,
-                ejb.tagsChain())
+                ejb.submitChain())
             .include(
                 spy.byMethod(0, "weblogic.ejb.container.internal.SessionLocalMethodInvoker", "invoke", (String) null),
                 spy.byMethod(0, "weblogic.ejb.container.internal.SessionRemoteMethodInvoker", "invoke",

@@ -128,13 +128,11 @@ Modules are created. See [Tracer](../common/tracer.md) for more information.
 
 The following generic templates can be used:
 
-* `Template_Zorka_EJB.xml` - EJB call execution statistics;
-
 * `Template_Zorka_HTTP.xml` - HTTP request handling statistics;
 
 * `Template_Zorka_LDAP.xml` - statistics for LDAP queries (if Module `ldap` is created);
 
 * `Template_Zorka_SQL.xml` - statistics for SQL queries (if some JDBC Module is created);
 
-* `Template_Zorka_JMS.xml` - statistics for JMS communications (if Module `jms` is created);
+EJB and JMS statistics have no templates: they are the Zabbix key families `rpc.server` (see [EJB](../common/ejb.md)) and `messaging.process`, `messaging.client` (see [JMS](../common/jms.md)).
 

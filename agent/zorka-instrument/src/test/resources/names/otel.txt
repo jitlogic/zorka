@@ -31,8 +31,16 @@ jvm.thread.daemon
 error.type
 # the OpenTelemetry metrics SDK's cardinality limit: values past metrics.series.max share one series with it
 otel.metric.overflow
+messaging.operation.type
+messaging.message.id
+messaging.message.conversation_id
+process.pid
+host.name
+network.peer.address
+network.peer.port
 
 [values]
+messaging.system=jms
 
 [metrics]
 jvm.memory.used
@@ -47,3 +55,6 @@ jvm.file_descriptor.limit
 jvm.cpu.time
 jvm.cpu.recent_utilization
 process.uptime
+messaging.process.duration
+messaging.client.operation.duration
+rpc.server.duration

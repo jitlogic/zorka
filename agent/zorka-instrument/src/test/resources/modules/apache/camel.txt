@@ -1,5 +1,5 @@
 requires tracer
-sdef CAMEL_PROCESSOR chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=-1000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="camel"}, DTraceInputProcessor{addFlags=7340032, defFlags=65536}, TraceAttrProcessor{attrs={"camel.component.class"="${THIS.class.name}", "camel.context.name"="${EXCH.context.name}"}, traceId="<null>", type=2}]}
+sdef CAMEL_PROCESSOR chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=-1000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="integration"}, DTraceInputProcessor{addFlags=7340032, defFlags=65536}, TraceAttrProcessor{attrs={"camel.context.name"="${EXCH.context.name}", "code.function.name"="${THIS.class.name}.process", "integration.route"="${EXCH.fromRouteId}"}, traceId="<null>", type=2}]}
 sdef CAMEL_PROCESSOR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef CAMEL_PROCESSOR match 500: org.apache.camel.Processor/process  (**)**, [a=0x0001,f=0x000c]
 sdef CAMEL_PROCESSOR match 500: org.apache.camel.Producer/process  (**)**, [a=0x0001,f=0x000c]

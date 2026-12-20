@@ -27,10 +27,9 @@ extracted from job scheduler data structures:
 
 ### Monitoring quartz with zabbix
 
-Basic job execution statistics are also aggregated and can be collected using Zabbix. In order to
-enable quartz monitoring with Zabbix, administrator needs to import `Template_Zorka_Quartz.xml` template
-and apply it on monitored host. Template contains some general items displaying overall job execution
-statistics and per-job auto-discovery items that display statistics for specific jobs (by name):
+Basic job execution statistics are also aggregated, as the metric `job.duration` (labelled by `job.system`, which is
+`quartz`, and `job.name`), and can be collected using Zabbix: `job.calls|errors|time|max|avg1|avg5|avg15|threads[quartz,<job>]`
+(without the job name: all jobs) and the discovery key `job.discovery`, which lists the jobs by name:
 
 ![Zabbix items for quartz](/screenshots/QUARTZ_ZABBIX.png)
 
@@ -45,6 +44,5 @@ be submitted as standalone traces;
 
 * `quartz.stats = yes` - enables or disables aggregation of quartz-related statistics;
 
-* `quartz.stats.mbean = zorka:type=ZorkaStats,name=Quartz` - object name of mbean keeping
-quartz statistics aggregated by zorka agent;
+* `quartz.stats.mbean` - obsolete and ignored (logs a warning when set): statistics are the metric `job.duration`;
 

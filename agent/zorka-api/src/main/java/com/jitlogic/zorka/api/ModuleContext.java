@@ -33,7 +33,7 @@ public interface ModuleContext {
 
     /**
      * @return read-only attributes describing this agent ({@code agent.attrs.*} of the configuration, plus
-     *         {@code local.pid} and {@code local.host}); built per agent start.
+     *         {@code process.pid} and {@code host.name}); built per agent start.
      */
     Map<String, String> agentAttrs();
 

@@ -19,7 +19,6 @@ package com.jitlogic.zorka.instrument.servers;
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
-import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.JvmModule;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
@@ -33,8 +32,6 @@ import com.jitlogic.zorka.instrument.libs.JerseyModule;
  * (its HTTP) and {@code libs/jersey}.
  */
 public class GlassfishModule extends AgentModule {
-
-    private static final String MBS = "java";
 
     public GlassfishModule(ModuleContext ctx) {
         super(ctx);
@@ -56,31 +53,19 @@ public class GlassfishModule extends AgentModule {
 
     private void glassfishEjb(EjbModule ejb, boolean dtrace, int dtraceInputFlags) {
         Spy spy = ctx.spy();
-        Tracer tracer = ctx.tracer();
         // As the glassfish script, plus the METHOD and CLASS formats it never had (Fix: as JBOSS_EJB).
         spy.add(spy.instrument("GLASSFISH_EJB")
             .onEnter(
                 spy.fetchArg("MDESC", 2), spy.fetchArg("ARGS", 3),
                 spy.format("METHOD", "${MDESC.name}"),
                 spy.format("CLASS", "${MDESC.declaringClass.name}"),
-                ejb.trace() ? spy.subchain(
-                    tracer.begin("ejb", ejb.traceTime()),
-                    dtrace ? tracer.dtraceInput(dtraceInputFlags, Tracer.DFK_COMPONENT) : null,
-                    tracer.formatAttrs(ctx.agentAttrs(),
-                        "ejb.method", "${MDESC.name}", "ejb.class", "${MDESC.declaringClass.name}")
-                ) : null)
-            .onError(
-                ejb.trace() ? tracer.flags(Tracer.SUBMIT_TRACE) : null,
-                spy.fetchError("ERR"),
-                spy.format("MSG", "${ERR.message}"))
+                ejb.rpcBegin(dtrace, dtraceInputFlags))
+            .onError(spy.fetchError("ERR"), ejb.errorChain())
             .onReturn(
                 ejb.params() ? spy.fetchRetVal("RET") : spy.put("RET", ""))
             .onSubmit(
                 ejb.params() ? ejb.argProcessor() : spy.put("PARAMS", ""),
-                ejb.trace() ? tracer.attr("ejb.result", "RET") : null,
-                ejb.stats() ? spy.zorkaStats(MBS, ejb.mbean(), "byMethod", "${CLASS}.${METHOD}") : null,
-                ejb.stats() ? spy.zorkaStats(MBS, ejb.mbean(), "stats", "ALL") : null,
-                ejb.tagsChain())
+                ejb.submitChain())
             .include(
                 spy.byMethod(0, "com.sun.ejb.containers.EJBObjectInvocationHandler", "invoke", "Object", "Class",
                     "java.lang.reflect.Method"),

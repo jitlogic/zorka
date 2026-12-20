@@ -17,18 +17,17 @@
 package com.jitlogic.zorka.instrument.libs;
 
 import com.jitlogic.zorka.api.AgentModule;
+import com.jitlogic.zorka.api.CallMetric;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
+import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
-import com.jitlogic.zorka.api.ZabbixKey;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 
-/** Quartz job tracing (Module {@code libs/quartz}): {@code QUARTZ_JOB_EXECUTE} and the {@code quartz.discovery} key. */
+/** Quartz job tracing (Module {@code libs/quartz}): {@code QUARTZ_JOB_EXECUTE} and the metric {@code job.duration}. */
 public class QuartzModule extends AgentModule {
-
-    private final String mbean;
 
     public QuartzModule(ModuleContext ctx) {
         super(ctx);
@@ -37,7 +36,8 @@ public class QuartzModule extends AgentModule {
         boolean trace = cfg.bool("quartz.trace", tm.traceEnabled());
         long traceTime = cfg.longValue("quartz.trace.time", tm.minTraceTime());
         boolean stats = cfg.bool("quartz.stats", true);
-        mbean = cfg.string("quartz.stats.mbean", "zorka:type=ZorkaStats,name=Quartz");
+        cfg.obsolete("quartz.stats.mbean", "statistics are the metric job.duration (Zabbix family job)");
+        CallMetric jobMetric = stats ? ctx.metrics().call("job.duration", "s", "job", "job.system", "job.name") : null;
         boolean dtrace = tm.dtraceEnabled();
         int dtraceFlags = tm.dtraceInputFlags();
         Spy spy = ctx.spy();
@@ -49,29 +49,24 @@ public class QuartzModule extends AgentModule {
             .onEnter(spy.fetchArg("CTX", 1),
                 spy.get("DETAIL", "CTX", "jobDetail"),
                 spy.get("KEY", "DETAIL", "key"),
+                spy.format("JOB", "${KEY.name|DETAIL.name}"),
                 trace ? spy.subchain(
-                    tracer.begin("job", traceTime),
-                    tracer.formatAttrs(ctx.agentAttrs(), "job.name", "${KEY.name|DETAIL.name}",
-                        "job.group", "${KEY.group|DETAIL.group}", "job.refire.count", "${CTX.refireCount}",
-                        "job.fire.time", "${CTX.fireTime}", "job.scheduled.time", "${CTX.scheduledFireTime}",
-                        "job.next.time", "${CTX.nextFireTime}", "job.description", "${DETAIL.description}",
-                        "job.instance.id", "${CTX.fireInstanceId}", "job.durable", "${DETAIL.durable}",
-                        "job.persist", "${DETAIL.persistJobDataAfterExecution}", "job.volatile", "${DETAIL.volatile}",
-                        "job.synchronized", "${DETAIL.concurrentExecutionDisabled}", "job.stateful", "${DETAIL.stateful}",
-                        "job.recovering", "${CTX.recovering}", "job.type", "quartz"),
+                    tracer.begin(TraceTypes.JOB, traceTime),
+                    tracer.formatAttrs(ctx.agentAttrs(), "job.system", "quartz", "job.name", "${JOB}",
+                        "job.group", "${KEY.group|DETAIL.group}", "job.refire_count", "${CTX.refireCount}",
+                        "job.fire_time", "${CTX.fireTime}", "job.scheduled_time", "${CTX.scheduledFireTime}",
+                        "job.next_fire_time", "${CTX.nextFireTime}", "job.description", "${DETAIL.description}",
+                        "job.instance.id", "${CTX.fireInstanceId}", "job.quartz.durable", "${DETAIL.durable}",
+                        "job.quartz.persist_data", "${DETAIL.persistJobDataAfterExecution}",
+                        "job.quartz.volatile", "${DETAIL.volatile}",
+                        "job.quartz.concurrency_disallowed", "${DETAIL.concurrentExecutionDisabled}",
+                        "job.quartz.stateful", "${DETAIL.stateful}", "job.recovering", "${CTX.recovering}"),
                     dtrace ? tracer.dtraceInput(dtraceFlags, Tracer.DFK_JOB) : null
                 ) : null)
-            .onError(tracer.markError())
-            .onSubmit(
-                stats ? spy.zorkaStats("java", mbean, "stats", "ALL") : null,
-                stats ? spy.zorkaStats("java", mbean, "jobs", "${KEY.name|DETAIL.name}") : null)
+            .onError(spy.fetchError("ERR"), spy.format(Spy.ERROR_TYPE, "${ERR.class.name}"), tracer.markError())
+            .onSubmit(stats ? spy.subchain(spy.put("JOB_SYSTEM", "quartz"),
+                spy.callStats(jobMetric, "T", "JOB_SYSTEM", "JOB")) : null)
             .include(spy.byInterfaceAndMethod(0, "org.quartz.Job", "execute", "void",
                 "org.quartz.JobExecutionContext")));
-    }
-
-    /** @return Zabbix low-level discovery of the jobs recorded in the statistics MBean ({@code {#JOB}}) */
-    @ZabbixKey("quartz.discovery")
-    public String discovery() {
-        return ctx.jmx().discovery(ctx.jmx().query("java", mbean, "name", "type").get("jobs").listAs("**", "JOB"));
     }
 }

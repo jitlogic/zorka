@@ -17,12 +17,13 @@
 package com.jitlogic.zorka.instrument.ejb;
 
 import com.jitlogic.zorka.api.AgentModule;
+import com.jitlogic.zorka.api.CallMetric;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
+import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
-import com.jitlogic.zorka.api.ZabbixKey;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 
@@ -34,15 +35,18 @@ import java.util.function.Predicate;
 /**
  * Shared EJB setup (Module {@code ejb}): reads the {@code ejb.*} keys once and exposes what the EJB container
  * Modules ({@code servers/jbossejb}, {@code servers/wls}, {@code servers/glassfish}) build their definitions from:
- * switches, the statistics MBean, the argument processor and the tags chain. Answers the {@code ejb.*} Zabbix keys.
+ * switches, the argument processor and the begin, error and submit chains, so that the Probes of all containers
+ * are alike. Declares the metrics {@code rpc.server.duration} (Zabbix family {@code rpc.server}) and, with
+ * {@code ejb.tags}, {@code zorka.tag.duration} (family {@code zorka.tag}).
  */
 public class EjbModule extends AgentModule {
 
-    private static final String MBS = "java";
+    private static final String SYSTEM = "ejb";
 
     private final boolean enabled;
     private final boolean stats;
-    private final String mbean;
+    private final CallMetric rpcMetric;
+    private final CallMetric tagMetric;
     private final boolean trace;
     private final long traceTime;
     private final boolean params;
@@ -50,6 +54,7 @@ public class EjbModule extends AgentModule {
     private final Predicate<String> paramsMatcher;
     private final Predicate<String> beanParamsMatcher;
     private final SpyProcessor tagsChain;
+    private final SpyProcessor statsChain;
     private final SpyProcessor argProcessor;
     private final AtomicBoolean argProcessorLogged = new AtomicBoolean();
 
@@ -61,19 +66,30 @@ public class EjbModule extends AgentModule {
 
         enabled = cfg.bool("ejb", true);
         stats = cfg.bool("ejb.stats", true);
-        mbean = cfg.string("ejb.stats.mbean", "zorka:type=ZorkaStats,name=EjbStats");
+        cfg.obsolete("ejb.stats.mbean", "statistics are the metrics rpc.server.duration and zorka.tag.duration "
+            + "(Zabbix families rpc.server and zorka.tag)");
 
         trace = cfg.bool("ejb.trace", tm.traceEnabled());
         traceTime = cfg.longValue("ejb.trace.time", tm.minTraceTime());
 
         params = cfg.bool("ejb.params", trace);
-        paramsPrefix = cfg.string("ejb.params.prefix", "ejb.call.arg.");
+        paramsPrefix = cfg.string("ejb.params.prefix", "zorka.call.arg.");
         paramsMatcher = cfg.matcher("ejb.params.include", "ejb.params.exclude");
         beanParamsMatcher = cfg.matcher("ejb.params.include.beans", "ejb.params.exclude.beans");
 
         argProcessor = argProcessor0(ctx.tracer());
 
-        tagsChain = stats && cfg.bool("ejb.tags", false) ? tagsChain(cfg, spy) : null;
+        rpcMetric = stats ? ctx.metrics().call("rpc.server.duration", "s", "rpc.server",
+            "rpc.system", "rpc.service", "rpc.method") : null;
+        statsChain = stats ? spy.subchain(spy.put("RPC_SYSTEM", SYSTEM),
+            spy.callStats(rpcMetric, "T", "RPC_SYSTEM", "CLASS", "METHOD")) : null;
+        if (stats && cfg.bool("ejb.tags", false)) {
+            tagMetric = ctx.metrics().call("zorka.tag.duration", "s", "zorka.tag", "zorka.tag.group", "zorka.tag");
+            tagsChain = tagsChain(cfg, spy);
+        } else {
+            tagMetric = null;
+            tagsChain = null;
+        }
 
         ZabbixModule.tagMetadata(ctx, "HTTP");
     }
@@ -96,7 +112,8 @@ public class EjbModule extends AgentModule {
                 break;
             }
         }
-        chain.add(spy.zorkaStats(MBS, mbean, "byTag", "${TAG}"));
+        chain.add(spy.put("TAG_GROUP", SYSTEM));
+        chain.add(spy.callStats(tagMetric, "T", "TAG_GROUP", "TAG"));
         return spy.subchain(chain.toArray(new SpyProcessor[0]));
     }
 
@@ -165,11 +182,6 @@ public class EjbModule extends AgentModule {
         return stats;
     }
 
-    /** @return {@code ejb.stats.mbean}: MBean of the EJB statistics */
-    public String mbean() {
-        return mbean;
-    }
-
     /**
      * @return the processor that formats {@code RET}, {@code ARGS} into {@code PARAMS} (and attributes when
      *         tracing) for beans accepted by {@code ejb.params.include.beans/exclude.beans}; the same instance for
@@ -182,57 +194,45 @@ public class EjbModule extends AgentModule {
         return argProcessor;
     }
 
-    /** @return tags the call by {@code ejb.tags.N.class/.method} and counts it by tag; null when {@code ejb.tags} is off */
-    public SpyProcessor tagsChain() {
-        return tagsChain;
+    /**
+     * @param dtrace           whether the Span takes its trace context from the call ({@code DFK_COMPONENT})
+     * @param dtraceInputFlags flags of the trace context input
+     * @return the chain that begins the Span of an EJB call, Trace Type {@code rpc}, once {@code CLASS} and
+     *         {@code METHOD} are formatted; null when {@code ejb.trace} is off
+     */
+    public SpyProcessor rpcBegin(boolean dtrace, int dtraceInputFlags) {
+        if (!trace) {
+            return null;
+        }
+        Tracer tracer = ctx.tracer();
+        return ctx.spy().subchain(
+            tracer.begin(TraceTypes.RPC, traceTime),
+            dtrace ? tracer.dtraceInput(dtraceInputFlags, Tracer.DFK_COMPONENT) : null,
+            tracer.formatAttrs(ctx.agentAttrs(),
+                "rpc.system", SYSTEM, "rpc.service", "${CLASS}", "rpc.method", "${METHOD}"));
     }
 
-    // Zabbix Keys; attr is the statistics attribute of the MBean (stats, byMethod, byTag), tag the statistic in it.
-
-    /** @return discovery of the statistics in attribute {@code attr}, the names under {@code tag} */
-    @ZabbixKey("ejb.discovery")
-    public String discovery(String attr, String tag) {
-        return ctx.jmx().discovery(ctx.jmx().query(MBS, mbean, "name", "type").get(attr).listAs("**", tag));
+    /**
+     * @return the processors of the {@code onError} stage that follow {@code fetchError("ERR")}: the trace is
+     *         submitted (when tracing), the error message and the {@code error.type} of the metric are set
+     */
+    public SpyProcessor errorChain() {
+        Spy spy = ctx.spy();
+        return spy.subchain(
+            trace ? ctx.tracer().flags(Tracer.SUBMIT_TRACE) : null,
+            spy.format("MSG", "${ERR.message}"),
+            spy.format(Spy.ERROR_TYPE, "${ERR.class.name}"));
     }
 
-    /** @return number of calls; 0 when there is no such statistic */
-    @ZabbixKey("ejb.calls")
-    public Object calls(String attr, String tag) {
-        return stat(attr, tag, "calls");
-    }
-
-    /** @return number of errors; 0 when there is no such statistic */
-    @ZabbixKey("ejb.errors")
-    public Object errors(String attr, String tag) {
-        return stat(attr, tag, "errors");
-    }
-
-    /** @return peak execution time since the last read; 0 when there is no such statistic */
-    @ZabbixKey("ejb.peak")
-    public Object peak(String attr, String tag) {
-        return stat(attr, tag, "maxTimeCLR");
-    }
-
-    /** @return peak number of threads since the last read; 0 when there is no such statistic */
-    @ZabbixKey("ejb.threads")
-    public Object threads(String attr, String tag) {
-        return stat(attr, tag, "maxThreadsCLR");
-    }
-
-    /** @return average execution time over 5 minutes */
-    @ZabbixKey("ejb.avg5")
-    public Double avg5(String attr, String tag) {
-        return ctx.jmx().rate(MBS, mbean, attr, tag, "time", "calls", "AVG5");
-    }
-
-    /** @return average execution time over 15 minutes */
-    @ZabbixKey("ejb.avg15")
-    public Double avg15(String attr, String tag) {
-        return ctx.jmx().rate(MBS, mbean, attr, tag, "time", "calls", "AVG15");
-    }
-
-    private Object stat(String attr, String tag, String field) {
-        Object v = ctx.jmx().get(MBS, mbean, attr, tag, field);
-        return v != null ? v : 0;
+    /**
+     * @return the processors of the {@code onSubmit} stage that follow the argument processing: the result of the
+     *         call as an attribute (when tracing), the call in {@code rpc.server.duration} (with {@code ejb.stats})
+     *         and the call in {@code zorka.tag.duration} (with {@code ejb.tags})
+     */
+    public SpyProcessor submitChain() {
+        return ctx.spy().subchain(
+            trace ? ctx.tracer().attr("zorka.call.result", "RET") : null,
+            statsChain,
+            tagsChain);
     }
 }

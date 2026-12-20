@@ -41,17 +41,95 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `zorka.links.dropped`: the number of links that did not fit under the limit of `zorka.links`.
 
+* `job.group`: the group of the job (Quartz job group).
+
+* `job.description`: the description of the job.
+
+* `job.instance.id`: the id of this firing of the job.
+
+* `job.recovering`: whether the job runs as recovery after a failure of the scheduler.
+
+* `job.refire_count`: how many times this firing of the job was refired.
+
+* `job.fire_time`: the time the job fired.
+
+* `job.scheduled_time`: the time the job was scheduled to fire.
+
+* `job.next_fire_time`: the time the job fires next.
+
+* `job.quartz.durable`: Quartz: whether the job stays stored without triggers.
+
+* `job.quartz.persist_data`: Quartz: whether the job data is persisted after the execution.
+
+* `job.quartz.volatile`: Quartz: whether the job is volatile (Quartz 1.x).
+
+* `job.quartz.concurrency_disallowed`: Quartz: whether concurrent executions of the job are disallowed.
+
+* `job.quartz.stateful`: Quartz: whether the job is stateful (Quartz 1.x).
+
+* `breaker.group`: the group of a circuit breaker command (Hystrix command group).
+
+* `camel.context.name`: the name of the Apache Camel context a Span runs in.
+
+* `messaging.message.body`: the text of a message, captured with `jms.fetch.text`.
+
+* `messaging.jms.message.timestamp`: JMS: the time the message was handed to the provider (`JMSTimestamp`).
+
+* `messaging.jms.message.delivery_mode`: JMS: the delivery mode of the message (`JMSDeliveryMode`).
+
+* `messaging.jms.message.redelivered`: JMS: whether the message is redelivered (`JMSRedelivered`).
+
+* `messaging.jms.message.type`: JMS: the type of the message (`JMSType`).
+
+* `messaging.jms.message.priority`: JMS: the priority of the message (`JMSPriority`).
+
+* `messaging.jms.message.expiration`: JMS: the expiration time of the message (`JMSExpiration`).
+
+* `messaging.jms.message.map.<key>`: JMS: an entry of a map message, captured with `jms.fetch.map`; `<key>` is the name of the entry (the prefix is `jms.fetch.map.prefix`).
+
+* `messaging.jms.message.property.<key>`: JMS: a property of the message, captured with `jms.fetch.props`; `<key>` is the name of the property (the prefix is `jms.fetch.props.prefix`).
+
+* `zorka.call.arg.<key>`: an argument of an intercepted call, captured with `ejb.params`; `<key>` is its position, from 0 (the prefix is `ejb.params.prefix`).
+
+* `zorka.call.result`: the result of an intercepted call, captured with `ejb.params`.
+
+* `zorka.tag`: a classifier set by the `*.tags` settings (`ejb.tags`); a label of `zorka.tag.duration`.
+
+* `zorka.tag.group`: the feature whose classifier `zorka.tag` is (`ejb`); a label of `zorka.tag.duration`.
+
 ## Attribute values
 
-None yet.
+* `rpc.system=ejb`: `rpc.system` of an Enterprise JavaBeans call.
+
+* `job.system=quartz`: `job.system` of a Quartz job.
+
+* `breaker.system=hystrix`: `breaker.system` of a Hystrix command.
 
 ## Metrics
 
 * `jvm.thread.started`: the number of threads the JVM has started since it began, a counter (OpenTelemetry has no metric for it; `jvm.thread.count` is the current number).
 
+* `job.duration`: the duration in seconds of jobs, by `job.system` and `job.name` (Zabbix family `job`).
+
+* `zorka.tag.duration`: the duration in seconds of calls, by `zorka.tag.group` and `zorka.tag` (Zabbix family `zorka.tag`).
+
 ## Zabbix key families
 
-None yet.
+* `messaging.process`: keys of `messaging.process.duration`: `messaging.process.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<operation>]`, `messaging.process.discovery`.
+
+* `messaging.client`: keys of `messaging.client.operation.duration`, as `messaging.process`.
+
+* `rpc.server`: keys of `rpc.server.duration`: `rpc.server.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<service>,<method>]`, `rpc.server.discovery`.
+
+* `job`: keys of `job.duration`: `job.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<job>]`, `job.discovery`.
+
+* `zorka.tag`: keys of `zorka.tag.duration`: `zorka.tag.calls|errors|time|max|avg1|avg5|avg15|threads[<group>,<tag>]`, `zorka.tag.discovery`.
+
+* `activemq`: keys that read the ActiveMQ broker itself (`activemq.health`).
+
+* `agent`: keys about the agent itself (`agent.ping`, `agent.version`, `agent.hostname`).
+
+* `jvm`: keys about the JVM (`jvm.memutil`, `jvm.heaputil`, `jvm.fdutil`, `jvm.thread.monitor.avg1|avg5|avg15`).
 
 ## Trace Types
 

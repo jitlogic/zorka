@@ -137,25 +137,24 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
     protected int defaultTraceFlags = TraceMarker.DROP_INTERIM | TraceMarker.THREAD_NAME_ATTR;
 
     public static final List<String> OPENTRACING_TAGS = Arrays.asList(
-        "peer.ipv4",
-        "peer.ipv6",
-        "peer.port",
-        "peer.service",
-        "local.ipv4",
-        "local.ipv6",
-        "local.port",
         "local.service",
-        "db.statement",
-        "db.instance",
-        "db.type",
-        "db.user",
-        "http.method", "http.method",
-        "http.status_code", "http.status_code",
-        "http.url", "http.url",
-        "http.uri", "http.uri",
-        "peer.address",
-        "peer.hostname",
-        "message_bus.destination"
+        "server.address",
+        "server.port",
+        "network.peer.address",
+        "network.peer.port",
+        "url.full",
+        "url.path",
+        "http.request.method",
+        "http.response.status_code",
+        "db.system.name",
+        "db.namespace",
+        "db.operation.name",
+        "db.query.text",
+        "messaging.system",
+        "messaging.destination.name",
+        "rpc.system",
+        "rpc.service",
+        "rpc.method"
     );
 
     public TracerLib(SymbolRegistry symbolRegistry, MetricsRegistry metricsRegistry, Tracer tracer, ZorkaConfig config) {
