@@ -228,11 +228,20 @@ public class SpyClassTransformer implements ClassFileTransformer {
         }
 
         if (osdef != null) {
-            for (Map.Entry<SpyContext, SpyContext> e : ctxInstances.entrySet()) {
-                SpyContext ctx = e.getValue();
+            // SpyContext.hashCode depends on its (mutable) definition: take the contexts out of ctxInstances while
+            // their stored hash still matches, re-point them, and put them back under the new hash. putIfAbsent: a
+            // synchronous retransform above may already have registered a context for sdef and the same method.
+            List<SpyContext> repointed = new ArrayList<SpyContext>();
+            for (Iterator<SpyContext> it = ctxInstances.values().iterator(); it.hasNext(); ) {
+                SpyContext ctx = it.next();
                 if (ctx.getSpyDefinition() == osdef) {
-                    ctx.setSpyDefinition(sdef);
+                    it.remove();
+                    repointed.add(ctx);
                 }
+            }
+            for (SpyContext ctx : repointed) {
+                ctx.setSpyDefinition(sdef);
+                ctxInstances.putIfAbsent(ctx, ctx);
             }
         }
 

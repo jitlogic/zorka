@@ -199,6 +199,21 @@ public class SubmissionDispatchUnitTest extends ZorkaFixture {
     }
 
 
+    @Test
+    public void testLookupAfterReplacingADefinitionFindsItsExistingContext() throws Exception {
+        SpyDefinition a = engine.add(spy.instance("a").onEnter(count(new AtomicInteger())));
+        SpyContext actx = engine.lookup(new SpyContext(a, "Class", "a", "()V", 1));
+
+        SpyDefinition a2 = engine.add(spy.instance("a").onEnter(count(new AtomicInteger())));
+        assertNotNull("same probes: replacement accepted", a2);
+
+        SpyContext found = engine.lookup(new SpyContext(a2, "Class", "a", "()V", 1));
+        assertSame("existing context is found under the new definition", actx, found);
+        assertEquals(actx.getId(), found.getId());
+        assertSame(a2, actx.getSpyDefinition());
+    }
+
+
     // TODO test if SpyRecord marks stages properly
 
     // TODO test submission stages are marked by DispatchingSubmitter
