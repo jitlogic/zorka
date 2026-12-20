@@ -71,18 +71,58 @@ public class TraceTuningStatsUnitTest {
         }
     }
 
+    /** Fills a table to its maximum size: sequential mids 1..2048 each sit in slot {@code mid & 2047}. */
+    private static TraceTuningStats fullTable(int rank) {
+        TraceTuningStats s = new TraceTuningStats();
+        for (int mid = 1; mid <= TraceTuningStats.STATS_SIZE; mid++) {
+            assertTrue(s.markRank(mid, rank));
+        }
+        assertEquals(TraceTuningStats.STATS_SIZE, s.getSize());
+        assertEquals(0, s.getMisses0());
+        return s;
+    }
+
     @Test
-    public void tenThousandMidsReachMaximumSizeAndMissAsBefore() {
+    public void replacementAtMaximumSizeStoresTheMid() {
+        TraceTuningStats s = fullTable(1);
+
+        // Same slot as mid 5; its probe window holds only foreign mids of rank 1 (< XCL_MIN1): first pass replaces.
+        assertTrue(s.markRank(TraceTuningStats.STATS_SIZE + 5, 3));
+
+        assertEquals(4, s.getRank(TraceTuningStats.STATS_SIZE + 5));
+        assertEquals(0, s.getRank(5));
+        assertEquals(1, s.getMisses0());
+        assertEquals(0, s.getMisses1());
+    }
+
+    @Test
+    public void secondReplacementPassStoresTheMid() {
+        TraceTuningStats s = fullTable(10);
+
+        // Rank 10 is not below XCL_MIN1 but below XCL_MIN2: the second pass replaces.
+        assertTrue(s.markRank(TraceTuningStats.STATS_SIZE + 5, 3));
+
+        assertEquals(13, s.getRank(TraceTuningStats.STATS_SIZE + 5));
+        assertEquals(0, s.getRank(5));
+        assertEquals(1, s.getMisses0());
+        assertEquals(1, s.getMisses1());
+        assertEquals(0, s.getMisses2());
+    }
+
+    @Test
+    public void tenThousandMidsReachMaximumSizeAndMiss() {
         TraceTuningStats s = new TraceTuningStats();
         for (int mid = 1; mid <= 10000; mid++) {
             s.markRank(mid, 1 + (mid % 30));
         }
 
         assertEquals(TraceTuningStats.STATS_SIZE, s.getSize());
-        // Recorded on the fixed-size (2048 slots) table before it started growing.
-        assertEquals(4191, s.getMisses0());
-        assertEquals(3449, s.getMisses1());
-        assertEquals(0, s.getMisses2());
+        // Replacements now keep the new mid in the slot. Before the fix they emptied it (stored 0), so later mids
+        // found free slots and missed less (4191/3449/0). misses2 is now non-zero: once it reaches MMAX, markRank
+        // returns false and TraceHandler starts a tuning exchange earlier (the designed behaviour the bug hid).
+        assertEquals(7952, s.getMisses0());
+        assertEquals(7608, s.getMisses1());
+        assertEquals(5359, s.getMisses2());
     }
 
     @Test

@@ -112,7 +112,7 @@ public class TraceTuningStats {
             long s1 = stats[x1];
             long v1 = s1 >>> 32;
             if (v1 < XCL_MIN1) {
-                stats[x1] = mid & ((v1+delta) << 32);
+                stats[x1] = ((v1 + delta) << 32) | mid;
                 return true;
             }
         }
@@ -124,7 +124,7 @@ public class TraceTuningStats {
             long s1 = stats[x1];
             long v1 = s1 >>> 32;
             if (v1 < XCL_MIN2) {
-                stats[x1] = mid & ((v1+delta) << 32);
+                stats[x1] = ((v1 + delta) << 32) | mid;
                 return true;
             }
         }
