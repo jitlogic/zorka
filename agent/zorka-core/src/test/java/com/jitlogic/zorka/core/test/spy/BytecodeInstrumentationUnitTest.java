@@ -458,6 +458,42 @@ public class BytecodeInstrumentationUnitTest extends BytecodeInstrumentationFixt
 
 
     @Test
+    public void testFetchReturnValueOfVoidMethodIsNull() throws Exception {
+        engine.add(spy.instance("x").onReturn(spy.fetchRetVal("R0"))
+                .include(spy.byMethod(TCLASS1, "trivialMethod"), spy.byMethod(TCLASS1, "strMethod")));
+
+        Object obj = instantiate(engine, TCLASS1);
+
+        assertNull("void method should return null", checkForError(invoke(obj, "trivialMethod")));
+        assertEquals("void method should be called once", (Integer) 1, getField(obj, "calls"));
+
+        assertEquals("should submit one record for void method", 1, submitter.size());
+        assertEquals("should be RETURN stage", ON_RETURN, submitter.get(0).stage);
+        assertNull("fetched value of void method should be null", submitter.get(0).get(0));
+
+        assertEquals("oja!", checkForError(invoke(obj, "strMethod")));
+
+        assertEquals("should submit one more record for value method", 2, submitter.size());
+        assertEquals("should catch string return value", "oja!", submitter.get(1).get(0));
+    }
+
+
+    @Test
+    public void testFetchReturnValueOfStaticVoidMethodIsNull() throws Exception {
+        engine.add(spy.instance("x").onReturn(spy.fetchRetVal("R0"))
+                .include(spy.byMethod(0, TCLASS1, "nonPublicStatic", null)));
+
+        Object obj = instantiate(engine, TCLASS1);
+
+        checkForError(invoke(obj, "nonPublicStatic"));
+
+        assertEquals("static void method should be called once", (Integer) 1, getField(obj, "scalls"));
+        assertEquals("should submit one record", 1, submitter.size());
+        assertNull("fetched value of static void method should be null", submitter.get(0).get(0));
+    }
+
+
+    @Test
     public void testFetchCurrentThreadSubmission() throws Exception {
         engine.add(spy.instance("x").onEnter(spy.fetchThread("E0"))
                 .include(spy.byMethod(TCLASS1, "trivialMethod")));

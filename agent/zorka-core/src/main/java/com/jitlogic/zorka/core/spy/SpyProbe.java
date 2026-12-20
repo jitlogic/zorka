@@ -79,6 +79,7 @@ public abstract class SpyProbe implements com.jitlogic.zorka.api.SpyProbe {
 
         if (Type.VOID == type.getSort()) {
             mv.visitInsn(ACONST_NULL);
+            mv.visitVarInsn(ASTORE, mv.getRetValProbeSlot());
             return 1;
         }
 
