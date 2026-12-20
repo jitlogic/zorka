@@ -93,6 +93,9 @@ public class MetricsPushUnitTest {
             .prop("metrics.attr.const.host", "myhost")
             .prop("metrics.attr.const.app", "myapp")
             .prop("metrics.filter.exclude.diag", "*:type=ZorkaStats,name=Diagnostic,*")
+            // the JVM metrics (declared by Module metrics) are pushed too; these tests look at the Zorka stats
+            .prop("metrics.filter.exclude.jvm", "otel:jvm.*,*")
+            .prop("metrics.filter.exclude.process", "otel:process.*,*")
             .prop("metrics.attr.exclude", "type");
         for (int i = 0; i < props.length; i += 2) {
             b.prop(props[i], props[i + 1]);

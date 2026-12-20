@@ -18,5 +18,6 @@ zorka.links.dropped
 [values]
 
 [metrics]
+jvm.thread.started
 
 [zabbix]

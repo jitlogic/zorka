@@ -123,12 +123,28 @@ sun.net
  ResourceManager
   afterUdpClose|()V
 sun.net.httpserver
+ ExchangeImpl
+  sendResponseHeaders|(IJ)V
+ FixedLengthOutputStream
+  close|()V
+  write|([BII)V
+ HttpExchangeImpl
+  sendResponseHeaders|(IJ)V
+ LeftOverInputStream
+  drain|(J)Z
+ PlaceholderOutputStream
+  close|()V
+  write|([B)V
  Request
   inputStream|()Ljava/io/InputStream;
   outputStream|()Ljava/io/OutputStream;
   requestLine|()Ljava/lang/String;
  Request$ReadStream
   read|([BII)I
+ Request$WriteStream
+  write|([BII)V
+ ServerImpl$Dispatcher
+  handle|(Ljava/nio/channels/SocketChannel;Lsun/net/httpserver/HttpConnection;)V
  Utils
   isValidName|(Ljava/lang/String;)Z
 sun.net.spi
@@ -238,6 +254,9 @@ sun.nio.ch
  Util
   getTemporaryDirectBuffer|(I)Ljava/nio/ByteBuffer;
   releaseTemporaryDirectBuffer|(Ljava/nio/ByteBuffer;)V
+ Util$2
+  remove|(Ljava/lang/Object;)Z
+  toArray|([Ljava/lang/Object;)[Ljava/lang/Object;
  Util$3
   iterator|()Ljava/util/Iterator;
  Util$5

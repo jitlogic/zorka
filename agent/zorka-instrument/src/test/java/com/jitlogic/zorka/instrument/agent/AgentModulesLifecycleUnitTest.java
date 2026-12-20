@@ -174,7 +174,7 @@ public class AgentModulesLifecycleUnitTest {
         assertEquals(2, tracer.getOutputs().size());
         assertEquals(200, httpGet(httpPort, "/metrics"));
         List<TaskHandle> tasks = fixture.module(MetricsModule.class).tasks();
-        assertEquals(2, tasks.size());
+        assertEquals("the ZORKA_STATS scan; the JVM metrics are declared ones, run by the collector", 1, tasks.size());
 
         stopRegistry();
 

@@ -29,7 +29,8 @@ public class NameCheckUnitTest {
         "rpc.system",
         "[values]",
         "db.system.name=postgresql",
-        "[metrics]"));
+        "[metrics]",
+        "jvm.memory.used"));
 
     private static final NamesList ZORKA = NameCheck.parse("zorka.txt", Arrays.asList(
         "[attributes]",
@@ -39,6 +40,7 @@ public class NameCheckUnitTest {
         "[values]",
         "rpc.system=ejb",
         "[metrics]",
+        "jvm.thread.started",
         "[zabbix]",
         "zorka.jvm"));
 
@@ -131,6 +133,44 @@ public class NameCheckUnitTest {
     public void nullPrefixIsReportedLikeAnEmptyOne() {
         String nul = probe("P", "ProcAttrProcessor{flags=1, path=[], prefix=null, src=\"H\"}");
         assertEquals(Arrays.asList("a/b.txt: P: prefix \"\""), run(nul));
+    }
+
+    // --------------------------------------------------------------------------------------------------- metrics
+
+    private static String metric(String kind, String name, String zabbix, String labels) {
+        return "metric " + kind + " " + name + " unit=1 zabbix=" + zabbix + " labels=" + labels + " group=-";
+    }
+
+    @Test
+    public void listedMetricWithListedLabelsAndNoFamilyPasses() {
+        assertEquals(Collections.emptyList(), run(
+            metric("gauge", "jvm.memory.used", "-", "url.path,component"),
+            metric("counter", "jvm.thread.started", "-", "")));
+    }
+
+    @Test
+    public void unknownMetricIsReportedWithFileAndModule() {
+        assertEquals(Arrays.asList("a/b.txt: a/b: metric jvm.memory.max"),
+            run(metric("gauge", "jvm.memory.max", "-", "")));
+    }
+
+    @Test
+    public void labelsOfAMetricAreAttributes() {
+        assertEquals(Arrays.asList("a/b.txt: a/b: attribute pool.id"),
+            run(metric("gauge", "jvm.memory.used", "-", "url.path,pool.id")));
+    }
+
+    @Test
+    public void zabbixFamilyMissingFromTheZabbixSectionIsReportedAsAZabbixFamily() {
+        assertEquals(Arrays.asList("a/b.txt: a/b: zabbix family fixture.calls"),
+            run(metric("call", "jvm.memory.used", "fixture.calls", "")));
+        assertEquals(Collections.emptyList(), run(metric("call", "jvm.memory.used", "zorka.jvm", "")));
+    }
+
+    @Test
+    public void aMetricNameIsNotAnAttributeAndAnAttributeIsNotAMetric() {
+        assertEquals(Arrays.asList("a/b.txt: a/b: attribute jvm.thread.started", "a/b.txt: a/b: metric url.path"),
+            run(metric("gauge", "url.path", "-", "jvm.thread.started")));
     }
 
     // ---------------------------------------------------------------------------------------------------- values
@@ -263,7 +303,7 @@ public class NameCheckUnitTest {
             "Names of semconv " + version + ".", "",
             "## Attributes", "", attrs, "",
             "## Attribute values", "", values, "",
-            "## Metrics", "", "None yet.", "",
+            "## Metrics", "", "* `jvm.thread.started`: threads started", "",
             "## Zabbix key families", "", zabbix, "",
             "## Trace Types", "", types, "");
     }
@@ -295,6 +335,15 @@ public class NameCheckUnitTest {
             "* `http`: a\n* `db`: b\n* `messaging`: c", "1.37.0");
         assertEquals(Arrays.asList("names.md: ## Attributes: extra extra.attr",
             "names.md: ## Attributes: missing http.request.header.<key>"), out);
+    }
+
+    @Test
+    public void metricsBulletsMustEqualTheMetricsOfTheZorkaList() {
+        List<String> lines = new ArrayList<String>(page(GOOD_ATTRS, "* `rpc.system=ejb`: x", "* `zorka.jvm`: x",
+            "* `http`: a\n* `db`: b\n* `messaging`: c", "1.37.0"));
+        lines.remove("* `jvm.thread.started`: threads started");
+        assertEquals(Arrays.asList("names.md: ## Metrics: missing jvm.thread.started"),
+            NameCheck.checkDocs(lines(String.join("\n", lines)), ZORKA, TYPES, "1.37.0"));
     }
 
     @Test

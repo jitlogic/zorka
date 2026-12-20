@@ -29,6 +29,7 @@ import com.jitlogic.zorka.core.AgentInstance;
 import com.jitlogic.zorka.core.ZorkaLib;
 import com.jitlogic.zorka.core.integ.HttpTextEndpoint;
 import com.jitlogic.zorka.core.integ.TcpTextOutput;
+import com.jitlogic.zorka.core.mbeans.MBeanServerRegistry;
 import com.jitlogic.zorka.core.metrics.MetricCollector;
 import com.jitlogic.zorka.core.perfmon.PerfAttrFilter;
 import com.jitlogic.zorka.core.perfmon.PerfMonLib;
@@ -41,10 +42,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Metrics (Module {@code metrics}): JVM and agent statistics scanned from JMX and pushed to InfluxDB, OpenTSDB,
- * Graphite or a Prometheus push gateway, or published for Prometheus at {@code /metrics} of the agent's HTTP
- * service. Runs when {@code metrics} is on (default: when any of those outputs is on); then the agent's collector of
- * declared metrics exports them (as OTel-named samples) to the same outputs.
+ * Metrics (Module {@code metrics}): declared metrics (the JVM's among them, see {@link JvmMetrics}) and the Zorka
+ * statistics scanned from JMX, pushed to InfluxDB, OpenTSDB, Graphite or a Prometheus push gateway, or published for
+ * Prometheus at {@code /metrics} of the agent's HTTP service. Runs when {@code metrics} is on (default: when any of
+ * those outputs is on); then the agent's collector of declared metrics exports them (as OTel-named samples) to the
+ * same outputs.
  */
 public class MetricsModule extends AgentModule {
 
@@ -82,50 +84,9 @@ public class MetricsModule extends AgentModule {
         collector.exportTo(agent.getTracer());
         ctx.onStop(() -> collector.exportTo(null));
 
-        TraceOutputJmxScanner jvmStats = perfmon.scanner("JVM_STATS",
-
-            // Memory Pools
-            zorka.query("java", "java.lang:type=MemoryPool,*", "type", "name").get("Usage").get("used")
-                .metric(perfmon.metric("java.lang", "jvm.memory.used", "Memory pool ${ATTR.name} usage", "bytes", "gauge")),
-            zorka.query("java", "java.lang:type=MemoryPool,*", "type", "name").get("Usage").get("max")
-                .metric(perfmon.metric("java.lang", "jvm.memory.max", "Memory pool ${ATTR.name} limit", "bytes", "gauge")),
-
-            // Garbage Collectors
-            zorka.query("java", "java.lang:type=GarbageCollector,*", "type", "name").get("CollectionCount")
-                .metric(perfmon.metric("java.lang", "jvm.gc", "GC cycle frequency", "seconds", "summary/count")),
-            zorka.query("java", "java.lang:type=GarbageCollector,*", "type", "name").get("CollectionTime")
-                .metric(perfmon.metric("java.lang", "jvm.gc", "GC CPU time", "s", "summary/sum").divide(1000)),
-
-            // Threading
-            zorka.query("java", "java.lang:type=Threading", "type").get("ThreadCount")
-                .metric(perfmon.metric("java.lang", "jvm.threads.all", "JVM threads total", "threads", "gauge")),
-            zorka.query("java", "java.lang:type=Threading", "type").get("DaemonThreadCount")
-                .metric(perfmon.metric("java.lang", "jvm.threads.deamon", "JVM daemon threads", "threads", "gauge")),
-            zorka.query("java", "java.lang:type=Threading", "type").get("TotalStartedThreadCount")
-                .metric(perfmon.metric("java.lang", "jvm.threads.created", "JVM threads creation", "threads", "counter")),
-
-            // Class Loaders
-            zorka.query("java", "java.lang:type=ClassLoading", "type").get("LoadedClassCount")
-                .metric(perfmon.metric("java.lang", "jvm.classes.loaded", "Loaded Class Count", "classes", "gauge")),
-            zorka.query("java", "java.lang:type=ClassLoading", "type").get("UnloadedClassCount")
-                .metric(perfmon.metric("java.lang", "jvm.classes.unloads", "Unloaded Classes", "classes", "counter")),
-            zorka.query("java", "java.lang:type=ClassLoading", "type").get("TotalLoadedClassCount")
-                .metric(perfmon.metric("java.lang", "jvm.classes.loads", "Loaded Classes", "classes", "counter")),
-
-            // Operating System, Runtime
-            zorka.query("java", "java.lang:type=OperatingSystem", "type").get("OpenFileDescriptorCount")
-                .metric(perfmon.metric("java.lang", "process.files.open", "File Descriptors Open", "files", "gauge")),
-            zorka.query("java", "java.lang:type=OperatingSystem", "type").get("MaxFileDescriptorCount")
-                .metric(perfmon.metric("java.lang", "process.files.max", "Maximum File Descriptors", "files", "gauge")),
-            zorka.query("java", "java.lang:type=OperatingSystem", "type").get("ProcessCpuTime")
-                .metric(perfmon.metric("java.lang", "process.cpu.time", "JVM process CPU time", "seconds", "counter").divide(1000000000)),
-            zorka.query("java", "java.lang:type=OperatingSystem", "type").get("ProcessCpuLoad")
-                .metric(perfmon.metric("java.lang", "system.load.average", "JVM Process CPU Load", "1m", "gauge")),
-            zorka.query("java", "java.lang:type=Runtime", "type").get("Uptime")
-                .metric(perfmon.metric("java.lang", "process.uptime", "Process Uptime", "seconds", "gauge").divide(1000))
-        );
-        jvmStats.setAttachResults(true);
-        tasks.add(ctx.schedule(jvmStats, interval, delay));
+        // JVM metrics: declared on the metrics API, refreshed once per collector cycle
+        final MBeanServerRegistry mbsRegistry = agent.getMBeanServerRegistry();
+        JvmMetrics.onPlatform(ctx.metrics(), () -> mbsRegistry.lookup("java"));
 
         // Basic metrics collection for all ZorkaStats
         TraceOutputJmxScanner zorkaStats = perfmon.scanner("ZORKA_STATS",

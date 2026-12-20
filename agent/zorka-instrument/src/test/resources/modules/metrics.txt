@@ -1,3 +1,17 @@
+prop metrics = yes
+metric call jvm.gc.duration unit=s zabbix=- labels=jvm.gc.name group=-
+metric counter jvm.class.loaded unit={class} zabbix=- labels= group=-
+metric counter jvm.class.unloaded unit={class} zabbix=- labels= group=-
+metric counter jvm.cpu.time unit=s zabbix=- labels= group=-
+metric counter jvm.thread.started unit={thread} zabbix=- labels= group=-
+metric gauge jvm.class.count unit={class} zabbix=- labels= group=-
+metric gauge jvm.cpu.recent_utilization unit=1 zabbix=- labels= group=-
+metric gauge jvm.file_descriptor.count unit={file_descriptor} zabbix=- labels= group=-
+metric gauge jvm.file_descriptor.limit unit={file_descriptor} zabbix=- labels= group=-
+metric gauge jvm.memory.limit unit=By zabbix=- labels=jvm.memory.pool.name,jvm.memory.type group=-
+metric gauge jvm.memory.used unit=By zabbix=- labels=jvm.memory.pool.name,jvm.memory.type group=-
+metric gauge jvm.thread.count unit={thread} zabbix=- labels=jvm.thread.daemon group=-
+metric gauge process.uptime unit=s zabbix=- labels= group=-
 requires jvm
 requires tracer
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]

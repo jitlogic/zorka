@@ -37,7 +37,11 @@ public final class NameCheck {
         /** An {@code <attribute>=<value>} constant: in {@code [values]} of either list. */
         VALUE("value"),
         /** A Trace Type: one of the given Trace Types. */
-        TRACE_TYPE("trace-type");
+        TRACE_TYPE("trace-type"),
+        /** A metric name: in {@code [metrics]} of either list. */
+        METRIC("metric"),
+        /** A Zabbix key family of a declared metric: in {@code [zabbix]} of either list. */
+        ZABBIX_FAMILY("zabbix family");
 
         private final String label;
 
@@ -109,13 +113,22 @@ public final class NameCheck {
         // Trace Types
         regex(Kind.TRACE_TYPE, "TraceBeginProcessor\\{[^}]*?\\btraceName=\"([^\"]*)\""),
         regex(Kind.TRACE_TYPE, "AsyncBeginProcessor\\{[^}]*?\\btraceType=\"([^\"]*)\""),
-        regex(Kind.TRACE_TYPE, "ResumeProcessor\\{[^}]*?\\btraceType=\"([^\"]*)\"")
+        regex(Kind.TRACE_TYPE, "ResumeProcessor\\{[^}]*?\\btraceType=\"([^\"]*)\""),
+        // declared metrics: name, label attributes, Zabbix family
+        new Extractor() {
+            @Override
+            public void extract(String line, List<Found> out) {
+                metricLine(line, out);
+            }
+        }
     ));
 
     private static final Pattern PROBE = Pattern.compile("^sdef (\\S+) ");
     private static final Pattern VERSION = Pattern.compile("^#\\s*OpenTelemetry semantic conventions\\s+(\\S+)\\s*$");
     private static final Pattern ATTR_MAP_END = Pattern.compile("\\}, traceId=\"[^\"]*\", type=(\\d+)");
     private static final String ATTRS = "TraceAttrProcessor{attrs={";
+    private static final Pattern METRIC_LINE =
+        Pattern.compile("^metric \\S+ (\\S+) unit=\\S* zabbix=(\\S+) labels=(\\S*) group=\\S+$");
     private static final Pattern BULLET = Pattern.compile("^\\*\\s+`([^`]+)`");
 
     private NameCheck() {
@@ -227,6 +240,26 @@ public final class NameCheck {
                 }
             }
         };
+    }
+
+    /**
+     * A {@code metric <kind> <otelName> unit=<unit> zabbix=<family|-> labels=<a,b> group=<group|->} line: the name is a
+     * metric, each label an attribute, a family other than {@code -} a Zabbix family.
+     */
+    private static void metricLine(String line, List<Found> out) {
+        Matcher m = METRIC_LINE.matcher(line);
+        if (!m.matches()) {
+            return;
+        }
+        out.add(new Found(Kind.METRIC, m.group(1)));
+        for (String label : m.group(3).split(",")) {
+            if (!label.isEmpty()) {
+                out.add(new Found(Kind.ATTRIBUTE, label));
+            }
+        }
+        if (!"-".equals(m.group(2))) {
+            out.add(new Found(Kind.ZABBIX_FAMILY, m.group(2)));
+        }
     }
 
     /**
@@ -383,6 +416,10 @@ public final class NameCheck {
                 return traceTypes.contains(f.name);
             case PREFIX:
                 return templateFor(f.name, otel) || templateFor(f.name, zorka);
+            case METRIC:
+                return otel.has("metrics", f.name) || zorka.has("metrics", f.name);
+            case ZABBIX_FAMILY:
+                return otel.has("zabbix", f.name) || zorka.has("zabbix", f.name);
             default:
                 throw new IllegalStateException(String.valueOf(f.kind));
         }

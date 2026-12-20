@@ -16,7 +16,7 @@ Push outputs are configured by Module `metrics`. Two kinds of metrics reach the 
 * declared metrics: Modules declare them with OpenTelemetry names (see the extension guide, section Metrics);
 the agent's metric collector exports them under the names described in "Metric names" below;
 
-* legacy scanner samples: JMX scans (`zorka_stats` and the JVM statistics) keep their names.
+* legacy scanner samples: the JMX scan `zorka_stats` keeps its name.
 
 Metrics are represented by name, value, timestamp and a set of named attributes. 
 Administrator can filter which metrics are to be sent and which attributes will be sent. Also 
@@ -78,6 +78,49 @@ jvm_memory_used_bytes{jvm_memory_pool_name="G1 Eden Space",jvm_memory_type="heap
 
 The same call metric in InfluxDB, OpenTSDB and Graphite: `http.server.request.duration.seconds.count` and
 `http.server.request.duration.seconds.sum`, labels `http.route`, `http.request.method`.
+
+
+### JVM metrics
+
+Module `metrics` declares the JVM's own metrics when it is on, under OpenTelemetry names (the JVM semantic
+conventions), and refreshes them once per collector cycle from the `java.lang.management` MXBeans. They have no
+Zabbix family: the `jvm.*` Zabbix keys of Module `jvm` (`jvm.memutil`, `jvm.heaputil`, `jvm.fdutil`, ...) are
+unchanged. Name, unit, labels, Prometheus name:
+
+* `jvm.memory.used` (`By`, gauge; labels `jvm.memory.pool.name`, `jvm.memory.type` = `heap` or `non_heap`): used
+memory of each memory pool; Prometheus `jvm_memory_used_bytes`;
+
+* `jvm.memory.limit` (`By`, gauge; same labels): maximum size of each pool that has one; `jvm_memory_limit_bytes`;
+
+* `jvm.gc.duration` (`s`, call metric; label `jvm.gc.name`): number and total time of the collections of each
+collector, as the JVM reports them (time in milliseconds);
+`jvm_gc_duration_seconds_count`, `_sum`, `_bucket`;
+
+* `jvm.thread.count` (`{thread}`, gauge; label `jvm.thread.daemon` = `true` or `false`): live threads;
+`jvm_thread_count`;
+
+* `jvm.thread.started` (`{thread}`, counter): threads started since the JVM began (zorka's own name, OpenTelemetry
+has none); `jvm_thread_started_total`;
+
+* `jvm.class.count` (`{class}`, gauge): loaded classes; `jvm_class_count`;
+
+* `jvm.class.loaded` and `jvm.class.unloaded` (`{class}`, counters): classes loaded and unloaded since the JVM
+began; `jvm_class_loaded_total`, `jvm_class_unloaded_total`;
+
+* `jvm.file_descriptor.count` and `jvm.file_descriptor.limit` (`{file_descriptor}`, gauges): open and maximum file
+descriptors, on Unix only; `jvm_file_descriptor_count`, `jvm_file_descriptor_limit`;
+
+* `jvm.cpu.time` (`s`, counter): CPU time of the process; counted in whole seconds; `jvm_cpu_time_seconds_total`;
+
+* `jvm.cpu.recent_utilization` (`1`, gauge): recent CPU load of the process, 0 to 1, absent while the JVM cannot
+tell; `jvm_cpu_recent_utilization_ratio`;
+
+* `process.uptime` (`s`, gauge): how long the JVM runs; `process_uptime_seconds`.
+
+A metric whose source the JVM does not provide (the file descriptors and process CPU come from the
+`java.lang:type=OperatingSystem` MBean of MBean server `java`) has no series. A memory pool the JVM removes loses
+its series. These metrics replace the JVM scan of earlier versions (`jvm.memory.max`, `jvm.threads.all`,
+`process.files.open`, ..., with `type` and `name` labels).
 
 
 ### Series limit
@@ -183,7 +226,7 @@ match any exclusion filter. Inclusions/exclusions are defined as named value map
 
 ```
 metrics.filter.include.zorka = zorka:type=ZorkaStats,*
-metrics.filter.include.java = java.lang:*
+metrics.filter.include.jvm = otel:jvm.*,*
 metrics.filter.exclude.diag = zorka:type=ZorkaStats,name=Diagnostic,*
 metrics.filter.exclude.tomcat = Catalina:*
 metrics.filter.exclude.calls = otel:http.server.request.duration,*

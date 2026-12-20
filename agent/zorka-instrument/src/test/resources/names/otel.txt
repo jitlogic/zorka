@@ -24,7 +24,26 @@ code.function.name
 service.name
 thread.id
 thread.name
+jvm.memory.pool.name
+jvm.memory.type
+jvm.gc.name
+jvm.thread.daemon
+error.type
+# the OpenTelemetry metrics SDK's cardinality limit: values past metrics.series.max share one series with it
+otel.metric.overflow
 
 [values]
 
 [metrics]
+jvm.memory.used
+jvm.memory.limit
+jvm.gc.duration
+jvm.thread.count
+jvm.class.count
+jvm.class.loaded
+jvm.class.unloaded
+jvm.file_descriptor.count
+jvm.file_descriptor.limit
+jvm.cpu.time
+jvm.cpu.recent_utilization
+process.uptime

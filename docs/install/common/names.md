@@ -47,7 +47,7 @@ None yet.
 
 ## Metrics
 
-None yet.
+* `jvm.thread.started`: the number of threads the JVM has started since it began, a counter (OpenTelemetry has no metric for it; `jvm.thread.count` is the current number).
 
 ## Zabbix key families
 
