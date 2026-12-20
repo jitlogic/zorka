@@ -37,6 +37,33 @@ public class ZtxFileProcessingUnitTest {
 
 
     @Test
+    public void addCreatesMissingLogDirectory() throws Exception {
+        File ztxDir = new File(tmpDir, "tuner");
+        File log = new File(ztxDir, "_log.ztx");
+        assertFalse(ztxDir.exists());
+
+        ZtxMatcherSet zms = new ZtxMatcherSet(ztxDir, log, registry, true, true);
+        zms.add("test.myapp.SomeClass1", "someMethod", "()V");
+
+        assertTrue("Log directory should be created", ztxDir.isDirectory());
+        assertEquals(Collections.singletonList("test.myapp|SomeClass1|someMethod|()V"), readLines(log));
+    }
+
+    @Test
+    public void addCreatesNestedMissingLogDirectory() throws Exception {
+        File log = new File(tmpDir, "a/b/_log.ztx");
+
+        ZtxMatcherSet zms = new ZtxMatcherSet(new File(tmpDir, "tuner"), log, registry, true, true);
+        zms.add("test.myapp.SomeClass1", "someMethod", "()V");
+
+        assertEquals(Collections.singletonList("test.myapp|SomeClass1|someMethod|()V"), readLines(log));
+    }
+
+    private static List<String> readLines(File f) throws Exception {
+        return java.nio.file.Files.readAllLines(f.toPath(), java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    @Test
     public void ztxFileReadUnitTest() throws Exception {
         final List<String[]> rslt = new ArrayList<String[]>();
         AbstractZtxReader er = new AbstractZtxReader() {

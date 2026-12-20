@@ -256,6 +256,10 @@ public class ZtxMatcherSet implements SpyMatcherSet {
                 String pkg = idx > 0 ? className.substring(0, idx) : "";
                 String cls = idx > 0 ? className.substring(idx+1, className.length()) : className;
                 String s = pkg+"|"+cls+"|"+methodName+"|"+methodSignature+"\n";
+                File dir = ztxLog.getAbsoluteFile().getParentFile();
+                if (dir != null && !dir.isDirectory()) {
+                    dir.mkdirs();  // failure falls through to the FileOutputStream error below
+                }
                 os = new FileOutputStream(ztxLog, true);
                 os.write(s.getBytes());
             } catch (Exception e) {
