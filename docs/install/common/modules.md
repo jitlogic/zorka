@@ -107,8 +107,8 @@ and `libs/jersey`; Module Trigger: `com.sun.enterprise`; options: [Glassfish](..
 * `ejb` - shared EJB monitoring: statistics and tracing; no Module Trigger, created by the EJB container Modules
 (`servers/*`) or listed in `modules`; options: [EJB](../probes/ejb.md);
 
-* `jms` - generic JMS monitoring: listeners, producers and consumers; Module Trigger: `javax.jms`;
-options: [JMS](jms.md);
+* `jms` - JMS monitoring (Probe Group `jms`): sends, listeners (Spring's listener containers included) and receives of
+`javax.jms` and `jakarta.jms` clients; Module Triggers: `javax.jms`, `jakarta.jms`; options: [JMS](../probes/jms.md);
 
 * `rest` - shared REST settings (`rest.*` keys), no instrumentation of its own; no Module Trigger, created by the Modules
 of REST frameworks; options: [REST](../probes/jaxrs.md);
@@ -131,7 +131,7 @@ trace context in the record headers, consumer poll and commit metrics (Probe Gro
 `org.apache.kafka`, `org.springframework.kafka`, `reactor.kafka`; options: [Kafka](../probes/kafka.md);
 
 * `apache/activemq` - Apache ActiveMQ: `activemq.health` Zabbix Key, creates `servers/jetty`; Module Trigger:
-`org.apache.activemq`; options: [JMS](jms.md);
+`org.apache.activemq`; options: [JMS](../probes/jms.md);
 
 * `apache/camel` - Apache Camel processor tracing; Module Trigger: `org.apache.camel`; no options page;
 

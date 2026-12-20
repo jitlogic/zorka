@@ -33,7 +33,7 @@ More detailed description of configuration options for particular subsystems (co
 is located in Common options section: [JVM](jvm.md), [HTTP server](../probes/http.server.md),
 [HTTP client](../probes/http.client.md), 
 [SOAP](../probes/soap.md), [SQL](sql.md), [EJB](../probes/ejb.md), 
-[JMS](jms.md), [LDAP](../probes/ldap.md).
+[JMS](../probes/jms.md), [LDAP](../probes/ldap.md).
 Popular libraries and application frameworks are also supported out of the box:
 [Spring](../libs/spring.md), [Quartz](../libs/quartz.md) and
 [CXF](../libs/cxf.md) are supported, more to come. The complete list of built-in Modules is in

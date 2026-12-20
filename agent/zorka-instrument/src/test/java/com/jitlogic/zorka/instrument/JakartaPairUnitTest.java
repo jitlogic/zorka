@@ -46,7 +46,6 @@ public class JakartaPairUnitTest {
 
     private static Map<String, String> exemptions() {
         Map<String, String> m = new LinkedHashMap<String, String>();
-        m.put("jms", "005-SPRING-MON/MESSAGING: JMS Probes get their jakarta.jms twins with the messaging family");
         return Collections.unmodifiableMap(m);
     }
 

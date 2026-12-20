@@ -81,6 +81,9 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `messaging.jms.message.redelivered`: JMS: whether the message is redelivered (`JMSRedelivered`).
 
+* `messaging.jms.message.delivery_count`: JMS: the delivery attempt of the message (`JMSXDeliveryCount`), when the
+  provider sets it.
+
 * `messaging.jms.message.type`: JMS: the type of the message (`JMSType`).
 
 * `messaging.jms.message.priority`: JMS: the priority of the message (`JMSPriority`).

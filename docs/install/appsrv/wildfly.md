@@ -112,7 +112,7 @@ all three in `modules`:
     modules = init, ejb, servers/jbossejb, jms
 
 Here `servers/jbossejb` instruments EJB calls (see [EJB](../probes/ejb.md)) and `jms` monitors JMS communications (see
-[JMS](../common/jms.md)). Also, consider [SQL](../common/sql.md) and/or [LDAP](../probes/ldap.md) monitoring if your
+[JMS](../probes/jms.md)). Also, consider [SQL](../common/sql.md) and/or [LDAP](../probes/ldap.md) monitoring if your
 applications use SQL database(s) or LDAP: those Modules are created automatically as soon as the JDBC drivers or LDAP
 client classes are loaded. There are no other specific settings for Wildfly.
 
@@ -126,5 +126,5 @@ Modules are created. See [Tracer](../common/tracer.md) for more information.
 
 ### Zabbix Templates for Wildfly
 
-HTTP request handling statistics are the Zabbix key family `http.server` (see [HTTP](../probes/http.server.md)), in `zorka_http_server.yaml`; SQL and LDAP statistics are the family `db.client` (see [SQL](../common/sql.md), [LDAP](../probes/ldap.md)), in `zorka_db.yaml`. EJB statistics are the Zabbix key family `rpc.server` (see [EJB](../probes/ejb.md)), in `zorka_ejb.yaml`; JMS statistics are the key families `messaging.process` and `messaging.client` (see [JMS](../common/jms.md)), in `zorka_messaging.yaml`.
+HTTP request handling statistics are the Zabbix key family `http.server` (see [HTTP](../probes/http.server.md)), in `zorka_http_server.yaml`; SQL and LDAP statistics are the family `db.client` (see [SQL](../common/sql.md), [LDAP](../probes/ldap.md)), in `zorka_db.yaml`. EJB statistics are the Zabbix key family `rpc.server` (see [EJB](../probes/ejb.md)), in `zorka_ejb.yaml`; JMS statistics are the key families `messaging.process` and `messaging.client` (see [JMS](../probes/jms.md)), in `zorka_messaging.yaml`.
 

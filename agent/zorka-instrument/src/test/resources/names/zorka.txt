@@ -34,6 +34,7 @@ messaging.message.body
 messaging.jms.message.timestamp
 messaging.jms.message.delivery_mode
 messaging.jms.message.redelivered
+messaging.jms.message.delivery_count
 messaging.jms.message.type
 messaging.jms.message.priority
 messaging.jms.message.expiration

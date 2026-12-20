@@ -17,8 +17,8 @@
 package com.jitlogic.zorka.instrument.jms;
 
 /**
- * View of a {@code javax.jms.Message} for {@code Dyn.as}. Public, and only JDK types: generated glue cannot
- * implement a non-public interface from another runtime package.
+ * View of a {@code javax.jms.Message} or {@code jakarta.jms.Message} for {@code Dyn.as}. Public, and only JDK types:
+ * generated glue cannot implement a non-public interface from another runtime package.
  */
 public interface JmsMessage {
 
@@ -28,6 +28,18 @@ public interface JmsMessage {
     /** @return value of a string property, or null */
     String getStringProperty(String name);
 
+    /** @return value of a property of any type, or null */
+    Object getObjectProperty(String name);
+
     /** Sets a string property of the message. */
     void setStringProperty(String name, String value);
+
+    /** @return {@code JMSRedelivered} */
+    boolean getJMSRedelivered();
+
+    /** @return {@code JMSDestination} (a {@code Destination}), or null */
+    Object getJMSDestination();
+
+    /** @return {@code JMSMessageID}, or null */
+    String getJMSMessageID();
 }

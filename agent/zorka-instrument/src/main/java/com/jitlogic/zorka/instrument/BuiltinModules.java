@@ -89,7 +89,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("jdbc/oracle", "com.jitlogic.zorka.instrument.jdbc.OracleModule", ctx -> new OracleModule(ctx), "oracle.jdbc"),
             ModuleCatalog.entry("jdbc/pgsql", "com.jitlogic.zorka.instrument.jdbc.PgsqlModule", ctx -> new PgsqlModule(ctx), "org.postgresql"),
             ModuleCatalog.entry("jdbc/wasjdbc", "com.jitlogic.zorka.instrument.jdbc.WasjdbcModule", ctx -> new WasjdbcModule(ctx), "com.ibm.ws.rsadapter.jdbc"),
-            ModuleCatalog.entry("jms", "com.jitlogic.zorka.instrument.jms.JmsModule", ctx -> new JmsModule(ctx), "javax.jms"),
+            ModuleCatalog.entry("jms", "com.jitlogic.zorka.instrument.jms.JmsModule", ctx -> new JmsModule(ctx), "javax.jms", "jakarta.jms"),
             ModuleCatalog.entry("jvm", "com.jitlogic.zorka.instrument.agent.JvmModule", ctx -> new JvmModule(ctx)),
             ModuleCatalog.entry("lang/clojure", "com.jitlogic.zorka.instrument.lang.ClojureModule", ctx -> new ClojureModule(ctx), "clojure"),
             ModuleCatalog.entry("lang/groovy", "com.jitlogic.zorka.instrument.lang.GroovyModule", ctx -> new GroovyModule(ctx), "groovy", "org.codehaus.groovy"),

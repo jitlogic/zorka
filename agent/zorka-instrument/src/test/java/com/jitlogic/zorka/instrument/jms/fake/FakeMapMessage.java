@@ -5,8 +5,8 @@ import java.util.Enumeration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Stands in for {@code javax.jms.MapMessage}: {@code getMapNames()} and {@code getObject(String)}. */
-public class FakeMapMessage {
+/** Stands in for {@code javax.jms.MapMessage}: a message with {@code getMapNames()} and {@code getObject(String)}. */
+public class FakeMapMessage extends FakeMessage {
 
     private final Map<String, Object> map = new LinkedHashMap<String, Object>();
 

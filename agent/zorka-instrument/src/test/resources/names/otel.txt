@@ -34,6 +34,7 @@ error.type
 # the OpenTelemetry metrics SDK's cardinality limit: values past metrics.series.max share one series with it
 otel.metric.overflow
 messaging.operation.type
+messaging.destination.temporary
 messaging.message.id
 messaging.message.conversation_id
 process.pid
