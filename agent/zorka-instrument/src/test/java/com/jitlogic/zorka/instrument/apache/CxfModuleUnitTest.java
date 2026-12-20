@@ -22,6 +22,7 @@ import com.jitlogic.zorka.api.Tracer;
 import org.apache.cxf.binding.soap.SoapMessage;
 import org.junit.Test;
 
+import javax.xml.namespace.QName;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -29,12 +30,15 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /**
- * The processors of {@code CXF_SERVICE}: the minimum trace time reaches {@code Tracer.traceBegin} in nanoseconds,
- * although {@code soap.trace.time} and {@code rest.trace.time} are milliseconds.
+ * The processors of {@code CXF_SOAP_SERVICE} and {@code CXF_REST_SERVICE}: each begins a trace only for its own kind of
+ * message and drops the rest, the minimum trace time reaches {@code Tracer.traceBegin} in nanoseconds, although
+ * {@code soap.trace.time} and {@code rest.trace.time} are milliseconds, and the WSDL operation is found under its
+ * {@code javax} and {@code jakarta} message key.
  */
 public class CxfModuleUnitTest {
 
@@ -60,10 +64,26 @@ public class CxfModuleUnitTest {
         return rec;
     }
 
+    private static Map<String, Object> restMessage() {
+        Map<String, Object> msg = new HashMap<String, Object>();
+        msg.put("org.apache.cxf.request.method", "GET");
+        msg.put("Content-Type", "application/json");
+        msg.put("Accept", "text/xml");
+        return msg;
+    }
+
+    private static SpyProcessor soapBegin(Tracer tracer, boolean trace) {
+        return CxfModule.svcBegin(tracer, "SOAP", trace, 250);
+    }
+
+    private static SpyProcessor restBegin(Tracer tracer, boolean trace) {
+        return CxfModule.svcBegin(tracer, "REST", trace, 40);
+    }
+
     @Test
     public void soapTraceStartsWithSoapTraceTimeInNanoseconds() {
         Map<String, Object> rec = record(new SoapMessage());
-        assertSame(rec, CxfModule.svcBegin(tracer, true, 250, 40).process(rec));
+        assertSame(rec, soapBegin(tracer, true).process(rec));
 
         assertEquals(1, begins.size());
         assertEquals("http", begins.get(0)[0]);
@@ -76,12 +96,8 @@ public class CxfModuleUnitTest {
 
     @Test
     public void restTraceStartsWithRestTraceTimeInNanoseconds() {
-        Map<String, Object> msg = new HashMap<String, Object>();
-        msg.put("org.apache.cxf.request.method", "GET");
-        msg.put("Content-Type", "application/json");
-        msg.put("Accept", "text/xml");
-        Map<String, Object> rec = record(msg);
-        CxfModule.svcBegin(tracer, true, 250, 40).process(rec);
+        Map<String, Object> rec = record(restMessage());
+        assertSame(rec, restBegin(tracer, true).process(rec));
 
         assertEquals(1, begins.size());
         assertEquals("http", begins.get(0)[0]);
@@ -97,25 +113,58 @@ public class CxfModuleUnitTest {
         msg.put("org.apache.cxf.request.method", "POST");
         msg.put("Content-Type", "text/plain");
         Map<String, Object> rec = record(msg);
-        CxfModule.svcBegin(tracer, true, 250, 40).process(rec);
+        restBegin(tracer, true).process(rec);
         assertEquals("MSG_IN", rec.get("CONTENT_IN"));
         assertEquals("MSG_OUT", rec.get("CONTENT_OUT"));
     }
 
     @Test
-    public void otherMessagesStartNoTrace() {
+    public void kindIsSoapBeforeRestAndNullForOtherMessages() {
+        assertEquals("SOAP", CxfModule.kind(new SoapMessage()));
+        SoapMessage overHttp = new SoapMessage();
+        overHttp.put("org.apache.cxf.request.method", "POST");
+        assertEquals("SOAP", CxfModule.kind(overHttp));
+        assertEquals("REST", CxfModule.kind(restMessage()));
+        assertNull(CxfModule.kind(new HashMap<String, Object>()));
+    }
+
+    @Test
+    public void soapMessageBeginsExactlyOneSpanAcrossBothProbes() {
+        Map<String, Object> rec = record(new SoapMessage());
+
+        assertNull(restBegin(tracer, true).process(rec));
+        assertSame(rec, soapBegin(tracer, true).process(rec));
+
+        assertEquals(1, begins.size());
+        assertEquals(250_000_000L, begins.get(0)[1]);
+    }
+
+    @Test
+    public void restMessageBeginsExactlyOneSpanAcrossBothProbes() {
+        Map<String, Object> rec = record(restMessage());
+
+        assertNull(soapBegin(tracer, true).process(rec));
+        assertSame(rec, restBegin(tracer, true).process(rec));
+
+        assertEquals(1, begins.size());
+        assertEquals(40_000_000L, begins.get(0)[1]);
+    }
+
+    @Test
+    public void otherMessagesBeginNoSpanInEitherProbe() {
         Map<String, Object> rec = record(new HashMap<String, Object>());
-        CxfModule.svcBegin(tracer, true, 250, 40).process(rec);
+
+        assertNull(soapBegin(tracer, true).process(rec));
+        assertNull(restBegin(tracer, true).process(rec));
 
         assertTrue(begins.isEmpty());
-        assertEquals("MSG_IN", rec.get("CONTENT_IN"));
-        assertEquals("MSG_OUT", rec.get("CONTENT_OUT"));
+        assertEquals(1, rec.size());
     }
 
     @Test
     public void withoutTracingTheMessageIsClassifiedButNoTraceBegins() {
         Map<String, Object> rec = record(new SoapMessage());
-        CxfModule.svcBegin(tracer, false, 250, 40).process(rec);
+        assertSame(rec, soapBegin(tracer, false).process(rec));
 
         assertTrue(begins.isEmpty());
         assertTrue(attrs.isEmpty());
@@ -123,11 +172,48 @@ public class CxfModuleUnitTest {
     }
 
     @Test
-    public void nonMapMessageIsLeftAlone() {
+    public void nonMapMessageIsDroppedByBothProbes() {
         Map<String, Object> rec = record("not a message");
-        assertSame(rec, CxfModule.svcBegin(tracer, true, 250, 40).process(rec));
+        assertNull(soapBegin(tracer, true).process(rec));
+        assertNull(restBegin(tracer, true).process(rec));
         assertTrue(begins.isEmpty());
         assertEquals(1, rec.size());
+    }
+
+    /** A Dyn that answers {@code getExchange} and {@code getInMessage} as a CXF message does. */
+    private Dyn dynWithInMessage(Map<String, Object> in) {
+        final Object exchange = new Object();
+        return (Dyn) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{Dyn.class},
+            (proxy, method, args) -> {
+                if (!"call".equals(method.getName())) {
+                    return null;
+                }
+                return "getExchange".equals(args[1]) ? exchange : args[0] == exchange ? in : null;
+            });
+    }
+
+    private Map<String, Object> submitWithOperation(String key) {
+        Map<String, Object> in = new HashMap<String, Object>();
+        in.put(key, new QName("urn:x", "sayHello"));
+        Map<String, Object> rec = record(new SoapMessage());
+        CxfModule.svcSubmit(tracer, dynWithInMessage(in), true).process(rec);
+        return rec;
+    }
+
+    @Test
+    public void javaxOperationKeyGivesTheOperationAsMethod() {
+        Map<String, Object> rec = submitWithOperation("javax.xml.ws.wsdl.operation");
+
+        assertEquals("sayHello", rec.get("RPC_METHOD"));
+        assertEquals("sayHello", attrs.get("rpc.method"));
+    }
+
+    @Test
+    public void jakartaOperationKeyGivesTheOperationAsMethod() {
+        Map<String, Object> rec = submitWithOperation("jakarta.xml.ws.wsdl.operation");
+
+        assertEquals("sayHello", rec.get("RPC_METHOD"));
+        assertEquals("sayHello", attrs.get("rpc.method"));
     }
 
     @Test

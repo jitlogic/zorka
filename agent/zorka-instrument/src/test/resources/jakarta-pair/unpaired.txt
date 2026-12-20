@@ -1,0 +1,1 @@
+sdef REST_ENDPOINT match 500: javax.ws.rs.Path/value  (**)V, [a=0x0000,f=0x0401]

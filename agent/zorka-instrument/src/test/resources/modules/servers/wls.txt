@@ -1,9 +1,13 @@
+group ejb optional=no enabled=yes
+group http.server optional=no enabled=yes
+group jaxrs optional=no enabled=yes
+group soap optional=no enabled=yes
 metric call http.server.request.duration unit=s zabbix=http.server labels=http.request.method,http.response.status_code group=-
-metric call jaxrs.server.request.duration unit=s zabbix=jaxrs.server labels=http.request.method group=-
+metric call jaxrs.server.request.duration unit=s zabbix=jaxrs.server labels=http.request.method group=jaxrs
 metric call messaging.client.operation.duration unit=s zabbix=messaging.client labels=messaging.system,messaging.operation.name group=-
 metric call messaging.process.duration unit=s zabbix=messaging.process labels=messaging.system,messaging.operation.name group=-
-metric call rpc.server.duration unit=s zabbix=rpc.server labels=rpc.system,rpc.service,rpc.method group=-
-metric call soap.server.request.duration unit=s zabbix=soap.server labels=rpc.service,rpc.method group=-
+metric call rpc.server.duration unit=s zabbix=rpc.server labels=rpc.system,rpc.service,rpc.method group=ejb
+metric call soap.server.request.duration unit=s zabbix=soap.server labels=rpc.service,rpc.method group=soap
 requires apache/cxf
 requires ejb
 requires http
@@ -12,17 +16,29 @@ requires jvm
 requires rest
 requires soap
 requires tracer
-sdef CXF_SERVICE chain ENTER: custom
-sdef CXF_SERVICE chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${EX.class.name}", len=-1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
-sdef CXF_SERVICE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | LogicalFilterProcessor{mode=0, processors=[custom, CallStatsProcessor{labelFields=["RPC_SERVICE", "RPC_METHOD"], timeField="T"}]} | LogicalFilterProcessor{mode=0, processors=[custom, custom, CallStatsProcessor{labelFields=["METHOD_LABEL"], timeField="T"}]}
-sdef CXF_SERVICE match 500: org.apache.cxf.transport.ChainInitiationObserver/onMessage  (**)**, [a=0x0001,f=0x0009]
-sdef CXF_SERVICE probe ENTER SpyArgProbe(MSG, 1)
-sdef CXF_SERVICE probe ENTER SpyTimeProbe(T1)
-sdef CXF_SERVICE probe ERROR SpyReturnProbe(EX)
-sdef CXF_SERVICE probe ERROR SpyTimeProbe(T2)
-sdef CXF_SERVICE probe RETURN SpyTimeProbe(T2)
+sdef CXF_REST_SERVICE chain ENTER: custom
+sdef CXF_REST_SERVICE chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${EX.class.name}", len=-1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
+sdef CXF_REST_SERVICE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | LogicalFilterProcessor{mode=0, processors=[custom, CallStatsProcessor{labelFields=["METHOD_LABEL"], timeField="T"}]}
+sdef CXF_REST_SERVICE group jaxrs
+sdef CXF_REST_SERVICE match 500: org.apache.cxf.transport.ChainInitiationObserver/onMessage  (**)**, [a=0x0001,f=0x0009]
+sdef CXF_REST_SERVICE probe ENTER SpyArgProbe(MSG, 1)
+sdef CXF_REST_SERVICE probe ENTER SpyTimeProbe(T1)
+sdef CXF_REST_SERVICE probe ERROR SpyReturnProbe(EX)
+sdef CXF_REST_SERVICE probe ERROR SpyTimeProbe(T2)
+sdef CXF_REST_SERVICE probe RETURN SpyTimeProbe(T2)
+sdef CXF_SOAP_SERVICE chain ENTER: custom
+sdef CXF_SOAP_SERVICE chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${EX.class.name}", len=-1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
+sdef CXF_SOAP_SERVICE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | CallStatsProcessor{labelFields=["RPC_SERVICE", "RPC_METHOD"], timeField="T"}
+sdef CXF_SOAP_SERVICE group soap
+sdef CXF_SOAP_SERVICE match 500: org.apache.cxf.transport.ChainInitiationObserver/onMessage  (**)**, [a=0x0001,f=0x0009]
+sdef CXF_SOAP_SERVICE probe ENTER SpyArgProbe(MSG, 1)
+sdef CXF_SOAP_SERVICE probe ENTER SpyTimeProbe(T1)
+sdef CXF_SOAP_SERVICE probe ERROR SpyReturnProbe(EX)
+sdef CXF_SOAP_SERVICE probe ERROR SpyTimeProbe(T2)
+sdef CXF_SOAP_SERVICE probe RETURN SpyTimeProbe(T2)
 sdef CXF_WS_CLIENT chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="http"}, TraceAttrProcessor{attrs={"span.kind"="CLIENT"}, traceId="<null>", type=2}, InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576}, TraceAttrProcessor{attrs={"rpc.method"="${MDESC.name}", "rpc.service"="${MDESC.declaringClass.name}"}, traceId="<null>", type=2}]}
 sdef CXF_WS_CLIENT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef CXF_WS_CLIENT group soap
 sdef CXF_WS_CLIENT match 500: org.apache.cxf.jaxws.JaxWsClientProxy/invoke  (**)**, [a=0x0001,f=0x0009]
 sdef CXF_WS_CLIENT probe ENTER SpyArgProbe(MDESC, 2)
 sdef CXF_WS_CLIENT probe ENTER SpyTimeProbe(T1)
@@ -67,6 +83,7 @@ sdef JAVAX_JMX_CONSUMER probe RETURN SpyTimeProbe(T2)
 sdef WLS_EJB chain ENTER: StringFormatProcessor{dstField="METHOD", expr="${IWRAP.methodDescriptor.method.name}", len=-1} | StringFormatProcessor{dstField="CLASS", expr="${IWRAP.methodDescriptor.method.declaringClass.name}", len=-1} | LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="rpc"}, DTraceInputProcessor{addFlags=7340032, defFlags=65536}, TraceAttrProcessor{attrs={"rpc.method"="${METHOD}", "rpc.service"="${CLASS}", "rpc.system"="ejb"}, traceId="<null>", type=2}]}
 sdef WLS_EJB chain ERROR: LogicalFilterProcessor{mode=0, processors=[TraceFlagsProcessor{checkField=null, flags=2, traceId="<null>"}, StringFormatProcessor{dstField="MSG", expr="${ERR.message}", len=-1}, StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1}]}
 sdef WLS_EJB chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"zorka.call.result"="RET"}, traceId="<null>", type=1}, LogicalFilterProcessor{mode=0, processors=[ConstValProcessor{dst="RPC_SYSTEM", val="ejb"}, CallStatsProcessor{labelFields=["RPC_SYSTEM", "CLASS", "METHOD"], timeField="T"}]}]}
+sdef WLS_EJB group ejb
 sdef WLS_EJB match 500: weblogic.ejb.container.internal.SessionLocalMethodInvoker/invoke  (**)**, [a=0x0000,f=0x0019]
 sdef WLS_EJB match 500: weblogic.ejb.container.internal.SessionRemoteMethodInvoker/invoke  (**)**, [a=0x0000,f=0x0019]
 sdef WLS_EJB probe ENTER SpyArgProbe(ARGS, 3)
@@ -79,6 +96,7 @@ sdef WLS_EJB probe RETURN SpyTimeProbe(T2)
 sdef WLS_HTTP chain ENTER: StringFormatProcessor{dstField="URI", expr="${REQ.requestURI}", len=-1} | LogicalFilterProcessor{mode=0, processors=[StringMatcherProcessor{srcField="URI"}, TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="http"}, TraceAttrProcessor{attrs={"span.kind"="SERVER"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"url.path"="${URI}"}, traceId="<null>", type=2}, AttrCopyProcessor{path=[], spec=AttrCopy{ctxHeaders=true, excludes=[], ignoreCase=true, includes=[], lowerCase=true, maxLen=256, mode=FIRST, namesAttr="headerNames", path=[], prefix="http.request.header.", queryKey=null, shape=NAMED, src="REQ", valuesMethod="getHeaders"}, warned=false}, DTraceInputProcessor{addFlags=2097152, defFlags=65536}]} | CallEnterProcessor{}
 sdef WLS_HTTP chain ERROR: LogicalFilterProcessor{mode=0, processors=[StringFormatProcessor{dstField="ERROR_TYPE", expr="${EX.class.name}", len=-1}, LogicalFilterProcessor{mode=0, processors=[StringMatcherProcessor{srcField="URI"}, TraceFlagsProcessor{checkField=null, flags=2, traceId="<null>"}, TraceAttrProcessor{attrs={"error.type"="${EX.class.name}"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"exception.message"="${EX.message}"}, traceId="<null>", type=2}]}]}
 sdef WLS_HTTP chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | UtilFnProcessor{dstField="TIME", function=1, srcField="T"} | StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1} | StringFormatProcessor{dstField="METHOD", expr="${REQ.method}", len=-1} | GetterProcessor{attrChain=["remoteUser"], dstField="USER", srcField="REQ"} | LogicalFilterProcessor{mode=0, processors=[StringMatcherProcessor{srcField="URI"}, TraceAttrProcessor{attrs={"http.request.method"="METHOD"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"http.response.status_code"="STATUS"}, traceId="<null>", type=1}, TraceFilterProcessor{defaultVal=null, maybe=[], no=[], srcField="STATUS", yes=[]}, TraceAttrProcessor{attrs={"enduser.id"="USER"}, traceId="<null>", type=1}, AttrCopyProcessor{path=["parameterMap"], spec=AttrCopy{ctxHeaders=false, excludes=[], ignoreCase=false, includes=[], lowerCase=false, maxLen=256, mode=FIRST, namesAttr=null, path=["parameterMap"], prefix="http.request.param.", queryKey="PARAMS", shape=MAP, src="REQ", valuesMethod=null}, warned=false}, AttrCopyProcessor{path=["cookies"], spec=AttrCopy{ctxHeaders=false, excludes=[], ignoreCase=false, includes=[], lowerCase=false, maxLen=128, mode=FIRST, namesAttr=null, path=["cookies"], prefix="http.request.cookie.", queryKey=null, shape=PAIRS, src="REQ", valuesMethod=null}, warned=false}, LogicalFilterProcessor{mode=0, processors=[AttrCopyProcessor{path=[], spec=AttrCopy{ctxHeaders=false, excludes=[], ignoreCase=true, includes=[], lowerCase=true, maxLen=256, mode=FIRST, namesAttr="headerNames", path=[], prefix="http.response.header.", queryKey=null, shape=NAMED, src="RESP", valuesMethod="getHeaders"}, warned=false}, custom]}]} | LogicalFilterProcessor{mode=0, processors=[SetFilterProcessor{candidates=[], invert=false, srcField="STATUS"}, custom, SpyFlagsProcessor{error=true}]} | LogicalFilterProcessor{mode=0, processors=[custom, CallStatsProcessor{labelFields=["METHOD_LABEL", "STATUS"], timeField="T"}]}
+sdef WLS_HTTP group http.server
 sdef WLS_HTTP match 500: weblogic.servlet.internal.WebAppServletContext/execute  (**)**, [a=0x0000,f=0x0019]
 sdef WLS_HTTP probe ENTER SpyArgProbe(REQ, 1)
 sdef WLS_HTTP probe ENTER SpyArgProbe(RESP, 2)

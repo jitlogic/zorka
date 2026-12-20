@@ -1,3 +1,4 @@
+group jaxrs optional=no enabled=yes
 metric call jaxrs.server.request.duration unit=s zabbix=jaxrs.server labels=http.request.method group=-
 requires rest
 requires tracer

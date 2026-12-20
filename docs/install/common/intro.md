@@ -31,7 +31,7 @@ these instructions administrator can perform basic installation and configuratio
 
 More detailed description of configuration options for particular subsystems (common across application servers)
 is located in Common options section: [JVM](jvm.md), [HTTP](http.md), 
-[SOAP](soap.md), [SQL](sql.md), [EJB](ejb.md), 
+[SOAP](../probes/soap.md), [SQL](sql.md), [EJB](../probes/ejb.md), 
 [JMS](jms.md), [LDAP](ldap.md).
 Popular libraries and application frameworks are also supported out of the box:
 [Spring](../libs/spring.md), [Quartz](../libs/quartz.md) and

@@ -26,7 +26,10 @@ import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 import com.jitlogic.zorka.instrument.soap.SoapModule;
 
-/** Apache Axis2 server tracing (Module {@code apache/axis2}): {@code AXIS2_SERVER_INVOKE}. */
+/**
+ * Apache Axis2 server tracing (Module {@code apache/axis2}): {@code AXIS2_SERVER_INVOKE}, registered through the Probe
+ * Group {@code soap} ({@code soap.instrument}), which also declares its metric {@code soap.server.request.duration}.
+ */
 public class Axis2Module extends AgentModule {
 
     public Axis2Module(ModuleContext ctx) {
@@ -35,10 +38,10 @@ public class Axis2Module extends AgentModule {
         TracerModule tm = ctx.require(TracerModule.class);
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
-        CallMetric duration = soap.stats() ? ctx.metrics().call("soap.server.request.duration", "s", "soap.server",
-            "rpc.service", "rpc.method") : null;
+        CallMetric duration = soap.stats() ? soap.group().metrics().call("soap.server.request.duration", "s",
+            "soap.server", "rpc.service", "rpc.method") : null;
 
-        spy.add(spy.instrument("AXIS2_SERVER_INVOKE")
+        soap.group().add(spy.instrument("AXIS2_SERVER_INVOKE")
             .onEnter(spy.fetchArg("CTX", 0),
                 soap.trace() ? spy.subchain(
                     tracer.begin(TraceTypes.HTTP, soap.traceTime()),

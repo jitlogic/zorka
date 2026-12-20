@@ -10,9 +10,9 @@ doc-idx-3: 60
 ---
 
 
-For Oracle Weblogic server, [HTTP](../common/http.md) and [EJB](../common/ejb.md) monitoring support has been
+For Oracle Weblogic server, [HTTP](../common/http.md) and [EJB](../probes/ejb.md) monitoring support has been
 implemented. All other appserver-independent functionalities are available if proper Modules are created
-([SQL](../common/sql.md), [LDAP](../common/ldap.md), [JMX](../common/jms.md), [SOAP](../common/soap.md) etc.).
+([SQL](../common/sql.md), [LDAP](../common/ldap.md), [JMX](../common/jms.md), [SOAP](../probes/soap.md) etc.).
 
 
 ### Agent installation
@@ -50,11 +50,11 @@ Directory convention:
 There are no WLS-specific configuration options for WebLogic right now (yet some may appear in future releases) except
 disabling HTTP instrumentation feature.
 
-HTTP instrumentation for WLS can be explicitly disabled by adding `http.instrument.wls = no` in `zorka.properties`.
+HTTP instrumentation for WLS can be explicitly disabled by adding `http.server.instrument = no` in `zorka.properties`; the key `http.instrument.wls` is obsolete and ignored (the agent logs one warning when it is set). EJB instrumentation is switched by `ejb.instrument` (see [EJB](../probes/ejb.md)).
 
 
 ### Zabbix templates
 
 
-SQL and LDAP statistics have no templates: they are the Zabbix key family `db.client` (see [SQL](../common/sql.md), [LDAP](../common/ldap.md)). HTTP request handling statistics have no template either: they are the Zabbix key family `http.server` (see [HTTP](../common/http.md)). EJB and JMS statistics have no templates either: they are the Zabbix key families `rpc.server` (see [EJB](../common/ejb.md)) and `messaging.process`, `messaging.client` (see [JMS](../common/jms.md)).
+SQL and LDAP statistics have no templates: they are the Zabbix key family `db.client` (see [SQL](../common/sql.md), [LDAP](../common/ldap.md)). HTTP request handling statistics have no template either: they are the Zabbix key family `http.server` (see [HTTP](../common/http.md)). EJB and JMS statistics have no templates either: they are the Zabbix key families `rpc.server` (see [EJB](../probes/ejb.md)) and `messaging.process`, `messaging.client` (see [JMS](../common/jms.md)).
 

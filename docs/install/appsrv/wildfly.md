@@ -13,11 +13,11 @@ doc-idx-3: 30
 In addition to standard JVM monitoring, support for Wildfly (Undertow based) provides the following functionalities:
 
 * (zabbix) standard metrics provided by Zorka instrumentation - [HTTP](../common/http.md), [SQL](../common/sql.md),
-[EJB](../common/ejb.md), [LDAP](../common/ldap.md) etc. (in some cases adequate Modules need to be listed in `modules`
+[EJB](../probes/ejb.md), [LDAP](../common/ldap.md) etc. (in some cases adequate Modules need to be listed in `modules`
 and configured);
 
 * (ZICO) tracing for certain types of requests: [HTTP](../common/http.md), [SQL](../common/sql.md),
-[EJB](../common/ejb.md), [LDAP](../common/ldap.md) etc.;
+[EJB](../probes/ejb.md), [LDAP](../common/ldap.md) etc.;
 
 * a set of zabbix templates for (most of) above features;
 
@@ -111,7 +111,7 @@ all three in `modules`:
 
     modules = init, ejb, servers/jbossejb, jms
 
-Here `servers/jbossejb` instruments EJB calls (see [EJB](../common/ejb.md)) and `jms` monitors JMS communications (see
+Here `servers/jbossejb` instruments EJB calls (see [EJB](../probes/ejb.md)) and `jms` monitors JMS communications (see
 [JMS](../common/jms.md)). Also, consider [SQL](../common/sql.md) and/or [LDAP](../common/ldap.md) monitoring if your
 applications use SQL database(s) or LDAP: those Modules are created automatically as soon as the JDBC drivers or LDAP
 client classes are loaded. There are no other specific settings for Wildfly.
@@ -126,5 +126,5 @@ Modules are created. See [Tracer](../common/tracer.md) for more information.
 
 ### Zabbix Templates for Wildfly
 
-SQL and LDAP statistics have no templates: they are the Zabbix key family `db.client` (see [SQL](../common/sql.md), [LDAP](../common/ldap.md)). HTTP request handling statistics have no template either: they are the Zabbix key family `http.server` (see [HTTP](../common/http.md)). EJB and JMS statistics have no templates either: they are the Zabbix key families `rpc.server` (see [EJB](../common/ejb.md)) and `messaging.process`, `messaging.client` (see [JMS](../common/jms.md)).
+SQL and LDAP statistics have no templates: they are the Zabbix key family `db.client` (see [SQL](../common/sql.md), [LDAP](../common/ldap.md)). HTTP request handling statistics have no template either: they are the Zabbix key family `http.server` (see [HTTP](../common/http.md)). EJB and JMS statistics have no templates either: they are the Zabbix key families `rpc.server` (see [EJB](../probes/ejb.md)) and `messaging.process`, `messaging.client` (see [JMS](../common/jms.md)).
 

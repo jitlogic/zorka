@@ -19,15 +19,22 @@ package com.jitlogic.zorka.instrument.soap;
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
+import com.jitlogic.zorka.api.ProbeGroup;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 
 /**
  * SOAP settings shared by the web service Modules (Module {@code soap}): {@code soap.*} keys through accessors, and the
- * Zabbix tag {@code SOAP}. It has no spy definitions of its own.
+ * Zabbix tag {@code SOAP}. It has no spy definitions of its own; it owns the Probe Group {@code soap}
+ * ({@link #group()}), which the Modules of SOAP servers and clients register their Probes through
+ * ({@code soap.instrument}).
  */
 public class SoapModule extends AgentModule {
 
+    /** Name of the Probe Group of the SOAP Probes. */
+    public static final String GROUP = "soap";
+
+    private final ProbeGroup group;
     private final boolean trace;
     private final long traceTime;
     private final boolean stats;
@@ -35,6 +42,7 @@ public class SoapModule extends AgentModule {
 
     public SoapModule(ModuleContext ctx) {
         super(ctx);
+        group = ctx.group(GROUP);
         TracerModule tm = ctx.require(TracerModule.class);
         ModuleConfig cfg = ctx.config();
         trace = cfg.bool("soap.trace", tm.traceEnabled());
@@ -44,6 +52,11 @@ public class SoapModule extends AgentModule {
         fetchXmlIn = cfg.bool("soap.fetch.xml.in", cfg.bool("soap.fetch.xml", true));
 
         ZabbixModule.tagMetadata(ctx, "SOAP");
+    }
+
+    /** @return the Probe Group {@code soap}, which the SOAP Probes are registered through */
+    public ProbeGroup group() {
+        return group;
     }
 
     /** @return true when SOAP calls are traced ({@code soap.trace}, default: the tracer is on) */

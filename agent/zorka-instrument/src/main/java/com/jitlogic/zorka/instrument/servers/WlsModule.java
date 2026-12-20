@@ -31,9 +31,10 @@ import com.jitlogic.zorka.instrument.jms.JmsModule;
 
 /**
  * Oracle WebLogic tracing and statistics (Module {@code servers/wls}): {@code WLS_HTTP} on
- * {@code WebAppServletContext.execute} when {@code http.instrument.wls} is on (default yes), built from the
- * {@link HttpModule} accessors, and {@code WLS_EJB} on the session bean invokers, built from {@link EjbModule}.
- * Also requires {@code jms} and {@code apache/cxf}.
+ * {@code WebAppServletContext.execute}, built from the {@link HttpModule} accessors and registered through the Probe
+ * Group {@code http.server} ({@code http.server.instrument}; the former switch {@code http.instrument.wls} is
+ * obsolete and ignored), and {@code WLS_EJB} on the session bean invokers, built from {@link EjbModule} and
+ * registered through its Probe Group {@code ejb}. Also requires {@code jms} and {@code apache/cxf}.
  */
 public class WlsModule extends AgentModule {
 
@@ -48,9 +49,8 @@ public class WlsModule extends AgentModule {
         ctx.require(CxfModule.class);
         TracerModule tm = ctx.require(TracerModule.class);
 
-        if (ctx.config().bool("http.instrument.wls", true)) {
-            wlsHttp(http, tm.dtraceEnabled(), tm.dtraceInputFlags());
-        }
+        ctx.config().obsolete("http.instrument.wls", "use http.server.instrument");
+        wlsHttp(http, tm.dtraceEnabled(), tm.dtraceInputFlags());
         wlsEjb(ejb, tm.dtraceEnabled(), tm.dtraceInputFlags());
 
         ZabbixModule.tagMetadata(ctx, "WEBLOGIC");
@@ -65,7 +65,7 @@ public class WlsModule extends AgentModule {
         Tracer tracer = ctx.tracer();
         boolean headersOut = ctx.config().bool("wls.headers.out", true);
         // Null slots are skipped by the agent; as before, a status error does not mark the trace.
-        spy.add(spy.instrument("WLS_HTTP")
+        ctx.group("http.server").add(spy.instrument("WLS_HTTP")
             .onEnter(spy.fetchArg("REQ", 1), spy.fetchArg("RESP", 2),
                 spy.format("URI", "${REQ.requestURI}"),
                 http.trace() ? spy.subchain(
@@ -102,8 +102,8 @@ public class WlsModule extends AgentModule {
 
     private void wlsEjb(EjbModule ejb, boolean dtrace, int dtraceInputFlags) {
         Spy spy = ctx.spy();
-        // As the wls script (it ignores the ejb switch), plus the METHOD and CLASS formats it never had (Fix: as JBOSS_EJB).
-        spy.add(spy.instrument("WLS_EJB")
+        // As the wls script (which ignored the ejb switch; it follows the group now), plus the METHOD and CLASS formats it never had (Fix: as JBOSS_EJB).
+        ejb.group().add(spy.instrument("WLS_EJB")
             .onEnter(
                 spy.fetchArg("IWRAP", 2), spy.fetchArg("ARGS", 3),
                 spy.format("METHOD", "${IWRAP.methodDescriptor.method.name}"),

@@ -20,6 +20,7 @@ import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.CallMetric;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
+import com.jitlogic.zorka.api.ProbeGroup;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.api.TraceTypes;
@@ -36,14 +37,22 @@ import java.util.function.Predicate;
  * Shared EJB setup (Module {@code ejb}): reads the {@code ejb.*} keys once and exposes what the EJB container
  * Modules ({@code servers/jbossejb}, {@code servers/wls}, {@code servers/glassfish}) build their definitions from:
  * switches, the argument processor and the begin, error and submit chains, so that the Probes of all containers
- * are alike. Declares the metrics {@code rpc.server.duration} (Zabbix family {@code rpc.server}) and, with
- * {@code ejb.tags}, {@code zorka.tag.duration} (family {@code zorka.tag}).
+ * are alike.
+ *
+ * <p>The container Modules register their Probes through {@link #group()}, the Probe Group {@code ejb}: with
+ * {@code ejb.instrument = no} none of them is registered. The group also declares the metrics
+ * {@code rpc.server.duration} (Zabbix family {@code rpc.server}) and, with {@code ejb.tags},
+ * {@code zorka.tag.duration} (family {@code zorka.tag}), which are then not exported. The former switch
+ * {@code ejb} is obsolete and ignored.</p>
  */
 public class EjbModule extends AgentModule {
 
+    /** Name of the Probe Group of the EJB container Probes. */
+    public static final String GROUP = "ejb";
+
     private static final String SYSTEM = "ejb";
 
-    private final boolean enabled;
+    private final ProbeGroup group;
     private final boolean stats;
     private final CallMetric rpcMetric;
     private final CallMetric tagMetric;
@@ -64,7 +73,8 @@ public class EjbModule extends AgentModule {
         TracerModule tm = ctx.require(TracerModule.class);
         Spy spy = ctx.spy();
 
-        enabled = cfg.bool("ejb", true);
+        group = ctx.group(GROUP);
+        cfg.obsolete("ejb", "use ejb.instrument");
         stats = cfg.bool("ejb.stats", true);
         cfg.obsolete("ejb.stats.mbean", "statistics are the metrics rpc.server.duration and zorka.tag.duration "
             + "(Zabbix families rpc.server and zorka.tag)");
@@ -79,12 +89,12 @@ public class EjbModule extends AgentModule {
 
         argProcessor = argProcessor0(ctx.tracer());
 
-        rpcMetric = stats ? ctx.metrics().call("rpc.server.duration", "s", "rpc.server",
+        rpcMetric = stats ? group.metrics().call("rpc.server.duration", "s", "rpc.server",
             "rpc.system", "rpc.service", "rpc.method") : null;
         statsChain = stats ? spy.subchain(spy.put("RPC_SYSTEM", SYSTEM),
             spy.callStats(rpcMetric, "T", "RPC_SYSTEM", "CLASS", "METHOD")) : null;
         if (stats && cfg.bool("ejb.tags", false)) {
-            tagMetric = ctx.metrics().call("zorka.tag.duration", "s", "zorka.tag", "zorka.tag.group", "zorka.tag");
+            tagMetric = group.metrics().call("zorka.tag.duration", "s", "zorka.tag", "zorka.tag.group", "zorka.tag");
             tagsChain = tagsChain(cfg, spy);
         } else {
             tagMetric = null;
@@ -157,9 +167,9 @@ public class EjbModule extends AgentModule {
 
     // Accessors
 
-    /** @return {@code ejb}: EJB monitoring switch (default yes) */
-    public boolean enabled() {
-        return enabled;
+    /** @return the Probe Group {@code ejb}, which every EJB container Module registers its Probes through */
+    public ProbeGroup group() {
+        return group;
     }
 
     /** @return {@code ejb.trace}: trace EJB calls (default: {@code tracer}) */

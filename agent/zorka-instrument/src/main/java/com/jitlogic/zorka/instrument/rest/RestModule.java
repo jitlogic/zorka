@@ -19,21 +19,28 @@ package com.jitlogic.zorka.instrument.rest;
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
+import com.jitlogic.zorka.api.ProbeGroup;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 
 /**
  * REST settings shared by the web service Modules (Module {@code rest}): {@code rest.*} keys through accessors and
- * the Zabbix tag {@code REST}. It has no spy definitions of its own.
+ * the Zabbix tag {@code REST}. It has no spy definitions of its own; it owns the Probe Group {@code jaxrs}
+ * ({@link #group()}), which the Modules of JAX-RS servers register their Probes through ({@code jaxrs.instrument}).
  */
 public class RestModule extends AgentModule {
 
+    /** Name of the Probe Group of the JAX-RS server Probes. */
+    public static final String GROUP = "jaxrs";
+
+    private final ProbeGroup group;
     private final boolean trace;
     private final long traceTime;
     private final boolean stats;
 
     public RestModule(ModuleContext ctx) {
         super(ctx);
+        group = ctx.group(GROUP);
         TracerModule tm = ctx.require(TracerModule.class);
         ModuleConfig cfg = ctx.config();
         trace = cfg.bool("rest.trace", tm.traceEnabled());
@@ -42,6 +49,11 @@ public class RestModule extends AgentModule {
         cfg.obsolete("rest.stats.mbean", "REST statistics are the metric jaxrs.server.request.duration");
 
         ZabbixModule.tagMetadata(ctx, "REST");
+    }
+
+    /** @return the Probe Group {@code jaxrs}, which the JAX-RS server Probes are registered through */
+    public ProbeGroup group() {
+        return group;
     }
 
     /** @return true when REST calls are traced ({@code rest.trace}, default: the tracer is on) */

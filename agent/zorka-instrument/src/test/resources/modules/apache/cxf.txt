@@ -1,19 +1,33 @@
-metric call jaxrs.server.request.duration unit=s zabbix=jaxrs.server labels=http.request.method group=-
-metric call soap.server.request.duration unit=s zabbix=soap.server labels=rpc.service,rpc.method group=-
+group jaxrs optional=no enabled=yes
+group soap optional=no enabled=yes
+metric call jaxrs.server.request.duration unit=s zabbix=jaxrs.server labels=http.request.method group=jaxrs
+metric call soap.server.request.duration unit=s zabbix=soap.server labels=rpc.service,rpc.method group=soap
 requires rest
 requires soap
 requires tracer
-sdef CXF_SERVICE chain ENTER: custom
-sdef CXF_SERVICE chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${EX.class.name}", len=-1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
-sdef CXF_SERVICE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | LogicalFilterProcessor{mode=0, processors=[custom, CallStatsProcessor{labelFields=["RPC_SERVICE", "RPC_METHOD"], timeField="T"}]} | LogicalFilterProcessor{mode=0, processors=[custom, custom, CallStatsProcessor{labelFields=["METHOD_LABEL"], timeField="T"}]}
-sdef CXF_SERVICE match 500: org.apache.cxf.transport.ChainInitiationObserver/onMessage  (**)**, [a=0x0001,f=0x0009]
-sdef CXF_SERVICE probe ENTER SpyArgProbe(MSG, 1)
-sdef CXF_SERVICE probe ENTER SpyTimeProbe(T1)
-sdef CXF_SERVICE probe ERROR SpyReturnProbe(EX)
-sdef CXF_SERVICE probe ERROR SpyTimeProbe(T2)
-sdef CXF_SERVICE probe RETURN SpyTimeProbe(T2)
+sdef CXF_REST_SERVICE chain ENTER: custom
+sdef CXF_REST_SERVICE chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${EX.class.name}", len=-1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
+sdef CXF_REST_SERVICE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | LogicalFilterProcessor{mode=0, processors=[custom, CallStatsProcessor{labelFields=["METHOD_LABEL"], timeField="T"}]}
+sdef CXF_REST_SERVICE group jaxrs
+sdef CXF_REST_SERVICE match 500: org.apache.cxf.transport.ChainInitiationObserver/onMessage  (**)**, [a=0x0001,f=0x0009]
+sdef CXF_REST_SERVICE probe ENTER SpyArgProbe(MSG, 1)
+sdef CXF_REST_SERVICE probe ENTER SpyTimeProbe(T1)
+sdef CXF_REST_SERVICE probe ERROR SpyReturnProbe(EX)
+sdef CXF_REST_SERVICE probe ERROR SpyTimeProbe(T2)
+sdef CXF_REST_SERVICE probe RETURN SpyTimeProbe(T2)
+sdef CXF_SOAP_SERVICE chain ENTER: custom
+sdef CXF_SOAP_SERVICE chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${EX.class.name}", len=-1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
+sdef CXF_SOAP_SERVICE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | CallStatsProcessor{labelFields=["RPC_SERVICE", "RPC_METHOD"], timeField="T"}
+sdef CXF_SOAP_SERVICE group soap
+sdef CXF_SOAP_SERVICE match 500: org.apache.cxf.transport.ChainInitiationObserver/onMessage  (**)**, [a=0x0001,f=0x0009]
+sdef CXF_SOAP_SERVICE probe ENTER SpyArgProbe(MSG, 1)
+sdef CXF_SOAP_SERVICE probe ENTER SpyTimeProbe(T1)
+sdef CXF_SOAP_SERVICE probe ERROR SpyReturnProbe(EX)
+sdef CXF_SOAP_SERVICE probe ERROR SpyTimeProbe(T2)
+sdef CXF_SOAP_SERVICE probe RETURN SpyTimeProbe(T2)
 sdef CXF_WS_CLIENT chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="http"}, TraceAttrProcessor{attrs={"span.kind"="CLIENT"}, traceId="<null>", type=2}, InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576}, TraceAttrProcessor{attrs={"rpc.method"="${MDESC.name}", "rpc.service"="${MDESC.declaringClass.name}"}, traceId="<null>", type=2}]}
 sdef CXF_WS_CLIENT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef CXF_WS_CLIENT group soap
 sdef CXF_WS_CLIENT match 500: org.apache.cxf.jaxws.JaxWsClientProxy/invoke  (**)**, [a=0x0001,f=0x0009]
 sdef CXF_WS_CLIENT probe ENTER SpyArgProbe(MDESC, 2)
 sdef CXF_WS_CLIENT probe ENTER SpyTimeProbe(T1)

@@ -1,0 +1,3 @@
+requires unpaired
+sdef REST_ENDPOINT match 500: javax.ws.rs.Path/value  (**)V, [a=0x0000,f=0x0401]
+sdef VENDOR_INVOKE match 500: org.vendor.Container/invoke  (**)V, [a=0x0000,f=0x0001]

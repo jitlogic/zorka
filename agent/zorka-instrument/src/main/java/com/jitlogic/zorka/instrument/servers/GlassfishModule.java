@@ -27,8 +27,9 @@ import com.jitlogic.zorka.instrument.jms.JmsModule;
 import com.jitlogic.zorka.instrument.libs.JerseyModule;
 
 /**
- * Oracle GlassFish EJB tracing and statistics (Module {@code servers/glassfish}): {@code GLASSFISH_EJB} when
- * {@code ejb} is on, built from the {@link EjbModule} accessors. Also requires {@code jms}, {@code servers/grizzly}
+ * Oracle GlassFish EJB tracing and statistics (Module {@code servers/glassfish}): {@code GLASSFISH_EJB}, built from
+ * the {@link EjbModule} accessors and registered through its Probe Group {@code ejb} ({@code ejb.instrument}). Also
+ * requires {@code jms}, {@code servers/grizzly}
  * (its HTTP) and {@code libs/jersey}.
  */
 public class GlassfishModule extends AgentModule {
@@ -42,9 +43,7 @@ public class GlassfishModule extends AgentModule {
         ctx.require(JerseyModule.class);
         TracerModule tm = ctx.require(TracerModule.class);
 
-        if (ejb.enabled()) {
-            glassfishEjb(ejb, tm.dtraceEnabled(), tm.dtraceInputFlags());
-        }
+        glassfishEjb(ejb, tm.dtraceEnabled(), tm.dtraceInputFlags());
 
         ZabbixModule.tagMetadata(ctx, "GLASSFISH");
 
@@ -54,7 +53,7 @@ public class GlassfishModule extends AgentModule {
     private void glassfishEjb(EjbModule ejb, boolean dtrace, int dtraceInputFlags) {
         Spy spy = ctx.spy();
         // As the glassfish script, plus the METHOD and CLASS formats it never had (Fix: as JBOSS_EJB).
-        spy.add(spy.instrument("GLASSFISH_EJB")
+        ejb.group().add(spy.instrument("GLASSFISH_EJB")
             .onEnter(
                 spy.fetchArg("MDESC", 2), spy.fetchArg("ARGS", 3),
                 spy.format("METHOD", "${MDESC.name}"),

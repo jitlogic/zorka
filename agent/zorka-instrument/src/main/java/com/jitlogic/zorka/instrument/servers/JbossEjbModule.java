@@ -23,9 +23,9 @@ import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.ejb.EjbModule;
 
 /**
- * JBoss EJB tracing and statistics (Module {@code servers/jbossejb}): {@code JBOSS_EJB} (JBoss 4/5, only when
- * {@code ejb} is on) and {@code JBOSS_EJB3}, built from the {@link EjbModule} accessors. Has no Module Trigger:
- * create it through {@code modules=}.
+ * JBoss EJB tracing and statistics (Module {@code servers/jbossejb}): {@code JBOSS_EJB} (JBoss 4/5) and
+ * {@code JBOSS_EJB3}, built from the {@link EjbModule} accessors and registered through its Probe Group
+ * {@code ejb} ({@code ejb.instrument}). Has no Module Trigger: create it through {@code modules=}.
  */
 public class JbossEjbModule extends AgentModule {
 
@@ -34,16 +34,14 @@ public class JbossEjbModule extends AgentModule {
         EjbModule ejb = ctx.require(EjbModule.class);
         TracerModule tm = ctx.require(TracerModule.class);
 
-        if (ejb.enabled()) {
-            jbossEjb(ejb, tm.dtraceEnabled(), tm.dtraceInputFlags());
-        }
+        jbossEjb(ejb, tm.dtraceEnabled(), tm.dtraceInputFlags());
         jbossEjb3(ejb);
     }
 
     private void jbossEjb(EjbModule ejb, boolean dtrace, int dtraceInputFlags) {
         Spy spy = ctx.spy();
         // Chain as in the jbossejb script, null slots included (the agent skips them).
-        spy.add(spy.instrument("JBOSS_EJB")
+        ejb.group().add(spy.instrument("JBOSS_EJB")
             .onEnter(
                 spy.fetchArg("INV", 1),
                 spy.format("METHOD", "${INV.method.name}"),
@@ -63,7 +61,7 @@ public class JbossEjbModule extends AgentModule {
         Spy spy = ctx.spy();
         // As the jbossejb script, which never set METHOD and CLASS here (Fix: formats added, as JBOSS_EJB has them);
         // the container chains of EjbModule are the same as for JBOSS_EJB, without trace context input.
-        spy.add(spy.instrument("JBOSS_EJB3")
+        ejb.group().add(spy.instrument("JBOSS_EJB3")
             .onEnter(
                 spy.fetchArg("MDESC", 2), spy.fetchArg("ARGS", 3),
                 spy.format("METHOD", "${MDESC.name}"),

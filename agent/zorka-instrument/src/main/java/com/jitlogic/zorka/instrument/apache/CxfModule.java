@@ -36,14 +36,25 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Apache CXF tracing (Module {@code apache/cxf}): {@code CXF_SERVICE} (server side, SOAP and REST) and
- * {@code CXF_WS_CLIENT}. Both are {@code http} traces; a SOAP message feeds {@code soap.server.request.duration}, a
- * REST one {@code jaxrs.server.request.duration}. The XML capture of the script (never registered) is not ported.
+ * Apache CXF tracing (Module {@code apache/cxf}): {@code CXF_SOAP_SERVICE} and {@code CXF_REST_SERVICE} (server side)
+ * and {@code CXF_WS_CLIENT}. Both server Probes hook {@code ChainInitiationObserver.onMessage}; each begins its
+ * {@code http} Span, and records its metric, for messages of its own kind only: a SOAP message feeds
+ * {@code soap.server.request.duration}, a REST one {@code jaxrs.server.request.duration}. For a message of the other
+ * kind, or of neither, a Probe's enter chain drops the record, so its return, error and submit chains do not run:
+ * nothing is traced, marked or counted. {@code CXF_SOAP_SERVICE} and {@code CXF_WS_CLIENT} are in the Probe Group
+ * {@code soap} ({@link SoapModule#group()}), {@code CXF_REST_SERVICE} in {@code jaxrs} ({@link RestModule#group()}).
+ * The XML capture of the script (never registered) is not ported.
  */
 public class CxfModule extends AgentModule {
 
-    /** Record field set by {@link #svcBegin}: {@code SOAP}, {@code REST}, or absent for other messages. */
+    /** Record field set by {@link #svcBegin}: {@link #SOAP} or {@link #REST}. */
     static final String KIND = "KIND";
+
+    /** {@link #KIND} of messages of {@code org.apache.cxf.binding.soap.SoapMessage}. */
+    static final String SOAP = "SOAP";
+
+    /** {@link #KIND} of the other messages that carry the HTTP method ({@code org.apache.cxf.request.method}). */
+    static final String REST = "REST";
 
     public CxfModule(ModuleContext ctx) {
         super(ctx);
@@ -56,23 +67,29 @@ public class CxfModule extends AgentModule {
             + "jaxrs.server.request.duration");
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
-        CallMetric soapDuration = stats ? ctx.metrics().call("soap.server.request.duration", "s", "soap.server",
-            "rpc.service", "rpc.method") : null;
-        CallMetric restDuration = stats ? ctx.metrics().call("jaxrs.server.request.duration", "s", "jaxrs.server",
-            "http.request.method") : null;
+        CallMetric soapDuration = stats ? soap.group().metrics().call("soap.server.request.duration", "s",
+            "soap.server", "rpc.service", "rpc.method") : null;
+        CallMetric restDuration = stats ? rest.group().metrics().call("jaxrs.server.request.duration", "s",
+            "jaxrs.server", "http.request.method") : null;
 
-        spy.add(spy.instrument("CXF_SERVICE")
-            .onEnter(spy.fetchArg("MSG", 1), svcBegin(tracer, soap.trace(), soap.traceTime(), rest.traceTime()))
+        soap.group().add(spy.instrument("CXF_SOAP_SERVICE")
+            .onEnter(spy.fetchArg("MSG", 1), svcBegin(tracer, SOAP, soap.trace(), soap.traceTime()))
             .onError(spy.fetchError("EX"), spy.format(Spy.ERROR_TYPE, "${EX.class.name}"), tracer.markError())
             .onSubmit(
                 svcSubmit(tracer, ctx.dyn(), soap.trace()),
-                stats ? spy.subchain(ofKind("SOAP"), spy.callStats(soapDuration, "T", "RPC_SERVICE", "RPC_METHOD"))
-                    : null,
-                stats ? spy.subchain(ofKind("REST"), HttpModule.methodLabel("HTTP_METHOD", "METHOD_LABEL"),
+                stats ? spy.callStats(soapDuration, "T", "RPC_SERVICE", "RPC_METHOD") : null)
+            .include(spy.byMethod("org.apache.cxf.transport.ChainInitiationObserver", "onMessage")));
+
+        rest.group().add(spy.instrument("CXF_REST_SERVICE")
+            .onEnter(spy.fetchArg("MSG", 1), svcBegin(tracer, REST, soap.trace(), rest.traceTime()))
+            .onError(spy.fetchError("EX"), spy.format(Spy.ERROR_TYPE, "${EX.class.name}"), tracer.markError())
+            .onSubmit(
+                svcSubmit(tracer, ctx.dyn(), soap.trace()),
+                stats ? spy.subchain(HttpModule.methodLabel("HTTP_METHOD", "METHOD_LABEL"),
                     spy.callStats(restDuration, "T", "METHOD_LABEL")) : null)
             .include(spy.byMethod("org.apache.cxf.transport.ChainInitiationObserver", "onMessage")));
 
-        spy.add(spy.instrument("CXF_WS_CLIENT")
+        soap.group().add(spy.instrument("CXF_WS_CLIENT")
             .onEnter(spy.fetchArg("MDESC", 2),
                 soap.trace() ? spy.subchain(
                     tracer.begin(TraceTypes.HTTP, soap.traceTime()),
@@ -86,11 +103,6 @@ public class CxfModule extends AgentModule {
         ZabbixModule.tagMetadata(ctx, "CXF");
     }
 
-    /** Passes on the records of that kind ({@link #KIND}); for the others the rest of the subchain is skipped. */
-    private static SpyProcessor ofKind(final String kind) {
-        return rec -> kind.equals(rec.get(KIND)) ? rec : null;
-    }
-
     /** @return the value of the key, or null when the map has none or throws (a missing value) */
     private static Object get(Map<?, ?> map, String key) {
         try {
@@ -101,39 +113,48 @@ public class CxfModule extends AgentModule {
     }
 
     /**
-     * Classifies a server message ({@link #KIND}, {@code CONTENT_IN}, {@code CONTENT_OUT}: they feed the metric
-     * choice, so this runs whether tracing is on or not) and, when {@code trace}, begins its {@code http} trace
-     * ({@code span.kind=SERVER}) for a SOAP or REST message. The CXF {@code Message} ({@code MSG}) is a {@link Map}.
-     *
-     * @param trace           begin the trace
-     * @param soapTraceTimeMs minimum trace time of SOAP traces, milliseconds ({@code soap.trace.time})
-     * @param restTraceTimeMs minimum trace time of REST traces, milliseconds ({@code rest.trace.time})
+     * @return {@link #SOAP} for a {@code SoapMessage}, else {@link #REST} for a message with
+     *         {@code org.apache.cxf.request.method}, else null; the order is that of a SOAP message over HTTP, which
+     *         carries the method key too
      */
-    static SpyProcessor svcBegin(final Tracer tracer, final boolean trace, long soapTraceTimeMs,
-                                 long restTraceTimeMs) {
+    static String kind(Map<?, ?> msg) {
+        if ("org.apache.cxf.binding.soap.SoapMessage".equals(msg.getClass().getName())) {
+            return SOAP;
+        }
+        return get(msg, "org.apache.cxf.request.method") != null ? REST : null;
+    }
+
+    /**
+     * Classifies a server message and, when it is of {@code kind}, sets {@link #KIND}, {@code CONTENT_IN} and
+     * {@code CONTENT_OUT} (they feed the metric choice, so this runs whether tracing is on or not) and, when
+     * {@code trace}, begins its {@code http} trace ({@code span.kind=SERVER}). The CXF {@code Message}
+     * ({@code MSG}) is a {@link Map}.
+     *
+     * @param kind        {@link #SOAP} or {@link #REST}
+     * @param trace       begin the trace
+     * @param traceTimeMs minimum trace time of the traces, milliseconds ({@code soap.trace.time} or
+     *                    {@code rest.trace.time})
+     * @return the processor; it returns null (the Probe skips the call) for a message of another kind and for
+     *         anything that is not a {@link Map}
+     */
+    static SpyProcessor svcBegin(final Tracer tracer, final String kind, final boolean trace, long traceTimeMs) {
         // Tracer.traceBegin takes nanoseconds; the configuration keys are milliseconds
-        final long soapTraceTime = TimeUnit.MILLISECONDS.toNanos(soapTraceTimeMs);
-        final long restTraceTime = TimeUnit.MILLISECONDS.toNanos(restTraceTimeMs);
+        final long traceTime = TimeUnit.MILLISECONDS.toNanos(traceTimeMs);
         return rec -> {
             Object m = rec.get("MSG");
-            if (!(m instanceof Map)) {
-                return rec;
+            if (!(m instanceof Map) || !kind.equals(kind((Map<?, ?>) m))) {
+                return null;
             }
             Map<?, ?> msg = (Map<?, ?>) m;
-            if ("org.apache.cxf.binding.soap.SoapMessage".equals(msg.getClass().getName())) {
-                rec.put(KIND, "SOAP");
+            rec.put(KIND, kind);
+            if (SOAP.equals(kind)) {
                 rec.put("CONTENT_IN", "XML_IN");
                 rec.put("CONTENT_OUT", "XML_OUT");
-                begin(tracer, trace, soapTraceTime);
-            } else if (get(msg, "org.apache.cxf.request.method") != null) {
-                rec.put(KIND, "REST");
+            } else {
                 rec.put("CONTENT_IN", contentType(get(msg, "Content-Type"), "_IN"));
                 rec.put("CONTENT_OUT", contentType(get(msg, "Accept"), "_OUT"));
-                begin(tracer, trace, restTraceTime);
-            } else {
-                rec.put("CONTENT_IN", "MSG_IN");
-                rec.put("CONTENT_OUT", "MSG_OUT");
             }
+            begin(tracer, trace, traceTime);
             return rec;
         };
     }
@@ -171,6 +192,9 @@ public class CxfModule extends AgentModule {
             }
 
             Object operation = msgIn.get("javax.xml.ws.wsdl.operation");
+            if (operation == null) {
+                operation = msgIn.get("jakarta.xml.ws.wsdl.operation"); // CXF 4
+            }
             Object method = null;
             if (operation instanceof QName) {
                 method = ((QName) operation).getLocalPart();

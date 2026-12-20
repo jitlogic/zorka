@@ -1,3 +1,4 @@
+group soap optional=no enabled=yes
 requires tracer
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]

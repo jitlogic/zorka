@@ -1,0 +1,2 @@
+sdef NAMING_LOOKUP match 500: javax.naming.InitialContext/lookup  (Ljava/lang/String;**)Ljava/lang/Object;, [a=0x0000,f=0x0001]
+trigger javax.naming.directory.InitialDirContext

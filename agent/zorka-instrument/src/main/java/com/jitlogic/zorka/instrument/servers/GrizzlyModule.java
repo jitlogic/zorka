@@ -27,8 +27,9 @@ import com.jitlogic.zorka.instrument.http.HttpModule;
 
 /**
  * Grizzly request tracing and statistics (Module {@code servers/grizzly}): {@code GRIZZLY_HTTP} on
- * {@code HttpHandler.doHandle} when {@code http.instrument.grizzly} is on (default yes), built from the
- * {@link HttpModule} accessors.
+ * {@code HttpHandler.doHandle}, built from the {@link HttpModule} accessors and registered through the Probe Group
+ * {@code http.server} ({@code http.server.instrument}; the former switch {@code http.instrument.grizzly} is obsolete
+ * and ignored).
  */
 public class GrizzlyModule extends AgentModule {
 
@@ -37,16 +38,15 @@ public class GrizzlyModule extends AgentModule {
         HttpModule http = ctx.require(HttpModule.class);
         TracerModule tm = ctx.require(TracerModule.class);
 
-        if (ctx.config().bool("http.instrument.grizzly", true)) {
-            instrument(http, tm.dtraceEnabled(), tm.dtraceInputFlags());
-        }
+        ctx.config().obsolete("http.instrument.grizzly", "use http.server.instrument");
+        instrument(http, tm.dtraceEnabled(), tm.dtraceInputFlags());
     }
 
     private void instrument(HttpModule http, boolean dtrace, int dtraceInputFlags) {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
         // Null slots are skipped by the agent.
-        spy.add(spy.instrument("GRIZZLY_HTTP")
+        ctx.group("http.server").add(spy.instrument("GRIZZLY_HTTP")
             .onEnter(spy.fetchArg("REQ", 1), spy.fetchArg("RESP", 2),
                 spy.format("URI", "${REQ.request.requestURI}"),
                 http.trace() ? spy.subchain(

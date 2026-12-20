@@ -1,0 +1,5 @@
+requires tracer
+sdef JAVAX_REST_ENDPOINT match 500: javax.ws.rs.Path/value  (Ljavax/ws/rs/core/Request;**)V, [a=0x0000,f=0x0401]
+sdef JAKARTA_REST_ENDPOINT match 500: jakarta.ws.rs.Path/value  (Ljakarta/ws/rs/core/Request;**)V, [a=0x0000,f=0x0401]
+trigger javax.servlet
+trigger jakarta.servlet

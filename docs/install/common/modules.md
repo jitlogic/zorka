@@ -93,25 +93,25 @@ and `libs/jersey`; Module Trigger: `com.sun.enterprise`; options: [Glassfish](..
 ### Web services, EJB and messaging
 
 * `ejb` - shared EJB monitoring: statistics and tracing; no Module Trigger, created by the EJB container Modules
-(`servers/*`) or listed in `modules`; options: [EJB](ejb.md);
+(`servers/*`) or listed in `modules`; options: [EJB](../probes/ejb.md);
 
 * `jms` - generic JMS monitoring: listeners, producers and consumers; Module Trigger: `javax.jms`;
 options: [JMS](jms.md);
 
 * `rest` - shared REST settings (`rest.*` keys), no instrumentation of its own; no Module Trigger, created by the Modules
-of REST frameworks; options: [REST](rest.md);
+of REST frameworks; options: [REST](../probes/jaxrs.md);
 
 * `soap` - shared SOAP settings (`soap.*` keys), no instrumentation of its own; no Module Trigger, created by the
-Modules of SOAP frameworks; options: [SOAP](soap.md);
+Modules of SOAP frameworks; options: [SOAP](../probes/soap.md);
 
 * `apache/axis2` - Apache Axis 2 server tracing, creates `soap`; Module Trigger: `org.apache.axis2`;
-options: [SOAP](soap.md);
+options: [SOAP](../probes/soap.md);
 
 * `apache/cxf` - Apache CXF tracing (SOAP and REST, server and client), creates `soap` and `rest`; Module Trigger:
 `org.apache.cxf`; options: [CXF](../libs/cxf.md);
 
 * `libs/jersey` - Jersey 2 server tracing, creates `rest`; Module Trigger: `org.glassfish.jersey`;
-options: [REST](rest.md);
+options: [REST](../probes/jaxrs.md);
 
 * `apache/activemq` - Apache ActiveMQ: `activemq.health` Zabbix Key, creates `servers/jetty`; Module Trigger:
 `org.apache.activemq`; options: [JMS](jms.md);
