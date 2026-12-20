@@ -75,7 +75,7 @@ public class AgentThreadUnitTest {
             }
         };
         HttpServer server = new HttpServer("agent-thread-test", "127.0.0.1", 0, new HttpConfig(), null, executor, null);
-        server.start(); // not stopped: HttpServer.stop() ends in Thread.stop(), unsupported on current JDKs
+        server.start();
         Socket s = new Socket(InetAddress.getByName("127.0.0.1"), server.getLocalPort());
         try {
             assertTrue(accepted.await(5, TimeUnit.SECONDS));

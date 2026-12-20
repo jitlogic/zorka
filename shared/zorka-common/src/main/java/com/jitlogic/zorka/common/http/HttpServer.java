@@ -71,38 +71,38 @@ public class HttpServer implements Runnable {
     public synchronized void stop() {
         if (running) {
             running = false;
+            Thread t = thread;
+            ServerSocket s = socket;
+            thread = null;
+            socket = null;
             try {
-                if (socket != null) {
-                    socket.close();
-                    socket = null;
+                if (s != null) {
+                    s.close(); // unblocks accept()
                 }
-                for (int i = 0; i < 100; i++) {
-                    try {
-                        Thread.sleep(10);
-                    } catch (InterruptedException e) {
-                    }
-                    if (thread == null) {
-                        return;
-                    }
-                }
-
-                log.warn("ZORKA-{} thread didn't stop after 1000 milliseconds. Shutting down forcibly.", name);
-
-                thread.stop();
-                thread = null;
             } catch (IOException e) {
-                log.error("I/O error in zabbix core main loop: {}", e.getMessage());
+                log.error("I/O error while closing ZORKA-{}-http socket: {}", name, e.getMessage());
+            }
+            if (t != null) {
+                t.interrupt();
+                try {
+                    t.join(1000);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                if (t.isAlive()) {
+                    log.warn("ZORKA-{}-http thread didn't stop within 1000 milliseconds. Leaving it to end by itself.", name);
+                }
             }
         }
-
     }
 
     public void run() {
-        while (running) {
+        ServerSocket s = socket;
+        while (running && s != null && !s.isClosed()) {
             try {
-                executor.execute(new HttpServerConnection(config, socket.accept(), listener));
+                executor.execute(new HttpServerConnection(config, s.accept(), listener));
             } catch (Exception e) {
-                if (running) {
+                if (running && !s.isClosed()) {
                     log.error("Error occured when processing request", e);
                 }
             }

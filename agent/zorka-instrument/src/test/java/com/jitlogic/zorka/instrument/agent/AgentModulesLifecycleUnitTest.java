@@ -37,19 +37,9 @@ public class AgentModulesLifecycleUnitTest {
     @After
     public void tearDown() {
         if (fixture != null) {
-            try {
-                fixture.close();
-            } catch (UnsupportedOperationException e) {
-                // HttpServer.stop() calls Thread.stop() on JDK 20+ when zorka.http is on; it is not fixed here, see
-                // 002-AGENT-STREAMING-FIXES/F-JDK17-TESTS. Only the HTTP tests start it.
-                if (!httpStarted) {
-                    throw e;
-                }
-            }
+            fixture.close();
         }
     }
-
-    private boolean httpStarted;
 
     static int httpGet(int port, String path) throws IOException {
         HttpURLConnection conn = (HttpURLConnection) new URL("http://127.0.0.1:" + port + path).openConnection();
@@ -160,7 +150,6 @@ public class AgentModulesLifecycleUnitTest {
     public void metricsOutputsSchedulesAndEndpointStopWithRegistry() throws Exception {
         int httpPort = freePort();
         Set<Thread> before = alive();
-        httpStarted = true;
         fixture = InstrumentFixture.builder().modules("metrics")
             .prop("graphite", "yes")
             .prop("graphite.addr", "127.0.0.1:" + freePort())
@@ -190,7 +179,6 @@ public class AgentModulesLifecycleUnitTest {
     public void initStartsEverythingAndRegistryStopStopsIt() throws Exception {
         int httpPort = freePort();
         Set<Thread> before = alive();
-        httpStarted = true;
         fixture = InstrumentFixture.builder().modules("init")
             .tracer(true)
             .prop("tracer.net", "yes")

@@ -26,8 +26,7 @@ import static org.junit.Assert.*;
 /**
  * The agent's HttpServer serves several requests on one kept-alive connection, and every answer, error statuses
  * included, is complete. Each test starts its own server on an ephemeral port. The server thread is a daemon and
- * the server is not stopped: HttpServer.stop() calls Thread.stop(), which fails on JDK 20+ (see
- * 002-AGENT-STREAMING-FIXES/F-JDK17-TESTS).
+ * the server is not stopped.
  */
 public class HttpServerKeepAliveUnitTest {
 

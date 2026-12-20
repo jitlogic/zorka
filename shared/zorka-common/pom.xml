@@ -104,10 +104,6 @@
                         <!-- JDK 17+ failure, see 002-AGENT-STREAMING-FIXES/F-JDK17-TESTS:
                              ObjectInspectorUnitTest.testInspectPrivateFieldInObjectWithSuperclass is skipped inside
                              the test (surefire 3.5.4 refuses method filters in excludes) -->
-                        <!-- JDK 17+ failure, see 002-AGENT-STREAMING-FIXES/F-JDK17-TESTS
-                             (HttpServer.stop calls Thread.stop: UnsupportedOperationException on JDK 21) -->
-                        <exclude>**/HttpServerTest.java</exclude>
-                        <exclude>**/HttpTextOutputUnitTest.java</exclude>
                     </excludes>
                 </configuration>
             </plugin>

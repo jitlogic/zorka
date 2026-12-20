@@ -30,7 +30,7 @@ import static org.junit.Assert.*;
  * How the agent's HttpServer ends a connection: answers to malformed requests and handler errors, and a client's
  * Connection: close. Raw sockets with a read timeout, so a regression fails with SocketTimeoutException and does not
  * hang. Each test starts its own server on an ephemeral port. The server thread is a daemon and the server is not
- * stopped: HttpServer.stop() calls Thread.stop(), which fails on JDK 20+ (see 002-AGENT-STREAMING-FIXES/F-JDK17-TESTS).
+ * stopped.
  */
 public class HttpServerConnectionUnitTest {
 
