@@ -79,6 +79,8 @@ public class DTraceOutputsUnitTest extends ZorkaFixture {
         assertEquals("SERVER", get(json, "0", "kind"));
         assertEquals("1.2.3.4", get(json, "0", "remoteEndpoint", "ipv4"));
         assertEquals((Object) 80L, get(json, "0", "remoteEndpoint", "port"));
+        assertEquals("5.6.7.8", get(json, "0", "localEndpoint", "ipv4"));
+        assertEquals((Object) 8080L, get(json, "0", "localEndpoint", "port"));
         assertEquals("/test.jsp", get(json, "0", "tags", "url.path"));
         assertEquals("GET", get(json, "0", "tags", "http.request.method"));
         assertEquals("200", get(json, "0", "tags", "http.response.status_code"));

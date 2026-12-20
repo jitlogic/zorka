@@ -94,9 +94,9 @@ public class DTraceFormatterZJ implements DTraceFormatter {
             String localIp = ipv4((String) tr.getAttr(localIpAttr), "127.0.0.1");
             Integer localPort = ZorkaUtil.lcastInt(tr.getAttr(localPortAttr));
             Map<String, Object> le = new TreeMap<String, Object>();
-            if (localIp != null) le.put("ipv4", remoteIp);
+            if (localIp != null) le.put("ipv4", localIp);
             le.put("serviceName", hostname);
-            if (localPort != null) le.put("port", remotePort);
+            if (localPort != null) le.put("port", localPort);
             span.put("localEndpoint", le);
 
 
