@@ -1,0 +1,208 @@
+group http.client optional=no enabled=yes
+group http.server optional=no enabled=yes
+metric call http.client.request.duration unit=s zabbix=http.client labels=http.request.method,server.address,http.response.status_code group=http.client
+metric call http.server.request.duration unit=s zabbix=http.server labels=http.request.method,http.route,http.response.status_code group=http.server
+metric gauge http.server.active_requests unit={request} zabbix=http.server.active_requests labels= group=http.server
+metric gauge netty.eventloop.pending_tasks unit={task} zabbix=netty.eventloops labels=netty.eventloop.group group=http.server
+metric gauge netty.server.connection.count unit={connection} zabbix=netty.server.connections labels=server.port group=http.server
+requires http
+requires tracer
+sdef NETTY_ACCEPT chain ENTER: custom
+sdef NETTY_ACCEPT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef NETTY_ACCEPT group http.server
+sdef NETTY_ACCEPT match 500: reactor.netty.transport.ServerTransportAcceptor/channelRead  (**)**, [a=0x0001,f=0x0019]
+sdef NETTY_ACCEPT probe ENTER SpyArgProbe(CHANNEL, 2)
+sdef NETTY_ACCEPT probe ENTER SpyTimeProbe(T1)
+sdef NETTY_ACCEPT probe ERROR SpyTimeProbe(T2)
+sdef NETTY_ACCEPT probe RETURN SpyTimeProbe(T2)
+sdef NETTY_INACTIVE chain ENTER: custom
+sdef NETTY_INACTIVE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef NETTY_INACTIVE group http.server
+sdef NETTY_INACTIVE match 500: reactor.netty.channel.ChannelOperationsHandler/channelInactive  (**)**, [a=0x0001,f=0x0019]
+sdef NETTY_INACTIVE probe ENTER SpyArgProbe(CTX, 1)
+sdef NETTY_INACTIVE probe ENTER SpyTimeProbe(T1)
+sdef NETTY_INACTIVE probe ERROR SpyTimeProbe(T2)
+sdef NETTY_INACTIVE probe RETURN SpyTimeProbe(T2)
+sdef NETTY_LOOPS chain RETURN: custom
+sdef NETTY_LOOPS chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef NETTY_LOOPS group http.server
+sdef NETTY_LOOPS match 500: reactor.netty.resources.LoopResources/on(Server|Client|ServerSelect)  (Z**)**, [a=0x0001,f=0x101c]
+sdef NETTY_LOOPS probe ENTER SpyTimeProbe(T1)
+sdef NETTY_LOOPS probe ERROR SpyTimeProbe(T2)
+sdef NETTY_LOOPS probe RETURN SpyReturnProbe(GROUP)
+sdef NETTY_LOOPS probe RETURN SpyTimeProbe(T2)
+sdef REACTOR_HANDOFF chain RETURN: HandOffProcessor{keyField="THIS"}
+sdef REACTOR_HANDOFF chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef REACTOR_HANDOFF group http.server
+sdef REACTOR_HANDOFF match 500: reactor.core.scheduler.ExecutorSchedulerExecutorPlainRunnable/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef REACTOR_HANDOFF match 500: reactor.core.scheduler.ExecutorSchedulerExecutorTrackedRunnable/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef REACTOR_HANDOFF match 500: reactor.core.scheduler.InstantPeriodicWorkerTask/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef REACTOR_HANDOFF match 500: reactor.core.scheduler.PeriodicSchedulerTask/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef REACTOR_HANDOFF match 500: reactor.core.scheduler.PeriodicWorkerTask/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef REACTOR_HANDOFF match 500: reactor.core.scheduler.SchedulerTask/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef REACTOR_HANDOFF match 500: reactor.core.scheduler.WorkerTask/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef REACTOR_HANDOFF probe ENTER SpyTimeProbe(T1)
+sdef REACTOR_HANDOFF probe ERROR SpyTimeProbe(T2)
+sdef REACTOR_HANDOFF probe RETURN SpyArgProbe(THIS, 0)
+sdef REACTOR_HANDOFF probe RETURN SpyTimeProbe(T2)
+sdef REACTOR_HANDOFF_VT chain RETURN: HandOffProcessor{keyField="THIS"}
+sdef REACTOR_HANDOFF_VT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef REACTOR_HANDOFF_VT group http.server
+sdef REACTOR_HANDOFF_VT match 500: reactor.core.scheduler.BoundedElasticThreadPerTaskSchedulerSchedulerTask/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef REACTOR_HANDOFF_VT probe ENTER SpyTimeProbe(T1)
+sdef REACTOR_HANDOFF_VT probe ERROR SpyTimeProbe(T2)
+sdef REACTOR_HANDOFF_VT probe RETURN SpyArgProbe(THIS, 0)
+sdef REACTOR_HANDOFF_VT probe RETURN SpyTimeProbe(T2)
+sdef REACTOR_RESUME chain ENTER: ResumeProcessor{keyField="THIS", substitute=false, traceType="async"}
+sdef REACTOR_RESUME chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef REACTOR_RESUME group http.server
+sdef REACTOR_RESUME match 500: reactor.core.scheduler.ExecutorSchedulerExecutorPlainRunnable/run  ()V, [a=0x0001,f=0x0019]
+sdef REACTOR_RESUME match 500: reactor.core.scheduler.ExecutorSchedulerExecutorTrackedRunnable/run  ()V, [a=0x0001,f=0x0019]
+sdef REACTOR_RESUME match 500: reactor.core.scheduler.InstantPeriodicWorkerTask/call  ()**, [a=0x0001,f=0x0019]
+sdef REACTOR_RESUME match 500: reactor.core.scheduler.PeriodicSchedulerTask/call  ()**, [a=0x0001,f=0x0019]
+sdef REACTOR_RESUME match 500: reactor.core.scheduler.PeriodicSchedulerTask/run  ()V, [a=0x0001,f=0x0019]
+sdef REACTOR_RESUME match 500: reactor.core.scheduler.PeriodicWorkerTask/call  ()**, [a=0x0001,f=0x0019]
+sdef REACTOR_RESUME match 500: reactor.core.scheduler.PeriodicWorkerTask/run  ()V, [a=0x0001,f=0x0019]
+sdef REACTOR_RESUME match 500: reactor.core.scheduler.SchedulerTask/call  ()**, [a=0x0001,f=0x0019]
+sdef REACTOR_RESUME match 500: reactor.core.scheduler.SchedulerTask/run  ()V, [a=0x0001,f=0x0019]
+sdef REACTOR_RESUME match 500: reactor.core.scheduler.WorkerTask/call  ()**, [a=0x0001,f=0x0019]
+sdef REACTOR_RESUME match 500: reactor.core.scheduler.WorkerTask/run  ()V, [a=0x0001,f=0x0019]
+sdef REACTOR_RESUME probe ENTER SpyArgProbe(THIS, 0)
+sdef REACTOR_RESUME probe ENTER SpyTimeProbe(T1)
+sdef REACTOR_RESUME probe ERROR SpyTimeProbe(T2)
+sdef REACTOR_RESUME probe RETURN SpyTimeProbe(T2)
+sdef REACTOR_RESUME_VT chain ENTER: ResumeProcessor{keyField="THIS", substitute=false, traceType="async"}
+sdef REACTOR_RESUME_VT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef REACTOR_RESUME_VT group http.server
+sdef REACTOR_RESUME_VT match 500: reactor.core.scheduler.BoundedElasticThreadPerTaskSchedulerSchedulerTask/call  ()**, [a=0x0001,f=0x0019]
+sdef REACTOR_RESUME_VT match 500: reactor.core.scheduler.BoundedElasticThreadPerTaskSchedulerSchedulerTask/run  ()V, [a=0x0001,f=0x0019]
+sdef REACTOR_RESUME_VT probe ENTER SpyArgProbe(THIS, 0)
+sdef REACTOR_RESUME_VT probe ENTER SpyTimeProbe(T1)
+sdef REACTOR_RESUME_VT probe ERROR SpyTimeProbe(T2)
+sdef REACTOR_RESUME_VT probe RETURN SpyTimeProbe(T2)
+sdef SERVLET_HTTP chain ENTER: custom | custom
+sdef SERVLET_HTTP chain ERROR: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
+sdef SERVLET_HTTP chain RETURN: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
+sdef SERVLET_HTTP chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | GetterProcessor{attrChain=["remoteUser"], dstField="USER", srcField="REQ"} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"servlet.info"="${THIS.servletInfo}"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"enduser.id"="USER"}, traceId="<null>", type=1}]}
+sdef SERVLET_HTTP group http.server
+sdef SERVLET_HTTP guard http.server
+sdef SERVLET_HTTP match 500: jakarta.servlet.Servlet/service  (Ljakarta/servlet/ServletRequest;Ljakarta/servlet/ServletResponse;**)V, [a=0x0000,f=0x101c]
+sdef SERVLET_HTTP match 500: javax.servlet.Servlet/service  (Ljavax/servlet/ServletRequest;Ljavax/servlet/ServletResponse;**)V, [a=0x0000,f=0x101c]
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(REQ, 1)
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(RESP, 2)
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(THIS, 0)
+sdef SERVLET_HTTP probe ENTER SpyTimeProbe(T1)
+sdef SERVLET_HTTP probe ERROR SpyReturnProbe(EX)
+sdef SERVLET_HTTP probe ERROR SpyTimeProbe(T2)
+sdef SERVLET_HTTP probe RETURN SpyTimeProbe(T2)
+sdef WEBFLUX_ABORT chain ENTER: custom
+sdef WEBFLUX_ABORT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef WEBFLUX_ABORT group http.server
+sdef WEBFLUX_ABORT match 500: reactor.netty.channel.ChannelOperations/dispose  (**)**, [a=0x0001,f=0x0019]
+sdef WEBFLUX_ABORT match 500: reactor.netty.channel.ChannelOperations/terminate  (**)**, [a=0x0004,f=0x0019]
+sdef WEBFLUX_ABORT match 500: reactor.netty.http.server.HttpServerOperations/onInboundClose  (**)**, [a=0x0004,f=0x0019]
+sdef WEBFLUX_ABORT probe ENTER SpyArgProbe(THIS, 0)
+sdef WEBFLUX_ABORT probe ENTER SpyTimeProbe(T1)
+sdef WEBFLUX_ABORT probe ERROR SpyTimeProbe(T2)
+sdef WEBFLUX_ABORT probe RETURN SpyTimeProbe(T2)
+sdef WEBFLUX_ABORT_INTERNAL chain ENTER: custom
+sdef WEBFLUX_ABORT_INTERNAL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef WEBFLUX_ABORT_INTERNAL group http.server
+sdef WEBFLUX_ABORT_INTERNAL match 500: reactor.netty.http.server.HttpServerOperations/terminateInternal  (**)**, [a=0x0000,f=0x0019]
+sdef WEBFLUX_ABORT_INTERNAL probe ENTER SpyArgProbe(THIS, 0)
+sdef WEBFLUX_ABORT_INTERNAL probe ENTER SpyTimeProbe(T1)
+sdef WEBFLUX_ABORT_INTERNAL probe ERROR SpyTimeProbe(T2)
+sdef WEBFLUX_ABORT_INTERNAL probe RETURN SpyTimeProbe(T2)
+sdef WEBFLUX_BEGIN chain RETURN: custom | custom
+sdef WEBFLUX_BEGIN chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef WEBFLUX_BEGIN group http.server
+sdef WEBFLUX_BEGIN match 500: reactor.netty.http.server.HttpServerOperations/<init>  (Lreactor/netty/Connection;**)**, [a=0x0000,f=0x0019]
+sdef WEBFLUX_BEGIN probe ENTER SpyTimeProbe(T1)
+sdef WEBFLUX_BEGIN probe ERROR SpyTimeProbe(T2)
+sdef WEBFLUX_BEGIN probe RETURN SpyArgProbe(THIS, 0)
+sdef WEBFLUX_BEGIN probe RETURN SpyTimeProbe(T2)
+sdef WEBFLUX_END chain ENTER: custom
+sdef WEBFLUX_END chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef WEBFLUX_END group http.server
+sdef WEBFLUX_END match 500: reactor.netty.http.server.HttpServerOperations/onOutboundComplete  (**)**, [a=0x0004,f=0x0019]
+sdef WEBFLUX_END probe ENTER SpyArgProbe(THIS, 0)
+sdef WEBFLUX_END probe ENTER SpyTimeProbe(T1)
+sdef WEBFLUX_END probe ERROR SpyTimeProbe(T2)
+sdef WEBFLUX_END probe RETURN SpyTimeProbe(T2)
+sdef WEBFLUX_ERROR chain ENTER: custom
+sdef WEBFLUX_ERROR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef WEBFLUX_ERROR group http.server
+sdef WEBFLUX_ERROR match 500: reactor.netty.channel.ChannelOperations/onError  (Ljava/lang/Throwable;**)**, [a=0x0001,f=0x0019]
+sdef WEBFLUX_ERROR match 500: reactor.netty.http.server.HttpServerOperations/onOutboundError  (Ljava/lang/Throwable;**)**, [a=0x0004,f=0x0019]
+sdef WEBFLUX_ERROR probe ENTER SpyArgProbe(ERR, 1)
+sdef WEBFLUX_ERROR probe ENTER SpyArgProbe(THIS, 0)
+sdef WEBFLUX_ERROR probe ENTER SpyTimeProbe(T1)
+sdef WEBFLUX_ERROR probe ERROR SpyTimeProbe(T2)
+sdef WEBFLUX_ERROR probe RETURN SpyTimeProbe(T2)
+sdef WEBFLUX_EXCEPTION chain ENTER: custom
+sdef WEBFLUX_EXCEPTION chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef WEBFLUX_EXCEPTION group http.server
+sdef WEBFLUX_EXCEPTION match 500: org.springframework.web.server.WebExceptionHandler/handle  (Lorg/springframework/web/server/ServerWebExchange;Ljava/lang/Throwable;**)**, [a=0x0001,f=0x101c]
+sdef WEBFLUX_EXCEPTION probe ENTER SpyArgProbe(ERR, 2)
+sdef WEBFLUX_EXCEPTION probe ENTER SpyArgProbe(EXCHANGE, 1)
+sdef WEBFLUX_EXCEPTION probe ENTER SpyTimeProbe(T1)
+sdef WEBFLUX_EXCEPTION probe ERROR SpyTimeProbe(T2)
+sdef WEBFLUX_EXCEPTION probe RETURN SpyTimeProbe(T2)
+sdef WEBFLUX_EXCHANGE chain RETURN: custom
+sdef WEBFLUX_EXCHANGE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef WEBFLUX_EXCHANGE group http.server
+sdef WEBFLUX_EXCHANGE match 500: org.springframework.web.server.adapter.HttpWebHandlerAdapter/createExchange  (**)**, [a=0x0004,f=0x0019]
+sdef WEBFLUX_EXCHANGE probe ENTER SpyArgProbe(REQ, 1)
+sdef WEBFLUX_EXCHANGE probe ENTER SpyTimeProbe(T1)
+sdef WEBFLUX_EXCHANGE probe ERROR SpyTimeProbe(T2)
+sdef WEBFLUX_EXCHANGE probe RETURN SpyReturnProbe(EXCHANGE)
+sdef WEBFLUX_EXCHANGE probe RETURN SpyTimeProbe(T2)
+sdef WEBFLUX_HANDLER chain ENTER: custom
+sdef WEBFLUX_HANDLER chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef WEBFLUX_HANDLER group http.server
+sdef WEBFLUX_HANDLER match 500: org.springframework.web.reactive.HandlerAdapter/handle  (Lorg/springframework/web/server/ServerWebExchange;Ljava/lang/Object;**)**, [a=0x0001,f=0x101c]
+sdef WEBFLUX_HANDLER probe ENTER SpyArgProbe(EXCHANGE, 1)
+sdef WEBFLUX_HANDLER probe ENTER SpyArgProbe(HANDLER, 2)
+sdef WEBFLUX_HANDLER probe ENTER SpyTimeProbe(T1)
+sdef WEBFLUX_HANDLER probe ERROR SpyTimeProbe(T2)
+sdef WEBFLUX_HANDLER probe RETURN SpyTimeProbe(T2)
+sdef WEBFLUX_RESUME chain ENTER: ResumeProcessor{keyField="THIS", substitute=false, traceType="async"}
+sdef WEBFLUX_RESUME chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef WEBFLUX_RESUME group http.server
+sdef WEBFLUX_RESUME match 500: reactor.netty.http.server.HttpServerOperations/onInboundNext  (**)**, [a=0x0004,f=0x0019]
+sdef WEBFLUX_RESUME probe ENTER SpyArgProbe(THIS, 0)
+sdef WEBFLUX_RESUME probe ENTER SpyTimeProbe(T1)
+sdef WEBFLUX_RESUME probe ERROR SpyTimeProbe(T2)
+sdef WEBFLUX_RESUME probe RETURN SpyTimeProbe(T2)
+sdef WEBFLUX_UNRESOLVED chain ENTER: custom
+sdef WEBFLUX_UNRESOLVED chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef WEBFLUX_UNRESOLVED group http.server
+sdef WEBFLUX_UNRESOLVED match 500: org.springframework.web.server.adapter.HttpWebHandlerAdapter/handleUnresolvedError  (Lorg/springframework/web/server/ServerWebExchange;Ljava/lang/Throwable;**)**, [a=0x0000,f=0x0019]
+sdef WEBFLUX_UNRESOLVED probe ENTER SpyArgProbe(ERR, 2)
+sdef WEBFLUX_UNRESOLVED probe ENTER SpyArgProbe(EXCHANGE, 1)
+sdef WEBFLUX_UNRESOLVED probe ENTER SpyTimeProbe(T1)
+sdef WEBFLUX_UNRESOLVED probe ERROR SpyTimeProbe(T2)
+sdef WEBFLUX_UNRESOLVED probe RETURN SpyTimeProbe(T2)
+sdef WEBFLUX_UNRESOLVED_OBS chain ENTER: custom
+sdef WEBFLUX_UNRESOLVED_OBS chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef WEBFLUX_UNRESOLVED_OBS group http.server
+sdef WEBFLUX_UNRESOLVED_OBS match 500: org.springframework.web.server.adapter.HttpWebHandlerAdapter/handleUnresolvedError  (Lorg/springframework/web/server/ServerWebExchange;Lorg/springframework/http/server/reactive/observation/ServerRequestObservationContext;Ljava/lang/Throwable;**)**, [a=0x0000,f=0x0019]
+sdef WEBFLUX_UNRESOLVED_OBS probe ENTER SpyArgProbe(ERR, 3)
+sdef WEBFLUX_UNRESOLVED_OBS probe ENTER SpyArgProbe(EXCHANGE, 1)
+sdef WEBFLUX_UNRESOLVED_OBS probe ENTER SpyTimeProbe(T1)
+sdef WEBFLUX_UNRESOLVED_OBS probe ERROR SpyTimeProbe(T2)
+sdef WEBFLUX_UNRESOLVED_OBS probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.proxy.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger org.springframework.web.reactive
+trigger org.springframework.web.server
+trigger reactor.core.scheduler
+trigger reactor.netty.http.server

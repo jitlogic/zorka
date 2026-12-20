@@ -38,6 +38,7 @@ import com.jitlogic.zorka.instrument.libs.QuartzModule;
 import com.jitlogic.zorka.instrument.libs.Spring5Module;
 import com.jitlogic.zorka.instrument.libs.SpringModule;
 import com.jitlogic.zorka.instrument.libs.UnboundidModule;
+import com.jitlogic.zorka.instrument.libs.WebFluxModule;
 import com.jitlogic.zorka.instrument.rest.RestModule;
 import com.jitlogic.zorka.instrument.servers.GlassfishModule;
 import com.jitlogic.zorka.instrument.servers.GrizzlyModule;
@@ -98,6 +99,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("libs/spring", "com.jitlogic.zorka.instrument.libs.SpringModule", ctx -> new SpringModule(ctx), "org.springframework"),
             ModuleCatalog.entry("libs/spring5", "com.jitlogic.zorka.instrument.libs.Spring5Module", ctx -> new Spring5Module(ctx)),
             ModuleCatalog.entry("libs/unboundid", "com.jitlogic.zorka.instrument.libs.UnboundidModule", ctx -> new UnboundidModule(ctx), "com.unboundid.ldap"),
+            ModuleCatalog.entry("libs/webflux", "com.jitlogic.zorka.instrument.libs.WebFluxModule", ctx -> new WebFluxModule(ctx), "org.springframework.web.server", "org.springframework.web.reactive", "reactor.netty.http.server", "reactor.core.scheduler"),
             ModuleCatalog.entry("metrics", "com.jitlogic.zorka.instrument.agent.MetricsModule", ctx -> new MetricsModule(ctx)),
             ModuleCatalog.entry("rest", "com.jitlogic.zorka.instrument.rest.RestModule", ctx -> new RestModule(ctx)),
             ModuleCatalog.entry("servers/glassfish", "com.jitlogic.zorka.instrument.servers.GlassfishModule", ctx -> new GlassfishModule(ctx), "com.sun.enterprise"),

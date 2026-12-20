@@ -18,4 +18,8 @@ public class ExtCalls implements Ext {
     @Override
     public void route(String template) {
     }
+
+    @Override
+    public void exchange(Object exchange, String value) {
+    }
 }

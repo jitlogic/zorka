@@ -9,4 +9,7 @@ public interface Ext {
     void keyed(Object key, String value);
 
     void route(String template);
+
+    /** Sets {@code ext.exchange} on the request of a Spring exchange or decorator ({@code webExchange}). */
+    void exchange(Object exchange, String value);
 }

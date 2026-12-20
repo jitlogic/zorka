@@ -71,7 +71,13 @@ public class HttpExtTestModule extends AgentModule {
                 .include(spy.byMethod(EXT, "keyed")),
             spy.instrument("HTTP_EXT_ROUTE")
                 .onEnter(spy.fetchArg("R", 1), http.serverRoute("R"))
-                .include(spy.byMethod(EXT, "route")));
+                .include(spy.byMethod(EXT, "route")),
+            spy.instrument("HTTP_EXT_EXCHANGE")
+                .onEnter(spy.fetchArg("X", 1), spy.fetchArg("V", 2), (SpyProcessor) rec -> {
+                    http.setServerAttr(http.webExchange(rec.get("X")), "ext.exchange", rec.get("V"));
+                    return rec;
+                })
+                .include(spy.byMethod(EXT, "exchange")));
 
         http.clientGroup().add(
             spy.instrument("HTTP_EXT_OUTER")

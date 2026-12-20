@@ -44,6 +44,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.function.BiConsumer;
 
@@ -108,8 +109,16 @@ public class HttpModule extends AgentModule {
     /** Record field (server, optional): {@code http.request.body.size}. */
     public static final String F_REQ_SIZE = "REQ_SIZE";
 
-    /** Span attribute of a servlet async request: how it ended ({@code complete}, {@code timeout}, {@code error}, {@code abort}). */
+    /**
+     * Span attribute of an async server request: how it ended ({@code complete}, {@code error}, {@code abort}; servlet
+     * async adds {@code timeout}).
+     */
     public static final String ASYNC_OUTCOME = "zorka.http.async.outcome";
+
+    /** Superclass of Spring's exchange decorators, compared by name (no class is loaded). */
+    private static final String EXCHANGE_DECORATOR = "org.springframework.web.server.ServerWebExchangeDecorator";
+    /** Most decorators {@link #webExchange} unwraps. */
+    private static final int MAX_UNWRAP = 16;
 
     /** Record field holding the {@link ServerRequest} of a begin point's record. */
     static final String F_SERVER_STATE = "HTTP_SERVER_STATE";
@@ -166,6 +175,8 @@ public class HttpModule extends AgentModule {
     private final boolean headers;
     private final long traceTime;
     private final Set<String> errorCodes;
+    /** Agent attributes for async server Spans, by name: name and value alternate. */
+    private final String[] agentAttrPairs;
 
     private final String paramPrefix;
     private final List<String> paramIncludes;
@@ -267,6 +278,7 @@ public class HttpModule extends AgentModule {
             cfg.list("http.trace.exclude", "/favicon.ico", "/actuator/prometheus"));
 
         errorCodes = Collections.unmodifiableSet(cfg.set("http.error.codes"));
+        agentAttrPairs = agentAttrPairs(ctx.agentAttrs());
         markRecordError = spy.markError();
         servletHeaders = new ServletHeaders(ctx.dyn());
 
@@ -288,6 +300,21 @@ public class HttpModule extends AgentModule {
         tagsChain = tags ? tagsChain(cfg, spy) : null;
 
         servlet(spy, tracer);
+    }
+
+    /** @return the agent attributes with a value, sorted by name: name and value alternate */
+    private static String[] agentAttrPairs(Map<String, String> attrs) {
+        List<String> ret = new ArrayList<String>();
+        if (attrs == null) {
+            return new String[0];
+        }
+        for (Map.Entry<String, String> e : new TreeMap<String, String>(attrs).entrySet()) {
+            if (e.getValue() != null) {
+                ret.add(e.getKey());
+                ret.add(e.getValue());
+            }
+        }
+        return ret.toArray(new String[0]);
     }
 
     /** @return the include list without the never-captured names (case-insensitive) */
@@ -561,7 +588,8 @@ public class HttpModule extends AgentModule {
             if (trace) {
                 begin.process(rec);
                 agentAttrs.process(rec);
-                serverAttrs(ctx.tracer(), rec);
+                final Tracer t = ctx.tracer();
+                serverAttrs(t::newAttr, rec);
                 if (dtraceIn != null) {
                     Object carrier = rec.get(carrierField);
                     if (carrier != null) {
@@ -587,27 +615,34 @@ public class HttpModule extends AgentModule {
         }
     }
 
-    private static void serverAttrs(Tracer tracer, Map<String, Object> rec) {
-        tracer.newAttr("span.kind", "SERVER");
-        newAttr(tracer, "http.request.method", rec.get(F_METHOD));
-        newAttr(tracer, "url.path", rec.get(F_URI));
-        newAttr(tracer, "url.scheme", rec.get(F_SCHEME));
-        newAttr(tracer, "server.address", rec.get(F_HOST));
+    /** The server attributes from the record's server fields, into a sink (the thread's Span or an Async Span). */
+    private static void serverAttrs(BiConsumer<String, Object> sink, Map<String, Object> rec) {
+        sink.accept("span.kind", "SERVER");
+        strAttr(sink, "http.request.method", rec.get(F_METHOD));
+        strAttr(sink, "url.path", rec.get(F_URI));
+        strAttr(sink, "url.scheme", rec.get(F_SCHEME));
+        strAttr(sink, "server.address", rec.get(F_HOST));
         Object port = rec.get(F_PORT);
         if (port instanceof Number && ((Number) port).intValue() > 0) {
-            tracer.newAttr("server.port", port);
+            sink.accept("server.port", port);
         }
-        newAttr(tracer, "client.address", rec.get(F_PEER));
+        strAttr(sink, "client.address", rec.get(F_PEER));
         Object proto = rec.get(F_PROTO);
         if (proto != null) {
             String p = proto.toString();
             int slash = p.indexOf('/');
-            newAttr(tracer, "network.protocol.version", slash >= 0 ? p.substring(slash + 1) : p);
+            strAttr(sink, "network.protocol.version", slash >= 0 ? p.substring(slash + 1) : p);
         }
-        newAttr(tracer, "user_agent.original", rec.get(F_UA));
+        strAttr(sink, "user_agent.original", rec.get(F_UA));
         Object size = rec.get(F_REQ_SIZE);
         if (size instanceof Number && ((Number) size).longValue() >= 0) {
-            tracer.newAttr("http.request.body.size", ((Number) size).longValue());
+            sink.accept("http.request.body.size", ((Number) size).longValue());
+        }
+    }
+
+    private static void strAttr(BiConsumer<String, Object> sink, String name, Object value) {
+        if (value != null) {
+            sink.accept(name, value.toString());
         }
     }
 
@@ -726,6 +761,18 @@ public class HttpModule extends AgentModule {
         error(request(key), error);
     }
 
+    /**
+     * Sets an exception a framework's error handler saw for the request under {@code key} (else the thread's): it
+     * becomes the request's error only when the terminal event's status is 500 or more, or there is none (the
+     * exception's own status is never read: the handler decides the response).
+     */
+    public void setServerErrorCandidate(Object key, Object error) {
+        ServerRequest r = request(key);
+        if (r != null && error != null && !r.isClaimed()) {
+            r.errorCandidate = error;
+        }
+    }
+
     private static void error(ServerRequest r, Object error) {
         if (r != null && error != null && !r.isClaimed()) {
             r.error = error;
@@ -772,6 +819,121 @@ public class HttpModule extends AgentModule {
         boundServer.remove();
     }
 
+    // Async server requests (WEBFLUX): a request with no thread binding, ended by endServer
+
+    /**
+     * Async server begin point, for servers whose request is no thread's call (Reactor Netty): drops nothing; skips a
+     * request whose {@code URI} is excluded by {@code http.trace.include/exclude}, and one met while the thread is
+     * bound to a server request ({@link #serverActive()}: a servlet-hosted stack). Else opens the request state under
+     * the key in {@code keyField} (no thread binding, so {@link #endServer} ends it from any thread), counts it in
+     * {@code http.server.active_requests} and, with {@code http.trace}, begins an {@code http} Async Span keyed by it
+     * with the server attributes of the server fields ({@code METHOD}, {@code URI}, {@code SCHEME}, {@code HOST},
+     * {@code PORT}, {@code PEER}, {@code PROTO}, {@code UA}, {@code REQ_SIZE}); with distributed tracing the trace
+     * context of the carrier in {@code carrierField}, read through {@code access}, is its remote parent.
+     *
+     * @param keyField     record field of the primary key (the server's own request object)
+     * @param carrierField record field of the request headers carrier (null: none)
+     * @param access       reads the carrier
+     */
+    public SpyProcessor serverBeginAsync(final String keyField, final String carrierField, final CarrierAccess access) {
+        return rec -> {
+            try {
+                if (serverActive() || uriQualifier.process(rec) == null) {
+                    return rec;
+                }
+                Object m = rec.get(F_METHOD);
+                beginAsync(rec.get(keyField), m != null ? m.toString() : null,
+                    carrierField != null ? rec.get(carrierField) : null, access, rec);
+            } catch (RuntimeException e) {
+                // never into the application
+            }
+            return rec;
+        };
+    }
+
+    /**
+     * Direct form of {@link #serverBeginAsync(String, String, CarrierAccess)}: the key is the carrier, no server field
+     * is read (add attributes with the keyed setters).
+     *
+     * @return true when a request was opened under {@code key}; false for a null key or one already registered
+     */
+    public boolean serverBeginAsync(Object key, CarrierAccess access) {
+        return beginAsync(key, null, key, access, null);
+    }
+
+    private boolean beginAsync(Object key, String method, Object carrier, CarrierAccess access,
+                               Map<String, Object> fields) {
+        if (key == null || registry.get(key) != null) {
+            return false;
+        }
+        ServerRequest r = new ServerRequest(System.nanoTime(), method, trace);
+        if (!registry.put(key, r)) {
+            return false;
+        }
+        r.asyncKey(key);
+        r.pending = true;
+        r.dispatched();
+        activeRequests.increment();
+        if (trace) {
+            final Tracer tracer = ctx.tracer();
+            tracer.asyncSpanBeginFrom(TraceTypes.HTTP, key, dtrace ? carrier : null, access);
+            for (int i = 0; i < agentAttrPairs.length; i += 2) {
+                tracer.asyncSpanAttr(key, agentAttrPairs[i], agentAttrPairs[i + 1]);
+            }
+            if (fields != null) {
+                serverAttrs((n, v) -> tracer.asyncSpanAttr(key, n, v), fields);
+            } else {
+                tracer.asyncSpanAttr(key, "span.kind", "SERVER");
+            }
+        }
+        return true;
+    }
+
+    /** Registers the open request under {@code existingKey} under one more key, from any thread. */
+    public void serverKey(Object existingKey, Object newKey) {
+        ServerRequest r = existingKey != null ? registry.get(existingKey) : null;
+        if (r != null && !r.isClaimed()) {
+            registry.put(newKey, r);
+        }
+    }
+
+    /**
+     * @return the registry key of a Spring {@code ServerWebExchange} or of any decorator of it: the unwrapped exchange
+     *         ({@code ServerWebExchangeDecorator.getDelegate()} until not a decorator) when a request is registered
+     *         under it, else the native request of its {@code getRequest()} (the server's own request: a Reactor
+     *         Netty request, or a servlet request of a servlet-hosted stack), else the unwrapped exchange; null for
+     *         null. Keyed setters given a key without a request use the thread's request.
+     */
+    public Object webExchange(Object exchange) {
+        if (exchange == null) {
+            return null;
+        }
+        Dyn dyn = ctx.dyn();
+        Object x = exchange;
+        for (int i = 0; i < MAX_UNWRAP && isDecorator(x.getClass()); i++) {
+            Object d = dyn.call(x, "getDelegate");
+            if (d == null) {
+                break;
+            }
+            x = d;
+        }
+        if (registry.get(x) != null) {
+            return x;
+        }
+        Object req = dyn.get(x, "request");
+        Object nat = req != null ? dyn.get(req, "nativeRequest") : null;
+        return nat != null ? nat : x;
+    }
+
+    private static boolean isDecorator(Class<?> c) {
+        for (Class<?> k = c; k != null; k = k.getSuperclass()) {
+            if (EXCHANGE_DECORATOR.equals(k.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Terminal event of the request under {@code key}, from any thread: status, error, metric, keys removed; when
      * its dispatch has returned, the attributes go to the key's Async Span, which is ended.
@@ -781,9 +943,22 @@ public class HttpModule extends AgentModule {
      * @return true only for the call that ended the request
      */
     public boolean endServer(Object key, Object status, Object error) {
+        return endServer(key, status, error, null);
+    }
+
+    /**
+     * {@link #endServer(Object, Object, Object)} that also sets {@value #ASYNC_OUTCOME} to {@code outcome} (when not
+     * null), only for the call that ended the request: a terminal event that lost the race never overwrites it.
+     *
+     * @return true only for the call that ended the request
+     */
+    public boolean endServer(Object key, Object status, Object error, String outcome) {
         ServerRequest r = registry.get(key);
         if (r == null || !terminal(r, status, error, null)) {
             return false;
+        }
+        if (outcome != null) {
+            r.attr(ASYNC_OUTCOME, outcome);
         }
         if (r.ended()) {
             Object k = r.asyncKey();
@@ -809,6 +984,9 @@ public class HttpModule extends AgentModule {
             r.error = error;
         }
         String st = r.status != null ? r.status.toString() : null;
+        if (r.error == null && r.errorCandidate != null && (st == null || statusCode(st) >= 500)) {
+            r.error = r.errorCandidate;
+        }
         Object err = r.error;
         String errorType = err instanceof Throwable ? err.getClass().getName()
             : err != null ? err.toString() : st != null && errorCodes.contains(st) ? st : null;

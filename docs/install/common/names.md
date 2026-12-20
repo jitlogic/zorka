@@ -127,7 +127,9 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `spring.mvc.view.render_duration`: the time in seconds Spring MVC spent in `DispatcherServlet.render`, view resolution included (a double).
 
-* `zorka.http.async.outcome`: how a servlet async request ended, on its `http` server Span (Tomcat, Jetty, Undertow; see `http.server`).
+* `zorka.http.async.outcome`: how an async server request ended, on its `http` server Span: `complete`, `error` or `abort` (cancel or client abort); servlet async (Tomcat, Jetty, Undertow) adds `timeout`. Set by the terminal event that ended the request (see `http.server`).
+
+* `netty.eventloop.group`: label of `netty.eventloop.pending_tasks`: the thread-name prefix of a Reactor Netty loop group (`reactor-http-nio`).
 
 ## Attribute values
 
@@ -145,13 +147,13 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `db.system.name=infinispan`: the value of `db.system.name` on Spans and metrics of Infinispan cache calls.
 
-* `zorka.http.async.outcome=complete`: the servlet async request was completed by the application.
+* `zorka.http.async.outcome=complete`: the async server request completed: a servlet async request was completed by the application, or the response of a WebFlux request was written.
 
 * `zorka.http.async.outcome=timeout`: the container's async timeout ended the servlet async request.
 
-* `zorka.http.async.outcome=error`: an error ended the servlet async request.
+* `zorka.http.async.outcome=error`: an error ended the async server request (for WebFlux: a handler or write error).
 
-* `zorka.http.async.outcome=abort`: an I/O error (a client that went away) ended the servlet async request.
+* `zorka.http.async.outcome=abort`: the client went away before the response completed (for servlet async: an I/O error), or the async server request was cancelled.
 
 ## Metrics
 
@@ -162,6 +164,10 @@ Attributes of a Span that are not OpenTelemetry names.
 * `jaxrs.server.request.duration`: the duration of a JAX-RS (Jersey, CXF REST) server request in seconds, per HTTP method; a histogram with an error count.
 
 * `soap.server.request.duration`: the duration of a SOAP service call (Axis2, CXF) in seconds, per `rpc.service` and `rpc.method`.
+
+* `netty.eventloop.pending_tasks`: the tasks waiting in the loops of a Reactor Netty event-loop group, per `netty.eventloop.group` (a gauge; server and client share the loops).
+
+* `netty.server.connection.count`: the open connections of a Reactor Netty server, per `server.port` (a gauge).
 
 * `zorka.tag.duration`: the duration in seconds of calls, by `zorka.tag.group` and `zorka.tag` (Zabbix family `zorka.tag`), e.g. per tag of a classifier (`http.tags`).
 
@@ -208,6 +214,10 @@ Attributes of a Span that are not OpenTelemetry names.
 * `jvm`: keys about the JVM (`jvm.memutil`, `jvm.heaputil`, `jvm.fdutil`, `jvm.thread.monitor.avg1|avg5|avg15`).
 
 * `tomcat`: the keys that read the MBeans of Tomcat itself: `tomcat.thread_util`, `tomcat.servlet.discovery`, `tomcat.servlet.requests`, `tomcat.servlet.errors`, `tomcat.servlet.time`, `tomcat.servlet.peak`, `tomcat.jsp.discovery`, `tomcat.jsp.count`, `tomcat.jsp.reloads`.
+
+* `netty.eventloops`: `netty.eventloops.value[<group>]` (metric `netty.eventloop.pending_tasks`) and `netty.eventloops.discovery` (macro `{#GROUP}`).
+
+* `netty.server.connections`: `netty.server.connections.value[<port>]` (metric `netty.server.connection.count`) and `netty.server.connections.discovery` (macro `{#PORT}`).
 
 ## Trace Types
 

@@ -2,7 +2,7 @@
 layout: docs
 title: "Probe Group http.server"
 short: "http.server"
-comment: "servlet containers, Tomcat, Jetty, Undertow, Spring MVC, WebLogic and Grizzly"
+comment: "servlet containers, Tomcat, Jetty, Undertow, Spring MVC, Spring WebFlux on Reactor Netty, WebLogic and Grizzly"
 doc-level: 3
 doc-idx-1: 10
 doc-idx-2: 60
@@ -13,8 +13,8 @@ The Probe Group `http.server` traces and counts the HTTP requests a JVM serves. 
 one call in `http.server.request.duration`, however many begin points it passes: a request that enters through the
 Tomcat engine valve and then reaches a servlet is begun by the valve, and the servlet's Probe runs as an inner call
 of it. Its settings are read by Module `http`, which the container Modules (`apache/catalina`, `servers/jetty`,
-`servers/undertow`, `servers/wls`, `servers/grizzly`), `libs/spring5` and `http/spring-mvc` create; Module `http` is itself created by
-its Module Triggers `javax.servlet` and `jakarta.servlet`.
+`servers/undertow`, `servers/wls`, `servers/grizzly`), `libs/spring5`, `http/spring-mvc` and `libs/webflux` create; Module `http` is
+itself created by its Module Triggers `javax.servlet` and `jakarta.servlet`.
 
 ## Key and default
 
@@ -29,7 +29,8 @@ its Module Triggers `javax.servlet` and `jakarta.servlet`.
 ## Libraries and Boot lines
 
 - Servlet API `javax.servlet` up to 4.0 and `jakarta.servlet` from 5.0 (Probe `SERVLET_HTTP` serves both). Tomcat (embedded or standalone), Jetty with the `org.eclipse.jetty.servlet` handler (9 to 11) or the `org.eclipse.jetty.ee10.servlet` / `org.eclipse.jetty.ee11.servlet` handlers (12.0, 12.1), Undertow with `undertow-servlet`, Spring Web MVC (`spring-webmvc`) from 5.x, Oracle WebLogic and Grizzly (GlassFish).
-- Boot lines: the servlet API, `tomcat-embed-core`, `jetty-servlet` (3.0, 3.1), `jetty-ee10-servlet` (3.2 to 3.5), `jetty-ee11-servlet` (4.x), `undertow-core` with `undertow-servlet` (up to 3.5) and `spring-webmvc` are managed by the Boot lines. WebLogic and Grizzly are not managed by any Boot line; no e2e stack.
+- Spring WebFlux on Reactor Netty (Module `libs/webflux`): `spring-web` and `spring-webflux` 6.0 to 7.1, `reactor-netty-http` 1.1 to 1.4 (Netty 4.1 and 4.2), `reactor-core` 3.5 to 3.9.
+- Boot lines: `spring-webflux`, `reactor-netty-http` and `reactor-core` are managed by every Boot line 3.0 to 4.2. The servlet API, `tomcat-embed-core`, `jetty-servlet` (3.0, 3.1), `jetty-ee10-servlet` (3.2 to 3.5), `jetty-ee11-servlet` (4.x), `undertow-core` with `undertow-servlet` (up to 3.5) and `spring-webmvc` are managed by the Boot lines. WebLogic and Grizzly are not managed by any Boot line; no e2e stack.
 
 ## Probes
 
@@ -40,6 +41,13 @@ its Module Triggers `javax.servlet` and `jakarta.servlet`.
 - Probe `SPRING_MVC_HANDLER` (Module `http/spring-mvc`): hooks `org.springframework.web.servlet.DispatcherServlet#getHandler`; records the route (`http.route`) and, for an annotated controller method, `code.function.name` (`<controller class>.<method>`). Not a begin point: it runs inside the request's server Span. It records no arguments and no result.
 - Probe `SPRING_MVC_EXCEPTION` (Module `http/spring-mvc`): hooks `DispatcherServlet#processHandlerException`; marks the request as failed (`error.type` is the exception class) when the exception is resolved into a status of 500 or more, or when no resolver resolves it and `DispatcherServlet` rethrows it. An exception resolved into a status below 500 (a `409` answered by an `@ExceptionHandler`) records no `error.type`.
 - Probe `SPRING_MVC_RENDER` (Module `http/spring-mvc`): hooks `DispatcherServlet#render`; records `spring.mvc.view.name` and `spring.mvc.view.render_duration`. It reads no model value and no rendered output.
+- Probe `WEBFLUX_BEGIN` (Module `libs/webflux`): hooks the exit of the constructors of `reactor.netty.http.server.HttpServerOperations` whose first argument is the `Connection` (not the copy constructor of a WebSocket upgrade); begins the request of Reactor Netty as an `http` Async Span keyed by that operations object, continuing the incoming trace context. Skipped inside a servlet request (servlet-hosted WebFlux) and for paths excluded by `http.trace.exclude`.
+- Probe `WEBFLUX_EXCHANGE` (Module `libs/webflux`): hooks `org.springframework.web.server.adapter.HttpWebHandlerAdapter#createExchange`; the exchange becomes a second key of the request.
+- Probe `WEBFLUX_HANDLER` (Module `libs/webflux`): hooks every `org.springframework.web.reactive.HandlerAdapter#handle`; records `http.route` from the best matching pattern (annotated and functional endpoints) and `code.function.name` for an annotated controller method.
+- Probes `WEBFLUX_EXCEPTION`, `WEBFLUX_UNRESOLVED`, `WEBFLUX_UNRESOLVED_OBS` (Module `libs/webflux`): hook every `org.springframework.web.server.WebExceptionHandler#handle` (Spring Boot's error handler included) and `HttpWebHandlerAdapter#handleUnresolvedError` (the Framework 6.0 form and the 6.1+ form); keep the exception for the request, and record it as `error.type` only when the response status is 500 or more, or the request ends without a status (an exception the handlers answer with a 4xx records none, whatever its own status).
+- Probes `WEBFLUX_END`, `WEBFLUX_ERROR`, `WEBFLUX_ABORT`, `WEBFLUX_ABORT_INTERNAL` (Module `libs/webflux`): hook the terminal callbacks of the operations object: `onOutboundComplete` (the response is written), `ChannelOperations#onError` and `onOutboundError` (a handler or write error), `onInboundClose`, `ChannelOperations#dispose`, `ChannelOperations#terminate` and `terminateInternal` (Reactor Netty 1.1.24 and later; a cancel or a client abort). The first one ends the request; the later ones change nothing.
+- Probes `WEBFLUX_RESUME`, `REACTOR_HANDOFF`, `REACTOR_RESUME`, `REACTOR_HANDOFF_VT`, `REACTOR_RESUME_VT` (Module `libs/webflux`): hand the request's context over to the event loop and to Reactor scheduler threads (see Spring WebFlux).
+- Probes `NETTY_LOOPS`, `NETTY_ACCEPT`, `NETTY_INACTIVE` (Module `libs/webflux`): hook `reactor.netty.resources.LoopResources#onServer`, `onClient` and `onServerSelect`, `reactor.netty.transport.ServerTransport$Acceptor#channelRead` and `reactor.netty.channel.ChannelOperationsHandler#channelInactive`; feed the Reactor Netty gauges.
 - Probe `WLS_HTTP` (Module `servers/wls`) and Probe `GRIZZLY_HTTP` (Module `servers/grizzly`): count the requests of WebLogic and Grizzly in the metrics of the group, with route `(unmatched)`.
 
 ## Servlet containers
@@ -75,7 +83,7 @@ Jetty 9 and 10 and the `javax` Undertow of Boot 2.7 match the same names.
 
 ## Trace Types and attributes
 
-- Trace Type `http`; technology attribute `span.kind` (`SERVER`); attributes `http.request.method`, `url.path` (the path, never the query), `url.scheme`, `server.address`, `server.port`, `client.address`, `network.protocol.version`, `user_agent.original`, `http.request.body.size` (when the request declares a length), `http.response.status_code`, `http.route` (when a framework Module sets the route template, for example Spring MVC), `enduser.id` (the authenticated user), `error.type` and `exception.message` (a failed request), `servlet.info` (a servlet that no container Probe begun), `zorka.http.async.outcome` (a servlet async request, see Servlet containers); Trace Type `async` for a redispatch of a servlet async request. With capture switched on: `http.request.header.<key>`, `http.response.header.<key>`, `http.request.param.<key>`, `http.request.cookie.<key>`, `http.response.cookie.<key>`. Names are described in `install/common/names.md`.
+- Trace Type `http`; technology attribute `span.kind` (`SERVER`); attributes `http.request.method`, `url.path` (the path, never the query), `url.scheme`, `server.address`, `server.port`, `client.address`, `network.protocol.version`, `user_agent.original`, `http.request.body.size` (when the request declares a length), `http.response.status_code`, `http.route` (when a framework Module sets the route template, for example Spring MVC), `enduser.id` (the authenticated user), `error.type` and `exception.message` (a failed request), `servlet.info` (a servlet that no container Probe begun), `zorka.http.async.outcome` (an async request, see Servlet containers and Spring WebFlux); Trace Type `async` for a redispatch of a servlet async request. With capture switched on: `http.request.header.<key>`, `http.response.header.<key>`, `http.request.param.<key>`, `http.request.cookie.<key>`, `http.response.cookie.<key>`. Names are described in `install/common/names.md`.
 - Other Modules add to the server Span through Module `http`: an attribute, the route and a handled error, from the request thread or, after the request was registered under a key, from any thread. The request ends once, at its terminal event, whichever thread reports it.
 
 ## Spring MVC
@@ -87,15 +95,30 @@ Module `http/spring-mvc` (Module Trigger `org.springframework.web.servlet`) adds
 - `error.type`: follows the OpenTelemetry HTTP rules. An exception resolved into a 4xx response records none; a resolved 5xx and an unresolved exception record the exception class. The request still ends in exactly one terminal event, with the status the application sent.
 - `spring.mvc.view.name`: the view of the response: its name (`mvc/greeting`), `redirect` or `forward` for a name that starts with `redirect:` or `forward:` (the rest can carry URLs, ids and query strings), or the simple class name of a `View` object that has no name. `spring.mvc.view.render_duration`: seconds spent in `DispatcherServlet.render`, view resolution included. The view is recorded in every dispatch type; a later render (an error view) overwrites the earlier one.
 
+## Spring WebFlux
+
+Module `libs/webflux` (Module Triggers `org.springframework.web.server`, `org.springframework.web.reactive`,
+`reactor.netty.http.server`, `reactor.core.scheduler`) traces Spring WebFlux served by Reactor Netty. One registration
+serves Spring Framework 6.0 to 7.1 and Reactor Netty 1.1 to 1.4.
+
+- Each request is one `http` server Span, an Async Span begun when Reactor Netty creates the request's operations object and ended by its terminal event, on whichever thread it happens. Its attributes are those of the server requests above, plus `zorka.http.async.outcome`: `complete` (the response was written, a 500 written by an error handler included), `error` (a handler or write error) or `abort` (a cancel or a client abort before the response completed). A handler error before the status line was sent has `http.response.status_code` 500 while the connection is open (Reactor Netty answers 500); on a closed connection, and for an abort before the status line was sent, there is none.
+- Keys: the request is registered under the Reactor Netty operations object (what Spring's `getNativeRequest()` and `getNativeResponse()` return) and under the `ServerWebExchange` Spring makes for it. Other Modules reach it through `HttpModule.webExchange(exchange)`, which unwraps exchange decorators (`exchange.mutate()`).
+- Hand-off: each inbound message of the request (its head, body chunks) runs its synchronous part of the pipeline (mapping, argument resolution, controller) in a child Span of Trace Type `async` with a Call Tree, below the server Span. Each task that a Reactor scheduler makes while the thread is in such a Span (`publishOn`, `subscribeOn`, `delay`, timeouts, `Schedulers.fromExecutor`, Spring's blocking execution) is resumed on the scheduler thread in a child Span of its own, so WebClient calls made there belong to the request's trace. Tasks are never wrapped; one table operation per scheduled task. Resumed Spans of one request join its trace; at most 256 Spans wait for their trace to end (the Async Span limit), so a very long upload or stream drops the later ones.
+- `http.route` and `code.function.name` as for Spring MVC; a request that no handler mapping matched has no `http.route` and is counted with route `(unmatched)`.
+- Servlet-hosted WebFlux (on Tomcat, Jetty or Undertow through the servlet adapter) has no Reactor Netty request: the servlet's server Span is the request's Span, and the route and handler land on it.
+- Nothing is added to the application: no Reactor operator, subscriber or `WebFilter`, no listener on channels, nothing read from or registered into the `ObservationRegistry`.
+
 ## Metrics
 
 - Metric `http.server.request.duration` (seconds, per request): Prometheus `http_server_request_duration_seconds` with labels `http_request_method`, `http_route` and `http_response_status_code` (and `error_type` for failed requests); a request without a route has route `(unmatched)`. Zabbix keys `http.server.calls[{#METHOD},{#ROUTE},{#STATUS_CODE}]`, `http.server.errors`, `http.server.time`, `http.server.max`, `http.server.avg1`, `http.server.avg5`, `http.server.avg15`, `http.server.threads` and `http.server.discovery`, LLD macros `{#METHOD}`, `{#ROUTE}`, `{#STATUS_CODE}`; missing arguments sum all series. `http.server.threads` is not measured for this group and reads 0: the requests in progress are `http.server.active_requests`.
 - Metric `http.server.active_requests` (requests in progress): Prometheus `http_server_active_requests`; Zabbix key `http.server.active_requests.value[]`.
+- Metric `netty.eventloop.pending_tasks` (tasks, Module `libs/webflux`): the tasks waiting in the loops of a Reactor Netty event-loop group, summed per group and read at each collection; server and client share the loops. Prometheus `netty_eventloop_pending_tasks` with label `netty_eventloop_group` (the loops' thread-name prefix: `reactor-http-nio`, or `reactor-http-epoll` where Reactor Netty uses the native transport, as on Linux); Zabbix keys `netty.eventloops.value[{#GROUP}]` and `netty.eventloops.discovery`.
+- Metric `netty.server.connection.count` (connections, Module `libs/webflux`): the open connections of a Reactor Netty server, per local port, counted at accept and at close. Prometheus `netty_server_connection_count` with label `server_port`; Zabbix keys `netty.server.connections.value[{#PORT}]` and `netty.server.connections.discovery`. Connections accepted before the agent started are not counted.
 - Metric `zorka.tag.duration` (seconds, only with `http.tags`): Prometheus `zorka_tag_duration_seconds` with labels `zorka_tag_group` (`http`) and `zorka_tag`; Zabbix keys `zorka.tag.calls[{#GROUP},{#TAG}]` and the other `zorka.tag` keys.
 
 ## Template
 
-- File `templates/zabbix7/zorka_http_server.yaml`; templates `Zorka http.server` and `Zorka http.server active`; items of the calls, errors and times of all requests, peak threads (reads 0, see Metrics), the requests in progress, and discovery of the series by method, route and status code.
+- File `templates/zabbix7/zorka_http_server.yaml`; templates `Zorka http.server` and `Zorka http.server active`; items of the calls, errors and times of all requests, peak threads (reads 0, see Metrics), the requests in progress, and discovery of the series by method, route and status code; the Reactor Netty pending tasks per loop group and open connections per port, with their discovery.
 
 ## Limits
 
@@ -108,4 +131,5 @@ Module `http/spring-mvc` (Module Trigger `org.springframework.web.servlet`) adds
 - Undertow: a redispatch that runs on another thread before the first dispatch has returned begins no second server
   Span, but it also makes no `async` child Span: its Call Tree is not recorded.
 - Spring MVC: the render Probe does not depend on the template engine, but only Thymeleaf is tested; handler arguments, results and a per-handler metric are not recorded.
-- Not covered: request and response bodies; the query string (never recorded); reactive servers (WebFlux on Netty), which a later Module adds through the same request state. Unsupported backends: see `docs/UNSUPPORTED_BACKENDS.md`.
+- Spring WebFlux: only on Reactor Netty and servlet containers; WebFlux on Undertow or Jetty 12 core handlers has no Async Span. A request that never reaches a terminal callback (a WebSocket upgrade) ends at `tracer.async.timeout` without a metric call. WebClient, streaming responses, codecs and WebSockets are not covered by these Probes. Each request sends at least two trace records (its server Span and the Span of the event loop), so bursts fill the trace output queue (`tracer.net.http.qlen`, 64 records) twice as fast as servlet requests; records that find it full are dropped.
+- Not covered: request and response bodies; the query string (never recorded). Unsupported backends: see `docs/UNSUPPORTED_BACKENDS.md`.

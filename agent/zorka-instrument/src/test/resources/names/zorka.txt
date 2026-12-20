@@ -58,6 +58,7 @@ spring.data.operation
 spring.mvc.view.name
 spring.mvc.view.render_duration
 zorka.http.async.outcome
+netty.eventloop.group
 
 [values]
 rpc.system=ejb
@@ -78,6 +79,8 @@ job.duration
 zorka.tag.duration
 jaxrs.server.request.duration
 soap.server.request.duration
+netty.eventloop.pending_tasks
+netty.server.connection.count
 
 [zabbix]
 messaging.process
@@ -101,3 +104,5 @@ http.client
 jaxrs.server
 soap.server
 tomcat
+netty.eventloops
+netty.server.connections

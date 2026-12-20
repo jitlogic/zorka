@@ -1,4 +1,4 @@
-# Zorka agent templates for Zabbix 7.0: Zabbix families http.server, http.server.active_requests.
+# Zorka agent templates for Zabbix 7.0: Zabbix families http.server, http.server.active_requests, netty.eventloops, netty.server.connections.
 zabbix_export:
   version: '7.0'
   template_groups:
@@ -8,7 +8,7 @@ zabbix_export:
   - uuid: 847117f718c44939bd7839cb4117e9a1
     template: Zorka http.server
     name: Zorka http.server
-    description: 'Zabbix families http.server, http.server.active_requests. Passive checks: link either this template or "Zorka http.server active", never both.'
+    description: 'Zabbix families http.server, http.server.active_requests, netty.eventloops, netty.server.connections. Passive checks: link either this template or "Zorka http.server active", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -56,6 +56,14 @@ zabbix_export:
     - uuid: 3b31ba7a7ec544679685fe81959120ee
       name: http.server active requests
       key: http.server.active_requests.value[]
+      history: 10d
+    - uuid: bcca1c04edfb4e17a741a996ec23728c
+      name: netty.eventloops pending tasks
+      key: netty.eventloops.value[]
+      history: 10d
+    - uuid: 5ec4ba639aaa46baa630bd61c1e4adca
+      name: netty.server.connections open connections
+      key: netty.server.connections.value[]
       history: 10d
     discovery_rules:
     - uuid: 603613bb8aa14a1d8ce11a796a468814
@@ -106,10 +114,32 @@ zabbix_export:
         name: http.server peak threads {#METHOD} {#ROUTE} {#STATUS_CODE}
         key: http.server.threads[{#METHOD},{#ROUTE},{#STATUS_CODE}]
         history: 10d
+    - uuid: d35361894a1248579b09f649ffe6e3dc
+      name: netty.eventloops discovery
+      key: netty.eventloops.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of netty.eventloops: netty.eventloop.group.'
+      item_prototypes:
+      - uuid: 75ffd0c1313f4e5a9d8832b3048de579
+        name: netty.eventloops pending tasks {#GROUP}
+        key: netty.eventloops.value[{#GROUP}]
+        history: 10d
+    - uuid: 75c1681c799f4d9bb167a17e4cc6b579
+      name: netty.server.connections discovery
+      key: netty.server.connections.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of netty.server.connections: server.port.'
+      item_prototypes:
+      - uuid: 15390ef914f146bca360b42b0e08a386
+        name: netty.server.connections open connections {#PORT}
+        key: netty.server.connections.value[{#PORT}]
+        history: 10d
   - uuid: d4c93d1109ba483197d594d8ee81650a
     template: Zorka http.server active
     name: Zorka http.server active
-    description: 'Zabbix families http.server, http.server.active_requests. Active checks: link either this template or "Zorka http.server", never both.'
+    description: 'Zabbix families http.server, http.server.active_requests, netty.eventloops, netty.server.connections. Active checks: link either this template or "Zorka http.server", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -166,6 +196,16 @@ zabbix_export:
       name: http.server active requests
       type: ZABBIX_ACTIVE
       key: http.server.active_requests.value[]
+      history: 10d
+    - uuid: d2ea7a7fa4e0489b8a584adfa042687a
+      name: netty.eventloops pending tasks
+      type: ZABBIX_ACTIVE
+      key: netty.eventloops.value[]
+      history: 10d
+    - uuid: 88e2bbb8b69c4a61822d3c5dd228651c
+      name: netty.server.connections open connections
+      type: ZABBIX_ACTIVE
+      key: netty.server.connections.value[]
       history: 10d
     discovery_rules:
     - uuid: 8f4e4200c3db4ea3a1da321ee8a17287
@@ -224,4 +264,30 @@ zabbix_export:
         name: http.server peak threads {#METHOD} {#ROUTE} {#STATUS_CODE}
         type: ZABBIX_ACTIVE
         key: http.server.threads[{#METHOD},{#ROUTE},{#STATUS_CODE}]
+        history: 10d
+    - uuid: 4c4d0504cab3442fb5f5c94b54c48e58
+      name: netty.eventloops discovery
+      type: ZABBIX_ACTIVE
+      key: netty.eventloops.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of netty.eventloops: netty.eventloop.group.'
+      item_prototypes:
+      - uuid: 9ac1bff2cf2c4e9b8183ea8a838fd3a7
+        name: netty.eventloops pending tasks {#GROUP}
+        type: ZABBIX_ACTIVE
+        key: netty.eventloops.value[{#GROUP}]
+        history: 10d
+    - uuid: 50f5c1166c904335bbd56abb4f469e1d
+      name: netty.server.connections discovery
+      type: ZABBIX_ACTIVE
+      key: netty.server.connections.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of netty.server.connections: server.port.'
+      item_prototypes:
+      - uuid: 5becf3697b6448ea975d5f37973a9fac
+        name: netty.server.connections open connections {#PORT}
+        type: ZABBIX_ACTIVE
+        key: netty.server.connections.value[{#PORT}]
         history: 10d

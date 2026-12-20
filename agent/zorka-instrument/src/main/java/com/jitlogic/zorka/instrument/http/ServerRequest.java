@@ -55,6 +55,8 @@ final class ServerRequest extends RegistryEntry {
 
     volatile Object status;
     volatile Object error;
+    /** An exception a framework's error handler saw; the error only when the response status is 500+ or none. */
+    volatile Object errorCandidate;
     /** {@code error.type} decided by the terminal event; null for a success. */
     volatile String errorType;
     volatile String route;
