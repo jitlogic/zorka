@@ -16,22 +16,27 @@ Module Trigger is `org.apache.cxf`). To create it explicitly, list it in `module
 
     modules = init, apache/tomcat, apache/cxf
 
-Most of [SOAP](../probes/soap.md) and [REST](../probes/jaxrs.md) configuration properties work for CXF except for
-statistics. This is because CXF uses common request processing chain for all protocols and statistics are collected
-in single place. CXF statistics are collected in CXF-specific mbeans and have dedicated zabbix template.
-
-### Intercepting incoming and outgoing messages
-
-Note that CXF integration intercepts input and output streams in CXF message processing chain and installs
-its own wrappers in place of intercepted streams. This is relatively fresh functionality, so be sure to test your
-application thoroughly prior to enabling CXF support in production setting.
+The CXF Probes belong to the Probe Groups [SOAP](../probes/soap.md) (`CXF_SOAP_SERVICE`, `CXF_WS_CLIENT`) and
+[REST](../probes/jaxrs.md) (`CXF_REST_SERVICE`). CXF uses one request processing chain for all protocols, so its
+statistics and tracing are switched by the keys below, not by `soap.stats`, `rest.stats` or `rest.trace`.
 
 ### Configuration options
 
-* `cxf.stats = yes` - enables or disables statistics aggregation;
+* `cxf.stats = yes` - enables or disables CXF statistics, which are the metrics `soap.server.request.duration` and
+`jaxrs.server.request.duration`;
 
-* `cxf.stats.mbean` - obsolete: SOAP messages are counted in the metric `soap.server.request.duration` and REST ones
-in `jaxrs.server.request.duration`; the agent logs a warning when the key is set;
+* `soap.instrument = yes` - registers the Probes `CXF_SOAP_SERVICE` and `CXF_WS_CLIENT` (see [SOAP](../probes/soap.md));
+
+* `jaxrs.instrument = yes` - registers the Probe `CXF_REST_SERVICE` (see [REST](../probes/jaxrs.md));
+
+* `soap.trace = ${tracer}` - enables or disables tracing of SOAP and REST messages on the server and of web service
+client calls;
+
+* `soap.trace.time = ${tracer.min.trace.time}` - minimum trace time of SOAP server and client traces, in milliseconds;
+
+* `rest.trace.time = ${tracer.min.trace.time}` - minimum trace time of REST server traces, in milliseconds;
+
+* `cxf.stats.mbean` - obsolete and ignored (logs a warning when set): statistics are the metrics named above;
 
 ### Zabbix keys
 
