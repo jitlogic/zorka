@@ -169,4 +169,32 @@ public class PrometheusPushOutputUnitTest {
         String legacy = render(Arrays.asList(ps));
         assertTrue(legacy, legacy.contains("legacy_metric_calls{name=\"a\\\"b\\\\c\\nd\"} 1"));
     }
+
+    /** A legacy sample as the perfmon scanners emit it: its template, the metric with its attributes, the value. */
+    private static PerfSample legacy(String type, String name, String units, Map<String, Object> attrs, Number value) {
+        MetricTemplate mt = new MetricTemplate("test", name, "Legacy", units, type);
+        PerfSample ps = new PerfSample(0, value);
+        ps.setMetric(new Metric(mt, name, "Legacy", "test", attrs));
+        return ps;
+    }
+
+    @Test
+    public void testLegacySampleWithoutAttributesHasNoBraceAndTypeNameIsTheSampleName() {
+        String text = render(map("prefix", "app"), null, null, map(),
+                Arrays.asList(legacy("counter", "legacy.metric", "calls", new TreeMap<String, Object>(), 1L)));
+        assertEquals("# HELP app_legacy_metric_calls Legacy\n"
+                + "# TYPE app_legacy_metric_calls counter\n"
+                + "app_legacy_metric_calls 1\n", text);
+    }
+
+    @Test
+    public void testLegacySummaryWithoutAttributesHasOneTypeLineNamedLikeItsSamples() {
+        String text = render(map("prefix", "app"), null, null, map(), Arrays.asList(
+                legacy("summary/count", "legacy.latency", "s", new TreeMap<String, Object>(), 2L),
+                legacy("summary/sum", "legacy.latency", "s", new TreeMap<String, Object>(), 0.5)));
+        assertEquals("# HELP app_legacy_latency_s Legacy\n"
+                + "# TYPE app_legacy_latency_s summary\n"
+                + "app_legacy_latency_s_count 2\n"
+                + "app_legacy_latency_s_sum 0.5\n", text);
+    }
 }

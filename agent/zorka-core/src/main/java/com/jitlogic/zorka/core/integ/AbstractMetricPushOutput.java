@@ -213,11 +213,13 @@ public abstract class AbstractMetricPushOutput implements ZorkaSubmitter<Symboli
                     String name = metric.getName();
                     if (appendUnits) name += sep + mt.getUnits();
 
-                    if (!labels.contains(name)) {
+                    // HELP and TYPE name the metric family as its samples do: normalized, with the prefix.
+                    String typeName = normalize(prefix) + normalize(name);
+                    if (!labels.contains(typeName)) {
                         String type = mt.getType();
                         if (type.startsWith("summary/")) type = "summary";
-                        appendDesc(sb, name, type, substitute(ps, mt.getDescription()));
-                        labels.add(name);
+                        appendDesc(sb, typeName, type, substitute(ps, mt.getDescription()));
+                        labels.add(typeName);
                     }
 
                     if (SUMMARY_COUNT.equals(mt.getType())) name += sep + "count";
@@ -242,7 +244,7 @@ public abstract class AbstractMetricPushOutput implements ZorkaSubmitter<Symboli
                         }
                     } // if (ps.getMetric().getAttrs() != null)
 
-                    appendFinish(sb, ps.getValue(), t);
+                    appendFinish(sb, ps.getValue(), t, nattr);
                     chs = chunkSep;
                 } else { // if (filter.matches(ps))
                     log.trace("Dropping sample: {}", ps);

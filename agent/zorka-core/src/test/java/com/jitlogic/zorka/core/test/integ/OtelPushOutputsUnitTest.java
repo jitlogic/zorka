@@ -16,6 +16,9 @@
 package com.jitlogic.zorka.core.test.integ;
 
 import com.jitlogic.zorka.common.ZorkaSubmitter;
+import com.jitlogic.zorka.common.tracedata.Metric;
+import com.jitlogic.zorka.common.tracedata.MetricTemplate;
+import com.jitlogic.zorka.common.tracedata.PerfSample;
 import com.jitlogic.zorka.common.tracedata.PerfTextChunk;
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
 import com.jitlogic.zorka.core.integ.AbstractMetricPushOutput;
@@ -27,12 +30,17 @@ import com.jitlogic.zorka.core.perfmon.PerfSampleFilter;
 import com.jitlogic.zorka.core.test.support.TestStringOutput;
 import org.junit.Test;
 
+import java.util.Arrays;
 import java.util.Map;
+import java.util.TreeMap;
 
 import static com.jitlogic.zorka.core.test.integ.PrometheusPushOutputUnitTest.*;
 import static org.junit.Assert.*;
 
-/** Declared-metric samples through the InfluxDB, OpenTSDB and Graphite outputs: count and sum only, dotted names. */
+/**
+ * Declared-metric samples through the InfluxDB, OpenTSDB and Graphite outputs: count and sum only, dotted names.
+ * Also legacy samples through OpenTSDB, with and without attributes: the JSON stays valid.
+ */
 public class OtelPushOutputsUnitTest {
 
     private interface Factory {
@@ -77,6 +85,28 @@ public class OtelPushOutputsUnitTest {
         assertTrue(text, text.contains("{\"metric\":\"fixture.request.duration.seconds.sum\",\"tags\":{"
                 + "\"http.route\":\"/a\",\"http.request.method\":\"GET\"},\"value\":0.0035,"));
         assertTrue(text, text.contains("{\"metric\":\"fixture.queue.depth\",\"value\":7.0,\"timestamp\":"));
+    }
+
+    @Test
+    public void testOpenTsdbLegacySamplesKeepValidJsonWithAndWithoutAttributes() {
+        SymbolRegistry symbols = new SymbolRegistry();
+        TestStringOutput out = new TestStringOutput();
+        MetricTemplate mt = new MetricTemplate("test", "legacy.metric", "Legacy", "calls", "counter");
+        PerfSample bare = new PerfSample(0, 1L);
+        bare.setMetric(new Metric(mt, "legacy.metric", "Legacy", "test", new TreeMap<String, Object>()));
+        Map<String, Object> tagged = new TreeMap<String, Object>();
+        tagged.put("name", "x");
+        PerfSample withAttrs = new PerfSample(0, 2L);
+        withAttrs.setMetric(new Metric(mt, "legacy.metric", "Legacy", "test", tagged));
+
+        AbstractMetricPushOutput p = new OpenTsdbPushOutput(symbols, map(), null,
+                new PerfAttrFilter(symbols, null, null, null), new PerfSampleFilter(symbols, map(), map()), out);
+        p.submit(record(Arrays.asList(bare, withAttrs)));
+
+        assertEquals(1, out.getResults().size());
+        String text = out.getResults().get(0);
+        assertTrue(text, text.matches("\\[\\{\"metric\":\"legacy\\.metric\\.calls\",\"value\":1,\"timestamp\":\\d+\\},"
+                + "\\{\"metric\":\"legacy\\.metric\\.calls\",\"tags\":\\{\"name\":\"x\"\\},\"value\":2,\"timestamp\":\\d+\\}\\]"));
     }
 
     @Test
