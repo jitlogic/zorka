@@ -78,7 +78,9 @@ public class DTraceInputProcessor implements SpyProcessor {
         }
 
         // TODO tutaj ew. decyzja samplera
-        ds.setFlags(ds.getFlags()|addFlags);
+        int flags = ds.getFlags();
+        if (0 != (addFlags & DFK_MASK)) flags &= ~DFK_MASK;
+        ds.setFlags(flags | addFlags);
 
         tracer.getHandler().setDTraceState(ds);
         rec.put(DTRACE, ds);

@@ -87,6 +87,21 @@ public class ChildContextKindUnitTest extends ZorkaFixture {
         assertParentUntouched();
     }
 
+    @Test
+    public void nestedDtraceInputConsumerIsConsumer() {
+        DTraceContext child = nested(tracer.dtraceInput(DFM_ZIPKIN, DFK_CONSUMER));
+
+        assertEquals(DFK_CONSUMER, child.getFlags() & DFK_MASK);
+        assertEquals(DFM_ZIPKIN, child.getFlags() & DFM_MASK);
+        assertParentUntouched();
+    }
+
+    @Test
+    public void nestedDtraceInputWithoutKindKeepsParentKind() {
+        assertEquals(DFK_SERVER, nested(tracer.dtraceInput(DFM_ZIPKIN, 0)).getFlags() & DFK_MASK);
+        assertParentUntouched();
+    }
+
     // ---- Zipkin output of the nested Span ---------------------------------------------------------------
 
     private final List<PerfTextChunk> chunks = new ArrayList<PerfTextChunk>();
@@ -119,5 +134,12 @@ public class ChildContextKindUnitTest extends ZorkaFixture {
         DTraceContext child = nested(tracer.dtraceOutput(0, 0));
 
         assertEquals("SERVER", get(zipkinOf(child), "0", "kind"));
+    }
+
+    @Test
+    public void zipkinShowsNestedDtraceInputConsumerAsConsumer() throws Exception {
+        DTraceContext child = nested(tracer.dtraceInput(DFM_ZIPKIN, DFK_CONSUMER));
+
+        assertEquals("CONSUMER", get(zipkinOf(child), "0", "kind"));
     }
 }
