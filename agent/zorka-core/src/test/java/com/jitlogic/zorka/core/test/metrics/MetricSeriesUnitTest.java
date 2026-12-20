@@ -407,6 +407,39 @@ public class MetricSeriesUnitTest {
         assertEquals(last, c.bucket(0));
     }
 
+    @Test(timeout = 30000)
+    public void testSetTotalNeverExposesAResetValue() throws Exception {
+        final StoredCounter m = counter("r");
+        final int last = 200000;
+        m.setTotal(1, "x"); // the series exists before the threads start
+        final CounterCell c = m.series().get(0).cell();
+        final AtomicBoolean done = new AtomicBoolean();
+        final AtomicReference<String> failure = new AtomicReference<String>();
+
+        Thread writer = new Thread(new Runnable() {
+            public void run() {
+                for (int k = 2; k <= last; k++) {
+                    m.setTotal(k, "x");
+                }
+                done.set(true);
+            }
+        });
+        writer.start();
+
+        long value = 1; // the total only rises: a drop or a 0 is a reset window
+        while (!done.get() && failure.get() == null) {
+            long v = c.value();
+            if (v == 0 || v < value) {
+                failure.set("value " + v + " after " + value);
+            }
+            value = v;
+        }
+        writer.join();
+
+        assertNull(failure.get(), failure.get());
+        assertEquals(last, c.value());
+    }
+
     @Test
     public void testTotalsBeyondTheCapDoNotOverwriteTheOverflowSeries() {
         store = new MetricStore(() -> 2);

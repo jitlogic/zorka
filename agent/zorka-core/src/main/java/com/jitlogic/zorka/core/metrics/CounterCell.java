@@ -17,22 +17,30 @@ package com.jitlogic.zorka.core.metrics;
 
 import java.util.concurrent.atomic.LongAdder;
 
-/** Value of one series of a counter. */
+/**
+ * Value of one series of a counter. Lock free: a {@code LongAdder}, or for cumulative series one volatile write of
+ * the total.
+ */
 public final class CounterCell {
 
     private final LongAdder value = new LongAdder();
+    private volatile Long total; // null: the series is fed by add()
 
     void add(long delta) {
         value.add(delta);
     }
 
-    /** Replaces the total (cumulative source); not to be mixed with {@code add} on one series. */
+    /**
+     * Replaces the total (cumulative source) with one volatile write, so a concurrent reader sees either the old or
+     * the new total, never a reset one. Not to be mixed with {@code add} on one series: once a total is set,
+     * {@link #value()} reports it and ignores what {@code add} added.
+     */
     void setTotal(long total) {
-        value.reset();
-        value.add(total);
+        this.total = total;
     }
 
     public long value() {
-        return value.sum();
+        Long t = total;
+        return t != null ? t : value.sum();
     }
 }
