@@ -33,15 +33,26 @@ public class TestTaskScheduler extends TaskScheduler {
     }
 
     private List<Runnable> scheduled = new ArrayList<Runnable>();
+    private List<Long> intervals = new ArrayList<Long>();
 
+    /** Like the real scheduler: a period of zero or less is refused. */
     public ScheduledFuture<?> schedule(Runnable runnable, long interval, long delay) {
+        if (interval <= 0) {
+            throw new IllegalArgumentException("interval: " + interval);
+        }
         scheduled.add(runnable);
+        intervals.add(interval);
         return new TestFuture(runnable);
     }
 
     /** Scheduled tasks, in scheduling order (cancelled ones removed). */
     public List<Runnable> getScheduled() {
         return scheduled;
+    }
+
+    /** Intervals (ms) of every schedule() call, in order (cancelled ones kept). */
+    public List<Long> getIntervals() {
+        return intervals;
     }
 
     /** Future of a test task: cancelling it removes the task from the scheduled list. */

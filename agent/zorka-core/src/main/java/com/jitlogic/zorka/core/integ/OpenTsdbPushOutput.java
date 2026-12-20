@@ -65,6 +65,15 @@ public class OpenTsdbPushOutput extends AbstractMetricPushOutput {
     }
 
     @Override
+    protected void appendFinish(StringBuilder rec, Number val, long tstamp, int nattr) {
+        if (nattr > 0) {
+            appendFinish(rec, val, tstamp);
+        } else {
+            rec.append("\"value\":").append(val).append(",\"timestamp\":").append(tstamp).append('}');
+        }
+    }
+
+    @Override
     protected void appendFinish(StringBuilder rec, Number val, long tstamp) {
         rec.append("},\"value\":");
         rec.append(val);

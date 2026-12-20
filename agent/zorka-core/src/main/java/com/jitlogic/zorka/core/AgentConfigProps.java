@@ -117,6 +117,14 @@ public class AgentConfigProps {
     public static final String METRICS_SERIES_MAX_PROP = "metrics.series.max";
     public static final int METRICS_SERIES_MAX_DEFV = 1000;
 
+    /** Interval (ms) of the collector of declared metrics (read when it is scheduled, at the first metric). */
+    public static final String METRICS_INTERVAL_PROP = "metrics.interval";
+    public static final int METRICS_INTERVAL_DEFV = 10000;
+
+    /** Delay (ms) of the first cycle of the collector of declared metrics. */
+    public static final String METRICS_DELAY_PROP = "metrics.delay";
+    public static final int METRICS_DELAY_DEFV = 10000;
+
     /** Selects tracer type. */
     public static final String TRACER_TYPE_PROP = "tracer.type";
     public static final String TRACER_TYPE_LOCAL = "local";

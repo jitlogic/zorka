@@ -20,6 +20,8 @@ import com.jitlogic.zorka.common.ZorkaSubmitter;
 import com.jitlogic.zorka.common.tracedata.*;
 import com.jitlogic.zorka.common.util.ObjectInspector;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
+import com.jitlogic.zorka.core.metrics.MetricNames;
+import com.jitlogic.zorka.core.metrics.OtelSample;
 import com.jitlogic.zorka.core.perfmon.PerfAttrFilter;
 import com.jitlogic.zorka.core.perfmon.PerfSampleFilter;
 import org.slf4j.Logger;
@@ -122,6 +124,16 @@ public abstract class AbstractMetricPushOutput implements ZorkaSubmitter<Symboli
 
     protected abstract void appendFinish(StringBuilder rec, Number val, long tstamp);
 
+    /** Ends a sample of a declared metric, which may have no attributes at all ({@code nattr == 0}). */
+    protected void appendFinish(StringBuilder rec, Number val, long tstamp, int nattr) {
+        appendFinish(rec, val, tstamp);
+    }
+
+    /** @return true when the output writes the bucket samples of call metrics (Prometheus); others get count and sum */
+    protected boolean histogramBuckets() {
+        return false;
+    }
+
     public final static String GAUGE = "gauge";
     public final static String COUNTER = "counter";
     public final static String SUMMARY_COUNT = "summary/count";
@@ -141,7 +153,9 @@ public abstract class AbstractMetricPushOutput implements ZorkaSubmitter<Symboli
         Map<String,List<PerfSample>> sums = new HashMap<String, List<PerfSample>>();
 
         for (PerfSample ps : samples) {
-            if (ps.getMetric() != null && ps.getMetric().getTemplate() != null) {
+            if (ps instanceof OtelSample) {
+                rslt.add(ps); // the collector emits each metric's samples together, in order
+            } else if (ps.getMetric() != null && ps.getMetric().getTemplate() != null) {
                 Metric m = ps.getMetric();
                 MetricTemplate mt = m.getTemplate();
                 if (SUMMARY_COUNT.equals(mt.getType()) || SUMMARY_SUM.equals(mt.getType())) {
@@ -185,7 +199,14 @@ public abstract class AbstractMetricPushOutput implements ZorkaSubmitter<Symboli
                     log.error("Cannot submit sample (metric description missing): {}", ps);
                     continue;
                 }
-                if (filter.matches(ps)) {
+                if (ps instanceof OtelSample) {
+                    OtelSample os = (OtelSample) ps;
+                    if (filter.matches(ps) && (histogramBuckets() || !MetricNames.BUCKET.equals(os.suffix()))) {
+                        sb.append(chs);
+                        appendOtel(sb, os, labels, t);
+                        chs = chunkSep;
+                    }
+                } else if (filter.matches(ps)) {
                     sb.append(chs);
                     log.trace("Matched sample: {}", ps);
                     MetricTemplate mt = metric.getTemplate();
@@ -237,5 +258,44 @@ public abstract class AbstractMetricPushOutput implements ZorkaSubmitter<Symboli
         } // if (sr instanceof PerfRecord)
 
         return rslt;
+    }
+
+    private static String type(OtelSample s) {
+        switch (s.kind()) {
+            case CALL:
+                return "histogram";
+            case COUNTER:
+                return COUNTER;
+            default:
+                return GAUGE;
+        }
+    }
+
+    /** Writes a sample of a declared metric: names by {@link MetricNames}, {@code # TYPE} once per metric. */
+    private void appendOtel(StringBuilder sb, OtelSample s, Set<String> typed, long t) {
+        String base = MetricNames.base(s.otelName(), s.unit(), s.kind(), sep);
+        String typeName = normalize(prefix) + base;
+        if (typed.add(typeName)) {
+            appendDesc(sb, typeName, type(s), null);
+        }
+        appendName(sb, MetricNames.sample(base, s.suffix(), sep));
+        int nattr = 0;
+        if (constAttrMap != null) {
+            for (Map.Entry<String, String> e : constAttrMap.entrySet()) {
+                if (attrFilter.matches(e.getKey())) {
+                    appendAttr(sb, e.getKey(), e.getValue(), nattr++);
+                }
+            }
+        }
+        for (Map.Entry<String, Object> e : s.getMetric().getAttrs().entrySet()) {
+            if (attrFilter.matches(e.getKey()) && e.getValue() != null) {
+                appendAttr(sb, MetricNames.label(e.getKey(), sep), e.getValue().toString(), nattr++);
+            }
+        }
+        Double le = s.le();
+        if (le != null) {
+            appendAttr(sb, "le", le.isInfinite() ? "+Inf" : Double.toString(le), nattr++);
+        }
+        appendFinish(sb, s.getValue(), t, nattr);
     }
 }

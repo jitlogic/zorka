@@ -15,6 +15,9 @@
  */
 package com.jitlogic.zorka.instrument.agent;
 
+import com.jitlogic.zorka.api.Spy;
+import com.jitlogic.zorka.common.ZorkaSubmitter;
+import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
 import com.jitlogic.zorka.core.spy.TracerLib;
 import com.jitlogic.zorka.core.ZorkaLib;
 import com.jitlogic.zorka.core.perfmon.PerfAttrFilter;
@@ -23,6 +26,8 @@ import com.jitlogic.zorka.core.perfmon.PerfSampleFilter;
 import com.jitlogic.zorka.core.test.support.TestStringOutput;
 import com.jitlogic.zorka.core.test.support.TestTaskScheduler;
 import com.jitlogic.zorka.core.util.TaskScheduler;
+import com.jitlogic.zorka.instrument.BuiltinModules;
+import com.jitlogic.zorka.instrument.test.modules.TestModules;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
 import org.junit.After;
 import org.junit.Before;
@@ -30,6 +35,7 @@ import org.junit.Test;
 
 import javax.management.MBeanServerBuilder;
 import java.lang.reflect.Field;
+import java.util.HashMap;
 import java.util.Map;
 
 import static org.junit.Assert.*;
@@ -37,7 +43,8 @@ import static org.junit.Assert.*;
 /**
  * Metrics push outputs over what Module {@code metrics} (with {@code ldap} and {@code apache/catalina}) schedules:
  * one scheduler cycle sends the Zorka stats to the output. MBean server {@code java} is a fresh test server (no
- * {@code java.lang} MBeans), registered after the start, so only the Zorka stats are pushed.
+ * {@code java.lang} MBeans), registered after the start, so only the Zorka stats are pushed. With the fixture Module
+ * {@code test/metrics} the cycle also pushes its declared metrics.
  */
 public class MetricsPushUnitTest {
 
@@ -70,8 +77,17 @@ public class MetricsPushUnitTest {
     }
 
     private void start(String... props) {
-        InstrumentFixture.Builder b = InstrumentFixture.builder()
-            .modules("ldap", "apache/catalina", "metrics")
+        start(InstrumentFixture.builder().modules("ldap", "apache/catalina", "metrics"), props);
+    }
+
+    /** Starts with the fixture Module {@code test/metrics} as well. */
+    private void startWithFixture() {
+        start(InstrumentFixture.builder().catalog(BuiltinModules.catalog(), TestModules.metrics()).tracer(true)
+            .modules("ldap", "apache/catalina", "test/metrics", "metrics"));
+    }
+
+    private void start(InstrumentFixture.Builder b, String... props) {
+        b
             .prop("metrics", "yes")
             .prop("zorka.mbs.autoregister", "no")
             .prop("metrics.attr.const.host", "myhost")
@@ -138,5 +154,54 @@ public class MetricsPushUnitTest {
         String s = httpOutput.getResults().get(0);
         assertFalse("Does not substitute macros", s.contains("${ATTR.name}"));
         assertFalse("Summary type should render properly", s.contains("summary/count"));
+    }
+
+    private interface PushOutput {
+        ZorkaSubmitter<SymbolicRecord> make();
+    }
+
+    /** One push cycle after 2 successful and 1 failed fixture call: all text the output sent. */
+    private String pushFixture(PushOutput output) {
+        startWithFixture();
+        tracer.output(output.make());
+        for (int i = 0; i < 3; i++) {
+            Map<String, Object> r = new HashMap<String, Object>();
+            r.put("T", 1000000L * (i + 1));
+            r.put("ROUTE", "/a");
+            r.put("METHOD", "GET");
+            if (i == 2) {
+                r.put(Spy.ERROR_TYPE, "500");
+            }
+            f.run("FX_CALLS", r, Spy.ON_ENTER, i == 2 ? Spy.ON_ERROR : Spy.ON_RETURN, Spy.ON_SUBMIT);
+        }
+        taskScheduler.runCycle("*");
+        return String.join("\n", httpOutput.getResults());
+    }
+
+    private static void checkFixtureCountAndSum(String text) {
+        assertTrue(text, text.contains("fixture.request.duration.seconds.count"));
+        assertTrue(text, text.contains("fixture.request.duration.seconds.sum"));
+        assertTrue(text, text.contains("http.route"));
+        assertTrue(text, text.contains("http.request.method"));
+        assertTrue(text, text.contains("error.type"));
+        assertFalse(text, text.contains("bucket"));
+    }
+
+    @Test
+    public void testInfluxCycleWithDeclaredMetrics() {
+        checkFixtureCountAndSum(pushFixture(() ->
+            perfmon.influxPushOutput(zorka.mapCfg("influxdb"), cattr, attrFilter, sampleFilter, httpOutput)));
+    }
+
+    @Test
+    public void testOpenTsdbCycleWithDeclaredMetrics() {
+        checkFixtureCountAndSum(pushFixture(() ->
+            perfmon.tsdbPushOutput(zorka.mapCfg("opentsdb"), cattr, attrFilter, sampleFilter, httpOutput)));
+    }
+
+    @Test
+    public void testGraphiteCycleWithDeclaredMetrics() {
+        checkFixtureCountAndSum(pushFixture(() ->
+            perfmon.graphitePushOutput(zorka.mapCfg("graphite"), cattr, attrFilter, sampleFilter, httpOutput)));
     }
 }

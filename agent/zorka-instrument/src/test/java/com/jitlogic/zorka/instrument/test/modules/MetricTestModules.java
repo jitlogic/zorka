@@ -28,6 +28,8 @@ public final class MetricTestModules {
     public static final String CALL = "fixture.request.duration";
     public static final String FAMILY = "fixture.calls";
     public static final double LEVEL = 7.0;
+    /** MBean of the legacy {@code zorkaStats} statistic {@code FX_CALLS} also feeds (scanned as {@code zorka_stats}). */
+    public static final String STATS_BEAN = "zorka:type=ZorkaStats,name=FixtureStats";
 
     private MetricTestModules() {
     }
@@ -46,8 +48,8 @@ public final class MetricTestModules {
 
     /**
      * Group {@code fixture.metrics}: call metric {@link #CALL} (family {@link #FAMILY}, labels route and method), a
-     * counter and a gauge with their own families. {@code FX_CALLS} has {@code callEnter} and {@code callStats},
-     * {@code FX_COUNT} has {@code count}.
+     * counter and a gauge with their own families. {@code FX_CALLS} has {@code callEnter}, {@code callStats} and a
+     * legacy {@code zorkaStats} statistic ({@link #STATS_BEAN}), {@code FX_COUNT} has {@code count}.
      */
     public static class Declaring extends AgentModule {
         public final ProbeGroup group;
@@ -71,7 +73,8 @@ public final class MetricTestModules {
             Spy spy = ctx.spy();
             group.add(def(spy, "FX_CALLS")
                 .onEnter(spy.callEnter(calls))
-                .onSubmit(spy.callStats(calls, "T", "ROUTE", "METHOD")));
+                .onSubmit(spy.callStats(calls, "T", "ROUTE", "METHOD"),
+                    spy.zorkaStats("java", STATS_BEAN, "stats", "ALL", "T", null, Spy.ACTION_STATS)));
             group.add(def(spy, "FX_COUNT")
                 .onSubmit(spy.count(hits, "ROUTE")));
         }

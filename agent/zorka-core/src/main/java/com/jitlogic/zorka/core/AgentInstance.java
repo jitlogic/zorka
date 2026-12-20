@@ -24,6 +24,7 @@ import com.jitlogic.zorka.common.stats.ValGetter;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.core.integ.zabbix.*;
 import com.jitlogic.zorka.core.mbeans.AttrGetter;
+import com.jitlogic.zorka.core.metrics.MetricCollector;
 import com.jitlogic.zorka.core.metrics.MetricStore;
 import com.jitlogic.zorka.common.tracedata.MetricsRegistry;
 import com.jitlogic.zorka.core.perfmon.PerfMonLib;
@@ -130,6 +131,8 @@ public class AgentInstance implements ZorkaService {
     private SyslogLib syslogLib;
 
     private MetricStore metricStore;
+
+    private MetricCollector metricCollector;
 
     private UtilLib utilLib;
 
@@ -551,9 +554,24 @@ public class AgentInstance implements ZorkaService {
 
         if (metricStore == null) {
             metricStore = new MetricStore(() -> config.intCfg(METRICS_SERIES_MAX_PROP, METRICS_SERIES_MAX_DEFV));
+            metricCollector = new MetricCollector(metricStore, getSymbolRegistry().symbolId(MetricCollector.LABEL),
+                    () -> config.intCfg(METRICS_INTERVAL_PROP, METRICS_INTERVAL_DEFV),
+                    () -> config.intCfg(METRICS_DELAY_PROP, METRICS_DELAY_DEFV));
+            metricStore.addListener(metricCollector);
         }
 
         return metricStore;
+    }
+
+
+    /**
+     * Returns the collector of the declared metrics: scheduled while metrics exist; exports only with a sink set.
+     *
+     * @return the metric collector
+     */
+    public synchronized MetricCollector getMetricCollector() {
+        getMetricStore();
+        return metricCollector;
     }
 
 

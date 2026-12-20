@@ -63,9 +63,26 @@ public class PrometheusPushOutput extends AbstractMetricPushOutput {
         rec.append("=\"");
         for (int i = 0; i < val.length(); i++) {
             char c = val.charAt(i);
-            rec.append(c == '"' ? '\'' : c);
+            if (c == '\\' || c == '"') {
+                rec.append('\\').append(c);
+            } else if (c == '\n') {
+                rec.append("\\n");
+            } else {
+                rec.append(c);
+            }
         }
         rec.append('"');
+    }
+
+    @Override
+    protected void appendFinish(StringBuilder rec, Number val, long tstamp, int nattr) {
+        rec.append(nattr > 0 ? "} " : " ");
+        rec.append(val);
+    }
+
+    @Override
+    protected boolean histogramBuckets() {
+        return true;
     }
 
     @Override

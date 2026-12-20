@@ -10,8 +10,13 @@ doc-idx-3: 10
 ---
 
 Metrics push subsystem actively sends performance metrics to time series storage servers: 
-InfluxDB, Prometheus (via Push Gateway), Graphite and OpenTSDB. Data are scanned using 
-JMX scans defined using `perfmon` library. Push outputs are configured by Module `metrics`. 
+InfluxDB, Prometheus (via Push Gateway), Graphite and OpenTSDB, and publishes them for Prometheus at `/metrics`.
+Push outputs are configured by Module `metrics`. Two kinds of metrics reach the outputs:
+
+* declared metrics: Modules declare them with OpenTelemetry names (see the extension guide, section Metrics);
+the agent's metric collector exports them under the names described in "Metric names" below;
+
+* legacy scanner samples: JMX scans (`zorka_stats` and the JVM statistics) keep their names.
 
 Metrics are represented by name, value, timestamp and a set of named attributes. 
 Administrator can filter which metrics are to be sent and which attributes will be sent. Also 
@@ -19,17 +24,92 @@ it is possible to add extra attributes (constant), for example for identifying a
 application or environment/location. 
 
 
-### Filtering metrics
+### Metric collector
 
-There are two settings that can be used for filtering metrics: `metrics.include` and `metrics.exclude`.
-If there are no included metrics defined, agent will send all metrics that do not match any 
-exclusion filter. Inclusions/exclusions are defined as named value maps, for example:
+One collector per agent collects the declared metrics. It starts when the first metric is declared and runs every
+`metrics.interval` milliseconds after `metrics.delay` milliseconds (both default to `10000`), also when Module
+`metrics` is off. Each cycle runs the Modules' collection callbacks and closes the interval of the per-interval
+values (longest call, peak of calls in flight); only when Module `metrics` is on it sends the samples (record
+`OTEL_METRICS`) to the configured outputs.
+
+
+### Metric names
+
+Declared metrics are exported under names made from their OpenTelemetry name, unit and kind, after the
+OpenTelemetry rules for Prometheus compatibility. Prometheus (`/metrics` and Push Gateway) uses `_` as separator;
+InfluxDB, OpenTSDB and Graphite use `.`:
+
+* the OpenTelemetry name, with `.` turned into the separator (in Prometheus, every other character outside
+`[A-Za-z0-9_]` becomes `_` as well);
+
+* then the unit word: `s` gives `seconds`, `ms` `milliseconds`, `us` `microseconds`, `ns` `nanoseconds`, `min`
+`minutes`, `h` `hours`, `d` `days`, `By` `bytes`, `KiBy` `kibibytes` (and the other byte multiples), `%` `percent`;
+unit `1` gives `ratio` for gauges and nothing for counters; annotations in braces (`{request}`) are dropped; a unit
+`X/Y` gives `X_per_<Y in singular>` (`By/s` gives `bytes_per_second`, `{packet}/s` gives `per_second`); an unknown
+unit is used as it is, with characters outside `[A-Za-z0-9_]` turned into `_`;
+
+* counters end with `total`;
+
+* the unit word and `total` are not added again when the name already ends with them (`x.seconds` in `s` stays
+`x_seconds`);
+
+* call metrics (OpenTelemetry histograms) have three kinds of samples: `_bucket` (one per bucket bound with label
+`le`, today only `le="+Inf"`, equal to the count), `_count` and `_sum` (in seconds for unit `s`, in milliseconds
+for unit `ms`); InfluxDB, OpenTSDB and Graphite get only count and sum;
+
+* labels are the OpenTelemetry attribute names, with `.` turned into `_` in Prometheus; a series of a call metric
+that ended in an error has label `error.type` (`error_type`) last; a label whose value is absent is left out.
+
+Prometheus gets one `# TYPE` line per metric (`histogram`, `counter` or `gauge`; no `# HELP`), with all its
+samples below it. Label values are escaped as the Prometheus text format requires (`\` as `\\`, `"` as `\"`, a
+new line as `\n`); this applies to legacy samples too. Examples:
 
 ```
-metrics.include.zorka = zorka:type=ZorkaStats,*
-metrics.include.java = java.lang:*
-metrics.exclude.diag = zorka:type=ZorkaStats,name=Diagnostic,*
-metrics.exclude.tomcat = Catalina:*
+# TYPE http_server_request_duration_seconds histogram
+http_server_request_duration_seconds_bucket{http_route="/a",http_request_method="GET",le="+Inf"} 2
+http_server_request_duration_seconds_count{http_route="/a",http_request_method="GET"} 2
+http_server_request_duration_seconds_sum{http_route="/a",http_request_method="GET"} 0.0035
+http_server_request_duration_seconds_count{http_route="/a",http_request_method="GET",error_type="500"} 1
+# TYPE jvm_class_loaded_total counter
+jvm_class_loaded_total 10234
+# TYPE jvm_memory_used_bytes gauge
+jvm_memory_used_bytes{jvm_memory_pool_name="G1 Eden Space",jvm_memory_type="heap"} 1.2582912E7
+```
+
+The same call metric in InfluxDB, OpenTSDB and Graphite: `http.server.request.duration.seconds.count` and
+`http.server.request.duration.seconds.sum`, labels `http.route`, `http.request.method`.
+
+
+### Series limit
+
+* `metrics.series.max = 1000` - maximum number of series (distinct label value combinations) of one declared
+metric, read when the metric is created.
+
+Label combinations beyond the limit are counted together in one overflow series whose only label is
+`otel.metric.overflow="true"` (Prometheus: `otel_metric_overflow="true"`), so the totals stay right. The first
+overflow of a metric logs one warning; every overflowed update increments the agent diagnostic counter
+`MetricOverflows`.
+
+
+### `zorka_stats`
+
+`zorka_stats` (`zorka_stats_calls_count`, `zorka_stats_calls_sum`, `zorka_stats_errors`) is the legacy scan of
+the `zorka:type=ZorkaStats,*` MBeans, that is of the statistics Modules collect with `zorkaStats`. Declared metrics
+are never registered as MBeans and never appear in `zorka_stats`.
+
+
+### Filtering metrics
+
+There are two settings that can be used for filtering metrics: `metrics.filter.include.<name>` and
+`metrics.filter.exclude.<name>`. If there are no included metrics defined, agent will send all metrics that do not
+match any exclusion filter. Inclusions/exclusions are defined as named value maps, for example:
+
+```
+metrics.filter.include.zorka = zorka:type=ZorkaStats,*
+metrics.filter.include.java = java.lang:*
+metrics.filter.exclude.diag = zorka:type=ZorkaStats,name=Diagnostic,*
+metrics.filter.exclude.tomcat = Catalina:*
+metrics.filter.exclude.calls = otel:http.server.request.duration,*
 ``` 
 
 Basic filtering form is similar to JMX object name masks with attribute name extension and regular expressions
@@ -50,6 +130,11 @@ Example above is closed filter. It means that any sample having more attributes 
 will not match. Previous example represents open filter that accepts additional attributes. As metric name can be
 either mask or regular expression, there is one ambivalence that is `*` symbol. It cannot be used as metric mask,
 omitting metric name in filter expressions means metric with any name. 
+
+Declared metrics have domain `otel`, their OpenTelemetry name as metric name (`http.server.request.duration`, not
+the exported name) and their OpenTelemetry attributes as attributes. As their series have labels, a filter for them
+needs the open form (`otel:<name>,*`). Attribute conditions work only for attribute names without dots (the filter
+syntax accepts letters and digits only), so they cannot select by `http.route`.
 
 
 ### Constant attributes
@@ -74,6 +159,8 @@ submitted metrics; due to performance considerations these must be exact names, 
 
 * `metrics.attr.include = ...` - comma-separated list of attributes to be included in 
 submitted metrics; if present all other attributes will be excluded;
+
+For declared metrics both lists name OpenTelemetry attributes (`http.request.method`, not `http_request_method`).
 
 
 ### Configuring outputs

@@ -29,6 +29,7 @@ import com.jitlogic.zorka.core.AgentInstance;
 import com.jitlogic.zorka.core.ZorkaLib;
 import com.jitlogic.zorka.core.integ.HttpTextEndpoint;
 import com.jitlogic.zorka.core.integ.TcpTextOutput;
+import com.jitlogic.zorka.core.metrics.MetricCollector;
 import com.jitlogic.zorka.core.perfmon.PerfAttrFilter;
 import com.jitlogic.zorka.core.perfmon.PerfMonLib;
 import com.jitlogic.zorka.core.perfmon.PerfSampleFilter;
@@ -42,7 +43,8 @@ import java.util.Map;
 /**
  * Metrics (Module {@code metrics}): JVM and agent statistics scanned from JMX and pushed to InfluxDB, OpenTSDB,
  * Graphite or a Prometheus push gateway, or published for Prometheus at {@code /metrics} of the agent's HTTP
- * service. Runs when {@code metrics} is on (default: when any of those outputs is on).
+ * service. Runs when {@code metrics} is on (default: when any of those outputs is on); then the agent's collector of
+ * declared metrics exports them (as OTel-named samples) to the same outputs.
  */
 public class MetricsModule extends AgentModule {
 
@@ -74,6 +76,11 @@ public class MetricsModule extends AgentModule {
             cfg.list("metrics.attr.include"), cfg.list("metrics.attr.exclude"));
         PerfSampleFilter sampleFilter = perfmon.sampleFilter(
             cfg.map("metrics.filter.include"), cfg.map("metrics.filter.exclude"));
+
+        // Declared metrics: the agent's collector submits its OTEL_METRICS records to the tracer outputs
+        final MetricCollector collector = agent.getMetricCollector();
+        collector.exportTo(agent.getTracer());
+        ctx.onStop(() -> collector.exportTo(null));
 
         TraceOutputJmxScanner jvmStats = perfmon.scanner("JVM_STATS",
 

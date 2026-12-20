@@ -3,7 +3,7 @@ metric call fixture.request.duration unit=s zabbix=fixture.calls labels=http.rou
 metric counter fixture.request.count unit=1 zabbix=fixture.hits labels=http.route group=fixture.metrics
 metric gauge fixture.queue.depth unit={item} zabbix=fixture.level labels= group=fixture.metrics
 sdef FX_CALLS chain ENTER: CallEnterProcessor{}
-sdef FX_CALLS chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["ROUTE", "METHOD"], timeField="T"}
+sdef FX_CALLS chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["ROUTE", "METHOD"], timeField="T"} | ZorkaStatsCollector{actions=1, attrFlags=0, attrTemplate="stats", mbeanFlags=0, mbeanTemplate="zorka:type=ZorkaStats,name=FixtureStats", mbsName="java", prefetchFlags=0, statFlags=0, statTemplate="ALL", statsCache={}, statsCacheEnabled=true, throughputField=null, timeField="T"}
 sdef FX_CALLS group fixture.metrics
 sdef FX_CALLS match 500: com.example.fakeapp.FakeAppClass/run  (**)**, [a=0x0001,f=0x0009]
 sdef FX_CALLS probe ENTER SpyTimeProbe(T1)
