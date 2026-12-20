@@ -122,7 +122,8 @@ options: [SOAP](../probes/soap.md);
 * `apache/cxf` - Apache CXF tracing (SOAP and REST, server and client), creates `soap` and `rest`; Module Trigger:
 `org.apache.cxf`; options: [CXF](../libs/cxf.md);
 
-* `libs/jersey` - Jersey 2 server tracing, creates `rest`; Module Trigger: `org.glassfish.jersey`;
+* `libs/jersey` - Jersey 3.1 and 4.0 resource method and route on the `http` server Span, creates `rest` and `http`; Module Trigger:
+`org.glassfish.jersey`;
 options: [REST](../probes/jaxrs.md);
 
 * `apache/activemq` - Apache ActiveMQ: `activemq.health` Zabbix Key, creates `servers/jetty`; Module Trigger:

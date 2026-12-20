@@ -1,16 +1,36 @@
+group http.client optional=no enabled=yes
+group http.server optional=no enabled=yes
 group jaxrs optional=no enabled=yes
-metric call jaxrs.server.request.duration unit=s zabbix=jaxrs.server labels=http.request.method group=-
+metric call http.client.request.duration unit=s zabbix=http.client labels=http.request.method,server.address,http.response.status_code group=http.client
+metric call http.server.request.duration unit=s zabbix=http.server labels=http.request.method,http.route,http.response.status_code group=http.server
+metric gauge http.server.active_requests unit={request} zabbix=http.server.active_requests labels= group=http.server
+requires http
 requires rest
 requires tracer
-sdef JERSEY2_SERVICE chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="http"}, TraceAttrProcessor{attrs={"span.kind"="SERVER"}, traceId="<null>", type=2}, DTraceInputProcessor{addFlags=2097152, defFlags=65536}]}
-sdef JERSEY2_SERVICE chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${EX.class.name}", len=-1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
-sdef JERSEY2_SERVICE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | StringFormatProcessor{dstField="METHOD", expr="${REQ.method}", len=-1} | TraceAttrProcessor{attrs={"http.request.method"="${METHOD}", "url.full"="${REQ.requestUri}"}, traceId="<null>", type=2} | LogicalFilterProcessor{mode=0, processors=[custom, CallStatsProcessor{labelFields=["METHOD_LABEL"], timeField="T"}]}
-sdef JERSEY2_SERVICE match 500: org.glassfish.jersey.server.ApplicationHandler/handle  (**)**, [a=0x0001,f=0x0009]
-sdef JERSEY2_SERVICE probe ENTER SpyArgProbe(REQ, 1)
-sdef JERSEY2_SERVICE probe ENTER SpyTimeProbe(T1)
-sdef JERSEY2_SERVICE probe ERROR SpyReturnProbe(EX)
-sdef JERSEY2_SERVICE probe ERROR SpyTimeProbe(T2)
-sdef JERSEY2_SERVICE probe RETURN SpyTimeProbe(T2)
+sdef JERSEY_RESOURCE chain ENTER: custom
+sdef JERSEY_RESOURCE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JERSEY_RESOURCE group jaxrs
+sdef JERSEY_RESOURCE match 500: org.glassfish.jersey.server.model.ResourceMethodInvoker/apply  (Lorg/glassfish/jersey/server/internal/process/RequestProcessingContext;**)Lorg/glassfish/jersey/server/ContainerResponse;, [a=0x0000,f=0x0019]
+sdef JERSEY_RESOURCE probe ENTER SpyArgProbe(PCTX, 1)
+sdef JERSEY_RESOURCE probe ENTER SpyArgProbe(THIS, 0)
+sdef JERSEY_RESOURCE probe ENTER SpyTimeProbe(T1)
+sdef JERSEY_RESOURCE probe ERROR SpyTimeProbe(T2)
+sdef JERSEY_RESOURCE probe RETURN SpyTimeProbe(T2)
+sdef SERVLET_HTTP chain ENTER: custom | custom
+sdef SERVLET_HTTP chain ERROR: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
+sdef SERVLET_HTTP chain RETURN: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
+sdef SERVLET_HTTP chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | GetterProcessor{attrChain=["remoteUser"], dstField="USER", srcField="REQ"} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"servlet.info"="${THIS.servletInfo}"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"enduser.id"="USER"}, traceId="<null>", type=1}]}
+sdef SERVLET_HTTP group http.server
+sdef SERVLET_HTTP guard http.server
+sdef SERVLET_HTTP match 500: jakarta.servlet.Servlet/service  (Ljakarta/servlet/ServletRequest;Ljakarta/servlet/ServletResponse;**)V, [a=0x0000,f=0x101c]
+sdef SERVLET_HTTP match 500: javax.servlet.Servlet/service  (Ljavax/servlet/ServletRequest;Ljavax/servlet/ServletResponse;**)V, [a=0x0000,f=0x101c]
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(REQ, 1)
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(RESP, 2)
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(THIS, 0)
+sdef SERVLET_HTTP probe ENTER SpyTimeProbe(T1)
+sdef SERVLET_HTTP probe ERROR SpyReturnProbe(EX)
+sdef SERVLET_HTTP probe ERROR SpyTimeProbe(T2)
+sdef SERVLET_HTTP probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
