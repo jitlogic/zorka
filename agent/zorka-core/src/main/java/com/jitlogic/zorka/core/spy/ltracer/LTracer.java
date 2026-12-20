@@ -294,7 +294,13 @@ public class LTracer extends Tracer {
         switch (span.end(tstop, error)) {
             case AsyncSpan.END_NOW:
                 AgentDiagnostics.inc(AgentDiagnostics.ASYNC_ENDED);
-                return TraceGroupRules.asyncEnded(this, symbolRegistry, span, tstop, error).getDuration();
+                try {
+                    return TraceGroupRules.asyncEnded(this, symbolRegistry, span, tstop, error).getDuration();
+                } catch (Throwable t) {
+                    // an exception of the application that cannot be recorded (its getMessage throws): the Span is
+                    // lost, the caller (a processor) must not throw
+                    return tstop - span.getTstart();
+                }
             case AsyncSpan.END_DEFERRED:
                 // a detached Span whose thread has not left its frame yet: the thread emits it then
                 AgentDiagnostics.inc(AgentDiagnostics.ASYNC_ENDED);

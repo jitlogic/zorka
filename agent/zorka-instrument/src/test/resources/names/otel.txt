@@ -18,6 +18,7 @@ messaging.operation.name
 rpc.system
 rpc.method
 rpc.service
+rpc.grpc.status_code
 graphql.operation.name
 graphql.operation.type
 code.function.name
@@ -72,6 +73,7 @@ db.system.name=ibm.db2
 db.system.name=h2database
 db.system.name=other_sql
 messaging.system=rabbitmq
+rpc.system=grpc
 
 [metrics]
 jvm.memory.used
@@ -89,6 +91,7 @@ process.uptime
 messaging.process.duration
 messaging.client.operation.duration
 rpc.server.duration
+rpc.client.duration
 db.client.operation.duration
 http.server.request.duration
 http.client.request.duration

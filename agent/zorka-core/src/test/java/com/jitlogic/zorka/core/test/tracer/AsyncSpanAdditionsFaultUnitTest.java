@@ -61,6 +61,24 @@ public class AsyncSpanAdditionsFaultUnitTest extends AsyncSpanTestBase {
     }
 
     @Test
+    public void anErrorWhoseMessageThrowsEndsTheSpanWithoutThrowingAndGivesItsDuration() {
+        Object key = new Object();
+        tracer.asyncSpanBegin("t", key);
+        Map<String, Object> rec = rec(key, null);
+        rec.put("ERR", new IllegalStateException() {
+            @Override
+            public String getMessage() {
+                throw new UnsupportedOperationException("hostile");
+            }
+        });
+
+        assertSame(rec, tracer.asyncEnd("KEY", "ERR").process(rec));
+
+        assertTrue(rec.get("ASYNC_DURATION") instanceof Long);
+        assertNull(tracer.asyncSpanGet(key, "component"));
+    }
+
+    @Test
     public void throwingCarrierLeavesTheCallerUnchanged() {
         Map<String, String> carrier = new HashMap<String, String>();
         carrier.put("traceparent", TP);

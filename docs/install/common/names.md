@@ -153,6 +153,8 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `rpc.server`: keys of `rpc.server.duration`: `rpc.server.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<service>,<method>]`, `rpc.server.discovery`.
 
+* `rpc.client`: the same keys for `rpc.client.duration` (labels `rpc.system`, `rpc.service`, `rpc.method`).
+
 * `job`: keys of `job.duration`: `job.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<job>]`, `job.discovery`.
 
 * `db.client`: keys of the metric `db.client.operation.duration` (`db.client.calls[<system>,<namespace>,<operation>]`, `db.client.errors[...]`, `db.client.time[...]`, `db.client.max[...]`, `db.client.avg1|avg5|avg15[...]`, `db.client.discovery`); empty or missing arguments mean any.

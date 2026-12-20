@@ -162,6 +162,9 @@ options: [Spring](../libs/spring.md);
 
 * `libs/quartz` - Quartz job tracing and statistics; Module Trigger: `org.quartz`; options: [Quartz](../libs/quartz.md);
 
+* `libs/grpc` - grpc-java server and client calls (Probe Group `grpc`); Module Trigger: `io.grpc`;
+options: [gRPC](../probes/grpc.md);
+
 * `libs/hystrix` - Netflix Hystrix command tracing; Module Trigger: `com.netflix.hystrix`; no options page;
 
 * `lang/clojure` - Clojure support (tracer exclusions, Zabbix metadata tag); Module Trigger: `clojure`;

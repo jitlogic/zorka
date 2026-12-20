@@ -73,6 +73,7 @@ spring.handler.duration
 messaging.process
 messaging.client
 rpc.server
+rpc.client
 job
 db.client
 zorka.tag

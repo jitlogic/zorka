@@ -28,6 +28,7 @@ import com.jitlogic.zorka.instrument.lang.ClojureModule;
 import com.jitlogic.zorka.instrument.lang.GroovyModule;
 import com.jitlogic.zorka.instrument.ldap.LdapModule;
 import com.jitlogic.zorka.instrument.ldap.SpringLdapModule;
+import com.jitlogic.zorka.instrument.libs.GrpcModule;
 import com.jitlogic.zorka.instrument.libs.HystrixModule;
 import com.jitlogic.zorka.instrument.libs.JerseyModule;
 import com.jitlogic.zorka.instrument.libs.QuartzModule;
@@ -84,6 +85,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("lang/groovy", "com.jitlogic.zorka.instrument.lang.GroovyModule", ctx -> new GroovyModule(ctx), "groovy", "org.codehaus.groovy"),
             ModuleCatalog.entry("ldap", "com.jitlogic.zorka.instrument.ldap.LdapModule", ctx -> new LdapModule(ctx), "javax.naming.directory.InitialDirContext", "javax.naming.spi.NamingManager"),
             ModuleCatalog.entry("ldap/spring", "com.jitlogic.zorka.instrument.ldap.SpringLdapModule", ctx -> new SpringLdapModule(ctx), "org.springframework.ldap"),
+            ModuleCatalog.entry("libs/grpc", "com.jitlogic.zorka.instrument.libs.GrpcModule", ctx -> new GrpcModule(ctx), "io.grpc"),
             ModuleCatalog.entry("libs/hystrix", "com.jitlogic.zorka.instrument.libs.HystrixModule", ctx -> new HystrixModule(ctx), "com.netflix.hystrix"),
             ModuleCatalog.entry("libs/jersey", "com.jitlogic.zorka.instrument.libs.JerseyModule", ctx -> new JerseyModule(ctx), "org.glassfish.jersey"),
             ModuleCatalog.entry("libs/quartz", "com.jitlogic.zorka.instrument.libs.QuartzModule", ctx -> new QuartzModule(ctx), "org.quartz"),
