@@ -128,3 +128,4 @@ tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
 trigger jdk.internal.net.http.HttpClientImpl
 trigger sun.net.www.protocol.http.HttpURLConnection
+trigger sun.net.www.protocol.https.AbstractDelegateHttpsURLConnection

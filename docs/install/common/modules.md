@@ -68,7 +68,8 @@ Module Triggers: `javax.servlet`, `jakarta.servlet`; options: [http.server](../p
 [http.client](../probes/http.client.md);
 
 * `http/jdk-client` - the JDK's `HttpURLConnection` and `java.net.http.HttpClient` as HTTP clients; creates `http`;
-Module Triggers: `sun.net.www.protocol.http.HttpURLConnection`, `jdk.internal.net.http.HttpClientImpl`; options:
+Module Triggers: `sun.net.www.protocol.http.HttpURLConnection`, `jdk.internal.net.http.HttpClientImpl`,
+`sun.net.www.protocol.https.AbstractDelegateHttpsURLConnection`; options:
 [http.client](../probes/http.client.md);
 
 * `http/spring-client` - Spring's `RestTemplate` and `RestClient` requests (`ClientHttpRequest`); creates `http`;
