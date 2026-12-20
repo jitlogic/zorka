@@ -1,0 +1,218 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix families db.client.
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: 2c77a489bd864e9f8504e9e87ccdc07c
+    template: Zorka ldap
+    name: Zorka ldap
+    description: 'Zabbix families db.client. Passive checks: link either this template or "Zorka ldap active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 550dbdc0980148078b9f95f853b68516
+      name: db.client calls
+      key: db.client.calls[]
+      history: 10d
+    - uuid: d11c88921f43498eb8257e7bc9dc6328
+      name: db.client errors
+      key: db.client.errors[]
+      history: 10d
+    - uuid: 3ca1b038e9414db99c5e49a831600c23
+      name: db.client total time
+      key: db.client.time[]
+      history: 10d
+      units: ms
+    - uuid: 61cf91da67c9428cb1772497ff82c51c
+      name: db.client max time
+      key: db.client.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 92e51926513a4de1918c1583455ab93c
+      name: db.client average time (1 min)
+      key: db.client.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 6feb71eabac643dd9c4bd978ae766718
+      name: db.client average time (5 min)
+      key: db.client.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 245b57f5c7f147ef9343865e1cf77c2d
+      name: db.client average time (15 min)
+      key: db.client.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 4c5b7987bf3b43b2887c9652bf2db561
+      name: db.client peak threads
+      key: db.client.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: 49350816d2c445c3a5d1eea7805a5b42
+      name: db.client discovery
+      key: db.client.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of db.client: db.system.name, db.namespace, db.operation.name.'
+      item_prototypes:
+      - uuid: a7f6db7b4c0f4e668b885d66faa9c1b1
+        name: db.client calls {#DB_SYSTEM_NAME} {#DB_NAMESPACE} {#DB_OPERATION_NAME}
+        key: db.client.calls[{#DB_SYSTEM_NAME},{#DB_NAMESPACE},{#DB_OPERATION_NAME}]
+        history: 10d
+      - uuid: 57d387cdf4fe497d97445a6859a6ee18
+        name: db.client errors {#DB_SYSTEM_NAME} {#DB_NAMESPACE} {#DB_OPERATION_NAME}
+        key: db.client.errors[{#DB_SYSTEM_NAME},{#DB_NAMESPACE},{#DB_OPERATION_NAME}]
+        history: 10d
+      - uuid: 24a0084d2c1b47279ea7f02c11cdb67c
+        name: db.client total time {#DB_SYSTEM_NAME} {#DB_NAMESPACE} {#DB_OPERATION_NAME}
+        key: db.client.time[{#DB_SYSTEM_NAME},{#DB_NAMESPACE},{#DB_OPERATION_NAME}]
+        history: 10d
+        units: ms
+      - uuid: 40b0305a9e6d490da7dcfbe7727ca574
+        name: db.client max time {#DB_SYSTEM_NAME} {#DB_NAMESPACE} {#DB_OPERATION_NAME}
+        key: db.client.max[{#DB_SYSTEM_NAME},{#DB_NAMESPACE},{#DB_OPERATION_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: c6281d6e8f8045cb9847afab72d51f64
+        name: db.client average time (1 min) {#DB_SYSTEM_NAME} {#DB_NAMESPACE} {#DB_OPERATION_NAME}
+        key: db.client.avg1[{#DB_SYSTEM_NAME},{#DB_NAMESPACE},{#DB_OPERATION_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 559981f0727c41038cd4d2a0391306ac
+        name: db.client average time (5 min) {#DB_SYSTEM_NAME} {#DB_NAMESPACE} {#DB_OPERATION_NAME}
+        key: db.client.avg5[{#DB_SYSTEM_NAME},{#DB_NAMESPACE},{#DB_OPERATION_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 521d6fe4721d4248a0f7bb86962df527
+        name: db.client average time (15 min) {#DB_SYSTEM_NAME} {#DB_NAMESPACE} {#DB_OPERATION_NAME}
+        key: db.client.avg15[{#DB_SYSTEM_NAME},{#DB_NAMESPACE},{#DB_OPERATION_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 1ade4b353bef43808d70fc71030e84b7
+        name: db.client peak threads {#DB_SYSTEM_NAME} {#DB_NAMESPACE} {#DB_OPERATION_NAME}
+        key: db.client.threads[{#DB_SYSTEM_NAME},{#DB_NAMESPACE},{#DB_OPERATION_NAME}]
+        history: 10d
+  - uuid: 7a40a93943244d93ac0062301523c0b6
+    template: Zorka ldap active
+    name: Zorka ldap active
+    description: 'Zabbix families db.client. Active checks: link either this template or "Zorka ldap", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: c89bddb265744f84b841aa038e68dd35
+      name: db.client calls
+      type: ZABBIX_ACTIVE
+      key: db.client.calls[]
+      history: 10d
+    - uuid: 94dc43c779bf4111b07c0b12177ecf60
+      name: db.client errors
+      type: ZABBIX_ACTIVE
+      key: db.client.errors[]
+      history: 10d
+    - uuid: 8514f6e81782462dbe57858c8e0a7800
+      name: db.client total time
+      type: ZABBIX_ACTIVE
+      key: db.client.time[]
+      history: 10d
+      units: ms
+    - uuid: 18affbdb2ecd43e6b3e755dd1d0dc2d6
+      name: db.client max time
+      type: ZABBIX_ACTIVE
+      key: db.client.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: eda4c6081b0c4a0bbc7a8e5c88b36418
+      name: db.client average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: db.client.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: d3d708f581a6457d8b697eb51feff394
+      name: db.client average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: db.client.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: c13ac5d138354ad9b69cd70b3bf64569
+      name: db.client average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: db.client.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: b92f28faad3d4f1c8ba1496a35613acc
+      name: db.client peak threads
+      type: ZABBIX_ACTIVE
+      key: db.client.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: 88a5bb96e0f74223a3d0b10c8320042e
+      name: db.client discovery
+      type: ZABBIX_ACTIVE
+      key: db.client.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of db.client: db.system.name, db.namespace, db.operation.name.'
+      item_prototypes:
+      - uuid: 8e3d8bdfc531443eb598bddd323d227d
+        name: db.client calls {#DB_SYSTEM_NAME} {#DB_NAMESPACE} {#DB_OPERATION_NAME}
+        type: ZABBIX_ACTIVE
+        key: db.client.calls[{#DB_SYSTEM_NAME},{#DB_NAMESPACE},{#DB_OPERATION_NAME}]
+        history: 10d
+      - uuid: 7f69d1c614d346a3a80b5d7b34a1e00f
+        name: db.client errors {#DB_SYSTEM_NAME} {#DB_NAMESPACE} {#DB_OPERATION_NAME}
+        type: ZABBIX_ACTIVE
+        key: db.client.errors[{#DB_SYSTEM_NAME},{#DB_NAMESPACE},{#DB_OPERATION_NAME}]
+        history: 10d
+      - uuid: f452a522dde844159674acc6bb5f8d1a
+        name: db.client total time {#DB_SYSTEM_NAME} {#DB_NAMESPACE} {#DB_OPERATION_NAME}
+        type: ZABBIX_ACTIVE
+        key: db.client.time[{#DB_SYSTEM_NAME},{#DB_NAMESPACE},{#DB_OPERATION_NAME}]
+        history: 10d
+        units: ms
+      - uuid: 9f721006a13a47af8bacfdf1a953635d
+        name: db.client max time {#DB_SYSTEM_NAME} {#DB_NAMESPACE} {#DB_OPERATION_NAME}
+        type: ZABBIX_ACTIVE
+        key: db.client.max[{#DB_SYSTEM_NAME},{#DB_NAMESPACE},{#DB_OPERATION_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 16be8fb2883647dd8a038aa4c58abee4
+        name: db.client average time (1 min) {#DB_SYSTEM_NAME} {#DB_NAMESPACE} {#DB_OPERATION_NAME}
+        type: ZABBIX_ACTIVE
+        key: db.client.avg1[{#DB_SYSTEM_NAME},{#DB_NAMESPACE},{#DB_OPERATION_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: d690099296294dbab17558b13ec7e263
+        name: db.client average time (5 min) {#DB_SYSTEM_NAME} {#DB_NAMESPACE} {#DB_OPERATION_NAME}
+        type: ZABBIX_ACTIVE
+        key: db.client.avg5[{#DB_SYSTEM_NAME},{#DB_NAMESPACE},{#DB_OPERATION_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 8a3a751bc72a4e1cba79eb7b0ad3d736
+        name: db.client average time (15 min) {#DB_SYSTEM_NAME} {#DB_NAMESPACE} {#DB_OPERATION_NAME}
+        type: ZABBIX_ACTIVE
+        key: db.client.avg15[{#DB_SYSTEM_NAME},{#DB_NAMESPACE},{#DB_OPERATION_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: e03e910a4e244d3194c3b421a29ec839
+        name: db.client peak threads {#DB_SYSTEM_NAME} {#DB_NAMESPACE} {#DB_OPERATION_NAME}
+        type: ZABBIX_ACTIVE
+        key: db.client.threads[{#DB_SYSTEM_NAME},{#DB_NAMESPACE},{#DB_OPERATION_NAME}]
+        history: 10d

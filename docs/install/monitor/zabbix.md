@@ -26,6 +26,29 @@ example:
     $ zabbix_get -s 127.0.0.1 -p 10056 -k 'zorka.ls["java", "java.lang:*"]'
 
 
+### Templates
+
+The agent distribution has Zabbix 7.0 templates in `templates/zabbix7/`, one YAML file per owner of a group of
+Zabbix keys (a Probe Group or a Module):
+
+* `zorka_jvm.yaml` - JVM: memory, memory pools and garbage collectors (low-level discovery), threads, file
+descriptors, agent ping and version; with triggers;
+
+* `zorka_<owner>.yaml` - the Zabbix families of a Probe Group or Module, for example `zorka_http.yaml`
+(`http.server`), `zorka_ldap.yaml` (`db.client`), `zorka_jms.yaml` (`messaging.client`, `messaging.process`),
+`zorka_ejb.yaml`, `zorka_soap.yaml`, `zorka_jaxrs.yaml`, `zorka_libs-spring5.yaml`, `zorka_libs-quartz.yaml`; each
+family has its totals items (`<family>.calls[]`, ...) and a discovery rule `<family>.discovery[]` with one item
+prototype per statistic (see [Metrics](metrics.md));
+
+* `zorka_apache-tomcat.yaml`, `zorka_apache-activemq.yaml` - Tomcat (request processors, thread pools, servlets, JSP
+pages) and ActiveMQ (broker health, queues, topics, broker name in macro `{$AMQ_BROKER}`).
+
+Import a file in Zabbix 7.0 with "Data collection → Templates → Import". Each file holds two templates with the same
+items: `Zorka <owner>` (passive checks, Zabbix polls the agent) and `Zorka <owner> active` (active checks, see below).
+Link one of the two to a host, never both: they use the same keys. All templates are in template group
+`Templates/Applications`.
+
+
 ### Zabbix active agent
 
 Note that this is fresh functionality and it needs to be tested. Zabbix Active Agent protocol allows for tracking 

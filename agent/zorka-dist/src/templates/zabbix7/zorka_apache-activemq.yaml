@@ -1,0 +1,566 @@
+# Zorka agent templates for Zabbix 7.0: Apache ActiveMQ (Module apache/activemq): broker health, queues and topics.
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: 5a5a3ce96ba34d3d91d3a7f6e68b7c3b
+    template: Zorka apache-activemq
+    name: Zorka apache-activemq
+    description: 'Apache ActiveMQ (Module apache/activemq): broker health, queues and topics. Passive checks: link either this template or "Zorka apache-activemq active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 2bc4e7eb276d4dd89a6f7cbbd56a8d80
+      name: Broker {$AMQ_BROKER} health
+      key: activemq.health["{$AMQ_BROKER}"]
+      history: 10d
+      description: '1: broker health Good, 2: otherwise.'
+      tags:
+      - tag: Application
+        value: ActiveMQ Broker
+    discovery_rules:
+    - uuid: 9bbaa2d1c5d64221bcc46bcd9685f24c
+      name: Queues
+      key: zabbix.discovery["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Queue,destinationName=*","destinationName"]
+      delay: 1h
+      lifetime: 30d
+      item_prototypes:
+      - uuid: 7002b7bb0d124936867740cf7953094c
+        name: Queue {#DESTINATIONNAME} consumer count
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Queue,destinationName={#DESTINATIONNAME}","ConsumerCount"]
+        delay: 6m
+        history: 10d
+        tags:
+        - tag: Application
+          value: ActiveMQ Queues
+      - uuid: fe134fee9959414ba44846dbc8b46544
+        name: Queue {#DESTINATIONNAME} depth
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Queue,destinationName={#DESTINATIONNAME}","QueueSize"]
+        history: 10d
+        units: msgs
+        tags:
+        - tag: Application
+          value: ActiveMQ Queues
+      - uuid: 79b3d7ac45e54ab084be2a18817cc352
+        name: Queue {#DESTINATIONNAME} dequeued messages
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Queue,destinationName={#DESTINATIONNAME}","DequeueCount"]
+        delay: 2m
+        history: 10d
+        value_type: FLOAT
+        units: msgs/min
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '60'
+        tags:
+        - tag: Application
+          value: ActiveMQ Queues
+      - uuid: b73c6a645c7c4570b218af9f6b6881cb
+        name: Queue {#DESTINATIONNAME} dispatched messages
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Queue,destinationName={#DESTINATIONNAME}","DispatchCount"]
+        delay: 2m
+        history: 10d
+        value_type: FLOAT
+        units: msgs/min
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '60'
+        tags:
+        - tag: Application
+          value: ActiveMQ Queues
+      - uuid: 126a0f077c8b45d19f42e4a579da36b3
+        name: Queue {#DESTINATIONNAME} enqueued messages
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Queue,destinationName={#DESTINATIONNAME}","EnqueueCount"]
+        delay: 2m
+        history: 10d
+        value_type: FLOAT
+        units: msgs/min
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '60'
+        tags:
+        - tag: Application
+          value: ActiveMQ Queues
+      - uuid: b26695e030e24ab09805408f20572218
+        name: Queue {#DESTINATIONNAME} expired messages
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Queue,destinationName={#DESTINATIONNAME}","ExpiredCount"]
+        delay: 6m
+        history: 10d
+        value_type: FLOAT
+        units: msgs/hr
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '3600'
+        tags:
+        - tag: Application
+          value: ActiveMQ Queues
+      - uuid: ba8ea8251f164c058beda1030105ad41
+        name: Queue {#DESTINATIONNAME} in-flight messages
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Queue,destinationName={#DESTINATIONNAME}","InFlightCount"]
+        history: 10d
+        tags:
+        - tag: Application
+          value: ActiveMQ Queues
+      - uuid: 5469526bd5ba44b48c3748832d6d3c83
+        name: Queue {#DESTINATIONNAME} memory limit
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Queue,destinationName={#DESTINATIONNAME}","MemoryLimit"]
+        delay: 1h
+        history: 10d
+        units: B
+        tags:
+        - tag: Application
+          value: ActiveMQ Queues
+      - uuid: 97b62b1010f548f8adf525cba3cfb4dc
+        name: Queue {#DESTINATIONNAME} memory utilization
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Queue,destinationName={#DESTINATIONNAME}","MemoryPercentUsage"]
+        delay: 2m
+        history: 10d
+        value_type: FLOAT
+        units: '%'
+        tags:
+        - tag: Application
+          value: ActiveMQ Queues
+      - uuid: d326b160e2cf4aaa9f2bc2eab5321355
+        name: Queue {#DESTINATIONNAME} producer count
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Queue,destinationName={#DESTINATIONNAME}","ProducerCount"]
+        delay: 6m
+        history: 10d
+        tags:
+        - tag: Application
+          value: ActiveMQ Queues
+    - uuid: f4e8b9707e1341b7a1a34824c0b51d4e
+      name: Topics
+      key: zabbix.discovery["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Topic,destinationName=*","destinationName"]
+      delay: 1h
+      lifetime: 30d
+      item_prototypes:
+      - uuid: afc68df9563b403babbe0c619c6ee769
+        name: Topic {#DESTINATIONNAME} consumer count
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Topic,destinationName={#DESTINATIONNAME}","ConsumerCount"]
+        delay: 6m
+        history: 10d
+        tags:
+        - tag: Application
+          value: ActiveMQ Topics
+      - uuid: 788d987c362c46a792e2e8b3bfa38c3d
+        name: Topic {#DESTINATIONNAME} depth
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Topic,destinationName={#DESTINATIONNAME}","QueueSize"]
+        history: 10d
+        units: msgs
+        tags:
+        - tag: Application
+          value: ActiveMQ Topics
+      - uuid: e5258d5fb2e840eaa6adcb4e6bfcd5d2
+        name: Topic {#DESTINATIONNAME} dequeued messages
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Topic,destinationName={#DESTINATIONNAME}","DequeueCount"]
+        delay: 2m
+        history: 10d
+        value_type: FLOAT
+        units: msg/min
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '60'
+        tags:
+        - tag: Application
+          value: ActiveMQ Topics
+      - uuid: 9357ae08623b48e38d8e6f25b67e0a66
+        name: Topic {#DESTINATIONNAME} dispatched messages
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Topic,destinationName={#DESTINATIONNAME}","DispatchCount"]
+        delay: 2m
+        history: 10d
+        value_type: FLOAT
+        units: msg/min
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '60'
+        tags:
+        - tag: Application
+          value: ActiveMQ Topics
+      - uuid: f3f8457ec9c4425284b73a559e981f41
+        name: Topic {#DESTINATIONNAME} enqueued messages
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Topic,destinationName={#DESTINATIONNAME}","EnqueueCount"]
+        delay: 2m
+        history: 10d
+        value_type: FLOAT
+        units: msg/min
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '60'
+        tags:
+        - tag: Application
+          value: ActiveMQ Topics
+      - uuid: 88dc58450f814472a0418f2b642de19c
+        name: Topic {#DESTINATIONNAME} expired messages
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Topic,destinationName={#DESTINATIONNAME}","ExpiredCount"]
+        delay: 6m
+        history: 10d
+        value_type: FLOAT
+        units: msg/min
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '3600'
+        tags:
+        - tag: Application
+          value: ActiveMQ Topics
+      - uuid: 365c6a53dd5c4af1b6cdb372046df824
+        name: Topic {#DESTINATIONNAME} in-flight messages
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Topic,destinationName={#DESTINATIONNAME}","InFlightCount"]
+        history: 10d
+        units: msgs
+        tags:
+        - tag: Application
+          value: ActiveMQ Topics
+      - uuid: 545a4ab4a39d433f912384a513b16272
+        name: Topic {#DESTINATIONNAME} memory limit
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Topic,destinationName={#DESTINATIONNAME}","MemoryLimit"]
+        delay: 1h
+        history: 10d
+        units: B
+        tags:
+        - tag: Application
+          value: ActiveMQ Topics
+      - uuid: 6b300625b24f4bbab81c442deefe24f2
+        name: Topic {#DESTINATIONNAME} memory utilization
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Topic,destinationName={#DESTINATIONNAME}","MemoryPercentUsage"]
+        delay: 2m
+        history: 10d
+        value_type: FLOAT
+        units: '%'
+        tags:
+        - tag: Application
+          value: ActiveMQ Topics
+      - uuid: 092d4627a8624b52976a85a75c878b9d
+        name: Topic {#DESTINATIONNAME} producer count
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Topic,destinationName={#DESTINATIONNAME}","ProducerCount"]
+        delay: 6m
+        history: 10d
+        tags:
+        - tag: Application
+          value: ActiveMQ Topics
+    macros:
+    - macro: '{$AMQ_BROKER}'
+      value: localhost
+  - uuid: 8213800f40674481bf3f8d892ff6cc1b
+    template: Zorka apache-activemq active
+    name: Zorka apache-activemq active
+    description: 'Apache ActiveMQ (Module apache/activemq): broker health, queues and topics. Active checks: link either this template or "Zorka apache-activemq", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: bf23a72873df4d59a78aba5a42d595fb
+      name: Broker {$AMQ_BROKER} health
+      type: ZABBIX_ACTIVE
+      key: activemq.health["{$AMQ_BROKER}"]
+      history: 10d
+      description: '1: broker health Good, 2: otherwise.'
+      tags:
+      - tag: Application
+        value: ActiveMQ Broker
+    discovery_rules:
+    - uuid: d7f37fababbe4b098e16f120f419847e
+      name: Queues
+      type: ZABBIX_ACTIVE
+      key: zabbix.discovery["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Queue,destinationName=*","destinationName"]
+      delay: 1h
+      lifetime: 30d
+      item_prototypes:
+      - uuid: 53e1ed21715647a18b4493407a622f1a
+        name: Queue {#DESTINATIONNAME} consumer count
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Queue,destinationName={#DESTINATIONNAME}","ConsumerCount"]
+        delay: 6m
+        history: 10d
+        tags:
+        - tag: Application
+          value: ActiveMQ Queues
+      - uuid: cf8315f3358f4099972d97ec9101ac2f
+        name: Queue {#DESTINATIONNAME} depth
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Queue,destinationName={#DESTINATIONNAME}","QueueSize"]
+        history: 10d
+        units: msgs
+        tags:
+        - tag: Application
+          value: ActiveMQ Queues
+      - uuid: cd9dc65b7be744768c2229f1709bae8e
+        name: Queue {#DESTINATIONNAME} dequeued messages
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Queue,destinationName={#DESTINATIONNAME}","DequeueCount"]
+        delay: 2m
+        history: 10d
+        value_type: FLOAT
+        units: msgs/min
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '60'
+        tags:
+        - tag: Application
+          value: ActiveMQ Queues
+      - uuid: 87073e2aad2c4d378253efae401238bb
+        name: Queue {#DESTINATIONNAME} dispatched messages
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Queue,destinationName={#DESTINATIONNAME}","DispatchCount"]
+        delay: 2m
+        history: 10d
+        value_type: FLOAT
+        units: msgs/min
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '60'
+        tags:
+        - tag: Application
+          value: ActiveMQ Queues
+      - uuid: 94d4a194eda24c66adb8fe2cb4e6b1d9
+        name: Queue {#DESTINATIONNAME} enqueued messages
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Queue,destinationName={#DESTINATIONNAME}","EnqueueCount"]
+        delay: 2m
+        history: 10d
+        value_type: FLOAT
+        units: msgs/min
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '60'
+        tags:
+        - tag: Application
+          value: ActiveMQ Queues
+      - uuid: 65365a0819b74c3993349e6721f67c02
+        name: Queue {#DESTINATIONNAME} expired messages
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Queue,destinationName={#DESTINATIONNAME}","ExpiredCount"]
+        delay: 6m
+        history: 10d
+        value_type: FLOAT
+        units: msgs/hr
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '3600'
+        tags:
+        - tag: Application
+          value: ActiveMQ Queues
+      - uuid: 471a48f2e4f148d9bd7f27127af44ec9
+        name: Queue {#DESTINATIONNAME} in-flight messages
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Queue,destinationName={#DESTINATIONNAME}","InFlightCount"]
+        history: 10d
+        tags:
+        - tag: Application
+          value: ActiveMQ Queues
+      - uuid: e8c74a6d8ff340dc8a7bf802834d5fbe
+        name: Queue {#DESTINATIONNAME} memory limit
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Queue,destinationName={#DESTINATIONNAME}","MemoryLimit"]
+        delay: 1h
+        history: 10d
+        units: B
+        tags:
+        - tag: Application
+          value: ActiveMQ Queues
+      - uuid: b8989b8f9b2343feb689b5f4032bc830
+        name: Queue {#DESTINATIONNAME} memory utilization
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Queue,destinationName={#DESTINATIONNAME}","MemoryPercentUsage"]
+        delay: 2m
+        history: 10d
+        value_type: FLOAT
+        units: '%'
+        tags:
+        - tag: Application
+          value: ActiveMQ Queues
+      - uuid: 6d550ce52a9849d5842c5af3c89dcf1c
+        name: Queue {#DESTINATIONNAME} producer count
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Queue,destinationName={#DESTINATIONNAME}","ProducerCount"]
+        delay: 6m
+        history: 10d
+        tags:
+        - tag: Application
+          value: ActiveMQ Queues
+    - uuid: 271f12ccc90a465ca1bbad278ccba2c0
+      name: Topics
+      type: ZABBIX_ACTIVE
+      key: zabbix.discovery["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Topic,destinationName=*","destinationName"]
+      delay: 1h
+      lifetime: 30d
+      item_prototypes:
+      - uuid: 773407729fa0406182dbb3181ad9f9c8
+        name: Topic {#DESTINATIONNAME} consumer count
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Topic,destinationName={#DESTINATIONNAME}","ConsumerCount"]
+        delay: 6m
+        history: 10d
+        tags:
+        - tag: Application
+          value: ActiveMQ Topics
+      - uuid: 7796f82c0a09458c962742965416d08c
+        name: Topic {#DESTINATIONNAME} depth
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Topic,destinationName={#DESTINATIONNAME}","QueueSize"]
+        history: 10d
+        units: msgs
+        tags:
+        - tag: Application
+          value: ActiveMQ Topics
+      - uuid: bbbfce0dcf944fb49803fa903c7f5fd4
+        name: Topic {#DESTINATIONNAME} dequeued messages
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Topic,destinationName={#DESTINATIONNAME}","DequeueCount"]
+        delay: 2m
+        history: 10d
+        value_type: FLOAT
+        units: msg/min
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '60'
+        tags:
+        - tag: Application
+          value: ActiveMQ Topics
+      - uuid: ab8d191c9ca142ecabd32e6d6ff3a205
+        name: Topic {#DESTINATIONNAME} dispatched messages
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Topic,destinationName={#DESTINATIONNAME}","DispatchCount"]
+        delay: 2m
+        history: 10d
+        value_type: FLOAT
+        units: msg/min
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '60'
+        tags:
+        - tag: Application
+          value: ActiveMQ Topics
+      - uuid: 2418d3ed23064e5bb74879b04dac01a3
+        name: Topic {#DESTINATIONNAME} enqueued messages
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Topic,destinationName={#DESTINATIONNAME}","EnqueueCount"]
+        delay: 2m
+        history: 10d
+        value_type: FLOAT
+        units: msg/min
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '60'
+        tags:
+        - tag: Application
+          value: ActiveMQ Topics
+      - uuid: 4b4e2d87e63142c7b302dcaddd8e36c6
+        name: Topic {#DESTINATIONNAME} expired messages
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Topic,destinationName={#DESTINATIONNAME}","ExpiredCount"]
+        delay: 6m
+        history: 10d
+        value_type: FLOAT
+        units: msg/min
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '3600'
+        tags:
+        - tag: Application
+          value: ActiveMQ Topics
+      - uuid: 9a09b26e09114a1baa884c0bcfdfca1c
+        name: Topic {#DESTINATIONNAME} in-flight messages
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Topic,destinationName={#DESTINATIONNAME}","InFlightCount"]
+        history: 10d
+        units: msgs
+        tags:
+        - tag: Application
+          value: ActiveMQ Topics
+      - uuid: ced454b4604e4f58a26f783168ef01e7
+        name: Topic {#DESTINATIONNAME} memory limit
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Topic,destinationName={#DESTINATIONNAME}","MemoryLimit"]
+        delay: 1h
+        history: 10d
+        units: B
+        tags:
+        - tag: Application
+          value: ActiveMQ Topics
+      - uuid: a104b0eb895a4fd6835851331a1e1fe3
+        name: Topic {#DESTINATIONNAME} memory utilization
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Topic,destinationName={#DESTINATIONNAME}","MemoryPercentUsage"]
+        delay: 2m
+        history: 10d
+        value_type: FLOAT
+        units: '%'
+        tags:
+        - tag: Application
+          value: ActiveMQ Topics
+      - uuid: 17a064eb3cb8441eb83ced269493ab2a
+        name: Topic {#DESTINATIONNAME} producer count
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java","org.apache.activemq:type=Broker,brokerName={$AMQ_BROKER},destinationType=Topic,destinationName={#DESTINATIONNAME}","ProducerCount"]
+        delay: 6m
+        history: 10d
+        tags:
+        - tag: Application
+          value: ActiveMQ Topics
+    macros:
+    - macro: '{$AMQ_BROKER}'
+      value: localhost

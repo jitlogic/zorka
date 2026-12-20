@@ -21,6 +21,7 @@
 
         <junit.version>4.13.2</junit.version>
         <asm.version>9.11.1</asm.version>
+        <snakeyaml.version>2.7</snakeyaml.version>
 
         <!-- agent extras -->
         <antrun.plugin.version>3.1.0</antrun.plugin.version>

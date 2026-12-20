@@ -22,7 +22,7 @@ It contains the following objects:
 
 * `log/*` - log and trace files will be stored here;
 
-* `templates/*` - templates for zabbix (and maybe other monitoring systems); this directory isn't used by agent itself
+* `templates/*` - Zabbix 7.0 templates (`templates/zabbix7/`) and a Grafana dashboard; this directory isn't used by agent itself
 and can be safely removed after installation;
 
 * `tuner/*` - [trace exclusion files](tracer.md) (`.ztx`), the agent writes its tuning results here;
@@ -188,12 +188,3 @@ minimize number of reinstrumented classes but administrator still needs to ensur
 threshold (1000 classes consuming around 50MB of permgen is a good rule of thumb).
 
 
-### Zorka diagnostics
-
-Zorka creates its own mbean that contains diagnostic information regarding agent itself. There is also zabbix template 
-making use of it:
-
-* `Template_Zorka_Diagnostic.xml` - template monitoring zorka agent itself; it collects statistics about various 
- agent subsystems and defines some triggers alerting if something inside agent goes wrong;
-
-Note that this template has over 20 items. Consider disabling unused ones.

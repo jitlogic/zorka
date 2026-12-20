@@ -1,0 +1,1353 @@
+# Zorka agent templates for Zabbix 7.0: JVM (memory, GC, threads, file descriptors) and the agent itself.
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: ff8528d514394548a6dd8cbc4d4c8ded
+    template: Zorka jvm
+    name: Zorka jvm
+    description: 'JVM (memory, GC, threads, file descriptors) and the agent itself. Passive checks: link either this template or "Zorka jvm active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 3e2e0c3627d7410aaf9fd4cbee3b0e12
+      name: CPU architecture
+      key: zorka.jmx["java","java.lang:type=OperatingSystem","Arch"]
+      delay: 4h
+      history: 10d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: General Parameters
+    - uuid: abffe3484f544a088eb43291ca0c2ed4
+      name: File descriptors used
+      key: zorka.jmx["java", "java.lang:type=OperatingSystem", "OpenFileDescriptorCount"]
+      history: 10d
+      units: files
+      tags:
+      - tag: Application
+        value: General Parameters
+    - uuid: 3f1e7aa0d6fa40a78ff2e50da7a0a1ce
+      name: File descriptors utilization
+      key: jvm.fdutil[]
+      history: 10d
+      value_type: FLOAT
+      units: '%'
+      tags:
+      - tag: Application
+        value: General Parameters
+      triggers:
+      - uuid: e8fb633c5ce3438eaa6268ba8d0a9045
+        expression: last(/Zorka jvm/jvm.fdutil[])>80
+        name: '{HOST.NAME} more than 80% file descriptors used'
+        priority: AVERAGE
+    - uuid: 02f3c1ec759e47b5a3e7d263a34a68c4
+      name: 'Heap Memory: used'
+      key: zorka.jmx["java","java.lang:type=Memory","HeapMemoryUsage","used"]
+      history: 10d
+      units: B
+      tags:
+      - tag: Application
+        value: Memory Heaps
+    - uuid: 25930de9ed8d4b5fb5fc3d1068fc5a14
+      name: Heap Memory Commited
+      key: zorka.jmx["java","java.lang:type=Memory","HeapMemoryUsage","committed"]
+      history: 10d
+      units: B
+      tags:
+      - tag: Application
+        value: Memory Heaps
+    - uuid: 20fb5143cd8a451d976ed88b1219895d
+      name: Heap Memory Initial
+      key: zorka.jmx["java","java.lang:type=Memory","HeapMemoryUsage","init"]
+      delay: 2h
+      history: 10d
+      units: B
+      tags:
+      - tag: Application
+        value: Memory Heaps
+    - uuid: 8ec004b5fcd54fe48f1a38534834103a
+      name: Heap Memory Maximum
+      key: zorka.jmx["java","java.lang:type=Memory","HeapMemoryUsage","max"]
+      delay: 2h
+      history: 10d
+      units: B
+      tags:
+      - tag: Application
+        value: Memory Heaps
+    - uuid: 522e6c1f962a4cae81c5ce03db2363fc
+      name: Heap Memory Utilization
+      key: jvm.heaputil["HeapMemoryUsage"]
+      history: 10d
+      value_type: FLOAT
+      units: '%'
+      tags:
+      - tag: Application
+        value: Memory Heaps
+      triggers:
+      - uuid: 0fe2af50577e434e8ab94a8a11e86a60
+        expression: avg(/Zorka jvm/jvm.heaputil["HeapMemoryUsage"],#3)>{$MEM_H} and {$PROD}=1
+        name: '{HOST.NAME} memory usage too high'
+        priority: AVERAGE
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Zorka jvm/jvm.heaputil["HeapMemoryUsage"],#3)<={$MEM_M}
+      - uuid: 20d871ec112549fdbf824c37ddbb0705
+        expression: avg(/Zorka jvm/jvm.heaputil["HeapMemoryUsage"],#3)>{$MEM_M}
+        name: '{HOST.NAME} memory usage too high'
+        priority: WARNING
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Zorka jvm/jvm.heaputil["HeapMemoryUsage"],#3)<={$MEM_L}
+    - uuid: 160e7ce33c2340a4b5cd403f546065a2
+      name: JVM Name
+      key: zorka.jmx["java","java.lang:type=Runtime","VmName"]
+      delay: 4h
+      history: 10d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: General Parameters
+    - uuid: 53d31e17e6cd43a4b0ff243a35849e66
+      name: JVM uptime
+      key: zorka.jmx["java","java.lang:type=Runtime","Uptime"]
+      history: 10d
+      units: s
+      preprocessing:
+      - type: MULTIPLIER
+        parameters:
+        - '0.001'
+      tags:
+      - tag: Application
+        value: General Parameters
+    - uuid: 41b22eadbaec4ae199ab69a8ea644ba1
+      name: JVM vendor
+      key: zorka.jmx["java","java.lang:type=Runtime","VmVendor"]
+      delay: 4h
+      history: 10d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: General Parameters
+    - uuid: 398fa5f4aab24f0f81368fea3665369c
+      name: JVM version
+      key: zorka.jmx["java","java.lang:type=Runtime","VmVersion"]
+      delay: 4h
+      history: 10d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: General Parameters
+    - uuid: 33bc5fb8072d448389ca326aaba3fb24
+      name: Non-Heap Memory Commited
+      key: zorka.jmx["java","java.lang:type=Memory","NonHeapMemoryUsage","committed"]
+      history: 10d
+      units: B
+      tags:
+      - tag: Application
+        value: Memory Heaps
+    - uuid: c7587a97a43e498ab986c330d963b494
+      name: Non-Heap Memory Initial
+      key: zorka.jmx["java","java.lang:type=Memory","NonHeapMemoryUsage","init"]
+      delay: 2h
+      history: 10d
+      units: B
+      tags:
+      - tag: Application
+        value: Memory Heaps
+    - uuid: 4c55c0fa64ff446aa79e6c89bbc8cfb0
+      name: Non-Heap Memory Maximum
+      key: zorka.jmx["java","java.lang:type=Memory","NonHeapMemoryUsage","max"]
+      delay: 2h
+      history: 10d
+      units: B
+      tags:
+      - tag: Application
+        value: Memory Heaps
+    - uuid: 7fab018b952a4d8a974ffd00ad166140
+      name: Non-Heap Memory Used
+      key: zorka.jmx["java","java.lang:type=Memory","NonHeapMemoryUsage","used"]
+      history: 10d
+      units: B
+      tags:
+      - tag: Application
+        value: Memory Heaps
+    - uuid: 4b3bb265c5d34442ba72a5a70ea5692a
+      name: Non-Heap Memory Utilization
+      key: jvm.heaputil["NonHeapMemoryUsage"]
+      history: 10d
+      value_type: FLOAT
+      units: '%'
+      tags:
+      - tag: Application
+        value: Memory Heaps
+      triggers:
+      - uuid: 377480a439384cd4907b5ab510367358
+        expression: avg(/Zorka jvm/jvm.heaputil["NonHeapMemoryUsage"],#3)>{$MEM_H} and {$PROD}=1
+        name: '{HOST.NAME} NonHeap memory usage too high'
+        priority: AVERAGE
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Zorka jvm/jvm.heaputil["NonHeapMemoryUsage"],#3)<={$MEM_M}
+      - uuid: 5d5c40190f7842a48c0de7ee93acaa21
+        expression: avg(/Zorka jvm/jvm.heaputil["NonHeapMemoryUsage"],#3)>{$MEM_M}
+        name: '{HOST.NAME} NonHeap memory usage too high'
+        priority: WARNING
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Zorka jvm/jvm.heaputil["NonHeapMemoryUsage"],#3)<={$MEM_L}
+    - uuid: 81607b7739dc4f0eaa86f76198022385
+      name: Number of classes loaded
+      key: zorka.jmx["java","java.lang:type=ClassLoading","LoadedClassCount"]
+      delay: 1h
+      history: 10d
+      tags:
+      - tag: Application
+        value: General Parameters
+    - uuid: 6ce1ecbb8ee248a58be5c1678ed1c461
+      name: Number of daemon threads
+      key: zorka.jmx["java","java.lang:type=Threading","DaemonThreadCount"]
+      history: 10d
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 27384278de16475fb4f286115c18f6ef
+      name: Number of threads
+      key: zorka.jmx["java","java.lang:type=Threading","ThreadCount"]
+      history: 10d
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 2a111187269740958ff10d6b363558f0
+      name: Number of threads created (per minute)
+      key: zorka.jmx["java","java.lang:type=Threading","TotalStartedThreadCount"]
+      history: 10d
+      value_type: FLOAT
+      preprocessing:
+      - type: CHANGE_PER_SECOND
+        parameters:
+        - ''
+      - type: MULTIPLIER
+        parameters:
+        - '60'
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 5c8eada501a34acfa786285e709ea270
+      name: Objects pending for finalization
+      key: zorka.jmx["java","java.lang:type=Memory","ObjectPendingFinalizationCount"]
+      history: 10d
+      tags:
+      - tag: Application
+        value: Memory Heaps
+    - uuid: 4376b85d69f74dc98cebd49513bed28c
+      name: OS Name
+      key: zorka.jmx["java","java.lang:type=OperatingSystem","Name"]
+      delay: 4h
+      history: 10d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: General Parameters
+    - uuid: 5ef40293d1614f93a3c2c14a4774eb01
+      name: OS Version
+      key: zorka.jmx["java","java.lang:type=OperatingSystem","Version"]
+      delay: 4h
+      history: 10d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: General Parameters
+    - uuid: 61db3e158b5b45f5b1ea5b21b908d426
+      name: Peak Thread Count
+      key: zorka.jmx["java","java.lang:type=Threading","PeakThreadCount"]
+      delay: 1h
+      history: 10d
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 91c63f0ccd524bb3a1c8868b37515ecc
+      name: Physical Memory
+      key: zorka.jmx["java","java.lang:type=OperatingSystem","TotalPhysicalMemorySize"]
+      delay: 4h
+      history: 10d
+      units: B
+      tags:
+      - tag: Application
+        value: Memory Heaps
+    - uuid: 3f3670e0aed44a93b186f1821da10b2f
+      name: Total Compilation Time
+      key: zorka.jmx["java","java.lang:type=Compilation","TotalCompilationTime"]
+      delay: 5m
+      history: 10d
+      units: s
+      preprocessing:
+      - type: MULTIPLIER
+        parameters:
+        - '0.001'
+      tags:
+      - tag: Application
+        value: General Parameters
+    - uuid: 9c8e51a4739642a2a0181439dc1c41fb
+      name: VM Commited Virtual Memory
+      key: zorka.jmx["java","java.lang:type=OperatingSystem","CommittedVirtualMemorySize"]
+      history: 10d
+      units: B
+      tags:
+      - tag: Application
+        value: Memory Heaps
+    - uuid: c3ad8f69af184f31a8891d86153042d0
+      name: Agent ping
+      key: agent.ping
+      history: 10d
+      description: 1 when the agent answers.
+      tags:
+      - tag: Application
+        value: General Parameters
+    - uuid: e2ff793724fc4e89b79032cbf90d10f1
+      name: Zorka version
+      key: zorka.version
+      delay: 1h
+      history: 10d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: General Parameters
+    - uuid: 74677618bf9e475fb53015e65a0947a9
+      name: All threads CPU utilization (AVG1)
+      key: jvm.thread.monitor.avg1
+      delay: 60s
+      history: 7d
+      value_type: FLOAT
+      units: '%'
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: b2322c9789614b0ba04fb05ba8e97627
+      name: All threads CPU utilization (AVG5)
+      key: jvm.thread.monitor.avg5
+      delay: 60s
+      history: 7d
+      value_type: FLOAT
+      units: '%'
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 114c88353e3c4dcc887b0dbf389cdf47
+      name: All threads CPU utilization (AVG15)
+      key: jvm.thread.monitor.avg15
+      delay: 60s
+      history: 7d
+      value_type: FLOAT
+      units: '%'
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 24ca58e54a604a0bb496a6d5c5e4f8f9
+      name: 'Threads by CPU1 #0: utilization'
+      key: perfmon.threadRankCpu[1, 0]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      value_type: FLOAT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: bd47ea8a8bd4457389e4cb827d243c80
+      name: 'Threads by CPU1 #1: utilization'
+      key: perfmon.threadRankCpu[1, 1]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      value_type: FLOAT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 7e7e65072b664d5bb52f994cedc14a44
+      name: 'Threads by CPU1 #2: utilization'
+      key: perfmon.threadRankCpu[1, 2]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      value_type: FLOAT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 4b12e3541be348a78d04463bc5f07851
+      name: 'Threads by CPU1 #3: utilization'
+      key: perfmon.threadRankCpu[1, 3]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      value_type: FLOAT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: ebdbb329497649d790ea00de9cf4dee7
+      name: 'Threads by CPU1 #4: utilization'
+      key: perfmon.threadRankCpu[1, 4]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      value_type: FLOAT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 25515d6063ad455fafc17db93d6bd348
+      name: 'Threads by CPU1 #5: utilization'
+      key: perfmon.threadRankCpu[1, 5]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      value_type: FLOAT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: befa08d867564d828fc3f1477cc7932d
+      name: 'Threads by CPU1 #6: utilization'
+      key: perfmon.threadRankCpu[1, 6]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      value_type: FLOAT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 78c0df20390444f3984d239c773ee4ef
+      name: 'Threads by CPU1 #7: utilization'
+      key: perfmon.threadRankCpu[1, 7]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      value_type: FLOAT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 7fe990109c5f41f79f46ab527ed31324
+      name: 'Threads by CPU1 #8: utilization'
+      key: perfmon.threadRankCpu[1, 8]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      value_type: FLOAT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 26d464831fd84bedad59582855485953
+      name: 'Threads by CPU1 #9: utilization'
+      key: perfmon.threadRankCpu[1, 9]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      value_type: FLOAT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 167cb8f054d145768d5e8d6722710355
+      name: 'Threads by CPU1 #0: name'
+      key: perfmon.threadRankName[1, 0]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 6d38350bda3340fca34b6fc689206925
+      name: 'Threads by CPU1 #1: name'
+      key: perfmon.threadRankName[1, 1]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 0186df4de6ec445c84e544aaa75f4e97
+      name: 'Threads by CPU1 #2: name'
+      key: perfmon.threadRankName[1, 2]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 1d6cf69a0d8b4728af35f379e40d741e
+      name: 'Threads by CPU1 #3: name'
+      key: perfmon.threadRankName[1, 3]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: ef7f1f77a730423ab6fbc36c92e82f5e
+      name: 'Threads by CPU1 #4: name'
+      key: perfmon.threadRankName[1, 4]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 7a227db5dad14b2cad177d8b274f7892
+      name: 'Threads by CPU1 #5: name'
+      key: perfmon.threadRankName[1, 5]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 1b947540d0684c46b7f1fdf00ce91b9a
+      name: 'Threads by CPU1 #6: name'
+      key: perfmon.threadRankName[1, 6]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: fc080a684fcf46668e6aeabd5bf0fd31
+      name: 'Threads by CPU1 #7: name'
+      key: perfmon.threadRankName[1, 7]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 5e8dc89487d443a6ad60306177c909ef
+      name: 'Threads by CPU1 #8: name'
+      key: perfmon.threadRankName[1, 8]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 2156c0760207423e86a1a2472aa41bed
+      name: 'Threads by CPU1 #9: name'
+      key: perfmon.threadRankName[1, 9]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: Threads
+    discovery_rules:
+    - uuid: 71b5e6dfafc9478cbead2625fd0cf3b6
+      name: GarbageCollector
+      key: zabbix.discovery["java", "java.lang:type=GarbageCollector,*", "name", "*"]
+      delay: 6m
+      lifetime: 10d
+      item_prototypes:
+      - uuid: 171c46511db24f2f9d7574964e38fcb4
+        name: '{#NAME} cycles per minute'
+        key: zorka.jmx["java","java.lang:name={#NAME},type=GarbageCollector","CollectionCount"]
+        history: 10d
+        value_type: FLOAT
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '60'
+        tags:
+        - tag: Application
+          value: Garbage Collector
+      - uuid: 373722162b5f4ea5ae370130bb73e239
+        name: '{#NAME} GC CPU  utilization'
+        key: zorka.jmx["java","java.lang:name={#NAME},type=GarbageCollector","CollectionTime"]
+        history: 10d
+        value_type: FLOAT
+        units: '%'
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '0.1'
+        tags:
+        - tag: Application
+          value: Garbage Collector
+        trigger_prototypes:
+        - uuid: 1e4fce384d14495e9741ecf331aaed1c
+          expression: last(/Zorka jvm/zorka.jmx["java","java.lang:name={#NAME},type=GarbageCollector","CollectionTime"])>25
+          name: '{HOST.NAME} {#NAME} GC overload'
+          priority: WARNING
+        - uuid: fb032e21f96a49138e3c1cbf236b36d7
+          expression: last(/Zorka jvm/zorka.jmx["java","java.lang:name={#NAME},type=GarbageCollector","CollectionTime"])>50 and {$PROD}=1
+          name: '{HOST.NAME} {#NAME} severe GC overload'
+          priority: AVERAGE
+    - uuid: b15163167e354d5383036f8e9c78efe7
+      name: MemoryPool
+      key: zabbix.discovery["java", "java.lang:type=MemoryPool,*", "name", "*"]
+      delay: 6m
+      lifetime: 30d
+      description: Hot Spot Memory Pools
+      item_prototypes:
+      - uuid: 18627ad5c28240f9945b83dc2e10fb58
+        name: '{#NAME} current usage'
+        key: zorka.jmx["java","java.lang:name={#NAME},type=MemoryPool","Usage","used"]
+        history: 10d
+        units: B
+        tags:
+        - tag: Application
+          value: Memory Pools
+      - uuid: 9def74124e6a4e01b6a5bfdd9bf2806b
+        name: '{#NAME} max'
+        key: zorka.jmx["java","java.lang:name={#NAME},type=MemoryPool","PeakUsage","max"]
+        delay: 2h
+        history: 10d
+        units: B
+        tags:
+        - tag: Application
+          value: Memory Pools
+      - uuid: 604afb97056041289204c4cda9749490
+        name: '{#NAME} peak usage'
+        key: zorka.jmx["java","java.lang:name={#NAME},type=MemoryPool","PeakUsage","used"]
+        delay: 1h
+        history: 10d
+        units: B
+        tags:
+        - tag: Application
+          value: Memory Pools
+      - uuid: 5bd5605034d546cda662babac08ebb28
+        name: '{#NAME} usage after GC'
+        key: zorka.jmx["java","java.lang:name={#NAME},type=MemoryPool","CollectionUsage","used"]
+        delay: 5m
+        history: 10d
+        units: B
+        tags:
+        - tag: Application
+          value: Memory Pools
+      - uuid: 02b2d43566e34e02a2d022a0ce362ef4
+        name: '{#NAME} utilization'
+        key: jvm.memutil["{#NAME}"]
+        history: 10d
+        value_type: FLOAT
+        units: '%'
+        tags:
+        - tag: Application
+          value: Memory Pools
+    macros:
+    - macro: '{$MEM_H}'
+      value: '95'
+    - macro: '{$MEM_L}'
+      value: '75'
+    - macro: '{$MEM_M}'
+      value: '85'
+    - macro: '{$PROD}'
+      value: '1'
+    - macro: '{$THREAD_RANK_INTERVAL}'
+      value: '60'
+  - uuid: 56617469c5d44603b025d08375a91200
+    template: Zorka jvm active
+    name: Zorka jvm active
+    description: 'JVM (memory, GC, threads, file descriptors) and the agent itself. Active checks: link either this template or "Zorka jvm", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 4da45aa3a7ea40aeba986720628ad8d0
+      name: CPU architecture
+      type: ZABBIX_ACTIVE
+      key: zorka.jmx["java","java.lang:type=OperatingSystem","Arch"]
+      delay: 4h
+      history: 10d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: General Parameters
+    - uuid: d4d992f637904549ba62bb3a0558ea96
+      name: File descriptors used
+      type: ZABBIX_ACTIVE
+      key: zorka.jmx["java", "java.lang:type=OperatingSystem", "OpenFileDescriptorCount"]
+      history: 10d
+      units: files
+      tags:
+      - tag: Application
+        value: General Parameters
+    - uuid: 3755d93a80874befa864c227975e649a
+      name: File descriptors utilization
+      type: ZABBIX_ACTIVE
+      key: jvm.fdutil[]
+      history: 10d
+      value_type: FLOAT
+      units: '%'
+      tags:
+      - tag: Application
+        value: General Parameters
+      triggers:
+      - uuid: 03185209253f482bb4a489346ff903c7
+        expression: last(/Zorka jvm active/jvm.fdutil[])>80
+        name: '{HOST.NAME} more than 80% file descriptors used'
+        priority: AVERAGE
+    - uuid: c2ee926097614f1bb8d174d37c985a1e
+      name: 'Heap Memory: used'
+      type: ZABBIX_ACTIVE
+      key: zorka.jmx["java","java.lang:type=Memory","HeapMemoryUsage","used"]
+      history: 10d
+      units: B
+      tags:
+      - tag: Application
+        value: Memory Heaps
+    - uuid: 925fa214eeb04e1380324ae093f8cea8
+      name: Heap Memory Commited
+      type: ZABBIX_ACTIVE
+      key: zorka.jmx["java","java.lang:type=Memory","HeapMemoryUsage","committed"]
+      history: 10d
+      units: B
+      tags:
+      - tag: Application
+        value: Memory Heaps
+    - uuid: 47473e596d29438c84bcd1952d4e2939
+      name: Heap Memory Initial
+      type: ZABBIX_ACTIVE
+      key: zorka.jmx["java","java.lang:type=Memory","HeapMemoryUsage","init"]
+      delay: 2h
+      history: 10d
+      units: B
+      tags:
+      - tag: Application
+        value: Memory Heaps
+    - uuid: 789ab542d7a247c2ad61a6667db4602c
+      name: Heap Memory Maximum
+      type: ZABBIX_ACTIVE
+      key: zorka.jmx["java","java.lang:type=Memory","HeapMemoryUsage","max"]
+      delay: 2h
+      history: 10d
+      units: B
+      tags:
+      - tag: Application
+        value: Memory Heaps
+    - uuid: d454fc6814cb45df8f0b67dcaf2d8b66
+      name: Heap Memory Utilization
+      type: ZABBIX_ACTIVE
+      key: jvm.heaputil["HeapMemoryUsage"]
+      history: 10d
+      value_type: FLOAT
+      units: '%'
+      tags:
+      - tag: Application
+        value: Memory Heaps
+      triggers:
+      - uuid: 75cd0f68a3644d459d9a817062948481
+        expression: avg(/Zorka jvm active/jvm.heaputil["HeapMemoryUsage"],#3)>{$MEM_H} and {$PROD}=1
+        name: '{HOST.NAME} memory usage too high'
+        priority: AVERAGE
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Zorka jvm active/jvm.heaputil["HeapMemoryUsage"],#3)<={$MEM_M}
+      - uuid: 5e1adc747b18497cb01a788620015de0
+        expression: avg(/Zorka jvm active/jvm.heaputil["HeapMemoryUsage"],#3)>{$MEM_M}
+        name: '{HOST.NAME} memory usage too high'
+        priority: WARNING
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Zorka jvm active/jvm.heaputil["HeapMemoryUsage"],#3)<={$MEM_L}
+    - uuid: 7d79e5de45874dd5b8210465770871fb
+      name: JVM Name
+      type: ZABBIX_ACTIVE
+      key: zorka.jmx["java","java.lang:type=Runtime","VmName"]
+      delay: 4h
+      history: 10d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: General Parameters
+    - uuid: 4e8af176330a48a49a5e9f3fd261bb81
+      name: JVM uptime
+      type: ZABBIX_ACTIVE
+      key: zorka.jmx["java","java.lang:type=Runtime","Uptime"]
+      history: 10d
+      units: s
+      preprocessing:
+      - type: MULTIPLIER
+        parameters:
+        - '0.001'
+      tags:
+      - tag: Application
+        value: General Parameters
+    - uuid: 75096df376114c47b3fb4665a4935368
+      name: JVM vendor
+      type: ZABBIX_ACTIVE
+      key: zorka.jmx["java","java.lang:type=Runtime","VmVendor"]
+      delay: 4h
+      history: 10d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: General Parameters
+    - uuid: 990332e7ea8947e6bb16590edff30f49
+      name: JVM version
+      type: ZABBIX_ACTIVE
+      key: zorka.jmx["java","java.lang:type=Runtime","VmVersion"]
+      delay: 4h
+      history: 10d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: General Parameters
+    - uuid: c36821c396e7471492f618297d3cce30
+      name: Non-Heap Memory Commited
+      type: ZABBIX_ACTIVE
+      key: zorka.jmx["java","java.lang:type=Memory","NonHeapMemoryUsage","committed"]
+      history: 10d
+      units: B
+      tags:
+      - tag: Application
+        value: Memory Heaps
+    - uuid: 1271cd4028384f21a0d33f37b62392c0
+      name: Non-Heap Memory Initial
+      type: ZABBIX_ACTIVE
+      key: zorka.jmx["java","java.lang:type=Memory","NonHeapMemoryUsage","init"]
+      delay: 2h
+      history: 10d
+      units: B
+      tags:
+      - tag: Application
+        value: Memory Heaps
+    - uuid: 92e42abacffa46e99a050540c7bc6744
+      name: Non-Heap Memory Maximum
+      type: ZABBIX_ACTIVE
+      key: zorka.jmx["java","java.lang:type=Memory","NonHeapMemoryUsage","max"]
+      delay: 2h
+      history: 10d
+      units: B
+      tags:
+      - tag: Application
+        value: Memory Heaps
+    - uuid: 29316b626ca94581a3089771d5329f56
+      name: Non-Heap Memory Used
+      type: ZABBIX_ACTIVE
+      key: zorka.jmx["java","java.lang:type=Memory","NonHeapMemoryUsage","used"]
+      history: 10d
+      units: B
+      tags:
+      - tag: Application
+        value: Memory Heaps
+    - uuid: e81064a5efba41898c861286ebdb4c92
+      name: Non-Heap Memory Utilization
+      type: ZABBIX_ACTIVE
+      key: jvm.heaputil["NonHeapMemoryUsage"]
+      history: 10d
+      value_type: FLOAT
+      units: '%'
+      tags:
+      - tag: Application
+        value: Memory Heaps
+      triggers:
+      - uuid: ffe4533e65ed429d82086b573a2b56d7
+        expression: avg(/Zorka jvm active/jvm.heaputil["NonHeapMemoryUsage"],#3)>{$MEM_H} and {$PROD}=1
+        name: '{HOST.NAME} NonHeap memory usage too high'
+        priority: AVERAGE
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Zorka jvm active/jvm.heaputil["NonHeapMemoryUsage"],#3)<={$MEM_M}
+      - uuid: ee0002fc0eec4300b47a7d65933e69dd
+        expression: avg(/Zorka jvm active/jvm.heaputil["NonHeapMemoryUsage"],#3)>{$MEM_M}
+        name: '{HOST.NAME} NonHeap memory usage too high'
+        priority: WARNING
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Zorka jvm active/jvm.heaputil["NonHeapMemoryUsage"],#3)<={$MEM_L}
+    - uuid: 9ec8e8d3ccfa4d819c6e788303dadd89
+      name: Number of classes loaded
+      type: ZABBIX_ACTIVE
+      key: zorka.jmx["java","java.lang:type=ClassLoading","LoadedClassCount"]
+      delay: 1h
+      history: 10d
+      tags:
+      - tag: Application
+        value: General Parameters
+    - uuid: c4e2b42c0c5f441f9cfffc3bb71db455
+      name: Number of daemon threads
+      type: ZABBIX_ACTIVE
+      key: zorka.jmx["java","java.lang:type=Threading","DaemonThreadCount"]
+      history: 10d
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 5903407962a74bfe839da2855aa434a6
+      name: Number of threads
+      type: ZABBIX_ACTIVE
+      key: zorka.jmx["java","java.lang:type=Threading","ThreadCount"]
+      history: 10d
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 17af537ce2e94982b97ec054c07c7fd5
+      name: Number of threads created (per minute)
+      type: ZABBIX_ACTIVE
+      key: zorka.jmx["java","java.lang:type=Threading","TotalStartedThreadCount"]
+      history: 10d
+      value_type: FLOAT
+      preprocessing:
+      - type: CHANGE_PER_SECOND
+        parameters:
+        - ''
+      - type: MULTIPLIER
+        parameters:
+        - '60'
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 3f9990b74275400db99dce7e906fff78
+      name: Objects pending for finalization
+      type: ZABBIX_ACTIVE
+      key: zorka.jmx["java","java.lang:type=Memory","ObjectPendingFinalizationCount"]
+      history: 10d
+      tags:
+      - tag: Application
+        value: Memory Heaps
+    - uuid: 0ad8274e3a0b492a8a7b205821cf89b5
+      name: OS Name
+      type: ZABBIX_ACTIVE
+      key: zorka.jmx["java","java.lang:type=OperatingSystem","Name"]
+      delay: 4h
+      history: 10d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: General Parameters
+    - uuid: 18df7b5ee11f402fb4e8fb42a64bbe63
+      name: OS Version
+      type: ZABBIX_ACTIVE
+      key: zorka.jmx["java","java.lang:type=OperatingSystem","Version"]
+      delay: 4h
+      history: 10d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: General Parameters
+    - uuid: 33dca36da49a4fb1becb0bcdefb0eb34
+      name: Peak Thread Count
+      type: ZABBIX_ACTIVE
+      key: zorka.jmx["java","java.lang:type=Threading","PeakThreadCount"]
+      delay: 1h
+      history: 10d
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 56f617b52a5344aea12367e21f622581
+      name: Physical Memory
+      type: ZABBIX_ACTIVE
+      key: zorka.jmx["java","java.lang:type=OperatingSystem","TotalPhysicalMemorySize"]
+      delay: 4h
+      history: 10d
+      units: B
+      tags:
+      - tag: Application
+        value: Memory Heaps
+    - uuid: b9f79ffb15684e6fac4be09f9ca91777
+      name: Total Compilation Time
+      type: ZABBIX_ACTIVE
+      key: zorka.jmx["java","java.lang:type=Compilation","TotalCompilationTime"]
+      delay: 5m
+      history: 10d
+      units: s
+      preprocessing:
+      - type: MULTIPLIER
+        parameters:
+        - '0.001'
+      tags:
+      - tag: Application
+        value: General Parameters
+    - uuid: ba6687e0a1eb492883b76cf175eea3a0
+      name: VM Commited Virtual Memory
+      type: ZABBIX_ACTIVE
+      key: zorka.jmx["java","java.lang:type=OperatingSystem","CommittedVirtualMemorySize"]
+      history: 10d
+      units: B
+      tags:
+      - tag: Application
+        value: Memory Heaps
+    - uuid: d5b6f07fdda2496598cc50e854e46f64
+      name: Agent ping
+      type: ZABBIX_ACTIVE
+      key: agent.ping
+      history: 10d
+      description: 1 when the agent answers.
+      tags:
+      - tag: Application
+        value: General Parameters
+    - uuid: 96228577c58c411b8e23d471686cfe63
+      name: Zorka version
+      type: ZABBIX_ACTIVE
+      key: zorka.version
+      delay: 1h
+      history: 10d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: General Parameters
+    - uuid: 4e7e6e7e3a8947ebb2df97ff384da02b
+      name: All threads CPU utilization (AVG1)
+      type: ZABBIX_ACTIVE
+      key: jvm.thread.monitor.avg1
+      delay: 60s
+      history: 7d
+      value_type: FLOAT
+      units: '%'
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 94e35ba7d0d842b38d7e012eade4bc55
+      name: All threads CPU utilization (AVG5)
+      type: ZABBIX_ACTIVE
+      key: jvm.thread.monitor.avg5
+      delay: 60s
+      history: 7d
+      value_type: FLOAT
+      units: '%'
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 38af922b717a47c88a926b09a2f017a2
+      name: All threads CPU utilization (AVG15)
+      type: ZABBIX_ACTIVE
+      key: jvm.thread.monitor.avg15
+      delay: 60s
+      history: 7d
+      value_type: FLOAT
+      units: '%'
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 01d8c8bfeacf4169bd5797de85c99581
+      name: 'Threads by CPU1 #0: utilization'
+      type: ZABBIX_ACTIVE
+      key: perfmon.threadRankCpu[1, 0]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      value_type: FLOAT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: d92ecb4437c74adaa2a7e3682db35c90
+      name: 'Threads by CPU1 #1: utilization'
+      type: ZABBIX_ACTIVE
+      key: perfmon.threadRankCpu[1, 1]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      value_type: FLOAT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 4d22dfc5cb63485487e793f1187efa42
+      name: 'Threads by CPU1 #2: utilization'
+      type: ZABBIX_ACTIVE
+      key: perfmon.threadRankCpu[1, 2]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      value_type: FLOAT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 2987991dc4ca42499e465fde34734901
+      name: 'Threads by CPU1 #3: utilization'
+      type: ZABBIX_ACTIVE
+      key: perfmon.threadRankCpu[1, 3]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      value_type: FLOAT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 68ed21269e6a4daea985c78a713efc9e
+      name: 'Threads by CPU1 #4: utilization'
+      type: ZABBIX_ACTIVE
+      key: perfmon.threadRankCpu[1, 4]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      value_type: FLOAT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 558f5435f12443e4af4f91aee36f623c
+      name: 'Threads by CPU1 #5: utilization'
+      type: ZABBIX_ACTIVE
+      key: perfmon.threadRankCpu[1, 5]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      value_type: FLOAT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 07df239df0fe4221b809389cb0c3f69d
+      name: 'Threads by CPU1 #6: utilization'
+      type: ZABBIX_ACTIVE
+      key: perfmon.threadRankCpu[1, 6]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      value_type: FLOAT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 277d1ae860f1476f942627f329caf852
+      name: 'Threads by CPU1 #7: utilization'
+      type: ZABBIX_ACTIVE
+      key: perfmon.threadRankCpu[1, 7]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      value_type: FLOAT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: abbab583892940cf9df966de06f51c48
+      name: 'Threads by CPU1 #8: utilization'
+      type: ZABBIX_ACTIVE
+      key: perfmon.threadRankCpu[1, 8]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      value_type: FLOAT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 1fd074ea9e7f4e6585c29cdb13b666c4
+      name: 'Threads by CPU1 #9: utilization'
+      type: ZABBIX_ACTIVE
+      key: perfmon.threadRankCpu[1, 9]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      value_type: FLOAT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 90acd7fc1a9447ae8f28443edd868b61
+      name: 'Threads by CPU1 #0: name'
+      type: ZABBIX_ACTIVE
+      key: perfmon.threadRankName[1, 0]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 48c13876a4714be39c2aacf18c378a20
+      name: 'Threads by CPU1 #1: name'
+      type: ZABBIX_ACTIVE
+      key: perfmon.threadRankName[1, 1]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: ed5f72365ecc4ef7ae3b2829f1fb72fd
+      name: 'Threads by CPU1 #2: name'
+      type: ZABBIX_ACTIVE
+      key: perfmon.threadRankName[1, 2]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: d3b4e1baca48494d9f5a0ee2141d2587
+      name: 'Threads by CPU1 #3: name'
+      type: ZABBIX_ACTIVE
+      key: perfmon.threadRankName[1, 3]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 5492d547a46743979c10b84f0ad2f742
+      name: 'Threads by CPU1 #4: name'
+      type: ZABBIX_ACTIVE
+      key: perfmon.threadRankName[1, 4]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 12443253c6264b7794e675c4b26c21a0
+      name: 'Threads by CPU1 #5: name'
+      type: ZABBIX_ACTIVE
+      key: perfmon.threadRankName[1, 5]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 1ffe30d76f114284adaff4bccf26646c
+      name: 'Threads by CPU1 #6: name'
+      type: ZABBIX_ACTIVE
+      key: perfmon.threadRankName[1, 6]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: c107f4ad4f404633a9bbfb182b6aa796
+      name: 'Threads by CPU1 #7: name'
+      type: ZABBIX_ACTIVE
+      key: perfmon.threadRankName[1, 7]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: dc0b71d8dc234dfd95b6e851df0eef64
+      name: 'Threads by CPU1 #8: name'
+      type: ZABBIX_ACTIVE
+      key: perfmon.threadRankName[1, 8]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: Threads
+    - uuid: 3f09f224fcc04112a652ffc68830067d
+      name: 'Threads by CPU1 #9: name'
+      type: ZABBIX_ACTIVE
+      key: perfmon.threadRankName[1, 9]
+      delay: '{$THREAD_RANK_INTERVAL}'
+      history: 7d
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: Application
+        value: Threads
+    discovery_rules:
+    - uuid: f1180e37f1684010a8938ffb6a81cd38
+      name: GarbageCollector
+      type: ZABBIX_ACTIVE
+      key: zabbix.discovery["java", "java.lang:type=GarbageCollector,*", "name", "*"]
+      delay: 6m
+      lifetime: 10d
+      item_prototypes:
+      - uuid: 0fa6a0e877724977a5fbc321eaa52d8a
+        name: '{#NAME} cycles per minute'
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java","java.lang:name={#NAME},type=GarbageCollector","CollectionCount"]
+        history: 10d
+        value_type: FLOAT
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '60'
+        tags:
+        - tag: Application
+          value: Garbage Collector
+      - uuid: b34262fd75e2499a933c7354e4a85ba9
+        name: '{#NAME} GC CPU  utilization'
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java","java.lang:name={#NAME},type=GarbageCollector","CollectionTime"]
+        history: 10d
+        value_type: FLOAT
+        units: '%'
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '0.1'
+        tags:
+        - tag: Application
+          value: Garbage Collector
+        trigger_prototypes:
+        - uuid: 92aa038a455e48d59e6051ace618f0d3
+          expression: last(/Zorka jvm active/zorka.jmx["java","java.lang:name={#NAME},type=GarbageCollector","CollectionTime"])>25
+          name: '{HOST.NAME} {#NAME} GC overload'
+          priority: WARNING
+        - uuid: 69ab8f65e03a4146bfa5817119bae13c
+          expression: last(/Zorka jvm active/zorka.jmx["java","java.lang:name={#NAME},type=GarbageCollector","CollectionTime"])>50 and {$PROD}=1
+          name: '{HOST.NAME} {#NAME} severe GC overload'
+          priority: AVERAGE
+    - uuid: 04f523ece1ec4d0b8072d13acf77e669
+      name: MemoryPool
+      type: ZABBIX_ACTIVE
+      key: zabbix.discovery["java", "java.lang:type=MemoryPool,*", "name", "*"]
+      delay: 6m
+      lifetime: 30d
+      description: Hot Spot Memory Pools
+      item_prototypes:
+      - uuid: b2e8821968de4bdb88b5e037dd7e3fc6
+        name: '{#NAME} current usage'
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java","java.lang:name={#NAME},type=MemoryPool","Usage","used"]
+        history: 10d
+        units: B
+        tags:
+        - tag: Application
+          value: Memory Pools
+      - uuid: c3190cd7a79d4ff084e7a392678bb6d1
+        name: '{#NAME} max'
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java","java.lang:name={#NAME},type=MemoryPool","PeakUsage","max"]
+        delay: 2h
+        history: 10d
+        units: B
+        tags:
+        - tag: Application
+          value: Memory Pools
+      - uuid: 64328293c25d4c01ab57505bea2ef6ef
+        name: '{#NAME} peak usage'
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java","java.lang:name={#NAME},type=MemoryPool","PeakUsage","used"]
+        delay: 1h
+        history: 10d
+        units: B
+        tags:
+        - tag: Application
+          value: Memory Pools
+      - uuid: 21d7b85008b24dffb61d982c8596eb2e
+        name: '{#NAME} usage after GC'
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java","java.lang:name={#NAME},type=MemoryPool","CollectionUsage","used"]
+        delay: 5m
+        history: 10d
+        units: B
+        tags:
+        - tag: Application
+          value: Memory Pools
+      - uuid: 25fe576151bb4fa0aa90d93001b64e5e
+        name: '{#NAME} utilization'
+        type: ZABBIX_ACTIVE
+        key: jvm.memutil["{#NAME}"]
+        history: 10d
+        value_type: FLOAT
+        units: '%'
+        tags:
+        - tag: Application
+          value: Memory Pools
+    macros:
+    - macro: '{$MEM_H}'
+      value: '95'
+    - macro: '{$MEM_L}'
+      value: '75'
+    - macro: '{$MEM_M}'
+      value: '85'
+    - macro: '{$PROD}'
+      value: '1'
+    - macro: '{$THREAD_RANK_INTERVAL}'
+      value: '60'

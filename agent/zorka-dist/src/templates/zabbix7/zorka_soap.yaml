@@ -1,0 +1,218 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix families soap.server.
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: 798f27b1fad44b9a9647cec3b0b661cc
+    template: Zorka soap
+    name: Zorka soap
+    description: 'Zabbix families soap.server. Passive checks: link either this template or "Zorka soap active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: dde2646c9d4d4b798c36998b96b55a2c
+      name: soap.server calls
+      key: soap.server.calls[]
+      history: 10d
+    - uuid: 6536ebb20ee64a4b88f9bf499899d13e
+      name: soap.server errors
+      key: soap.server.errors[]
+      history: 10d
+    - uuid: 9ef4832b52554f2c96b0a0e97fb2985e
+      name: soap.server total time
+      key: soap.server.time[]
+      history: 10d
+      units: ms
+    - uuid: f5cfadf796eb424db8a49286fea12585
+      name: soap.server max time
+      key: soap.server.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: ae9fb4f4d57b47bab30dca7de4be84e3
+      name: soap.server average time (1 min)
+      key: soap.server.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 698c4b130c5142c58bab2b41745193a1
+      name: soap.server average time (5 min)
+      key: soap.server.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 07b7877b89184f44a1954223597cd12e
+      name: soap.server average time (15 min)
+      key: soap.server.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 5388e865e47447ad8d1b1867fcb15ff5
+      name: soap.server peak threads
+      key: soap.server.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: 5657f847a43f4a69a48d304bfe28acfe
+      name: soap.server discovery
+      key: soap.server.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of soap.server: rpc.service, rpc.method.'
+      item_prototypes:
+      - uuid: 7e9fb8dcaa5e4f1484467501a20c8639
+        name: soap.server calls {#SERVICE} {#METHOD}
+        key: soap.server.calls[{#SERVICE},{#METHOD}]
+        history: 10d
+      - uuid: b93e81fa7bb84c00922126b8ca419bd5
+        name: soap.server errors {#SERVICE} {#METHOD}
+        key: soap.server.errors[{#SERVICE},{#METHOD}]
+        history: 10d
+      - uuid: 4bcc39211b5d49cdae77bed05097d5b1
+        name: soap.server total time {#SERVICE} {#METHOD}
+        key: soap.server.time[{#SERVICE},{#METHOD}]
+        history: 10d
+        units: ms
+      - uuid: 98381a0090de4d299de4a63d801a491c
+        name: soap.server max time {#SERVICE} {#METHOD}
+        key: soap.server.max[{#SERVICE},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 6ba7ee597d6845b0b8e962c84d28d808
+        name: soap.server average time (1 min) {#SERVICE} {#METHOD}
+        key: soap.server.avg1[{#SERVICE},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 1c19fae2e643498c8227425319b4d665
+        name: soap.server average time (5 min) {#SERVICE} {#METHOD}
+        key: soap.server.avg5[{#SERVICE},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: d77516062c0d48439d0da0efe770b89b
+        name: soap.server average time (15 min) {#SERVICE} {#METHOD}
+        key: soap.server.avg15[{#SERVICE},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 2f0320f7b745454cb5cccac445a2ae1d
+        name: soap.server peak threads {#SERVICE} {#METHOD}
+        key: soap.server.threads[{#SERVICE},{#METHOD}]
+        history: 10d
+  - uuid: d5c507882e4c46b194ebc9194692df45
+    template: Zorka soap active
+    name: Zorka soap active
+    description: 'Zabbix families soap.server. Active checks: link either this template or "Zorka soap", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 511f9ef387e24e08afaf00c47f7dbe89
+      name: soap.server calls
+      type: ZABBIX_ACTIVE
+      key: soap.server.calls[]
+      history: 10d
+    - uuid: 8526a6d26e3545d98caab67c40ddc7cc
+      name: soap.server errors
+      type: ZABBIX_ACTIVE
+      key: soap.server.errors[]
+      history: 10d
+    - uuid: 962e33c58ded43a386fd82c0ca93de8b
+      name: soap.server total time
+      type: ZABBIX_ACTIVE
+      key: soap.server.time[]
+      history: 10d
+      units: ms
+    - uuid: fdd5c8ba18794afba5666c17ee14aa7a
+      name: soap.server max time
+      type: ZABBIX_ACTIVE
+      key: soap.server.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: c627e13d8a844e099ca859f47b5600b0
+      name: soap.server average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: soap.server.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: a173a32ab5d146e69e94c921a14e28f1
+      name: soap.server average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: soap.server.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 2a3bd39701dd4076ae4234a5e69400a8
+      name: soap.server average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: soap.server.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 802d65bea998497b9ccf65c5fabb667f
+      name: soap.server peak threads
+      type: ZABBIX_ACTIVE
+      key: soap.server.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: 952ca3e8a61b401db005e893357a14d7
+      name: soap.server discovery
+      type: ZABBIX_ACTIVE
+      key: soap.server.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of soap.server: rpc.service, rpc.method.'
+      item_prototypes:
+      - uuid: 5cd1286e1906445fb917f5f56021bc27
+        name: soap.server calls {#SERVICE} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: soap.server.calls[{#SERVICE},{#METHOD}]
+        history: 10d
+      - uuid: dda08ab86e33446ab386574480ea66dd
+        name: soap.server errors {#SERVICE} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: soap.server.errors[{#SERVICE},{#METHOD}]
+        history: 10d
+      - uuid: 4fbaf5a5c0944ab388729a5645408abf
+        name: soap.server total time {#SERVICE} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: soap.server.time[{#SERVICE},{#METHOD}]
+        history: 10d
+        units: ms
+      - uuid: 30a139faf4da4ceca17c3fd57d651cb7
+        name: soap.server max time {#SERVICE} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: soap.server.max[{#SERVICE},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 93d51ce14d07448e87ba35b5e99c30c4
+        name: soap.server average time (1 min) {#SERVICE} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: soap.server.avg1[{#SERVICE},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: cb63e09c28cd468b8a8e60e4d6c9b599
+        name: soap.server average time (5 min) {#SERVICE} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: soap.server.avg5[{#SERVICE},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 362703d7a07045ecb5e3c9ce83d41a20
+        name: soap.server average time (15 min) {#SERVICE} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: soap.server.avg15[{#SERVICE},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: b8e5857cebb8440391f04e593eb58cd0
+        name: soap.server peak threads {#SERVICE} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: soap.server.threads[{#SERVICE},{#METHOD}]
+        history: 10d

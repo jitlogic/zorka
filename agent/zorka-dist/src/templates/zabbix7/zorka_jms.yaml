@@ -1,0 +1,413 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix families messaging.client, messaging.process.
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: 5b9bdba778034efd890115d72b9594c5
+    template: Zorka jms
+    name: Zorka jms
+    description: 'Zabbix families messaging.client, messaging.process. Passive checks: link either this template or "Zorka jms active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 6916eefd51924506af084c3930dbc0b2
+      name: messaging.client calls
+      key: messaging.client.calls[]
+      history: 10d
+    - uuid: 2f0035386aa9478aacab5ca81b327879
+      name: messaging.client errors
+      key: messaging.client.errors[]
+      history: 10d
+    - uuid: 11b2d9c7d9f645d2bb222b271818b95d
+      name: messaging.client total time
+      key: messaging.client.time[]
+      history: 10d
+      units: ms
+    - uuid: 6ff9f2f1d24f45559eb677681ee2376e
+      name: messaging.client max time
+      key: messaging.client.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: bdc6749909684e2f8bca4fbc9d4c9793
+      name: messaging.client average time (1 min)
+      key: messaging.client.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 64a1f8a66e994b43bfff52e1be8aa410
+      name: messaging.client average time (5 min)
+      key: messaging.client.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 8b925e7082d04623bdd94edaee3138b6
+      name: messaging.client average time (15 min)
+      key: messaging.client.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: b6f0dc03119843ddab09bada23716863
+      name: messaging.client peak threads
+      key: messaging.client.threads[]
+      history: 10d
+    - uuid: 8edf1686ac6c4232a1d5361b02fd4757
+      name: messaging.process calls
+      key: messaging.process.calls[]
+      history: 10d
+    - uuid: 2da6973060644bb58d4b629894c6edf1
+      name: messaging.process errors
+      key: messaging.process.errors[]
+      history: 10d
+    - uuid: 652a2d99408c44f7a848b62af6865759
+      name: messaging.process total time
+      key: messaging.process.time[]
+      history: 10d
+      units: ms
+    - uuid: 103234845e014e1e9f7695f4340c818b
+      name: messaging.process max time
+      key: messaging.process.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 19bd18d8f9244c8a942acc34df4025d0
+      name: messaging.process average time (1 min)
+      key: messaging.process.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 21311e4e56d04a6391ebedfa38ba9664
+      name: messaging.process average time (5 min)
+      key: messaging.process.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 45d27558a6eb4e209fbb86a6c80225c6
+      name: messaging.process average time (15 min)
+      key: messaging.process.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 22faf303bc624a0a8aa207bf4f836f9f
+      name: messaging.process peak threads
+      key: messaging.process.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: 2e9cd270c866461fb558aaa92758b340
+      name: messaging.client discovery
+      key: messaging.client.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.client: messaging.system, messaging.operation.name.'
+      item_prototypes:
+      - uuid: 9e3dba819ccd40fab518b3856086c61b
+        name: messaging.client calls {#SYSTEM} {#NAME}
+        key: messaging.client.calls[{#SYSTEM},{#NAME}]
+        history: 10d
+      - uuid: 37bafdd2f1c44c5e80505c3ebe7c38e5
+        name: messaging.client errors {#SYSTEM} {#NAME}
+        key: messaging.client.errors[{#SYSTEM},{#NAME}]
+        history: 10d
+      - uuid: ffaeb4a4c95347bcb68aaad86df8e978
+        name: messaging.client total time {#SYSTEM} {#NAME}
+        key: messaging.client.time[{#SYSTEM},{#NAME}]
+        history: 10d
+        units: ms
+      - uuid: 9822d7a3f3ca4d8e96a00d22b7d67602
+        name: messaging.client max time {#SYSTEM} {#NAME}
+        key: messaging.client.max[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 67da965d08784e12aee65429dd4372f5
+        name: messaging.client average time (1 min) {#SYSTEM} {#NAME}
+        key: messaging.client.avg1[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 09c640214e114177b6f3f6431414df05
+        name: messaging.client average time (5 min) {#SYSTEM} {#NAME}
+        key: messaging.client.avg5[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 85d526903a04412e8c234d2580c04ec8
+        name: messaging.client average time (15 min) {#SYSTEM} {#NAME}
+        key: messaging.client.avg15[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 97c25c3933384aafbd0e3496b50b2d3f
+        name: messaging.client peak threads {#SYSTEM} {#NAME}
+        key: messaging.client.threads[{#SYSTEM},{#NAME}]
+        history: 10d
+    - uuid: 4324ce8ae0c2466caf580634d5da481a
+      name: messaging.process discovery
+      key: messaging.process.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.process: messaging.system, messaging.operation.name.'
+      item_prototypes:
+      - uuid: ede079b039ba48c3835ca2210d32a77e
+        name: messaging.process calls {#SYSTEM} {#NAME}
+        key: messaging.process.calls[{#SYSTEM},{#NAME}]
+        history: 10d
+      - uuid: 23a61ca3fa3f491499ce490112c5a2d4
+        name: messaging.process errors {#SYSTEM} {#NAME}
+        key: messaging.process.errors[{#SYSTEM},{#NAME}]
+        history: 10d
+      - uuid: ad8c65366a5847fdb6c9a7b0c4622485
+        name: messaging.process total time {#SYSTEM} {#NAME}
+        key: messaging.process.time[{#SYSTEM},{#NAME}]
+        history: 10d
+        units: ms
+      - uuid: 9c6d379150c54d87b8fa19b15316a92e
+        name: messaging.process max time {#SYSTEM} {#NAME}
+        key: messaging.process.max[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 172f21ed51b641a8aa098236cbb4304d
+        name: messaging.process average time (1 min) {#SYSTEM} {#NAME}
+        key: messaging.process.avg1[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 02d9f2051abb46e6b5940a0b94c63b88
+        name: messaging.process average time (5 min) {#SYSTEM} {#NAME}
+        key: messaging.process.avg5[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: cd6b3d30aca245aa8cb09c8ae2449c29
+        name: messaging.process average time (15 min) {#SYSTEM} {#NAME}
+        key: messaging.process.avg15[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 5ff7ac1adfd243a59b5e2f7a3db37b18
+        name: messaging.process peak threads {#SYSTEM} {#NAME}
+        key: messaging.process.threads[{#SYSTEM},{#NAME}]
+        history: 10d
+  - uuid: 01489a464288495d93b2180224bbbf37
+    template: Zorka jms active
+    name: Zorka jms active
+    description: 'Zabbix families messaging.client, messaging.process. Active checks: link either this template or "Zorka jms", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 845d057e065a4477b08eff75d87edcdd
+      name: messaging.client calls
+      type: ZABBIX_ACTIVE
+      key: messaging.client.calls[]
+      history: 10d
+    - uuid: e875c815635c4acda62c2d40b1bcc51a
+      name: messaging.client errors
+      type: ZABBIX_ACTIVE
+      key: messaging.client.errors[]
+      history: 10d
+    - uuid: c5c8ec37a66c4b668d5f5c4eba401ef2
+      name: messaging.client total time
+      type: ZABBIX_ACTIVE
+      key: messaging.client.time[]
+      history: 10d
+      units: ms
+    - uuid: 591b99a45cc540c48cc5f2b900fd9932
+      name: messaging.client max time
+      type: ZABBIX_ACTIVE
+      key: messaging.client.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: ba1d219e5f42498abfbd57af736ea867
+      name: messaging.client average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: messaging.client.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 2387e04d9df64cb381c7c632cf160c21
+      name: messaging.client average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: messaging.client.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 3a0c10fa3cd84639acca10ac93852e63
+      name: messaging.client average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: messaging.client.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 39ca250e350249aaa57bc1f00e4f9749
+      name: messaging.client peak threads
+      type: ZABBIX_ACTIVE
+      key: messaging.client.threads[]
+      history: 10d
+    - uuid: 6d5545f4456444e39ed701b12a73bd57
+      name: messaging.process calls
+      type: ZABBIX_ACTIVE
+      key: messaging.process.calls[]
+      history: 10d
+    - uuid: f37ce55b4c384fd1a096c4449e2bb8c2
+      name: messaging.process errors
+      type: ZABBIX_ACTIVE
+      key: messaging.process.errors[]
+      history: 10d
+    - uuid: 4c790ad670524510b9931f4337ac7472
+      name: messaging.process total time
+      type: ZABBIX_ACTIVE
+      key: messaging.process.time[]
+      history: 10d
+      units: ms
+    - uuid: 56cd28bb33f247dabde0169f45b0dd9e
+      name: messaging.process max time
+      type: ZABBIX_ACTIVE
+      key: messaging.process.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 5f115609030b4111ad7f742b1b6a98d3
+      name: messaging.process average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: messaging.process.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 93c44c4e86f8413d9719b3ed8d1fd68d
+      name: messaging.process average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: messaging.process.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 8ec7bf973a724e8c93550a6f777915f3
+      name: messaging.process average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: messaging.process.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 1b3c414324084e608cf529a603c45990
+      name: messaging.process peak threads
+      type: ZABBIX_ACTIVE
+      key: messaging.process.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: 9a3a7b69672249dc82c85999eabe4048
+      name: messaging.client discovery
+      type: ZABBIX_ACTIVE
+      key: messaging.client.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.client: messaging.system, messaging.operation.name.'
+      item_prototypes:
+      - uuid: 7e99b42d8fd849d2bf625974ab976226
+        name: messaging.client calls {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.client.calls[{#SYSTEM},{#NAME}]
+        history: 10d
+      - uuid: 75dc73edcf414174a7eb320ff85f702f
+        name: messaging.client errors {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.client.errors[{#SYSTEM},{#NAME}]
+        history: 10d
+      - uuid: 72e4bd33151145aebb22f8c857dd9772
+        name: messaging.client total time {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.client.time[{#SYSTEM},{#NAME}]
+        history: 10d
+        units: ms
+      - uuid: 1d05c72de2314ab0bab996738fe4f010
+        name: messaging.client max time {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.client.max[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 673358459ed848fd830a0835707cf15f
+        name: messaging.client average time (1 min) {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.client.avg1[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: aa2b7b1186e24231af31e25407f8c6bf
+        name: messaging.client average time (5 min) {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.client.avg5[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 8dbde9d77b23496694dcce44cb95aa45
+        name: messaging.client average time (15 min) {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.client.avg15[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 5f38d724478040ffa25411b4327c63fd
+        name: messaging.client peak threads {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.client.threads[{#SYSTEM},{#NAME}]
+        history: 10d
+    - uuid: c76671b02e3349c29681ad1e971ba095
+      name: messaging.process discovery
+      type: ZABBIX_ACTIVE
+      key: messaging.process.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.process: messaging.system, messaging.operation.name.'
+      item_prototypes:
+      - uuid: 77a00830121d4ecc8aee403d50515da9
+        name: messaging.process calls {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.process.calls[{#SYSTEM},{#NAME}]
+        history: 10d
+      - uuid: bac490892bab441ba8c789e760122ed1
+        name: messaging.process errors {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.process.errors[{#SYSTEM},{#NAME}]
+        history: 10d
+      - uuid: c8c6345739514522a84b2d739e070616
+        name: messaging.process total time {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.process.time[{#SYSTEM},{#NAME}]
+        history: 10d
+        units: ms
+      - uuid: 6d108d216d50456c8eb5440dc1ce615a
+        name: messaging.process max time {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.process.max[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 84ad2e20d5aa4122906422d6a5ff2ffb
+        name: messaging.process average time (1 min) {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.process.avg1[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: fb45aec1dbc14f4c968328a041bf2031
+        name: messaging.process average time (5 min) {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.process.avg5[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 2726686a33bb4a44b07f3f5dee104152
+        name: messaging.process average time (15 min) {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.process.avg15[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 60685c3665534eceadbd8a7f0694c275
+        name: messaging.process peak threads {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.process.threads[{#SYSTEM},{#NAME}]
+        history: 10d

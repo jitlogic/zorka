@@ -284,7 +284,7 @@ public final class FamilyKeys implements MetricListener {
      *         every character outside {@code [A-Z0-9]} as {@code _}; the whole attribute name for every label when two
      *         labels share a macro that way
      */
-    static String[] macros(String[] attrs) {
+    public static String[] macros(String[] attrs) {
         String[] macros = new String[attrs.length];
         Set<String> unique = new HashSet<String>();
         boolean clash = false;

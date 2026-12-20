@@ -1,0 +1,218 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix families rpc.server.
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: 99455125ace444f6a48f11bcc198cfa3
+    template: Zorka ejb
+    name: Zorka ejb
+    description: 'Zabbix families rpc.server. Passive checks: link either this template or "Zorka ejb active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: be7a791177fc4913abfaf36065dbfc65
+      name: rpc.server calls
+      key: rpc.server.calls[]
+      history: 10d
+    - uuid: e25a73d494fe42b8810a17d907374bad
+      name: rpc.server errors
+      key: rpc.server.errors[]
+      history: 10d
+    - uuid: 44c26514f3234170ac849cef9af7972c
+      name: rpc.server total time
+      key: rpc.server.time[]
+      history: 10d
+      units: ms
+    - uuid: 748fb7e61c3248bba7389955c3015e9b
+      name: rpc.server max time
+      key: rpc.server.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 95721c079db74ca59b59a64501f94dca
+      name: rpc.server average time (1 min)
+      key: rpc.server.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 315c64ee5dc84ec59b877a94d52b3033
+      name: rpc.server average time (5 min)
+      key: rpc.server.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 75a47be29d114474868ff4c2d3bdbc8e
+      name: rpc.server average time (15 min)
+      key: rpc.server.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 1022c9ee89dc4cbe9d9690dc80c38fe9
+      name: rpc.server peak threads
+      key: rpc.server.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: 7c7cce2d47fb4259b4dc710092909af6
+      name: rpc.server discovery
+      key: rpc.server.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of rpc.server: rpc.system, rpc.service, rpc.method.'
+      item_prototypes:
+      - uuid: c47c6cde25834555ba2e34cb72aeceba
+        name: rpc.server calls {#SYSTEM} {#SERVICE} {#METHOD}
+        key: rpc.server.calls[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+      - uuid: c9aecd3f0b454741ae29eb70cc11b7de
+        name: rpc.server errors {#SYSTEM} {#SERVICE} {#METHOD}
+        key: rpc.server.errors[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+      - uuid: b9929650da0a428fa20bef6e7027532d
+        name: rpc.server total time {#SYSTEM} {#SERVICE} {#METHOD}
+        key: rpc.server.time[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+        units: ms
+      - uuid: 9ebcff9d3f004bcf9b66a1ffb0eaecb9
+        name: rpc.server max time {#SYSTEM} {#SERVICE} {#METHOD}
+        key: rpc.server.max[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: bb2d9282e9e34693bf5f300111aad09d
+        name: rpc.server average time (1 min) {#SYSTEM} {#SERVICE} {#METHOD}
+        key: rpc.server.avg1[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: d7f1792cc0b44ac7a82cfb5fe9290ff2
+        name: rpc.server average time (5 min) {#SYSTEM} {#SERVICE} {#METHOD}
+        key: rpc.server.avg5[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 61ce5e8905514f8b87c26a7590aa9a01
+        name: rpc.server average time (15 min) {#SYSTEM} {#SERVICE} {#METHOD}
+        key: rpc.server.avg15[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 374abfc5ecce48088a8538f4c31d7a47
+        name: rpc.server peak threads {#SYSTEM} {#SERVICE} {#METHOD}
+        key: rpc.server.threads[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+  - uuid: 61c86c7fc7984d7bb2b68e6c4666b918
+    template: Zorka ejb active
+    name: Zorka ejb active
+    description: 'Zabbix families rpc.server. Active checks: link either this template or "Zorka ejb", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: a12a157587254ba095e4f1bbe05afd38
+      name: rpc.server calls
+      type: ZABBIX_ACTIVE
+      key: rpc.server.calls[]
+      history: 10d
+    - uuid: 3fa8af1a94834139950d45f59762befe
+      name: rpc.server errors
+      type: ZABBIX_ACTIVE
+      key: rpc.server.errors[]
+      history: 10d
+    - uuid: 921bc29bd10543caa1f8eacdd7d20405
+      name: rpc.server total time
+      type: ZABBIX_ACTIVE
+      key: rpc.server.time[]
+      history: 10d
+      units: ms
+    - uuid: c1477a54c88d434ea18de3aace977f82
+      name: rpc.server max time
+      type: ZABBIX_ACTIVE
+      key: rpc.server.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: b7d20caccfe141b1ab983a4149397478
+      name: rpc.server average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: rpc.server.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 161fa5c93e06405fb65e1ff03107ff8d
+      name: rpc.server average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: rpc.server.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 2b88a20d051a436e9477a8ed7b79590a
+      name: rpc.server average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: rpc.server.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 87bf954a614a4f428c1bfbf2e54fa58b
+      name: rpc.server peak threads
+      type: ZABBIX_ACTIVE
+      key: rpc.server.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: 550d06ae8b684dd89bcb13a6282c9e82
+      name: rpc.server discovery
+      type: ZABBIX_ACTIVE
+      key: rpc.server.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of rpc.server: rpc.system, rpc.service, rpc.method.'
+      item_prototypes:
+      - uuid: f97258a210b649f6b6609386129a2f9c
+        name: rpc.server calls {#SYSTEM} {#SERVICE} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: rpc.server.calls[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+      - uuid: 94b69e10a7d146d9a15c951c5164664f
+        name: rpc.server errors {#SYSTEM} {#SERVICE} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: rpc.server.errors[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+      - uuid: a9f909df1a184fdbbc27fe2b829f13da
+        name: rpc.server total time {#SYSTEM} {#SERVICE} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: rpc.server.time[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+        units: ms
+      - uuid: 6adfacf47d244bbf9fdffc0c9b6c5624
+        name: rpc.server max time {#SYSTEM} {#SERVICE} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: rpc.server.max[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 993fedbaf0c4478db1379f5cc7949c48
+        name: rpc.server average time (1 min) {#SYSTEM} {#SERVICE} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: rpc.server.avg1[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: dbead66bc8cf4ae788b21e07b82121e1
+        name: rpc.server average time (5 min) {#SYSTEM} {#SERVICE} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: rpc.server.avg5[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 39e25047dae3423597187e76e9bbaaf4
+        name: rpc.server average time (15 min) {#SYSTEM} {#SERVICE} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: rpc.server.avg15[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: e33132b4f2254ae0921696f09a194f47
+        name: rpc.server peak threads {#SYSTEM} {#SERVICE} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: rpc.server.threads[{#SYSTEM},{#SERVICE},{#METHOD}]
+        history: 10d

@@ -34,6 +34,13 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <!-- TemplateKeyChecker reads the Zabbix YAML templates -->
+            <groupId>org.yaml</groupId>
+            <artifactId>snakeyaml</artifactId>
+            <version>${snakeyaml.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>com.jitlogic.zorka</groupId>
             <artifactId>zorka-core</artifactId>
             <version>${project.version}</version>

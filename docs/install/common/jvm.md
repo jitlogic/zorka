@@ -41,14 +41,9 @@ and garbage collectors: `PS Scavenge`, `PS MarkSweep`;
 
 ### Zabbix templates for JVM monitoring
 
-There are several variants of basic JVM template:
-
-* `Template_Zorka_JVM.xml` - standard template for Zabbix 2.0 (uses discovery);
-
-* `Template_Zorka_JVM_Static.xml` - static template for Zabbix 2.0 (memory pools and GC names parametrized by macros);
-
-* `Template_Zorka_JVM_18.xml` - template for Zabbix 1.8;
-
-* `Template_Zorka_JVM_J9_Static.xml` - static template for IBM JDK (which lacks some items and has different number of memory pools;
+`templates/zabbix7/zorka_jvm.yaml` has the Zabbix 7.0 templates `Zorka jvm` (passive checks) and `Zorka jvm active`
+(active checks): JVM memory, memory pools and garbage collectors found by low-level discovery (HotSpot and J9), threads,
+file descriptors, agent ping and version, with triggers on heap, non-heap and file descriptor use and GC overload
+(macros `{$MEM_H}`, `{$MEM_M}`, `{$MEM_L}`, `{$PROD}`). See [Zabbix templates](../monitor/zabbix.md#templates).
 
 

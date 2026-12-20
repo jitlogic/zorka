@@ -33,6 +33,8 @@ Basic job execution statistics are also aggregated, as the metric `job.duration`
 
 ![Zabbix items for quartz](/screenshots/QUARTZ_ZABBIX.png)
 
+The Zabbix templates for quartz are in `templates/zabbix7/zorka_libs-quartz.yaml`.
+
 ### Configuration options for Quartz
 
 The following quartz-related properties in `zorka.properties` can be set (along with default values):

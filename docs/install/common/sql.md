@@ -78,8 +78,8 @@ time statistics;
 
 * `db.client.discovery` - low level discovery of the series.
 
-The keys `sql.discovery`, `sql.calls`, `sql.errors`, `sql.peak`, `sql.avg5` and `sql.avg15` and the Zabbix templates
-`Template_Zorka_SQL*.xml` are gone; use the keys above. With `sql.tags = yes` calls are also counted in the metric
+The keys `sql.discovery`, `sql.calls`, `sql.errors`, `sql.peak`, `sql.avg5` and `sql.avg15` are gone; use the keys
+above. The Zabbix 7.0 templates of the family are in `templates/zabbix7/zorka_ldap.yaml`. With `sql.tags = yes` calls are also counted in the metric
 `zorka.tag.duration`, labelled `zorka.tag.group` (`sql`) and `zorka.tag` (the tag of the statement), read with
 `zorka.tag.calls[sql,<tag>]` and the other `zorka.tag.*` keys.
 

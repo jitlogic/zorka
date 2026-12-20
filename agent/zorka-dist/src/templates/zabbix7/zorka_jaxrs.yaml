@@ -1,0 +1,218 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix families jaxrs.server.
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: f251a45a0d94403e9059e5c983e838aa
+    template: Zorka jaxrs
+    name: Zorka jaxrs
+    description: 'Zabbix families jaxrs.server. Passive checks: link either this template or "Zorka jaxrs active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 68461beced50443f98b6d8eb9073cae0
+      name: jaxrs.server calls
+      key: jaxrs.server.calls[]
+      history: 10d
+    - uuid: d8c4c4672add4095b0279b65515f0037
+      name: jaxrs.server errors
+      key: jaxrs.server.errors[]
+      history: 10d
+    - uuid: 498b29ee7e4e4b4eaef0ce166f536492
+      name: jaxrs.server total time
+      key: jaxrs.server.time[]
+      history: 10d
+      units: ms
+    - uuid: 3738b074f80748019319ca36f903fdec
+      name: jaxrs.server max time
+      key: jaxrs.server.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 70ec06ae428448069a4cd3f83e64a67f
+      name: jaxrs.server average time (1 min)
+      key: jaxrs.server.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 3c022abc0971499686d335771a20a6fd
+      name: jaxrs.server average time (5 min)
+      key: jaxrs.server.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: faf40b4dc35e4db08df038e597c5b626
+      name: jaxrs.server average time (15 min)
+      key: jaxrs.server.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 69cd3ee07a76473f8a584b442ec381f9
+      name: jaxrs.server peak threads
+      key: jaxrs.server.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: 9bd491739a4f41e4922998e2456b291a
+      name: jaxrs.server discovery
+      key: jaxrs.server.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of jaxrs.server: http.request.method.'
+      item_prototypes:
+      - uuid: aaba273c257446ae9053d58455fe6f30
+        name: jaxrs.server calls {#METHOD}
+        key: jaxrs.server.calls[{#METHOD}]
+        history: 10d
+      - uuid: 45a0c608a39b40d298e5bb85d0bd820b
+        name: jaxrs.server errors {#METHOD}
+        key: jaxrs.server.errors[{#METHOD}]
+        history: 10d
+      - uuid: 8320a61e32c1414d819356a816accddc
+        name: jaxrs.server total time {#METHOD}
+        key: jaxrs.server.time[{#METHOD}]
+        history: 10d
+        units: ms
+      - uuid: 7af948b0cfe74ed79a97f769e7fc1496
+        name: jaxrs.server max time {#METHOD}
+        key: jaxrs.server.max[{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 3fe1aad38dcf40bd88131e2f84d1ce83
+        name: jaxrs.server average time (1 min) {#METHOD}
+        key: jaxrs.server.avg1[{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 8ce96439500b49889896787ffc1793a2
+        name: jaxrs.server average time (5 min) {#METHOD}
+        key: jaxrs.server.avg5[{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 388736b866ac4d58b9a2b3b3467aa8bb
+        name: jaxrs.server average time (15 min) {#METHOD}
+        key: jaxrs.server.avg15[{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 813288a77013480fa36e4363fc1ae6a5
+        name: jaxrs.server peak threads {#METHOD}
+        key: jaxrs.server.threads[{#METHOD}]
+        history: 10d
+  - uuid: 61caa557ea5040b080e13b129f519f09
+    template: Zorka jaxrs active
+    name: Zorka jaxrs active
+    description: 'Zabbix families jaxrs.server. Active checks: link either this template or "Zorka jaxrs", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 0e91433df31e41939298317bc684b4d5
+      name: jaxrs.server calls
+      type: ZABBIX_ACTIVE
+      key: jaxrs.server.calls[]
+      history: 10d
+    - uuid: d7dce792ce364ef9955256f3bfd9fa28
+      name: jaxrs.server errors
+      type: ZABBIX_ACTIVE
+      key: jaxrs.server.errors[]
+      history: 10d
+    - uuid: ebdd432b2715423e99e5ee447708a24d
+      name: jaxrs.server total time
+      type: ZABBIX_ACTIVE
+      key: jaxrs.server.time[]
+      history: 10d
+      units: ms
+    - uuid: 6316241c3f7a476c86d3f5342c29590a
+      name: jaxrs.server max time
+      type: ZABBIX_ACTIVE
+      key: jaxrs.server.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: c29646cfb6ce4d6da6c75b0f5e12d610
+      name: jaxrs.server average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: jaxrs.server.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 91afa094717e4ca3b4f05fa500b307b6
+      name: jaxrs.server average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: jaxrs.server.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 8be39baf960a4aceb1194004f7e8f227
+      name: jaxrs.server average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: jaxrs.server.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 0bf8165416804e299f98355400759238
+      name: jaxrs.server peak threads
+      type: ZABBIX_ACTIVE
+      key: jaxrs.server.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: 86622ce63c684255b23b5171e69cfc7e
+      name: jaxrs.server discovery
+      type: ZABBIX_ACTIVE
+      key: jaxrs.server.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of jaxrs.server: http.request.method.'
+      item_prototypes:
+      - uuid: 9e7737b2d3ea444085a4d6802b27ab2d
+        name: jaxrs.server calls {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: jaxrs.server.calls[{#METHOD}]
+        history: 10d
+      - uuid: 45d775dcdb9a4492aaca47bbdb6e1e0a
+        name: jaxrs.server errors {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: jaxrs.server.errors[{#METHOD}]
+        history: 10d
+      - uuid: 23f249d791344643a15b57fbe78cc4e6
+        name: jaxrs.server total time {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: jaxrs.server.time[{#METHOD}]
+        history: 10d
+        units: ms
+      - uuid: a4946ac6fc954f4684bdf6d74d8b558a
+        name: jaxrs.server max time {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: jaxrs.server.max[{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: e6e957579a164db9a8bf991fda34d761
+        name: jaxrs.server average time (1 min) {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: jaxrs.server.avg1[{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 246b030a95fe44eda5505b5005a98587
+        name: jaxrs.server average time (5 min) {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: jaxrs.server.avg5[{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 0cc3857a9b7147abbb837ade9c5301e1
+        name: jaxrs.server average time (15 min) {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: jaxrs.server.avg15[{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 10f55e9817624ede96c6f9ff081fbce1
+        name: jaxrs.server peak threads {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: jaxrs.server.threads[{#METHOD}]
+        history: 10d

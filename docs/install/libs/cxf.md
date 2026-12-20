@@ -44,5 +44,7 @@ CXF services are `http` Spans (`span.kind=SERVER`; `CLIENT` for the web service 
 `rpc.method` and are served by the keys of the family `soap.server`, REST messages have `url.query` and are served by
 the family `jaxrs.server` (see [SOAP](../probes/soap.md) and [REST](../probes/jaxrs.md)).
 
+The Zabbix templates for these families are in `templates/zabbix7/zorka_soap.yaml` and `templates/zabbix7/zorka_jaxrs.yaml`.
+
 
 

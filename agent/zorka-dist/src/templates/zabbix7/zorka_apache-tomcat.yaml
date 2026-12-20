@@ -1,0 +1,449 @@
+# Zorka agent templates for Zabbix 7.0: Apache Tomcat (Module apache/tomcat): request processors, thread pools, servlets and JSP pages.
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: 7a59613d2064475fb807a87d0bcadf61
+    template: Zorka apache-tomcat
+    name: Zorka apache-tomcat
+    description: 'Apache Tomcat (Module apache/tomcat): request processors, thread pools, servlets and JSP pages. Passive checks: link either this template or "Zorka apache-tomcat active", never both.'
+    groups:
+    - name: Templates/Applications
+    discovery_rules:
+    - uuid: cb5602f40cee4118bcb140fe8dcc5500
+      name: Request Processors
+      key: zabbix.discovery["java", "Catalina:type=GlobalRequestProcessor,*", "name", "type"]
+      delay: 1h
+      lifetime: 30d
+      item_prototypes:
+      - uuid: 39f8184a66be43739aec58269d000796
+        name: '{#NAME} Errors occured (per minute)'
+        key: zorka.jmx["java", "Catalina:type=GlobalRequestProcessor,name={#NAME}", "errorCount"]
+        history: 10d
+        value_type: FLOAT
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '60'
+        tags:
+        - tag: Application
+          value: Request Processing
+      - uuid: 723905c89b6647ec930c5a761b7d66c1
+        name: '{#NAME} Receive rate'
+        key: zorka.jmx["java", "Catalina:type=GlobalRequestProcessor,name={#NAME}", "bytesReceived"]
+        history: 10d
+        value_type: FLOAT
+        units: B/s
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: Application
+          value: Request Processing
+      - uuid: 2f8d8cf1683f4a5d935095f5aed0c4b7
+        name: '{#NAME} Request Processing time (AVG5)'
+        key: zorka.rate["java", "Catalina:type=GlobalRequestProcessor,name={#NAME}", "processingTime", "requestCount", "AVG5"]
+        delay: 55s
+        history: 10d
+        value_type: FLOAT
+        units: s
+        preprocessing:
+        - type: MULTIPLIER
+          parameters:
+          - '0.001'
+        tags:
+        - tag: Application
+          value: Request Processing
+      - uuid: 36ed261d882941fcaf2f14de58db8a09
+        name: '{#NAME} Request Processing time (AVG15)'
+        key: zorka.rate["java", "Catalina:type=GlobalRequestProcessor,name={#NAME}", "processingTime", "requestCount", "AVG15"]
+        delay: 55s
+        history: 10d
+        value_type: FLOAT
+        units: s
+        preprocessing:
+        - type: MULTIPLIER
+          parameters:
+          - '0.001'
+        tags:
+        - tag: Application
+          value: Request Processing
+      - uuid: fc22871af4414b75aae0acc0b122cbd9
+        name: '{#NAME} Requests handled (per minute)'
+        key: zorka.jmx["java", "Catalina:type=GlobalRequestProcessor,name={#NAME}", "requestCount"]
+        history: 10d
+        value_type: FLOAT
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: Application
+          value: Request Processing
+      - uuid: 5f8928214dcf47e1b0e7acff08e4372f
+        name: '{#NAME} Send rate'
+        key: zorka.jmx["java", "Catalina:type=GlobalRequestProcessor,name={#NAME}", "bytesSent"]
+        history: 10d
+        value_type: FLOAT
+        units: B/s
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: Application
+          value: Request Processing
+    - uuid: fe6311ae5c7341289716610ac76d5dc0
+      name: Thread Pools
+      key: zabbix.discovery["java", "Catalina:type=ThreadPool,*", "type", "name"]
+      delay: 1h
+      lifetime: 30d
+      item_prototypes:
+      - uuid: fc1fefc3bcde45ffad92ba26b23e3cc3
+        name: '{#NAME} thread count'
+        key: zorka.jmx["java", "Catalina:type=ThreadPool,name={#NAME}", "currentThreadCount"]
+        history: 10d
+        tags:
+        - tag: Application
+          value: Tomcat Thread Pools
+      - uuid: 0cec1e673b2b46c89bacf5db995ae000
+        name: '{#NAME} thread max'
+        key: zorka.jmx["java", "Catalina:type=ThreadPool,name={#NAME}", "maxThreads"]
+        delay: 1h
+        history: 10d
+        tags:
+        - tag: Application
+          value: Tomcat Thread Pools
+      - uuid: 204ee0241023445bb80669f1ecd5bd7c
+        name: '{#NAME} thread pool utilization'
+        key: tomcat.thread_util["{#NAME}"]
+        history: 10d
+        value_type: FLOAT
+        units: '%'
+        tags:
+        - tag: Application
+          value: Tomcat Thread Pools
+      - uuid: 36570d7deb384a418efb77dfba322b95
+        name: '{#NAME} threads busy'
+        key: zorka.jmx["java", "Catalina:type=ThreadPool,name={#NAME}", "currentThreadsBusy"]
+        history: 10d
+        tags:
+        - tag: Application
+          value: Tomcat Thread Pools
+    - uuid: b19226a05daf40faad58fd6cfb8a5ce7
+      name: Servlet Stats
+      key: tomcat.servlet.discovery[]
+      delay: 1h
+      lifetime: 30d
+      item_prototypes:
+      - uuid: b208c42035e54ef6bb232aea040bb61d
+        name: '{#WEBMODULE}:{#NAME} Average request processing time (AVG5)'
+        key: tomcat.servlet.time["{#J2EESERVER}","{#J2EEAPPLICATION}","{#WEBMODULE}","{#NAME}","AVG5"]
+        history: 10d
+        value_type: FLOAT
+        units: s
+        preprocessing:
+        - type: MULTIPLIER
+          parameters:
+          - '0.001'
+        tags:
+        - tag: Application
+          value: Servlets
+      - uuid: 241b1f1ceb9a4e40a5130da2e36785a4
+        name: '{#WEBMODULE}:{#NAME} Average request processing time (AVG15)'
+        key: tomcat.servlet.time["{#J2EESERVER}","{#J2EEAPPLICATION}","{#WEBMODULE}","{#NAME}","AVG15"]
+        history: 10d
+        value_type: FLOAT
+        units: s
+        preprocessing:
+        - type: MULTIPLIER
+          parameters:
+          - '0.001'
+        tags:
+        - tag: Application
+          value: Servlets
+      - uuid: 3aacd5f6d067403cb935dbac297de4d7
+        name: '{#WEBMODULE}:{#NAME} Errors occured (per minute)'
+        key: tomcat.servlet.errors["{#J2EESERVER}","{#J2EEAPPLICATION}","{#WEBMODULE}","{#NAME}"]
+        history: 10d
+        value_type: FLOAT
+        units: req/min
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: Application
+          value: Servlets
+      - uuid: 367f306682724a3ba5a70d4ba8529abb
+        name: '{#WEBMODULE}:{#NAME} Requests handled (per minute)'
+        key: tomcat.servlet.requests["{#J2EESERVER}","{#J2EEAPPLICATION}","{#WEBMODULE}","{#NAME}"]
+        history: 10d
+        value_type: FLOAT
+        units: req/min
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: Application
+          value: Servlets
+    - uuid: 8f4aa4cf58bc456ea20a923ec21d704d
+      name: JSP Pages
+      key: tomcat.jsp.discovery[]
+      delay: 1h
+      lifetime: 10d
+      item_prototypes:
+      - uuid: 5f53956365b540209f6ac85c52b685d0
+        name: '{#WEBMODULE}:{#NAME} page count'
+        key: tomcat.jsp.count[{#J2EESERVER},{#J2EEAPPLICATION},"{#WEBMODULE}","{#NAME}"]
+        delay: 15m
+        history: 10d
+        tags:
+        - tag: Application
+          value: JSP Pages
+      - uuid: 820244c8574542e9941e02fdb0131521
+        name: '{#WEBMODULE}:{#NAME} page reloads'
+        key: tomcat.jsp.reloads[{#J2EESERVER},{#J2EEAPPLICATION},"{#WEBMODULE}","{#NAME}"]
+        delay: 15m
+        history: 10d
+        tags:
+        - tag: Application
+          value: JSP Pages
+  - uuid: 9298fc5230134731beeb19ac477aa11d
+    template: Zorka apache-tomcat active
+    name: Zorka apache-tomcat active
+    description: 'Apache Tomcat (Module apache/tomcat): request processors, thread pools, servlets and JSP pages. Active checks: link either this template or "Zorka apache-tomcat", never both.'
+    groups:
+    - name: Templates/Applications
+    discovery_rules:
+    - uuid: aebe808300e84c4a8570324d1253f701
+      name: Request Processors
+      type: ZABBIX_ACTIVE
+      key: zabbix.discovery["java", "Catalina:type=GlobalRequestProcessor,*", "name", "type"]
+      delay: 1h
+      lifetime: 30d
+      item_prototypes:
+      - uuid: 165285f0c1be4962ad24b08c107adf23
+        name: '{#NAME} Errors occured (per minute)'
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java", "Catalina:type=GlobalRequestProcessor,name={#NAME}", "errorCount"]
+        history: 10d
+        value_type: FLOAT
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '60'
+        tags:
+        - tag: Application
+          value: Request Processing
+      - uuid: 7a145c88d7fb4633b772832f4dc8985a
+        name: '{#NAME} Receive rate'
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java", "Catalina:type=GlobalRequestProcessor,name={#NAME}", "bytesReceived"]
+        history: 10d
+        value_type: FLOAT
+        units: B/s
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: Application
+          value: Request Processing
+      - uuid: 656c892838654cd58b014f41de87f15d
+        name: '{#NAME} Request Processing time (AVG5)'
+        type: ZABBIX_ACTIVE
+        key: zorka.rate["java", "Catalina:type=GlobalRequestProcessor,name={#NAME}", "processingTime", "requestCount", "AVG5"]
+        delay: 55s
+        history: 10d
+        value_type: FLOAT
+        units: s
+        preprocessing:
+        - type: MULTIPLIER
+          parameters:
+          - '0.001'
+        tags:
+        - tag: Application
+          value: Request Processing
+      - uuid: 3b5b1e93bd4343e28bb877b3ec706256
+        name: '{#NAME} Request Processing time (AVG15)'
+        type: ZABBIX_ACTIVE
+        key: zorka.rate["java", "Catalina:type=GlobalRequestProcessor,name={#NAME}", "processingTime", "requestCount", "AVG15"]
+        delay: 55s
+        history: 10d
+        value_type: FLOAT
+        units: s
+        preprocessing:
+        - type: MULTIPLIER
+          parameters:
+          - '0.001'
+        tags:
+        - tag: Application
+          value: Request Processing
+      - uuid: f1a23793147742fc9f64ec11db5112f9
+        name: '{#NAME} Requests handled (per minute)'
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java", "Catalina:type=GlobalRequestProcessor,name={#NAME}", "requestCount"]
+        history: 10d
+        value_type: FLOAT
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: Application
+          value: Request Processing
+      - uuid: 21b654dd7c5f4810bd27eebad7a758d4
+        name: '{#NAME} Send rate'
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java", "Catalina:type=GlobalRequestProcessor,name={#NAME}", "bytesSent"]
+        history: 10d
+        value_type: FLOAT
+        units: B/s
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: Application
+          value: Request Processing
+    - uuid: 2e41a5e3c5e34db596832e6c69bcefdd
+      name: Thread Pools
+      type: ZABBIX_ACTIVE
+      key: zabbix.discovery["java", "Catalina:type=ThreadPool,*", "type", "name"]
+      delay: 1h
+      lifetime: 30d
+      item_prototypes:
+      - uuid: d9da2516415d4640b09e020e99bb0638
+        name: '{#NAME} thread count'
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java", "Catalina:type=ThreadPool,name={#NAME}", "currentThreadCount"]
+        history: 10d
+        tags:
+        - tag: Application
+          value: Tomcat Thread Pools
+      - uuid: ab8f19ea39c049c598eb6dc6dee4ee02
+        name: '{#NAME} thread max'
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java", "Catalina:type=ThreadPool,name={#NAME}", "maxThreads"]
+        delay: 1h
+        history: 10d
+        tags:
+        - tag: Application
+          value: Tomcat Thread Pools
+      - uuid: e5b5900fdfd941dfb6ee98a27a987aff
+        name: '{#NAME} thread pool utilization'
+        type: ZABBIX_ACTIVE
+        key: tomcat.thread_util["{#NAME}"]
+        history: 10d
+        value_type: FLOAT
+        units: '%'
+        tags:
+        - tag: Application
+          value: Tomcat Thread Pools
+      - uuid: 43433c9852ca4d03816e18e84d913e83
+        name: '{#NAME} threads busy'
+        type: ZABBIX_ACTIVE
+        key: zorka.jmx["java", "Catalina:type=ThreadPool,name={#NAME}", "currentThreadsBusy"]
+        history: 10d
+        tags:
+        - tag: Application
+          value: Tomcat Thread Pools
+    - uuid: 24dbdd1a441947579c2374cd2e1e93b3
+      name: Servlet Stats
+      type: ZABBIX_ACTIVE
+      key: tomcat.servlet.discovery[]
+      delay: 1h
+      lifetime: 30d
+      item_prototypes:
+      - uuid: 746a86e90b6f48a89a18dda2347beea3
+        name: '{#WEBMODULE}:{#NAME} Average request processing time (AVG5)'
+        type: ZABBIX_ACTIVE
+        key: tomcat.servlet.time["{#J2EESERVER}","{#J2EEAPPLICATION}","{#WEBMODULE}","{#NAME}","AVG5"]
+        history: 10d
+        value_type: FLOAT
+        units: s
+        preprocessing:
+        - type: MULTIPLIER
+          parameters:
+          - '0.001'
+        tags:
+        - tag: Application
+          value: Servlets
+      - uuid: 4565fda176a94878a9e13e236972c81a
+        name: '{#WEBMODULE}:{#NAME} Average request processing time (AVG15)'
+        type: ZABBIX_ACTIVE
+        key: tomcat.servlet.time["{#J2EESERVER}","{#J2EEAPPLICATION}","{#WEBMODULE}","{#NAME}","AVG15"]
+        history: 10d
+        value_type: FLOAT
+        units: s
+        preprocessing:
+        - type: MULTIPLIER
+          parameters:
+          - '0.001'
+        tags:
+        - tag: Application
+          value: Servlets
+      - uuid: dc409cdd947e4b8da888b20e19bae813
+        name: '{#WEBMODULE}:{#NAME} Errors occured (per minute)'
+        type: ZABBIX_ACTIVE
+        key: tomcat.servlet.errors["{#J2EESERVER}","{#J2EEAPPLICATION}","{#WEBMODULE}","{#NAME}"]
+        history: 10d
+        value_type: FLOAT
+        units: req/min
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: Application
+          value: Servlets
+      - uuid: e3829d6bc37b4b62ba509a6d4dbb4620
+        name: '{#WEBMODULE}:{#NAME} Requests handled (per minute)'
+        type: ZABBIX_ACTIVE
+        key: tomcat.servlet.requests["{#J2EESERVER}","{#J2EEAPPLICATION}","{#WEBMODULE}","{#NAME}"]
+        history: 10d
+        value_type: FLOAT
+        units: req/min
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: Application
+          value: Servlets
+    - uuid: 0b3be7c604d2449381038b504ec8f5af
+      name: JSP Pages
+      type: ZABBIX_ACTIVE
+      key: tomcat.jsp.discovery[]
+      delay: 1h
+      lifetime: 10d
+      item_prototypes:
+      - uuid: a2237290150e49b7882c9250d1a7e811
+        name: '{#WEBMODULE}:{#NAME} page count'
+        type: ZABBIX_ACTIVE
+        key: tomcat.jsp.count[{#J2EESERVER},{#J2EEAPPLICATION},"{#WEBMODULE}","{#NAME}"]
+        delay: 15m
+        history: 10d
+        tags:
+        - tag: Application
+          value: JSP Pages
+      - uuid: 8145bfd4bacf46208a5a372cd315775e
+        name: '{#WEBMODULE}:{#NAME} page reloads'
+        type: ZABBIX_ACTIVE
+        key: tomcat.jsp.reloads[{#J2EESERVER},{#J2EEAPPLICATION},"{#WEBMODULE}","{#NAME}"]
+        delay: 15m
+        history: 10d
+        tags:
+        - tag: Application
+          value: JSP Pages

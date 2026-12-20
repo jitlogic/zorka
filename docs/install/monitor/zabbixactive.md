@@ -9,8 +9,8 @@ doc-idx-2: 50
 doc-idx-3: 30
 ---
 
-This example assumes that `Template_Zorka_JVM_Active` template is present. If not, please import it from 
-`templates/zbx34` directory.
+This example assumes that the `Zorka jvm active` template is present. If not, import `templates/zabbix7/zorka_jvm.yaml`
+(see [Zabbix templates](zabbix.md#templates)).
 
 ### Agent side
 
@@ -45,7 +45,7 @@ zabbix.active.host.metadata = 1qaz2wsx3edc4rfv5tgb ZORKA_JVM
 
 * add new `Add host` operation;
 
-* add new `Link to template` operation, select `Template_Zorka_JVM_Active` template;
+* add new `Link to template` operation, select the `Zorka jvm active` template;
 
 
 

@@ -29,7 +29,8 @@ LDAP requests are Spans of Trace Type `db` with these attributes: `db.system.nam
 The duration of each request is recorded in the metric `db.client.operation.duration` (the same metric as for SQL, with
 `db.system.name` = `ldap`, no `db.namespace` and the `db.operation.name`); failed requests count as errors. Read it with
 the Zabbix keys of the family `db.client`, for example `db.client.calls[ldap]`, `db.client.calls[ldap,,search]` and
-`db.client.errors[ldap]`. The Zabbix template `Template_Zorka_LDAP.xml` is gone.
+`db.client.errors[ldap]`. The Zabbix 7.0 templates of the family are in
+`templates/zabbix7/zorka_ldap.yaml`.
 
 ### Config options for LDAP monitoring
 

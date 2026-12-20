@@ -1,0 +1,218 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix families http.server.
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: e5be464bebcd4ec8b6506e57b2bc1c1c
+    template: Zorka http
+    name: Zorka http
+    description: 'Zabbix families http.server. Passive checks: link either this template or "Zorka http active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: e91298f303a34a23ab6258a39cd9ffaf
+      name: http.server calls
+      key: http.server.calls[]
+      history: 10d
+    - uuid: be4b5fa9adc045f2a86d9e4643b8558c
+      name: http.server errors
+      key: http.server.errors[]
+      history: 10d
+    - uuid: 60d46d4645dd424382ed59cabafee351
+      name: http.server total time
+      key: http.server.time[]
+      history: 10d
+      units: ms
+    - uuid: c87ff8c3d8794820ba73b36ca9c6c5e3
+      name: http.server max time
+      key: http.server.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: ccb9582faa7c42e7967a010859bfbd75
+      name: http.server average time (1 min)
+      key: http.server.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 7494b24ab2c0469ca52b19ff1ad63cc4
+      name: http.server average time (5 min)
+      key: http.server.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 7c4bde39b53e4381bf511ca2fa7867b4
+      name: http.server average time (15 min)
+      key: http.server.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 07adfe7b353c432e80c5fc0aac73563e
+      name: http.server peak threads
+      key: http.server.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: f382d8e66b3b4491a805437281ff7ee4
+      name: http.server discovery
+      key: http.server.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of http.server: http.request.method, http.response.status_code.'
+      item_prototypes:
+      - uuid: df8ea07e1fd74eca8c879abe39d9c6eb
+        name: http.server calls {#METHOD} {#STATUS_CODE}
+        key: http.server.calls[{#METHOD},{#STATUS_CODE}]
+        history: 10d
+      - uuid: 525e5eae8076435b819e1adf1c7fb62b
+        name: http.server errors {#METHOD} {#STATUS_CODE}
+        key: http.server.errors[{#METHOD},{#STATUS_CODE}]
+        history: 10d
+      - uuid: d9b4f89cceb84316805804a335ef3a83
+        name: http.server total time {#METHOD} {#STATUS_CODE}
+        key: http.server.time[{#METHOD},{#STATUS_CODE}]
+        history: 10d
+        units: ms
+      - uuid: 21cfa64f5ea44196a5e5524b2eb9e6be
+        name: http.server max time {#METHOD} {#STATUS_CODE}
+        key: http.server.max[{#METHOD},{#STATUS_CODE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 685b8adbc90743d4b40bafbee260e08f
+        name: http.server average time (1 min) {#METHOD} {#STATUS_CODE}
+        key: http.server.avg1[{#METHOD},{#STATUS_CODE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 617789309c624f94b4b6887317b3b14e
+        name: http.server average time (5 min) {#METHOD} {#STATUS_CODE}
+        key: http.server.avg5[{#METHOD},{#STATUS_CODE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: a5e246b0c8f34fd28d97d1beae146872
+        name: http.server average time (15 min) {#METHOD} {#STATUS_CODE}
+        key: http.server.avg15[{#METHOD},{#STATUS_CODE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 5b4aba05b70244a9b94baccf48e66e3f
+        name: http.server peak threads {#METHOD} {#STATUS_CODE}
+        key: http.server.threads[{#METHOD},{#STATUS_CODE}]
+        history: 10d
+  - uuid: 1fa57a0b57794bdcaa0e1677546bd97c
+    template: Zorka http active
+    name: Zorka http active
+    description: 'Zabbix families http.server. Active checks: link either this template or "Zorka http", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: e986a184872a4783b30444e4c29dc6e4
+      name: http.server calls
+      type: ZABBIX_ACTIVE
+      key: http.server.calls[]
+      history: 10d
+    - uuid: 833b455d1c694ef4b5d03cd4b8da21c2
+      name: http.server errors
+      type: ZABBIX_ACTIVE
+      key: http.server.errors[]
+      history: 10d
+    - uuid: dc969239c6e24d1788217517ef5d271a
+      name: http.server total time
+      type: ZABBIX_ACTIVE
+      key: http.server.time[]
+      history: 10d
+      units: ms
+    - uuid: ecee52adbcf34bf0993afba04b4d5192
+      name: http.server max time
+      type: ZABBIX_ACTIVE
+      key: http.server.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: ee2bcc0db1e245f89dd658b8a798869f
+      name: http.server average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: http.server.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 692186f93b1f4533b7f20a65d63baf9c
+      name: http.server average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: http.server.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 165882090bd64d8fa951ad8e7a6424cd
+      name: http.server average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: http.server.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 557471dc26324c90bcb54fda3808bfdf
+      name: http.server peak threads
+      type: ZABBIX_ACTIVE
+      key: http.server.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: a05f49e1ee77455483809dd3f2d7849c
+      name: http.server discovery
+      type: ZABBIX_ACTIVE
+      key: http.server.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of http.server: http.request.method, http.response.status_code.'
+      item_prototypes:
+      - uuid: 676183b673624cfe809c75320c83d5fb
+        name: http.server calls {#METHOD} {#STATUS_CODE}
+        type: ZABBIX_ACTIVE
+        key: http.server.calls[{#METHOD},{#STATUS_CODE}]
+        history: 10d
+      - uuid: 1436996d0d6141b08760e1e4108c42c9
+        name: http.server errors {#METHOD} {#STATUS_CODE}
+        type: ZABBIX_ACTIVE
+        key: http.server.errors[{#METHOD},{#STATUS_CODE}]
+        history: 10d
+      - uuid: 6f570286ae7b4462a845945320ab44ea
+        name: http.server total time {#METHOD} {#STATUS_CODE}
+        type: ZABBIX_ACTIVE
+        key: http.server.time[{#METHOD},{#STATUS_CODE}]
+        history: 10d
+        units: ms
+      - uuid: 66ff3c92e1664387aa344fbfef91e2eb
+        name: http.server max time {#METHOD} {#STATUS_CODE}
+        type: ZABBIX_ACTIVE
+        key: http.server.max[{#METHOD},{#STATUS_CODE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 962a007f80454ba8849b39d9aff263ce
+        name: http.server average time (1 min) {#METHOD} {#STATUS_CODE}
+        type: ZABBIX_ACTIVE
+        key: http.server.avg1[{#METHOD},{#STATUS_CODE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: e03ec91fe47b4bdca24276ba01d51547
+        name: http.server average time (5 min) {#METHOD} {#STATUS_CODE}
+        type: ZABBIX_ACTIVE
+        key: http.server.avg5[{#METHOD},{#STATUS_CODE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 015bd0c2dffb416d829f508d980438b6
+        name: http.server average time (15 min) {#METHOD} {#STATUS_CODE}
+        type: ZABBIX_ACTIVE
+        key: http.server.avg15[{#METHOD},{#STATUS_CODE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 5aa137720aba4fb0b5edc351dccf6e6c
+        name: http.server peak threads {#METHOD} {#STATUS_CODE}
+        type: ZABBIX_ACTIVE
+        key: http.server.threads[{#METHOD},{#STATUS_CODE}]
+        history: 10d

@@ -59,19 +59,11 @@ Depending on application and libraries it uses, additions [tracer tuning](../com
 
 ### Zabbix templates
 
-The following templates monitor tomcat-specific statistics:
+`templates/zabbix7/zorka_apache-tomcat.yaml` has the Zabbix 7.0 templates `Zorka apache-tomcat` and
+`Zorka apache-tomcat active`; with low-level discovery they monitor request processors (AJP/HTTP traffic), thread
+pools, servlets and JSP pages through Tomcat's JMX beans and the `tomcat.*` keys.
 
-* `Template_Zorka_Tomcat_JSP.xml` - lists and monitors JSP pages via standard JMX beans exposed by Tomcat; this templates
- uses Zabbix 2.0 discovery feature to list deployed JSP pages;
-
-* `Template_Zorka_Tomcat_RequestProcessors.xml` - lists and monitors AJP/HTTP traffic seen at Tomcat request processors;
- this template uses Zabbix 2.0 discovery feature to list request processors;
-
-* `Template_Zorka_Tomcat_Servlets.xml` - lists and monitors servlets activity; this template uses Zabbix 2.0 discovery
- feature to list available servlets;
-
-* `Template_Zorka_Tomcat_ThreadPools.xml` - lists and monitors thread pools processing requests; this template uses
- Zabbix 2.0 discovery feature;
-
-HTTP request handling statistics have no template: they are the Zabbix key family `http.server` (see [HTTP](../common/http.md)). SQL and LDAP statistics have no templates either: they are the Zabbix key family `db.client` (see [SQL](../common/sql.md), [LDAP](../common/ldap.md)).
+HTTP request handling statistics are the Zabbix key family `http.server` (see [HTTP](../common/http.md)), in
+`zorka_http.yaml`; SQL and LDAP statistics are the family `db.client` (see [SQL](../common/sql.md),
+[LDAP](../common/ldap.md)), in `zorka_ldap.yaml`.
 

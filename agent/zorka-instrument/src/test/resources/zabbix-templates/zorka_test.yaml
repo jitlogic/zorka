@@ -1,0 +1,78 @@
+# Fixture of ZabbixTemplateKeysUnitTest#checkerFindsBrokenTemplates: one defect of each kind.
+zabbix_export:
+  version: '7.0'
+  template_groups:
+    - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+      name: Templates/Applications
+  templates:
+    - uuid: 10000000000040008000000000000001
+      template: Zorka test
+      name: Zorka test
+      groups:
+        - name: Templates/Applications
+      items:
+        - uuid: 10000000000040008000000000000002
+          name: none
+          key: test.none
+        - uuid: 10000000000040008000000000000003
+          name: unknown
+          key: 'test.unknown[a]'
+        - uuid: 10000000000040008000000000000004
+          name: wrong arity
+          key: 'test.two[a]'
+        - uuid: 10000000000040008000000000000005
+          name: active item in the passive template
+          key: 'test.two[c,d]'
+          type: ZABBIX_ACTIVE
+        - uuid: 0123456789abcdef0123456789abcdef
+          name: bad uuid, and only in the passive template
+          key: 'test.two[e,f]'
+        - uuid: 10000000000040008000000000000006
+          name: not an agent item
+          type: CALCULATED
+          key: test.calc
+          params: last(//test.none)
+      discovery_rules:
+        - uuid: 10000000000040008000000000000007
+          name: rule
+          key: 'test.two[r,s]'
+          item_prototypes:
+            - uuid: 10000000000040008000000000000008
+              name: 'prototype {#A}'
+              key: 'test.two[{#A},{#B}]'
+    - uuid: 10000000000040008000000000000011
+      template: Zorka test active
+      name: Zorka test active
+      groups:
+        - name: Templates/Applications
+      items:
+        - uuid: 10000000000040008000000000000002
+          name: none, duplicate uuid
+          key: test.none
+          type: ZABBIX_ACTIVE
+        - uuid: 10000000000040008000000000000013
+          name: unknown
+          key: 'test.unknown[a]'
+          type: ZABBIX_ACTIVE
+        - uuid: 10000000000040008000000000000014
+          name: wrong arity
+          key: 'test.two[a]'
+          type: ZABBIX_ACTIVE
+        - uuid: 10000000000040008000000000000015
+          name: active
+          key: 'test.two[c,d]'
+          type: ZABBIX_ACTIVE
+        - uuid: 10000000000040008000000000000016
+          name: only in the active template
+          key: 'test.two[g,h]'
+          type: ZABBIX_ACTIVE
+      discovery_rules:
+        - uuid: 10000000000040008000000000000017
+          name: rule
+          key: 'test.two[r,s]'
+          type: ZABBIX_ACTIVE
+          item_prototypes:
+            - uuid: 10000000000040008000000000000018
+              name: 'prototype {#A}'
+              key: 'test.two[{#A},{#B}]'
+              type: ZABBIX_ACTIVE

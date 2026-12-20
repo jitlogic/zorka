@@ -1,0 +1,218 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix families job.
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: 9be54f3438a04220b46c70e6978de6a4
+    template: Zorka libs-quartz
+    name: Zorka libs-quartz
+    description: 'Zabbix families job. Passive checks: link either this template or "Zorka libs-quartz active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 9c30f5eeba2d4f22b617cf56aea994f8
+      name: job calls
+      key: job.calls[]
+      history: 10d
+    - uuid: 6992d349942640229dbda4ac4de09595
+      name: job errors
+      key: job.errors[]
+      history: 10d
+    - uuid: ebfbced0cb864d818a402a33ae9c73cb
+      name: job total time
+      key: job.time[]
+      history: 10d
+      units: ms
+    - uuid: 510399d960784049a0dd98b6f463626a
+      name: job max time
+      key: job.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: aa4917984a084e1fb95dbb531b16eee7
+      name: job average time (1 min)
+      key: job.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 61a8c21f5a414b3a8e9303a06e8cc093
+      name: job average time (5 min)
+      key: job.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: b06a147d36714e6e9da5e096af2894f6
+      name: job average time (15 min)
+      key: job.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 708551c950ee4ca8b047d00a007eb770
+      name: job peak threads
+      key: job.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: 87f85af2ccd54a3384e3a4a7b8950c17
+      name: job discovery
+      key: job.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of job: job.system, job.name.'
+      item_prototypes:
+      - uuid: e0b88f9c314447049b002a74475d3138
+        name: job calls {#SYSTEM} {#NAME}
+        key: job.calls[{#SYSTEM},{#NAME}]
+        history: 10d
+      - uuid: b047c8740a834e02a5723645dac85e9d
+        name: job errors {#SYSTEM} {#NAME}
+        key: job.errors[{#SYSTEM},{#NAME}]
+        history: 10d
+      - uuid: 4c7d3912e1a74d098175a6f04347bacc
+        name: job total time {#SYSTEM} {#NAME}
+        key: job.time[{#SYSTEM},{#NAME}]
+        history: 10d
+        units: ms
+      - uuid: 7b40f7f2ce6b411d8c416ed73474c524
+        name: job max time {#SYSTEM} {#NAME}
+        key: job.max[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 26a33db1cbe54551a572c96837ae72a9
+        name: job average time (1 min) {#SYSTEM} {#NAME}
+        key: job.avg1[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: fb0f6cca29eb4457bf6dc86eaa230293
+        name: job average time (5 min) {#SYSTEM} {#NAME}
+        key: job.avg5[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 462340b86ffb498694f9aa57909ec59b
+        name: job average time (15 min) {#SYSTEM} {#NAME}
+        key: job.avg15[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: ca34325639eb4520b8c5a576ad4d085c
+        name: job peak threads {#SYSTEM} {#NAME}
+        key: job.threads[{#SYSTEM},{#NAME}]
+        history: 10d
+  - uuid: e4783ca5251d4a8cac1c5a82dcb078f1
+    template: Zorka libs-quartz active
+    name: Zorka libs-quartz active
+    description: 'Zabbix families job. Active checks: link either this template or "Zorka libs-quartz", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 645a76dee8f34280863ebf19c11dbdb0
+      name: job calls
+      type: ZABBIX_ACTIVE
+      key: job.calls[]
+      history: 10d
+    - uuid: 5fa11433eadb4e09a99c6669421e7666
+      name: job errors
+      type: ZABBIX_ACTIVE
+      key: job.errors[]
+      history: 10d
+    - uuid: 9c02061992b544a2bebf2689380ea33f
+      name: job total time
+      type: ZABBIX_ACTIVE
+      key: job.time[]
+      history: 10d
+      units: ms
+    - uuid: c155c367ab814defbf9297eb2c72f44f
+      name: job max time
+      type: ZABBIX_ACTIVE
+      key: job.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: b26ab106b62b40cfaeddc1eb0f8f00e2
+      name: job average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: job.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 7537052201a14fffa061f33081f9f88e
+      name: job average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: job.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 2412432cda5e4126aaa9b7b3beeb80d1
+      name: job average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: job.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: fbd50e1891d442f498266faadf3753ea
+      name: job peak threads
+      type: ZABBIX_ACTIVE
+      key: job.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: 3e978f5c9a784fbd874f6f27cd09ea1d
+      name: job discovery
+      type: ZABBIX_ACTIVE
+      key: job.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of job: job.system, job.name.'
+      item_prototypes:
+      - uuid: c2b0d9372c884be48c10a9f0ed8c7c29
+        name: job calls {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: job.calls[{#SYSTEM},{#NAME}]
+        history: 10d
+      - uuid: bbf255ab0dde4850ab5903213bc2f90d
+        name: job errors {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: job.errors[{#SYSTEM},{#NAME}]
+        history: 10d
+      - uuid: c5457db23ab94e70940777e22eac30d4
+        name: job total time {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: job.time[{#SYSTEM},{#NAME}]
+        history: 10d
+        units: ms
+      - uuid: 44aa4a6d12b34c9ab5a0b5af9fab9d11
+        name: job max time {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: job.max[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 7a80a6888cec4377a9cd22eb021a218d
+        name: job average time (1 min) {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: job.avg1[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: b62fa98517524b00b13ff82b2f36389b
+        name: job average time (5 min) {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: job.avg5[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 0ad62e11d25f41788aaaad0ea346c53b
+        name: job average time (15 min) {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: job.avg15[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 27e0b8dd0ac04dc786dbf9f7204b6d34
+        name: job peak threads {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: job.threads[{#SYSTEM},{#NAME}]
+        history: 10d

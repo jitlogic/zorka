@@ -1,0 +1,26 @@
+# Fixture of ZabbixTemplateKeysUnitTest#checkerFindsBrokenTemplates: wrong version and template names.
+zabbix_export:
+  version: '6.0'
+  template_groups:
+    - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+      name: Templates/Applications
+  templates:
+    - uuid: 20000000000040008000000000000001
+      template: Zorka another
+      name: Zorka another
+      groups:
+        - name: Templates/Applications
+      items:
+        - uuid: 20000000000040008000000000000002
+          name: none
+          key: test.none
+    - uuid: 20000000000040008000000000000011
+      template: Zorka another active
+      name: Zorka another active
+      groups:
+        - name: Templates/Applications
+      items:
+        - uuid: 20000000000040008000000000000012
+          name: none
+          key: test.none
+          type: ZABBIX_ACTIVE
