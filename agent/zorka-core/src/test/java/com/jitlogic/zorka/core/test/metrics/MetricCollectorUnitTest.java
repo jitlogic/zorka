@@ -183,4 +183,27 @@ public class MetricCollectorUnitTest {
                 "c.count{route=/b} 4",
                 "g.level{} 2.5"), render(cycle()));
     }
+
+    @Test
+    public void testSumPastLongMaxNanosStaysPositiveAndCorrect() {
+        StoredCall a = call("a.duration", "s");
+        a.record(Long.MAX_VALUE, null, "/a");
+        a.record(Long.MAX_VALUE, null, "/a");
+        a.record(1000000007L, null, "/a");
+        collector.exportTo(sink);
+
+        double sum = -1, count = -1;
+        for (PerfSample s : cycle().getSamples()) {
+            OtelSample o = (OtelSample) s;
+            if ("sum".equals(o.suffix())) {
+                sum = ((Number) o.getValue()).doubleValue();
+            } else if ("count".equals(o.suffix())) {
+                count = ((Number) o.getValue()).doubleValue();
+            }
+        }
+        assertEquals(3.0, count, 0.0);
+        assertTrue("sum must not wrap negative: " + sum, sum > 0);
+        double expected = (2.0 * Long.MAX_VALUE + 1000000007L) / 1e9;
+        assertEquals(expected, sum, expected * 1e-12);
+    }
 }

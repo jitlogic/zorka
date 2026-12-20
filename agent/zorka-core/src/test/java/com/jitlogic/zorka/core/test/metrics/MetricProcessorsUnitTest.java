@@ -129,7 +129,7 @@ public class MetricProcessorsUnitTest {
         stats.process(rec(FAILED, 5L, "/a"));
 
         assertEquals(1, cell(m, "500", "/a").count());
-        assertEquals(40, cell(m, "500", "/a").sumNanos());
+        assertEquals(40, cell(m, "500", "/a").sumNanos(), 0.0);
         assertEquals(1, cell(m, "_OTHER", "/a").count());
     }
 

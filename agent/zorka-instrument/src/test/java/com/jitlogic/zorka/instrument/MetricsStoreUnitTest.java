@@ -109,10 +109,10 @@ public class MetricsStoreUnitTest {
             assertEquals(2, m.series().size());
             CallCell ok = series(m, null, "/a", "GET").cell();
             assertEquals(2, ok.count());
-            assertEquals(3500000L, ok.sumNanos());
+            assertEquals(3500000L, ok.sumNanos(), 0.0);
             CallCell err = series(m, "500", "/a", "GET").cell();
             assertEquals(1, err.count());
-            assertEquals(400000L, err.sumNanos());
+            assertEquals(400000L, err.sumNanos(), 0.0);
             for (CallCell c : new CallCell[]{ok, err}) {
                 assertArrayEquals(new double[]{Double.POSITIVE_INFINITY}, c.bounds(), 0.0);
                 assertEquals(c.count(), c.bucket(0));

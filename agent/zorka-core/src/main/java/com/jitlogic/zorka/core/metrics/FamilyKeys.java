@@ -98,9 +98,9 @@ public final class FamilyKeys implements MetricListener {
         Map<String, ZabbixKeyFunction> fns = new LinkedHashMap<String, ZabbixKeyFunction>();
         if (metric instanceof StoredCall) {
             final StoredCall call = (StoredCall) metric;
-            fns.put("calls", args -> callTotals(call, args)[0]);
-            fns.put("errors", args -> callTotals(call, args)[2]);
-            fns.put("time", args -> callTotals(call, args)[1] / 1000000L);
+            fns.put("calls", args -> callTotals(call, args).count);
+            fns.put("errors", args -> callTotals(call, args).errors);
+            fns.put("time", args -> (long) (callTotals(call, args).sumNanos / NANOS_PER_MS));
             fns.put("max", args -> maxMs(call, args));
             fns.put("avg1", new Avg(call, AvgRateCounter.AVG1));
             fns.put("avg5", new Avg(call, AvgRateCounter.AVG5));
@@ -152,17 +152,22 @@ public final class FamilyKeys implements MetricListener {
         return true;
     }
 
-    /** @return {count, sumNanos, errorCount, matchedSeries} over the matched series */
-    private static long[] callTotals(StoredCall call, String[] args) {
-        long[] t = new long[4];
+    /** Totals over the series of a call metric that match the arguments; the sum is a double, as it may pass Long.MAX_VALUE. */
+    private static final class CallTotals {
+        long count, errors, matched;
+        double sumNanos;
+    }
+
+    private static CallTotals callTotals(StoredCall call, String[] args) {
+        CallTotals t = new CallTotals();
         for (Series<CallCell> s : call.series()) {
             if (matches(s, args)) {
-                t[3]++;
+                t.matched++;
                 long n = s.cell().count();
-                t[0] += n;
-                t[1] += s.cell().sumNanos();
+                t.count += n;
+                t.sumNanos += s.cell().sumNanos();
                 if (s.errorType() != null) {
-                    t[2] += n;
+                    t.errors += n;
                 }
             }
         }
@@ -200,7 +205,7 @@ public final class FamilyKeys implements MetricListener {
             String tag = tag(args, call.definition().labelCount());
             Window w = windows.get(tag);
             if (w == null) {
-                if (callTotals(call, args)[3] == 0) {
+                if (callTotals(call, args).matched == 0) {
                     return null;
                 }
                 Window fresh = new Window();
@@ -210,28 +215,29 @@ public final class FamilyKeys implements MetricListener {
                 }
             }
             synchronized (w) {
-                long[] t = callTotals(call, args);
-                if (t[3] == 0) {
+                CallTotals t = callTotals(call, args);
+                if (t.matched == 0) {
                     return null;
                 }
                 long now = ZorkaUtil.getInstance().currentTimeMillis();
-                w.samples.addLast(new long[] { now, t[0], t[1] });
+                w.samples.addLast(new double[] { now, t.count, t.sumNanos });
                 long oldest = now - horizon;
-                while (w.samples.size() > 2 && w.samples.getFirst()[0] < oldest) {
+                while (w.samples.size() > 2 && (long) w.samples.getFirst()[0] < oldest) {
                     w.samples.removeFirst();
                 }
                 if (w.samples.size() < 2) {
                     return null;
                 }
-                long[] first = w.samples.getFirst();
-                long calls = t[0] - first[1], nanos = t[1] - first[2];
+                double[] first = w.samples.getFirst();
+                long calls = t.count - (long) first[1];
+                double nanos = t.sumNanos - first[2];
                 return calls != 0 ? nanos / NANOS_PER_MS / calls : 0.0;
             }
         }
 
         /** Reads of one set of arguments: {timeMillis, count, sumNanos}, oldest first. */
         private static final class Window {
-            final LinkedList<long[]> samples = new LinkedList<long[]>();
+            final LinkedList<double[]> samples = new LinkedList<double[]>();
         }
 
         /** @return the arguments with a missing one written as empty, so equal queries share a window */

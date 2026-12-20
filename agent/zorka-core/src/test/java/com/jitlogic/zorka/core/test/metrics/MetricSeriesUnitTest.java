@@ -84,10 +84,10 @@ public class MetricSeriesUnitTest {
         assertEquals(3, all.size());
         CallCell ok = find(all, null, "/a", "GET").cell();
         assertEquals(2, ok.count());
-        assertEquals(350, ok.sumNanos());
+        assertEquals(350, ok.sumNanos(), 0.0);
         CallCell err = find(all, "500", "/a", "GET").cell();
         assertEquals(1, err.count());
-        assertEquals(40, err.sumNanos());
+        assertEquals(40, err.sumNanos(), 0.0);
         assertEquals(1, find(all, null, "/b", "GET").cell().count());
         assertEquals(1, find(all, null, "/b", "GET").cell().bucket(0) );
     }
@@ -106,6 +106,17 @@ public class MetricSeriesUnitTest {
     }
 
     @Test
+    public void testSubMicrosecondRestsAddUpExactly() {
+        StoredCall m = call("gc");
+        m.record(1999, null, "young");
+        m.record(1999, null, "young");
+        m.setTotals(3, 2999, "old");
+
+        assertEquals(3998.0, find(m.series(), null, "young").cell().sumNanos(), 0.0);
+        assertEquals(2999.0, find(m.series(), null, "old").cell().sumNanos(), 0.0);
+    }
+
+    @Test
     public void testSetTotalsReplacesTheCumulativeValues() {
         StoredCall m = call("gc");
         m.setTotals(5, 500, "young");
@@ -115,7 +126,7 @@ public class MetricSeriesUnitTest {
 
         assertEquals(1, m.series().size());
         assertEquals(8, cell.count());
-        assertEquals(900, cell.sumNanos());
+        assertEquals(900, cell.sumNanos(), 0.0);
         assertEquals(8, cell.bucket(0));
     }
 
@@ -259,7 +270,7 @@ public class MetricSeriesUnitTest {
         assertNotNull(over);
         assertNull(over.errorType());
         assertEquals(2, over.cell().count());
-        assertEquals(30, over.cell().sumNanos());
+        assertEquals(30, over.cell().sumNanos(), 0.0);
     }
 
     @Test
@@ -335,7 +346,8 @@ public class MetricSeriesUnitTest {
             t.join();
         }
 
-        long count = 0, sum = 0;
+        long count = 0;
+        double sum = 0;
         int labelled = 0;
         for (Series<CallCell> s : m.series()) {
             count += s.cell().count();
@@ -345,7 +357,7 @@ public class MetricSeriesUnitTest {
             }
         }
         assertEquals((long) threads * per, count);
-        assertEquals(2L * threads * per, sum);
+        assertEquals(2.0 * threads * per, sum, 0.0);
         assertEquals(50, labelled);
         assertEquals(51, m.series().size());
     }
@@ -385,6 +397,6 @@ public class MetricSeriesUnitTest {
         }
         assertNotNull(callOver);
         assertEquals(1, callOver.cell().count());
-        assertEquals(7, callOver.cell().sumNanos());
+        assertEquals(7, callOver.cell().sumNanos(), 0.0);
     }
 }

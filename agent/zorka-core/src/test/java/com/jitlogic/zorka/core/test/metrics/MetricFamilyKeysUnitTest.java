@@ -132,6 +132,23 @@ public class MetricFamilyKeysUnitTest {
     }
 
     @Test
+    public void testTimeAndAveragesSurviveASumPastLongMax() {
+        StoredCall m = call("f", "r");
+        m.record(Long.MAX_VALUE, null, "/a");
+        m.record(Long.MAX_VALUE, null, "/a");
+
+        long time = (Long) get("f.time");
+        assertTrue("time must not saturate or wrap: " + time, time > 18000000000000L);
+        assertEquals((long) (2.0 * Long.MAX_VALUE / 1e6), time, time * 1e-12);
+
+        util.mockCurrentTimeMillis(1000);
+        assertNull(get("f.avg1"));
+        m.record(40 * MS, null, "/a");
+        util.mockCurrentTimeMillis(2000);
+        assertEquals("double rounding at 1e19 ns is about 2 us", 40.0, (Double) get("f.avg1"), 1e-2);
+    }
+
+    @Test
     public void testMaxAndThreadsComeFromTheLastInterval() {
         StoredCall m = call("f", "r");
         m.enter();

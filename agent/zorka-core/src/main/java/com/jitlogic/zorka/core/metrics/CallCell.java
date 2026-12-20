@@ -20,7 +20,8 @@ import java.util.concurrent.atomic.LongAdder;
 
 /**
  * Values of one series of a call metric: call count, total nanoseconds, one counter per bucket bound and the longest
- * call. Lock free: every update is a {@code LongAdder} or a CAS. All durations enter through {@link #record(long)},
+ * call. The total is kept as whole microseconds plus a sub-microsecond rest (both exact integer sums), so it cannot
+ * wrap in practice. Lock free: every update is a {@code LongAdder} or a CAS. All durations enter through {@link #record(long)},
  * which sees the raw nanoseconds (the seam of the latency histograms: bounds and bucket choice go there).
  */
 public final class CallCell {
@@ -28,14 +29,16 @@ public final class CallCell {
     private static final double[] BOUNDS = {Double.POSITIVE_INFINITY};
 
     private final LongAdder count = new LongAdder();
-    private final LongAdder sumNanos = new LongAdder();
+    private final LongAdder sumMicros = new LongAdder();
+    private final LongAdder sumNanoRest = new LongAdder();
     private final LongAdder[] buckets = {new LongAdder()};
     private final AtomicLong max = new AtomicLong();
     private volatile long lastMax;
 
     void record(long nanos) {
         count.increment();
-        sumNanos.add(nanos);
+        sumMicros.add(nanos / 1000);
+        sumNanoRest.add(nanos % 1000);
         buckets[0].increment();
         long m = max.get();
         while (nanos > m && !max.compareAndSet(m, nanos)) {
@@ -47,8 +50,10 @@ public final class CallCell {
     void setTotals(long totalCount, long totalNanos) {
         count.reset();
         count.add(totalCount);
-        sumNanos.reset();
-        sumNanos.add(totalNanos);
+        sumMicros.reset();
+        sumMicros.add(totalNanos / 1000);
+        sumNanoRest.reset();
+        sumNanoRest.add(totalNanos % 1000);
         buckets[0].reset();
         buckets[0].add(totalCount);
     }
@@ -61,8 +66,9 @@ public final class CallCell {
         return count.sum();
     }
 
-    public long sumNanos() {
-        return sumNanos.sum();
+    /** @return total call time (ns); a {@code double}, because the exact sum may exceed {@code Long.MAX_VALUE} */
+    public double sumNanos() {
+        return sumMicros.sum() * 1000.0 + sumNanoRest.sum();
     }
 
     /** @return upper bounds of the buckets in ascending order, the last one {@code +Inf} (today the only one) */
