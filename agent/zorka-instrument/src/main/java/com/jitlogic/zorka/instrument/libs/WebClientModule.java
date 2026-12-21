@@ -41,7 +41,7 @@ import java.util.concurrent.CancellationException;
  *   <li>{@code WEBCLIENT_BEGIN}: entry of {@code ExchangeFunctions$DefaultExchangeFunction.exchange(ClientRequest)}
  *       (on the subscribing thread, once per subscription): an Async Span keyed by the {@code ClientRequest}; nothing
  *       inside an outer client request ({@link HttpModule#clientActive()}) or when the exchange function's connector is
- *       not {@code ReactorClientHttpConnector} (by class name).</li>
+ *       neither {@code ReactorClientHttpConnector} nor a subclass of it (by class names).</li>
  *   <li>{@code WEBCLIENT_WRITE}: exit of {@code BodyInserterRequest.writeTo} (once per attempt, before the commit):
  *       one attempt, the trace context into Spring's request headers, and the Reactor Netty operations
  *       ({@code getNativeRequest()}) an alias of the {@code ClientRequest}.</li>
@@ -77,7 +77,10 @@ public class WebClientModule extends AgentModule {
     static final String BODY_REQUEST = CLIENT_PKG + "DefaultClientRequestBuilder$BodyInserterRequest";
     static final String STRATEGIES = CLIENT_PKG + "ExchangeStrategies";
     static final String HTTP_REQUEST = "org.springframework.http.client.reactive.ClientHttpRequest";
-    /** Spring's Reactor Netty connector: the only one whose exchanges get a WebClient Span (told by its class name). */
+    /**
+     * Spring's Reactor Netty connector: the connectors whose exchanges get a WebClient Span are this class and its
+     * subclasses (told by class names, see {@link #isReactorConnector}).
+     */
     static final String REACTOR_CONNECTOR = "org.springframework.http.client.reactive.ReactorClientHttpConnector";
     /** Package of Spring's reactive connectors: a {@code send} function of a class in it is WebClient's. */
     static final String SPRING_REACTIVE = "org.springframework.http.client.reactive.";
@@ -182,8 +185,8 @@ public class WebClientModule extends AgentModule {
 
     /**
      * {@code METHOD} and {@code URL} of the {@code ClientRequest} in {@code KEY}; drops the record in a client request
-     * and for an exchange function in {@code THIS} whose connector is not Reactor Netty's (only Reactor Netty's Probes
-     * end the Span; another connector is traced by its own client Module).
+     * and for an exchange function in {@code THIS} whose connector is neither Spring's Reactor connector nor a subclass
+     * of it (only Reactor Netty's Probes end the Span; another connector is traced by its own client Module).
      */
     private SpyProcessor webClientRequest() {
         return rec -> {
@@ -191,8 +194,7 @@ public class WebClientModule extends AgentModule {
                 if (http.clientActive()) {
                     return null;
                 }
-                Object connector = dyn.field(rec.get(THIS), "connector");
-                if (connector == null || !REACTOR_CONNECTOR.equals(connector.getClass().getName())) {
+                if (!isReactorConnector(dyn.field(rec.get(THIS), "connector"))) {
                     return null;
                 }
                 Object req = rec.get(KEY);
@@ -203,6 +205,19 @@ public class WebClientModule extends AgentModule {
             }
             return rec;
         };
+    }
+
+    /**
+     * @return true when the connector's class, or one of its superclasses, is named {@link #REACTOR_CONNECTOR} (by
+     *         names only: the superclasses of a loaded class are loaded already)
+     */
+    private static boolean isReactorConnector(Object connector) {
+        for (Class<?> c = connector != null ? connector.getClass() : null; c != null; c = c.getSuperclass()) {
+            if (REACTOR_CONNECTOR.equals(c.getName())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** {@code HDRS} ({@code getHeaders()}) and {@code NAT} ({@code getNativeRequest()}) of Spring's request in {@code ARG}. */

@@ -125,6 +125,26 @@ public class WebClientSpanUnitTest extends WebClientTestBase {
         assertEquals(describe(out), 0, clientSpans().size());
     }
 
+    @Test
+    public void overASubclassOfReactorsConnectorTheExchangeGetsTheSpan() {
+        start();
+        Map<String, Object> flow = webClientSubclass("GET", "http://svc/sub");
+        Map<String, String> sent = attempt(flow);
+        respond(flow, 200);
+
+        TraceRecord span = onlyClientSpan();
+        Map<String, Object> a = attrs(span);
+        assertEquals("GET", a.get("http.request.method"));
+        assertEquals("200", a.get("http.response.status_code"));
+        assertEquals(1L, clientCalls(""));
+        assertNotNull("the trace context goes into the subclass's request", sent.get("traceparent"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> webClientSubclass(String method, String url) {
+        return (Map<String, Object>) call("webClientSubclass", method, url);
+    }
+
     @SuppressWarnings("unchecked")
     private Map<String, Object> jdk(Throwable error) {
         return (Map<String, Object>) call("webClientJdk", "GET", "http://svc/jdk", error);

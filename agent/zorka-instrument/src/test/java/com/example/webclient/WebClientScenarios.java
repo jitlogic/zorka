@@ -50,8 +50,21 @@ public final class WebClientScenarios {
 
     /** A WebClient exchange subscribed on the calling thread (Spring's connector, Reactor Netty underneath). */
     public static Map<String, Object> webClient(String method, String url, Map<String, String> headers) {
+        return exchange(new ReactorClientHttpConnector(), method, url, headers);
+    }
+
+    /** A WebClient exchange over an application's subclass of Spring's connector (its own class name). */
+    public static Map<String, Object> webClientSubclass(String method, String url) {
+        return exchange(new AppConnector(), method, url, null);
+    }
+
+    /** An application's subclass of Spring's Reactor Netty connector: it inherits {@code connect}. */
+    public static class AppConnector extends ReactorClientHttpConnector {
+    }
+
+    private static Map<String, Object> exchange(ReactorClientHttpConnector connector, String method, String url,
+                                                Map<String, String> headers) {
         Map<String, Object> flow = new ConcurrentHashMap<String, Object>();
-        ReactorClientHttpConnector connector = new ReactorClientHttpConnector();
         ExchangeFunction fn = ExchangeFunctions.create(connector);
         DefaultClientRequestBuilder b = new DefaultClientRequestBuilder(HttpMethod.valueOf(method), URI.create(url));
         if (headers != null) {
