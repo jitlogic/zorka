@@ -24,7 +24,11 @@ import com.jitlogic.zorka.common.tracedata.TraceGroup;
 import com.jitlogic.zorka.common.tracedata.TraceMarker;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Applies the decisions of a {@link TraceGroup}: submits or drops records and counts them like synchronous traces
@@ -124,13 +128,48 @@ public final class TraceGroupRules {
         return decision;
     }
 
-    private static void submit(ZorkaSubmitter<SymbolicRecord> output, TraceRecord record) {
+    /** Length of the interval between two queue-full warnings, in nanoseconds. */
+    private static final long WARN_INTERVAL_NANOS = 60L * 1000000000L;
+
+    private static final Logger log = LoggerFactory.getLogger(TraceGroupRules.class);
+
+    /** Records rejected by the output since the last warning. */
+    private static final AtomicLong droppedSinceWarning = new AtomicLong();
+
+    /** {@code System.nanoTime()} of the earliest next warning; 0 = none logged yet. */
+    private static final AtomicLong nextWarning = new AtomicLong();
+
+    /**
+     * Submits the record to the output and counts it: {@code TracesSubmitted} when the output took it,
+     * {@code TracesDropped} (and a warning at most once a minute) when it rejected it, which a full output queue does.
+     */
+    static void submit(ZorkaSubmitter<SymbolicRecord> output, TraceRecord record) {
         TraceMarker marker = record.getMarker();
         if (record.getException() != null || record.hasFlag(TraceRecord.EXCEPTION_PASS)) {
             marker.markFlags(TraceMarker.ERROR_MARK);
         }
         marker.markFlags(TraceMarker.SENT_MARK);
-        output.submit(record);
-        AgentDiagnostics.inc(AgentDiagnostics.TRACES_SUBMITTED);
+        if (output.submit(record)) {
+            AgentDiagnostics.inc(AgentDiagnostics.TRACES_SUBMITTED);
+        } else {
+            AgentDiagnostics.inc(AgentDiagnostics.TRACES_DROPPED);
+            warnQueueFull();
+        }
+    }
+
+    private static void warnQueueFull() {
+        droppedSinceWarning.incrementAndGet();
+        long now = System.nanoTime();
+        long next = nextWarning.get();
+        if ((next == 0 || now - next >= 0) && nextWarning.compareAndSet(next, now + WARN_INTERVAL_NANOS)) {
+            log.warn("Trace output queue full: {} trace record(s) dropped since last warning; raise tracer.net.http.qlen"
+                    + " (default 64; tracer.net.qlen for the Zabbix trace output)", droppedSinceWarning.getAndSet(0));
+        }
+    }
+
+    /** Forgets the warning state (for tests: the state is static). */
+    public static void resetQueueFullWarning() {
+        nextWarning.set(0);
+        droppedSinceWarning.set(0);
     }
 }

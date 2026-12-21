@@ -430,7 +430,6 @@ public class LTraceHandler extends TraceHandler {
                 clean = d == TraceGroup.Decision.DROP || d == TraceGroup.Decision.OVERFLOW;
             } else if (ownSubmit) {
                 submit(ttop);
-                AgentDiagnostics.inc(AgentDiagnostics.TRACES_SUBMITTED);
                 clean = false;
             } else {
                 AgentDiagnostics.inc(AgentDiagnostics.TRACES_DROPPED);
@@ -543,11 +542,7 @@ public class LTraceHandler extends TraceHandler {
 
     private void submit(TraceRecord record) {
         record.fixup(symbols);
-        if (record.getException() != null || record.hasFlag(TraceRecord.EXCEPTION_PASS)) {
-            record.getMarker().markFlags(TraceMarker.ERROR_MARK);
-        }
-        record.getMarker().markFlags(TraceMarker.SENT_MARK);
-        output.submit(record);
+        TraceGroupRules.submit(output, record);
     }
 
 

@@ -183,6 +183,8 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
      * Submits object to a queue.
      *
      * @param obj object to be submitted
+     * @return true when the object was queued (or processed directly); false when the queue stayed full for 1 ms or
+     * the submit failed: the object is lost and the caller counts it
      */
     public boolean submit(T obj) {
 

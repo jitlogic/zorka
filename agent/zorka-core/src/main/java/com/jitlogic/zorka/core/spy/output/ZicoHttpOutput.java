@@ -50,7 +50,7 @@ public abstract class ZicoHttpOutput extends ZorkaAsyncThread<SymbolicRecord> {
     protected Random rand = new Random();
 
     public ZicoHttpOutput(ZorkaConfig config, Map<String,String> conf, SymbolRegistry registry, HttpHandler httpClient) {
-        super("ZORKA-CBOR-OUTPUT", parseInt(conf.get("http.qlen"), 64, "tracer.http.qlen"), 1);
+        super("ZORKA-CBOR-OUTPUT", parseInt(conf.get("http.qlen"), 64, "tracer.net.http.qlen"), 1);
 
         this.config = config;
 
@@ -59,10 +59,10 @@ public abstract class ZicoHttpOutput extends ZorkaAsyncThread<SymbolicRecord> {
         this.submitAgentUrl = url + "submit/agd";
         this.submitTraceUrl = url + "submit/trc";
 
-        this.retries = parseInt(conf.get("http.retries"), 10, "tracer.http.retries");
-        this.retryTime = parseInt(conf.get("http.retry.time"), 125, "tracer.http.retry.time");
-        this.retryTimeExp = parseInt(conf.get("http.retry.exp"), 2, "tracer.http.retry.exp");
-        this.timeout = parseInt(conf.get("http.timeout"), 60000, "tracer.http.output");
+        this.retries = parseInt(conf.get("http.retries"), 10, "tracer.net.http.retries");
+        this.retryTime = parseInt(conf.get("http.retry.time"), 125, "tracer.net.http.retry.time");
+        this.retryTimeExp = parseInt(conf.get("http.retry.exp"), 2, "tracer.net.http.retry.exp");
+        this.timeout = parseInt(conf.get("http.timeout"), 60000, "tracer.net.http.timeout");
         this.registry = registry;
 
         this.httpConfig = new HttpConfig();

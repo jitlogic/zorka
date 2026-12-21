@@ -24,12 +24,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Captures what the agent logs while open: {@code "<LEVEL> <text>"} lines. */
-final class MetricLogCapture implements AutoCloseable {
+public final class MetricLogCapture implements AutoCloseable {
 
     private final List<String> lines = new ArrayList<String>();
     private final ZorkaTrapper previous;
 
-    MetricLogCapture() {
+    public MetricLogCapture() {
         previous = ZorkaLoggerFactory.getInstance().swapTrapper(new ZorkaTrapper() {
             @Override
             public void trap(ZorkaLogLevel level, String tag, String msg, Throwable e, Object... args) {
@@ -45,7 +45,7 @@ final class MetricLogCapture implements AutoCloseable {
     }
 
     /** @return the captured lines of the level that contain the text */
-    List<String> lines(ZorkaLogLevel level, String contains) {
+    public List<String> lines(ZorkaLogLevel level, String contains) {
         List<String> res = new ArrayList<String>();
         synchronized (lines) {
             for (String l : lines) {

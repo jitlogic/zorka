@@ -482,8 +482,12 @@ public class LTracer extends Tracer {
 
     @Override
     public boolean submit(SymbolicRecord record) {
+        List<ZorkaSubmitter<SymbolicRecord>> all = outputs.get();
+        if (all.isEmpty()) {
+            return true; // no output configured: nothing was rejected
+        }
         boolean submitted = false;
-        for (ZorkaSubmitter<SymbolicRecord> output : outputs.get()) {
+        for (ZorkaSubmitter<SymbolicRecord> output : all) {
             submitted |= output.submit(record);
         }
         return submitted;
