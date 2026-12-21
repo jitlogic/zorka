@@ -129,6 +129,9 @@ options: [SOAP](../probes/soap.md);
 * `apache/cxf` - Apache CXF tracing (SOAP and REST, server and client), creates `soap` and `rest`; Module Trigger:
 `org.apache.cxf`; options: [CXF](../libs/cxf.md);
 
+* `libs/springws` - Spring WS 4.0 to 5.1 endpoints (SOAP operation on the `http` server Span) and `WebServiceTemplate`
+client Spans, creates `soap` and `http`; Module Trigger: `org.springframework.ws`; options: [SOAP](../probes/soap.md);
+
 * `libs/jersey` - Jersey 3.1 and 4.0 resource method and route on the `http` server Span, creates `rest` and `http`; Module Trigger:
 `org.glassfish.jersey`;
 options: [REST](../probes/jaxrs.md);

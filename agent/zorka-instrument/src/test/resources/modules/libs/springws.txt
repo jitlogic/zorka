@@ -1,0 +1,68 @@
+group http.client optional=no enabled=yes
+group http.server optional=no enabled=yes
+group soap optional=no enabled=yes
+metric call http.client.request.duration unit=s zabbix=http.client labels=http.request.method,server.address,http.response.status_code group=http.client
+metric call http.server.request.duration unit=s zabbix=http.server labels=http.request.method,http.route,http.response.status_code group=http.server
+metric call soap.server.request.duration unit=s zabbix=soap.server labels=rpc.service,rpc.method group=soap
+metric gauge http.server.active_requests unit={request} zabbix=http.server.active_requests labels= group=http.server
+requires http
+requires soap
+requires tracer
+sdef SERVLET_HTTP chain ENTER: custom | custom
+sdef SERVLET_HTTP chain ERROR: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
+sdef SERVLET_HTTP chain RETURN: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
+sdef SERVLET_HTTP chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | GetterProcessor{attrChain=["remoteUser"], dstField="USER", srcField="REQ"} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"servlet.info"="${THIS.servletInfo}"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"enduser.id"="USER"}, traceId="<null>", type=1}]}
+sdef SERVLET_HTTP group http.server
+sdef SERVLET_HTTP guard http.server
+sdef SERVLET_HTTP match 500: jakarta.servlet.Servlet/service  (Ljakarta/servlet/ServletRequest;Ljakarta/servlet/ServletResponse;**)V, [a=0x0000,f=0x101c]
+sdef SERVLET_HTTP match 500: javax.servlet.Servlet/service  (Ljavax/servlet/ServletRequest;Ljavax/servlet/ServletResponse;**)V, [a=0x0000,f=0x101c]
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(REQ, 1)
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(RESP, 2)
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(THIS, 0)
+sdef SERVLET_HTTP probe ENTER SpyTimeProbe(T1)
+sdef SERVLET_HTTP probe ERROR SpyReturnProbe(EX)
+sdef SERVLET_HTTP probe ERROR SpyTimeProbe(T2)
+sdef SERVLET_HTTP probe RETURN SpyTimeProbe(T2)
+sdef SPRING_WS_CLIENT chain ENTER: custom | ConstValProcessor{dst="METHOD", val="POST"} | custom
+sdef SPRING_WS_CLIENT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef SPRING_WS_CLIENT group soap
+sdef SPRING_WS_CLIENT guard http.client
+sdef SPRING_WS_CLIENT match 500: org.springframework.ws.client.core.WebServiceTemplate/sendAndReceive  (Ljava/lang/String;Lorg/springframework/ws/client/core/WebServiceMessageCallback;Lorg/springframework/ws/client/core/WebServiceMessageExtractor;**)**, [a=0x0000,f=0x0019]
+sdef SPRING_WS_CLIENT probe ENTER SpyArgProbe(URL, 1)
+sdef SPRING_WS_CLIENT probe ENTER SpyTimeProbe(T1)
+sdef SPRING_WS_CLIENT probe ERROR SpyReturnProbe(EX)
+sdef SPRING_WS_CLIENT probe ERROR SpyTimeProbe(T2)
+sdef SPRING_WS_CLIENT probe RETURN SpyTimeProbe(T2)
+sdef SPRING_WS_CLIENT_MARSHAL chain ENTER: custom | ConstValProcessor{dst="METHOD", val="POST"} | custom | custom | custom
+sdef SPRING_WS_CLIENT_MARSHAL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef SPRING_WS_CLIENT_MARSHAL group soap
+sdef SPRING_WS_CLIENT_MARSHAL guard http.client
+sdef SPRING_WS_CLIENT_MARSHAL match 500: org.springframework.ws.client.core.WebServiceTemplate/marshalSendAndReceive  (Ljava/lang/String;Ljava/lang/Object;Lorg/springframework/ws/client/core/WebServiceMessageCallback;**)**, [a=0x0000,f=0x0019]
+sdef SPRING_WS_CLIENT_MARSHAL probe ENTER SpyArgProbe(RPC_METHOD, 2)
+sdef SPRING_WS_CLIENT_MARSHAL probe ENTER SpyArgProbe(URL, 1)
+sdef SPRING_WS_CLIENT_MARSHAL probe ENTER SpyTimeProbe(T1)
+sdef SPRING_WS_CLIENT_MARSHAL probe ERROR SpyReturnProbe(EX)
+sdef SPRING_WS_CLIENT_MARSHAL probe ERROR SpyTimeProbe(T2)
+sdef SPRING_WS_CLIENT_MARSHAL probe RETURN SpyTimeProbe(T2)
+sdef SPRING_WS_ENDPOINT chain ENTER: custom
+sdef SPRING_WS_ENDPOINT chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${EX.class.name}", len=-1} | custom
+sdef SPRING_WS_ENDPOINT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["SERVICE", "METHOD"], timeField="T"}
+sdef SPRING_WS_ENDPOINT group soap
+sdef SPRING_WS_ENDPOINT guard springws.endpoint
+sdef SPRING_WS_ENDPOINT match 500: org.springframework.ws.server.EndpointAdapter/invoke  (**)**, [a=0x0001,f=0x100c]
+sdef SPRING_WS_ENDPOINT probe ENTER SpyArgProbe(EP, 2)
+sdef SPRING_WS_ENDPOINT probe ENTER SpyTimeProbe(T1)
+sdef SPRING_WS_ENDPOINT probe ERROR SpyReturnProbe(EX)
+sdef SPRING_WS_ENDPOINT probe ERROR SpyTimeProbe(T2)
+sdef SPRING_WS_ENDPOINT probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.proxy.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger org.springframework.ws

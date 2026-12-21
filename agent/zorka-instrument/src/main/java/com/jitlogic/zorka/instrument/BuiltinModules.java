@@ -41,6 +41,7 @@ import com.jitlogic.zorka.instrument.libs.QuartzModule;
 import com.jitlogic.zorka.instrument.libs.RSocketModule;
 import com.jitlogic.zorka.instrument.libs.Spring5Module;
 import com.jitlogic.zorka.instrument.libs.SpringModule;
+import com.jitlogic.zorka.instrument.libs.SpringWsModule;
 import com.jitlogic.zorka.instrument.libs.UnboundidModule;
 import com.jitlogic.zorka.instrument.libs.WebFluxModule;
 import com.jitlogic.zorka.instrument.messaging.amqp.AmqpModule;
@@ -110,6 +111,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("libs/rsocket", "com.jitlogic.zorka.instrument.libs.RSocketModule", ctx -> new RSocketModule(ctx), "io.rsocket", "org.springframework.messaging.rsocket"),
             ModuleCatalog.entry("libs/spring", "com.jitlogic.zorka.instrument.libs.SpringModule", ctx -> new SpringModule(ctx), "org.springframework"),
             ModuleCatalog.entry("libs/spring5", "com.jitlogic.zorka.instrument.libs.Spring5Module", ctx -> new Spring5Module(ctx)),
+            ModuleCatalog.entry("libs/springws", "com.jitlogic.zorka.instrument.libs.SpringWsModule", ctx -> new SpringWsModule(ctx), "org.springframework.ws"),
             ModuleCatalog.entry("libs/unboundid", "com.jitlogic.zorka.instrument.libs.UnboundidModule", ctx -> new UnboundidModule(ctx), "com.unboundid.ldap"),
             ModuleCatalog.entry("libs/webflux", "com.jitlogic.zorka.instrument.libs.WebFluxModule", ctx -> new WebFluxModule(ctx), "org.springframework.web.server", "org.springframework.web.reactive", "reactor.netty.http.server", "reactor.core.scheduler"),
             ModuleCatalog.entry("messaging/amqp", "com.jitlogic.zorka.instrument.messaging.amqp.AmqpModule", ctx -> new AmqpModule(ctx), "org.apache.qpid.protonj2", "org.springframework.amqp.client"),
