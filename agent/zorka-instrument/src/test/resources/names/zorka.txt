@@ -63,6 +63,7 @@ zorka.http.async.outcome
 netty.eventloop.group
 graphql.operation.error_count
 http.client.connection.pool.name
+messaging.amqp.disposition
 
 [values]
 messaging.destination.name=(temporary)
@@ -78,6 +79,7 @@ zorka.http.async.outcome=complete
 zorka.http.async.outcome=timeout
 zorka.http.async.outcome=error
 zorka.http.async.outcome=abort
+messaging.system=amqp
 
 [metrics]
 jvm.thread.started

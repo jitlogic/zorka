@@ -141,6 +141,8 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `http.client.connection.pool.name`: label of the HTTP client pool gauges: the name of the pool (its connection manager), `<SimpleClassName>@<identityHashCode hex>` unless the library names it.
 
+* `messaging.amqp.disposition`: the outcome of an AMQP 1.0 delivery: on a settle Span the peer's outcome (`accepted`, `rejected`, `released`, `modified`, `transactional`; `settled` without one, or when the application settled first; only `rejected`, `released` and `modified` are errors), `presettled` on the publish Span of a pre-settled send; on a consumer Span the disposition the application or the listener container gave (`accepted`, `released`, `rejected`, `modified`).
+
 ## Attribute values
 
 * `rpc.system=ejb`: `rpc.system` of an Enterprise JavaBeans call.
@@ -169,6 +171,8 @@ RSocket.
 * `zorka.http.async.outcome=error`: an error ended the async server request (for WebFlux: a handler or write error).
 
 * `zorka.http.async.outcome=abort`: the client went away before the response completed (for servlet async: an I/O error), or the async server request was cancelled.
+
+* `messaging.system=amqp`: `messaging.system` of an AMQP 1.0 client (Qpid ProtonJ2, the Spring AMQP client); OpenTelemetry has no value for AMQP 1.0.
 
 ## Metrics
 

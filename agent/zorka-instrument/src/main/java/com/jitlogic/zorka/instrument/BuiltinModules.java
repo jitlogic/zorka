@@ -41,6 +41,7 @@ import com.jitlogic.zorka.instrument.libs.Spring5Module;
 import com.jitlogic.zorka.instrument.libs.SpringModule;
 import com.jitlogic.zorka.instrument.libs.UnboundidModule;
 import com.jitlogic.zorka.instrument.libs.WebFluxModule;
+import com.jitlogic.zorka.instrument.messaging.amqp.AmqpModule;
 import com.jitlogic.zorka.instrument.messaging.kafka.KafkaModule;
 import com.jitlogic.zorka.instrument.rest.RestModule;
 import com.jitlogic.zorka.instrument.servers.GlassfishModule;
@@ -105,6 +106,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("libs/spring5", "com.jitlogic.zorka.instrument.libs.Spring5Module", ctx -> new Spring5Module(ctx)),
             ModuleCatalog.entry("libs/unboundid", "com.jitlogic.zorka.instrument.libs.UnboundidModule", ctx -> new UnboundidModule(ctx), "com.unboundid.ldap"),
             ModuleCatalog.entry("libs/webflux", "com.jitlogic.zorka.instrument.libs.WebFluxModule", ctx -> new WebFluxModule(ctx), "org.springframework.web.server", "org.springframework.web.reactive", "reactor.netty.http.server", "reactor.core.scheduler"),
+            ModuleCatalog.entry("messaging/amqp", "com.jitlogic.zorka.instrument.messaging.amqp.AmqpModule", ctx -> new AmqpModule(ctx), "org.apache.qpid.protonj2", "org.springframework.amqp.client"),
             ModuleCatalog.entry("messaging/kafka", "com.jitlogic.zorka.instrument.messaging.kafka.KafkaModule", ctx -> new KafkaModule(ctx), "org.apache.kafka", "org.springframework.kafka", "reactor.kafka"),
             ModuleCatalog.entry("metrics", "com.jitlogic.zorka.instrument.agent.MetricsModule", ctx -> new MetricsModule(ctx)),
             ModuleCatalog.entry("rest", "com.jitlogic.zorka.instrument.rest.RestModule", ctx -> new RestModule(ctx)),

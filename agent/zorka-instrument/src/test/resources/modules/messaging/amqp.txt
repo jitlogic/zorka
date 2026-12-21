@@ -1,0 +1,89 @@
+group amqp optional=no enabled=yes
+metric call messaging.client.operation.duration unit=s zabbix=messaging.client labels=messaging.system,messaging.operation.name,messaging.destination.name,messaging.consumer.group.name group=amqp
+metric call messaging.process.duration unit=s zabbix=messaging.process labels=messaging.system,messaging.operation.name,messaging.destination.name,messaging.consumer.group.name group=amqp
+metric counter messaging.client.consumed.messages unit={message} zabbix=messaging.consumed labels=messaging.system,messaging.operation.name,messaging.destination.name,messaging.consumer.group.name group=amqp
+metric counter messaging.client.sent.messages unit={message} zabbix=messaging.sent labels=messaging.system,messaging.operation.name,messaging.destination.name,messaging.consumer.group.name,error.type group=amqp
+requires tracer
+sdef PROTONJ2_DISPOSITION chain ENTER: TraceCheckerProcessor{any=true, traceId="<null>"}
+sdef PROTONJ2_DISPOSITION chain RETURN: custom | TraceAttrProcessor{attrs={"messaging.amqp.disposition"="DISPOSITION"}, traceId="<null>", type=1}
+sdef PROTONJ2_DISPOSITION chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef PROTONJ2_DISPOSITION group amqp
+sdef PROTONJ2_DISPOSITION guard amqp.disposition
+sdef PROTONJ2_DISPOSITION match 500: org.apache.qpid.protonj2.client.impl.ClientReceiverLinkType/disposition  (Lorg/apache/qpid/protonj2/engine/IncomingDelivery;Lorg/apache/qpid/protonj2/types/transport/DeliveryState;Z**)V, [a=0x0000,f=0x0019]
+sdef PROTONJ2_DISPOSITION probe ENTER SpyArgProbe(STATE, 2)
+sdef PROTONJ2_DISPOSITION probe ENTER SpyTimeProbe(T1)
+sdef PROTONJ2_DISPOSITION probe ERROR SpyTimeProbe(T2)
+sdef PROTONJ2_DISPOSITION probe RETURN SpyTimeProbe(T2)
+sdef PROTONJ2_LOCAL_SETTLE chain RETURN: custom | LogicalFilterProcessor{mode=0, processors=[custom, custom, LogicalFilterProcessor{mode=0, processors=[ComparatorProcessor{a="ASYNC_DURATION", b=null, op=5, v=null}, ConstValProcessor{dst="messaging.operation.name", val="settle"}, custom, ConstValProcessor{dst="messaging.operation.name", val="send"}, custom]}]}
+sdef PROTONJ2_LOCAL_SETTLE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef PROTONJ2_LOCAL_SETTLE group amqp
+sdef PROTONJ2_LOCAL_SETTLE match 500: org.apache.qpid.protonj2.client.impl.ClientTrackable/disposition  (Lorg/apache/qpid/protonj2/client/DeliveryState;Z**)**, [a=0x0001,f=0x0019]
+sdef PROTONJ2_LOCAL_SETTLE match 500: org.apache.qpid.protonj2.client.impl.ClientTrackable/settle  ()**, [a=0x0001,f=0x0019]
+sdef PROTONJ2_LOCAL_SETTLE probe ENTER SpyArgProbe(TRACKER, 0)
+sdef PROTONJ2_LOCAL_SETTLE probe ENTER SpyTimeProbe(T1)
+sdef PROTONJ2_LOCAL_SETTLE probe ERROR SpyTimeProbe(T2)
+sdef PROTONJ2_LOCAL_SETTLE probe RETURN SpyTimeProbe(T2)
+sdef PROTONJ2_RECEIVE chain ENTER: TraceCheckerProcessor{any=true, traceId="<null>"} | LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="messaging"}, TraceAttrProcessor{attrs={"messaging.operation.name"="receive", "messaging.operation.type"="receive", "messaging.system"="amqp", "network.protocol.name"="amqp", "network.protocol.version"="1.0"}, traceId="<null>", type=2}, ConstValProcessor{dst="messaging.system", val="amqp"}, ConstValProcessor{dst="messaging.operation.name", val="receive"}]} | custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"messaging.destination.name"="DEST"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.destination.temporary"="DEST_TEMP"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.destination.anonymous"="DEST_ANON"}, traceId="<null>", type=1}]}
+sdef PROTONJ2_RECEIVE chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1} | TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
+sdef PROTONJ2_RECEIVE chain RETURN: LogicalFilterProcessor{mode=0, processors=[custom, custom]}
+sdef PROTONJ2_RECEIVE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef PROTONJ2_RECEIVE group amqp
+sdef PROTONJ2_RECEIVE guard amqp.receive
+sdef PROTONJ2_RECEIVE match 500: org.apache.qpid.protonj2.client.Receiver/receive  ()Lorg/apache/qpid/protonj2/client/Delivery;, [a=0x0001,f=0x101c]
+sdef PROTONJ2_RECEIVE match 500: org.apache.qpid.protonj2.client.Receiver/receive  (JLjava/util/concurrent/TimeUnit;**)Lorg/apache/qpid/protonj2/client/Delivery;, [a=0x0001,f=0x101c]
+sdef PROTONJ2_RECEIVE match 500: org.apache.qpid.protonj2.client.Receiver/tryReceive  ()Lorg/apache/qpid/protonj2/client/Delivery;, [a=0x0001,f=0x101c]
+sdef PROTONJ2_RECEIVE probe ENTER SpyArgProbe(THIS, 0)
+sdef PROTONJ2_RECEIVE probe ENTER SpyTimeProbe(T1)
+sdef PROTONJ2_RECEIVE probe ERROR SpyReturnProbe(ERR)
+sdef PROTONJ2_RECEIVE probe ERROR SpyTimeProbe(T2)
+sdef PROTONJ2_RECEIVE probe RETURN SpyReturnProbe(DELIVERY)
+sdef PROTONJ2_RECEIVE probe RETURN SpyTimeProbe(T2)
+sdef PROTONJ2_SEND chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="messaging"}, TraceAttrProcessor{attrs={"messaging.operation.name"="send", "messaging.operation.type"="send", "messaging.system"="amqp", "network.protocol.name"="amqp", "network.protocol.version"="1.0"}, traceId="<null>", type=2}, ConstValProcessor{dst="messaging.system", val="amqp"}, ConstValProcessor{dst="messaging.operation.name", val="send"}]} | custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"messaging.destination.name"="DEST"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.destination.temporary"="DEST_TEMP"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.destination.anonymous"="DEST_ANON"}, traceId="<null>", type=1}]} | TraceAttrProcessor{attrs={"messaging.message.id"="MSG_ID"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"server.address"="SERVER_ADDR"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"server.port"="SERVER_PORT"}, traceId="<null>", type=1} | InjectContextProcessor{carrierField="MSG", logged=false, spanKind=3145728}
+sdef PROTONJ2_SEND chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1} | TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
+sdef PROTONJ2_SEND chain RETURN: custom | LogicalFilterProcessor{mode=0, processors=[ComparatorProcessor{a="TRACKER_STATE", b=null, op=2, v="presettled"}, ConstValProcessor{dst="DISPOSITION", val="presettled"}, TraceAttrProcessor{attrs={"messaging.amqp.disposition"="DISPOSITION"}, traceId="<null>", type=1}, custom]} | LogicalFilterProcessor{mode=0, processors=[ComparatorProcessor{a="TRACKER_STATE", b=null, op=2, v="open"}, AsyncBeginProcessor{keyField="TRACKER", traceType="messaging"}, ConstValProcessor{dst="SETTLE_OP", val="settle"}, ConstValProcessor{dst="PROTOCOL", val="amqp"}, ConstValProcessor{dst="PROTOCOL_VERSION", val="1.0"}, AsyncAttrProcessor{attrName="messaging.system", keyField="TRACKER", srcField="messaging.system"}, AsyncAttrProcessor{attrName="network.protocol.name", keyField="TRACKER", srcField="PROTOCOL"}, AsyncAttrProcessor{attrName="network.protocol.version", keyField="TRACKER", srcField="PROTOCOL_VERSION"}, AsyncAttrProcessor{attrName="messaging.destination.name", keyField="TRACKER", srcField="DEST"}, AsyncAttrProcessor{attrName="messaging.destination.temporary", keyField="TRACKER", srcField="DEST_TEMP"}, AsyncAttrProcessor{attrName="messaging.destination.anonymous", keyField="TRACKER", srcField="DEST_ANON"}, AsyncAttrProcessor{attrName="messaging.message.id", keyField="TRACKER", srcField="MSG_ID"}, custom, AsyncAttrProcessor{attrName="messaging.operation.name", keyField="TRACKER", srcField="SETTLE_OP"}, AsyncAttrProcessor{attrName="messaging.operation.type", keyField="TRACKER", srcField="SETTLE_OP"}, custom]}
+sdef PROTONJ2_SEND chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef PROTONJ2_SEND group amqp
+sdef PROTONJ2_SEND guard amqp.publish
+sdef PROTONJ2_SEND match 500: org.apache.qpid.protonj2.client.Sender/send  (Lorg/apache/qpid/protonj2/client/Message;**)Lorg/apache/qpid/protonj2/client/Tracker;, [a=0x0001,f=0x101c]
+sdef PROTONJ2_SEND match 500: org.apache.qpid.protonj2.client.Sender/send  (Lorg/apache/qpid/protonj2/client/Message;Ljava/util/Map;**)Lorg/apache/qpid/protonj2/client/Tracker;, [a=0x0001,f=0x101c]
+sdef PROTONJ2_SEND match 500: org.apache.qpid.protonj2.client.Sender/trySend  (Lorg/apache/qpid/protonj2/client/Message;**)Lorg/apache/qpid/protonj2/client/Tracker;, [a=0x0001,f=0x101c]
+sdef PROTONJ2_SEND match 500: org.apache.qpid.protonj2.client.Sender/trySend  (Lorg/apache/qpid/protonj2/client/Message;Ljava/util/Map;**)Lorg/apache/qpid/protonj2/client/Tracker;, [a=0x0001,f=0x101c]
+sdef PROTONJ2_SEND probe ENTER SpyArgProbe(MSG, 1)
+sdef PROTONJ2_SEND probe ENTER SpyArgProbe(THIS, 0)
+sdef PROTONJ2_SEND probe ENTER SpyTimeProbe(T1)
+sdef PROTONJ2_SEND probe ERROR SpyReturnProbe(ERR)
+sdef PROTONJ2_SEND probe ERROR SpyTimeProbe(T2)
+sdef PROTONJ2_SEND probe RETURN SpyReturnProbe(TRACKER)
+sdef PROTONJ2_SEND probe RETURN SpyTimeProbe(T2)
+sdef PROTONJ2_SETTLED chain RETURN: custom | LogicalFilterProcessor{mode=0, processors=[custom, custom, LogicalFilterProcessor{mode=0, processors=[ComparatorProcessor{a="ASYNC_DURATION", b=null, op=5, v=null}, ConstValProcessor{dst="messaging.operation.name", val="settle"}, custom, ConstValProcessor{dst="messaging.operation.name", val="send"}, custom]}]}
+sdef PROTONJ2_SETTLED chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef PROTONJ2_SETTLED group amqp
+sdef PROTONJ2_SETTLED match 500: org.apache.qpid.protonj2.client.impl.ClientTrackable/processDeliveryUpdated  (Lorg/apache/qpid/protonj2/engine/OutgoingDelivery;**)V, [a=0x0000,f=0x0019]
+sdef PROTONJ2_SETTLED probe ENTER SpyArgProbe(TRACKER, 0)
+sdef PROTONJ2_SETTLED probe ENTER SpyTimeProbe(T1)
+sdef PROTONJ2_SETTLED probe ERROR SpyTimeProbe(T2)
+sdef PROTONJ2_SETTLED probe RETURN SpyTimeProbe(T2)
+sdef SPRING_AMQP_CLIENT_LISTENER chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="messaging"}, TraceAttrProcessor{attrs={"messaging.operation.name"="process", "messaging.operation.type"="process", "messaging.system"="amqp", "network.protocol.name"="amqp", "network.protocol.version"="1.0"}, traceId="<null>", type=2}, ConstValProcessor{dst="messaging.system", val="amqp"}, ConstValProcessor{dst="messaging.operation.name", val="process"}]} | custom | custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"messaging.destination.name"="DEST"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.destination.temporary"="DEST_TEMP"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.destination.anonymous"="DEST_ANON"}, traceId="<null>", type=1}]} | custom | DTraceInputProcessor{addFlags=4194304, defFlags=65536}
+sdef SPRING_AMQP_CLIENT_LISTENER chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1} | TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
+sdef SPRING_AMQP_CLIENT_LISTENER chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom
+sdef SPRING_AMQP_CLIENT_LISTENER group amqp
+sdef SPRING_AMQP_CLIENT_LISTENER guard amqp.listener
+sdef SPRING_AMQP_CLIENT_LISTENER match 500: org.springframework.amqp.client.listener.AmqpMessageListenerContainer/doInvokeListener  (Lorg/apache/qpid/protonj2/client/Delivery;Ljava/lang/Runnable;**)V, [a=0x0000,f=0x0019]
+sdef SPRING_AMQP_CLIENT_LISTENER probe ENTER SpyArgProbe(DELIVERY, 1)
+sdef SPRING_AMQP_CLIENT_LISTENER probe ENTER SpyArgProbe(THIS, 0)
+sdef SPRING_AMQP_CLIENT_LISTENER probe ENTER SpyTimeProbe(T1)
+sdef SPRING_AMQP_CLIENT_LISTENER probe ERROR SpyReturnProbe(ERR)
+sdef SPRING_AMQP_CLIENT_LISTENER probe ERROR SpyTimeProbe(T2)
+sdef SPRING_AMQP_CLIENT_LISTENER probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.proxy.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger org.apache.qpid.protonj2
+trigger org.springframework.amqp.client

@@ -70,6 +70,8 @@ messaging.destination.partition.id
 messaging.kafka.offset
 messaging.batch.message_count
 http.connection.state
+network.protocol.name
+messaging.destination.anonymous
 
 [values]
 messaging.system=jms
