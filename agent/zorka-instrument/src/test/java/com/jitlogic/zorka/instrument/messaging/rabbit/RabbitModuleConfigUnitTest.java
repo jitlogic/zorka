@@ -19,6 +19,8 @@ import static org.junit.Assert.assertTrue;
 /** Configuration of {@code messaging/rabbit}: the group key, the obsolete key and the tracer switches. */
 public class RabbitModuleConfigUnitTest extends RabbitTestBase {
 
+    private static final String AMQP1 = "com.example.rabbitapp.RabbitAmqp1Scenarios";
+
     private void restart(boolean tracer, String... props) {
         stopAgent();
         InstrumentFixture.Builder b = InstrumentFixture.builder().modules("messaging/rabbit").tracer(tracer)
@@ -35,7 +37,8 @@ public class RabbitModuleConfigUnitTest extends RabbitTestBase {
     private Set<String> probes() {
         Set<String> ret = new TreeSet<String>();
         for (String name : f.sdefs().keySet()) {
-            if (name.startsWith("SPRING_RABBIT_") || name.startsWith("RABBIT_CLIENT_")) {
+            if (name.startsWith("SPRING_RABBIT_") || name.startsWith("RABBIT_CLIENT_")
+                || name.startsWith("RABBIT_AMQP1_")) {
                 ret.add(name);
             }
         }
@@ -43,9 +46,10 @@ public class RabbitModuleConfigUnitTest extends RabbitTestBase {
     }
 
     @Test
-    public void byDefaultTheGroupRegistersItsSixProbes() {
+    public void byDefaultTheGroupRegistersItsTenProbes() {
         assertEquals(new TreeSet<String>(Arrays.asList("RABBIT_CLIENT_CONSUMER", "RABBIT_CLIENT_PUBLISH",
-            "SPRING_RABBIT_DO_SEND", "SPRING_RABBIT_LISTENER", "SPRING_RABBIT_SEND", "SPRING_RABBIT_TO_RABBIT")),
+            "SPRING_RABBIT_DO_SEND", "SPRING_RABBIT_LISTENER", "SPRING_RABBIT_SEND", "SPRING_RABBIT_TO_RABBIT",
+            "RABBIT_AMQP1_PUBLISH", "RABBIT_AMQP1_OUTCOME", "RABBIT_AMQP1_HANDLER", "RABBIT_AMQP1_SETTLE")),
             probes());
     }
 
@@ -57,6 +61,8 @@ public class RabbitModuleConfigUnitTest extends RabbitTestBase {
         run("templateSend", opts("exchange", "ex", "routingKey", "rk"));
         run("roundTrip", opts("queue", "q", "consumer", "app", "raw", true));
         run("listener", opts("exchange", "", "routingKey", "q", "queue", "q"));
+        app.call(AMQP1, "publish", opts("address", "/queues/q"));
+        app.call(AMQP1, "consume", opts("queue", "q", "handler", "spring", "published", true));
         assertEquals(0, spans("send").size() + spans("process").size());
         assertEquals(Collections.emptyMap(), series(SENT));
         assertEquals(Collections.emptyMap(), series(OPERATION));
@@ -75,8 +81,26 @@ public class RabbitModuleConfigUnitTest extends RabbitTestBase {
                 }
             }
             assertEquals(1, n);
-            assertEquals("the obsolete key switches nothing off", 6, probes().size());
+            assertEquals("the obsolete key switches nothing off", 10, probes().size());
         }
+    }
+
+    @Test
+    public void withoutTheTracerOnlyTheAmqp1HandlerIsRegisteredAndCountsProcessedMessages() {
+        restart(false);
+
+        Set<String> amqp1 = new TreeSet<String>();
+        for (String p : probes()) {
+            if (p.startsWith("RABBIT_AMQP1_")) {
+                amqp1.add(p);
+            }
+        }
+        assertEquals(Collections.singleton("RABBIT_AMQP1_HANDLER"), amqp1);
+        app.call(AMQP1, "consume", opts("queue", "q", "handler", "spring", "published", true));
+        assertEquals(0, spans("send").size() + spans("process").size());
+        assertEquals(Collections.emptyMap(), series(SENT));
+        assertEquals(Collections.singletonMap("[rabbitmq, process, q, null]", 1L), series(CONSUMED));
+        assertEquals(Collections.singletonMap("[rabbitmq, process, q, null]", 1L), series(PROCESS));
     }
 
     @Test

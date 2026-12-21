@@ -104,4 +104,61 @@ public class RabbitDestinationsUnitTest {
         assertEquals("42", rec.get(RabbitFacts.DEST_NAME));
         RabbitDestinations.into(RabbitDestinations.Kind.PUBLISH).process(new HashMap<String, Object>());
     }
+
+    @Test
+    public void amqp1AddressesNameTheQueueOrTheExchangeWithItsRoutingKey() {
+        RabbitDestinations.Destination q = RabbitDestinations.amqp1("/queues/orders");
+        assertEquals("orders", q.name());
+        assertNull(q.routingKey());
+        assertEquals("orders", q.label());
+        RabbitDestinations.Destination ex = RabbitDestinations.amqp1("/exchanges/ex/rk");
+        assertEquals("ex", ex.name());
+        assertEquals("rk", ex.routingKey());
+        assertEquals("ex", ex.label());
+        RabbitDestinations.Destination plain = RabbitDestinations.amqp1("/exchanges/ex");
+        assertEquals("ex", plain.name());
+        assertNull(plain.routingKey());
+        assertEquals("a/b", RabbitDestinations.amqp1("/queues/a%2Fb").name());
+        assertEquals("a/b", RabbitDestinations.amqp1("/exchanges/ex/a%2Fb").routingKey());
+        assertEquals("/queues/bad%zz", RabbitDestinations.amqp1("/queues/bad%zz").name());
+        assertEquals("orders", RabbitDestinations.amqp1("orders").name());
+        assertNull(RabbitDestinations.amqp1(null).name());
+    }
+
+    @Test
+    public void amqp1ServerNamedAndReplyToQueuesAreLabelledTemporary() {
+        RabbitDestinations.Destination gen = RabbitDestinations.amqp1("/queues/client.gen-1234");
+        assertTrue(gen.anonymous());
+        assertFalse(gen.temporary());
+        assertEquals("(temporary)", gen.label());
+        RabbitDestinations.Destination reply = RabbitDestinations.amqp1("/queues/amq.rabbitmq.reply-to.x");
+        assertTrue(reply.temporary());
+        assertEquals("amq.rabbitmq.reply-to.x", reply.name());
+        assertEquals("(temporary)", reply.label());
+        assertTrue(RabbitDestinations.amqp1Queue("client.gen-1").anonymous());
+        assertEquals("q", RabbitDestinations.amqp1Queue("q").label());
+    }
+
+    @Test
+    public void theProcessorReadsTheAmqp1AddressOrQueue() {
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put(RabbitFacts.ADDRESS, "/exchanges/ex/rk");
+        RabbitDestinations.into(RabbitDestinations.Kind.AMQP1_PUBLISH).process(rec);
+        assertEquals("ex", rec.get(RabbitFacts.DEST_NAME));
+        assertEquals("rk", rec.get(RabbitFacts.RKEY_ATTR));
+        assertEquals("ex", rec.get(MessagingMetrics.DESTINATION));
+
+        rec.clear();
+        rec.put(RabbitFacts.QUEUE, "client.gen-7");
+        RabbitDestinations.into(RabbitDestinations.Kind.AMQP1_CONSUMER).process(rec);
+        assertEquals("client.gen-7", rec.get(RabbitFacts.DEST_NAME));
+        assertEquals(Boolean.TRUE, rec.get(RabbitFacts.DEST_ANON));
+        assertNull(rec.get(RabbitFacts.RKEY_ATTR));
+        assertEquals("(temporary)", rec.get(MessagingMetrics.DESTINATION));
+
+        rec.clear();
+        RabbitDestinations.into(RabbitDestinations.Kind.AMQP1_CONSUMER).process(rec);
+        assertNull(rec.get(RabbitFacts.DEST_NAME));
+        assertNull(rec.get(MessagingMetrics.DESTINATION));
+    }
 }

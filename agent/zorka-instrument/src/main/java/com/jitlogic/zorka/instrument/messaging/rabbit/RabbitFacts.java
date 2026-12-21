@@ -46,6 +46,11 @@ final class RabbitFacts {
     /** The data of {@code executeListener}: a message or a list of them. */
     static final String DATA = "DATA";
 
+    /** The {@code Consumer.Context} of an AMQP 1.0 delivery. */
+    static final String CTX = "CTX";
+    /** An AMQP 1.0 address: the message's {@code to}, else the publisher's. */
+    static final String ADDRESS = "ADDRESS";
+
     /** Derived fields. */
     static final String QUEUE = "QUEUE";
     static final String BATCH = "BATCH";
@@ -72,6 +77,7 @@ final class RabbitFacts {
     static final String ENVELOPE_TYPE = "com.rabbitmq.client.Envelope";
     static final String DEFAULT_CONSUMER = "com.rabbitmq.client.DefaultConsumer";
     static final String TEMPLATE_TYPE = "org.springframework.amqp.rabbit.core.RabbitTemplate";
+    static final String AMQP1_PUBLISHER = "com.rabbitmq.client.amqp.Publisher";
 
     /**
      * Class name prefixes of {@code Consumer}s whose deliveries are not traced by {@code RABBIT_CLIENT_CONSUMER}:
@@ -203,6 +209,49 @@ final class RabbitFacts {
                     put(rec, MSG_ID, string(dyn.call(p, "getMessageId")));
                     put(rec, CORR_ID, string(dyn.call(p, "getCorrelationId")));
                 }
+            } catch (Throwable e) {
+                // never into the application
+            }
+            return rec;
+        };
+    }
+
+    /**
+     * Facts of an AMQP 1.0 client publish: {@link #ADDRESS} = the {@code Message}'s ({@link #MSG}) {@code to()}, else
+     * the publisher's ({@link #THIS}) {@code address} field; {@link #MSG_ID}.
+     */
+    static SpyProcessor amqp1Publish(final Dyn dyn) {
+        return rec -> {
+            try {
+                Object m = rec.get(MSG);
+                String to = null;
+                if (isA(m, Amqp1Carrier.MESSAGE)) {
+                    to = string(dyn.call(m, "to"));
+                    put(rec, MSG_ID, string(dyn.call(m, "messageId")));
+                }
+                if (to == null) {
+                    Object p = rec.get(THIS);
+                    to = isA(p, AMQP1_PUBLISHER) ? string(dyn.field(p, "address")) : null;
+                }
+                put(rec, ADDRESS, to);
+            } catch (Throwable e) {
+                // never into the application
+            }
+            return rec;
+        };
+    }
+
+    /**
+     * Facts of an AMQP 1.0 client delivery: {@link #QUEUE} = {@code consumer.queue} of the {@code Consumer.Context}
+     * in {@link #CTX} (absent for a pre-settled context), {@link #MSG_ID} of the {@code Message} in {@link #MSG}.
+     */
+    static SpyProcessor amqp1Delivery(final Dyn dyn) {
+        return rec -> {
+            try {
+                Object c = rec.get(CTX);
+                put(rec, QUEUE, c != null ? string(dyn.get(c, "consumer", "queue")) : null);
+                Object m = rec.get(MSG);
+                put(rec, MSG_ID, isA(m, Amqp1Carrier.MESSAGE) ? string(dyn.call(m, "messageId")) : null);
             } catch (Throwable e) {
                 // never into the application
             }

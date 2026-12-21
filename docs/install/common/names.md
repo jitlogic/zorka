@@ -141,7 +141,7 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `http.client.connection.pool.name`: label of the HTTP client pool gauges: the name of the pool (its connection manager), `<SimpleClassName>@<identityHashCode hex>` unless the library names it.
 
-* `messaging.amqp.disposition`: the outcome of an AMQP 1.0 delivery: on a settle Span the peer's outcome (`accepted`, `rejected`, `released`, `modified`, `transactional`; `settled` without one, or when the application settled first; only `rejected`, `released` and `modified` are errors), `presettled` on the publish Span of a pre-settled send; on a consumer Span the disposition the application or the listener container gave (`accepted`, `released`, `rejected`, `modified`).
+* `messaging.amqp.disposition`: the outcome of an AMQP 1.0 delivery: on a settle Span the peer's outcome (`accepted`, `rejected`, `released`, `modified`, `transactional`; `settled` without one, or when the application settled first; only `rejected`, `released` and `modified` are errors), `presettled` on the publish Span of a pre-settled send; on a consumer Span the disposition the application or the listener container gave (`accepted`, `released`, `rejected`, `modified`). Probe Group `rabbit` (RabbitMQ AMQP 1.0 client) sets it on the `process` root: `accepted`, `discarded` or `requeued` (the latter two are errors).
 
 * `messaging.pulsar.message.redelivery_count`: Pulsar: how often a message was delivered before (`Message.getRedeliveryCount()`), on its `process` or `receive` Span when above 0 (OpenTelemetry has no attribute for it).
 

@@ -16,13 +16,8 @@
  */
 package com.jitlogic.zorka.instrument.messaging.amqp;
 
+import com.jitlogic.zorka.instrument.messaging.AmqpAddress;
 import com.jitlogic.zorka.instrument.messaging.MessagingDestinations;
-
-import java.io.ByteArrayOutputStream;
-import java.nio.charset.CharacterCodingException;
-import java.nio.charset.CodingErrorAction;
-import java.nio.charset.StandardCharsets;
-import java.nio.ByteBuffer;
 
 /**
  * Destination names and flags of AMQP 1.0 addresses. RabbitMQ 4's address v2 form names a queue
@@ -37,8 +32,6 @@ import java.nio.ByteBuffer;
  */
 public final class AmqpDestinations {
 
-    private static final String QUEUES = "/queues/";
-    private static final String EXCHANGES = "/exchanges/";
     private static final String REPLY_TO = "amq.rabbitmq.reply-to";
     private static final String SERVER_NAMED = "amq.gen-";
 
@@ -91,23 +84,7 @@ public final class AmqpDestinations {
 
     /** @return the queue or exchange of a RabbitMQ v2 address, percent-decoded; any other address as given */
     public static String name(String address) {
-        if (address == null) {
-            return null;
-        }
-        String part;
-        if (address.startsWith(QUEUES)) {
-            part = address.substring(QUEUES.length());
-        } else if (address.startsWith(EXCHANGES)) {
-            part = address.substring(EXCHANGES.length());
-            int slash = part.indexOf('/');
-            if (slash >= 0) {
-                part = part.substring(0, slash);
-            }
-        } else {
-            return address;
-        }
-        String decoded = decode(part);
-        return decoded != null && !decoded.isEmpty() ? decoded : address;
+        return AmqpAddress.parse(address).name();
     }
 
     /** @return true for a dynamic link or RabbitMQ's direct reply-to queue */
@@ -126,40 +103,5 @@ public final class AmqpDestinations {
     /** @return true for an anonymous sender or a server-named queue */
     public static boolean anonymous(boolean anonymousSender, String name) {
         return anonymousSender || (name != null && name.startsWith(SERVER_NAMED));
-    }
-
-    /** Percent-decodes UTF-8 ({@code +} stays as it is); null for a malformed part. */
-    private static String decode(String s) {
-        if (s.indexOf('%') < 0) {
-            return s;
-        }
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream(s.length());
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (c == '%') {
-                if (i + 2 >= s.length()) {
-                    return null;
-                }
-                int hi = Character.digit(s.charAt(i + 1), 16);
-                int lo = Character.digit(s.charAt(i + 2), 16);
-                if (hi < 0 || lo < 0) {
-                    return null;
-                }
-                bytes.write((hi << 4) | lo);
-                i += 2;
-            } else if (c < 0x80) {
-                bytes.write(c);
-            } else {
-                byte[] b = String.valueOf(c).getBytes(StandardCharsets.UTF_8);
-                bytes.write(b, 0, b.length);
-            }
-        }
-        try {
-            return StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes.toByteArray()))
-                .toString();
-        } catch (CharacterCodingException e) {
-            return null;
-        }
     }
 }

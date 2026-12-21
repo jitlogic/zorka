@@ -17,6 +17,7 @@
 package com.jitlogic.zorka.instrument.messaging.rabbit;
 
 import com.jitlogic.zorka.api.SpyProcessor;
+import com.jitlogic.zorka.instrument.messaging.AmqpAddress;
 import com.jitlogic.zorka.instrument.messaging.MessagingDestinations;
 import com.jitlogic.zorka.instrument.messaging.MessagingMetrics;
 
@@ -28,10 +29,15 @@ import com.jitlogic.zorka.instrument.messaging.MessagingMetrics;
  *   <li>Span name: publish {@code {exchange}:{routing key}}, one part when the other is empty, {@value #DEFAULT}
  *       for the default exchange without routing key; consume {@code {exchange}:{routing key}:{queue}} without
  *       empty parts.</li>
+ *   <li>AMQP 1.0 client: the queue or exchange of the address v2 ({@code /queues/<q>},
+ *       {@code /exchanges/<e>[/<routing key>]}, percent-decoded; any other address as given), the routing key
+ *       apart; a consumer's destination is its queue.</li>
  *   <li>Flags: temporary when the routing key or the queue starts with {@value #REPLY_TO} (direct reply-to);
- *       anonymous when it starts with {@code amq.gen-} or {@code spring.gen-} (server- or Spring-named queues).</li>
+ *       anonymous when it starts with {@code amq.gen-}, {@code spring.gen-} or {@code client.gen-} (server-,
+ *       Spring- or AMQP 1.0 client-named queues). For AMQP 1.0 the flags come from the parsed name only.</li>
  *   <li>Metric label (bounded: routing keys of topic exchanges may carry ids): the queue where it is known (Spring
- *       listener), else the exchange, or the routing key for the default exchange (= the queue); temporary and
+ *       listener, AMQP 1.0 address or consumer), else the exchange, or the routing key for the default exchange
+ *       (= the queue); temporary and
  *       anonymous destinations are {@link MessagingDestinations#TEMPORARY}.</li>
  * </ul>
  * Pure functions, and a processor that never throws.
@@ -50,21 +56,31 @@ public final class RabbitDestinations {
         /** A Spring listener: exchange, routing key and queue; labelled by the queue. */
         LISTENER,
         /** An amqp-client consumer: exchange and routing key of the envelope (no queue name). */
-        CONSUMER
+        CONSUMER,
+        /** An AMQP 1.0 client publish: the address ({@link RabbitFacts#ADDRESS}). */
+        AMQP1_PUBLISH,
+        /** An AMQP 1.0 client consumer: its queue ({@link RabbitFacts#QUEUE}). */
+        AMQP1_CONSUMER
     }
 
-    /** A destination: name, flags and metric label. */
+    /** A destination: name, flags, metric label and (AMQP 1.0 exchange addresses) the routing key. */
     public static final class Destination {
         private final String name;
         private final boolean temporary;
         private final boolean anonymous;
         private final String label;
+        private final String routingKey;
 
         Destination(String name, boolean temporary, boolean anonymous, String label) {
+            this(name, temporary, anonymous, label, null);
+        }
+
+        Destination(String name, boolean temporary, boolean anonymous, String label, String routingKey) {
             this.name = name;
             this.temporary = temporary;
             this.anonymous = anonymous;
             this.label = MessagingDestinations.label(label, temporary, anonymous);
+            this.routingKey = routingKey;
         }
 
         public String name() {
@@ -81,6 +97,11 @@ public final class RabbitDestinations {
 
         public String label() {
             return label;
+        }
+
+        /** @return the routing key of an AMQP 1.0 exchange address, else null */
+        public String routingKey() {
+            return routingKey;
         }
     }
 
@@ -123,14 +144,32 @@ public final class RabbitDestinations {
         return new Destination(name, temporary(rk) || temporary(q), anonymous(rk) || anonymous(q), label);
     }
 
+    /**
+     * The destination of an AMQP 1.0 address (a message's {@code to}, a publisher's address): the queue or exchange
+     * it names, with the routing key of an exchange address; flags and label by that name.
+     */
+    public static Destination amqp1(String address) {
+        AmqpAddress a = AmqpAddress.parse(address);
+        String n = a.name();
+        return new Destination(n, temporary(n), anonymous(n), n, a.routingKey());
+    }
+
+    /** The destination of an AMQP 1.0 consumer of {@code queue}. */
+    public static Destination amqp1Queue(String queue) {
+        return new Destination(queue, temporary(queue), anonymous(queue), queue);
+    }
+
     /** True for a direct reply-to pseudo queue ({@value #REPLY_TO}...). */
     public static boolean temporary(String s) {
         return s != null && s.startsWith(REPLY_TO);
     }
 
-    /** True for a server-named ({@code amq.gen-}) or Spring-named ({@code spring.gen-}) queue. */
+    /**
+     * True for a server-named ({@code amq.gen-}), Spring-named ({@code spring.gen-}) or AMQP 1.0 client-named
+     * ({@code client.gen-}) queue.
+     */
     public static boolean anonymous(String s) {
-        return s != null && (s.startsWith("amq.gen-") || s.startsWith("spring.gen-"));
+        return s != null && (s.startsWith("amq.gen-") || s.startsWith("spring.gen-") || s.startsWith("client.gen-"));
     }
 
     private static String exchangeLabel(String ex, String rk) {
@@ -146,17 +185,28 @@ public final class RabbitDestinations {
 
     /**
      * Puts the destination of the record's {@link RabbitFacts#EXCH}, {@link RabbitFacts#RKEY} and (for
-     * {@link Kind#LISTENER}) {@link RabbitFacts#QUEUE} into {@link RabbitFacts#DEST_NAME},
+     * {@link Kind#LISTENER}) {@link RabbitFacts#QUEUE} (AMQP 1.0: {@link RabbitFacts#ADDRESS} of a publish, the
+     * {@link RabbitFacts#QUEUE} of a consumer) into {@link RabbitFacts#DEST_NAME},
      * {@link RabbitFacts#DEST_TEMP} and {@link RabbitFacts#DEST_ANON} ({@code Boolean.TRUE} or absent) and the
      * metric label {@link MessagingMetrics#DESTINATION}. Never throws.
      */
     public static SpyProcessor into(final Kind kind) {
         return rec -> {
             try {
-                String ex = RabbitFacts.string(rec.get(RabbitFacts.EXCH));
-                String rk = RabbitFacts.string(rec.get(RabbitFacts.RKEY));
-                Destination d = kind == Kind.PUBLISH ? publish(ex, rk)
-                    : consume(ex, rk, RabbitFacts.string(rec.get(RabbitFacts.QUEUE)), kind == Kind.LISTENER);
+                Destination d;
+                String rk;
+                if (kind == Kind.AMQP1_PUBLISH) {
+                    d = amqp1(RabbitFacts.string(rec.get(RabbitFacts.ADDRESS)));
+                    rk = d.routingKey();
+                } else if (kind == Kind.AMQP1_CONSUMER) {
+                    d = amqp1Queue(RabbitFacts.string(rec.get(RabbitFacts.QUEUE)));
+                    rk = null;
+                } else {
+                    String ex = RabbitFacts.string(rec.get(RabbitFacts.EXCH));
+                    rk = RabbitFacts.string(rec.get(RabbitFacts.RKEY));
+                    d = kind == Kind.PUBLISH ? publish(ex, rk)
+                        : consume(ex, rk, RabbitFacts.string(rec.get(RabbitFacts.QUEUE)), kind == Kind.LISTENER);
+                }
                 RabbitFacts.put(rec, RabbitFacts.DEST_NAME, d.name());
                 RabbitFacts.put(rec, RabbitFacts.DEST_TEMP, d.temporary() ? Boolean.TRUE : null);
                 RabbitFacts.put(rec, RabbitFacts.DEST_ANON, d.anonymous() ? Boolean.TRUE : null);

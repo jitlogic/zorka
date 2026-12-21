@@ -136,9 +136,11 @@ properties, listener `process` traces continuing the sender's trace, `receive` S
 (Probe Group `pulsar`); Module Triggers: `org.apache.pulsar`, `org.springframework.pulsar`,
 `org.apache.pulsar.spring`; options: [Pulsar](../probes/pulsar.md);
 
-* `messaging/rabbit` - RabbitMQ over AMQP 0-9-1 (spring-rabbit 3.0 to 4.2, amqp-client 5.16 to 5.37): publish Spans
-of `RabbitTemplate` and `basicPublish`, consumer roots of Spring listener containers and of application `Consumer`s
-(Probe Group `rabbit`); Module Triggers: `com.rabbitmq`, `org.springframework.amqp.rabbit`;
+* `messaging/rabbit` - RabbitMQ over AMQP 0-9-1 (spring-rabbit 3.0 to 4.2, amqp-client 5.16 to 5.37) and AMQP 1.0
+(RabbitMQ AMQP 1.0 client 0.8.0 and 1.7.0, spring-rabbitmq-client 4.0 to 4.2): publish Spans of `RabbitTemplate`,
+`basicPublish` and AMQP 1.0 `Publisher`s (from the publish to the broker's outcome), consumer roots of Spring listener
+containers, application `Consumer`s and AMQP 1.0 `MessageHandler`s (Probe Group `rabbit`); Module Triggers:
+`com.rabbitmq`, `org.springframework.amqp.rabbit`, `org.springframework.amqp.rabbitmq`;
 options: [RabbitMQ](../probes/rabbit.md);
 
 * `apache/activemq` - Apache ActiveMQ: `activemq.health` Zabbix Key, creates `servers/jetty`; Module Trigger:
