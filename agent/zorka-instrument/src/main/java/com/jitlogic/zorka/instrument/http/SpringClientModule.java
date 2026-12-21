@@ -95,12 +95,13 @@ public class SpringClientModule extends AgentModule {
 
     /**
      * Spring's {@code HttpHeaders} through {@code getFirst(String)} (case-insensitive) and {@code set(String, String)}
-     * only: on Framework 7 it is no {@code Map}, so it is never iterated.
+     * only: on Framework 7 it is no {@code Map}, so it is never iterated. Also the carrier of WebClient's requests
+     * ({@code libs/webclient}).
      */
-    static final class HttpHeadersCarrier implements CarrierAccess {
+    public static final class HttpHeadersCarrier implements CarrierAccess {
         private final Dyn dyn;
 
-        HttpHeadersCarrier(Dyn dyn) {
+        public HttpHeadersCarrier(Dyn dyn) {
             this.dyn = dyn;
         }
 

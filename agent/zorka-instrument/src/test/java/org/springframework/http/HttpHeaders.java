@@ -8,7 +8,7 @@ import java.util.Map;
 
 /**
  * Test fixture shaped as Spring Framework 7's {@code HttpHeaders}: no {@code Map} (it implements nothing the agent
- * could iterate), only {@code getFirst(String)} (case-insensitive) and {@code set(String, String)}; {@link #values}
+ * could iterate), only {@code getFirst(String)} (case-insensitive), {@code set(String, String)} and {@code forEach}; {@link #values}
  * is for the tests.
  */
 public class HttpHeaders {
@@ -24,6 +24,10 @@ public class HttpHeaders {
         List<String> l = new ArrayList<String>();
         l.add(value);
         map.put(name.toLowerCase(Locale.ROOT), l);
+    }
+
+    public void forEach(java.util.function.BiConsumer<? super String, ? super List<String>> action) {
+        map.forEach(action);
     }
 
     /** @return the values of a header (tests only) */

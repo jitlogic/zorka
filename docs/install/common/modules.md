@@ -82,6 +82,11 @@ Trigger: `okhttp3.`; options: [http.client](../probes/http.client.md);
 * `http/spring-client` - Spring's `RestTemplate` and `RestClient` requests (`ClientHttpRequest`); creates `http`;
 Module Trigger: `org.springframework.http.client.`; options: [http.client](../probes/http.client.md);
 
+* `libs/webclient` - Spring WebFlux's `WebClient` exchanges, Reactor Netty's `HttpClient` requests (used directly or
+under `RestClient`) and Reactor Netty connection pools; creates `http`; Module Triggers:
+`org.springframework.web.reactive.function.client`, `reactor.netty.http.client`, `reactor.netty.resources`; options:
+[http.client](../probes/http.client.md);
+
 * `http/spring-mvc` - Spring MVC route, handler method, resolved exception and view render on the `http` server Span
 (Probe Group `http.server`); Module Trigger: `org.springframework.web.servlet`; options: [http.server](../probes/http.server.md);
 

@@ -135,8 +135,14 @@ final class ClientSlot extends RegistryEntry {
         return isEnded();
     }
 
+    /** A keyed request is lost with its key; a collected alias ({@link HttpModule#clientAlias}) only loses itself. */
     @Override
     boolean lostWithKey() {
-        return key != null;
+        return key != null && key.get() == null;
+    }
+
+    /** @return the key of a keyed request (null for a thread request, or once it was collected) */
+    Object key() {
+        return key != null ? key.get() : null;
     }
 }

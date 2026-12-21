@@ -21,16 +21,23 @@ import com.jitlogic.zorka.api.CarrierAccess;
 import com.jitlogic.zorka.api.Dyn;
 
 /**
- * Read-only {@link CarrierAccess} over Netty's {@code HttpHeaders} (Reactor Netty's {@code requestHeaders()}):
- * {@code get} is {@code HttpHeaders.get(name)} through {@link Dyn} (case-insensitive in Netty), {@code null} when
- * it cannot be read; {@code set} does nothing (the request is the application's).
+ * {@link CarrierAccess} over Netty's {@code HttpHeaders} (Reactor Netty's {@code requestHeaders()}): {@code get} is
+ * {@code HttpHeaders.get(name)} through {@link Dyn} (case-insensitive in Netty), {@code null} when it cannot be read.
+ * Read-only (a server's request), {@code set} does nothing; writable (a client's request not sent yet), it is
+ * {@code HttpHeaders.set(name, value)}.
  */
 final class NettyHeaders implements CarrierAccess {
 
     private final Dyn dyn;
+    private final boolean writable;
 
     NettyHeaders(Dyn dyn) {
+        this(dyn, false);
+    }
+
+    NettyHeaders(Dyn dyn, boolean writable) {
         this.dyn = dyn;
+        this.writable = writable;
     }
 
     @Override
@@ -48,6 +55,8 @@ final class NettyHeaders implements CarrierAccess {
 
     @Override
     public void set(Object carrier, String name, String value) {
-        // read-only: a server never writes the request's headers
+        if (writable && carrier != null && name != null && value != null) {
+            dyn.callOrThrow(carrier, "set", name, value);
+        }
     }
 }

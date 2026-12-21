@@ -36,6 +36,12 @@ public class ChannelOperations implements Connection {
     protected void onInboundClose() {
     }
 
+    protected void onInboundCancel() {
+    }
+
+    protected final void onInboundError(Throwable err) {
+    }
+
     protected void onOutboundComplete() {
     }
 

@@ -1775,6 +1775,34 @@ public class HttpModule extends AgentModule {
         };
     }
 
+    /**
+     * Registers {@code alias} (a library's per-attempt object, such as a connection's operations) under the request
+     * of {@code key} (keyed or claimed) while it is open, so the keyed processors reach it through
+     * {@link #clientOwner}. Weak and by identity like the keys, bounded by {@code tracer.async.max}, gone with the
+     * request; a collected alias leaves the request open.
+     *
+     * @return true when the alias now names the request; false for a null, unknown or ended key, a null alias, an
+     * alias held by another request, or a full registry
+     */
+    public boolean clientAlias(Object key, Object alias) {
+        ClientSlot s = key != null && alias != null ? clients.get(key) : null;
+        return s != null && !s.isEnded() && clients.put(alias, s);
+    }
+
+    /**
+     * @return the key to give the keyed processors for {@code alias} (registered by {@link #clientAlias}, or a key
+     *         itself): the key of an open keyed request, {@code alias} itself for an open claimed request (a claimed
+     *         key); null for an ended or unknown one
+     */
+    public Object clientOwner(Object alias) {
+        ClientSlot s = alias != null ? clients.get(alias) : null;
+        if (s == null || s.isEnded()) {
+            return null;
+        }
+        Object key = s.key();
+        return key != null ? key : alias;
+    }
+
     /** @return the client key registry (for tests) */
     RequestRegistry<ClientSlot> clients() {
         return clients;
