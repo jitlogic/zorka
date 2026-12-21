@@ -130,6 +130,12 @@ options: [REST](../probes/jaxrs.md);
 trace context in the record headers, consumer poll and commit metrics (Probe Group `kafka`); Module Triggers:
 `org.apache.kafka`, `org.springframework.kafka`, `reactor.kafka`; options: [Kafka](../probes/kafka.md);
 
+* `messaging/pulsar` - Apache Pulsar clients and Spring Pulsar (pulsar-client 3.1.3 to 4.2.5 and 5.0.1, Spring
+Pulsar 1.0.12 to 2.0.8): `send` Spans from the send to the client's completion with trace context in the message
+properties, listener `process` traces continuing the sender's trace, `receive` Spans, nack and redelivery counts
+(Probe Group `pulsar`); Module Triggers: `org.apache.pulsar`, `org.springframework.pulsar`,
+`org.apache.pulsar.spring`; options: [Pulsar](../probes/pulsar.md);
+
 * `apache/activemq` - Apache ActiveMQ: `activemq.health` Zabbix Key, creates `servers/jetty`; Module Trigger:
 `org.apache.activemq`; options: [JMS](../probes/jms.md);
 

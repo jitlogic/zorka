@@ -64,6 +64,7 @@ netty.eventloop.group
 graphql.operation.error_count
 http.client.connection.pool.name
 messaging.amqp.disposition
+messaging.pulsar.message.redelivery_count
 
 [values]
 messaging.destination.name=(temporary)
@@ -92,6 +93,8 @@ netty.server.connection.count
 graphql.server.request.duration
 http.client.connection.max
 http.client.connection.pending_requests
+messaging.pulsar.nacked.messages
+messaging.pulsar.redelivered.messages
 
 [zabbix]
 messaging.process
@@ -121,3 +124,5 @@ tomcat
 netty.eventloops
 netty.server.connections
 graphql.server
+messaging.pulsar.nacked
+messaging.pulsar.redelivered

@@ -1,0 +1,131 @@
+group pulsar optional=no enabled=yes
+metric call messaging.client.operation.duration unit=s zabbix=messaging.client labels=messaging.system,messaging.operation.name,messaging.destination.name,messaging.consumer.group.name group=pulsar
+metric call messaging.process.duration unit=s zabbix=messaging.process labels=messaging.system,messaging.operation.name,messaging.destination.name,messaging.consumer.group.name group=pulsar
+metric counter messaging.client.consumed.messages unit={message} zabbix=messaging.consumed labels=messaging.system,messaging.operation.name,messaging.destination.name,messaging.consumer.group.name group=pulsar
+metric counter messaging.client.sent.messages unit={message} zabbix=messaging.sent labels=messaging.system,messaging.operation.name,messaging.destination.name,messaging.consumer.group.name,error.type group=pulsar
+metric counter messaging.pulsar.nacked.messages unit={message} zabbix=messaging.pulsar.nacked labels=messaging.destination.name,messaging.consumer.group.name group=pulsar
+metric counter messaging.pulsar.redelivered.messages unit={message} zabbix=messaging.pulsar.redelivered labels=messaging.destination.name,messaging.consumer.group.name group=pulsar
+requires tracer
+sdef PULSAR_LISTENER chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="messaging"}, TraceAttrProcessor{attrs={"messaging.operation.name"="process", "messaging.operation.type"="process", "messaging.system"="pulsar"}, traceId="<null>", type=2}, ConstValProcessor{dst="messaging.system", val="pulsar"}, ConstValProcessor{dst="messaging.operation.name", val="process"}]} | custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"messaging.destination.name"="messaging.destination.name"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.destination.partition.id"="PARTITION"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.consumer.group.name"="messaging.consumer.group.name"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.message.id"="MSG_ID"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.pulsar.message.redelivery_count"="REDELIVERY"}, traceId="<null>", type=1}]} | DTraceInputProcessor{addFlags=4194304, defFlags=65536} | custom
+sdef PULSAR_LISTENER chain ERROR: LogicalFilterProcessor{mode=0, processors=[StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1}, TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1}, TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}]}
+sdef PULSAR_LISTENER chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom
+sdef PULSAR_LISTENER group pulsar
+sdef PULSAR_LISTENER guard pulsar.process
+sdef PULSAR_LISTENER match 500: org.apache.pulsar.client.api.MessageListener/received  (Lorg/apache/pulsar/client/api/Consumer;Lorg/apache/pulsar/client/api/Message;)V, [a=0x0001,f=0x101c]
+sdef PULSAR_LISTENER probe ENTER SpyArgProbe(CONSUMER, 1)
+sdef PULSAR_LISTENER probe ENTER SpyArgProbe(MSG, 2)
+sdef PULSAR_LISTENER probe ENTER SpyTimeProbe(T1)
+sdef PULSAR_LISTENER probe ERROR SpyReturnProbe(ERR)
+sdef PULSAR_LISTENER probe ERROR SpyTimeProbe(T2)
+sdef PULSAR_LISTENER probe RETURN SpyTimeProbe(T2)
+sdef PULSAR_NACK chain ENTER: custom
+sdef PULSAR_NACK chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef PULSAR_NACK group pulsar
+sdef PULSAR_NACK guard pulsar.nack
+sdef PULSAR_NACK match 500: org.apache.pulsar.client.api.Consumer/negativeAcknowledge  (Lorg/apache/pulsar/client/api/Message;)V, [a=0x0001,f=0x101c]
+sdef PULSAR_NACK match 500: org.apache.pulsar.client.api.Consumer/negativeAcknowledge  (Lorg/apache/pulsar/client/api/MessageId;)V, [a=0x0001,f=0x101c]
+sdef PULSAR_NACK match 500: org.apache.pulsar.client.api.Consumer/negativeAcknowledge  (Lorg/apache/pulsar/client/api/Messages;)V, [a=0x0001,f=0x101c]
+sdef PULSAR_NACK probe ENTER SpyArgProbe(ARG, 1)
+sdef PULSAR_NACK probe ENTER SpyArgProbe(CONSUMER, 0)
+sdef PULSAR_NACK probe ENTER SpyTimeProbe(T1)
+sdef PULSAR_NACK probe ERROR SpyTimeProbe(T2)
+sdef PULSAR_NACK probe RETURN SpyTimeProbe(T2)
+sdef PULSAR_RECEIVE chain ENTER: TraceCheckerProcessor{any=true, traceId="<null>"} | LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="messaging"}, TraceAttrProcessor{attrs={"messaging.operation.name"="receive", "messaging.operation.type"="receive", "messaging.system"="pulsar"}, traceId="<null>", type=2}, ConstValProcessor{dst="messaging.system", val="pulsar"}, ConstValProcessor{dst="messaging.operation.name", val="receive"}]}
+sdef PULSAR_RECEIVE chain ERROR: LogicalFilterProcessor{mode=0, processors=[StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1}, TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1}, TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}]}
+sdef PULSAR_RECEIVE chain RETURN: custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"messaging.destination.name"="messaging.destination.name"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.destination.partition.id"="PARTITION"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.consumer.group.name"="messaging.consumer.group.name"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.message.id"="MSG_ID"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.pulsar.message.redelivery_count"="REDELIVERY"}, traceId="<null>", type=1}]} | LinkProcessor{carrierField="MSGS"} | custom | custom
+sdef PULSAR_RECEIVE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef PULSAR_RECEIVE group pulsar
+sdef PULSAR_RECEIVE guard pulsar.receive
+sdef PULSAR_RECEIVE match 500: org.apache.pulsar.client.api.Consumer/batchReceive  ()Lorg/apache/pulsar/client/api/Messages;, [a=0x0001,f=0x101c]
+sdef PULSAR_RECEIVE match 500: org.apache.pulsar.client.api.Consumer/receive  ()Lorg/apache/pulsar/client/api/Message;, [a=0x0001,f=0x101c]
+sdef PULSAR_RECEIVE match 500: org.apache.pulsar.client.api.Consumer/receive  (ILjava/util/concurrent/TimeUnit;)Lorg/apache/pulsar/client/api/Message;, [a=0x0001,f=0x101c]
+sdef PULSAR_RECEIVE probe ENTER SpyArgProbe(CONSUMER, 0)
+sdef PULSAR_RECEIVE probe ENTER SpyTimeProbe(T1)
+sdef PULSAR_RECEIVE probe ERROR SpyReturnProbe(ERR)
+sdef PULSAR_RECEIVE probe ERROR SpyTimeProbe(T2)
+sdef PULSAR_RECEIVE probe RETURN SpyReturnProbe(RET)
+sdef PULSAR_RECEIVE probe RETURN SpyTimeProbe(T2)
+sdef PULSAR_SEND chain ENTER: AsyncBeginProcessor{keyField="CB", traceType="messaging"} | ConstValProcessor{dst="messaging.system", val="pulsar"} | ConstValProcessor{dst="messaging.operation.name", val="send"} | custom | AsyncAttrProcessor{attrName="messaging.system", keyField="CB", srcField="messaging.system"} | AsyncAttrProcessor{attrName="messaging.operation.type", keyField="CB", srcField="messaging.operation.name"} | AsyncAttrProcessor{attrName="messaging.operation.name", keyField="CB", srcField="messaging.operation.name"} | AsyncAttrProcessor{attrName="messaging.destination.name", keyField="CB", srcField="messaging.destination.name"} | AsyncAttrProcessor{attrName="messaging.destination.partition.id", keyField="CB", srcField="PARTITION"} | custom | AsyncInjectProcessor{carrierField="MSG", keyField="CB", spanKind=3145728}
+sdef PULSAR_SEND chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef PULSAR_SEND group pulsar
+sdef PULSAR_SEND match 500: org.apache.pulsar.client.impl.ProducerImpl/sendAsync  (Lorg/apache/pulsar/client/api/Message;Lorg/apache/pulsar/client/impl/SendCallback;)V, [a=0x0001,f=0x0019]
+sdef PULSAR_SEND probe ENTER SpyArgProbe(CB, 2)
+sdef PULSAR_SEND probe ENTER SpyArgProbe(MSG, 1)
+sdef PULSAR_SEND probe ENTER SpyArgProbe(THIS, 0)
+sdef PULSAR_SEND probe ENTER SpyTimeProbe(T1)
+sdef PULSAR_SEND probe ERROR SpyTimeProbe(T2)
+sdef PULSAR_SEND probe RETURN SpyTimeProbe(T2)
+sdef PULSAR_SEND_COMPLETE chain ENTER: custom
+sdef PULSAR_SEND_COMPLETE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef PULSAR_SEND_COMPLETE group pulsar
+sdef PULSAR_SEND_COMPLETE match 500: org.apache.pulsar.client.impl.ProducerImplDefaultSendMessageCallback/sendComplete  (Ljava/lang/Throwable;)V, [a=0x0000,f=0x0019]
+sdef PULSAR_SEND_COMPLETE match 500: org.apache.pulsar.client.impl.SendCallback/sendComplete  (Ljava/lang/Exception;)V, [a=0x0001,f=0x101c]
+sdef PULSAR_SEND_COMPLETE match 500: org.apache.pulsar.client.impl.SendCallback/sendComplete  (Ljava/lang/Throwable;Lorg/apache/pulsar/client/impl/OpSendMsgStats;)V, [a=0x0001,f=0x101c]
+sdef PULSAR_SEND_COMPLETE probe ENTER SpyArgProbe(ERR, 1)
+sdef PULSAR_SEND_COMPLETE probe ENTER SpyArgProbe(THIS, 0)
+sdef PULSAR_SEND_COMPLETE probe ENTER SpyTimeProbe(T1)
+sdef PULSAR_SEND_COMPLETE probe ERROR SpyTimeProbe(T2)
+sdef PULSAR_SEND_COMPLETE probe RETURN SpyTimeProbe(T2)
+sdef SPRING_PULSAR_BATCH_LISTENER chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="messaging"}, TraceAttrProcessor{attrs={"messaging.operation.name"="process", "messaging.operation.type"="process", "messaging.system"="pulsar"}, traceId="<null>", type=2}, ConstValProcessor{dst="messaging.system", val="pulsar"}, ConstValProcessor{dst="messaging.operation.name", val="process"}]} | custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"messaging.destination.name"="messaging.destination.name"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.destination.partition.id"="PARTITION"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.consumer.group.name"="messaging.consumer.group.name"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.message.id"="MSG_ID"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.pulsar.message.redelivery_count"="REDELIVERY"}, traceId="<null>", type=1}]} | TraceAttrProcessor{attrs={"messaging.batch.message_count"="COUNT"}, traceId="<null>", type=1} | DTraceInputProcessor{addFlags=4194304, defFlags=65536} | LinkProcessor{carrierField="MSGS"} | custom
+sdef SPRING_PULSAR_BATCH_LISTENER chain ERROR: LogicalFilterProcessor{mode=0, processors=[StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1}, TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1}, TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}]}
+sdef SPRING_PULSAR_BATCH_LISTENER chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom
+sdef SPRING_PULSAR_BATCH_LISTENER group pulsar
+sdef SPRING_PULSAR_BATCH_LISTENER guard pulsar.process
+sdef SPRING_PULSAR_BATCH_LISTENER match 500: org.springframework.pulsar.listener.PulsarBatchMessageListener/received  (Lorg/apache/pulsar/client/api/Consumer;Ljava/util/List;)V, [a=0x0001,f=0x101c]
+sdef SPRING_PULSAR_BATCH_LISTENER match 500: org.springframework.pulsar.listener.PulsarBatchMessageListener/received  (Lorg/apache/pulsar/client/api/Consumer;Ljava/util/List;Lorg/springframework/pulsar/listener/Acknowledgement;)V, [a=0x0001,f=0x101c]
+sdef SPRING_PULSAR_BATCH_LISTENER probe ENTER SpyArgProbe(ARG, 2)
+sdef SPRING_PULSAR_BATCH_LISTENER probe ENTER SpyArgProbe(CONSUMER, 1)
+sdef SPRING_PULSAR_BATCH_LISTENER probe ENTER SpyTimeProbe(T1)
+sdef SPRING_PULSAR_BATCH_LISTENER probe ERROR SpyReturnProbe(ERR)
+sdef SPRING_PULSAR_BATCH_LISTENER probe ERROR SpyTimeProbe(T2)
+sdef SPRING_PULSAR_BATCH_LISTENER probe RETURN SpyTimeProbe(T2)
+sdef SPRING_PULSAR_BATCH_LISTENER_APACHE chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="messaging"}, TraceAttrProcessor{attrs={"messaging.operation.name"="process", "messaging.operation.type"="process", "messaging.system"="pulsar"}, traceId="<null>", type=2}, ConstValProcessor{dst="messaging.system", val="pulsar"}, ConstValProcessor{dst="messaging.operation.name", val="process"}]} | custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"messaging.destination.name"="messaging.destination.name"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.destination.partition.id"="PARTITION"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.consumer.group.name"="messaging.consumer.group.name"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.message.id"="MSG_ID"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.pulsar.message.redelivery_count"="REDELIVERY"}, traceId="<null>", type=1}]} | TraceAttrProcessor{attrs={"messaging.batch.message_count"="COUNT"}, traceId="<null>", type=1} | DTraceInputProcessor{addFlags=4194304, defFlags=65536} | LinkProcessor{carrierField="MSGS"} | custom
+sdef SPRING_PULSAR_BATCH_LISTENER_APACHE chain ERROR: LogicalFilterProcessor{mode=0, processors=[StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1}, TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1}, TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}]}
+sdef SPRING_PULSAR_BATCH_LISTENER_APACHE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom
+sdef SPRING_PULSAR_BATCH_LISTENER_APACHE group pulsar
+sdef SPRING_PULSAR_BATCH_LISTENER_APACHE guard pulsar.process
+sdef SPRING_PULSAR_BATCH_LISTENER_APACHE match 500: org.apache.pulsar.spring.listener.PulsarBatchMessageListener/received  (Lorg/apache/pulsar/client/api/Consumer;Ljava/util/List;)V, [a=0x0001,f=0x101c]
+sdef SPRING_PULSAR_BATCH_LISTENER_APACHE match 500: org.apache.pulsar.spring.listener.PulsarBatchMessageListener/received  (Lorg/apache/pulsar/client/api/Consumer;Ljava/util/List;Lorg/apache/pulsar/spring/listener/Acknowledgement;)V, [a=0x0001,f=0x101c]
+sdef SPRING_PULSAR_BATCH_LISTENER_APACHE probe ENTER SpyArgProbe(ARG, 2)
+sdef SPRING_PULSAR_BATCH_LISTENER_APACHE probe ENTER SpyArgProbe(CONSUMER, 1)
+sdef SPRING_PULSAR_BATCH_LISTENER_APACHE probe ENTER SpyTimeProbe(T1)
+sdef SPRING_PULSAR_BATCH_LISTENER_APACHE probe ERROR SpyReturnProbe(ERR)
+sdef SPRING_PULSAR_BATCH_LISTENER_APACHE probe ERROR SpyTimeProbe(T2)
+sdef SPRING_PULSAR_BATCH_LISTENER_APACHE probe RETURN SpyTimeProbe(T2)
+sdef SPRING_PULSAR_LISTENER chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="messaging"}, TraceAttrProcessor{attrs={"messaging.operation.name"="process", "messaging.operation.type"="process", "messaging.system"="pulsar"}, traceId="<null>", type=2}, ConstValProcessor{dst="messaging.system", val="pulsar"}, ConstValProcessor{dst="messaging.operation.name", val="process"}]} | custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"messaging.destination.name"="messaging.destination.name"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.destination.partition.id"="PARTITION"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.consumer.group.name"="messaging.consumer.group.name"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.message.id"="MSG_ID"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.pulsar.message.redelivery_count"="REDELIVERY"}, traceId="<null>", type=1}]} | DTraceInputProcessor{addFlags=4194304, defFlags=65536} | custom
+sdef SPRING_PULSAR_LISTENER chain ERROR: LogicalFilterProcessor{mode=0, processors=[StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1}, TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1}, TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}]}
+sdef SPRING_PULSAR_LISTENER chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom
+sdef SPRING_PULSAR_LISTENER group pulsar
+sdef SPRING_PULSAR_LISTENER guard pulsar.process
+sdef SPRING_PULSAR_LISTENER match 500: org.apache.pulsar.client.api.MessageListener/received  (Lorg/apache/pulsar/client/api/Consumer;Lorg/apache/pulsar/client/api/Message;Lorg/springframework/pulsar/listener/Acknowledgement;)V, [a=0x0001,f=0x101c]
+sdef SPRING_PULSAR_LISTENER probe ENTER SpyArgProbe(CONSUMER, 1)
+sdef SPRING_PULSAR_LISTENER probe ENTER SpyArgProbe(MSG, 2)
+sdef SPRING_PULSAR_LISTENER probe ENTER SpyTimeProbe(T1)
+sdef SPRING_PULSAR_LISTENER probe ERROR SpyReturnProbe(ERR)
+sdef SPRING_PULSAR_LISTENER probe ERROR SpyTimeProbe(T2)
+sdef SPRING_PULSAR_LISTENER probe RETURN SpyTimeProbe(T2)
+sdef SPRING_PULSAR_LISTENER_APACHE chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="messaging"}, TraceAttrProcessor{attrs={"messaging.operation.name"="process", "messaging.operation.type"="process", "messaging.system"="pulsar"}, traceId="<null>", type=2}, ConstValProcessor{dst="messaging.system", val="pulsar"}, ConstValProcessor{dst="messaging.operation.name", val="process"}]} | custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"messaging.destination.name"="messaging.destination.name"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.destination.partition.id"="PARTITION"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.consumer.group.name"="messaging.consumer.group.name"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.message.id"="MSG_ID"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.pulsar.message.redelivery_count"="REDELIVERY"}, traceId="<null>", type=1}]} | DTraceInputProcessor{addFlags=4194304, defFlags=65536} | custom
+sdef SPRING_PULSAR_LISTENER_APACHE chain ERROR: LogicalFilterProcessor{mode=0, processors=[StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1}, TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1}, TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}]}
+sdef SPRING_PULSAR_LISTENER_APACHE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom
+sdef SPRING_PULSAR_LISTENER_APACHE group pulsar
+sdef SPRING_PULSAR_LISTENER_APACHE guard pulsar.process
+sdef SPRING_PULSAR_LISTENER_APACHE match 500: org.apache.pulsar.client.api.MessageListener/received  (Lorg/apache/pulsar/client/api/Consumer;Lorg/apache/pulsar/client/api/Message;Lorg/apache/pulsar/spring/listener/Acknowledgement;)V, [a=0x0001,f=0x101c]
+sdef SPRING_PULSAR_LISTENER_APACHE probe ENTER SpyArgProbe(CONSUMER, 1)
+sdef SPRING_PULSAR_LISTENER_APACHE probe ENTER SpyArgProbe(MSG, 2)
+sdef SPRING_PULSAR_LISTENER_APACHE probe ENTER SpyTimeProbe(T1)
+sdef SPRING_PULSAR_LISTENER_APACHE probe ERROR SpyReturnProbe(ERR)
+sdef SPRING_PULSAR_LISTENER_APACHE probe ERROR SpyTimeProbe(T2)
+sdef SPRING_PULSAR_LISTENER_APACHE probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.proxy.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger org.apache.pulsar
+trigger org.apache.pulsar.spring
+trigger org.springframework.pulsar

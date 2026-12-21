@@ -108,6 +108,7 @@ http.connection.state=idle
 messaging.system=rabbitmq
 messaging.system=kafka
 rpc.system=grpc
+messaging.system=pulsar
 
 [metrics]
 jvm.memory.used

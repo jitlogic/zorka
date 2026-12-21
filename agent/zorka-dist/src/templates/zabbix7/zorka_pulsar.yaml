@@ -1,0 +1,89 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix families messaging.pulsar.nacked, messaging.pulsar.redelivered (Probe Group pulsar).
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: d84ac988fa0c4069a0069848a9487013
+    template: Zorka pulsar
+    name: Zorka pulsar
+    description: 'Apache Pulsar clients: Zabbix families messaging.pulsar.nacked, messaging.pulsar.redelivered (Probe Group pulsar; its shared messaging families are in "Zorka messaging"). Passive checks: link either this template or "Zorka pulsar active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 37ca56428a8a4825b64c1807af054f67
+      name: messaging.pulsar.nacked negatively acknowledged messages
+      key: messaging.pulsar.nacked.count[]
+      history: 10d
+    - uuid: 61c5a42fb0cc42c5ab337c4a191af8d3
+      name: messaging.pulsar.redelivered redelivered messages
+      key: messaging.pulsar.redelivered.count[]
+      history: 10d
+    discovery_rules:
+    - uuid: 615b9af5dfb84cc0bb47bfecb1ccbbac
+      name: messaging.pulsar.nacked discovery
+      key: messaging.pulsar.nacked.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.pulsar.nacked: messaging.destination.name, messaging.consumer.group.name.'
+      item_prototypes:
+      - uuid: 33e9c7e8f7b44671acf18577b04ef35a
+        name: messaging.pulsar.nacked negatively acknowledged messages {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        key: messaging.pulsar.nacked.count[{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+    - uuid: 2d2db980bd5940e6bec5f436c8dadd34
+      name: messaging.pulsar.redelivered discovery
+      key: messaging.pulsar.redelivered.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.pulsar.redelivered: messaging.destination.name, messaging.consumer.group.name.'
+      item_prototypes:
+      - uuid: fead961afc4d4080a44d4aa08b43a66c
+        name: messaging.pulsar.redelivered redelivered messages {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        key: messaging.pulsar.redelivered.count[{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+  - uuid: 22ffdb529e4144e9a4f763afc079e552
+    template: Zorka pulsar active
+    name: Zorka pulsar active
+    description: 'Apache Pulsar clients: Zabbix families messaging.pulsar.nacked, messaging.pulsar.redelivered (Probe Group pulsar; its shared messaging families are in "Zorka messaging"). Active checks: link either this template or "Zorka pulsar", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 23c7edf802624ff2b77e1c82c23c12e2
+      name: messaging.pulsar.nacked negatively acknowledged messages
+      type: ZABBIX_ACTIVE
+      key: messaging.pulsar.nacked.count[]
+      history: 10d
+    - uuid: 510cb3c6f3ad4227a93aa82f917210d9
+      name: messaging.pulsar.redelivered redelivered messages
+      type: ZABBIX_ACTIVE
+      key: messaging.pulsar.redelivered.count[]
+      history: 10d
+    discovery_rules:
+    - uuid: 15efaf5e557442d4a5f9bc03260f407b
+      name: messaging.pulsar.nacked discovery
+      type: ZABBIX_ACTIVE
+      key: messaging.pulsar.nacked.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.pulsar.nacked: messaging.destination.name, messaging.consumer.group.name.'
+      item_prototypes:
+      - uuid: 9917a74461774d54833b112a44cdecc9
+        name: messaging.pulsar.nacked negatively acknowledged messages {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.pulsar.nacked.count[{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+    - uuid: abb24b2a4271401680eebbd83d7cac77
+      name: messaging.pulsar.redelivered discovery
+      type: ZABBIX_ACTIVE
+      key: messaging.pulsar.redelivered.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.pulsar.redelivered: messaging.destination.name, messaging.consumer.group.name.'
+      item_prototypes:
+      - uuid: a9c0df4eecfc4585b567f9a16bbec257
+        name: messaging.pulsar.redelivered redelivered messages {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.pulsar.redelivered.count[{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d

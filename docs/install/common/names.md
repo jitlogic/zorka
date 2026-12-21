@@ -143,6 +143,8 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `messaging.amqp.disposition`: the outcome of an AMQP 1.0 delivery: on a settle Span the peer's outcome (`accepted`, `rejected`, `released`, `modified`, `transactional`; `settled` without one, or when the application settled first; only `rejected`, `released` and `modified` are errors), `presettled` on the publish Span of a pre-settled send; on a consumer Span the disposition the application or the listener container gave (`accepted`, `released`, `rejected`, `modified`).
 
+* `messaging.pulsar.message.redelivery_count`: Pulsar: how often a message was delivered before (`Message.getRedeliveryCount()`), on its `process` or `receive` Span when above 0 (OpenTelemetry has no attribute for it).
+
 ## Attribute values
 
 * `rpc.system=ejb`: `rpc.system` of an Enterprise JavaBeans call.
@@ -194,6 +196,10 @@ RSocket.
 
 * `http.client.connection.pending_requests`: the requests of an HTTP client waiting for a connection of the pool, per `http.client.connection.pool.name` (a gauge; Zabbix family `http.client.pool`).
 
+* `messaging.pulsar.nacked.messages`: the number of messages a Pulsar consumer acknowledged negatively, by `messaging.destination.name` (absent for a negative acknowledgement by message id) and `messaging.consumer.group.name` (Zabbix family `messaging.pulsar.nacked`).
+
+* `messaging.pulsar.redelivered.messages`: the number of Pulsar messages processed or received again after an earlier delivery (redelivery count above 0), by `messaging.destination.name` and `messaging.consumer.group.name` (Zabbix family `messaging.pulsar.redelivered`).
+
 * `zorka.tag.duration`: the duration in seconds of calls, by `zorka.tag.group` and `zorka.tag` (Zabbix family `zorka.tag`), e.g. per tag of a classifier (`http.tags`).
 
 ## Zabbix key families
@@ -239,6 +245,10 @@ RSocket.
 * `soap.server`: the same keys for `soap.server.request.duration` (labels `rpc.service`, `rpc.method`).
 
 * `graphql.server`: keys of `graphql.server.request.duration`: `graphql.server.calls|errors|time|max|avg1|avg5|avg15|threads[<type>,<name>]` and `graphql.server.discovery` (macros `{#TYPE}`, `{#NAME}`); template `zorka_graphql.yaml`.
+
+* `messaging.pulsar.nacked`: keys of `messaging.pulsar.nacked.messages`: `messaging.pulsar.nacked.count[<destination>,<group>]` and `messaging.pulsar.nacked.discovery` (macros `{#MESSAGING_DESTINATION_NAME}`, `{#MESSAGING_CONSUMER_GROUP_NAME}`); template `zorka_pulsar.yaml`.
+
+* `messaging.pulsar.redelivered`: keys of `messaging.pulsar.redelivered.messages`, as `messaging.pulsar.nacked`: `messaging.pulsar.redelivered.count[<destination>,<group>]`, `messaging.pulsar.redelivered.discovery`.
 
 * `activemq`: keys that read the ActiveMQ broker itself (`activemq.health`).
 
