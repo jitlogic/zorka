@@ -11,6 +11,7 @@ public class AsyncRequest extends TestRequest {
     private volatile boolean asyncStarted;
     private volatile Object asyncContext;
     private volatile String dispatcherType = "REQUEST";
+    private volatile Object channelState;
     /** When ≥ 0: reads of {@link #isAsyncStarted} left that answer true (then false). */
     private final java.util.concurrent.atomic.AtomicInteger startedReads =
         new java.util.concurrent.atomic.AtomicInteger(-1);
@@ -58,6 +59,16 @@ public class AsyncRequest extends TestRequest {
 
     public AsyncRequest dispatcherType(String type) {
         this.dispatcherType = type;
+        return this;
+    }
+
+    /** As Jetty 9 to 11's base request: its channel state; null (as an old Jetty without the method) by default. */
+    public Object getHttpChannelState() {
+        return channelState;
+    }
+
+    public AsyncRequest channelState(Object state) {
+        this.channelState = state;
         return this;
     }
 

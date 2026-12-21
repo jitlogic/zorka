@@ -1154,6 +1154,17 @@ public class HttpModule extends AgentModule {
      * {@value #ASYNC_OUTCOME}.
      */
     public SpyProcessor serverReturn(final String keyField, final AsyncProbe started, final boolean pendingOnError) {
+        return serverReturn(keyField, started, pendingOnError ? rec -> rec.get(F_EX) != null : null);
+    }
+
+    /**
+     * As {@link #serverReturn(String, AsyncProbe)}; a first dispatch that is not async also stays pending, as for
+     * {@link #serverReturn(String, AsyncProbe, boolean)}, when {@code pendingOnError} holds (null: never). The probe
+     * says that the container will run an error dispatch of its own afterwards: the dispatch ended with an exception,
+     * or Jetty 9 to 11 has {@code sendError} flagged on the request's channel state.
+     */
+    public SpyProcessor serverReturn(final String keyField, final AsyncProbe started,
+                                     final AsyncProbe pendingOnError) {
         final SpyProcessor detach = trace ? ctx.tracer().asyncDetach(keyField) : null;
         return rec -> {
             try {
@@ -1179,7 +1190,7 @@ public class HttpModule extends AgentModule {
                 }
                 boolean async = probe(started, rec);
                 Object ex = rec.get(F_EX);
-                if (!async && !(pendingOnError && ex != null)) {
+                if (!async && (pendingOnError == null || !probe(pendingOnError, rec))) {
                     return rec;
                 }
                 if (key == null || !registry.put(key, r)) {

@@ -39,9 +39,9 @@ import static com.jitlogic.zorka.instrument.http.HttpModule.F_STATUS;
  * Jetty request tracing and metrics (Module {@code servers/jetty}): server begin points of the HTTP span model,
  * registered through the Probe Group {@code http.server} ({@code http.server.instrument}; the former switch
  * {@code http.instrument.jetty} is obsolete): {@code JETTY_HTTP} on {@code ServletHandler.doHandle} (Jetty 9 to 11,
- * key: the base Request; a dispatch that throws stays open for Jetty's ERROR dispatch and ends at
- * {@code HttpChannelState.completed} with the final status) and {@code JETTY12_HTTP} on {@code ServletChannel.handle}
- * (Jetty 12 ee10 and ee11, key: the per-request servlet API request). Servlet async: the first dispatch of an async
+ * key: the base Request; a dispatch that throws or calls {@code sendError} stays open for Jetty's ERROR dispatch and
+ * ends at {@code HttpChannelState.completed} with the final status) and {@code JETTY12_HTTP} on
+ * {@code ServletChannel.handle} (Jetty 12 ee10 and ee11, key: the per-request servlet API request). Servlet async: the first dispatch of an async
  * request leaves its Span detached under the key (on Jetty 12 registered there at
  * {@code ServletChannelState.startAsync}), an ASYNC redispatch makes an {@code async} child Span
  * ({@code ServletChannel.dispatchAsync} on Jetty 12; an ERROR dispatch to the error page makes none),
@@ -83,13 +83,18 @@ public class JettyModule extends AgentModule {
             return t != null && "ASYNC".equals(t.toString());
         };
         AsyncProbe started = rec -> Boolean.TRUE.equals(dyn.call(rec.get(F_REQ), "isAsyncStarted"));
+        // sendError was called: Jetty runs an ERROR dispatch after this dispatch returns (the flag is cleared when the
+        // channel takes that action); no state or method on Jetty 9.4 builds without it: false
+        AsyncProbe sendError = rec -> Boolean.TRUE.equals(
+            dyn.call(dyn.call(rec.get(F_REQ), "getHttpChannelState"), "isSendError"));
         // Null slots are skipped by the agent.
         http.serverGroup().add(spy.instrument("JETTY_HTTP")
             .onEnter(spy.fetchArg(F_REQ, 2), spy.fetchArg(F_RESP, 4),
                 http.serverDispatch(F_REQ, redispatch, asyncDispatch),
                 http.servletRequest(),
                 http.serverBegin(F_REQ, http.servletHeaders()))
-            .onReturn(spy.format(F_STATUS, "${RESP.status}"), http.serverReturn(F_REQ, started))
+            // a dispatch that called sendError is answered by an ERROR dispatch of its own, as one that threw
+            .onReturn(spy.format(F_STATUS, "${RESP.status}"), http.serverReturn(F_REQ, started, sendError))
             // a dispatch that threw is answered by an ERROR dispatch of its own: the request ends at completed()
             .onError(spy.fetchError(F_EX), spy.format(F_STATUS, "${RESP.status}"),
                 http.serverReturn(F_REQ, started, true))
