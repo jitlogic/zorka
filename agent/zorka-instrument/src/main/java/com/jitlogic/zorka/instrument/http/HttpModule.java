@@ -1357,13 +1357,25 @@ public class HttpModule extends AgentModule {
      * otherwise the client Span's context is made once and kept for {@code injectClaimed}. Inner, it writes nothing.
      */
     public SpyProcessor wireBegin(final String carrierField, final CarrierAccess access, final boolean deferred) {
-        final ClientOpen open = new ClientOpen(carrierField, access, true, deferred);
+        return wireBegin(carrierField, access, deferred, true);
+    }
+
+    /**
+     * {@link #wireBegin(String, CarrierAccess, boolean)}; with {@code countAttempt} false the call itself is no
+     * attempt: owning the request, it starts at none, and inner, it adds none. For a client whose attempts are counted
+     * by {@link #clientAttempt} on a key claimed to the request (one call, many hops).
+     */
+    public SpyProcessor wireBegin(final String carrierField, final CarrierAccess access, final boolean deferred,
+                                  final boolean countAttempt) {
+        final ClientOpen open = new ClientOpen(carrierField, access, true, deferred, countAttempt);
         final SpyProcessor linkApp = !deferred && carrierField != null && access != null
             ? ctx.tracer().linkFrom(carrierField, access) : null;
         return rec -> {
             ClientSlot s = clientSlot.get();
             if (s != null && !s.wire) {
-                s.addAttempt();
+                if (countAttempt) {
+                    s.addAttempt();
+                }
                 rec.put(F_WIRE_INNER, s);
                 if (linkApp != null && s.ctxHeaders != null) {
                     injectAtWire(rec, carrierField, access, linkApp, s.ctxHeaders);
@@ -1763,6 +1775,8 @@ public class HttpModule extends AgentModule {
         private final boolean injectAtWire;
         /** Deferred wire begin: the context is captured for {@link #injectClaimed}, the carrier only read. */
         private final boolean deferred;
+        /** Attempts a slot this opens starts with: 1 for a wire call that is an attempt itself, else 0. */
+        private final int attempts;
         private final String carrierField;
         private final CarrierAccess access;
         private final SpyProcessor begin;
@@ -1771,13 +1785,14 @@ public class HttpModule extends AgentModule {
         private final SpyProcessor linkApp;
 
         ClientOpen(String carrierField, CarrierAccess access, boolean wire) {
-            this(carrierField, access, wire, false);
+            this(carrierField, access, wire, false, true);
         }
 
-        ClientOpen(String carrierField, CarrierAccess access, boolean wire, boolean deferred) {
+        ClientOpen(String carrierField, CarrierAccess access, boolean wire, boolean deferred, boolean countAttempt) {
             Tracer tracer = ctx.tracer();
             this.wire = wire;
             this.deferred = deferred;
+            this.attempts = wire && countAttempt ? 1 : 0;
             this.carrierField = carrierField;
             this.access = access;
             this.injectAtWire = !wire && carrierField == null;
@@ -1795,7 +1810,8 @@ public class HttpModule extends AgentModule {
             Object m = rec.get(F_METHOD);
             String method = m != null ? m.toString() : null;
             Object url = rec.get(F_URL);
-            ClientSlot s = new ClientSlot(System.nanoTime(), method, host(url), wire, injectAtWire, trace);
+            ClientSlot s = new ClientSlot(System.nanoTime(), method, host(url), wire, injectAtWire, trace, null,
+                attempts);
             clientSlot.set(s);
             rec.put(F_CLIENT_SLOT, s);
             if (trace) {

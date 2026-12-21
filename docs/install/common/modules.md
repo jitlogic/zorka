@@ -72,6 +72,13 @@ Module Triggers: `sun.net.www.protocol.http.HttpURLConnection`, `jdk.internal.ne
 `sun.net.www.protocol.https.AbstractDelegateHttpsURLConnection`; options:
 [http.client](../probes/http.client.md);
 
+* `http/jetty-client` - the Jetty HTTP client 11, 12.0 and 12.1 (`Request.send`, both API namespaces) and its
+connection pools; creates `http`; Module Trigger: `org.eclipse.jetty.client.`; options:
+[http.client](../probes/http.client.md);
+
+* `http/okhttp` - OkHttp 4.x and 5.x calls (`Call.execute`, `enqueue`) and connection pools; creates `http`; Module
+Trigger: `okhttp3.`; options: [http.client](../probes/http.client.md);
+
 * `http/spring-client` - Spring's `RestTemplate` and `RestClient` requests (`ClientHttpRequest`); creates `http`;
 Module Trigger: `org.springframework.http.client.`; options: [http.client](../probes/http.client.md);
 

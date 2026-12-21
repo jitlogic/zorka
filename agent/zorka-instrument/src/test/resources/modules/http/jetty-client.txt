@@ -1,0 +1,87 @@
+gaugeset http.client.pool instance=http.client.connection.pool.name group=http.client
+group http.client optional=no enabled=yes
+group http.server optional=no enabled=yes
+metric call http.client.request.duration unit=s zabbix=http.client labels=http.request.method,server.address,http.response.status_code group=http.client
+metric call http.server.request.duration unit=s zabbix=http.server labels=http.request.method,http.route,http.response.status_code group=http.server
+metric gauge http.client.connection.max unit={connection} zabbix=- labels=http.client.connection.pool.name group=http.client
+metric gauge http.client.connection.pending_requests unit={request} zabbix=- labels=http.client.connection.pool.name group=http.client
+metric gauge http.client.open_connections unit={connection} zabbix=- labels=http.client.connection.pool.name,http.connection.state group=http.client
+metric gauge http.server.active_requests unit={request} zabbix=http.server.active_requests labels= group=http.server
+requires http
+requires tracer
+sdef JETTY_CLIENT_11_COMPLETE chain ENTER: custom | custom | custom | custom | custom
+sdef JETTY_CLIENT_11_COMPLETE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JETTY_CLIENT_11_COMPLETE group http.client
+sdef JETTY_CLIENT_11_COMPLETE match 500: org.eclipse.jetty.client.ResponseNotifier/notifyComplete  (Lorg/eclipse/jetty/client/api/ResponseCompleteListener;Lorg/eclipse/jetty/client/api/Result;**)V, [a=0x0000,f=0x0019]
+sdef JETTY_CLIENT_11_COMPLETE probe ENTER SpyArgProbe(KEY, 1)
+sdef JETTY_CLIENT_11_COMPLETE probe ENTER SpyArgProbe(RESULT, 2)
+sdef JETTY_CLIENT_11_COMPLETE probe ENTER SpyTimeProbe(T1)
+sdef JETTY_CLIENT_11_COMPLETE probe ERROR SpyTimeProbe(T2)
+sdef JETTY_CLIENT_11_COMPLETE probe RETURN SpyTimeProbe(T2)
+sdef JETTY_CLIENT_12_COMPLETE chain ENTER: custom | custom | custom | custom | custom
+sdef JETTY_CLIENT_12_COMPLETE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JETTY_CLIENT_12_COMPLETE group http.client
+sdef JETTY_CLIENT_12_COMPLETE match 500: org.eclipse.jetty.client.transport.ResponseListeners/notifyComplete  (Lorg/eclipse/jetty/client/ResponseCompleteListener;Lorg/eclipse/jetty/client/Result;**)V, [a=0x0000,f=0x0019]
+sdef JETTY_CLIENT_12_COMPLETE probe ENTER SpyArgProbe(KEY, 0)
+sdef JETTY_CLIENT_12_COMPLETE probe ENTER SpyArgProbe(RESULT, 1)
+sdef JETTY_CLIENT_12_COMPLETE probe ENTER SpyTimeProbe(T1)
+sdef JETTY_CLIENT_12_COMPLETE probe ERROR SpyTimeProbe(T2)
+sdef JETTY_CLIENT_12_COMPLETE probe RETURN SpyTimeProbe(T2)
+sdef JETTY_CLIENT_POOL chain RETURN: custom | custom
+sdef JETTY_CLIENT_POOL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JETTY_CLIENT_POOL group http.client
+sdef JETTY_CLIENT_POOL match 500: org.eclipse.jetty.client.AbstractConnectionPool/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef JETTY_CLIENT_POOL probe ENTER SpyTimeProbe(T1)
+sdef JETTY_CLIENT_POOL probe ERROR SpyTimeProbe(T2)
+sdef JETTY_CLIENT_POOL probe RETURN SpyArgProbe(THIS, 0)
+sdef JETTY_CLIENT_POOL probe RETURN SpyTimeProbe(T2)
+sdef JETTY_CLIENT_SEND chain ENTER: custom | custom
+sdef JETTY_CLIENT_SEND chain ERROR: custom
+sdef JETTY_CLIENT_SEND chain RETURN: custom | custom | custom | custom
+sdef JETTY_CLIENT_SEND chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef JETTY_CLIENT_SEND group http.client
+sdef JETTY_CLIENT_SEND guard http.client.wire
+sdef JETTY_CLIENT_SEND match 500: org.eclipse.jetty.client.Request/send  ()**, [a=0x0000,f=0x101c]
+sdef JETTY_CLIENT_SEND match 500: org.eclipse.jetty.client.api.Request/send  ()**, [a=0x0000,f=0x101c]
+sdef JETTY_CLIENT_SEND probe ENTER SpyArgProbe(THIS, 0)
+sdef JETTY_CLIENT_SEND probe ENTER SpyTimeProbe(T1)
+sdef JETTY_CLIENT_SEND probe ERROR SpyReturnProbe(EX)
+sdef JETTY_CLIENT_SEND probe ERROR SpyTimeProbe(T2)
+sdef JETTY_CLIENT_SEND probe RETURN SpyReturnProbe(RESP)
+sdef JETTY_CLIENT_SEND probe RETURN SpyTimeProbe(T2)
+sdef JETTY_CLIENT_SEND_ASYNC chain ENTER: custom | custom | custom
+sdef JETTY_CLIENT_SEND_ASYNC chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JETTY_CLIENT_SEND_ASYNC group http.client
+sdef JETTY_CLIENT_SEND_ASYNC match 500: org.eclipse.jetty.client.Request/send  (Lorg/eclipse/jetty/client/ResponseCompleteListener;**)**, [a=0x0000,f=0x101c]
+sdef JETTY_CLIENT_SEND_ASYNC match 500: org.eclipse.jetty.client.api.Request/send  (Lorg/eclipse/jetty/client/api/ResponseCompleteListener;**)**, [a=0x0000,f=0x101c]
+sdef JETTY_CLIENT_SEND_ASYNC probe ENTER SpyArgProbe(KEY, 1)
+sdef JETTY_CLIENT_SEND_ASYNC probe ENTER SpyArgProbe(THIS, 0)
+sdef JETTY_CLIENT_SEND_ASYNC probe ENTER SpyTimeProbe(T1)
+sdef JETTY_CLIENT_SEND_ASYNC probe ERROR SpyTimeProbe(T2)
+sdef JETTY_CLIENT_SEND_ASYNC probe RETURN SpyTimeProbe(T2)
+sdef SERVLET_HTTP chain ENTER: custom | custom
+sdef SERVLET_HTTP chain ERROR: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
+sdef SERVLET_HTTP chain RETURN: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
+sdef SERVLET_HTTP chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | GetterProcessor{attrChain=["remoteUser"], dstField="USER", srcField="REQ"} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"servlet.info"="${THIS.servletInfo}"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"enduser.id"="USER"}, traceId="<null>", type=1}]}
+sdef SERVLET_HTTP group http.server
+sdef SERVLET_HTTP guard http.server
+sdef SERVLET_HTTP match 500: jakarta.servlet.Servlet/service  (Ljakarta/servlet/ServletRequest;Ljakarta/servlet/ServletResponse;**)V, [a=0x0000,f=0x101c]
+sdef SERVLET_HTTP match 500: javax.servlet.Servlet/service  (Ljavax/servlet/ServletRequest;Ljavax/servlet/ServletResponse;**)V, [a=0x0000,f=0x101c]
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(REQ, 1)
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(RESP, 2)
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(THIS, 0)
+sdef SERVLET_HTTP probe ENTER SpyTimeProbe(T1)
+sdef SERVLET_HTTP probe ERROR SpyReturnProbe(EX)
+sdef SERVLET_HTTP probe ERROR SpyTimeProbe(T2)
+sdef SERVLET_HTTP probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.proxy.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger org.eclipse.jetty.client.

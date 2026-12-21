@@ -16,7 +16,7 @@ import java.util.Map;
  * on the fixture classes of {@code com.example.http}. An attribute through {@code serverAttr}, a key through
  * {@code serverKey}, the keyed {@code setServerAttr} and a route through {@code serverRoute} ({@code ExtCalls}); outer client begin points with
  * {@code CLIENT_GUARD} ({@code OuterClient}, with and without a carrier); a wire client with {@code WIRE_GUARD}
- * ({@code WireClient}, also the deferred form); keyed client requests and claimed keys ({@code KeyedCalls}, driven by
+ * ({@code WireClient}, also the deferred form and the deferred one that counts no attempt); keyed client requests and claimed keys ({@code KeyedCalls}, driven by
  * {@code NestedCalls}).
  */
 public class HttpExtTestModule extends AgentModule {
@@ -116,6 +116,15 @@ public class HttpExtTestModule extends AgentModule {
                 .onSubmit(http.wireEnd())
                 .include(spy.byMethod(WIRE, "sendDeferred"))
                 .guard(HttpModule.WIRE_GUARD),
+            spy.instrument("HTTP_EXT_WIRE_UNCOUNTED")
+                .onEnter(spy.fetchArg(HttpModule.F_REQ, 1), spy.fetchArg(HttpModule.F_URL, 2),
+                    spy.put(HttpModule.F_METHOD, "GET"),
+                    http.wireBegin(HttpModule.F_REQ, MAP_CARRIER, true, false))
+                .onReturn(spy.fetchRetVal(HttpModule.F_STATUS))
+                .onError(spy.fetchError(HttpModule.F_EX))
+                .onSubmit(http.wireEnd())
+                .include(spy.byMethod(WIRE, "sendUncounted"))
+                .guard(HttpModule.WIRE_GUARD),
             spy.instrument("HTTP_EXT_KEYED_BEGIN")
                 .onEnter(spy.fetchArg("K", 1), spy.fetchArg(HttpModule.F_URL, 2), spy.fetchArg("C", 3),
                     spy.put(HttpModule.F_METHOD, "GET"),
@@ -149,6 +158,11 @@ public class HttpExtTestModule extends AgentModule {
     /** A pool of the shape of the Apache connection managers: {@code getTotalStats()} with four counts. */
     public static class PoolFixture {
         public volatile int leased = 2, available = 3, max = 5, pending = 1;
+
+        /** OkHttp's form: a no-arg method without the {@code get} prefix. */
+        public int connectionCount() {
+            return leased + available;
+        }
 
         public Stats getTotalStats() {
             return new Stats(leased, available, max, pending);
@@ -191,7 +205,7 @@ public class HttpExtTestModule extends AgentModule {
             Spy spy = ctx.spy();
             HttpPoolGauges pools = new HttpPoolGauges(http.clientGroup().metrics())
                 .active("totalStats", "leased").idle("totalStats", "available")
-                .max("totalStats", "max").pending("totalStats", "pending");
+                .max("totalStats", "max").pending("totalStats", "pending").count("connectionCount");
             http.clientGroup().add(spy.instrument("HTTP_EXT_POOL")
                 .include(spy.byMethod("com.example.fakeapp.FakeAppClass", "run"))
                 .onReturn(pools.trackState(spy, "THIS", "NAME")));

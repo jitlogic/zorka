@@ -61,11 +61,13 @@ public class HttpPoolGaugesUnitTest {
         assertEquals(3.0, sample(text, "http_client_open_connections", pool, "http_connection_state=\"idle\""), 0);
         assertEquals(5.0, sample(text, "http_client_connection_max", pool), 0);
         assertEquals(1.0, sample(text, "http_client_connection_pending_requests", pool), 0);
+        assertEquals(5.0, sample(text, "http_client_connection_count", pool), 0);
 
         assertEquals(2.0, f.zabbix("http.client.pool.open_connections[p1,active]"));
         assertEquals(3.0, f.zabbix("http.client.pool.open_connections[p1,idle]"));
         assertEquals(5.0, f.zabbix("http.client.pool.max[p1]"));
         assertEquals(1.0, f.zabbix("http.client.pool.pending_requests[p1]"));
+        assertEquals(5.0, f.zabbix("http.client.pool.count[p1]"));
         assertEquals("{\"data\":[{\"{#NAME}\":\"p1\"}]}", f.zabbix("http.client.pool.discovery"));
     }
 

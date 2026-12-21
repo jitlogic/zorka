@@ -200,6 +200,8 @@ RSocket.
 
 * `http.client.connection.pending_requests`: the requests of an HTTP client waiting for a connection of the pool, per `http.client.connection.pool.name` (a gauge; Zabbix family `http.client.pool`).
 
+* `http.client.connection.count`: all connections (active and idle) of an HTTP client pool that cannot tell them apart (OkHttp), per `http.client.connection.pool.name` (a gauge; Zabbix family `http.client.pool`).
+
 * `messaging.pulsar.nacked.messages`: the number of messages a Pulsar consumer acknowledged negatively, by `messaging.destination.name` (absent for a negative acknowledgement by message id) and `messaging.consumer.group.name` (Zabbix family `messaging.pulsar.nacked`).
 
 * `messaging.pulsar.redelivered.messages`: the number of Pulsar messages processed or received again after an earlier delivery (redelivery count above 0), by `messaging.destination.name` and `messaging.consumer.group.name` (Zabbix family `messaging.pulsar.redelivered`).
@@ -254,7 +256,7 @@ RSocket.
 
 * `http.client`: keys of `http.client.request.duration`: `http.client.calls|errors|time|max|avg1|avg5|avg15|threads[<method>,<server.address>,<status>]` and `http.client.discovery`.
 
-* `http.client.pool`: HTTP client pool gauges per `http.client.connection.pool.name`: `http.client.pool.open_connections[<pool>,active|idle]` (`http.client.open_connections`, label `http.connection.state`), `http.client.pool.max[<pool>]`, `http.client.pool.pending_requests[<pool>]`, `http.client.pool.discovery` (macro `{#NAME}`); template `zorka_http_client.yaml`.
+* `http.client.pool`: HTTP client pool gauges per `http.client.connection.pool.name`: `http.client.pool.open_connections[<pool>,active|idle]` (`http.client.open_connections`, label `http.connection.state`), `http.client.pool.max[<pool>]`, `http.client.pool.pending_requests[<pool>]`, `http.client.pool.count[<pool>]` (`http.client.connection.count`), `http.client.pool.discovery` (macro `{#NAME}`); template `zorka_http_client.yaml`.
 
 * `jaxrs.server`: the same keys for `jaxrs.server.request.duration` (label method).
 

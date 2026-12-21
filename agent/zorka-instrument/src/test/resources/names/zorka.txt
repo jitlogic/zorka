@@ -95,6 +95,7 @@ netty.server.connection.count
 graphql.server.request.duration
 http.client.connection.max
 http.client.connection.pending_requests
+http.client.connection.count
 messaging.pulsar.nacked.messages
 messaging.pulsar.redelivered.messages
 messaging.kafka.consumer.lag

@@ -16,6 +16,8 @@ import com.jitlogic.zorka.instrument.apache.TomcatModule;
 import com.jitlogic.zorka.instrument.ejb.EjbModule;
 import com.jitlogic.zorka.instrument.http.HttpModule;
 import com.jitlogic.zorka.instrument.http.JdkClientModule;
+import com.jitlogic.zorka.instrument.http.JettyClientModule;
+import com.jitlogic.zorka.instrument.http.OkHttpModule;
 import com.jitlogic.zorka.instrument.http.SpringClientModule;
 import com.jitlogic.zorka.instrument.http.SpringMvcModule;
 import com.jitlogic.zorka.instrument.jdbc.Db2Module;
@@ -81,6 +83,8 @@ public final class BuiltinModules {
             ModuleCatalog.entry("ejb", "com.jitlogic.zorka.instrument.ejb.EjbModule", ctx -> new EjbModule(ctx)),
             ModuleCatalog.entry("http", "com.jitlogic.zorka.instrument.http.HttpModule", ctx -> new HttpModule(ctx), "javax.servlet", "jakarta.servlet"),
             ModuleCatalog.entry("http/jdk-client", "com.jitlogic.zorka.instrument.http.JdkClientModule", ctx -> new JdkClientModule(ctx), "sun.net.www.protocol.http.HttpURLConnection", "jdk.internal.net.http.HttpClientImpl", "sun.net.www.protocol.https.AbstractDelegateHttpsURLConnection"),
+            ModuleCatalog.entry("http/jetty-client", "com.jitlogic.zorka.instrument.http.JettyClientModule", ctx -> new JettyClientModule(ctx), "org.eclipse.jetty.client."),
+            ModuleCatalog.entry("http/okhttp", "com.jitlogic.zorka.instrument.http.OkHttpModule", ctx -> new OkHttpModule(ctx), "okhttp3."),
             ModuleCatalog.entry("http/spring-client", "com.jitlogic.zorka.instrument.http.SpringClientModule", ctx -> new SpringClientModule(ctx), "org.springframework.http.client."),
             ModuleCatalog.entry("http/spring-mvc", "com.jitlogic.zorka.instrument.http.SpringMvcModule", ctx -> new SpringMvcModule(ctx), "org.springframework.web.servlet"),
             ModuleCatalog.entry("init", "com.jitlogic.zorka.instrument.agent.InitModule", ctx -> new InitModule(ctx)),

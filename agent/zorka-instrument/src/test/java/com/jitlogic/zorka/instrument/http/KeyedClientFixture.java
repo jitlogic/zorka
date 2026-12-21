@@ -125,6 +125,18 @@ public final class KeyedClientFixture implements AutoCloseable {
         }
     }
 
+    /** A deferred wire client call counting no attempt ({@code HTTP_EXT_WIRE_UNCOUNTED}), running the body. */
+    Object uncounted(Map<String, String> req, String url, NestedCalls.Body body) {
+        try {
+            return calls.call("HTTP_EXT_WIRE_UNCOUNTED", "com.example.http.WireClient", "sendUncounted",
+                new Object[]{null, req, url}, body);
+        } catch (RuntimeException | Error e) {
+            throw e;
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+    }
+
     /** A servlet request running the body (a server Span above the client calls). */
     public void server(Runnable body) {
         try {

@@ -125,6 +125,10 @@ zabbix_export:
         name: http.client.pool pending requests {#NAME}
         key: http.client.pool.pending_requests[{#NAME}]
         history: 10d
+      - uuid: 361213849d63438fb7e18c76904ad7d6
+        name: http.client.pool connections {#NAME}
+        key: http.client.pool.count[{#NAME}]
+        history: 10d
   - uuid: bbd44d53a11141d585f1622ae26c5e12
     template: Zorka http.client active
     name: Zorka http.client active
@@ -266,4 +270,9 @@ zabbix_export:
         name: http.client.pool pending requests {#NAME}
         type: ZABBIX_ACTIVE
         key: http.client.pool.pending_requests[{#NAME}]
+        history: 10d
+      - uuid: 2e785b276a2a40dba9cac9f920248c37
+        name: http.client.pool connections {#NAME}
+        type: ZABBIX_ACTIVE
+        key: http.client.pool.count[{#NAME}]
         history: 10d

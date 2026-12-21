@@ -62,6 +62,12 @@ final class ClientSlot extends RegistryEntry {
 
     ClientSlot(long start, String method, String address, boolean wire, boolean injectAtWire, boolean traced,
                Object key) {
+        this(start, method, address, wire, injectAtWire, traced, key, wire ? 1 : 0);
+    }
+
+    /** @param attempts attempts made when the request opens (1 for a wire call that is an attempt itself) */
+    ClientSlot(long start, String method, String address, boolean wire, boolean injectAtWire, boolean traced,
+               Object key, int attempts) {
         this.start = start;
         this.method = method;
         this.address = address;
@@ -69,7 +75,7 @@ final class ClientSlot extends RegistryEntry {
         this.injectAtWire = injectAtWire;
         this.traced = traced;
         this.key = key != null ? new WeakReference<Object>(key) : null;
-        this.attempts = wire ? 1 : 0;
+        this.attempts = attempts;
     }
 
     /** @return true when this is the keyed request of {@code k} (not a request {@code k} is claimed to) */

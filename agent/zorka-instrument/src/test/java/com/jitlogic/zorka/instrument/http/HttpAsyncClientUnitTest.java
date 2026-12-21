@@ -312,4 +312,49 @@ public class HttpAsyncClientUnitTest {
 
         assertEquals(200L, f.zabbix("http.client.calls[]"));
     }
+
+    @Test
+    public void anUncountedWireBeginCountsOnlyTheAttemptsOfItsClaimedKey() {
+        f = new KeyedClientFixture(true);
+        final Object call = new Object();
+        f.server(() -> f.uncounted(new HashMap<String, String>(), "http://svc/a", () -> {
+            f.claim(call);
+            f.attempt(call);
+            f.attempt(call);
+            return 200;
+        }));
+
+        assertEquals(1, f.attrs(onlyClientSpan()).get("http.request.resend_count"));
+    }
+
+    @Test
+    public void anUncountedWireBeginWithOneAttemptHasNoResendCount() {
+        f = new KeyedClientFixture(true);
+        final Object call = new Object();
+        f.server(() -> f.uncounted(new HashMap<String, String>(), "http://svc/a", () -> {
+            f.claim(call);
+            f.attempt(call);
+            return 200;
+        }));
+
+        Map<String, Object> attrs = f.attrs(onlyClientSpan());
+        assertEquals("200", attrs.get("http.response.status_code"));
+        assertNull(attrs.get("http.request.resend_count"));
+    }
+
+    @Test
+    public void anUncountedWireCallUnderAnOuterRequestAddsNoAttemptOfItsOwn() {
+        f = new KeyedClientFixture(true);
+        final Object call = new Object();
+        f.server(() -> f.outer(new HashMap<String, String>(), "http://svc/a", () -> f.uncounted(
+            new HashMap<String, String>(), "http://svc/a", () -> {
+                f.claim(call);
+                f.attempt(call);
+                f.attempt(call);
+                return 200;
+            })));
+
+        assertEquals(1, f.attrs(onlyClientSpan()).get("http.request.resend_count"));
+        assertEquals(1L, f.zabbix("http.client.calls[]"));
+    }
 }

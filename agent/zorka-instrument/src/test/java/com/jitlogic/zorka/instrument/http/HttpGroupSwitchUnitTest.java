@@ -14,7 +14,7 @@ public class HttpGroupSwitchUnitTest {
 
     private static final String[] MODULES = {"http", "apache/catalina", "servers/jetty", "servers/undertow",
         "servers/grizzly", "libs/spring5", "http/spring-mvc", "apache/httpclient", "jvm", "http/spring-client",
-        "http/jdk-client"};
+        "http/jdk-client", "http/okhttp", "http/jetty-client"};
     private static final String[] SERVER_PROBES = {"SERVLET_HTTP", "CATALINA_HTTP", "JETTY_HTTP", "UNDERTOW_HTTP_2",
         "GRIZZLY_HTTP", "SPRING_MVC_HANDLER", "SPRING_MVC_EXCEPTION", "SPRING_MVC_RENDER"};
     private static final String[] CLIENT_PROBES = {"SPRING_WEB_HTTP_CLIENT", "APACHE_HTTPCLIENT3_EXECUTE",
@@ -25,7 +25,9 @@ public class HttpGroupSwitchUnitTest {
         "APACHE_HTTPCORE_4_FUTURE_COMPLETED", "APACHE_HTTPCORE_4_FUTURE_FAILED", "APACHE_HTTPCORE_4_FUTURE_CANCEL",
         "APACHE_HTTPCLIENT_4_POOL", "APACHE_HTTPCLIENT_5_POOL", "JDK_HUC_BEGIN", "JDK_HUC_INPUT", "JDK_HUC_REDIRECT", "JDK_HUC_DISCONNECT",
         "JDK_HTTP_CLIENT_SEND", "JDK_HTTP_CLIENT_BEGIN", "JDK_HTTP_CLIENT_INJECT", "JDK_HTTP_CLIENT_FILTERS",
-        "JDK_HTTP_CLIENT_RESPONSE", "JDK_HTTP_CLIENT_FAIL"};
+        "JDK_HTTP_CLIENT_RESPONSE", "JDK_HTTP_CLIENT_FAIL", "OKHTTP_EXECUTE", "OKHTTP_ENQUEUE", "OKHTTP_RESPONSE",
+        "OKHTTP_FAILURE", "OKHTTP_ATTEMPT", "OKHTTP_INJECT", "OKHTTP_POOL", "JETTY_CLIENT_SEND", "JETTY_CLIENT_SEND_ASYNC",
+        "JETTY_CLIENT_11_COMPLETE", "JETTY_CLIENT_12_COMPLETE", "JETTY_CLIENT_POOL"};
 
     private InstrumentFixture fixture;
 

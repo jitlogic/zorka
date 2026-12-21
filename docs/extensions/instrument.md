@@ -139,7 +139,7 @@ A class or method pattern is one of:
 
 * `retType` and each argument type are written as in Java: `void`, `int`, `boolean`, `String` (the classes of
   `java.lang` may be written without the package), `java.util.Map`, `byte[]`. `null` as the return type means any
-  type.
+  type. Nested classes are written with `$`: `okhttp3.Interceptor$Chain` (the dotted form matches nothing).
 
 * Without argument types the matcher accepts any arguments. Listed argument types must match the first arguments of
   the method, and further arguments are allowed; to say that there are no more arguments, end the list with
