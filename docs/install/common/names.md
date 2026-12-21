@@ -176,6 +176,8 @@ RSocket.
 
 * `messaging.destination.name=(temporary)`: the value of the metric label `messaging.destination.name` for a temporary or anonymous destination (a JMS temporary queue, a server-named RabbitMQ reply queue), whose real name differs per connection; Spans keep the real name and set `messaging.destination.temporary` or `messaging.destination.anonymous`.
 
+* `network.protocol.name=rabbitmq-stream`: the value of `network.protocol.name` on `messaging` Spans of RabbitMQ Streams (stream-client and spring-rabbit-stream); OpenTelemetry has no value for the stream protocol, and the Spans carry no `network.protocol.version`.
+
 * `zorka.http.async.outcome=complete`: the async server request completed: a servlet async request was completed by the application, or the response of a WebFlux request was written.
 
 * `zorka.http.async.outcome=timeout`: the container's async timeout ended the servlet async request.

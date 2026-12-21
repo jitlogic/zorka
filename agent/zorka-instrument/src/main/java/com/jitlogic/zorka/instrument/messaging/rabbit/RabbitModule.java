@@ -66,6 +66,7 @@ public class RabbitModule extends AgentModule {
         SpringRabbitConfirmProbes.register(ctx, group, chains);
         RabbitClientProbes.register(ctx, group, mm, chains);
         RabbitAmqp1Probes.register(ctx, group, mm, chains);
+        RabbitStreamProbes.register(ctx, group, mm, chains);
     }
 
     /** The chain parts the Probes of the group share, gated by the tracer settings. */

@@ -60,7 +60,7 @@ public abstract class RabbitTestBase {
             }
         });
         MainSubmitter.setSubmitter(f.agent().getSubmitter());
-        app = new TransformingLoader(f.agent(), "org.springframework.amqp.", "com.rabbitmq.", "com.example.rabbitapp.");
+        app = new TransformingLoader(f.agent(), "org.springframework.amqp.", "org.springframework.rabbit.", "com.rabbitmq.", "com.example.rabbitapp.");
     }
 
     @After

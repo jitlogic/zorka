@@ -79,6 +79,92 @@ sdef RABBIT_CLIENT_PUBLISH probe ENTER SpyTimeProbe(T1)
 sdef RABBIT_CLIENT_PUBLISH probe ERROR SpyReturnProbe(ERR)
 sdef RABBIT_CLIENT_PUBLISH probe ERROR SpyTimeProbe(T2)
 sdef RABBIT_CLIENT_PUBLISH probe RETURN SpyTimeProbe(T2)
+sdef RABBIT_STREAM_CONFIRMED chain RETURN: custom | AsyncAttrProcessor{attrName="error.type", keyField="MSG", srcField="ERROR_TYPE"} | AsyncGetProcessor{attrName="messaging.system", dstField="messaging.system", keyField="MSG"} | AsyncGetProcessor{attrName="messaging.destination.name", dstField="messaging.destination.name", keyField="MSG"} | ConstValProcessor{dst="messaging.operation.name", val="settle"} | AsyncEndProcessor{errorField="ERR", keyField="MSG"} | ComparatorProcessor{a="ASYNC_DURATION", b=null, op=5, v=null} | custom | ConstValProcessor{dst="messaging.operation.name", val="send"} | custom
+sdef RABBIT_STREAM_CONFIRMED chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef RABBIT_STREAM_CONFIRMED group rabbit
+sdef RABBIT_STREAM_CONFIRMED match 500: com.rabbitmq.stream.ConfirmationStatus/<init>  (Lcom/rabbitmq/stream/Message;ZS)**, [a=0x0001,f=0x0019]
+sdef RABBIT_STREAM_CONFIRMED probe ENTER SpyTimeProbe(T1)
+sdef RABBIT_STREAM_CONFIRMED probe ERROR SpyTimeProbe(T2)
+sdef RABBIT_STREAM_CONFIRMED probe RETURN SpyArgProbe(CODE, 3)
+sdef RABBIT_STREAM_CONFIRMED probe RETURN SpyArgProbe(MSG, 1)
+sdef RABBIT_STREAM_CONFIRMED probe RETURN SpyArgProbe(OK, 2)
+sdef RABBIT_STREAM_CONFIRMED probe RETURN SpyTimeProbe(T2)
+sdef RABBIT_STREAM_DELIVER chain ENTER: LogicalFilterProcessor{mode=0, processors=[ConstValProcessor{dst="messaging.system", val="rabbitmq"}, ConstValProcessor{dst="messaging.operation.name", val="process"}]} | custom | custom | custom | LogicalFilterProcessor{mode=0, processors=[LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="messaging"}, TraceAttrProcessor{attrs={"messaging.operation.name"="process", "messaging.operation.type"="process", "messaging.system"="rabbitmq", "network.protocol.name"="rabbitmq-stream"}, traceId="<null>", type=2}]}, LogicalFilterProcessor{mode=0, processors=[custom, DTraceInputProcessor{addFlags=4194304, defFlags=65536}]}, TraceAttrProcessor{attrs={"messaging.destination.name"="DEST_NAME"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.message.id"="MSG_ID"}, traceId="<null>", type=1}]}
+sdef RABBIT_STREAM_DELIVER chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1} | TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
+sdef RABBIT_STREAM_DELIVER chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom
+sdef RABBIT_STREAM_DELIVER group rabbit
+sdef RABBIT_STREAM_DELIVER guard rabbit.stream.consumer
+sdef RABBIT_STREAM_DELIVER match 500: com.rabbitmq.stream.impl.ConsumersCoordinatorClientSubscriptionsManager/lambdamessageListener2  (BJJJLjava/lang/Object;Lcom/rabbitmq/stream/Message;)V, [a=0x0000,f=0x0019]
+sdef RABBIT_STREAM_DELIVER match 500: com.rabbitmq.stream.impl.ConsumersCoordinatorClientSubscriptionsManager/lambdanew2  (BJJJLjava/lang/Object;Lcom/rabbitmq/stream/Message;)V, [a=0x0000,f=0x0019]
+sdef RABBIT_STREAM_DELIVER match 500: com.rabbitmq.stream.impl.ConsumersCoordinatorClientSubscriptionsManager/lambdanew3  (BJJJLjava/lang/Object;Lcom/rabbitmq/stream/Message;)V, [a=0x0000,f=0x0019]
+sdef RABBIT_STREAM_DELIVER probe ENTER SpyArgProbe(MSG, 6)
+sdef RABBIT_STREAM_DELIVER probe ENTER SpyArgProbe(SUB, 1)
+sdef RABBIT_STREAM_DELIVER probe ENTER SpyArgProbe(THIS, 0)
+sdef RABBIT_STREAM_DELIVER probe ENTER SpyTimeProbe(T1)
+sdef RABBIT_STREAM_DELIVER probe ERROR SpyReturnProbe(ERR)
+sdef RABBIT_STREAM_DELIVER probe ERROR SpyTimeProbe(T2)
+sdef RABBIT_STREAM_DELIVER probe RETURN SpyTimeProbe(T2)
+sdef RABBIT_STREAM_DELIVER_0_23 chain ENTER: LogicalFilterProcessor{mode=0, processors=[ConstValProcessor{dst="messaging.system", val="rabbitmq"}, ConstValProcessor{dst="messaging.operation.name", val="process"}]} | custom | custom | custom | LogicalFilterProcessor{mode=0, processors=[LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="messaging"}, TraceAttrProcessor{attrs={"messaging.operation.name"="process", "messaging.operation.type"="process", "messaging.system"="rabbitmq", "network.protocol.name"="rabbitmq-stream"}, traceId="<null>", type=2}]}, LogicalFilterProcessor{mode=0, processors=[custom, DTraceInputProcessor{addFlags=4194304, defFlags=65536}]}, TraceAttrProcessor{attrs={"messaging.destination.name"="DEST_NAME"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.message.id"="MSG_ID"}, traceId="<null>", type=1}]}
+sdef RABBIT_STREAM_DELIVER_0_23 chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1} | TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
+sdef RABBIT_STREAM_DELIVER_0_23 chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom
+sdef RABBIT_STREAM_DELIVER_0_23 group rabbit
+sdef RABBIT_STREAM_DELIVER_0_23 guard rabbit.stream.consumer
+sdef RABBIT_STREAM_DELIVER_0_23 match 500: com.rabbitmq.stream.impl.ConsumersCoordinatorClientSubscriptionsManager/lambdanew2  (Ljava/util/concurrent/atomic/AtomicReference;BJJJLjava/lang/Object;Lcom/rabbitmq/stream/Message;)V, [a=0x0000,f=0x0019]
+sdef RABBIT_STREAM_DELIVER_0_23 probe ENTER SpyArgProbe(MSG, 7)
+sdef RABBIT_STREAM_DELIVER_0_23 probe ENTER SpyArgProbe(SUB, 2)
+sdef RABBIT_STREAM_DELIVER_0_23 probe ENTER SpyArgProbe(THIS, 0)
+sdef RABBIT_STREAM_DELIVER_0_23 probe ENTER SpyTimeProbe(T1)
+sdef RABBIT_STREAM_DELIVER_0_23 probe ERROR SpyReturnProbe(ERR)
+sdef RABBIT_STREAM_DELIVER_0_23 probe ERROR SpyTimeProbe(T2)
+sdef RABBIT_STREAM_DELIVER_0_23 probe RETURN SpyTimeProbe(T2)
+sdef RABBIT_STREAM_DELIVER_0_8 chain ENTER: LogicalFilterProcessor{mode=0, processors=[ConstValProcessor{dst="messaging.system", val="rabbitmq"}, ConstValProcessor{dst="messaging.operation.name", val="process"}]} | custom | custom | custom | LogicalFilterProcessor{mode=0, processors=[LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="messaging"}, TraceAttrProcessor{attrs={"messaging.operation.name"="process", "messaging.operation.type"="process", "messaging.system"="rabbitmq", "network.protocol.name"="rabbitmq-stream"}, traceId="<null>", type=2}]}, LogicalFilterProcessor{mode=0, processors=[custom, DTraceInputProcessor{addFlags=4194304, defFlags=65536}]}, TraceAttrProcessor{attrs={"messaging.destination.name"="DEST_NAME"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.message.id"="MSG_ID"}, traceId="<null>", type=1}]}
+sdef RABBIT_STREAM_DELIVER_0_8 chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1} | TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
+sdef RABBIT_STREAM_DELIVER_0_8 chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom
+sdef RABBIT_STREAM_DELIVER_0_8 group rabbit
+sdef RABBIT_STREAM_DELIVER_0_8 guard rabbit.stream.consumer
+sdef RABBIT_STREAM_DELIVER_0_8 match 500: com.rabbitmq.stream.impl.ConsumersCoordinatorClientSubscriptionsManager/lambdanew3  (BJJJLcom/rabbitmq/stream/Message;)V, [a=0x0000,f=0x0019]
+sdef RABBIT_STREAM_DELIVER_0_8 probe ENTER SpyArgProbe(MSG, 5)
+sdef RABBIT_STREAM_DELIVER_0_8 probe ENTER SpyArgProbe(SUB, 1)
+sdef RABBIT_STREAM_DELIVER_0_8 probe ENTER SpyArgProbe(THIS, 0)
+sdef RABBIT_STREAM_DELIVER_0_8 probe ENTER SpyTimeProbe(T1)
+sdef RABBIT_STREAM_DELIVER_0_8 probe ERROR SpyReturnProbe(ERR)
+sdef RABBIT_STREAM_DELIVER_0_8 probe ERROR SpyTimeProbe(T2)
+sdef RABBIT_STREAM_DELIVER_0_8 probe RETURN SpyTimeProbe(T2)
+sdef RABBIT_STREAM_SEND chain ENTER: LogicalFilterProcessor{mode=0, processors=[ConstValProcessor{dst="messaging.system", val="rabbitmq"}, ConstValProcessor{dst="messaging.operation.name", val="send"}]} | custom | custom | LogicalFilterProcessor{mode=0, processors=[LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="messaging"}, TraceAttrProcessor{attrs={"messaging.operation.name"="send", "messaging.operation.type"="send", "messaging.system"="rabbitmq", "network.protocol.name"="rabbitmq-stream", "span.kind"="PRODUCER"}, traceId="<null>", type=2}]}, TraceAttrProcessor{attrs={"messaging.destination.name"="DEST_NAME"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.message.id"="MSG_ID"}, traceId="<null>", type=1}, InjectContextProcessor{carrierField="MSG", logged=false, spanKind=3145728}]}
+sdef RABBIT_STREAM_SEND chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1} | TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
+sdef RABBIT_STREAM_SEND chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef RABBIT_STREAM_SEND group rabbit
+sdef RABBIT_STREAM_SEND guard rabbit.stream.publish
+sdef RABBIT_STREAM_SEND match 500: com.rabbitmq.stream.Producer/send  (Lcom/rabbitmq/stream/Message;Lcom/rabbitmq/stream/ConfirmationHandler;)V, [a=0x0001,f=0x101c]
+sdef RABBIT_STREAM_SEND probe ENTER SpyArgProbe(MSG, 1)
+sdef RABBIT_STREAM_SEND probe ENTER SpyArgProbe(THIS, 0)
+sdef RABBIT_STREAM_SEND probe ENTER SpyTimeProbe(T1)
+sdef RABBIT_STREAM_SEND probe ERROR SpyReturnProbe(ERR)
+sdef RABBIT_STREAM_SEND probe ERROR SpyTimeProbe(T2)
+sdef RABBIT_STREAM_SEND probe RETURN SpyTimeProbe(T2)
+sdef RABBIT_STREAM_SETTLE_BEGIN chain ENTER: AsyncGetProcessor{attrName="messaging.operation.name", dstField="OPEN", keyField="MSG"} | custom | LogicalFilterProcessor{mode=0, processors=[ConstValProcessor{dst="messaging.system", val="rabbitmq"}, ConstValProcessor{dst="messaging.operation.name", val="settle"}]} | custom | custom | AsyncBeginProcessor{keyField="MSG", traceType="messaging"} | AsyncAttrProcessor{attrName="messaging.system", keyField="MSG", srcField="messaging.system"} | AsyncAttrProcessor{attrName="messaging.operation.type", keyField="MSG", srcField="messaging.operation.name"} | AsyncAttrProcessor{attrName="messaging.operation.name", keyField="MSG", srcField="messaging.operation.name"} | ConstValProcessor{dst="PROTOCOL", val="rabbitmq-stream"} | AsyncAttrProcessor{attrName="network.protocol.name", keyField="MSG", srcField="PROTOCOL"} | AsyncAttrProcessor{attrName="messaging.destination.name", keyField="MSG", srcField="DEST_NAME"} | custom
+sdef RABBIT_STREAM_SETTLE_BEGIN chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef RABBIT_STREAM_SETTLE_BEGIN group rabbit
+sdef RABBIT_STREAM_SETTLE_BEGIN match 500: com.rabbitmq.stream.impl.StreamProducer/doSend  (Lcom/rabbitmq/stream/Message;Lcom/rabbitmq/stream/ConfirmationHandler;)V, [a=0x0000,f=0x0019]
+sdef RABBIT_STREAM_SETTLE_BEGIN probe ENTER SpyArgProbe(MSG, 1)
+sdef RABBIT_STREAM_SETTLE_BEGIN probe ENTER SpyArgProbe(THIS, 0)
+sdef RABBIT_STREAM_SETTLE_BEGIN probe ENTER SpyTimeProbe(T1)
+sdef RABBIT_STREAM_SETTLE_BEGIN probe ERROR SpyTimeProbe(T2)
+sdef RABBIT_STREAM_SETTLE_BEGIN probe RETURN SpyTimeProbe(T2)
+sdef RABBIT_STREAM_TEMPLATE_SEND chain ENTER: LogicalFilterProcessor{mode=0, processors=[ConstValProcessor{dst="messaging.system", val="rabbitmq"}, ConstValProcessor{dst="messaging.operation.name", val="send"}]} | custom | custom | LogicalFilterProcessor{mode=0, processors=[LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="messaging"}, TraceAttrProcessor{attrs={"messaging.operation.name"="send", "messaging.operation.type"="send", "messaging.system"="rabbitmq", "network.protocol.name"="rabbitmq-stream", "span.kind"="PRODUCER"}, traceId="<null>", type=2}]}, TraceAttrProcessor{attrs={"messaging.destination.name"="DEST_NAME"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.message.id"="MSG_ID"}, traceId="<null>", type=1}, InjectContextProcessor{carrierField="MSG", logged=false, spanKind=3145728}]}
+sdef RABBIT_STREAM_TEMPLATE_SEND chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1} | TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
+sdef RABBIT_STREAM_TEMPLATE_SEND chain RETURN: custom | LogicalFilterProcessor{mode=0, processors=[LogicalFilterProcessor{mode=0, processors=[ComparatorProcessor{a="ERROR_TYPE", b=null, op=5, v=null}, TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1}, TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}]}]}
+sdef RABBIT_STREAM_TEMPLATE_SEND chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef RABBIT_STREAM_TEMPLATE_SEND group rabbit
+sdef RABBIT_STREAM_TEMPLATE_SEND guard rabbit.stream.publish
+sdef RABBIT_STREAM_TEMPLATE_SEND match 500: org.springframework.rabbit.stream.producer.RabbitStreamTemplate/send  (Lorg/springframework/amqp/core/Message;)**, [a=0x0001,f=0x0019]
+sdef RABBIT_STREAM_TEMPLATE_SEND probe ENTER SpyArgProbe(MSG, 1)
+sdef RABBIT_STREAM_TEMPLATE_SEND probe ENTER SpyArgProbe(THIS, 0)
+sdef RABBIT_STREAM_TEMPLATE_SEND probe ENTER SpyTimeProbe(T1)
+sdef RABBIT_STREAM_TEMPLATE_SEND probe ERROR SpyReturnProbe(ERR)
+sdef RABBIT_STREAM_TEMPLATE_SEND probe ERROR SpyTimeProbe(T2)
+sdef RABBIT_STREAM_TEMPLATE_SEND probe RETURN SpyReturnProbe(RET)
+sdef RABBIT_STREAM_TEMPLATE_SEND probe RETURN SpyTimeProbe(T2)
 sdef SPRING_RABBIT_CONFIRM chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[AsyncAttrProcessor{attrName="messaging.operation.name", keyField="PENDING", srcField="messaging.operation.name"}, AsyncAttrProcessor{attrName="messaging.rabbitmq.message.returned", keyField="PENDING", srcField="RETURNED"}, AsyncAttrProcessor{attrName="messaging.rabbitmq.message.return_code", keyField="PENDING", srcField="RETURN_CODE"}, AsyncAttrProcessor{attrName="messaging.rabbitmq.confirm.cause", keyField="PENDING", srcField="CAUSE"}, AsyncAttrProcessor{attrName="error.type", keyField="PENDING", srcField="ERROR_TYPE"}, AsyncEndProcessor{errorField="ERR", keyField="PENDING"}]} | CountProcessor{labelFields=["messaging.operation.name"]}
 sdef SPRING_RABBIT_CONFIRM chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef SPRING_RABBIT_CONFIRM group rabbit
@@ -168,3 +254,4 @@ tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
 trigger com.rabbitmq
 trigger org.springframework.amqp.rabbit
 trigger org.springframework.amqp.rabbitmq
+trigger org.springframework.rabbit.stream

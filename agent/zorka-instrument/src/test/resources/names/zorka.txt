@@ -73,6 +73,7 @@ messaging.kafka.dead_letter
 
 [values]
 messaging.destination.name=(temporary)
+network.protocol.name=rabbitmq-stream
 rpc.system=ejb
 rpc.system=rsocket
 job.system=quartz

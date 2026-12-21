@@ -147,10 +147,12 @@ properties, listener `process` traces continuing the sender's trace, `receive` S
 `org.apache.pulsar.spring`; options: [Pulsar](../probes/pulsar.md);
 
 * `messaging/rabbit` - RabbitMQ over AMQP 0-9-1 (spring-rabbit 3.0 to 4.2, amqp-client 5.16 to 5.37) and AMQP 1.0
-(RabbitMQ AMQP 1.0 client 0.8.0 and 1.7.0, spring-rabbitmq-client 4.0 to 4.2): publish Spans of `RabbitTemplate`,
-`basicPublish` and AMQP 1.0 `Publisher`s (from the publish to the broker's outcome), consumer roots of Spring listener
-containers, application `Consumer`s and AMQP 1.0 `MessageHandler`s (Probe Group `rabbit`); Module Triggers:
-`com.rabbitmq`, `org.springframework.amqp.rabbit`, `org.springframework.amqp.rabbitmq`;
+(RabbitMQ AMQP 1.0 client 0.8.0 and 1.7.0, spring-rabbitmq-client 4.0 to 4.2) and RabbitMQ Streams (stream-client
+0.8.0 to 1.12.0, spring-rabbit-stream 3.0 to 4.2): publish Spans of `RabbitTemplate`, `basicPublish`, AMQP 1.0
+`Publisher`s (from the publish to the broker's outcome), `RabbitStreamTemplate` and stream `Producer`s (with a
+confirmation Async Span), consumer roots of Spring listener containers, application `Consumer`s, AMQP 1.0
+`MessageHandler`s and stream consumers (Probe Group `rabbit`); Module Triggers: `com.rabbitmq`,
+`org.springframework.amqp.rabbit`, `org.springframework.amqp.rabbitmq`, `org.springframework.rabbit.stream`;
 options: [RabbitMQ](../probes/rabbit.md);
 
 * `apache/activemq` - Apache ActiveMQ: `activemq.health` Zabbix Key, creates `servers/jetty`; Module Trigger:
