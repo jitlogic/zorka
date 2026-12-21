@@ -50,6 +50,7 @@ import com.jitlogic.zorka.instrument.messaging.kafka.KafkaModule;
 import com.jitlogic.zorka.instrument.messaging.pulsar.PulsarModule;
 import com.jitlogic.zorka.instrument.messaging.rabbit.RabbitModule;
 import com.jitlogic.zorka.instrument.rest.RestModule;
+import com.jitlogic.zorka.instrument.security.SecurityModule;
 import com.jitlogic.zorka.instrument.servers.GlassfishModule;
 import com.jitlogic.zorka.instrument.servers.GrizzlyModule;
 import com.jitlogic.zorka.instrument.servers.JbossEjbModule;
@@ -122,6 +123,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("messaging/rabbit", "com.jitlogic.zorka.instrument.messaging.rabbit.RabbitModule", ctx -> new RabbitModule(ctx), "com.rabbitmq", "org.springframework.amqp.rabbit", "org.springframework.amqp.rabbitmq", "org.springframework.rabbit.stream"),
             ModuleCatalog.entry("metrics", "com.jitlogic.zorka.instrument.agent.MetricsModule", ctx -> new MetricsModule(ctx)),
             ModuleCatalog.entry("rest", "com.jitlogic.zorka.instrument.rest.RestModule", ctx -> new RestModule(ctx)),
+            ModuleCatalog.entry("security", "com.jitlogic.zorka.instrument.security.SecurityModule", ctx -> new SecurityModule(ctx), "org.springframework.security", "org.apereo.cas.client"),
             ModuleCatalog.entry("servers/glassfish", "com.jitlogic.zorka.instrument.servers.GlassfishModule", ctx -> new GlassfishModule(ctx), "com.sun.enterprise"),
             ModuleCatalog.entry("servers/grizzly", "com.jitlogic.zorka.instrument.servers.GrizzlyModule", ctx -> new GrizzlyModule(ctx), "org.glassfish.grizzly"),
             ModuleCatalog.entry("servers/jbossejb", "com.jitlogic.zorka.instrument.servers.JbossEjbModule", ctx -> new JbossEjbModule(ctx)),

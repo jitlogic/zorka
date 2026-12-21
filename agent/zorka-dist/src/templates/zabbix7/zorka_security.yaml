@@ -1,0 +1,446 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix families security.authentication, security.authorization and security.token (Probe Group security).
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: 1b310f0878084ce493c2ef3916745482
+    template: Zorka security
+    name: Zorka security
+    description: 'Spring Security authentication, authorization and token validation: Zabbix families security.authentication, security.authorization, security.token. Passive checks: link either this template or "Zorka security active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 1fdae77b28954b398a3ed547a9e75880
+      name: security.authentication calls
+      key: security.authentication.calls[]
+      history: 10d
+    - uuid: b5570a7d2c4343bebac98ebbf89e5833
+      name: security.authentication errors
+      key: security.authentication.errors[]
+      history: 10d
+    - uuid: b8b638cba59a427193a1b14867058d86
+      name: security.authentication total time
+      key: security.authentication.time[]
+      history: 10d
+      units: ms
+    - uuid: 1faa2df2274c422e863b900268b5bcbd
+      name: security.authentication max time
+      key: security.authentication.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: bd5e59d9925e4c6eaee5a1e64b991f7f
+      name: security.authentication average time (1 min)
+      key: security.authentication.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 7520e983b76d4e358e99a0c5c1c11ccd
+      name: security.authentication average time (5 min)
+      key: security.authentication.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: c66cd0596a4045f7ae37b0c8175eeda3
+      name: security.authentication average time (15 min)
+      key: security.authentication.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 738627207e3e487f9aae40148c63a5eb
+      name: security.authentication peak threads
+      key: security.authentication.threads[]
+      history: 10d
+    - uuid: acff2495edfb41dabaeff9a6293dbaef
+      name: security.authorization decisions
+      key: security.authorization.count[]
+      history: 10d
+    - uuid: 68d2b9bdff7a45ccb43980a75380e060
+      name: security.token calls
+      key: security.token.calls[]
+      history: 10d
+    - uuid: bdb3d5149149488bb77c7a5b86e22f11
+      name: security.token errors
+      key: security.token.errors[]
+      history: 10d
+    - uuid: 6665d5e256b94c2cb64787b18cf83f1e
+      name: security.token total time
+      key: security.token.time[]
+      history: 10d
+      units: ms
+    - uuid: 9b21bc67626247f394c891aaaa11bc9c
+      name: security.token max time
+      key: security.token.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: f68d8f3585f04cfbb2f9bb0c1575eb5d
+      name: security.token average time (1 min)
+      key: security.token.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 15fbf47e28c6483c872989c750b5203c
+      name: security.token average time (5 min)
+      key: security.token.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 50d230fa629b4b5fbeb49cad9c8dbc9a
+      name: security.token average time (15 min)
+      key: security.token.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: bb81cd3bd1d44985815d69945e7d0056
+      name: security.token peak threads
+      key: security.token.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: 87dcce5e9c5a42bf993d9e7c80748844
+      name: security.authentication discovery
+      key: security.authentication.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of security.authentication: security.authentication.mechanism.'
+      item_prototypes:
+      - uuid: 45cc8f66cab641e88b7bb00a8120d30e
+        name: security.authentication calls {#MECHANISM}
+        key: security.authentication.calls[{#MECHANISM}]
+        history: 10d
+      - uuid: 33ff17f4460344c4a6faf8582d58990d
+        name: security.authentication errors {#MECHANISM}
+        key: security.authentication.errors[{#MECHANISM}]
+        history: 10d
+      - uuid: 15acb1758c9647baab4339f57e2d197e
+        name: security.authentication total time {#MECHANISM}
+        key: security.authentication.time[{#MECHANISM}]
+        history: 10d
+        units: ms
+      - uuid: 5a0b15086c5e4ec6b9d34506a4348aa4
+        name: security.authentication max time {#MECHANISM}
+        key: security.authentication.max[{#MECHANISM}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 75278724980e454d96fe40f00afa9da8
+        name: security.authentication average time (1 min) {#MECHANISM}
+        key: security.authentication.avg1[{#MECHANISM}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 9840e3cb21f646c89210a74f1b401624
+        name: security.authentication average time (5 min) {#MECHANISM}
+        key: security.authentication.avg5[{#MECHANISM}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 2732d1a05d154fadb98df5be51dc6254
+        name: security.authentication average time (15 min) {#MECHANISM}
+        key: security.authentication.avg15[{#MECHANISM}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: aa217e6ceef64f35a228940ff9a36b2a
+        name: security.authentication peak threads {#MECHANISM}
+        key: security.authentication.threads[{#MECHANISM}]
+        history: 10d
+    - uuid: a0c570e5c1694d8180f7794c0f87f419
+      name: security.authorization discovery
+      key: security.authorization.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of security.authorization: security.authorization.decision.'
+      item_prototypes:
+      - uuid: 6c41caf3891549ad8770c6bcb6afd10c
+        name: security.authorization decisions {#DECISION}
+        key: security.authorization.count[{#DECISION}]
+        history: 10d
+    - uuid: 871aca1978854fd2a287264d6f853cd8
+      name: security.token discovery
+      key: security.token.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of security.token: security.token.type.'
+      item_prototypes:
+      - uuid: 7a88e839b61640ef854813fa9002d6f9
+        name: security.token calls {#TYPE}
+        key: security.token.calls[{#TYPE}]
+        history: 10d
+      - uuid: b89b2ff9b9c742a9b2c80b791f05962d
+        name: security.token errors {#TYPE}
+        key: security.token.errors[{#TYPE}]
+        history: 10d
+      - uuid: 7345c25d05b74ecf9f0358f6133b837e
+        name: security.token total time {#TYPE}
+        key: security.token.time[{#TYPE}]
+        history: 10d
+        units: ms
+      - uuid: ef6bcac7a17c48e694b5c2ff3ab357d6
+        name: security.token max time {#TYPE}
+        key: security.token.max[{#TYPE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 2937d3a8118c4da4a6b0eb562601d56b
+        name: security.token average time (1 min) {#TYPE}
+        key: security.token.avg1[{#TYPE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: dc592bb46de040128edbd1440b3fb81d
+        name: security.token average time (5 min) {#TYPE}
+        key: security.token.avg5[{#TYPE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 5f5fbd8986ce401eb688d989b60c372b
+        name: security.token average time (15 min) {#TYPE}
+        key: security.token.avg15[{#TYPE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 5421f28574024a5bba6017511111e541
+        name: security.token peak threads {#TYPE}
+        key: security.token.threads[{#TYPE}]
+        history: 10d
+  - uuid: 9fc9e358d560451fa0b43560ba1e288f
+    template: Zorka security active
+    name: Zorka security active
+    description: 'Spring Security authentication, authorization and token validation: Zabbix families security.authentication, security.authorization, security.token. Active checks: link either this template or "Zorka security", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 174a5d44562546c28518b13fc83b0ff8
+      name: security.authentication calls
+      type: ZABBIX_ACTIVE
+      key: security.authentication.calls[]
+      history: 10d
+    - uuid: 9540cc0fb2654a1387c62636032eeab1
+      name: security.authentication errors
+      type: ZABBIX_ACTIVE
+      key: security.authentication.errors[]
+      history: 10d
+    - uuid: 111c919cb75e43a2aeb26ead1038c2d8
+      name: security.authentication total time
+      type: ZABBIX_ACTIVE
+      key: security.authentication.time[]
+      history: 10d
+      units: ms
+    - uuid: 1ec48abf8314439e82c39095856d1201
+      name: security.authentication max time
+      type: ZABBIX_ACTIVE
+      key: security.authentication.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 75810ccbb58840d2bbbc3ce0a72f21cd
+      name: security.authentication average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: security.authentication.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 5470194169f448f9a41ca9edd3ba914a
+      name: security.authentication average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: security.authentication.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: edbe83623f6f4952aeef0e213a440409
+      name: security.authentication average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: security.authentication.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 9255b550ef294e9dbd01389d70152b0a
+      name: security.authentication peak threads
+      type: ZABBIX_ACTIVE
+      key: security.authentication.threads[]
+      history: 10d
+    - uuid: e59264af729e4cea89c7c5da7f019da2
+      name: security.authorization decisions
+      type: ZABBIX_ACTIVE
+      key: security.authorization.count[]
+      history: 10d
+    - uuid: 73f9fda6c4e842bc80c58d76c11c4d93
+      name: security.token calls
+      type: ZABBIX_ACTIVE
+      key: security.token.calls[]
+      history: 10d
+    - uuid: 6ae2b524f3f549d1b9b00a9b89642c45
+      name: security.token errors
+      type: ZABBIX_ACTIVE
+      key: security.token.errors[]
+      history: 10d
+    - uuid: a3f80a85ba414a12957aeda1823caeee
+      name: security.token total time
+      type: ZABBIX_ACTIVE
+      key: security.token.time[]
+      history: 10d
+      units: ms
+    - uuid: a0c4f9ea3e054e72adbb38e52e98e018
+      name: security.token max time
+      type: ZABBIX_ACTIVE
+      key: security.token.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 406f7a04bc4740cabff526ed13b790ec
+      name: security.token average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: security.token.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 732b8bb45540479a9a5b0f99dc7349fc
+      name: security.token average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: security.token.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: f03f18a186be45d5a6a1f5c7e185ae30
+      name: security.token average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: security.token.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 81a6c1940612492d83711e35e27a2a9c
+      name: security.token peak threads
+      type: ZABBIX_ACTIVE
+      key: security.token.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: f39f4e88c94f47c8af9148e0476d38ad
+      name: security.authentication discovery
+      type: ZABBIX_ACTIVE
+      key: security.authentication.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of security.authentication: security.authentication.mechanism.'
+      item_prototypes:
+      - uuid: c17e4fb202b449418218838d383b5bbb
+        name: security.authentication calls {#MECHANISM}
+        type: ZABBIX_ACTIVE
+        key: security.authentication.calls[{#MECHANISM}]
+        history: 10d
+      - uuid: ece7887451da44118cd000f9364a8b5d
+        name: security.authentication errors {#MECHANISM}
+        type: ZABBIX_ACTIVE
+        key: security.authentication.errors[{#MECHANISM}]
+        history: 10d
+      - uuid: a2e21078a7b841c5a8b60f212d412e12
+        name: security.authentication total time {#MECHANISM}
+        type: ZABBIX_ACTIVE
+        key: security.authentication.time[{#MECHANISM}]
+        history: 10d
+        units: ms
+      - uuid: d402c67754bf4982bca26b1f9107d597
+        name: security.authentication max time {#MECHANISM}
+        type: ZABBIX_ACTIVE
+        key: security.authentication.max[{#MECHANISM}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: bfa64c8a29e94eab935eb853bd73b68c
+        name: security.authentication average time (1 min) {#MECHANISM}
+        type: ZABBIX_ACTIVE
+        key: security.authentication.avg1[{#MECHANISM}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 44f6d0bb044e400bb4af23d798f373cf
+        name: security.authentication average time (5 min) {#MECHANISM}
+        type: ZABBIX_ACTIVE
+        key: security.authentication.avg5[{#MECHANISM}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: a93d5f58ab824f669c7fbe6daeee6b50
+        name: security.authentication average time (15 min) {#MECHANISM}
+        type: ZABBIX_ACTIVE
+        key: security.authentication.avg15[{#MECHANISM}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: f2b45ae500e1492faf4cd166e72ba9c2
+        name: security.authentication peak threads {#MECHANISM}
+        type: ZABBIX_ACTIVE
+        key: security.authentication.threads[{#MECHANISM}]
+        history: 10d
+    - uuid: dca3ab172094455f80b4496c53660c6f
+      name: security.authorization discovery
+      type: ZABBIX_ACTIVE
+      key: security.authorization.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of security.authorization: security.authorization.decision.'
+      item_prototypes:
+      - uuid: 004d14cd348c469ab87ce67b5a7a71a8
+        name: security.authorization decisions {#DECISION}
+        type: ZABBIX_ACTIVE
+        key: security.authorization.count[{#DECISION}]
+        history: 10d
+    - uuid: 811f450dce5a41dbbb354e7ae002f858
+      name: security.token discovery
+      type: ZABBIX_ACTIVE
+      key: security.token.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of security.token: security.token.type.'
+      item_prototypes:
+      - uuid: 7748fcaf815f4b4aab0f56e694896c17
+        name: security.token calls {#TYPE}
+        type: ZABBIX_ACTIVE
+        key: security.token.calls[{#TYPE}]
+        history: 10d
+      - uuid: d34502d425c14d08857aebc80e1b64cb
+        name: security.token errors {#TYPE}
+        type: ZABBIX_ACTIVE
+        key: security.token.errors[{#TYPE}]
+        history: 10d
+      - uuid: a2a58bdb4ec34a5387d017995b1735b6
+        name: security.token total time {#TYPE}
+        type: ZABBIX_ACTIVE
+        key: security.token.time[{#TYPE}]
+        history: 10d
+        units: ms
+      - uuid: 0eda6a289ad5421f88aa8ff9a8a1a52d
+        name: security.token max time {#TYPE}
+        type: ZABBIX_ACTIVE
+        key: security.token.max[{#TYPE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 1172366bb6d24fc492cf04401ebe2d73
+        name: security.token average time (1 min) {#TYPE}
+        type: ZABBIX_ACTIVE
+        key: security.token.avg1[{#TYPE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 53c348950256478cadb5cf46e19fdc83
+        name: security.token average time (5 min) {#TYPE}
+        type: ZABBIX_ACTIVE
+        key: security.token.avg5[{#TYPE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 1cb4b25891134997b2312bef89588739
+        name: security.token average time (15 min) {#TYPE}
+        type: ZABBIX_ACTIVE
+        key: security.token.avg15[{#TYPE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: e9f845ee1582485e83f19b82287c54b3
+        name: security.token peak threads {#TYPE}
+        type: ZABBIX_ACTIVE
+        key: security.token.threads[{#TYPE}]
+        history: 10d

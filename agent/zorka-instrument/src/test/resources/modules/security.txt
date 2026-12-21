@@ -1,0 +1,63 @@
+group security optional=no enabled=yes
+metric call security.authentication.duration unit=s zabbix=security.authentication labels=security.authentication.mechanism group=security
+metric call security.token.validation.duration unit=s zabbix=security.token labels=security.token.type group=security
+metric counter security.authorization.decisions unit={decision} zabbix=security.authorization labels=security.authorization.decision group=security
+requires tracer
+sdef SECURITY_AUTHENTICATION chain ENTER: custom
+sdef SECURITY_AUTHENTICATION chain ERROR: custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"security.authentication.mechanism"="SEC_MECH"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"security.authentication.outcome"="SEC_OUTCOME"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"security.authentication.failure_reason"="SEC_REASON"}, traceId="<null>", type=1}]}
+sdef SECURITY_AUTHENTICATION chain RETURN: custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"security.authentication.mechanism"="SEC_MECH"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"security.authentication.outcome"="SEC_OUTCOME"}, traceId="<null>", type=1}]}
+sdef SECURITY_AUTHENTICATION chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["SEC_MECH"], timeField="T"}
+sdef SECURITY_AUTHENTICATION group security
+sdef SECURITY_AUTHENTICATION guard security.authentication
+sdef SECURITY_AUTHENTICATION match 500: org.springframework.security.authentication.AuthenticationManager/authenticate  (Lorg/springframework/security/core/Authentication;**)**, [a=0x0001,f=0x101c]
+sdef SECURITY_AUTHENTICATION probe ENTER SpyArgProbe(SEC_ARG, 1)
+sdef SECURITY_AUTHENTICATION probe ENTER SpyTimeProbe(T1)
+sdef SECURITY_AUTHENTICATION probe ERROR SpyReturnProbe(SEC_ERR)
+sdef SECURITY_AUTHENTICATION probe ERROR SpyTimeProbe(T2)
+sdef SECURITY_AUTHENTICATION probe RETURN SpyReturnProbe(SEC_RET)
+sdef SECURITY_AUTHENTICATION probe RETURN SpyTimeProbe(T2)
+sdef SECURITY_AUTHORIZATION chain ERROR: ConstValProcessor{dst="SEC_DECISION", val="error"}
+sdef SECURITY_AUTHORIZATION chain RETURN: custom | TraceAttrProcessor{attrs={"security.authorization.decision"="SEC_DENIED"}, traceId="<null>", type=1}
+sdef SECURITY_AUTHORIZATION chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CountProcessor{labelFields=["SEC_DECISION"]}
+sdef SECURITY_AUTHORIZATION group security
+sdef SECURITY_AUTHORIZATION guard security.authorization
+sdef SECURITY_AUTHORIZATION match 500: org.springframework.security.authorization.AuthorizationManager/authorize  (Ljava/util/function/Supplier;****)**, [a=0x0001,f=0x101c]
+sdef SECURITY_AUTHORIZATION match 500: org.springframework.security.authorization.AuthorizationManager/check  (Ljava/util/function/Supplier;****)**, [a=0x0001,f=0x101c]
+sdef SECURITY_AUTHORIZATION probe ENTER SpyTimeProbe(T1)
+sdef SECURITY_AUTHORIZATION probe ERROR SpyTimeProbe(T2)
+sdef SECURITY_AUTHORIZATION probe RETURN SpyReturnProbe(SEC_RET)
+sdef SECURITY_AUTHORIZATION probe RETURN SpyTimeProbe(T2)
+sdef SECURITY_TOKEN_JWT chain ENTER: ConstValProcessor{dst="SEC_TYPE", val="jwt"}
+sdef SECURITY_TOKEN_JWT chain ERROR: custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"security.token.type"="SEC_TYPE"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"security.token.outcome"="SEC_OUTCOME"}, traceId="<null>", type=1}]}
+sdef SECURITY_TOKEN_JWT chain RETURN: ConstValProcessor{dst="SEC_OUTCOME", val="valid"} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"security.token.type"="SEC_TYPE"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"security.token.outcome"="SEC_OUTCOME"}, traceId="<null>", type=1}]}
+sdef SECURITY_TOKEN_JWT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["SEC_TYPE"], timeField="T"}
+sdef SECURITY_TOKEN_JWT group security
+sdef SECURITY_TOKEN_JWT guard security.token
+sdef SECURITY_TOKEN_JWT match 500: org.springframework.security.oauth2.jwt.JwtDecoder/decode  (Ljava/lang/String;**)**, [a=0x0001,f=0x101c]
+sdef SECURITY_TOKEN_JWT probe ENTER SpyTimeProbe(T1)
+sdef SECURITY_TOKEN_JWT probe ERROR SpyReturnProbe(SEC_ERR)
+sdef SECURITY_TOKEN_JWT probe ERROR SpyTimeProbe(T2)
+sdef SECURITY_TOKEN_JWT probe RETURN SpyTimeProbe(T2)
+sdef SECURITY_TOKEN_OPAQUE chain ENTER: ConstValProcessor{dst="SEC_TYPE", val="opaque"}
+sdef SECURITY_TOKEN_OPAQUE chain ERROR: custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"security.token.type"="SEC_TYPE"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"security.token.outcome"="SEC_OUTCOME"}, traceId="<null>", type=1}]}
+sdef SECURITY_TOKEN_OPAQUE chain RETURN: ConstValProcessor{dst="SEC_OUTCOME", val="valid"} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"security.token.type"="SEC_TYPE"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"security.token.outcome"="SEC_OUTCOME"}, traceId="<null>", type=1}]}
+sdef SECURITY_TOKEN_OPAQUE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["SEC_TYPE"], timeField="T"}
+sdef SECURITY_TOKEN_OPAQUE group security
+sdef SECURITY_TOKEN_OPAQUE guard security.token
+sdef SECURITY_TOKEN_OPAQUE match 500: org.springframework.security.oauth2.server.resource.introspection.OpaqueTokenIntrospector/introspect  (Ljava/lang/String;**)**, [a=0x0001,f=0x101c]
+sdef SECURITY_TOKEN_OPAQUE probe ENTER SpyTimeProbe(T1)
+sdef SECURITY_TOKEN_OPAQUE probe ERROR SpyReturnProbe(SEC_ERR)
+sdef SECURITY_TOKEN_OPAQUE probe ERROR SpyTimeProbe(T2)
+sdef SECURITY_TOKEN_OPAQUE probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.proxy.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger org.apereo.cas.client
+trigger org.springframework.security

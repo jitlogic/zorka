@@ -198,6 +198,10 @@ Trigger: `org.springframework.ldap`; options: [LDAP](../probes/ldap.md);
 
 * `libs/unboundid` - UnboundID LDAP SDK tracing; Module Trigger: `com.unboundid.ldap`; options: [LDAP](../probes/ldap.md);
 
+* `security` - Spring Security authentication outcomes, authorization decisions and JWT/opaque token validation as
+attributes on the current Span and metrics (Probe Group `security`); Module Triggers: `org.springframework.security`,
+`org.apereo.cas.client`; options: [Security](../probes/security.md);
+
 ### Libraries and languages
 
 * `libs/spring` - creates `libs/spring5`, which registers the hooks for Spring 5, 6 and 7 (the key `spring.version`

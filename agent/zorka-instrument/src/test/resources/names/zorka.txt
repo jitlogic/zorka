@@ -74,6 +74,12 @@ messaging.amqp.disposition
 messaging.pulsar.message.redelivery_count
 messaging.kafka.delivery_attempt
 messaging.kafka.dead_letter
+security.authentication.mechanism
+security.authentication.outcome
+security.authentication.failure_reason
+security.authorization.decision
+security.token.type
+security.token.outcome
 
 [values]
 messaging.destination.name=(temporary)
@@ -117,6 +123,9 @@ messaging.kafka.listener.failed_attempts
 messaging.kafka.dlt.messages
 messaging.rabbitmq.confirms
 messaging.rabbitmq.returns
+security.authentication.duration
+security.authorization.decisions
+security.token.validation.duration
 
 [zabbix]
 messaging.process
@@ -155,3 +164,6 @@ messaging.kafka.failed_attempts
 messaging.kafka.dlt
 messaging.rabbitmq.confirms
 messaging.rabbitmq.returns
+security.authentication
+security.authorization
+security.token

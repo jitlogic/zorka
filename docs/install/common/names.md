@@ -163,6 +163,18 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `messaging.kafka.dead_letter`: Kafka: `true` on the `process` Span in which a Spring Kafka `DeadLetterPublishingRecoverer` published the failed record to its dead-letter topic (OpenTelemetry has no attribute for it).
 
+* `security.authentication.mechanism`: how a Spring Security authentication was attempted, from the class of the request token: `password` (form login and HTTP Basic alike), `bearer`, `pre_authenticated`, `remember_me`, `one_time_token`, `anonymous` or `other`; on the current Span (the `http` server Span in the filter chain) and label of `security.authentication.duration`. OpenTelemetry has no authentication convention.
+
+* `security.authentication.outcome`: the outcome of that authentication, on the current Span: `success`, `failure` (an exception) or `none` (no result).
+
+* `security.authentication.failure_reason`: the class name of the exception of a failed authentication (`org.springframework.security.authentication.BadCredentialsException`), on the current Span.
+
+* `security.authorization.decision`: set on the current Span only when a Spring Security authorization decision is `denied`, so a later grant never clears it; label of `security.authorization.decisions` with `granted`, `denied`, `abstain` (no decision) and `error`.
+
+* `security.token.type`: the kind of bearer token validated, on the current Span and label of `security.token.validation.duration`: `jwt` or `opaque`.
+
+* `security.token.outcome`: the outcome of the token validation, on the current Span: `valid`, `invalid` (a bad, expired or inactive token) or `error` (any other failure, such as a failed key fetch).
+
 ## Attribute values
 
 * `rpc.system=ejb`: `rpc.system` of an Enterprise JavaBeans call.
@@ -221,6 +233,12 @@ RSocket.
 * `graphql.server.request.duration`: the duration in seconds of Spring GraphQL executions, by `graphql.operation.type` and `graphql.operation.name` (`(anonymous)` for an unnamed operation or none selected; Zabbix family `graphql.server`).
 
 * `http.server.stream.duration`: the duration in seconds of streaming server responses, from the start of the stream to the request's terminal event, by `http.request.method`, `http.route` (`(unmatched)` without one) and `http.response.stream.close` (Zabbix family `http.server.stream`). Streaming requests are not in `http.server.request.duration`.
+
+* `security.authentication.duration`: the duration in seconds of Spring Security authentications (`AuthenticationManager.authenticate`, the outermost on a thread), by `security.authentication.mechanism`; failures are its errors with `error.type` = the exception class name (Zabbix family `security.authentication`).
+
+* `security.authorization.decisions`: Spring Security authorization decisions (a counter), by `security.authorization.decision` (Zabbix family `security.authorization`).
+
+* `security.token.validation.duration`: the duration in seconds of bearer-token validations (JWT decode, opaque introspection), by `security.token.type`; invalid tokens and other failures are its errors with `error.type` = the exception class name (Zabbix family `security.token`).
 
 * `http.client.connection.max`: the most connections an HTTP client pool may hold, per `http.client.connection.pool.name` (a gauge; Zabbix family `http.client.pool`).
 
@@ -295,6 +313,12 @@ RSocket.
 * `soap.server`: the same keys for `soap.server.request.duration` (labels `rpc.service`, `rpc.method`).
 
 * `graphql.server`: keys of `graphql.server.request.duration`: `graphql.server.calls|errors|time|max|avg1|avg5|avg15|threads[<type>,<name>]` and `graphql.server.discovery` (macros `{#TYPE}`, `{#NAME}`); template `zorka_graphql.yaml`.
+
+* `security.authentication`: keys of `security.authentication.duration`: `security.authentication.calls|errors|time|max|avg1|avg5|avg15|threads[<mechanism>]` and `security.authentication.discovery` (macro `{#MECHANISM}`); template `zorka_security.yaml`.
+
+* `security.authorization`: keys of `security.authorization.decisions` (a counter): `security.authorization.count[<decision>]` and `security.authorization.discovery` (macro `{#DECISION}`); template `zorka_security.yaml`.
+
+* `security.token`: keys of `security.token.validation.duration`, as `security.authentication`: `security.token.calls|errors|time|max|avg1|avg5|avg15|threads[<type>]` and `security.token.discovery` (macro `{#TYPE}`); template `zorka_security.yaml`.
 
 * `messaging.pulsar.nacked`: keys of `messaging.pulsar.nacked.messages`: `messaging.pulsar.nacked.count[<destination>,<group>]` and `messaging.pulsar.nacked.discovery` (macros `{#MESSAGING_DESTINATION_NAME}`, `{#MESSAGING_CONSUMER_GROUP_NAME}`); template `zorka_pulsar.yaml`.
 
