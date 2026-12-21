@@ -5,7 +5,7 @@ import org.apache.kafka.common.TopicPartition;
 import java.util.List;
 import java.util.Map;
 
-public class ConsumerRecords<K, V> {
+public class ConsumerRecords<K, V> implements Iterable<ConsumerRecord<K, V>> {
 
     private final Map<TopicPartition, List<ConsumerRecord<K, V>>> records;
 
@@ -19,6 +19,15 @@ public class ConsumerRecords<K, V> {
             count += recs.size();
         }
         return count;
+    }
+
+    @Override
+    public java.util.Iterator<ConsumerRecord<K, V>> iterator() {
+        List<ConsumerRecord<K, V>> all = new java.util.ArrayList<ConsumerRecord<K, V>>();
+        for (List<ConsumerRecord<K, V>> recs : records.values()) {
+            all.addAll(recs);
+        }
+        return all.iterator();
     }
 
     public boolean isEmpty() {

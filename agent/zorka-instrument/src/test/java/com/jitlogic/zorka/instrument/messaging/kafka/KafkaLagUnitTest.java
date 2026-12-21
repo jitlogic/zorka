@@ -44,6 +44,22 @@ public class KafkaLagUnitTest extends KafkaLagTestBase {
     }
 
     @Test
+    public void theLagOfReplyTopicsIsOneTemporarySeriesPerGroup() {
+        start();
+        f.module(KafkaModule.class).replyTopics.register("replies.a");
+        f.module(KafkaModule.class).replyTopics.register("replies.b");
+        Object r = call("registry");
+        call("lag", r, "replies.a-0.records-lag", 2.0);
+        call("lag", r, "replies.b-0.records-lag", 3.0);
+        call("lag", r, "orders-0.records-lag", 7.0);
+        Object c = call("consumer", "classic", "g", r);
+        cycle();
+        assertEquals(map("[g, (temporary)]", 5, "[g, orders]", 7), series(LAG));
+        assertEquals(5.0, f.zabbix("messaging.kafka.consumer.lag.value[g,(temporary)]"));
+        reachable(c);
+    }
+
+    @Test
     public void legacyConsumersAreSummedPerGroupAndTopic() {
         sumsPerGroupAndTopic("legacy");
     }

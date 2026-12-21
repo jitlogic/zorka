@@ -92,6 +92,10 @@ public abstract class KafkaTestBase {
         return f.module(KafkaModule.class).client;
     }
 
+    protected KafkaReplyTopics replyTopics() {
+        return f.module(KafkaModule.class).replyTopics;
+    }
+
     protected String name(int symbol) {
         return f.symbols().symbolName(symbol);
     }

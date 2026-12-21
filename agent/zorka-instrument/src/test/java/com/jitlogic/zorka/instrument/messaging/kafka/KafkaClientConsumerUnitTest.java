@@ -62,6 +62,18 @@ public class KafkaClientConsumerUnitTest extends KafkaTestBase {
     }
 
     @Test
+    public void aPollOfAReplyTopicCountsItUnderTheTemporaryLabel() {
+        replyTopics().register("payments");
+
+        run("poll", "classic", "billing", false, TWO_TOPICS, new int[]{3, 2}, null);
+
+        Map<String, Long> expected = new TreeMap<String, Long>();
+        expected.put("[kafka, poll, orders, billing]", 3L);
+        expected.put("[kafka, poll, (temporary), billing]", 2L);
+        assertEquals(expected, series(CONSUMED));
+    }
+
+    @Test
     public void withoutAGroupTheLabelIsAbsent() {
         run("poll", "async", null, false, new String[]{"orders"}, new int[]{4}, null);
 

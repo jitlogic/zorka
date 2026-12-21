@@ -32,7 +32,7 @@ public class KafkaModuleGroupUnitTest {
         f = b.start();
         Set<String> ret = new TreeSet<String>();
         for (String name : f.sdefs().keySet()) {
-            if (name.startsWith("KAFKA_")) {
+            if (name.startsWith("KAFKA_") || name.startsWith("SPRING_KAFKA_")) {
                 ret.add(name);
             }
         }
@@ -40,9 +40,11 @@ public class KafkaModuleGroupUnitTest {
     }
 
     @Test
-    public void byDefaultTheGroupRegistersItsSixProbes() {
-        assertEquals(new TreeSet<String>(Arrays.asList("KAFKA_COMMIT", "KAFKA_CONSUMER_INIT", "KAFKA_POLL", "KAFKA_SEND", "KAFKA_SEND_ACK",
-            "KAFKA_SEND_BEGIN")), kafkaProbes(true));
+    public void byDefaultTheGroupRegistersItsClientLagAndSpringProbes() {
+        assertEquals(new TreeSet<String>(Arrays.asList("KAFKA_COMMIT", "KAFKA_CONSUMER_INIT", "KAFKA_POLL",
+            "KAFKA_SEND", "KAFKA_SEND_ACK", "KAFKA_SEND_BEGIN", "SPRING_KAFKA_BATCH", "SPRING_KAFKA_BATCH_FAIL",
+            "SPRING_KAFKA_DLT", "SPRING_KAFKA_RECORD", "SPRING_KAFKA_RECORD_FAIL", "SPRING_KAFKA_REQUEST")),
+            kafkaProbes(true));
     }
 
     @Test
@@ -53,8 +55,9 @@ public class KafkaModuleGroupUnitTest {
     }
 
     @Test
-    public void withoutTheTracerOnlyTheConsumerMetricProbesAreRegistered() {
-        assertEquals(new TreeSet<String>(Arrays.asList("KAFKA_COMMIT", "KAFKA_CONSUMER_INIT", "KAFKA_POLL")),
-            kafkaProbes(false));
+    public void withoutTheTracerOnlyTheConsumerMetricLagAndSpringProbesAreRegistered() {
+        assertEquals(new TreeSet<String>(Arrays.asList("KAFKA_COMMIT", "KAFKA_CONSUMER_INIT", "KAFKA_POLL",
+            "SPRING_KAFKA_BATCH", "SPRING_KAFKA_BATCH_FAIL", "SPRING_KAFKA_DLT", "SPRING_KAFKA_RECORD",
+            "SPRING_KAFKA_RECORD_FAIL", "SPRING_KAFKA_REQUEST")), kafkaProbes(false));
     }
 }

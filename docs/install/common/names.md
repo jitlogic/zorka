@@ -145,6 +145,10 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `messaging.pulsar.message.redelivery_count`: Pulsar: how often a message was delivered before (`Message.getRedeliveryCount()`), on its `process` or `receive` Span when above 0 (OpenTelemetry has no attribute for it).
 
+* `messaging.kafka.delivery_attempt`: Kafka: the attempt number of a record on its `process` Span, 1 plus the failed attempts the agent saw for the same group, topic, partition and offset in this process (OpenTelemetry has no attribute for it).
+
+* `messaging.kafka.dead_letter`: Kafka: `true` on the `process` Span in which a Spring Kafka `DeadLetterPublishingRecoverer` published the failed record to its dead-letter topic (OpenTelemetry has no attribute for it).
+
 ## Attribute values
 
 * `rpc.system=ejb`: `rpc.system` of an Enterprise JavaBeans call.
@@ -204,6 +208,10 @@ RSocket.
 
 * `messaging.kafka.consumer.rebalances`: the rebalances of Kafka consumers, per `messaging.consumer.group.name`, failed ones with `error.type=_OTHER` (a counter fed by the clients' `rebalance-total` and `failed-rebalance-total`; Zabbix family `messaging.kafka.consumer.rebalances`).
 
+* `messaging.kafka.listener.failed_attempts`: the number of failed attempts of Spring Kafka listeners, by `messaging.destination.name` (the topic), `messaging.consumer.group.name` and `error.type` (the root cause of the listener's exception; Zabbix family `messaging.kafka.failed_attempts`).
+
+* `messaging.kafka.dlt.messages`: the number of records Spring Kafka's `DeadLetterPublishingRecoverer` published to a dead-letter topic, by `messaging.destination.name` (the original topic), `messaging.consumer.group.name` and `error.type` (set when the dead-letter publish failed; Zabbix family `messaging.kafka.dlt`).
+
 * `zorka.tag.duration`: the duration in seconds of calls, by `zorka.tag.group` and `zorka.tag` (Zabbix family `zorka.tag`), e.g. per tag of a classifier (`http.tags`).
 
 ## Zabbix key families
@@ -257,6 +265,10 @@ RSocket.
 * `messaging.pulsar.nacked`: keys of `messaging.pulsar.nacked.messages`: `messaging.pulsar.nacked.count[<destination>,<group>]` and `messaging.pulsar.nacked.discovery` (macros `{#MESSAGING_DESTINATION_NAME}`, `{#MESSAGING_CONSUMER_GROUP_NAME}`); template `zorka_pulsar.yaml`.
 
 * `messaging.pulsar.redelivered`: keys of `messaging.pulsar.redelivered.messages`, as `messaging.pulsar.nacked`: `messaging.pulsar.redelivered.count[<destination>,<group>]`, `messaging.pulsar.redelivered.discovery`.
+
+* `messaging.kafka.failed_attempts`: keys of `messaging.kafka.listener.failed_attempts`: `messaging.kafka.failed_attempts.count[<destination>,<group>]` (summed over `error.type`) and `messaging.kafka.failed_attempts.discovery` (macros `{#MESSAGING_DESTINATION_NAME}`, `{#MESSAGING_CONSUMER_GROUP_NAME}`); template `zorka_kafka.yaml`.
+
+* `messaging.kafka.dlt`: keys of `messaging.kafka.dlt.messages`, as `messaging.kafka.failed_attempts`: `messaging.kafka.dlt.count[<destination>,<group>]`, `messaging.kafka.dlt.discovery`.
 
 * `activemq`: keys that read the ActiveMQ broker itself (`activemq.health`).
 

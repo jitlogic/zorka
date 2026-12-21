@@ -65,6 +65,8 @@ graphql.operation.error_count
 http.client.connection.pool.name
 messaging.amqp.disposition
 messaging.pulsar.message.redelivery_count
+messaging.kafka.delivery_attempt
+messaging.kafka.dead_letter
 
 [values]
 messaging.destination.name=(temporary)
@@ -97,6 +99,8 @@ messaging.pulsar.nacked.messages
 messaging.pulsar.redelivered.messages
 messaging.kafka.consumer.lag
 messaging.kafka.consumer.rebalances
+messaging.kafka.listener.failed_attempts
+messaging.kafka.dlt.messages
 
 [zabbix]
 messaging.process
@@ -130,3 +134,5 @@ messaging.pulsar.nacked
 messaging.pulsar.redelivered
 messaging.kafka.consumer.lag
 messaging.kafka.consumer.rebalances
+messaging.kafka.failed_attempts
+messaging.kafka.dlt

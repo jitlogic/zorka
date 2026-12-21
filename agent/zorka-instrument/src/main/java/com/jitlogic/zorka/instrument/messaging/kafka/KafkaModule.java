@@ -24,8 +24,9 @@ import com.jitlogic.zorka.instrument.messaging.MessagingMetrics;
 /**
  * Kafka (Module {@code messaging/kafka}, Probe Group {@code kafka}): the kafka-clients producer and consumer
  * ({@link KafkaClientProbes}), the consumer lag and rebalance counts read from the clients' own registries
- * ({@link KafkaLagProbes}) and reactor-kafka's receiver ({@link ReactorKafkaProbes}). Each Probe class of the
- * group is registered here; the shared messaging metrics are declared once, on the group.
+ * ({@link KafkaLagProbes}), reactor-kafka's receiver ({@link ReactorKafkaProbes}) and the spring-kafka listener
+ * containers ({@link SpringKafkaProbes}). Each Probe class of the group is registered here; the shared messaging
+ * metrics are declared once, on the group.
  */
 public class KafkaModule extends AgentModule {
 
@@ -35,16 +36,20 @@ public class KafkaModule extends AgentModule {
     final KafkaClientProbes client;
     final KafkaLagProbes lag;
     final ReactorKafkaProbes reactor;
+    final KafkaReplyTopics replyTopics = new KafkaReplyTopics();
+    final SpringKafkaProbes spring;
 
     public KafkaModule(ModuleContext ctx) {
         super(ctx);
         ProbeGroup group = ctx.group(GROUP);
         MessagingMetrics mm = MessagingMetrics.declare(group.metrics());
-        client = new KafkaClientProbes(ctx, group, mm);
+        client = new KafkaClientProbes(ctx, group, mm, replyTopics);
         client.register();
-        lag = new KafkaLagProbes(ctx, group);
+        lag = new KafkaLagProbes(ctx, group, replyTopics);
         lag.register();
         reactor = new ReactorKafkaProbes(ctx, group, mm);
         reactor.register();
+        spring = new SpringKafkaProbes(ctx, group, mm, replyTopics);
+        spring.register();
     }
 }

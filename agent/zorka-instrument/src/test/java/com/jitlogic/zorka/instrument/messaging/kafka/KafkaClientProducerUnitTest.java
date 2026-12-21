@@ -54,6 +54,29 @@ public class KafkaClientProducerUnitTest extends KafkaTestBase {
     }
 
     @Test
+    public void aSendToAReplyTopicKeepsItsNameOnTheSpanAndLabelsMetricsTemporary() {
+        replyTopics().register(TOPIC);
+
+        run("sendAndComplete", true, true, null, null, 3, 42L, null);
+
+        TraceRecord span = onlySpan("send");
+        assertEquals(TOPIC, attr(span, "messaging.destination.name"));
+        assertEquals(Boolean.TRUE, attr(span, "messaging.destination.temporary"));
+        assertEquals(Collections.singletonMap("[kafka, send, (temporary), null, null]", 1L), series(SENT));
+        assertEquals(Collections.singletonMap("[kafka, send, (temporary), null]", 1L), series(OPERATION));
+    }
+
+    @Test
+    public void aSendToAnOrdinaryTopicHasNoTemporaryFlag() {
+        replyTopics().register("replies");
+
+        run("sendAndComplete", true, true, null, null, 3, 42L, null);
+
+        assertNull(attr(onlySpan("send"), "messaging.destination.temporary"));
+        assertEquals(Collections.singletonMap("[kafka, send, orders, null, null]", 1L), series(SENT));
+    }
+
+    @Test
     public void thePartitionTheRecordNamesIsKeptOverTheAcksOne() {
         run("sendAndComplete", true, false, null, 1, 3, 42L, null);
 

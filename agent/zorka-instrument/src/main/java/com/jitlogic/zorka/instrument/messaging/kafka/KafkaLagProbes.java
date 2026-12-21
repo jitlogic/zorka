@@ -25,6 +25,7 @@ import com.jitlogic.zorka.api.ProbeGroup;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.instrument.agent.MetricsModule;
+import com.jitlogic.zorka.instrument.messaging.MessagingDestinations;
 import com.jitlogic.zorka.instrument.messaging.MessagingMetrics;
 
 import java.lang.ref.WeakReference;
@@ -99,6 +100,7 @@ final class KafkaLagProbes {
     private Set<List<String>> lastLag = Collections.emptySet();
     private final Set<String> warnedClasses = new HashSet<String>();
     private boolean boundWarned;
+    private final KafkaReplyTopics replies;
 
     /** A tracked consumer: weakly, with its group and the totals already counted. */
     private static final class Entry {
@@ -113,8 +115,9 @@ final class KafkaLagProbes {
         }
     }
 
-    KafkaLagProbes(ModuleContext ctx, ProbeGroup group) {
+    KafkaLagProbes(ModuleContext ctx, ProbeGroup group, KafkaReplyTopics replies) {
         this.ctx = ctx;
+        this.replies = replies;
         this.group = group;
         this.spy = ctx.spy();
         this.dyn = ctx.dyn();
@@ -288,7 +291,8 @@ final class KafkaLagProbes {
                 }
             }
             for (Map.Entry<String, Double> t : topics.entrySet()) {
-                List<String> key = Arrays.asList(e.group, t.getKey());
+                List<String> key = Arrays.asList(e.group,
+                    MessagingDestinations.label(t.getKey(), replies.isReply(t.getKey()), false));
                 Double prev = sums.get(key);
                 sums.put(key, prev != null ? prev + t.getValue() : t.getValue());
             }

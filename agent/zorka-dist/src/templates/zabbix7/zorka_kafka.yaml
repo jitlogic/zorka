@@ -1,5 +1,5 @@
-# Zorka agent templates for Zabbix 7.0: Probe Group kafka, Zabbix families messaging.kafka.consumer.lag and messaging.kafka.consumer.rebalances (the shared messaging
-# families of the group are in zorka_messaging.yaml).
+# Zorka agent templates for Zabbix 7.0: Probe Group kafka, Zabbix families messaging.kafka.consumer.lag, messaging.kafka.consumer.rebalances,
+# messaging.kafka.failed_attempts and messaging.kafka.dlt (the shared messaging families of the group are in zorka_messaging.yaml).
 zabbix_export:
   version: '7.0'
   template_groups:
@@ -9,7 +9,7 @@ zabbix_export:
   - uuid: 2c6acfe72c934c10973e03a929eaa332
     template: Zorka kafka
     name: Zorka kafka
-    description: 'Kafka consumers (Probe Group kafka): Zabbix families messaging.kafka.consumer.lag and messaging.kafka.consumer.rebalances. Passive checks: link either this template or "Zorka kafka active", never both.'
+    description: 'Kafka consumers and Spring Kafka listeners (Probe Group kafka): Zabbix families messaging.kafka.consumer.lag, messaging.kafka.consumer.rebalances, messaging.kafka.failed_attempts and messaging.kafka.dlt. Passive checks: link either this template or "Zorka kafka active", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -21,6 +21,14 @@ zabbix_export:
     - uuid: eb1137e62f8245089a8d3a4f2a269f25
       name: messaging.kafka.consumer.rebalances rebalances
       key: messaging.kafka.consumer.rebalances.count[]
+      history: 10d
+    - uuid: 6a1eec00329943f7bccc1c074ce40389
+      name: messaging.kafka.failed_attempts failed listener attempts
+      key: messaging.kafka.failed_attempts.count[]
+      history: 10d
+    - uuid: 13ec00500fbc4d6aa779e791b006a9ea
+      name: messaging.kafka.dlt dead-lettered messages
+      key: messaging.kafka.dlt.count[]
       history: 10d
     discovery_rules:
     - uuid: 1efe120552434aa585e272a202ffde94
@@ -46,10 +54,32 @@ zabbix_export:
         name: messaging.kafka.consumer.rebalances rebalances {#NAME}
         key: messaging.kafka.consumer.rebalances.count[{#NAME}]
         history: 10d
+    - uuid: 154bb1020a584587a7e558753467698f
+      name: messaging.kafka.failed_attempts discovery
+      key: messaging.kafka.failed_attempts.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.kafka.failed_attempts: messaging.destination.name, messaging.consumer.group.name.'
+      item_prototypes:
+      - uuid: 608c1532a70842ebbf986a945e897834
+        name: messaging.kafka.failed_attempts failed listener attempts {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        key: messaging.kafka.failed_attempts.count[{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+    - uuid: c2b3674bfb0a46c3a827cee69a707009
+      name: messaging.kafka.dlt discovery
+      key: messaging.kafka.dlt.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.kafka.dlt: messaging.destination.name, messaging.consumer.group.name.'
+      item_prototypes:
+      - uuid: a2b8dc1d8e14498b93b80bdd27e910bb
+        name: messaging.kafka.dlt dead-lettered messages {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        key: messaging.kafka.dlt.count[{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
   - uuid: 7110e37d596c4bc89a1fc4ec4fbfd306
     template: Zorka kafka active
     name: Zorka kafka active
-    description: 'Kafka consumers (Probe Group kafka): Zabbix families messaging.kafka.consumer.lag and messaging.kafka.consumer.rebalances. Active checks: link either this template or "Zorka kafka", never both.'
+    description: 'Kafka consumers and Spring Kafka listeners (Probe Group kafka): Zabbix families messaging.kafka.consumer.lag, messaging.kafka.consumer.rebalances, messaging.kafka.failed_attempts and messaging.kafka.dlt. Active checks: link either this template or "Zorka kafka", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -63,6 +93,16 @@ zabbix_export:
       name: messaging.kafka.consumer.rebalances rebalances
       type: ZABBIX_ACTIVE
       key: messaging.kafka.consumer.rebalances.count[]
+      history: 10d
+    - uuid: 922de4b6d9e54dd5b9a9363e89c75494
+      name: messaging.kafka.failed_attempts failed listener attempts
+      type: ZABBIX_ACTIVE
+      key: messaging.kafka.failed_attempts.count[]
+      history: 10d
+    - uuid: e6bde417067e46f59212566006d8eefe
+      name: messaging.kafka.dlt dead-lettered messages
+      type: ZABBIX_ACTIVE
+      key: messaging.kafka.dlt.count[]
       history: 10d
     discovery_rules:
     - uuid: a67a76fa9c804ac497ae48ed0b14a295
@@ -91,4 +131,30 @@ zabbix_export:
         name: messaging.kafka.consumer.rebalances rebalances {#NAME}
         type: ZABBIX_ACTIVE
         key: messaging.kafka.consumer.rebalances.count[{#NAME}]
+        history: 10d
+    - uuid: 56d1559d58da4103bab8ffb7b48fa963
+      name: messaging.kafka.failed_attempts discovery
+      type: ZABBIX_ACTIVE
+      key: messaging.kafka.failed_attempts.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.kafka.failed_attempts: messaging.destination.name, messaging.consumer.group.name.'
+      item_prototypes:
+      - uuid: 2f0861b6399343618a1fc3e8823ef8ba
+        name: messaging.kafka.failed_attempts failed listener attempts {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.kafka.failed_attempts.count[{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
+        history: 10d
+    - uuid: 89e16bd951c1400b9d629753d487e2d0
+      name: messaging.kafka.dlt discovery
+      type: ZABBIX_ACTIVE
+      key: messaging.kafka.dlt.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.kafka.dlt: messaging.destination.name, messaging.consumer.group.name.'
+      item_prototypes:
+      - uuid: 4f38573a48fe46029020a4de100533da
+        name: messaging.kafka.dlt dead-lettered messages {#MESSAGING_DESTINATION_NAME} {#MESSAGING_CONSUMER_GROUP_NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.kafka.dlt.count[{#MESSAGING_DESTINATION_NAME},{#MESSAGING_CONSUMER_GROUP_NAME}]
         history: 10d

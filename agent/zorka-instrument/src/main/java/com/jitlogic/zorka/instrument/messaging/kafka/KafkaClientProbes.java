@@ -26,6 +26,7 @@ import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.AgentAttrs;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
+import com.jitlogic.zorka.instrument.messaging.MessagingDestinations;
 import com.jitlogic.zorka.instrument.messaging.MessagingMetrics;
 
 import java.util.ArrayList;
@@ -89,10 +90,14 @@ final class KafkaClientProbes {
     private static final String RECV = "RECV";
     private static final String LINKS = "LINKS";
     private static final String COUNT = "COUNT";
+    private static final String TEMP = "DEST_TEMP";
+    private static final String ANON = "DEST_ANON";
+    private static final String ATTR_TEMPORARY = "messaging.destination.temporary";
 
     private final ModuleContext ctx;
     private final ProbeGroup group;
     private final MessagingMetrics mm;
+    private final KafkaReplyTopics replies;
     private final Spy spy;
     private final Tracer tracer;
     private final Dyn dyn;
@@ -100,10 +105,11 @@ final class KafkaClientProbes {
     /** The publish Span key {@code KAFKA_SEND_BEGIN} made on this thread inside the current outermost {@code send}. */
     private final ThreadLocal<Object> slot = new ThreadLocal<Object>();
 
-    KafkaClientProbes(ModuleContext ctx, ProbeGroup group, MessagingMetrics mm) {
+    KafkaClientProbes(ModuleContext ctx, ProbeGroup group, MessagingMetrics mm, KafkaReplyTopics replies) {
         this.ctx = ctx;
         this.group = group;
         this.mm = mm;
+        this.replies = replies;
         this.spy = ctx.spy();
         this.tracer = ctx.tracer();
         this.dyn = ctx.dyn();
@@ -216,7 +222,8 @@ final class KafkaClientProbes {
                     int n = recs instanceof Collection ? ((Collection<?>) recs).size() : 0;
                     Object topic = n > 0 ? dyn.get(e.getKey(), ".topic") : null;
                     if (topic instanceof String) {
-                        mm.consumed().add(n, SYSTEM, "poll", (String) topic, (String) group);
+                        String label = MessagingDestinations.label((String) topic, replies.isReply((String) topic), false);
+                        mm.consumed().add(n, SYSTEM, "poll", label, (String) group);
                     }
                     total += n;
                 }
@@ -282,6 +289,8 @@ final class KafkaClientProbes {
                     tracer.asyncAttr(THIS, "messaging.operation.type", "OPERATION"),
                     tracer.asyncAttr(THIS, MessagingMetrics.OPERATION, "OPERATION"),
                     tracer.asyncAttr(THIS, MessagingMetrics.DESTINATION, "TOPIC"),
+                    replyFlag(),
+                    tracer.asyncAttr(THIS, ATTR_TEMPORARY, TEMP),
                     tracer.asyncAttr(THIS, ATTR_PARTITION, "PARTITION"),
                     tracer.asyncAttr(THIS, "messaging.client.id", "CLIENT_ID"),
                     new AgentAttrs(spy, tracer, THIS, agentAttrs),
@@ -315,6 +324,8 @@ final class KafkaClientProbes {
             tracer.asyncGet(key, MessagingMetrics.SYSTEM, MessagingMetrics.SYSTEM),
             tracer.asyncGet(key, MessagingMetrics.OPERATION, MessagingMetrics.OPERATION),
             tracer.asyncGet(key, MessagingMetrics.DESTINATION, MessagingMetrics.DESTINATION),
+            tracer.asyncGet(key, ATTR_TEMPORARY, TEMP),
+            MessagingDestinations.labelInto(MessagingMetrics.DESTINATION, MessagingMetrics.DESTINATION, TEMP, ANON),
             tracer.asyncEnd(key, ERR),
             ifEnded(),
             mm.operationStats(spy, Tracer.ASYNC_DURATION),
@@ -335,6 +346,17 @@ final class KafkaClientProbes {
     /** Passes only the call that ended an open Async Span. */
     static SpyProcessor ifEnded() {
         return rec -> rec.get(Tracer.ASYNC_DURATION) != null ? rec : null;
+    }
+
+    /** {@code DEST_TEMP}: true when the record's topic is a reply topic, else absent. */
+    private SpyProcessor replyFlag() {
+        return rec -> {
+            Object topic = rec.get("TOPIC");
+            if (topic instanceof String && replies.isReply((String) topic)) {
+                rec.put(TEMP, Boolean.TRUE);
+            }
+            return rec;
+        };
     }
 
     /** The record's partition ({@code Integer}, null when the partitioner picks one) as a string. */
