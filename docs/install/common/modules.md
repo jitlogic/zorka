@@ -126,6 +126,10 @@ options: [SOAP](../probes/soap.md);
 `org.glassfish.jersey`;
 options: [REST](../probes/jaxrs.md);
 
+* `messaging/kafka` - Kafka clients (kafka-clients 3.3.2 to 4.4.0): producer publish Spans to the broker ack with
+trace context in the record headers, consumer poll and commit metrics (Probe Group `kafka`); Module Triggers:
+`org.apache.kafka`, `org.springframework.kafka`, `reactor.kafka`; options: [Kafka](../probes/kafka.md);
+
 * `apache/activemq` - Apache ActiveMQ: `activemq.health` Zabbix Key, creates `servers/jetty`; Module Trigger:
 `org.apache.activemq`; options: [JMS](jms.md);
 

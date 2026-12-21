@@ -24,6 +24,7 @@ import com.jitlogic.zorka.api.ProbeGroup;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
+import com.jitlogic.zorka.instrument.AgentAttrs;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 
 /**
@@ -82,7 +83,7 @@ public class GraphQlModule extends AgentModule {
                 .guard(GUARD)
                 .onEnter(spy.fetchArg("INPUT", 1),
                     tracer.asyncBegin(TraceTypes.GRAPHQL, "INPUT"),
-                    new GrpcModule.AgentAttrs(spy, tracer, "INPUT", ctx.agentAttrs()),
+                    new AgentAttrs(spy, tracer, "INPUT", ctx.agentAttrs()),
                     new GraphQlProcessors.Remember(stash))
                 .onReturn(new GraphQlProcessors.Forget(stash))
                 .onError(new GraphQlProcessors.Forget(stash)),

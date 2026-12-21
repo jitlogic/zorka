@@ -26,13 +26,13 @@ import com.jitlogic.zorka.api.SpyDefArg;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
+import com.jitlogic.zorka.instrument.AgentAttrs;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 
 /**
  * gRPC calls of grpc-java (Module {@code libs/grpc}, Probe Group {@code grpc}): every server call is an {@code rpc}
@@ -161,37 +161,6 @@ public class GrpcModule extends AgentModule {
             tracer.asyncAttr(key, "rpc.service", "RPC_SERVICE"),
             tracer.asyncAttr(key, "rpc.method", "RPC_METHOD"),
             new AgentAttrs(spy, tracer, key, agentAttrs)};
-    }
-
-    /**
-     * Puts each agent attribute on the Async Span of {@code key}. One processor, so that the Module's shape does not
-     * depend on the host's name or the process id.
-     */
-    static final class AgentAttrs implements SpyProcessor {
-
-        private final List<SpyProcessor> chain = new ArrayList<SpyProcessor>();
-
-        AgentAttrs(Spy spy, Tracer tracer, String key, Map<String, String> attrs) {
-            for (Map.Entry<String, String> e : new TreeMap<String, String>(attrs).entrySet()) {
-                if (e.getValue() != null) {
-                    String field = "AGENT." + e.getKey();
-                    chain.add(spy.put(field, e.getValue()));
-                    chain.add(tracer.asyncAttr(key, e.getKey(), field));
-                }
-            }
-        }
-
-        @Override
-        public Map<String, Object> process(Map<String, Object> record) {
-            Map<String, Object> r = record;
-            for (SpyProcessor p : chain) {
-                r = p.process(r);
-                if (r == null) {
-                    return null;
-                }
-            }
-            return r;
-        }
     }
 
     /**

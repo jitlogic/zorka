@@ -65,6 +65,9 @@ user_agent.original
 http.route
 http.request.resend_count
 http.request.body.size
+messaging.destination.partition.id
+messaging.kafka.offset
+messaging.batch.message_count
 
 [values]
 messaging.system=jms
@@ -97,6 +100,7 @@ db.system.name=couchbase
 db.client.connection.state=idle
 db.client.connection.state=used
 messaging.system=rabbitmq
+messaging.system=kafka
 rpc.system=grpc
 
 [metrics]

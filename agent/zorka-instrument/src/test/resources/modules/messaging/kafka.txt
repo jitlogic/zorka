@@ -1,0 +1,76 @@
+group kafka optional=no enabled=yes
+metric call messaging.client.operation.duration unit=s zabbix=messaging.client labels=messaging.system,messaging.operation.name,messaging.destination.name,messaging.consumer.group.name group=kafka
+metric call messaging.process.duration unit=s zabbix=messaging.process labels=messaging.system,messaging.operation.name,messaging.destination.name,messaging.consumer.group.name group=kafka
+metric counter messaging.client.consumed.messages unit={message} zabbix=messaging.consumed labels=messaging.system,messaging.operation.name,messaging.destination.name,messaging.consumer.group.name group=kafka
+metric counter messaging.client.sent.messages unit={message} zabbix=messaging.sent labels=messaging.system,messaging.operation.name,messaging.destination.name,messaging.consumer.group.name,error.type group=kafka
+requires tracer
+sdef KAFKA_COMMIT chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1}
+sdef KAFKA_COMMIT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom
+sdef KAFKA_COMMIT group kafka
+sdef KAFKA_COMMIT guard kafka.commit
+sdef KAFKA_COMMIT match 500: org.apache.kafka.clients.consumer.KafkaConsumer/commitSync  (**)V, [a=0x0001,f=0x0019]
+sdef KAFKA_COMMIT probe ENTER SpyArgProbe(THIS, 0)
+sdef KAFKA_COMMIT probe ENTER SpyTimeProbe(T1)
+sdef KAFKA_COMMIT probe ERROR SpyReturnProbe(ERR)
+sdef KAFKA_COMMIT probe ERROR SpyTimeProbe(T2)
+sdef KAFKA_COMMIT probe RETURN SpyTimeProbe(T2)
+sdef KAFKA_POLL chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceCheckerProcessor{any=true, traceId="<null>"}, TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=-1000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="messaging"}, ConstValProcessor{dst="RECV", val=true}]}
+sdef KAFKA_POLL chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1}
+sdef KAFKA_POLL chain RETURN: custom | LogicalFilterProcessor{mode=0, processors=[custom, ConstValProcessor{dst="OPERATION_TYPE", val="receive"}, TraceAttrProcessor{attrs={"messaging.system"="messaging.system"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.operation.type"="OPERATION_TYPE"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.operation.name"="messaging.operation.name"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.batch.message_count"="COUNT"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.consumer.group.name"="messaging.consumer.group.name"}, traceId="<null>", type=1}, custom, LinkProcessor{carrierField="LINKS"}]}
+sdef KAFKA_POLL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom
+sdef KAFKA_POLL group kafka
+sdef KAFKA_POLL guard kafka.poll
+sdef KAFKA_POLL match 500: org.apache.kafka.clients.consumer.KafkaConsumer/poll  (J)**, [a=0x0001,f=0x0019]
+sdef KAFKA_POLL match 500: org.apache.kafka.clients.consumer.KafkaConsumer/poll  (Ljava/time/Duration;)**, [a=0x0001,f=0x0019]
+sdef KAFKA_POLL probe ENTER SpyArgProbe(THIS, 0)
+sdef KAFKA_POLL probe ENTER SpyTimeProbe(T1)
+sdef KAFKA_POLL probe ERROR SpyReturnProbe(ERR)
+sdef KAFKA_POLL probe ERROR SpyTimeProbe(T2)
+sdef KAFKA_POLL probe RETURN SpyReturnProbe(RET)
+sdef KAFKA_POLL probe RETURN SpyTimeProbe(T2)
+sdef KAFKA_SEND chain ENTER: custom
+sdef KAFKA_SEND chain ERROR: custom | custom | custom | AsyncAttrProcessor{attrName="error.type", keyField="KEY", srcField="ERROR_TYPE"} | AsyncGetProcessor{attrName="messaging.system", dstField="messaging.system", keyField="KEY"} | AsyncGetProcessor{attrName="messaging.operation.name", dstField="messaging.operation.name", keyField="KEY"} | AsyncGetProcessor{attrName="messaging.destination.name", dstField="messaging.destination.name", keyField="KEY"} | AsyncEndProcessor{errorField="ERR", keyField="KEY"} | custom | custom | custom
+sdef KAFKA_SEND chain RETURN: custom | custom | custom | AsyncAttrProcessor{attrName="error.type", keyField="KEY", srcField="ERROR_TYPE"} | AsyncGetProcessor{attrName="messaging.system", dstField="messaging.system", keyField="KEY"} | AsyncGetProcessor{attrName="messaging.operation.name", dstField="messaging.operation.name", keyField="KEY"} | AsyncGetProcessor{attrName="messaging.destination.name", dstField="messaging.destination.name", keyField="KEY"} | AsyncEndProcessor{errorField="ERR", keyField="KEY"} | custom | custom | custom
+sdef KAFKA_SEND chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef KAFKA_SEND group kafka
+sdef KAFKA_SEND guard kafka.send
+sdef KAFKA_SEND match 500: org.apache.kafka.clients.producer.KafkaProducer/send  (Lorg/apache/kafka/clients/producer/ProducerRecord;)**, [a=0x0001,f=0x0019]
+sdef KAFKA_SEND match 500: org.apache.kafka.clients.producer.KafkaProducer/send  (Lorg/apache/kafka/clients/producer/ProducerRecord;Lorg/apache/kafka/clients/producer/Callback;)**, [a=0x0001,f=0x0019]
+sdef KAFKA_SEND probe ENTER SpyTimeProbe(T1)
+sdef KAFKA_SEND probe ERROR SpyReturnProbe(ERR)
+sdef KAFKA_SEND probe ERROR SpyTimeProbe(T2)
+sdef KAFKA_SEND probe RETURN SpyReturnProbe(RET)
+sdef KAFKA_SEND probe RETURN SpyTimeProbe(T2)
+sdef KAFKA_SEND_ACK chain ENTER: custom | custom | AsyncAttrProcessor{attrName="error.type", keyField="THIS", srcField="ERROR_TYPE"} | AsyncGetProcessor{attrName="messaging.system", dstField="messaging.system", keyField="THIS"} | AsyncGetProcessor{attrName="messaging.operation.name", dstField="messaging.operation.name", keyField="THIS"} | AsyncGetProcessor{attrName="messaging.destination.name", dstField="messaging.destination.name", keyField="THIS"} | AsyncEndProcessor{errorField="ERR", keyField="THIS"} | custom | custom | custom
+sdef KAFKA_SEND_ACK chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef KAFKA_SEND_ACK group kafka
+sdef KAFKA_SEND_ACK match 500: org.apache.kafka.clients.producer.KafkaProducerAppendCallbacks/onCompletion  (Lorg/apache/kafka/clients/producer/RecordMetadata;Ljava/lang/Exception;)V, [a=0x0000,f=0x0019]
+sdef KAFKA_SEND_ACK probe ENTER SpyArgProbe(ERR, 2)
+sdef KAFKA_SEND_ACK probe ENTER SpyArgProbe(META, 1)
+sdef KAFKA_SEND_ACK probe ENTER SpyArgProbe(THIS, 0)
+sdef KAFKA_SEND_ACK probe ENTER SpyTimeProbe(T1)
+sdef KAFKA_SEND_ACK probe ERROR SpyTimeProbe(T2)
+sdef KAFKA_SEND_ACK probe RETURN SpyTimeProbe(T2)
+sdef KAFKA_SEND_BEGIN chain RETURN: AsyncBeginProcessor{keyField="THIS", traceType="messaging"} | GetterProcessor{attrChain=["topic"], dstField="TOPIC", srcField="RECORD"} | GetterProcessor{attrChain=["partition"], dstField="PARTITION", srcField="RECORD"} | GetterProcessor{attrChain=["headers"], dstField="HEADERS", srcField="RECORD"} | GetterProcessor{attrChain=["clientId"], dstField="CLIENT_ID", srcField="PRODUCER"} | custom | ConstValProcessor{dst="SYSTEM", val="kafka"} | ConstValProcessor{dst="OPERATION", val="send"} | AsyncAttrProcessor{attrName="messaging.system", keyField="THIS", srcField="SYSTEM"} | AsyncAttrProcessor{attrName="messaging.operation.type", keyField="THIS", srcField="OPERATION"} | AsyncAttrProcessor{attrName="messaging.operation.name", keyField="THIS", srcField="OPERATION"} | AsyncAttrProcessor{attrName="messaging.destination.name", keyField="THIS", srcField="TOPIC"} | AsyncAttrProcessor{attrName="messaging.destination.partition.id", keyField="THIS", srcField="PARTITION"} | AsyncAttrProcessor{attrName="messaging.client.id", keyField="THIS", srcField="CLIENT_ID"} | custom | AsyncInjectProcessor{carrierField="HEADERS", keyField="THIS", spanKind=3145728} | custom
+sdef KAFKA_SEND_BEGIN chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef KAFKA_SEND_BEGIN group kafka
+sdef KAFKA_SEND_BEGIN match 500: org.apache.kafka.clients.producer.KafkaProducerAppendCallbacks/<init>  (Lorg/apache/kafka/clients/producer/KafkaProducer;Lorg/apache/kafka/clients/producer/Callback;Lorg/apache/kafka/clients/producer/internals/ProducerInterceptors;Lorg/apache/kafka/clients/producer/ProducerRecord;)**, [a=0x0000,f=0x0019]
+sdef KAFKA_SEND_BEGIN probe ENTER SpyTimeProbe(T1)
+sdef KAFKA_SEND_BEGIN probe ERROR SpyTimeProbe(T2)
+sdef KAFKA_SEND_BEGIN probe RETURN SpyArgProbe(PRODUCER, 1)
+sdef KAFKA_SEND_BEGIN probe RETURN SpyArgProbe(RECORD, 4)
+sdef KAFKA_SEND_BEGIN probe RETURN SpyArgProbe(THIS, 0)
+sdef KAFKA_SEND_BEGIN probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.proxy.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger org.apache.kafka
+trigger org.springframework.kafka
+trigger reactor.kafka

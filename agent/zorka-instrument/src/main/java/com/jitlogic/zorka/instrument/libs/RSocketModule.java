@@ -26,6 +26,7 @@ import com.jitlogic.zorka.api.SpyDefArg;
 import com.jitlogic.zorka.api.SpyMatcher;
 import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
+import com.jitlogic.zorka.instrument.AgentAttrs;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 
 import java.util.ArrayList;
@@ -286,7 +287,7 @@ public class RSocketModule extends AgentModule {
             tracer.asyncAttr(key, "rpc.system", "RPC_SYSTEM"),
             tracer.asyncAttr(key, "rpc.service", "RPC_SERVICE"),
             tracer.asyncAttr(key, "rpc.method", "RPC_METHOD"),
-            new GrpcModule.AgentAttrs(spy, tracer, key, agentAttrs)};
+            new AgentAttrs(spy, tracer, key, agentAttrs)};
     }
 
     /** Error type, the labels from the Span, the end and the metric from its duration (as GRPC's terminal). */
