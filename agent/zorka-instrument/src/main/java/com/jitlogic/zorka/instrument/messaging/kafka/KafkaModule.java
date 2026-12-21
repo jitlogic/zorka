@@ -23,9 +23,9 @@ import com.jitlogic.zorka.instrument.messaging.MessagingMetrics;
 
 /**
  * Kafka (Module {@code messaging/kafka}, Probe Group {@code kafka}): the kafka-clients producer and consumer
- * ({@link KafkaClientProbes}) and the consumer lag and rebalance counts read from the clients' own registries
- * ({@link KafkaLagProbes}). Each Probe class of the group is registered here; the shared messaging metrics are
- * declared once, on the group.
+ * ({@link KafkaClientProbes}), the consumer lag and rebalance counts read from the clients' own registries
+ * ({@link KafkaLagProbes}) and reactor-kafka's receiver ({@link ReactorKafkaProbes}). Each Probe class of the
+ * group is registered here; the shared messaging metrics are declared once, on the group.
  */
 public class KafkaModule extends AgentModule {
 
@@ -34,6 +34,7 @@ public class KafkaModule extends AgentModule {
 
     final KafkaClientProbes client;
     final KafkaLagProbes lag;
+    final ReactorKafkaProbes reactor;
 
     public KafkaModule(ModuleContext ctx) {
         super(ctx);
@@ -43,5 +44,7 @@ public class KafkaModule extends AgentModule {
         client.register();
         lag = new KafkaLagProbes(ctx, group);
         lag.register();
+        reactor = new ReactorKafkaProbes(ctx, group, mm);
+        reactor.register();
     }
 }

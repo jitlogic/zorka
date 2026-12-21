@@ -333,12 +333,12 @@ final class KafkaClientProbes {
     }
 
     /** Passes only the call that ended an open Async Span. */
-    private static SpyProcessor ifEnded() {
+    static SpyProcessor ifEnded() {
         return rec -> rec.get(Tracer.ASYNC_DURATION) != null ? rec : null;
     }
 
     /** The record's partition ({@code Integer}, null when the partitioner picks one) as a string. */
-    private static SpyProcessor partitionString(final String field) {
+    static SpyProcessor partitionString(final String field) {
         return rec -> {
             Object p = rec.get(field);
             rec.put(field, p instanceof Integer && (Integer) p >= 0 ? p.toString() : null);
@@ -347,7 +347,7 @@ final class KafkaClientProbes {
     }
 
     /** Flattens processors and arrays of them into the arguments of one stage. */
-    private static SpyDefArg[] args(Object... parts) {
+    static SpyDefArg[] args(Object... parts) {
         List<SpyDefArg> ret = new ArrayList<SpyDefArg>();
         for (Object p : parts) {
             if (p instanceof SpyDefArg[]) {
