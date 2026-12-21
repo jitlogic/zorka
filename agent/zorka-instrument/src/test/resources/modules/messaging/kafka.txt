@@ -3,6 +3,8 @@ metric call messaging.client.operation.duration unit=s zabbix=messaging.client l
 metric call messaging.process.duration unit=s zabbix=messaging.process labels=messaging.system,messaging.operation.name,messaging.destination.name,messaging.consumer.group.name group=kafka
 metric counter messaging.client.consumed.messages unit={message} zabbix=messaging.consumed labels=messaging.system,messaging.operation.name,messaging.destination.name,messaging.consumer.group.name group=kafka
 metric counter messaging.client.sent.messages unit={message} zabbix=messaging.sent labels=messaging.system,messaging.operation.name,messaging.destination.name,messaging.consumer.group.name,error.type group=kafka
+metric counter messaging.kafka.consumer.rebalances unit={rebalance} zabbix=messaging.kafka.consumer.rebalances labels=messaging.consumer.group.name,error.type group=kafka
+metric gauge messaging.kafka.consumer.lag unit={message} zabbix=messaging.kafka.consumer.lag labels=messaging.consumer.group.name,messaging.destination.name group=kafka
 requires tracer
 sdef KAFKA_COMMIT chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1}
 sdef KAFKA_COMMIT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom
@@ -14,6 +16,15 @@ sdef KAFKA_COMMIT probe ENTER SpyTimeProbe(T1)
 sdef KAFKA_COMMIT probe ERROR SpyReturnProbe(ERR)
 sdef KAFKA_COMMIT probe ERROR SpyTimeProbe(T2)
 sdef KAFKA_COMMIT probe RETURN SpyTimeProbe(T2)
+sdef KAFKA_CONSUMER_INIT chain RETURN: custom
+sdef KAFKA_CONSUMER_INIT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef KAFKA_CONSUMER_INIT group kafka
+sdef KAFKA_CONSUMER_INIT match 500: org.apache.kafka.clients.consumer.KafkaConsumer/<init>  (Lorg/apache/kafka/clients/consumer/ConsumerConfig;Lorg/apache/kafka/common/serialization/Deserializer;Lorg/apache/kafka/common/serialization/Deserializer;)**, [a=0x0000,f=0x0019]
+sdef KAFKA_CONSUMER_INIT probe ENTER SpyTimeProbe(T1)
+sdef KAFKA_CONSUMER_INIT probe ERROR SpyTimeProbe(T2)
+sdef KAFKA_CONSUMER_INIT probe RETURN SpyArgProbe(CONFIG, 1)
+sdef KAFKA_CONSUMER_INIT probe RETURN SpyArgProbe(THIS, 0)
+sdef KAFKA_CONSUMER_INIT probe RETURN SpyTimeProbe(T2)
 sdef KAFKA_POLL chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceCheckerProcessor{any=true, traceId="<null>"}, TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=-1000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="messaging"}, ConstValProcessor{dst="RECV", val=true}]}
 sdef KAFKA_POLL chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1}
 sdef KAFKA_POLL chain RETURN: custom | LogicalFilterProcessor{mode=0, processors=[custom, ConstValProcessor{dst="OPERATION_TYPE", val="receive"}, TraceAttrProcessor{attrs={"messaging.system"="messaging.system"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.operation.type"="OPERATION_TYPE"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.operation.name"="messaging.operation.name"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.batch.message_count"="COUNT"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.consumer.group.name"="messaging.consumer.group.name"}, traceId="<null>", type=1}, custom, LinkProcessor{carrierField="LINKS"}]}

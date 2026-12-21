@@ -1,0 +1,94 @@
+# Zorka agent templates for Zabbix 7.0: Probe Group kafka, Zabbix families messaging.kafka.consumer.lag and messaging.kafka.consumer.rebalances (the shared messaging
+# families of the group are in zorka_messaging.yaml).
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: 2c6acfe72c934c10973e03a929eaa332
+    template: Zorka kafka
+    name: Zorka kafka
+    description: 'Kafka consumers (Probe Group kafka): Zabbix families messaging.kafka.consumer.lag and messaging.kafka.consumer.rebalances. Passive checks: link either this template or "Zorka kafka active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 519ae388186a48f1ab70c9d83cd3eded
+      name: messaging.kafka.consumer.lag lag
+      key: messaging.kafka.consumer.lag.value[]
+      history: 10d
+      value_type: FLOAT
+    - uuid: eb1137e62f8245089a8d3a4f2a269f25
+      name: messaging.kafka.consumer.rebalances rebalances
+      key: messaging.kafka.consumer.rebalances.count[]
+      history: 10d
+    discovery_rules:
+    - uuid: 1efe120552434aa585e272a202ffde94
+      name: messaging.kafka.consumer.lag discovery
+      key: messaging.kafka.consumer.lag.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.kafka.consumer.lag: messaging.consumer.group.name, messaging.destination.name.'
+      item_prototypes:
+      - uuid: 29ce9a2be5c84eb7b05836ebfaded450
+        name: messaging.kafka.consumer.lag lag {#MESSAGING_CONSUMER_GROUP_NAME} {#MESSAGING_DESTINATION_NAME}
+        key: messaging.kafka.consumer.lag.value[{#MESSAGING_CONSUMER_GROUP_NAME},{#MESSAGING_DESTINATION_NAME}]
+        history: 10d
+        value_type: FLOAT
+    - uuid: 44e26ffe2ef546b286af01b33162dd51
+      name: messaging.kafka.consumer.rebalances discovery
+      key: messaging.kafka.consumer.rebalances.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.kafka.consumer.rebalances: messaging.consumer.group.name.'
+      item_prototypes:
+      - uuid: 4f02ffb6465842cd91508a8674a9ce72
+        name: messaging.kafka.consumer.rebalances rebalances {#NAME}
+        key: messaging.kafka.consumer.rebalances.count[{#NAME}]
+        history: 10d
+  - uuid: 7110e37d596c4bc89a1fc4ec4fbfd306
+    template: Zorka kafka active
+    name: Zorka kafka active
+    description: 'Kafka consumers (Probe Group kafka): Zabbix families messaging.kafka.consumer.lag and messaging.kafka.consumer.rebalances. Active checks: link either this template or "Zorka kafka", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 0c10e426f44142599dd9202e654b1cb2
+      name: messaging.kafka.consumer.lag lag
+      type: ZABBIX_ACTIVE
+      key: messaging.kafka.consumer.lag.value[]
+      history: 10d
+      value_type: FLOAT
+    - uuid: 4e7009ccfc014d79a55e57bde0725db7
+      name: messaging.kafka.consumer.rebalances rebalances
+      type: ZABBIX_ACTIVE
+      key: messaging.kafka.consumer.rebalances.count[]
+      history: 10d
+    discovery_rules:
+    - uuid: a67a76fa9c804ac497ae48ed0b14a295
+      name: messaging.kafka.consumer.lag discovery
+      type: ZABBIX_ACTIVE
+      key: messaging.kafka.consumer.lag.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.kafka.consumer.lag: messaging.consumer.group.name, messaging.destination.name.'
+      item_prototypes:
+      - uuid: 254b0ac041f7489ebe045eeb24e1f1c9
+        name: messaging.kafka.consumer.lag lag {#MESSAGING_CONSUMER_GROUP_NAME} {#MESSAGING_DESTINATION_NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.kafka.consumer.lag.value[{#MESSAGING_CONSUMER_GROUP_NAME},{#MESSAGING_DESTINATION_NAME}]
+        history: 10d
+        value_type: FLOAT
+    - uuid: 906e15a293ab4a7e8bd2a90159e70ade
+      name: messaging.kafka.consumer.rebalances discovery
+      type: ZABBIX_ACTIVE
+      key: messaging.kafka.consumer.rebalances.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.kafka.consumer.rebalances: messaging.consumer.group.name.'
+      item_prototypes:
+      - uuid: c97d708656324df18fd4e3167fc9c4b0
+        name: messaging.kafka.consumer.rebalances rebalances {#NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.kafka.consumer.rebalances.count[{#NAME}]
+        history: 10d

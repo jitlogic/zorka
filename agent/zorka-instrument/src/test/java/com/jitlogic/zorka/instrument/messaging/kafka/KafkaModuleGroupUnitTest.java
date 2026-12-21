@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class KafkaModuleGroupUnitTest {
@@ -39,18 +40,21 @@ public class KafkaModuleGroupUnitTest {
     }
 
     @Test
-    public void byDefaultTheGroupRegistersItsFiveProbes() {
-        assertEquals(new TreeSet<String>(Arrays.asList("KAFKA_COMMIT", "KAFKA_POLL", "KAFKA_SEND", "KAFKA_SEND_ACK",
+    public void byDefaultTheGroupRegistersItsSixProbes() {
+        assertEquals(new TreeSet<String>(Arrays.asList("KAFKA_COMMIT", "KAFKA_CONSUMER_INIT", "KAFKA_POLL", "KAFKA_SEND", "KAFKA_SEND_ACK",
             "KAFKA_SEND_BEGIN")), kafkaProbes(true));
     }
 
     @Test
     public void kafkaInstrumentNoRegistersNoProbeOfTheModule() {
         assertTrue(kafkaProbes(true, "kafka.instrument", "no").isEmpty());
+        assertNull("no lag gauge", f.agent().getMetricStore().find(KafkaLagProbes.LAG));
+        assertNull("no rebalance counter", f.agent().getMetricStore().find(KafkaLagProbes.REBALANCES));
     }
 
     @Test
     public void withoutTheTracerOnlyTheConsumerMetricProbesAreRegistered() {
-        assertEquals(new TreeSet<String>(Arrays.asList("KAFKA_COMMIT", "KAFKA_POLL")), kafkaProbes(false));
+        assertEquals(new TreeSet<String>(Arrays.asList("KAFKA_COMMIT", "KAFKA_CONSUMER_INIT", "KAFKA_POLL")),
+            kafkaProbes(false));
     }
 }

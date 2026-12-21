@@ -200,6 +200,10 @@ RSocket.
 
 * `messaging.pulsar.redelivered.messages`: the number of Pulsar messages processed or received again after an earlier delivery (redelivery count above 0), by `messaging.destination.name` and `messaging.consumer.group.name` (Zabbix family `messaging.pulsar.redelivered`).
 
+* `messaging.kafka.consumer.lag`: the lag of Kafka consumers in messages, per `messaging.consumer.group.name` and `messaging.destination.name` (topic): the sum of the client's own per-partition `records-lag` over the partitions assigned to the consumers of this JVM, as of each consumer's last drained fetch (a gauge; Zabbix family `messaging.kafka.consumer.lag`).
+
+* `messaging.kafka.consumer.rebalances`: the rebalances of Kafka consumers, per `messaging.consumer.group.name`, failed ones with `error.type=_OTHER` (a counter fed by the clients' `rebalance-total` and `failed-rebalance-total`; Zabbix family `messaging.kafka.consumer.rebalances`).
+
 * `zorka.tag.duration`: the duration in seconds of calls, by `zorka.tag.group` and `zorka.tag` (Zabbix family `zorka.tag`), e.g. per tag of a classifier (`http.tags`).
 
 ## Zabbix key families
@@ -211,6 +215,10 @@ RSocket.
 * `messaging.sent`: keys of `messaging.client.sent.messages` (a counter of messages), as `messaging.process`: `messaging.sent.count[<system>,<operation>,<destination>,<group>]`, `messaging.sent.discovery`.
 
 * `messaging.consumed`: keys of `messaging.client.consumed.messages` (a counter of messages), as `messaging.sent`: `messaging.consumed.count[...]`, `messaging.consumed.discovery`.
+
+* `messaging.kafka.consumer.lag`: `messaging.kafka.consumer.lag.value[<group>,<topic>]` (metric `messaging.kafka.consumer.lag`) and `messaging.kafka.consumer.lag.discovery` (macros `{#MESSAGING_CONSUMER_GROUP_NAME}`, `{#MESSAGING_DESTINATION_NAME}`); template `zorka_kafka.yaml`.
+
+* `messaging.kafka.consumer.rebalances`: `messaging.kafka.consumer.rebalances.count[<group>]` (metric `messaging.kafka.consumer.rebalances`, failed rebalances included) and `messaging.kafka.consumer.rebalances.discovery` (macro `{#NAME}`); template `zorka_kafka.yaml`.
 
 * `rpc.server`: keys of `rpc.server.duration`: `rpc.server.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<service>,<method>]`, `rpc.server.discovery`.
 

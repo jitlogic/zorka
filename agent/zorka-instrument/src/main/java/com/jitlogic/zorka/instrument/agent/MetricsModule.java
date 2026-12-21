@@ -24,6 +24,7 @@ import com.jitlogic.zorka.api.TaskHandle;
 import com.jitlogic.zorka.common.ZorkaSubmitter;
 import com.jitlogic.zorka.common.http.HttpService;
 import com.jitlogic.zorka.common.http.HttpTextOutput;
+import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.PerfTextChunk;
 import com.jitlogic.zorka.core.AgentInstance;
 import com.jitlogic.zorka.core.ZorkaLib;
@@ -161,6 +162,19 @@ public class MetricsModule extends AgentModule {
                     sampleFilter, endpoint));
             }
         }
+    }
+
+    /**
+     * @return {@code metrics.series.max} of the agent's metric store: the bound of the objects a Module tracks for its
+     *         gauges, for instrumentation packages that may not reach the store themselves
+     */
+    public static int seriesMax(ModuleContext ctx) {
+        return AgentModules.agent(ctx).getMetricStore().seriesMax();
+    }
+
+    /** Counts one tracked object dropped over its bound in {@code StateDropped} (any thread: one atomic add). */
+    public static void countStateDropped() {
+        AgentDiagnostics.inc(AgentDiagnostics.STATE_DROPPED);
     }
 
     /** @return the defaults (key, value pairs) overlaid by the configuration entries under {@code prefix} */

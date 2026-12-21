@@ -95,6 +95,8 @@ http.client.connection.max
 http.client.connection.pending_requests
 messaging.pulsar.nacked.messages
 messaging.pulsar.redelivered.messages
+messaging.kafka.consumer.lag
+messaging.kafka.consumer.rebalances
 
 [zabbix]
 messaging.process
@@ -126,3 +128,5 @@ netty.server.connections
 graphql.server
 messaging.pulsar.nacked
 messaging.pulsar.redelivered
+messaging.kafka.consumer.lag
+messaging.kafka.consumer.rebalances
