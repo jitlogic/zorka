@@ -686,7 +686,10 @@ never overwrites a context the application put there itself. What it reads and w
   `carrierField`. `spanKind` is `DFK_CLIENT` or `DFK_PRODUCER`. With a distributed context (from `dtraceInput` or an
   earlier Span) it makes the context of the outbound call, with a new span id, sets it as the state of the current
   Span, puts it into the record as `DTRACE` and sets the `span.kind` attribute. Then it writes the headers of the
-  `tracer.propagation` mode into the carrier. Without a current Span it does nothing.
+  `tracer.propagation` mode into the carrier. Without a current Span it does nothing. A current Span that has a
+  context already keeps it, also when the Probe is on a method nested in the Span, and the headers carry it: an
+  Async Span begun inside the Span before the injection (which named that context as its parent) and the receiver
+  then have the same parent.
   `dtraceOutput` (deprecated) wrote the headers into the record and overwrote those already there; use `injectContext`.
 
 * When no context is found above the current Span (no `dtraceInput`, no earlier Span with a context), `injectContext`

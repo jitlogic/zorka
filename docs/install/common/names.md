@@ -124,6 +124,12 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `messaging.rabbitmq.message.header.<key>`: a header of a RabbitMQ message, one attribute per header name.
 
+* `messaging.rabbitmq.message.returned`: `true` on the `settle` Span of a RabbitMQ publisher confirm when the broker returned the message as unroutable (it is still acked).
+
+* `messaging.rabbitmq.message.return_code`: the reply code of the broker's return (`312` for `NO_ROUTE`) on the `settle` Span of a returned message.
+
+* `messaging.rabbitmq.confirm.cause`: the cause of a RabbitMQ publisher nack as spring-rabbit gives it (for example `channel closed` for the nacks of a channel shutdown), on the `settle` Span.
+
 * `spring.data.operation`: the Spring Data template or repository operation on whose thread a store Span begins.
 
 * `rpc.rsocket.interaction`: the RSocket interaction of an `rpc` Span of the `rsocket` Probe Group:
@@ -214,6 +220,10 @@ RSocket.
 
 * `messaging.kafka.dlt.messages`: the number of records Spring Kafka's `DeadLetterPublishingRecoverer` published to a dead-letter topic, by `messaging.destination.name` (the original topic), `messaging.consumer.group.name` and `error.type` (set when the dead-letter publish failed; Zabbix family `messaging.kafka.dlt`).
 
+* `messaging.rabbitmq.confirms`: the publisher confirms of RabbitMQ (spring-rabbit correlated confirms), by `messaging.operation.name` (`ack`, `nack`) (a counter; Zabbix family `messaging.rabbitmq.confirms`).
+
+* `messaging.rabbitmq.returns`: the messages the RabbitMQ broker returned to a spring-rabbit publisher as unroutable, by `messaging.destination.name` (the publish label rule: the exchange, else the routing key; `(temporary)` for reply queues) (a counter; Zabbix family `messaging.rabbitmq.returns`).
+
 * `zorka.tag.duration`: the duration in seconds of calls, by `zorka.tag.group` and `zorka.tag` (Zabbix family `zorka.tag`), e.g. per tag of a classifier (`http.tags`).
 
 ## Zabbix key families
@@ -271,6 +281,10 @@ RSocket.
 * `messaging.kafka.failed_attempts`: keys of `messaging.kafka.listener.failed_attempts`: `messaging.kafka.failed_attempts.count[<destination>,<group>]` (summed over `error.type`) and `messaging.kafka.failed_attempts.discovery` (macros `{#MESSAGING_DESTINATION_NAME}`, `{#MESSAGING_CONSUMER_GROUP_NAME}`); template `zorka_kafka.yaml`.
 
 * `messaging.kafka.dlt`: keys of `messaging.kafka.dlt.messages`, as `messaging.kafka.failed_attempts`: `messaging.kafka.dlt.count[<destination>,<group>]`, `messaging.kafka.dlt.discovery`.
+
+* `messaging.rabbitmq.confirms`: keys of `messaging.rabbitmq.confirms`: `messaging.rabbitmq.confirms.count[<operation>]` (`ack`, `nack`) and `messaging.rabbitmq.confirms.discovery` (macro `{#NAME}`); template `zorka_rabbit.yaml`.
+
+* `messaging.rabbitmq.returns`: keys of `messaging.rabbitmq.returns`: `messaging.rabbitmq.returns.count[<destination>]` and `messaging.rabbitmq.returns.discovery` (macro `{#NAME}`); template `zorka_rabbit.yaml`.
 
 * `activemq`: keys that read the ActiveMQ broker itself (`activemq.health`).
 

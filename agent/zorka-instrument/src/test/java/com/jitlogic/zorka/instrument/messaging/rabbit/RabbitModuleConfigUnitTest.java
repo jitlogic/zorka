@@ -46,9 +46,10 @@ public class RabbitModuleConfigUnitTest extends RabbitTestBase {
     }
 
     @Test
-    public void byDefaultTheGroupRegistersItsTenProbes() {
+    public void byDefaultTheGroupRegistersItsThirteenProbes() {
         assertEquals(new TreeSet<String>(Arrays.asList("RABBIT_CLIENT_CONSUMER", "RABBIT_CLIENT_PUBLISH",
             "SPRING_RABBIT_DO_SEND", "SPRING_RABBIT_LISTENER", "SPRING_RABBIT_SEND", "SPRING_RABBIT_TO_RABBIT",
+            "SPRING_RABBIT_CONFIRM_PENDING", "SPRING_RABBIT_CONFIRM", "SPRING_RABBIT_RETURN",
             "RABBIT_AMQP1_PUBLISH", "RABBIT_AMQP1_OUTCOME", "RABBIT_AMQP1_HANDLER", "RABBIT_AMQP1_SETTLE")),
             probes());
     }
@@ -81,7 +82,7 @@ public class RabbitModuleConfigUnitTest extends RabbitTestBase {
                 }
             }
             assertEquals(1, n);
-            assertEquals("the obsolete key switches nothing off", 10, probes().size());
+            assertEquals("the obsolete key switches nothing off", 13, probes().size());
         }
     }
 

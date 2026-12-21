@@ -218,10 +218,7 @@ public class LTracer extends Tracer {
 
     /** @return the context of a server Span continuing the remote Span: its trace, it as parent, a new span id */
     private static DTraceContext remoteChild(DTraceContext remote) {
-        DTraceContext ctx = LTraceHandler.spanContext(remote);
-        ctx.setTraceState(remote.getTraceState());
-        ctx.getBaggage().putAll(remote.getBaggage());
-        return ctx;
+        return LTraceHandler.spanContext(remote);
     }
 
 

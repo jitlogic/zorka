@@ -32,12 +32,13 @@ import java.util.List;
 
 /**
  * RabbitMQ (Module {@code messaging/rabbit}, Probe Group {@code rabbit}): over AMQP 0-9-1 spring-rabbit's
- * {@code RabbitTemplate} publishes and listener containers ({@link SpringRabbitProbes}) and amqp-client's
+ * {@code RabbitTemplate} publishes and listener containers ({@link SpringRabbitProbes}), its correlated publisher
+ * confirms and returns ({@link SpringRabbitConfirmProbes}) and amqp-client's
  * {@code basicPublish} and {@code Consumer}s ({@link RabbitClientProbes}); over AMQP 1.0 the RabbitMQ AMQP 1.0 Java
  * client's publishes, outcomes and message handlers, spring-rabbitmq-client's included ({@link RabbitAmqp1Probes}).
  * Spans have {@code messaging.system=rabbitmq}, {@code network.protocol.name=amqp} and
  * {@code network.protocol.version} {@code 0.9.1} or {@code 1.0}; the metrics are the shared messaging metrics
- * ({@link MessagingMetrics}) declared on the group.
+ * ({@link MessagingMetrics}) and the confirm and return counters, declared on the group.
  *
  * <p>Tracing follows {@code tracer}, injection and extraction of trace context {@code tracer.dtrace}; the metrics
  * are recorded either way. Each Probe class of the group is registered here.</p>
@@ -62,6 +63,7 @@ public class RabbitModule extends AgentModule {
         Chains chains = new Chains(ctx, tm.traceEnabled(), tm.traceEnabled() && tm.dtraceEnabled(),
             tm.dtraceInputFlags(), tm.minTraceTime());
         SpringRabbitProbes.register(ctx, group, mm, chains);
+        SpringRabbitConfirmProbes.register(ctx, group, chains);
         RabbitClientProbes.register(ctx, group, mm, chains);
         RabbitAmqp1Probes.register(ctx, group, mm, chains);
     }

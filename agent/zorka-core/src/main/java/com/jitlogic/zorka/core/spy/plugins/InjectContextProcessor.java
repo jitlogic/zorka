@@ -66,7 +66,7 @@ public class InjectContextProcessor implements SpyProcessor {
         TraceHandler handler = tracer.getHandler();
         Object cur = rec.get(DTRACE);
         DTraceContext ds = cur instanceof DTraceContext ? (DTraceContext) cur : null;
-        if (ds == null) ds = handler.parentDTraceState();
+        if (ds == null && !hasOwnContext(handler)) ds = handler.parentDTraceState();
         if (ds != null) {
             ds = TraceContextHeaders.childContext(ds, 0, spanKind);
             handler.setDTraceState(ds);
@@ -87,6 +87,15 @@ public class InjectContextProcessor implements SpyProcessor {
         }
 
         return rec;
+    }
+
+    /**
+     * True when the current Span has a live context already, for example one an Async Span begun inside it named as
+     * its parent: that context is kept (existing contexts are never changed), and the headers carry it.
+     */
+    private static boolean hasOwnContext(TraceHandler handler) {
+        DTraceContext own = handler.getDTraceState();
+        return own != null && own.getSpanId() != 0;
     }
 
     /**

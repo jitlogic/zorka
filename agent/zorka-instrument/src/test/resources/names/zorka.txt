@@ -55,6 +55,9 @@ messaging.rabbitmq.message.delivery_mode
 messaging.rabbitmq.message.content_type
 messaging.rabbitmq.message.priority
 messaging.rabbitmq.message.header.<key>
+messaging.rabbitmq.message.returned
+messaging.rabbitmq.message.return_code
+messaging.rabbitmq.confirm.cause
 spring.data.operation
 rpc.rsocket.interaction
 spring.mvc.view.name
@@ -102,6 +105,8 @@ messaging.kafka.consumer.lag
 messaging.kafka.consumer.rebalances
 messaging.kafka.listener.failed_attempts
 messaging.kafka.dlt.messages
+messaging.rabbitmq.confirms
+messaging.rabbitmq.returns
 
 [zabbix]
 messaging.process
@@ -137,3 +142,5 @@ messaging.kafka.consumer.lag
 messaging.kafka.consumer.rebalances
 messaging.kafka.failed_attempts
 messaging.kafka.dlt
+messaging.rabbitmq.confirms
+messaging.rabbitmq.returns

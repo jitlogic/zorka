@@ -48,7 +48,8 @@ import static com.jitlogic.zorka.instrument.messaging.rabbit.RabbitFacts.THIS;
  *       {@code send}/{@code convertAndSend} funnels (and a broker that is down fails, before {@code doSend}), and
  *       {@code SPRING_RABBIT_DO_SEND}: {@code doSend}, reached by the request/reply paths without {@code send}
  *       (guard {@code rabbit.publish}): one {@code send} Span per message, its destination from the arguments
- *       (the template's {@code exchange}/{@code routingKey} for null).</li>
+ *       (the template's {@code exchange}/{@code routingKey} for null); with the tracer they keep that destination
+ *       in the publish holder of {@link SpringRabbitConfirmProbes} while they run.</li>
  *   <li>{@code SPRING_RABBIT_TO_RABBIT}: {@code sendToRabbit}, the last Spring frame before
  *       {@code Channel.basicPublish}, no Span: on the current publish Span the message facts, {@code server.*}, and
  *       the trace context written into the message's headers after post-processors and the application's own
@@ -129,9 +130,9 @@ final class SpringRabbitProbes {
             .onEnter(spy.fetchArg(THIS, 0), spy.fetchArg(EXCH, exchArg), spy.fetchArg(RKEY, rkeyArg),
                 spy.fetchArg(MSG, msgArg), c.labels("send"), RabbitFacts.templateDefaults(dyn),
                 RabbitDestinations.into(RabbitDestinations.Kind.PUBLISH),
-                c.traced(c.begin("send", true), c.destinationAttrs()))
-            .onReturn(c.traced(headerAttrs(c, dyn)))
-            .onError(c.error(headerAttrs(c, dyn)))
+                c.traced(c.begin("send", true), c.destinationAttrs(), SpringRabbitConfirmProbes.hold()))
+            .onReturn(c.traced(SpringRabbitConfirmProbes.release(), headerAttrs(c, dyn)))
+            .onError(c.error(SpringRabbitConfirmProbes.release(), headerAttrs(c, dyn)))
             .onSubmit(mm.operationStats(spy, "T"), mm.countSent(spy));
     }
 

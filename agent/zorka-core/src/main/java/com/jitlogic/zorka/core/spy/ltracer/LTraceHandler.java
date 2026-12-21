@@ -304,7 +304,8 @@ public class LTraceHandler extends TraceHandler {
     /**
      * Creates the context of a new Span.
      *
-     * @param parent context of the parent Span; null, or one without a span id (a dropped context), makes a Root Span
+     * @param parent context of the parent Span; null, or one without a span id (a dropped context), makes a Root Span;
+     *               a child keeps the parent's trace state and (a copy of) its baggage, as {@code childContext} does
      */
     public static DTraceContext spanContext(DTraceContext parent) {
         ThreadLocalRandom rnd = ThreadLocalRandom.current();
@@ -315,8 +316,11 @@ public class LTraceHandler extends TraceHandler {
         }
         int flags = parent.getFlags() & (TracerLib.F_SAMPLE | TracerLib.F_DEBUG | TracerLib.F_DROP
                 | TracerLib.F_B3_HDR | TracerLib.DFM_MASK);
-        return new DTraceContext(parent.getTraceId1(), parent.getTraceId2(), parent.getSpanId(), spanId,
+        DTraceContext ctx = new DTraceContext(parent.getTraceId1(), parent.getTraceId2(), parent.getSpanId(), spanId,
                 System.currentTimeMillis(), flags);
+        ctx.setTraceState(parent.getTraceState());
+        ctx.getBaggage().putAll(parent.getBaggage());
+        return ctx;
     }
 
 

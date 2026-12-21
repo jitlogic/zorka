@@ -1,0 +1,89 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix families messaging.rabbitmq.confirms, messaging.rabbitmq.returns (Probe Group rabbit).
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: 4dab4bccf8df4ef9a643e89a5134d51a
+    template: Zorka rabbit
+    name: Zorka rabbit
+    description: 'RabbitMQ spring-rabbit publisher confirms and returns: Zabbix families messaging.rabbitmq.confirms, messaging.rabbitmq.returns (Probe Group rabbit; its shared messaging families are in "Zorka messaging"). Passive checks: link either this template or "Zorka rabbit active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: a1fb76e3b21e4d929907b3b5a196c9f7
+      name: messaging.rabbitmq.confirms publisher confirms
+      key: messaging.rabbitmq.confirms.count[]
+      history: 10d
+    - uuid: 790ea200a50b4f478eda58b412495e01
+      name: messaging.rabbitmq.returns returned messages
+      key: messaging.rabbitmq.returns.count[]
+      history: 10d
+    discovery_rules:
+    - uuid: d0a9c61357984e538d22651eef81eda1
+      name: messaging.rabbitmq.confirms discovery
+      key: messaging.rabbitmq.confirms.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.rabbitmq.confirms: messaging.operation.name.'
+      item_prototypes:
+      - uuid: 0b7d0050bbd94c1aa8067d803c8048de
+        name: messaging.rabbitmq.confirms publisher confirms {#NAME}
+        key: messaging.rabbitmq.confirms.count[{#NAME}]
+        history: 10d
+    - uuid: b631cdb015934574b839b46f16dc0314
+      name: messaging.rabbitmq.returns discovery
+      key: messaging.rabbitmq.returns.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.rabbitmq.returns: messaging.destination.name.'
+      item_prototypes:
+      - uuid: f9ffbd467498468b8fc00629e9249d65
+        name: messaging.rabbitmq.returns returned messages {#NAME}
+        key: messaging.rabbitmq.returns.count[{#NAME}]
+        history: 10d
+  - uuid: ddfc4cde386c4ce3b00b82fbe5a7bbff
+    template: Zorka rabbit active
+    name: Zorka rabbit active
+    description: 'RabbitMQ spring-rabbit publisher confirms and returns: Zabbix families messaging.rabbitmq.confirms, messaging.rabbitmq.returns (Probe Group rabbit; its shared messaging families are in "Zorka messaging"). Active checks: link either this template or "Zorka rabbit", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 0fb9942e54224fb595600011b5421031
+      name: messaging.rabbitmq.confirms publisher confirms
+      type: ZABBIX_ACTIVE
+      key: messaging.rabbitmq.confirms.count[]
+      history: 10d
+    - uuid: 8b034dbd907242b09196f91513484b05
+      name: messaging.rabbitmq.returns returned messages
+      type: ZABBIX_ACTIVE
+      key: messaging.rabbitmq.returns.count[]
+      history: 10d
+    discovery_rules:
+    - uuid: 6ffaf50283fd47a4bf24272dc5adf03e
+      name: messaging.rabbitmq.confirms discovery
+      type: ZABBIX_ACTIVE
+      key: messaging.rabbitmq.confirms.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.rabbitmq.confirms: messaging.operation.name.'
+      item_prototypes:
+      - uuid: 3bc4bf3dc2234a5c9833bab8c9ececc6
+        name: messaging.rabbitmq.confirms publisher confirms {#NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.rabbitmq.confirms.count[{#NAME}]
+        history: 10d
+    - uuid: d68dc4006a184b8aac144a436d8d20f0
+      name: messaging.rabbitmq.returns discovery
+      type: ZABBIX_ACTIVE
+      key: messaging.rabbitmq.returns.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of messaging.rabbitmq.returns: messaging.destination.name.'
+      item_prototypes:
+      - uuid: 5acc407ab70d43c7ace830b7673cc309
+        name: messaging.rabbitmq.returns returned messages {#NAME}
+        type: ZABBIX_ACTIVE
+        key: messaging.rabbitmq.returns.count[{#NAME}]
+        history: 10d

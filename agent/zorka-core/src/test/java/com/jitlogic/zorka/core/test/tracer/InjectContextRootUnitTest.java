@@ -246,6 +246,133 @@ public class InjectContextRootUnitTest extends ZorkaFixture {
         assertEquals(0x3333333333333333L, TraceContextHeaders.parseInbound(carrier::get, null).getSpanId());
     }
 
+    /**
+     * An Async Span begun inside a publish Span names the Span's context as its parent before the publish injects
+     * from a method nested in the Span: injection keeps that context, so the receiver and the Async Span have the
+     * same parent.
+     */
+    private void assertContextNamedByAnAsyncChildIsKept(boolean outerContext) {
+        configProperties.setProperty("tracer.propagation", "w3c");
+        if (outerContext) {
+            th.traceEnter(50, 50L);
+            th.traceBegin(sid("HTTP"), 50L, 0);
+            th.setDTraceState(new DTraceContext(0x0af7651916cd43ddL, 0x8448eb211c80319cL, 0,
+                    0x2222222222222222L, 1L, DFM_W3C | F_SAMPLE));
+        }
+        rootSpan();
+        DTraceContext named = th.currentSpanContext();
+        th.traceEnter(43, 43L);
+
+        inject(DFK_PRODUCER);
+
+        assertSame(named, th.getDTraceState());
+        DTraceContext received = TraceContextHeaders.parseInbound(carrier::get, null);
+        assertNotNull("headers written", received);
+        assertEquals(named.getTraceIdHex(), received.getTraceIdHex());
+        assertEquals(named.getSpanId(), received.getSpanId());
+        assertEquals(DFM_W3C, named.getFlags() & DFM_MASK);
+        if (outerContext) {
+            assertEquals(0x2222222222222222L, named.getParentId());
+        }
+    }
+
+    @Test
+    public void rootSpanKeepsTheContextAnAsyncChildNamedWhenANestedMethodInjects() {
+        assertContextNamedByAnAsyncChildIsKept(false);
+    }
+
+    @Test
+    public void nestedSpanKeepsTheContextAnAsyncChildNamedWhenANestedMethodInjects() {
+        assertContextNamedByAnAsyncChildIsKept(true);
+    }
+
+    /**
+     * The context an Async child names (made by {@code currentSpanContext}) keeps the enclosing Span's trace state and
+     * baggage, so injecting it writes them as a child context of the enclosing Span would.
+     */
+    private Map<String, String> injectFromAContextNamedUnder(String propagation, int mode) {
+        configProperties.setProperty("tracer.propagation", propagation);
+        th.traceEnter(50, 50L);
+        th.traceBegin(sid("HTTP"), 50L, 0);
+        DTraceContext outer = new DTraceContext(0x0af7651916cd43ddL, 0x8448eb211c80319cL, 0,
+                0x2222222222222222L, 1L, mode | F_SAMPLE);
+        outer.setTraceState("vendor=abc");
+        outer.getBaggage().put("tenant", "t1");
+        th.setDTraceState(outer);
+        rootSpan();
+        DTraceContext named = th.currentSpanContext();
+        th.traceEnter(43, 43L);
+
+        inject(DFK_PRODUCER);
+
+        assertSame(named, th.getDTraceState());
+        assertEquals("vendor=abc", named.getTraceState());
+        assertEquals("t1", named.getBaggage().get("tenant"));
+        assertNotSame("baggage is a copy", outer.getBaggage(), named.getBaggage());
+        return carrier;
+    }
+
+    @Test
+    public void w3cContextNamedByAnAsyncChildKeepsTheUpstreamTraceState() {
+        Map<String, String> c = injectFromAContextNamedUnder("w3c", DFM_W3C);
+
+        assertEquals("vendor=abc", c.get("tracestate"));
+        assertEquals(th.getDTraceState().getSpanId(), TraceContextHeaders.parseInbound(c::get, null).getSpanId());
+    }
+
+    @Test
+    public void jaegerContextNamedByAnAsyncChildKeepsTheUpstreamBaggage() {
+        Map<String, String> c = injectFromAContextNamedUnder("jaeger", DJM_JAEGER);
+
+        assertEquals("t1", c.get("uberctx-tenant"));
+    }
+
+    @Test
+    public void nestedMethodInASpanWithAnInboundContextInjectsThatContextUnchanged() {
+        configProperties.setProperty("tracer.propagation", "w3c");
+        th.traceEnter(40, 40L);
+        th.traceBegin(sid("HTTP"), 40L, 0);
+        Map<String, Object> in = new HashMap<String, Object>();
+        in.put("traceparent", "00-" + TID + "-b7ad6b7169203331-01");
+        tracer.dtraceInput(DFM_W3C, DFK_SERVER).process(in);
+        DTraceContext server = th.getDTraceState();
+        long serverSpan = server.getSpanId();
+        long serverParent = server.getParentId();
+        th.traceEnter(41, 41L);
+
+        inject(DFK_CLIENT);
+
+        assertSame(server, th.getDTraceState());
+        assertEquals(serverSpan, server.getSpanId());
+        assertEquals(serverParent, server.getParentId());
+        DTraceContext received = TraceContextHeaders.parseInbound(carrier::get, null);
+        assertNotNull("headers written", received);
+        assertEquals(TID, received.getTraceIdHex());
+        assertEquals(serverSpan, received.getSpanId());
+    }
+
+    @Test
+    public void sameSpanInjectingTwiceWritesTheSameContextBothTimes() {
+        configProperties.setProperty("tracer.propagation", "w3c");
+        rootSpan();
+        th.traceEnter(43, 43L);
+        inject(DFK_PRODUCER);
+        DTraceContext first = th.getDTraceState();
+        String firstHeader = carrier.get("traceparent");
+        th.traceReturn(60L);
+
+        carrier.clear();
+        rec.clear();
+        rec.put("C", carrier);
+        th.traceEnter(44, 44L);
+        inject(DFK_PRODUCER);
+
+        assertSame(first, th.getDTraceState());
+        assertNotNull(firstHeader);
+        assertEquals(firstHeader, carrier.get("traceparent"));
+        assertEquals(0, first.getParentId());
+    }
+
     @Test
     public void rootSpanWithASingleB3ContextWritesTheSingleHeader() {
         rootSpan();
