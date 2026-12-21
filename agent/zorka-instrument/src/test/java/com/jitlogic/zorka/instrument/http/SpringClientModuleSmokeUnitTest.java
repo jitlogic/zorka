@@ -3,6 +3,8 @@ package com.jitlogic.zorka.instrument.http;
 import com.jitlogic.zorka.common.tracedata.DTraceContext;
 import com.jitlogic.zorka.core.spy.SpyLib;
 import com.jitlogic.zorka.core.spy.TracerLib;
+import com.jitlogic.zorka.core.spy.ltracer.LTraceHandler;
+import com.jitlogic.zorka.core.spy.ltracer.LTracer;
 import com.jitlogic.zorka.instrument.libs.fake.FakeClientRequest;
 import com.jitlogic.zorka.instrument.libs.fake.FakeClientResponse;
 import com.jitlogic.zorka.instrument.libs.fake.FakeClientResponse7;
@@ -152,6 +154,41 @@ public class SpringClientModuleSmokeUnitTest {
         assertEquals("text/html", out.get("Accept").get(0));
         assertEquals(expected.size() + 1, out.size());
         assertEquals("CLIENT", fixture.traceAttrs().get("span.kind"));
+    }
+
+    /**
+     * The call is made on a thread that resumed a handed-off Async Span (WebFlux server Span, then
+     * {@code subscribeOn(boundedElastic)}): that Span's context has no propagation mode, and the request still gets
+     * the headers of the call's own context, in the Async Span's trace.
+     */
+    @Test
+    public void httpClientInAResumedAsyncSpanWritesContextToHeaders() {
+        start(true);
+        TracerLib tracer = fixture.agent().getTracerLib();
+        LTraceHandler th = ((LTracer) fixture.agent().getTracer()).getLtHandler();
+        Object key = new Object();
+        tracer.asyncSpanBeginFrom("http", key, null, null);
+        th.traceEnter(fixture.symbols().methodId(getClass().getName(), "worker", "()V"), System.nanoTime());
+        tracer.resumeContext(key, "async");
+        DTraceContext resumed;
+        FakeHttpHeaders out = new FakeHttpHeaders().with("Accept", "text/html");
+        Map<String, Object> rec = clientRec(out, new FakeHttpHeaders());
+        try {
+            resumed = th.currentSpanContext();
+            fixture.run("SPRING_WEB_HTTP_CLIENT", rec, SpyLib.ON_ENTER);
+        } finally {
+            th.traceReturn(System.nanoTime());
+        }
+
+        DTraceContext own = (DTraceContext) rec.get("DTRACE");
+        assertNotNull(own);
+        assertEquals(resumed.getTraceIdHex(), own.getTraceIdHex());
+        assertEquals(resumed.getSpanId(), own.getParentId());
+        Map<String, String> expected = ContextHeaders.expected(rec);
+        assertTrue(expected.toString(), expected.containsKey("x-b3-traceid"));
+        for (Map.Entry<String, String> e : expected.entrySet()) {
+            assertEquals(e.getKey(), Collections.singletonList(e.getValue()), out.get(e.getKey()));
+        }
     }
 
     @Test

@@ -222,6 +222,83 @@ public class InjectContextRootUnitTest extends ZorkaFixture {
         assertNestedCallInADroppedTraceWritesNothing("jaeger");
     }
 
+    /**
+     * A thread that resumes a handed-off Async Span (WebFlux server Span, {@code subscribeOn(boundedElastic)}) makes a
+     * client call nested in it: the Async Span's context was made without a propagation mode, so the call's context
+     * gets the mode of {@code tracer.propagation} and the headers are written.
+     */
+    private void assertClientCallInAResumedAsyncSpanWritesHeaders(int mode) {
+        Object key = new Object();
+        tracer.asyncSpanBeginFrom("http", key, null, null);
+        th.traceEnter(49, 49L);
+        tracer.resumeContext(key, "async");
+        th.traceEnter(50, 50L);
+        th.traceBegin(sid("HTTP"), 50L, 0);
+        DTraceContext parent = th.parentDTraceState();
+        assertNotNull("the resumed Span has a context", parent);
+
+        inject(DFK_CLIENT);
+
+        DTraceContext own = th.getDTraceState();
+        assertNotNull(own);
+        assertEquals(mode, own.getFlags() & DFM_MASK);
+        DTraceContext received = TraceContextHeaders.parseInbound(carrier::get, null);
+        assertNotNull("headers written: " + carrier, received);
+        assertEquals(own.getTraceIdHex(), received.getTraceIdHex());
+        assertEquals(own.getSpanId(), received.getSpanId());
+        assertTrue(own.getParentId() != 0);
+        assertEquals("the call is a child of the resumed Span", parent.getSpanId(), own.getParentId());
+        assertEquals("the resumed Span's trace", parent.getTraceIdHex(), own.getTraceIdHex());
+    }
+
+    @Test
+    public void zipkinClientCallInAResumedAsyncSpanWritesHeaders() {
+        assertClientCallInAResumedAsyncSpanWritesHeaders(DFM_ZIPKIN);
+        assertNotNull(carrier.get("x-b3-traceid"));
+    }
+
+    @Test
+    public void w3cClientCallInAResumedAsyncSpanWritesHeaders() {
+        configProperties.setProperty("tracer.propagation", "w3c");
+        assertClientCallInAResumedAsyncSpanWritesHeaders(DFM_W3C);
+        assertNotNull(carrier.get("traceparent"));
+    }
+
+    @Test
+    public void clientCallInASpanThatHandedWorkOffWritesHeaders() {
+        configProperties.setProperty("tracer.propagation", "w3c");
+        rootSpan();
+        tracer.handOffContext(new Object());
+        assertNotNull("the hand-off gave the Span a context", th.getDTraceState());
+        assertEquals(0, th.getDTraceState().getFlags() & DFM_MASK);
+        th.traceEnter(50, 50L);
+        th.traceBegin(sid("HTTP"), 50L, 0);
+
+        inject(DFK_CLIENT);
+
+        DTraceContext received = TraceContextHeaders.parseInbound(carrier::get, null);
+        assertNotNull("headers written: " + carrier, received);
+        assertEquals(th.getDTraceState().getTraceIdHex(), received.getTraceIdHex());
+        assertEquals(th.getDTraceState().getSpanId(), received.getSpanId());
+        assertEquals(DFM_W3C, th.getDTraceState().getFlags() & DFM_MASK);
+    }
+
+    @Test
+    public void clientCallInADroppedHandedOffSpanWritesNothing() {
+        rootSpan();
+        Map<String, Object> in = new HashMap<String, Object>();
+        in.put("b3", "0");
+        tracer.dtraceInput(DFM_ZIPKIN, DFK_SERVER).process(in);
+        assertTrue(th.getDTraceState().hasFlags(F_DROP));
+        tracer.handOffContext(new Object());
+        th.traceEnter(50, 50L);
+        th.traceBegin(sid("HTTP"), 50L, 0);
+
+        inject(DFK_CLIENT);
+
+        assertTrue("wrote headers in a dropped trace: " + carrier, carrier.isEmpty());
+    }
+
     @Test
     public void withoutAnyCurrentSpanNothingIsWritten() {
         th.traceEnter(42, 42L);

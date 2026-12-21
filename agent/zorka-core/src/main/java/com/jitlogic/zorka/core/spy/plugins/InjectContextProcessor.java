@@ -35,8 +35,9 @@ import static com.jitlogic.zorka.core.spy.TracerLib.*;
 
 /**
  * Makes the context of an outbound call and writes it into a carrier, without overwriting a trace context the
- * carrier already has (its ids become a link of the current Span instead) or any header it already holds. A carrier that cannot be read or written
- * is skipped. See {@link com.jitlogic.zorka.api.Tracer#injectContext}.
+ * carrier already has (its ids become a link of the current Span instead) or any header it already holds. A context
+ * that has no propagation mode (a parent made by a hand-off or an Async Span) gets the one of {@code tracer.propagation},
+ * unless it is dropped. A carrier that cannot be read or written is skipped. See {@link com.jitlogic.zorka.api.Tracer#injectContext}.
  */
 public class InjectContextProcessor implements SpyProcessor {
 
@@ -69,6 +70,10 @@ public class InjectContextProcessor implements SpyProcessor {
         if (ds == null && !hasOwnContext(handler)) ds = handler.parentDTraceState();
         if (ds != null) {
             ds = TraceContextHeaders.childContext(ds, 0, spanKind);
+            // a parent made without a propagation mode (resumed hand-off, Async Span): the child gets the configured
+            // one, unless the trace is dropped
+            int flags = ds.getFlags();
+            if ((flags & (DFM_MASK | F_DROP)) == 0) ds.setFlags(flags | tracerLib.propagationMode());
             handler.setDTraceState(ds);
         } else {
             ds = ownContext(handler);
