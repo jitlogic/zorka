@@ -26,10 +26,18 @@ import java.nio.charset.Charset;
 import java.util.Map;
 import java.util.Random;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import static com.jitlogic.zorka.common.tracedata.HttpConstants.*;
 import static com.jitlogic.zorka.common.util.ZorkaConfig.parseInt;
 
 public abstract class ZicoHttpOutput extends ZorkaAsyncThread<SymbolicRecord> {
+
+    /** Default length of the output queue (records waiting for the sender thread), {@code tracer.net.http.qlen}. */
+    public static final int DEFAULT_QLEN = 1024;
+
+    private static final Logger LOG = LoggerFactory.getLogger(ZicoHttpOutput.class);
 
     protected String sessionID;
 
@@ -50,7 +58,7 @@ public abstract class ZicoHttpOutput extends ZorkaAsyncThread<SymbolicRecord> {
     protected Random rand = new Random();
 
     public ZicoHttpOutput(ZorkaConfig config, Map<String,String> conf, SymbolRegistry registry, HttpHandler httpClient) {
-        super("ZORKA-CBOR-OUTPUT", parseInt(conf.get("http.qlen"), 64, "tracer.net.http.qlen"), 1);
+        super("ZORKA-CBOR-OUTPUT", queueLength(conf), 1);
 
         this.config = config;
 
@@ -71,6 +79,29 @@ public abstract class ZicoHttpOutput extends ZorkaAsyncThread<SymbolicRecord> {
         this.httpClient = httpClient;
 
         this.sessionID = String.format("%016x", rand.nextLong());
+    }
+
+    /**
+     * Reads the queue length from {@code http.qlen} of the output configuration ({@code tracer.net.http.qlen} in the agent
+     * configuration) and logs the effective value. An invalid value falls back to the default, with a warning.
+     */
+    static int queueLength(Map<String,String> conf) {
+        String val = conf.get("http.qlen");
+        int qlen = DEFAULT_QLEN;
+        if (val != null) {
+            String v = val.trim();
+            try {
+                if (v.matches("\\d+")) {
+                    qlen = Integer.parseInt(v);
+                } else {
+                    LOG.warn("Invalid tracer.net.http.qlen = '{}': using the default {}", val, DEFAULT_QLEN);
+                }
+            } catch (NumberFormatException e) {
+                LOG.warn("Invalid tracer.net.http.qlen = '{}': using the default {}", val, DEFAULT_QLEN);
+            }
+        }
+        LOG.info("Trace output queue length (tracer.net.http.qlen): {}", qlen);
+        return qlen;
     }
 
     protected void send(byte[] body, int bodyLength, String uri, long traceId1, long traceId2, boolean reset) {

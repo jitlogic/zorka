@@ -248,6 +248,12 @@ Controlling trace submission to network collector:
 
  * `tracer.net.pass = changeme` - passphrase used to authenticate agent in the collector;
 
+ * `tracer.net.http.qlen = 1024` - length of the queue of trace records that wait for the thread sending them to the
+   collector (zico). A record that finds it full is dropped, counted in `TracesDropped` and warned about in the agent
+   log once a minute. Each queued trace holds its records in heap (about 7 KiB per trace in a measurement with the
+   shipped `.ztx` files, so about 7 MiB for the default). Raise it for bursty asynchronous traffic; the agent logs the
+   effective value at startup (`Trace output queue length (tracer.net.http.qlen): N`);
+
 The following tunable parameters alter global behavior for tracer:
 
  * `tracer.min.method.time` - minimum time method must execute to be included in trace;

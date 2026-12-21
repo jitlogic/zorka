@@ -18,6 +18,10 @@
 package com.jitlogic.zorka.core.test.tracer;
 
 import com.jitlogic.zorka.common.ZorkaSubmitter;
+import com.jitlogic.zorka.common.http.HttpHandler;
+import com.jitlogic.zorka.common.http.HttpMessage;
+import com.jitlogic.zorka.common.util.ZorkaConfig;
+import com.jitlogic.zorka.core.spy.output.LTraceHttpOutput;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
 import com.jitlogic.zorka.common.tracedata.SymbolicMethod;
@@ -32,7 +36,10 @@ import org.junit.Before;
 import org.junit.Test;
 import org.slf4j.impl.ZorkaLogLevel;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Properties;
 
 import static org.junit.Assert.assertEquals;
 
@@ -83,6 +90,31 @@ public class TraceQueueDropUnitTest extends ZorkaFixture {
             assertEquals("rejected: not submitted", submitted + 1, AgentDiagnostics.get(AgentDiagnostics.TRACES_SUBMITTED));
             assertEquals("rejected: dropped", dropped + 1, AgentDiagnostics.get(AgentDiagnostics.TRACES_DROPPED));
             assertEquals(1, log.lines(ZorkaLogLevel.WARN, "tracer.net.http.qlen").size());
+        }
+    }
+
+    @Test
+    public void testFullHttpOutputCountsDropAndWarns() {
+        Map<String, String> conf = new HashMap<String, String>();
+        conf.put("http.qlen", "1");
+        HttpHandler unused = new HttpHandler() {
+            @Override
+            public HttpMessage handle(HttpMessage message) {
+                return null; // never called: the output is not started
+            }
+        };
+        LTraceHandler h = new LTraceHandler(
+                new LTraceHttpOutput(new ZorkaConfig(new Properties()), conf, symbols, unused), symbols, null);
+        long submitted = AgentDiagnostics.get(AgentDiagnostics.TRACES_SUBMITTED);
+        long dropped = AgentDiagnostics.get(AgentDiagnostics.TRACES_DROPPED);
+
+        try (MetricLogCapture log = new MetricLogCapture()) {
+            oneTrace(h, 100 * MS);
+            oneTrace(h, 300 * MS);
+            oneTrace(h, 500 * MS);
+            assertEquals("one accepted", submitted + 1, AgentDiagnostics.get(AgentDiagnostics.TRACES_SUBMITTED));
+            assertEquals("two refused", dropped + 2, AgentDiagnostics.get(AgentDiagnostics.TRACES_DROPPED));
+            assertEquals("one warning line", 1, log.lines(ZorkaLogLevel.WARN, "tracer.net.http.qlen").size());
         }
     }
 

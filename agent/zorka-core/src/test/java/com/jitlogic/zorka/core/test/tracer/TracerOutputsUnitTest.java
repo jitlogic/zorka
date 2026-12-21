@@ -55,4 +55,27 @@ public class TracerOutputsUnitTest {
         assertFalse("removing twice is harmless", tracer.removeOutput(a));
         assertTrue(tracer.getOutputs().isEmpty());
     }
+
+    private static ZorkaSubmitter<SymbolicRecord> rejecting() {
+        return new ZorkaSubmitter<SymbolicRecord>() {
+            @Override
+            public boolean submit(SymbolicRecord item) {
+                return false;
+            }
+        };
+    }
+
+    /** A record that one output rejected (full queue) is not submitted, whatever the other outputs (metric pushes) say. */
+    @Test
+    public void submitIsRejectedWhenAnyOutputRejects() {
+        Tracer tracer = new LTracer(null, null, null);
+        assertTrue("no output: nothing was rejected", tracer.submit(null));
+
+        tracer.addOutput(out());
+        assertTrue(tracer.submit(null));
+
+        tracer.addOutput(rejecting());
+        tracer.addOutput(out());
+        assertFalse("an accepting output does not hide a rejecting one", tracer.submit(null));
+    }
 }

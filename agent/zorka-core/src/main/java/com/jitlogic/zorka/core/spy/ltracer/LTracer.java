@@ -486,9 +486,11 @@ public class LTracer extends Tracer {
         if (all.isEmpty()) {
             return true; // no output configured: nothing was rejected
         }
-        boolean submitted = false;
+        // every output gets the record; one that rejected it (a full queue) makes the record dropped, even when the
+        // others (metric pushes accept anything) took it
+        boolean submitted = true;
         for (ZorkaSubmitter<SymbolicRecord> output : all) {
-            submitted |= output.submit(record);
+            submitted &= output.submit(record);
         }
         return submitted;
     }
