@@ -48,7 +48,7 @@ public class SpyMatcher implements com.jitlogic.zorka.api.SpyMatcher {
      * Maps regular expression special characters (sequences) to escaped sequences.
      */
     private static final Map<Character, String> regexChars = ZorkaUtil.constMap(
-            '[', "\\[", ']', "\\]", '.', "\\.", ';', "\\;", '(', "\\(", ')', "\\)"
+            '[', "\\[", ']', "\\]", '.', "\\.", ';', "\\;", '(', "\\(", ')', "\\)", '$', "\\$"
     );
 
 

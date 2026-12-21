@@ -1,0 +1,99 @@
+group rabbit optional=no enabled=yes
+metric call messaging.client.operation.duration unit=s zabbix=messaging.client labels=messaging.system,messaging.operation.name,messaging.destination.name,messaging.consumer.group.name group=rabbit
+metric call messaging.process.duration unit=s zabbix=messaging.process labels=messaging.system,messaging.operation.name,messaging.destination.name,messaging.consumer.group.name group=rabbit
+metric counter messaging.client.consumed.messages unit={message} zabbix=messaging.consumed labels=messaging.system,messaging.operation.name,messaging.destination.name,messaging.consumer.group.name group=rabbit
+metric counter messaging.client.sent.messages unit={message} zabbix=messaging.sent labels=messaging.system,messaging.operation.name,messaging.destination.name,messaging.consumer.group.name,error.type group=rabbit
+requires tracer
+sdef RABBIT_CLIENT_CONSUMER chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[ConstValProcessor{dst="messaging.system", val="rabbitmq"}, ConstValProcessor{dst="messaging.operation.name", val="process"}]} | custom | custom | custom | LogicalFilterProcessor{mode=0, processors=[LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="messaging"}, TraceAttrProcessor{attrs={"messaging.operation.name"="process", "messaging.operation.type"="process", "messaging.system"="rabbitmq", "network.protocol.name"="amqp", "network.protocol.version"="0.9.1"}, traceId="<null>", type=2}]}, LogicalFilterProcessor{mode=0, processors=[custom, DTraceInputProcessor{addFlags=4194304, defFlags=65536}]}, LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"messaging.destination.name"="DEST_NAME"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.rabbitmq.destination.routing_key"="RKEY_ATTR"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.destination.temporary"="DEST_TEMP"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.destination.anonymous"="DEST_ANON"}, traceId="<null>", type=1}]}, LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"messaging.message.id"="MSG_ID"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.message.conversation_id"="CORR_ID"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.message.body.size"="BODY_SIZE"}, traceId="<null>", type=1}]}, TraceAttrProcessor{attrs={"messaging.rabbitmq.message.delivery_tag"="DELIVERY_TAG"}, traceId="<null>", type=1}, custom, custom, LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"server.address"="SERVER_ADDR"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"server.port"="SERVER_PORT"}, traceId="<null>", type=1}]}]}
+sdef RABBIT_CLIENT_CONSUMER chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1} | TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
+sdef RABBIT_CLIENT_CONSUMER chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom
+sdef RABBIT_CLIENT_CONSUMER group rabbit
+sdef RABBIT_CLIENT_CONSUMER guard rabbit.consumer
+sdef RABBIT_CLIENT_CONSUMER match 500: com.rabbitmq.client.Consumer/handleDelivery  (Ljava/lang/String;Lcom/rabbitmq/client/Envelope;Lcom/rabbitmq/client/AMQPBasicProperties;[B**)V, [a=0x0001,f=0x101c]
+sdef RABBIT_CLIENT_CONSUMER probe ENTER SpyArgProbe(BODY, 4)
+sdef RABBIT_CLIENT_CONSUMER probe ENTER SpyArgProbe(ENV, 2)
+sdef RABBIT_CLIENT_CONSUMER probe ENTER SpyArgProbe(PROPS, 3)
+sdef RABBIT_CLIENT_CONSUMER probe ENTER SpyArgProbe(THIS, 0)
+sdef RABBIT_CLIENT_CONSUMER probe ENTER SpyTimeProbe(T1)
+sdef RABBIT_CLIENT_CONSUMER probe ERROR SpyReturnProbe(ERR)
+sdef RABBIT_CLIENT_CONSUMER probe ERROR SpyTimeProbe(T2)
+sdef RABBIT_CLIENT_CONSUMER probe RETURN SpyTimeProbe(T2)
+sdef RABBIT_CLIENT_PUBLISH chain ENTER: LogicalFilterProcessor{mode=0, processors=[ConstValProcessor{dst="messaging.system", val="rabbitmq"}, ConstValProcessor{dst="messaging.operation.name", val="send"}]} | custom | LogicalFilterProcessor{mode=0, processors=[LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="messaging"}, TraceAttrProcessor{attrs={"messaging.operation.name"="send", "messaging.operation.type"="send", "messaging.system"="rabbitmq", "network.protocol.name"="amqp", "network.protocol.version"="0.9.1", "span.kind"="PRODUCER"}, traceId="<null>", type=2}]}, LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"messaging.destination.name"="DEST_NAME"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.rabbitmq.destination.routing_key"="RKEY_ATTR"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.destination.temporary"="DEST_TEMP"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.destination.anonymous"="DEST_ANON"}, traceId="<null>", type=1}]}, custom, LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"messaging.message.id"="MSG_ID"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.message.conversation_id"="CORR_ID"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.message.body.size"="BODY_SIZE"}, traceId="<null>", type=1}]}, custom, LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"server.address"="SERVER_ADDR"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"server.port"="SERVER_PORT"}, traceId="<null>", type=1}]}, InjectContextProcessor{carrierField=null, logged=false, spanKind=3145728}, LinkProcessor{carrierField="PROPS"}]}
+sdef RABBIT_CLIENT_PUBLISH chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1} | TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
+sdef RABBIT_CLIENT_PUBLISH chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom
+sdef RABBIT_CLIENT_PUBLISH group rabbit
+sdef RABBIT_CLIENT_PUBLISH guard rabbit.publish
+sdef RABBIT_CLIENT_PUBLISH match 500: com.rabbitmq.client.impl.ChannelN/basicPublish  (Ljava/lang/String;Ljava/lang/String;ZZLcom/rabbitmq/client/AMQPBasicProperties;Ljava/nio/ByteBuffer;Lcom/rabbitmq/client/WriteListener;**)V, [a=0x0001,f=0x0019]
+sdef RABBIT_CLIENT_PUBLISH match 500: com.rabbitmq.client.impl.ChannelN/basicPublish  (Ljava/lang/String;Ljava/lang/String;ZZLcom/rabbitmq/client/AMQPBasicProperties;[B**)V, [a=0x0001,f=0x0019]
+sdef RABBIT_CLIENT_PUBLISH probe ENTER SpyArgProbe(BODY, 6)
+sdef RABBIT_CLIENT_PUBLISH probe ENTER SpyArgProbe(CHANNEL, 0)
+sdef RABBIT_CLIENT_PUBLISH probe ENTER SpyArgProbe(EXCH, 1)
+sdef RABBIT_CLIENT_PUBLISH probe ENTER SpyArgProbe(PROPS, 5)
+sdef RABBIT_CLIENT_PUBLISH probe ENTER SpyArgProbe(RKEY, 2)
+sdef RABBIT_CLIENT_PUBLISH probe ENTER SpyTimeProbe(T1)
+sdef RABBIT_CLIENT_PUBLISH probe ERROR SpyReturnProbe(ERR)
+sdef RABBIT_CLIENT_PUBLISH probe ERROR SpyTimeProbe(T2)
+sdef RABBIT_CLIENT_PUBLISH probe RETURN SpyTimeProbe(T2)
+sdef SPRING_RABBIT_DO_SEND chain ENTER: LogicalFilterProcessor{mode=0, processors=[ConstValProcessor{dst="messaging.system", val="rabbitmq"}, ConstValProcessor{dst="messaging.operation.name", val="send"}]} | custom | custom | LogicalFilterProcessor{mode=0, processors=[LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="messaging"}, TraceAttrProcessor{attrs={"messaging.operation.name"="send", "messaging.operation.type"="send", "messaging.system"="rabbitmq", "network.protocol.name"="amqp", "network.protocol.version"="0.9.1", "span.kind"="PRODUCER"}, traceId="<null>", type=2}]}, LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"messaging.destination.name"="DEST_NAME"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.rabbitmq.destination.routing_key"="RKEY_ATTR"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.destination.temporary"="DEST_TEMP"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.destination.anonymous"="DEST_ANON"}, traceId="<null>", type=1}]}]}
+sdef SPRING_RABBIT_DO_SEND chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1} | TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"} | LogicalFilterProcessor{mode=0, processors=[custom, ProcAttrProcessor{flags=1, path=[], prefix="messaging.rabbitmq.message.header.", src="HEADERS"}]}
+sdef SPRING_RABBIT_DO_SEND chain RETURN: LogicalFilterProcessor{mode=0, processors=[LogicalFilterProcessor{mode=0, processors=[custom, ProcAttrProcessor{flags=1, path=[], prefix="messaging.rabbitmq.message.header.", src="HEADERS"}]}]}
+sdef SPRING_RABBIT_DO_SEND chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom
+sdef SPRING_RABBIT_DO_SEND group rabbit
+sdef SPRING_RABBIT_DO_SEND guard rabbit.publish
+sdef SPRING_RABBIT_DO_SEND match 500: org.springframework.amqp.rabbit.core.RabbitTemplate/doSend  (Lcom/rabbitmq/client/Channel;Ljava/lang/String;Ljava/lang/String;Lorg/springframework/amqp/core/Message;ZLorg/springframework/amqp/rabbit/connection/CorrelationData;**)V, [a=0x0001,f=0x0019]
+sdef SPRING_RABBIT_DO_SEND probe ENTER SpyArgProbe(EXCH, 2)
+sdef SPRING_RABBIT_DO_SEND probe ENTER SpyArgProbe(MSG, 4)
+sdef SPRING_RABBIT_DO_SEND probe ENTER SpyArgProbe(RKEY, 3)
+sdef SPRING_RABBIT_DO_SEND probe ENTER SpyArgProbe(THIS, 0)
+sdef SPRING_RABBIT_DO_SEND probe ENTER SpyTimeProbe(T1)
+sdef SPRING_RABBIT_DO_SEND probe ERROR SpyReturnProbe(ERR)
+sdef SPRING_RABBIT_DO_SEND probe ERROR SpyTimeProbe(T2)
+sdef SPRING_RABBIT_DO_SEND probe RETURN SpyTimeProbe(T2)
+sdef SPRING_RABBIT_LISTENER chain ENTER: LogicalFilterProcessor{mode=0, processors=[ConstValProcessor{dst="messaging.system", val="rabbitmq"}, ConstValProcessor{dst="messaging.operation.name", val="process"}]} | custom | custom | custom | LogicalFilterProcessor{mode=0, processors=[LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="messaging"}, TraceAttrProcessor{attrs={"messaging.operation.name"="process", "messaging.operation.type"="process", "messaging.system"="rabbitmq", "network.protocol.name"="amqp", "network.protocol.version"="0.9.1"}, traceId="<null>", type=2}]}, LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"messaging.destination.name"="DEST_NAME"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.rabbitmq.destination.routing_key"="RKEY_ATTR"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.destination.temporary"="DEST_TEMP"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.destination.anonymous"="DEST_ANON"}, traceId="<null>", type=1}]}, LogicalFilterProcessor{mode=0, processors=[custom, LogicalFilterProcessor{mode=0, processors=[custom, DTraceInputProcessor{addFlags=4194304, defFlags=65536}]}, LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"messaging.message.id"="MSG_ID"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.message.conversation_id"="CORR_ID"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.message.body.size"="BODY_SIZE"}, traceId="<null>", type=1}]}, TraceAttrProcessor{attrs={"messaging.rabbitmq.message.delivery_tag"="DELIVERY_TAG"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.rabbitmq.message.content_type"="CONTENT_TYPE"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.rabbitmq.message.priority"="PRIORITY"}, traceId="<null>", type=1}, ProcAttrProcessor{flags=1, path=[], prefix="messaging.rabbitmq.message.header.", src="HEADERS"}]}, LogicalFilterProcessor{mode=0, processors=[custom, LinkProcessor{carrierField="BATCH"}, TraceAttrProcessor{attrs={"messaging.batch.message_count"="BATCH_SIZE"}, traceId="<null>", type=1}]}, custom, LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"server.address"="SERVER_ADDR"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"server.port"="SERVER_PORT"}, traceId="<null>", type=1}]}, TraceAttrProcessor{attrs={"messaging.client.id"="CLIENT_ID"}, traceId="<null>", type=1}]}
+sdef SPRING_RABBIT_LISTENER chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1} | TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
+sdef SPRING_RABBIT_LISTENER chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom
+sdef SPRING_RABBIT_LISTENER group rabbit
+sdef SPRING_RABBIT_LISTENER guard rabbit.listener
+sdef SPRING_RABBIT_LISTENER match 500: org.springframework.amqp.rabbit.listener.AbstractMessageListenerContainer/executeListener  (Lcom/rabbitmq/client/Channel;Ljava/lang/Object;**)V, [a=0x0004,f=0x0019]
+sdef SPRING_RABBIT_LISTENER probe ENTER SpyArgProbe(CHANNEL, 1)
+sdef SPRING_RABBIT_LISTENER probe ENTER SpyArgProbe(DATA, 2)
+sdef SPRING_RABBIT_LISTENER probe ENTER SpyTimeProbe(T1)
+sdef SPRING_RABBIT_LISTENER probe ERROR SpyReturnProbe(ERR)
+sdef SPRING_RABBIT_LISTENER probe ERROR SpyTimeProbe(T2)
+sdef SPRING_RABBIT_LISTENER probe RETURN SpyTimeProbe(T2)
+sdef SPRING_RABBIT_SEND chain ENTER: LogicalFilterProcessor{mode=0, processors=[ConstValProcessor{dst="messaging.system", val="rabbitmq"}, ConstValProcessor{dst="messaging.operation.name", val="send"}]} | custom | custom | LogicalFilterProcessor{mode=0, processors=[LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="messaging"}, TraceAttrProcessor{attrs={"messaging.operation.name"="send", "messaging.operation.type"="send", "messaging.system"="rabbitmq", "network.protocol.name"="amqp", "network.protocol.version"="0.9.1", "span.kind"="PRODUCER"}, traceId="<null>", type=2}]}, LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"messaging.destination.name"="DEST_NAME"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.rabbitmq.destination.routing_key"="RKEY_ATTR"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.destination.temporary"="DEST_TEMP"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.destination.anonymous"="DEST_ANON"}, traceId="<null>", type=1}]}]}
+sdef SPRING_RABBIT_SEND chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1} | TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"} | LogicalFilterProcessor{mode=0, processors=[custom, ProcAttrProcessor{flags=1, path=[], prefix="messaging.rabbitmq.message.header.", src="HEADERS"}]}
+sdef SPRING_RABBIT_SEND chain RETURN: LogicalFilterProcessor{mode=0, processors=[LogicalFilterProcessor{mode=0, processors=[custom, ProcAttrProcessor{flags=1, path=[], prefix="messaging.rabbitmq.message.header.", src="HEADERS"}]}]}
+sdef SPRING_RABBIT_SEND chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom
+sdef SPRING_RABBIT_SEND group rabbit
+sdef SPRING_RABBIT_SEND guard rabbit.publish
+sdef SPRING_RABBIT_SEND match 500: org.springframework.amqp.rabbit.core.RabbitTemplate/send  (Ljava/lang/String;Ljava/lang/String;Lorg/springframework/amqp/core/Message;Lorg/springframework/amqp/rabbit/connection/CorrelationData;**)V, [a=0x0001,f=0x0019]
+sdef SPRING_RABBIT_SEND probe ENTER SpyArgProbe(EXCH, 1)
+sdef SPRING_RABBIT_SEND probe ENTER SpyArgProbe(MSG, 3)
+sdef SPRING_RABBIT_SEND probe ENTER SpyArgProbe(RKEY, 2)
+sdef SPRING_RABBIT_SEND probe ENTER SpyArgProbe(THIS, 0)
+sdef SPRING_RABBIT_SEND probe ENTER SpyTimeProbe(T1)
+sdef SPRING_RABBIT_SEND probe ERROR SpyReturnProbe(ERR)
+sdef SPRING_RABBIT_SEND probe ERROR SpyTimeProbe(T2)
+sdef SPRING_RABBIT_SEND probe RETURN SpyTimeProbe(T2)
+sdef SPRING_RABBIT_TO_RABBIT chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceCheckerProcessor{any=true, traceId="<null>"}, custom, custom, LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"messaging.message.id"="MSG_ID"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.message.conversation_id"="CORR_ID"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.message.body.size"="BODY_SIZE"}, traceId="<null>", type=1}]}, LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"server.address"="SERVER_ADDR"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"server.port"="SERVER_PORT"}, traceId="<null>", type=1}]}, TraceAttrProcessor{attrs={"messaging.client.id"="CLIENT_ID"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.rabbitmq.message.delivery_mode"="DELIVERY_MODE"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.rabbitmq.message.content_type"="CONTENT_TYPE"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"messaging.rabbitmq.message.priority"="PRIORITY"}, traceId="<null>", type=1}, InjectContextProcessor{carrierField="MSG", logged=false, spanKind=3145728}]}
+sdef SPRING_RABBIT_TO_RABBIT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef SPRING_RABBIT_TO_RABBIT group rabbit
+sdef SPRING_RABBIT_TO_RABBIT match 500: org.springframework.amqp.rabbit.core.RabbitTemplate/sendToRabbit  (Lcom/rabbitmq/client/Channel;Ljava/lang/String;Ljava/lang/String;ZLorg/springframework/amqp/core/Message;**)V, [a=0x0004,f=0x0019]
+sdef SPRING_RABBIT_TO_RABBIT probe ENTER SpyArgProbe(CHANNEL, 1)
+sdef SPRING_RABBIT_TO_RABBIT probe ENTER SpyArgProbe(MSG, 5)
+sdef SPRING_RABBIT_TO_RABBIT probe ENTER SpyTimeProbe(T1)
+sdef SPRING_RABBIT_TO_RABBIT probe ERROR SpyTimeProbe(T2)
+sdef SPRING_RABBIT_TO_RABBIT probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.proxy.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger com.rabbitmq
+trigger org.springframework.amqp.rabbit

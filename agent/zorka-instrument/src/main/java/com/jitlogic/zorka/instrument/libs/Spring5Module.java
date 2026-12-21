@@ -1,153 +1,32 @@
 package com.jitlogic.zorka.instrument.libs;
 
 import com.jitlogic.zorka.api.AgentModule;
-import com.jitlogic.zorka.api.CarrierAccess;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
-import com.jitlogic.zorka.api.Spy;
-import com.jitlogic.zorka.api.SpyProcessor;
-import com.jitlogic.zorka.api.TraceTypes;
-import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
-import com.jitlogic.zorka.instrument.messaging.MessagingMetrics;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.function.BiConsumer;
 
 /**
- * Spring 5 (Module {@code libs/spring5}): RabbitMQ sends and receives ({@code SPRING_AMQP_RABBIT_SEND},
- * {@code SPRING_AMQP_RABBIT_RECV}). Spring MVC route, handler, resolved exception and view render are the Module
- * {@code http/spring-mvc}; client requests are the Module {@code http/spring-client}.
+ * Spring 5 (Module {@code libs/spring5}): no Probe of its own any more, kept for its obsolete keys and because
+ * {@code libs/spring} requires it. Spring MVC route, handler, resolved exception and view render are the Module
+ * {@code http/spring-mvc}; client requests are the Module {@code http/spring-client}; messaging over RabbitMQ is a
+ * Module and Probe Group of its own.
  */
 public class Spring5Module extends AgentModule {
 
+    /** Hint of the keys that only the RabbitMQ Probes, now a Probe Group of their own, read. */
+    private static final String MOVED = "RabbitMQ has a Probe Group of its own: switch it with its instrument key "
+        + "(see the RabbitMQ page of the Probe docs)";
+
     public Spring5Module(ModuleContext ctx) {
         super(ctx);
-        TracerModule tm = ctx.require(TracerModule.class);
+        ctx.require(TracerModule.class);
         ModuleConfig cfg = ctx.config();
-
-        boolean trace = cfg.bool("spring.trace", tm.traceEnabled());
-        boolean stats = cfg.bool("spring.stats", true);
         cfg.obsolete("spring.stats.mbean", "Spring statistics are the metrics http.client.request.duration and the "
             + "messaging metrics");
         cfg.obsolete("spring.trace.time", "no Probe of libs/spring5 reads it any more");
         cfg.obsolete("spring.instrument.all", "use http.server.instrument");
         cfg.obsolete("spring.instrument.invocable.handler", "use http.server.instrument");
-        boolean dtrace = tm.dtraceEnabled();
-        int dtraceFlags = tm.dtraceInputFlags();
-
-        if (cfg.bool("spring.amqp.rabbit", true)) {
-            rabbit(trace, stats, dtrace, dtraceFlags);
-        }
-    }
-
-    private void rabbit(boolean trace, boolean stats, boolean dtrace, int dtraceFlags) {
-        Spy spy = ctx.spy();
-        Tracer tracer = ctx.tracer();
-        // The same declarations as of the other messaging Modules: the metrics are shared
-        MessagingMetrics messaging = stats ? MessagingMetrics.declare(ctx.metrics()) : null;
-
-        spy.add(spy.instrument("SPRING_AMQP_RABBIT_SEND")
-            .onEnter(spy.fetchArg("CHANNEL", 1),
-                spy.fetchArg("EXCH", 2), spy.fetchArg("RKEY", 3), spy.fetchArg("MSG", 5),
-                spy.get("CONN", "CHANNEL", "connection"),
-                spy.get("PROPS", "MSG", "messageProperties"),
-                spy.get("HEADERS", "PROPS", "headers"),
-                trace ? spy.subchain(
-                    tracer.begin(TraceTypes.MESSAGING),
-                    tracer.formatAttrs(ctx.agentAttrs(),
-                        "messaging.system", "rabbitmq", "messaging.operation.type", "send",
-                        "messaging.operation.name", "send",
-                        "messaging.destination.name", "${EXCH}",
-                        "messaging.rabbitmq.destination.routing_key", "${RKEY}",
-                        "messaging.rabbitmq.message.delivery_mode", "${PROPS.deliveryMode}",
-                        "messaging.rabbitmq.message.content_type", "${PROPS.contentType}",
-                        "messaging.rabbitmq.message.priority", "${PROPS.priority}",
-                        "network.peer.port", "${CONN.port}", "network.peer.address", "${CONN.address.hostAddress}",
-                        "messaging.client.id", "${CONN.id}"),
-                    dtrace ? tracer.injectContext(Tracer.DFK_PRODUCER, "HEADERS", new MessageHeadersCarrier()) : null,
-                    tracer.procAttr(Tracer.PA_MAP_OF_ANY, "messaging.rabbitmq.message.header.", "HEADERS"))
-                : null)
-            .onError(spy.fetchError("EX"), spy.format(Spy.ERROR_TYPE, "${EX.class.name}"),
-                tracer.flags(Tracer.SUBMIT_TRACE))
-            .onSubmit(stats ? spy.subchain(
-                spy.put(MessagingMetrics.SYSTEM, "rabbitmq"), spy.put(MessagingMetrics.OPERATION, "send"),
-                messaging.operationStats(spy, "T")) : null)
-            .include(spy.byMethod(Spy.AC_PROTECTED,
-                "org.springframework.amqp.rabbit.core.RabbitTemplate", "sendToRabbit",
-                "void", "com.rabbitmq.client.Channel", "String", "String", "boolean",
-                "org.springframework.amqp.core.Message")));
-
-        spy.add(spy.instrument("SPRING_AMQP_RABBIT_RECV")
-            .onEnter(spy.fetchArg("CHANNEL", 1), spy.fetchArg("MSG", 2),
-                spy.get("CONN", "CHANNEL", "connection"),
-                spy.get("PROPS", "MSG", "messageProperties"),
-                spy.get("HEADERS", "PROPS", "headers"),
-                trace ? spy.subchain(
-                    tracer.begin(TraceTypes.MESSAGING),
-                    tracer.formatAttrs(ctx.agentAttrs(),
-                        "messaging.system", "rabbitmq", "messaging.operation.type", "process",
-                        "messaging.operation.name", "process",
-                        "messaging.rabbitmq.message.content_type", "${PROPS.contentType}",
-                        "messaging.rabbitmq.message.priority", "${PROPS.priority}",
-                        "messaging.destination.name", "${PROPS.receivedExchange}",
-                        "messaging.rabbitmq.destination.routing_key", "${PROPS.receivedRoutingKey}",
-                        "messaging.client.id", "${CONN.id}",
-                        "network.peer.port", "${CONN.port}", "network.peer.address", "${CONN.address.hostAddress}"),
-                    dtrace ? spy.subchain(
-                        dtraceRecv(), tracer.dtraceInput(dtraceFlags, Tracer.DFK_CONSUMER)
-                    ) : null,
-                    tracer.procAttr(Tracer.PA_MAP_OF_ANY, "messaging.rabbitmq.message.header.", "HEADERS"))
-                : null)
-            .onError(spy.fetchError("EX"), spy.format(Spy.ERROR_TYPE, "${EX.class.name}"),
-                tracer.flags(Tracer.SUBMIT_TRACE))
-            .onSubmit(stats ? spy.subchain(
-                spy.put(MessagingMetrics.SYSTEM, "rabbitmq"), spy.put(MessagingMetrics.OPERATION, "process"),
-                messaging.processStats(spy, "T")) : null)
-            .include(spy.byMethod(Spy.AC_PROTECTED,
-                "org.springframework.amqp.rabbit.listener.AbstractMessageListenerContainer", "executeListener",
-                "void", "com.rabbitmq.client.Channel", "org.springframework.amqp.core.Message")));
-    }
-
-    /** Message headers of a Spring AMQP message: a JDK map (names are case-sensitive keys). */
-    private static final class MessageHeadersCarrier implements CarrierAccess {
-        @Override
-        public String get(Object carrier, String name) {
-            Object v = carrier instanceof Map ? ((Map<?, ?>) carrier).get(name) : null;
-            return v != null ? v.toString() : null;
-        }
-
-        @Override
-        @SuppressWarnings("unchecked")
-        public void set(Object carrier, String name, String value) {
-            if (carrier instanceof Map) {
-                ((Map<Object, Object>) carrier).put(name, value);
-            }
-        }
-    }
-
-    /** Puts the trace context headers of the message headers ({@code HEADERS}) into the record. */
-    private static SpyProcessor dtraceRecv() {
-        return rec -> {
-            Object hdrs = rec.get("HEADERS");
-            if (hdrs instanceof Map) {
-                copyCtx((Map<?, ?>) hdrs, rec::put);
-            }
-            return rec;
-        };
-    }
-
-    /** Hands the trace context entries (names in {@code Tracer.CTX_HEADERS}, or {@code uberctx-*}) of a map to a sink. */
-    private static void copyCtx(Map<?, ?> src, BiConsumer<String, Object> sink) {
-        List<Map.Entry<?, ?>> entries = new ArrayList<Map.Entry<?, ?>>(src.entrySet());
-        for (Map.Entry<?, ?> e : entries) {
-            Object k = e.getKey();
-            if (k instanceof String && e.getValue() != null
-                && (Tracer.CTX_HEADERS.contains(k) || ((String) k).startsWith(Tracer.DH_UBER_CTX))) {
-                sink.accept((String) k, e.getValue());
-            }
-        }
+        cfg.obsolete("spring.trace", MOVED);
+        cfg.obsolete("spring.stats", MOVED);
     }
 }

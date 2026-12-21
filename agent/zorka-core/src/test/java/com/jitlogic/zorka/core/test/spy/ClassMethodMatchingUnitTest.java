@@ -130,6 +130,16 @@ public class ClassMethodMatchingUnitTest extends ZorkaFixture {
     }
 
     @Test
+    public void nestedClassArgumentAndReturnTypesMatchTheirDollarNames() {
+        SpyMatcherSet sms = new PatternMatcherSet(spy.byMethod(0xff, "test.*", "publish", "test.Outer$Result",
+            "test.Outer$Props", "byte[]"));
+        Assert.assertTrue(sms.methodMatch("test.SomeClass", null, null, null, 1, "publish",
+            "(Ltest/Outer$Props;[B)Ltest/Outer$Result;", null));
+        Assert.assertFalse(sms.methodMatch("test.SomeClass", null, null, null, 1, "publish",
+            "(Ltest/Outer$Other;[B)Ltest/Outer$Result;", null));
+    }
+
+    @Test
     public void testClassMatchWithNoArgsMarker() {
         SpyMatcherSet sms = new PatternMatcherSet(spy.byMethod(0xFF, "test.*", "frobnicate", null, SM_NOARGS));
         Assert.assertTrue(sms.methodMatch("test.someClass", null, null, null, 1, "frobnicate", "()V", null));

@@ -72,6 +72,8 @@ messaging.batch.message_count
 http.connection.state
 network.protocol.name
 messaging.destination.anonymous
+messaging.message.body.size
+messaging.rabbitmq.message.delivery_tag
 
 [values]
 messaging.system=jms

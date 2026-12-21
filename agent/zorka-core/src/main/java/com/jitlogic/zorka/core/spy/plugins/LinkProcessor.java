@@ -44,16 +44,20 @@ public class LinkProcessor implements SpyProcessor {
         if (field == null || access == null) {
             return rec;
         }
-        if (field instanceof Collection) {
-            for (Object carrier : (Collection<?>) field) {
-                linkOf(carrier);
+        try {
+            if (field instanceof Collection) {
+                for (Object carrier : (Collection<?>) field) {
+                    linkOf(carrier);
+                }
+            } else if (field instanceof Object[]) {
+                for (Object carrier : (Object[]) field) {
+                    linkOf(carrier);
+                }
+            } else {
+                linkOf(field);
             }
-        } else if (field instanceof Object[]) {
-            for (Object carrier : (Object[]) field) {
-                linkOf(carrier);
-            }
-        } else {
-            linkOf(field);
+        } catch (Throwable e) {
+            // an application collection that fails to iterate keeps the links read so far
         }
         return rec;
     }

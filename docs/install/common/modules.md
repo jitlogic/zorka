@@ -136,6 +136,11 @@ properties, listener `process` traces continuing the sender's trace, `receive` S
 (Probe Group `pulsar`); Module Triggers: `org.apache.pulsar`, `org.springframework.pulsar`,
 `org.apache.pulsar.spring`; options: [Pulsar](../probes/pulsar.md);
 
+* `messaging/rabbit` - RabbitMQ over AMQP 0-9-1 (spring-rabbit 3.0 to 4.2, amqp-client 5.16 to 5.37): publish Spans
+of `RabbitTemplate` and `basicPublish`, consumer roots of Spring listener containers and of application `Consumer`s
+(Probe Group `rabbit`); Module Triggers: `com.rabbitmq`, `org.springframework.amqp.rabbit`;
+options: [RabbitMQ](../probes/rabbit.md);
+
 * `apache/activemq` - Apache ActiveMQ: `activemq.health` Zabbix Key, creates `servers/jetty`; Module Trigger:
 `org.apache.activemq`; options: [JMS](../probes/jms.md);
 
@@ -180,8 +185,8 @@ Trigger: `org.springframework.ldap`; options: [LDAP](../probes/ldap.md);
 is obsolete: it is ignored, with one warning when set); Module Trigger: `org.springframework`;
 options: [Spring](../libs/spring.md);
 
-* `libs/spring5` - RabbitMQ (clients: `http/spring-client`, MVC: `http/spring-mvc`); no Module Trigger, created by
-`libs/spring`; options: [Spring](../libs/spring.md);
+* `libs/spring5` - no Probes of its own, only obsolete keys (clients: `http/spring-client`, MVC: `http/spring-mvc`,
+RabbitMQ: `messaging/rabbit`); no Module Trigger, created by `libs/spring`; options: [Spring](../libs/spring.md);
 
 * `libs/quartz` - Quartz job tracing and statistics; Module Trigger: `org.quartz`; options: [Quartz](../libs/quartz.md);
 

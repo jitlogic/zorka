@@ -18,13 +18,13 @@ Spring 5, 6 and 7 are always registered. The Modules provide monitoring of the f
 * Spring HTTP client - `RestTemplate` and `RestClient` requests: Module `http/spring-client`, described on the
 Probe Group page [http.client](../probes/http.client.md);
 
-* Spring AMQP - RabbitMQ sends and receives (`messaging` Spans with `messaging.system=rabbitmq`, the metrics
-`messaging.client.operation.duration` and `messaging.process.duration`);
+* Spring AMQP - RabbitMQ sends and listener deliveries: Module `messaging/rabbit`, described on the Probe Group page
+[rabbit](../probes/rabbit.md);
 
 ### Basic agent configuration
 
 Module `libs/spring` is created automatically when Spring classes are loaded (its Module Trigger is
-`org.springframework`). It creates Module `libs/spring5`, which registers the hooks. The `spring.version` setting
+`org.springframework`). It creates Module `libs/spring5`, which has no hooks of its own any more. The `spring.version` setting
 is obsolete: the agent ignores it and logs one warning when it is set. To create it explicitly, list it in `modules`, eg:
 
     modules = init, apache/tomcat, libs/spring
@@ -45,13 +45,13 @@ The following spring-related properties in `zorka.properties` can be set (along 
 
 * `spring.version` - obsolete, ignored (one warning when set): the hooks of Spring 5, 6 and 7 are always registered;
 
-* `spring.trace = ${tracer}` - enables or disables tracing and basic trace attributes for instrumented
-methods from Spring library;
+* `spring.trace` - obsolete, ignored (one warning when set): only the RabbitMQ Probes read it, which are the Probe
+Group [rabbit](../probes/rabbit.md) now, switched by `rabbit.instrument`;
 
 * `spring.trace.time` - obsolete, ignored (the agent logs a warning when it is set): no Probe of Module `libs/spring5`
 reads it any more;
 
-* `spring.stats = yes` - enables or disables statistics collection for Spring;
+* `spring.stats` - obsolete, ignored (one warning when set), as `spring.trace`;
 
 * `spring.stats.mbean` - obsolete: Spring statistics are the metrics `http.client.request.duration`,
 `messaging.client.operation.duration` and `messaging.process.duration`; the agent
@@ -61,6 +61,4 @@ logs a warning when the key is set;
 HTTP client (`RestTemplate`, `RestClient`; Module `http/spring-client`) to [http.client](../probes/http.client.md); they
 are switched by `http.server.instrument` and `http.client.instrument`, and traced following `http.trace` and
 `http.trace.time`;
-
-* `spring.amqp.rabbit = yes` - enables instrumenting of Spring AMQP (RabbitMQ) sends and receives;
 

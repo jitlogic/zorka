@@ -140,4 +140,37 @@ public class SpanLinksUnitTest extends ZorkaFixture {
 
         assertNull(links());
     }
+
+    @Test
+    public void linkFromKeepsTheLinksBeforeACollectionWhoseIterationFails() {
+        final Map<String, String> first = carrierOf("00-" + TID + "-" + spanId(1) + "-01");
+        List<Object> hostile = new ArrayList<Object>() {
+            @Override
+            public java.util.Iterator<Object> iterator() {
+                return new java.util.Iterator<Object>() {
+                    private boolean done;
+
+                    @Override
+                    public boolean hasNext() {
+                        if (done) {
+                            throw new IllegalStateException("iteration fails");
+                        }
+                        return true;
+                    }
+
+                    @Override
+                    public Object next() {
+                        done = true;
+                        return first;
+                    }
+                };
+            }
+        };
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("C", hostile);
+
+        assertSame(rec, tracer.linkFrom("C", new MapCarrierAccess()).process(rec));
+
+        assertEquals(TID + "-" + spanId(1), links());
+    }
 }

@@ -69,9 +69,8 @@ public class SpringModuleUnitTest {
 
     @Test
     public void unsetKeyCreatesSpring5ModuleWithoutWarning() {
-        Set<String> names = sdefNames(null);
+        sdefNames(null);
 
-        assertTrue(names.toString(), names.contains("SPRING_AMQP_RABBIT_SEND"));
         assertEquals(warnings.toString(), 0, warnings.size());
     }
 
