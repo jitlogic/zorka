@@ -69,6 +69,7 @@ http.request.body.size
 messaging.destination.partition.id
 messaging.kafka.offset
 messaging.batch.message_count
+http.connection.state
 
 [values]
 messaging.system=jms
@@ -100,6 +101,8 @@ db.system.name=neo4j
 db.system.name=couchbase
 db.client.connection.state=idle
 db.client.connection.state=used
+http.connection.state=active
+http.connection.state=idle
 messaging.system=rabbitmq
 messaging.system=kafka
 rpc.system=grpc
@@ -134,4 +137,5 @@ db.client.connection.timeouts
 db.client.connection.wait_time
 http.server.request.duration
 http.client.request.duration
+http.client.open_connections
 http.server.active_requests

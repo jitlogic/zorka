@@ -166,6 +166,9 @@ public class SpyMethodVisitor extends MethodVisitor {
 
     private boolean prologEmitted = false;
 
+    /** Objects created by {@code new} in a constructor's arguments of {@code this(…)}/{@code super(…)}, not yet initialized. */
+    private int pendingNew = 0;
+
     private boolean streamingTracer = false;
 
     private int nProbes = 0;
@@ -355,19 +358,37 @@ public class SpyMethodVisitor extends MethodVisitor {
         }
     }
 
+    @Override
+    public void visitTypeInsn(int opcode, String type) {
+        super.visitTypeInsn(opcode, type);
+        if (opcode == Opcodes.NEW && !prologEmitted) {
+            pendingNew++;
+        }
+    }
+
     public void visitMethodInsn(int opcode, String owner, String name, String descriptor) {
         super.visitMethodInsn(opcode, owner, name, descriptor);
-
-        if (opcode == Opcodes.INVOKESPECIAL && !prologEmitted) {
-            emitProlog();
-        }
+        checkPrologAfter(opcode, name);
     }
 
     public void visitMethodInsn(int opcode, String owner, String name, String descriptor, boolean isInterface) {
         super.visitMethodInsn(opcode, owner, name, descriptor, isInterface);
-        if (opcode == Opcodes.INVOKESPECIAL && !prologEmitted) {
-            emitProlog();
+        checkPrologAfter(opcode, name);
+    }
+
+    /**
+     * A constructor's prolog goes right after its {@code this(…)}/{@code super(…)} call: the first {@code <init>}
+     * call not initializing an object that a {@code new} in the call's arguments created.
+     */
+    private void checkPrologAfter(int opcode, String name) {
+        if (opcode != Opcodes.INVOKESPECIAL || prologEmitted) {
+            return;
         }
+        if ("<init>".equals(name) && pendingNew > 0) {
+            pendingNew--;
+            return;
+        }
+        emitProlog();
     }
 
     @Override

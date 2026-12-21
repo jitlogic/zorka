@@ -1,0 +1,341 @@
+package com.jitlogic.zorka.instrument.apache;
+
+import com.jitlogic.zorka.common.tracedata.TraceRecord;
+import com.jitlogic.zorka.instrument.apache.fake.ApacheFakes.Hc4Host;
+import com.jitlogic.zorka.instrument.apache.fake.ApacheFakes.Hc4Request;
+import com.jitlogic.zorka.instrument.apache.fake.ApacheFakes.Hc4Response;
+import com.jitlogic.zorka.instrument.apache.fake.ApacheFakes.Hc5Host;
+import com.jitlogic.zorka.instrument.apache.fake.ApacheFakes.Hc5Request;
+import com.jitlogic.zorka.instrument.apache.fake.ApacheFakes.Hc5Response;
+import com.jitlogic.zorka.instrument.apache.fake.ApacheFakes.Message;
+import com.jitlogic.zorka.instrument.http.KeyedClientFixture;
+import com.jitlogic.zorka.instrument.libs.fake.FakeClientRequest;
+import com.jitlogic.zorka.instrument.libs.fake.FakeHttpHeaders;
+import com.jitlogic.zorka.instrument.test.support.NestedCalls;
+import org.junit.After;
+import org.junit.Test;
+import org.springframework.http.client.SimpleClientHttpResponse;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.Assert.*;
+
+/**
+ * The classic clients of {@code apache/httpclient} (httpclient 4.5 {@code InternalHttpClient}, httpcomponents 5.x
+ * {@code InternalHttpClient}) through the real submitter and guard ({@link NestedCalls}), on stand-ins for the
+ * request, response and exec chain objects.
+ */
+public class HttpClientModuleClassicUnitTest {
+
+    private static final String APP = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
+    private static final String LINK = "0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331";
+
+    private KeyedClientFixture f;
+
+    @After
+    public void tearDown() {
+        if (f != null) {
+            f.close();
+        }
+    }
+
+    private void start(String... props) {
+        f = new KeyedClientFixture(true, new String[]{"http", "apache/httpclient", "http/spring-client"}, props);
+    }
+
+    /** A client call of version 4 or 5: the begin point, then the attempts (a body). */
+    private abstract class Version {
+        final String name;
+
+        Version(String name) {
+            this.name = name;
+        }
+
+        abstract Object request(String uri);
+
+        abstract Object host();
+
+        abstract Object response(int status);
+
+        abstract Object doExecute(Object host, Object req, NestedCalls.Body body);
+
+        abstract Object attempt(int status);
+
+        Object attemptThrowing(Throwable t) {
+            return null;
+        }
+
+        Object call(String uri, int... statuses) {
+            return doExecute(host(), request(uri), () -> {
+                Object last = null;
+                for (int st : statuses) {
+                    last = attempt(st);
+                }
+                return last;
+            });
+        }
+    }
+
+    private final Version hc4 = new Version("hc4") {
+        @Override
+        Object request(String uri) {
+            return new Hc4Request("GET", uri);
+        }
+
+        @Override
+        Object host() {
+            return new Hc4Host("http", "svc", 8080);
+        }
+
+        @Override
+        Object response(int status) {
+            return new Hc4Response(status);
+        }
+
+        @Override
+        Object doExecute(Object host, Object req, NestedCalls.Body body) {
+            return f.call("APACHE_HTTPCLIENT_4_DO_EXECUTE", "org.apache.http.impl.client.InternalHttpClient",
+                "doExecute", new Object[]{null, host, req, null}, body);
+        }
+
+        @Override
+        Object attempt(int status) {
+            return f.call("APACHE_HTTPCLIENT_4_ATTEMPT", "org.apache.http.impl.execchain.MainClientExec", "execute",
+                new Object[]{null, null, null, null, null}, () -> response(status));
+        }
+    };
+
+    private final Version hc5 = new Version("hc5") {
+        @Override
+        Object request(String uri) {
+            if (uri.startsWith("http")) {
+                String rest = uri.substring(uri.indexOf("://") + 3);
+                int slash = rest.indexOf('/');
+                return new Hc5Request("GET", uri.substring(0, uri.indexOf(':')), rest.substring(0, slash),
+                    rest.substring(slash));
+            }
+            return new Hc5Request("GET", null, null, uri);
+        }
+
+        @Override
+        Object host() {
+            return new Hc5Host("http", "svc", 8080);
+        }
+
+        @Override
+        Object response(int status) {
+            return new Hc5Response(status, "HTTP/1.1");
+        }
+
+        @Override
+        Object doExecute(Object host, Object req, NestedCalls.Body body) {
+            return f.call("APACHE_HTTPCLIENT_5_DO_EXECUTE", "org.apache.hc.client5.http.impl.classic.InternalHttpClient",
+                "doExecute", new Object[]{null, host, req, null}, body);
+        }
+
+        @Override
+        Object attempt(int status) {
+            return f.call("APACHE_HTTPCLIENT_5_ATTEMPT", "org.apache.hc.client5.http.impl.classic.MainClientExec",
+                "execute", new Object[]{null, null, null, null}, () -> response(status));
+        }
+    };
+
+    private Version[] versions() {
+        return new Version[]{hc4, hc5};
+    }
+
+    private TraceRecord onlyClientSpan() {
+        List<TraceRecord> spans = f.clientSpans();
+        assertEquals(spans.toString(), 1, spans.size());
+        return spans.get(0);
+    }
+
+    @Test
+    public void aStandaloneCallIsOneClientSpanWithTheFinalStatus() {
+        for (Version v : versions()) {
+            start();
+            f.server(() -> v.call("/orders?x=secret", 200));
+
+            Map<String, Object> attrs = f.attrs(onlyClientSpan());
+            assertEquals(v.name, "http://svc:8080/orders", attrs.get("url.full"));
+            assertEquals(v.name, "GET", attrs.get("http.request.method"));
+            assertEquals(v.name, "svc", attrs.get("server.address"));
+            assertEquals(v.name, 8080, ((Number) attrs.get("server.port")).intValue());
+            assertEquals(v.name, "200", attrs.get("http.response.status_code"));
+            assertEquals(v.name, "CLIENT", attrs.get("span.kind"));
+            assertNull(v.name, attrs.get("http.request.resend_count"));
+            assertEquals(v.name, 1L, f.zabbix("http.client.calls[GET,svc,200]"));
+            f.close();
+            f = null;
+        }
+    }
+
+    @Test
+    public void anAbsoluteUriNeedsNoTarget() {
+        start();
+        f.server(() -> hc4.doExecute(null, new Hc4Request("GET", "https://other.example.org/a?q=1"), () -> hc4.attempt(200)));
+        f.server(() -> hc5.doExecute(null, hc5.request("https://other.example.org/b?q=1"), () -> hc5.attempt(200)));
+
+        List<TraceRecord> spans = f.clientSpans();
+        assertEquals(2, spans.size());
+        assertEquals("https://other.example.org/a", f.attrs(spans.get(0)).get("url.full"));
+        assertEquals("other.example.org", f.attrs(spans.get(0)).get("server.address"));
+        assertEquals(443, ((Number) f.attrs(spans.get(0)).get("server.port")).intValue());
+        assertEquals("https://other.example.org/b", f.attrs(spans.get(1)).get("url.full"));
+    }
+
+    @Test
+    public void twoAttemptsGiveAResendCountOfOne() {
+        for (Version v : versions()) {
+            start();
+            f.server(() -> v.call("/redirect", 302, 200));
+
+            Map<String, Object> attrs = f.attrs(onlyClientSpan());
+            assertEquals(v.name, 1, attrs.get("http.request.resend_count"));
+            assertEquals(v.name, "200", attrs.get("http.response.status_code"));
+            assertEquals(v.name, 1L, f.zabbix("http.client.calls[]"));
+            f.close();
+            f = null;
+        }
+    }
+
+    @Test
+    public void underAnOuterClientBeginPointTheOuterSpanGetsStatusAndResendCount() {
+        for (Version v : versions()) {
+            start();
+            f.server(() -> f.call("SPRING_WEB_HTTP_CLIENT", "org.springframework.http.client.HttpComponentsClientHttpRequest",
+                "execute", new Object[]{new FakeClientRequest("http://svc:8080/redirect", new FakeHttpHeaders(), "GET")},
+                () -> {
+                    v.call("/redirect", 302, 200);
+                    return new SimpleClientHttpResponse();
+                }));
+
+            Map<String, Object> attrs = f.attrs(onlyClientSpan());
+            assertEquals(v.name, "200", attrs.get("http.response.status_code"));
+            assertEquals(v.name, 1, attrs.get("http.request.resend_count"));
+            assertEquals(v.name, 1L, f.zabbix("http.client.calls[]"));
+            assertEquals(v.name, 1, f.calls.spans().stream().filter(s -> "SPRING_WEB_HTTP_CLIENT".equals(s.sdef)).count());
+            assertEquals(v.name, 0, f.calls.spans().stream().filter(s -> s.sdef.startsWith("APACHE_")).count());
+            f.close();
+            f = null;
+        }
+    }
+
+    @Test
+    public void theTraceContextGoesIntoTheCallersRequestOnce() {
+        for (Version v : versions()) {
+            start();
+            final Object req = v.request("/a");
+            f.server(() -> v.doExecute(v.host(), req, () -> {
+                v.attempt(302);
+                return v.attempt(200);
+            }));
+
+            TraceRecord span = onlyClientSpan();
+            Message m = (Message) req;
+            assertEquals(v.name, 1, m.headers.stream().filter(h -> h.getName().equalsIgnoreCase("traceparent")).count());
+            assertEquals(v.name, span.getMarker().getDstate().getSpanIdHex(), m.value("traceparent").split("-")[2]);
+            f.close();
+            f = null;
+        }
+    }
+
+    @Test
+    public void aPresetTraceparentIsKeptAndLinked() {
+        for (Version v : versions()) {
+            start();
+            final Object req = v.request("/a");
+            ((Message) req).header("traceparent", APP);
+            f.server(() -> v.doExecute(v.host(), req, () -> v.attempt(200)));
+
+            Map<String, Object> attrs = f.attrs(onlyClientSpan());
+            assertEquals(v.name, 1, ((Message) req).headers.size());
+            assertEquals(v.name, APP, ((Message) req).value("traceparent"));
+            assertEquals(v.name, LINK, attrs.get("zorka.links"));
+            f.close();
+            f = null;
+        }
+    }
+
+    @Test
+    public void aStatusOf404IsTheErrorType() {
+        for (Version v : versions()) {
+            start();
+            f.server(() -> v.call("/missing", 404));
+
+            Map<String, Object> attrs = f.attrs(onlyClientSpan());
+            assertEquals(v.name, "404", attrs.get("error.type"));
+            assertEquals(v.name, 1L, f.zabbix("http.client.errors[GET,svc,404]"));
+            f.close();
+            f = null;
+        }
+    }
+
+    @Test
+    public void anIoExceptionIsTheErrorTypeAndIsRethrown() {
+        for (Version v : versions()) {
+            start();
+            final IOException boom = new IOException("refused");
+            try {
+                f.server(() -> v.doExecute(v.host(), v.request("/a"), () -> {
+                    throw boom;
+                }));
+                fail(v.name);
+            } catch (RuntimeException | Error e) {
+                assertSame(v.name, boom, e.getCause() != null ? e.getCause() : e);
+            }
+
+            Map<String, Object> attrs = f.attrs(onlyClientSpan());
+            assertEquals(v.name, "java.io.IOException", attrs.get("error.type"));
+            assertEquals(v.name, "refused", attrs.get("exception.message"));
+            f.close();
+            f = null;
+        }
+    }
+
+    @Test
+    public void hc5ReportsTheProtocolVersionOfTheAttempt() {
+        start();
+        f.server(() -> hc5.call("/a", 200));
+
+        assertEquals("1.1", f.attrs(onlyClientSpan()).get("network.protocol.version"));
+    }
+
+    @Test
+    public void configuredRequestAndResponseHeadersAreCopiedByName() {
+        for (Version v : versions()) {
+            start("http.headers", "yes", "http.headers.include", "accept,content-type,authorization");
+            final Object req = v.request("/a");
+            ((Message) req).header("Accept", "text/html").header("Authorization", "Bearer SECRET");
+            f.server(() -> v.doExecute(v.host(), req, () -> {
+                Message resp = (Message) v.response(200);
+                resp.header("Content-Type", "text/plain");
+                return f.call(v == hc4 ? "APACHE_HTTPCLIENT_4_ATTEMPT" : "APACHE_HTTPCLIENT_5_ATTEMPT",
+                    "x.MainClientExec", "execute", new Object[]{null, null, null, null, null}, () -> resp);
+            }));
+
+            Map<String, Object> attrs = f.attrs(onlyClientSpan());
+            assertEquals(v.name, "text/html", attrs.get("http.request.header.accept"));
+            assertEquals(v.name, "text/plain", attrs.get("http.response.header.content-type"));
+            assertNull(v.name, attrs.get("http.request.header.authorization"));
+            for (String k : attrs.keySet()) {
+                assertFalse(k, k.startsWith("http.header.in.") || k.startsWith("http.header.out."));
+            }
+            f.close();
+            f = null;
+        }
+    }
+
+    @Test
+    public void aRequestThatCannotBeWrittenIsSentWithoutContext() {
+        start();
+        final Hc4Request req = (Hc4Request) hc4.request("/a");
+        req.readOnly();
+        f.server(() -> hc4.doExecute(hc4.host(), req, () -> hc4.attempt(200)));
+
+        assertEquals("200", f.attrs(onlyClientSpan()).get("http.response.status_code"));
+        assertTrue(req.headers.isEmpty());
+    }
+}

@@ -1,4 +1,4 @@
-# Zorka agent templates for Zabbix 7.0: Zabbix families http.client.
+# Zorka agent templates for Zabbix 7.0: Zabbix families http.client, http.client.pool.
 zabbix_export:
   version: '7.0'
   template_groups:
@@ -8,7 +8,7 @@ zabbix_export:
   - uuid: 8f2a526153534497bfb203c79c0d4e9a
     template: Zorka http.client
     name: Zorka http.client
-    description: 'Zabbix families http.client. Passive checks: link either this template or "Zorka http.client active", never both.'
+    description: 'Zabbix families http.client, http.client.pool. Passive checks: link either this template or "Zorka http.client active", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -102,10 +102,33 @@ zabbix_export:
         name: http.client peak threads {#METHOD} {#ADDRESS} {#STATUS_CODE}
         key: http.client.threads[{#METHOD},{#ADDRESS},{#STATUS_CODE}]
         history: 10d
+    - uuid: cb4158ac1b664fdd9d26ca3c2978999e
+      name: http.client.pool discovery
+      key: http.client.pool.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of http.client.pool: http.client.connection.pool.name.'
+      item_prototypes:
+      - uuid: aa3c2184ec5a4155b60231c6f91fca33
+        name: http.client.pool active connections {#NAME}
+        key: http.client.pool.open_connections[{#NAME},active]
+        history: 10d
+      - uuid: 90c5c0e8b95e48b8b5fb1af7c22a2b55
+        name: http.client.pool idle connections {#NAME}
+        key: http.client.pool.open_connections[{#NAME},idle]
+        history: 10d
+      - uuid: db17ae41f49a4209b435433945d150f3
+        name: http.client.pool max connections {#NAME}
+        key: http.client.pool.max[{#NAME}]
+        history: 10d
+      - uuid: ec1b40e91cee4b898499a091589d0acd
+        name: http.client.pool pending requests {#NAME}
+        key: http.client.pool.pending_requests[{#NAME}]
+        history: 10d
   - uuid: bbd44d53a11141d585f1622ae26c5e12
     template: Zorka http.client active
     name: Zorka http.client active
-    description: 'Zabbix families http.client. Active checks: link either this template or "Zorka http.client", never both.'
+    description: 'Zabbix families http.client, http.client.pool. Active checks: link either this template or "Zorka http.client", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -215,4 +238,32 @@ zabbix_export:
         name: http.client peak threads {#METHOD} {#ADDRESS} {#STATUS_CODE}
         type: ZABBIX_ACTIVE
         key: http.client.threads[{#METHOD},{#ADDRESS},{#STATUS_CODE}]
+        history: 10d
+    - uuid: 38aa3b7804a2417c97a778ee375832b1
+      name: http.client.pool discovery
+      type: ZABBIX_ACTIVE
+      key: http.client.pool.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of http.client.pool: http.client.connection.pool.name.'
+      item_prototypes:
+      - uuid: 35e16526d8254426a00811adaa4a2bc3
+        name: http.client.pool active connections {#NAME}
+        type: ZABBIX_ACTIVE
+        key: http.client.pool.open_connections[{#NAME},active]
+        history: 10d
+      - uuid: ed7371f2549249c9935e79a639586118
+        name: http.client.pool idle connections {#NAME}
+        type: ZABBIX_ACTIVE
+        key: http.client.pool.open_connections[{#NAME},idle]
+        history: 10d
+      - uuid: d263d20435c84ba8b1d42c255364168c
+        name: http.client.pool max connections {#NAME}
+        type: ZABBIX_ACTIVE
+        key: http.client.pool.max[{#NAME}]
+        history: 10d
+      - uuid: 851a5044a93a41f48baf7edd2c8b1f33
+        name: http.client.pool pending requests {#NAME}
+        type: ZABBIX_ACTIVE
+        key: http.client.pool.pending_requests[{#NAME}]
         history: 10d

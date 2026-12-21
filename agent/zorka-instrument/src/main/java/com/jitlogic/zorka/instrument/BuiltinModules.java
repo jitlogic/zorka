@@ -73,7 +73,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("apache/camel", "com.jitlogic.zorka.instrument.apache.CamelModule", ctx -> new CamelModule(ctx), "org.apache.camel"),
             ModuleCatalog.entry("apache/catalina", "com.jitlogic.zorka.instrument.apache.CatalinaModule", ctx -> new CatalinaModule(ctx), "org.apache.catalina", "org.apache.coyote"),
             ModuleCatalog.entry("apache/cxf", "com.jitlogic.zorka.instrument.apache.CxfModule", ctx -> new CxfModule(ctx), "org.apache.cxf"),
-            ModuleCatalog.entry("apache/httpclient", "com.jitlogic.zorka.instrument.apache.HttpClientModule", ctx -> new HttpClientModule(ctx), "org.apache.commons.httpclient", "org.apache.http"),
+            ModuleCatalog.entry("apache/httpclient", "com.jitlogic.zorka.instrument.apache.HttpClientModule", ctx -> new HttpClientModule(ctx), "org.apache.commons.httpclient", "org.apache.http", "org.apache.hc.client5."),
             ModuleCatalog.entry("apache/tomcat", "com.jitlogic.zorka.instrument.apache.TomcatModule", ctx -> new TomcatModule(ctx), "org.apache.tomcat"),
             ModuleCatalog.entry("ejb", "com.jitlogic.zorka.instrument.ejb.EjbModule", ctx -> new EjbModule(ctx)),
             ModuleCatalog.entry("http", "com.jitlogic.zorka.instrument.http.HttpModule", ctx -> new HttpModule(ctx), "javax.servlet", "jakarta.servlet"),

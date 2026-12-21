@@ -21,20 +21,20 @@ import java.util.Map;
  * Keyed client requests and claimed keys through the real submitter and guard ({@link NestedCalls}) with the
  * definitions of {@code test/http-ext} on {@code com.example.http.KeyedCalls}; every submitted Span captured.
  */
-final class KeyedClientFixture implements AutoCloseable {
+public final class KeyedClientFixture implements AutoCloseable {
 
     static final String KEYED = "com.example.http.KeyedCalls";
 
-    final InstrumentFixture fixture;
-    final HttpModule http;
-    final NestedCalls calls;
+    public final InstrumentFixture fixture;
+    public final HttpModule http;
+    public final NestedCalls calls;
     private final List<TraceRecord> out = Collections.synchronizedList(new ArrayList<TraceRecord>());
 
-    KeyedClientFixture(boolean tracer, String... props) {
+    public KeyedClientFixture(boolean tracer, String... props) {
         this(tracer, new String[]{"http", "test/http-ext"}, props);
     }
 
-    KeyedClientFixture(boolean tracer, String[] modules, String... props) {
+    public KeyedClientFixture(boolean tracer, String[] modules, String... props) {
         InstrumentFixture.Builder b = InstrumentFixture.builder().catalog(BuiltinModules.catalog(), TestModules.http())
             .tracer(tracer).dtrace(tracer).modules(modules)
             .prop("tracer.min.trace.time", "0").prop("tracer.propagation", "w3c");
@@ -54,12 +54,12 @@ final class KeyedClientFixture implements AutoCloseable {
         }
     }
 
-    Object call(String sdef, String method, Object[] args, NestedCalls.Body body) {
+    public Object call(String sdef, String method, Object[] args, NestedCalls.Body body) {
         return call(sdef, KEYED, method, args, body);
     }
 
     /** {@link NestedCalls#call} with checked exceptions wrapped. */
-    Object call(String sdef, String className, String method, Object[] args, NestedCalls.Body body) {
+    public Object call(String sdef, String className, String method, Object[] args, NestedCalls.Body body) {
         try {
             return calls.call(sdef, className, method, args, body);
         } catch (RuntimeException | Error e) {
@@ -87,6 +87,14 @@ final class KeyedClientFixture implements AutoCloseable {
 
     void inject(Object key, Object carrier) {
         call("HTTP_EXT_KEYED_INJECT", "inject", new Object[]{null, key, carrier}, null);
+    }
+
+    void attempt(Object key) {
+        call("HTTP_EXT_KEYED_ATTEMPT", "attempt", new Object[]{null, key}, null);
+    }
+
+    void injectAbsent(Object key, Object carrier) {
+        call("HTTP_EXT_KEYED_INJECT_ABSENT", "injectAbsent", new Object[]{null, key, carrier}, null);
     }
 
     void claim(Object key) {
@@ -118,7 +126,7 @@ final class KeyedClientFixture implements AutoCloseable {
     }
 
     /** A servlet request running the body (a server Span above the client calls). */
-    void server(Runnable body) {
+    public void server(Runnable body) {
         try {
             calls.call("SERVLET_HTTP", "com.example.http.TestServlet", "service",
                 new Object[]{new FakeServlet(), new FakeServletRequest("/front", "GET", null),
@@ -133,14 +141,14 @@ final class KeyedClientFixture implements AutoCloseable {
         }
     }
 
-    List<TraceRecord> submitted() {
+    public List<TraceRecord> submitted() {
         synchronized (out) {
             return new ArrayList<TraceRecord>(out);
         }
     }
 
     /** @return the submitted Spans of Trace Type {@code http} with {@code span.kind=CLIENT} */
-    List<TraceRecord> clientSpans() {
+    public List<TraceRecord> clientSpans() {
         List<TraceRecord> ret = new ArrayList<TraceRecord>();
         for (TraceRecord r : submitted()) {
             if ("CLIENT".equals(attrs(r).get("span.kind"))) {
@@ -150,7 +158,7 @@ final class KeyedClientFixture implements AutoCloseable {
         return ret;
     }
 
-    Map<String, Object> attrs(TraceRecord r) {
+    public Map<String, Object> attrs(TraceRecord r) {
         Map<String, Object> ret = new LinkedHashMap<String, Object>();
         if (r.getAttrs() != null) {
             for (Map.Entry<Integer, Object> e : r.getAttrs().entrySet()) {
@@ -160,7 +168,7 @@ final class KeyedClientFixture implements AutoCloseable {
         return ret;
     }
 
-    long zabbix(String key) {
+    public long zabbix(String key) {
         return ((Number) fixture.zabbix(key)).longValue();
     }
 

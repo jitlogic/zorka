@@ -28,6 +28,16 @@ public class FakeHc4Response {
         return new StatusLine();
     }
 
+    /** First header of that name (case-insensitive), or null. */
+    public FakeHcHeader getFirstHeader(String name) {
+        for (FakeHcHeader h : headers) {
+            if (h.getName().equalsIgnoreCase(name)) {
+                return h;
+            }
+        }
+        return null;
+    }
+
     public FakeHcHeader[] getAllHeaders() {
         return headers.toArray(new FakeHcHeader[0]);
     }

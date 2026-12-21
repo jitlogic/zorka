@@ -191,6 +191,92 @@ public class HttpAsyncClientUnitTest {
     }
 
     @Test
+    public void attemptsOfAKeyedRequestFromTwoThreadsGiveTheResendCount() throws Exception {
+        f = new KeyedClientFixture(true);
+        final Object key = new Object();
+        f.server(() -> f.begin(key, "http://svc/a", null));
+        onThread(() -> f.attempt(key));
+        onThread(() -> {
+            f.attempt(key);
+            f.end(key, 200, null);
+        });
+        f.attempt(key);
+
+        assertEquals("one attempt less than made", 1, f.attrs(onlyClientSpan()).get("http.request.resend_count"));
+    }
+
+    @Test
+    public void oneAttemptIsNoResend() throws Exception {
+        f = new KeyedClientFixture(true);
+        final Object key = new Object();
+        f.server(() -> f.begin(key, "http://svc/a", null));
+        onThread(() -> {
+            f.attempt(key);
+            f.end(key, 200, null);
+        });
+
+        assertNull(f.attrs(onlyClientSpan()).get("http.request.resend_count"));
+    }
+
+    @Test
+    public void anAttemptOnAClaimedKeyCountsOnTheOuterRequest() {
+        f = new KeyedClientFixture(true);
+        final Object conn = new Object();
+        f.server(() -> f.outer(new HashMap<String, String>(), "http://svc/a", () -> {
+            f.begin(conn, "http://svc/a", null);
+            f.attempt(conn);
+            f.attempt(conn);
+            return 200;
+        }));
+
+        assertEquals(1, f.attrs(onlyClientSpan()).get("http.request.resend_count"));
+        assertEquals(1L, f.zabbix("http.client.calls[]"));
+    }
+
+    @Test
+    public void injectIfAbsentWritesIntoAnEmptyCarrierAndLeavesOneWithAContextUnlinked() throws Exception {
+        f = new KeyedClientFixture(true);
+        final Object key = new Object();
+        final Map<String, String> empty = new HashMap<String, String>();
+        final Map<String, String> app = new HashMap<String, String>();
+        app.put("traceparent", APP);
+        f.server(() -> f.begin(key, "http://svc/a", null));
+        onThread(() -> {
+            f.injectAbsent(key, empty);
+            f.injectAbsent(key, app);
+            f.end(key, 200, null);
+        });
+
+        TraceRecord span = onlyClientSpan();
+        assertEquals(span.getMarker().getDstate().getSpanIdHex(), empty.get("traceparent").split("-")[2]);
+        assertEquals(APP, app.get("traceparent"));
+        assertEquals(1, app.size());
+        assertNull("no link: the context is the caller's copy of ours", f.attrs(span).get("zorka.links"));
+    }
+
+    @Test
+    public void injectIfAbsentOnAClaimedKeyWritesTheCapturedHeadersUnlessTheCarrierHasAContext() {
+        f = new KeyedClientFixture(true);
+        final Object exchange = new Object();
+        final Map<String, String> req = new HashMap<String, String>();
+        final Map<String, String> attempt = new HashMap<String, String>();
+        final Map<String, String> app = new HashMap<String, String>();
+        app.put("traceparent", APP);
+        f.server(() -> f.deferred(req, "http://svc/d", () -> {
+            f.begin(exchange, "http://svc/d", null);
+            f.injectAbsent(exchange, attempt);
+            f.injectAbsent(exchange, app);
+            return 200;
+        }));
+
+        TraceRecord span = onlyClientSpan();
+        assertEquals(span.getMarker().getDstate().getSpanIdHex(), attempt.get("traceparent").split("-")[2]);
+        assertEquals(1, app.size());
+        assertEquals(APP, app.get("traceparent"));
+        assertNull("no link", f.attrs(span).get("zorka.links"));
+    }
+
+    @Test
     public void withDistributedTracingOffTheSpanKindIsStillSet() throws Exception {
         f = new KeyedClientFixture(true, "tracer.distributed", "no");
         final Object key = new Object();

@@ -1,10 +1,60 @@
+gaugeset http.client.pool instance=http.client.connection.pool.name group=http.client
 group http.client optional=no enabled=yes
 group http.server optional=no enabled=yes
 metric call http.client.request.duration unit=s zabbix=http.client labels=http.request.method,server.address,http.response.status_code group=http.client
 metric call http.server.request.duration unit=s zabbix=http.server labels=http.request.method,http.route,http.response.status_code group=http.server
+metric gauge http.client.connection.max unit={connection} zabbix=- labels=http.client.connection.pool.name group=http.client
+metric gauge http.client.connection.pending_requests unit={request} zabbix=- labels=http.client.connection.pool.name group=http.client
+metric gauge http.client.open_connections unit={connection} zabbix=- labels=http.client.connection.pool.name,http.connection.state group=http.client
 metric gauge http.server.active_requests unit={request} zabbix=http.server.active_requests labels= group=http.server
 requires http
 requires tracer
+sdef APACHE_HTTPASYNCCLIENT_4_ATTEMPT chain ENTER: custom
+sdef APACHE_HTTPASYNCCLIENT_4_ATTEMPT chain RETURN: custom | custom
+sdef APACHE_HTTPASYNCCLIENT_4_ATTEMPT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef APACHE_HTTPASYNCCLIENT_4_ATTEMPT group http.client
+sdef APACHE_HTTPASYNCCLIENT_4_ATTEMPT match 500: org.apache.http.impl.nio.client.MainClientExec/generateRequest  (Lorg/apache/http/impl/nio/client/InternalState;Lorg/apache/http/impl/nio/client/AbstractClientExchangeHandler;**)**, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPASYNCCLIENT_4_ATTEMPT probe ENTER SpyArgProbe(HANDLER, 2)
+sdef APACHE_HTTPASYNCCLIENT_4_ATTEMPT probe ENTER SpyTimeProbe(T1)
+sdef APACHE_HTTPASYNCCLIENT_4_ATTEMPT probe ERROR SpyTimeProbe(T2)
+sdef APACHE_HTTPASYNCCLIENT_4_ATTEMPT probe RETURN SpyReturnProbe(REQ)
+sdef APACHE_HTTPASYNCCLIENT_4_ATTEMPT probe RETURN SpyTimeProbe(T2)
+sdef APACHE_HTTPASYNCCLIENT_4_BEGIN chain ENTER: custom | custom | custom
+sdef APACHE_HTTPASYNCCLIENT_4_BEGIN chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef APACHE_HTTPASYNCCLIENT_4_BEGIN group http.client
+sdef APACHE_HTTPASYNCCLIENT_4_BEGIN match 500: org.apache.http.impl.nio.client.MainClientExec/prepare  (Lorg/apache/http/HttpHost;Lorg/apache/http/HttpRequest;Lorg/apache/http/impl/nio/client/InternalState;Lorg/apache/http/impl/nio/client/AbstractClientExchangeHandler;**)**, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPASYNCCLIENT_4_BEGIN probe ENTER SpyArgProbe(HANDLER, 4)
+sdef APACHE_HTTPASYNCCLIENT_4_BEGIN probe ENTER SpyArgProbe(ORIG, 2)
+sdef APACHE_HTTPASYNCCLIENT_4_BEGIN probe ENTER SpyArgProbe(TGT, 1)
+sdef APACHE_HTTPASYNCCLIENT_4_BEGIN probe ENTER SpyTimeProbe(T1)
+sdef APACHE_HTTPASYNCCLIENT_4_BEGIN probe ERROR SpyTimeProbe(T2)
+sdef APACHE_HTTPASYNCCLIENT_4_BEGIN probe RETURN SpyTimeProbe(T2)
+sdef APACHE_HTTPASYNCCLIENT_4_MINIMAL_BEGIN chain ENTER: custom | custom | custom | custom
+sdef APACHE_HTTPASYNCCLIENT_4_MINIMAL_BEGIN chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef APACHE_HTTPASYNCCLIENT_4_MINIMAL_BEGIN group http.client
+sdef APACHE_HTTPASYNCCLIENT_4_MINIMAL_BEGIN match 500: org.apache.http.impl.nio.client.MinimalClientExchangeHandlerImpl/start  (**)V, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPASYNCCLIENT_4_MINIMAL_BEGIN probe ENTER SpyArgProbe(HANDLER, 0)
+sdef APACHE_HTTPASYNCCLIENT_4_MINIMAL_BEGIN probe ENTER SpyTimeProbe(T1)
+sdef APACHE_HTTPASYNCCLIENT_4_MINIMAL_BEGIN probe ERROR SpyTimeProbe(T2)
+sdef APACHE_HTTPASYNCCLIENT_4_MINIMAL_BEGIN probe RETURN SpyTimeProbe(T2)
+sdef APACHE_HTTPASYNCCLIENT_4_MINIMAL_RESPONSE chain ENTER: custom | custom | custom
+sdef APACHE_HTTPASYNCCLIENT_4_MINIMAL_RESPONSE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef APACHE_HTTPASYNCCLIENT_4_MINIMAL_RESPONSE group http.client
+sdef APACHE_HTTPASYNCCLIENT_4_MINIMAL_RESPONSE match 500: org.apache.http.impl.nio.client.MinimalClientExchangeHandlerImpl/responseReceived  (Lorg/apache/http/HttpResponse;**)**, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPASYNCCLIENT_4_MINIMAL_RESPONSE probe ENTER SpyArgProbe(HANDLER, 0)
+sdef APACHE_HTTPASYNCCLIENT_4_MINIMAL_RESPONSE probe ENTER SpyArgProbe(RESP, 1)
+sdef APACHE_HTTPASYNCCLIENT_4_MINIMAL_RESPONSE probe ENTER SpyTimeProbe(T1)
+sdef APACHE_HTTPASYNCCLIENT_4_MINIMAL_RESPONSE probe ERROR SpyTimeProbe(T2)
+sdef APACHE_HTTPASYNCCLIENT_4_MINIMAL_RESPONSE probe RETURN SpyTimeProbe(T2)
+sdef APACHE_HTTPASYNCCLIENT_4_RESPONSE chain ENTER: custom | custom | custom
+sdef APACHE_HTTPASYNCCLIENT_4_RESPONSE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef APACHE_HTTPASYNCCLIENT_4_RESPONSE group http.client
+sdef APACHE_HTTPASYNCCLIENT_4_RESPONSE match 500: org.apache.http.impl.nio.client.MainClientExec/responseReceived  (Lorg/apache/http/HttpResponse;Lorg/apache/http/impl/nio/client/InternalState;Lorg/apache/http/impl/nio/client/AbstractClientExchangeHandler;**)**, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPASYNCCLIENT_4_RESPONSE probe ENTER SpyArgProbe(HANDLER, 3)
+sdef APACHE_HTTPASYNCCLIENT_4_RESPONSE probe ENTER SpyArgProbe(RESP, 1)
+sdef APACHE_HTTPASYNCCLIENT_4_RESPONSE probe ENTER SpyTimeProbe(T1)
+sdef APACHE_HTTPASYNCCLIENT_4_RESPONSE probe ERROR SpyTimeProbe(T2)
+sdef APACHE_HTTPASYNCCLIENT_4_RESPONSE probe RETURN SpyTimeProbe(T2)
 sdef APACHE_HTTPCLIENT3_EXECUTE chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="http"}, TraceAttrProcessor{attrs={"span.kind"="CLIENT"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"http.request.method"="${METHOD.name}"}, traceId="<null>", type=2}, custom, InjectContextProcessor{carrierField="METHOD", logged=false, spanKind=1048576}]}
 sdef APACHE_HTTPCLIENT3_EXECUTE chain ERROR: TraceFlagsProcessor{checkField=null, flags=2, traceId="<null>"}
 sdef APACHE_HTTPCLIENT3_EXECUTE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"http.response.status_code"="${METHOD.statusCode}"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"http.response.reason_phrase"="${METHOD.statusText}"}, traceId="<null>", type=2}]}
@@ -14,18 +64,157 @@ sdef APACHE_HTTPCLIENT3_EXECUTE probe ENTER SpyArgProbe(METHOD, 2)
 sdef APACHE_HTTPCLIENT3_EXECUTE probe ENTER SpyTimeProbe(T1)
 sdef APACHE_HTTPCLIENT3_EXECUTE probe ERROR SpyTimeProbe(T2)
 sdef APACHE_HTTPCLIENT3_EXECUTE probe RETURN SpyTimeProbe(T2)
-sdef APACHE_HTTPCLIENT_4_DO_EXECUTE chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="http"}, TraceAttrProcessor{attrs={"span.kind"="CLIENT"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"http.request.method"="${REQ.requestLine.method}"}, traceId="<null>", type=2}, custom, InjectContextProcessor{carrierField="REQ", logged=false, spanKind=1048576}]}
-sdef APACHE_HTTPCLIENT_4_DO_EXECUTE chain ERROR: TraceFlagsProcessor{checkField=null, flags=2, traceId="<null>"}
-sdef APACHE_HTTPCLIENT_4_DO_EXECUTE chain RETURN: LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"http.response.status_code"="${RET.statusLine.statusCode}"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"http.response.reason_phrase"="${RET.statusLine.reasonPhrase}"}, traceId="<null>", type=2}]}
-sdef APACHE_HTTPCLIENT_4_DO_EXECUTE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef APACHE_HTTPCLIENT_4_ATTEMPT chain ENTER: custom
+sdef APACHE_HTTPCLIENT_4_ATTEMPT chain RETURN: custom
+sdef APACHE_HTTPCLIENT_4_ATTEMPT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef APACHE_HTTPCLIENT_4_ATTEMPT group http.client
+sdef APACHE_HTTPCLIENT_4_ATTEMPT guard http.client.wire
+sdef APACHE_HTTPCLIENT_4_ATTEMPT match 500: org.apache.http.impl.execchain.MainClientExec/execute  (Lorg/apache/http/conn/routing/HttpRoute;Lorg/apache/http/client/methods/HttpRequestWrapper;Lorg/apache/http/client/protocol/HttpClientContext;Lorg/apache/http/client/methods/HttpExecutionAware;**)**, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPCLIENT_4_ATTEMPT probe ENTER SpyTimeProbe(T1)
+sdef APACHE_HTTPCLIENT_4_ATTEMPT probe ERROR SpyReturnProbe(EX)
+sdef APACHE_HTTPCLIENT_4_ATTEMPT probe ERROR SpyTimeProbe(T2)
+sdef APACHE_HTTPCLIENT_4_ATTEMPT probe RETURN SpyReturnProbe(RESP)
+sdef APACHE_HTTPCLIENT_4_ATTEMPT probe RETURN SpyTimeProbe(T2)
+sdef APACHE_HTTPCLIENT_4_DO_EXECUTE chain ENTER: custom | custom
+sdef APACHE_HTTPCLIENT_4_DO_EXECUTE chain RETURN: custom
+sdef APACHE_HTTPCLIENT_4_DO_EXECUTE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
 sdef APACHE_HTTPCLIENT_4_DO_EXECUTE group http.client
-sdef APACHE_HTTPCLIENT_4_DO_EXECUTE match 500: org.apache.*/doExecute  (Lorg/apache/http/HttpHost;Lorg/apache/http/HttpRequest;Lorg/apache/http/protocol/HttpContext;**)Lorg/apache/http/client/methods/CloseableHttpResponse;, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPCLIENT_4_DO_EXECUTE guard http.client
+sdef APACHE_HTTPCLIENT_4_DO_EXECUTE match 500: org.apache.http.impl.client.CloseableHttpClient/doExecute  (Lorg/apache/http/HttpHost;Lorg/apache/http/HttpRequest;Lorg/apache/http/protocol/HttpContext;**)**, [a=0x0000,f=0x1058]
 sdef APACHE_HTTPCLIENT_4_DO_EXECUTE probe ENTER SpyArgProbe(REQ, 2)
 sdef APACHE_HTTPCLIENT_4_DO_EXECUTE probe ENTER SpyArgProbe(TGT, 1)
 sdef APACHE_HTTPCLIENT_4_DO_EXECUTE probe ENTER SpyTimeProbe(T1)
+sdef APACHE_HTTPCLIENT_4_DO_EXECUTE probe ERROR SpyReturnProbe(EX)
 sdef APACHE_HTTPCLIENT_4_DO_EXECUTE probe ERROR SpyTimeProbe(T2)
-sdef APACHE_HTTPCLIENT_4_DO_EXECUTE probe RETURN SpyReturnProbe(RET)
+sdef APACHE_HTTPCLIENT_4_DO_EXECUTE probe RETURN SpyReturnProbe(RESP)
 sdef APACHE_HTTPCLIENT_4_DO_EXECUTE probe RETURN SpyTimeProbe(T2)
+sdef APACHE_HTTPCLIENT_4_POOL chain RETURN: custom
+sdef APACHE_HTTPCLIENT_4_POOL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef APACHE_HTTPCLIENT_4_POOL group http.client
+sdef APACHE_HTTPCLIENT_4_POOL match 500: org.apache.http.impl.conn.PoolingHttpClientConnectionManager/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPCLIENT_4_POOL match 500: org.apache.http.impl.nio.conn.PoolingNHttpClientConnectionManager/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPCLIENT_4_POOL probe ENTER SpyTimeProbe(T1)
+sdef APACHE_HTTPCLIENT_4_POOL probe ERROR SpyTimeProbe(T2)
+sdef APACHE_HTTPCLIENT_4_POOL probe RETURN SpyArgProbe(THIS, 0)
+sdef APACHE_HTTPCLIENT_4_POOL probe RETURN SpyTimeProbe(T2)
+sdef APACHE_HTTPCLIENT_5_ASYNC_ATTEMPT chain ENTER: custom | custom | custom
+sdef APACHE_HTTPCLIENT_5_ASYNC_ATTEMPT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef APACHE_HTTPCLIENT_5_ASYNC_ATTEMPT group http.client
+sdef APACHE_HTTPCLIENT_5_ASYNC_ATTEMPT match 500: org.apache.hc.client5.http.impl.async.H2AsyncMainClientExec/execute  (**)**, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPCLIENT_5_ASYNC_ATTEMPT match 500: org.apache.hc.client5.http.impl.async.HttpAsyncMainClientExec/execute  (**)**, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPCLIENT_5_ASYNC_ATTEMPT probe ENTER SpyArgProbe(REQ, 1)
+sdef APACHE_HTTPCLIENT_5_ASYNC_ATTEMPT probe ENTER SpyArgProbe(SCOPE, 3)
+sdef APACHE_HTTPCLIENT_5_ASYNC_ATTEMPT probe ENTER SpyTimeProbe(T1)
+sdef APACHE_HTTPCLIENT_5_ASYNC_ATTEMPT probe ERROR SpyTimeProbe(T2)
+sdef APACHE_HTTPCLIENT_5_ASYNC_ATTEMPT probe RETURN SpyTimeProbe(T2)
+sdef APACHE_HTTPCLIENT_5_ASYNC_BEGIN chain ENTER: custom | custom
+sdef APACHE_HTTPCLIENT_5_ASYNC_BEGIN chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef APACHE_HTTPCLIENT_5_ASYNC_BEGIN group http.client
+sdef APACHE_HTTPCLIENT_5_ASYNC_BEGIN match 500: org.apache.hc.client5.http.impl.async.InternalAbstractHttpAsyncClient/executeImmediate  (**)**, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPCLIENT_5_ASYNC_BEGIN probe ENTER SpyArgProbe(SCOPE, 3)
+sdef APACHE_HTTPCLIENT_5_ASYNC_BEGIN probe ENTER SpyTimeProbe(T1)
+sdef APACHE_HTTPCLIENT_5_ASYNC_BEGIN probe ERROR SpyTimeProbe(T2)
+sdef APACHE_HTTPCLIENT_5_ASYNC_BEGIN probe RETURN SpyTimeProbe(T2)
+sdef APACHE_HTTPCLIENT_5_ATTEMPT chain ENTER: custom
+sdef APACHE_HTTPCLIENT_5_ATTEMPT chain RETURN: custom | custom
+sdef APACHE_HTTPCLIENT_5_ATTEMPT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef APACHE_HTTPCLIENT_5_ATTEMPT group http.client
+sdef APACHE_HTTPCLIENT_5_ATTEMPT guard http.client.wire
+sdef APACHE_HTTPCLIENT_5_ATTEMPT match 500: org.apache.hc.client5.http.impl.classic.MainClientExec/execute  (Lorg/apache/hc/core5/http/ClassicHttpRequest;**Lorg/apache/hc/client5/http/classic/ExecChain;**)**, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPCLIENT_5_ATTEMPT probe ENTER SpyTimeProbe(T1)
+sdef APACHE_HTTPCLIENT_5_ATTEMPT probe ERROR SpyReturnProbe(EX)
+sdef APACHE_HTTPCLIENT_5_ATTEMPT probe ERROR SpyTimeProbe(T2)
+sdef APACHE_HTTPCLIENT_5_ATTEMPT probe RETURN SpyReturnProbe(RESP)
+sdef APACHE_HTTPCLIENT_5_ATTEMPT probe RETURN SpyTimeProbe(T2)
+sdef APACHE_HTTPCLIENT_5_DO_EXECUTE chain ENTER: custom | custom
+sdef APACHE_HTTPCLIENT_5_DO_EXECUTE chain RETURN: custom
+sdef APACHE_HTTPCLIENT_5_DO_EXECUTE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef APACHE_HTTPCLIENT_5_DO_EXECUTE group http.client
+sdef APACHE_HTTPCLIENT_5_DO_EXECUTE guard http.client
+sdef APACHE_HTTPCLIENT_5_DO_EXECUTE match 500: org.apache.hc.client5.http.impl.classic.CloseableHttpClient/doExecute  (Lorg/apache/hc/core5/http/HttpHost;Lorg/apache/hc/core5/http/ClassicHttpRequest;Lorg/apache/hc/core5/http/protocol/HttpContext;**)**, [a=0x0000,f=0x1058]
+sdef APACHE_HTTPCLIENT_5_DO_EXECUTE probe ENTER SpyArgProbe(REQ, 2)
+sdef APACHE_HTTPCLIENT_5_DO_EXECUTE probe ENTER SpyArgProbe(TGT, 1)
+sdef APACHE_HTTPCLIENT_5_DO_EXECUTE probe ENTER SpyTimeProbe(T1)
+sdef APACHE_HTTPCLIENT_5_DO_EXECUTE probe ERROR SpyReturnProbe(EX)
+sdef APACHE_HTTPCLIENT_5_DO_EXECUTE probe ERROR SpyTimeProbe(T2)
+sdef APACHE_HTTPCLIENT_5_DO_EXECUTE probe RETURN SpyReturnProbe(RESP)
+sdef APACHE_HTTPCLIENT_5_DO_EXECUTE probe RETURN SpyTimeProbe(T2)
+sdef APACHE_HTTPCLIENT_5_MINIMAL_BEGIN chain ENTER: custom | custom
+sdef APACHE_HTTPCLIENT_5_MINIMAL_BEGIN chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef APACHE_HTTPCLIENT_5_MINIMAL_BEGIN group http.client
+sdef APACHE_HTTPCLIENT_5_MINIMAL_BEGIN match 500: org.apache.hc.client5.http.impl.async.MinimalH2AsyncClient/execute  (Lorg/apache/hc/core5/http/nio/AsyncClientExchangeHandler;Lorg/apache/hc/core5/http/nio/HandlerFactory;Lorg/apache/hc/core5/http/protocol/HttpContext;**)**, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPCLIENT_5_MINIMAL_BEGIN match 500: org.apache.hc.client5.http.impl.async.MinimalHttpAsyncClient/execute  (Lorg/apache/hc/core5/http/nio/AsyncClientExchangeHandler;Lorg/apache/hc/core5/http/nio/HandlerFactory;Lorg/apache/hc/core5/http/protocol/HttpContext;**)**, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPCLIENT_5_MINIMAL_BEGIN probe ENTER SpyArgProbe(HANDLER, 1)
+sdef APACHE_HTTPCLIENT_5_MINIMAL_BEGIN probe ENTER SpyTimeProbe(T1)
+sdef APACHE_HTTPCLIENT_5_MINIMAL_BEGIN probe ERROR SpyTimeProbe(T2)
+sdef APACHE_HTTPCLIENT_5_MINIMAL_BEGIN probe RETURN SpyTimeProbe(T2)
+sdef APACHE_HTTPCLIENT_5_POOL chain RETURN: custom
+sdef APACHE_HTTPCLIENT_5_POOL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef APACHE_HTTPCLIENT_5_POOL group http.client
+sdef APACHE_HTTPCLIENT_5_POOL match 500: org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPCLIENT_5_POOL match 500: org.apache.hc.client5.http.impl.nio.PoolingAsyncClientConnectionManager/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPCLIENT_5_POOL probe ENTER SpyTimeProbe(T1)
+sdef APACHE_HTTPCLIENT_5_POOL probe ERROR SpyTimeProbe(T2)
+sdef APACHE_HTTPCLIENT_5_POOL probe RETURN SpyArgProbe(THIS, 0)
+sdef APACHE_HTTPCLIENT_5_POOL probe RETURN SpyTimeProbe(T2)
+sdef APACHE_HTTPCORE_4_FUTURE_CANCEL chain RETURN: custom | custom | ConstValProcessor{dst="EX"} | custom
+sdef APACHE_HTTPCORE_4_FUTURE_CANCEL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef APACHE_HTTPCORE_4_FUTURE_CANCEL group http.client
+sdef APACHE_HTTPCORE_4_FUTURE_CANCEL match 500: org.apache.http.concurrent.BasicFuture/cancel  (Z**)Z, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPCORE_4_FUTURE_CANCEL probe ENTER SpyArgProbe(KEY, 0)
+sdef APACHE_HTTPCORE_4_FUTURE_CANCEL probe ENTER SpyTimeProbe(T1)
+sdef APACHE_HTTPCORE_4_FUTURE_CANCEL probe ERROR SpyTimeProbe(T2)
+sdef APACHE_HTTPCORE_4_FUTURE_CANCEL probe RETURN SpyReturnProbe(SETTLED)
+sdef APACHE_HTTPCORE_4_FUTURE_CANCEL probe RETURN SpyTimeProbe(T2)
+sdef APACHE_HTTPCORE_4_FUTURE_COMPLETED chain RETURN: custom | custom | custom
+sdef APACHE_HTTPCORE_4_FUTURE_COMPLETED chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef APACHE_HTTPCORE_4_FUTURE_COMPLETED group http.client
+sdef APACHE_HTTPCORE_4_FUTURE_COMPLETED match 500: org.apache.http.concurrent.BasicFuture/completed  (Ljava/lang/Object;**)Z, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPCORE_4_FUTURE_COMPLETED probe ENTER SpyArgProbe(KEY, 0)
+sdef APACHE_HTTPCORE_4_FUTURE_COMPLETED probe ENTER SpyArgProbe(RESULT, 1)
+sdef APACHE_HTTPCORE_4_FUTURE_COMPLETED probe ENTER SpyTimeProbe(T1)
+sdef APACHE_HTTPCORE_4_FUTURE_COMPLETED probe ERROR SpyTimeProbe(T2)
+sdef APACHE_HTTPCORE_4_FUTURE_COMPLETED probe RETURN SpyReturnProbe(SETTLED)
+sdef APACHE_HTTPCORE_4_FUTURE_COMPLETED probe RETURN SpyTimeProbe(T2)
+sdef APACHE_HTTPCORE_4_FUTURE_FAILED chain RETURN: custom | custom | custom
+sdef APACHE_HTTPCORE_4_FUTURE_FAILED chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef APACHE_HTTPCORE_4_FUTURE_FAILED group http.client
+sdef APACHE_HTTPCORE_4_FUTURE_FAILED match 500: org.apache.http.concurrent.BasicFuture/failed  (Ljava/lang/Exception;**)Z, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPCORE_4_FUTURE_FAILED probe ENTER SpyArgProbe(EX, 1)
+sdef APACHE_HTTPCORE_4_FUTURE_FAILED probe ENTER SpyArgProbe(KEY, 0)
+sdef APACHE_HTTPCORE_4_FUTURE_FAILED probe ENTER SpyTimeProbe(T1)
+sdef APACHE_HTTPCORE_4_FUTURE_FAILED probe ERROR SpyTimeProbe(T2)
+sdef APACHE_HTTPCORE_4_FUTURE_FAILED probe RETURN SpyReturnProbe(SETTLED)
+sdef APACHE_HTTPCORE_4_FUTURE_FAILED probe RETURN SpyTimeProbe(T2)
+sdef APACHE_HTTPCORE_5_FUTURE_CANCEL chain RETURN: custom | custom | ConstValProcessor{dst="EX"} | custom
+sdef APACHE_HTTPCORE_5_FUTURE_CANCEL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef APACHE_HTTPCORE_5_FUTURE_CANCEL group http.client
+sdef APACHE_HTTPCORE_5_FUTURE_CANCEL match 500: org.apache.hc.core5.concurrent.BasicFuture/cancel  (Z**)Z, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPCORE_5_FUTURE_CANCEL probe ENTER SpyArgProbe(KEY, 0)
+sdef APACHE_HTTPCORE_5_FUTURE_CANCEL probe ENTER SpyTimeProbe(T1)
+sdef APACHE_HTTPCORE_5_FUTURE_CANCEL probe ERROR SpyTimeProbe(T2)
+sdef APACHE_HTTPCORE_5_FUTURE_CANCEL probe RETURN SpyReturnProbe(SETTLED)
+sdef APACHE_HTTPCORE_5_FUTURE_CANCEL probe RETURN SpyTimeProbe(T2)
+sdef APACHE_HTTPCORE_5_FUTURE_COMPLETED chain RETURN: custom | custom | custom | custom | custom
+sdef APACHE_HTTPCORE_5_FUTURE_COMPLETED chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef APACHE_HTTPCORE_5_FUTURE_COMPLETED group http.client
+sdef APACHE_HTTPCORE_5_FUTURE_COMPLETED match 500: org.apache.hc.core5.concurrent.BasicFuture/completed  (Ljava/lang/Object;**)Z, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPCORE_5_FUTURE_COMPLETED probe ENTER SpyArgProbe(KEY, 0)
+sdef APACHE_HTTPCORE_5_FUTURE_COMPLETED probe ENTER SpyArgProbe(RESULT, 1)
+sdef APACHE_HTTPCORE_5_FUTURE_COMPLETED probe ENTER SpyTimeProbe(T1)
+sdef APACHE_HTTPCORE_5_FUTURE_COMPLETED probe ERROR SpyTimeProbe(T2)
+sdef APACHE_HTTPCORE_5_FUTURE_COMPLETED probe RETURN SpyReturnProbe(SETTLED)
+sdef APACHE_HTTPCORE_5_FUTURE_COMPLETED probe RETURN SpyTimeProbe(T2)
+sdef APACHE_HTTPCORE_5_FUTURE_FAILED chain RETURN: custom | custom | custom
+sdef APACHE_HTTPCORE_5_FUTURE_FAILED chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef APACHE_HTTPCORE_5_FUTURE_FAILED group http.client
+sdef APACHE_HTTPCORE_5_FUTURE_FAILED match 500: org.apache.hc.core5.concurrent.BasicFuture/failed  (Ljava/lang/Exception;**)Z, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPCORE_5_FUTURE_FAILED probe ENTER SpyArgProbe(EX, 1)
+sdef APACHE_HTTPCORE_5_FUTURE_FAILED probe ENTER SpyArgProbe(KEY, 0)
+sdef APACHE_HTTPCORE_5_FUTURE_FAILED probe ENTER SpyTimeProbe(T1)
+sdef APACHE_HTTPCORE_5_FUTURE_FAILED probe ERROR SpyTimeProbe(T2)
+sdef APACHE_HTTPCORE_5_FUTURE_FAILED probe RETURN SpyReturnProbe(SETTLED)
+sdef APACHE_HTTPCORE_5_FUTURE_FAILED probe RETURN SpyTimeProbe(T2)
 sdef SERVLET_HTTP chain ENTER: custom | custom
 sdef SERVLET_HTTP chain ERROR: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
 sdef SERVLET_HTTP chain RETURN: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
@@ -52,4 +241,5 @@ tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
 trigger org.apache.commons.httpclient
+trigger org.apache.hc.client5.
 trigger org.apache.http

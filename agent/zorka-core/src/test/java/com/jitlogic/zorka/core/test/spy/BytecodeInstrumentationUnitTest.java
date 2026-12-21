@@ -191,6 +191,20 @@ public class BytecodeInstrumentationUnitTest extends BytecodeInstrumentationFixt
 
 
     @Test
+    public void testInstrumentConstructorChainingWithNewArgument() throws Exception {
+        String tclass10 = "com.jitlogic.zorka.core.test.spy.support.TestClass10";
+        engine.add(spy.instance("x").onReturn(spy.fetchArg("R0", 0))
+                .include(spy.byMethod(tclass10, SM_CONSTRUCTOR)));
+
+        Object obj = instantiate(engine, tclass10);
+
+        assertEquals("constructor still works", "chained", invoke(obj, "name"));
+        assertEquals("both constructors submit on return", 2, submitter.size());
+        assertEquals("should return object itself", obj, submitter.get(0).get(0));
+    }
+
+
+    @Test
     public void testFetchClassFromInstrumentedCode() throws Exception {
         engine.add(spy.instance("x").onEnter(spy.fetchClass("E0", TCLASS1))
                 .include(spy.byMethod(TCLASS1, "trivialMethod")));

@@ -181,12 +181,12 @@ public class HttpClientModuleSmokeUnitTest {
     // 4.x
 
     @Test
-    public void httpClient4RecordsRequestResponseAndHeaders() {
-        start(false, "http.headers", "yes", "http.headers.include", "Accept,content-type");
+    public void httpClient4RecordsRequestResponseAndConfiguredHeaders() {
+        start(false, "http.headers", "yes", "http.headers.include", "Accept,content-type,x-absent");
         Map<String, Object> rec = new HashMap<String, Object>();
         rec.put("REQ", new FakeHc4Request().header("Accept", "text/html"));
         rec.put("TGT", new FakeHc4Host());
-        rec.put("RET", new FakeHc4Response().header("Content-Type", "text/plain"));
+        rec.put("RESP", new FakeHc4Response().header("Content-Type", "text/plain"));
         rec.put("T", 2000000L);
 
         fixture.run("APACHE_HTTPCLIENT_4_DO_EXECUTE", rec, SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
@@ -198,18 +198,19 @@ public class HttpClientModuleSmokeUnitTest {
         assertEquals("shop.example.com", attrs.get("server.address"));
         assertEquals(8443, ((Number) attrs.get("server.port")).intValue());
         assertEquals("404", attrs.get("http.response.status_code"));
-        assertEquals("Not Found", attrs.get("http.response.reason_phrase"));
         assertEquals("CLIENT", attrs.get("span.kind"));
         assertEquals("http", fixture.traceType());
         assertEquals("text/html", attrs.get("http.request.header.accept"));
         assertEquals("text/plain", attrs.get("http.response.header.content-type"));
-        for (String k : new String[]{"http.url", "http.method", "peer.host", "peer.port", "http.status_line"}) {
+        for (String k : new String[]{"http.url", "http.method", "peer.host", "peer.port", "http.status_line",
+            "http.response.reason_phrase", "http.header.in.accept", "http.header.out.content-type"}) {
             assertFalse(k, attrs.containsKey(k));
         }
+        assertFalse(attrs.containsKey("http.request.header.x-absent"));
     }
 
     @Test
-    public void httpClient4KeepsAnAbsoluteRequestLineUriAndTakesTheServerFromTheTarget() {
+    public void httpClient4KeepsAnAbsoluteRequestLineUriAndTakesTheServerFromIt() {
         start(false);
         Map<String, Object> rec = new HashMap<String, Object>();
         rec.put("REQ", new FakeHc4Request().uri("http://other.example.org/a/b?x=1"));
@@ -218,6 +219,7 @@ public class HttpClientModuleSmokeUnitTest {
         fixture.run("APACHE_HTTPCLIENT_4_DO_EXECUTE", rec, SpyLib.ON_ENTER);
 
         assertEquals("no query", "http://other.example.org/a/b", fixture.traceAttrs().get("url.full"));
+        assertEquals("other.example.org", fixture.traceAttrs().get("server.address"));
     }
 
     @Test

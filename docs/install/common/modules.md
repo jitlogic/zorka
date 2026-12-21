@@ -135,8 +135,9 @@ trace context in the record headers, consumer poll and commit metrics (Probe Gro
 
 * `apache/camel` - Apache Camel processor tracing; Module Trigger: `org.apache.camel`; no options page;
 
-* `apache/httpclient` - Apache HTTP clients (commons-httpclient 3.x and httpcomponents 4.x) request tracing;
-Module Triggers: `org.apache.commons.httpclient`, `org.apache.http`; no options page;
+* `apache/httpclient` - Apache HTTP clients (commons-httpclient 3.x, HttpClient 4.5, HttpAsyncClient 4.1 and
+HttpClient 5.1 to 5.6, classic and async) request tracing and connection pool gauges; creates `http`;
+Module Triggers: `org.apache.commons.httpclient`, `org.apache.http`, `org.apache.hc.client5.`; options: [http.client](../probes/http.client.md);
 
 ### Databases
 

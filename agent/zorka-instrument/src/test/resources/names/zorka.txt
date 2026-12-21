@@ -62,6 +62,7 @@ spring.mvc.view.render_duration
 zorka.http.async.outcome
 netty.eventloop.group
 graphql.operation.error_count
+http.client.connection.pool.name
 
 [values]
 messaging.destination.name=(temporary)
@@ -87,6 +88,8 @@ soap.server.request.duration
 netty.eventloop.pending_tasks
 netty.server.connection.count
 graphql.server.request.duration
+http.client.connection.max
+http.client.connection.pending_requests
 
 [zabbix]
 messaging.process
@@ -109,6 +112,7 @@ jvm
 http.server
 http.server.active_requests
 http.client
+http.client.pool
 jaxrs.server
 soap.server
 tomcat

@@ -1363,7 +1363,7 @@ public class HttpModule extends AgentModule {
         return rec -> {
             ClientSlot s = clientSlot.get();
             if (s != null && !s.wire) {
-                s.attempts++;
+                s.addAttempt();
                 rec.put(F_WIRE_INNER, s);
                 if (linkApp != null && s.ctxHeaders != null) {
                     injectAtWire(rec, carrierField, access, linkApp, s.ctxHeaders);
@@ -1567,8 +1567,9 @@ public class HttpModule extends AgentModule {
 
     /**
      * @return sets attribute {@code attrName} from {@code srcField} on the client Span of the key in
-     *         {@code keyField} (a keyed request's Async Span; a null field: the thread's request), with
-     *         {@code http.trace}; nothing for a key claimed to a request of another thread, or an ended request
+     *         {@code keyField} (a keyed request's Async Span; a null field: the thread's request, whose Span gets it
+     *         at its end when a wire call under an outer begin point reports it), with {@code http.trace}; nothing
+     *         for a key claimed to a request of another thread, or an ended request
      */
     public SpyProcessor clientAttr(final String keyField, final String attrName, final String srcField) {
         return rec -> {
@@ -1581,9 +1582,42 @@ public class HttpModule extends AgentModule {
             if (s.owns(key)) {
                 ctx.tracer().asyncSpanAttr(key, attrName, v);
             } else if (s == clientSlot.get()) {
-                ctx.tracer().newAttr(attrName, v);
+                if (s.wire) {
+                    ctx.tracer().newAttr(attrName, v);
+                } else {
+                    // a wire call under an outer begin point runs in a frame of its own: the Span gets it at its end
+                    s.setAttr(attrName, v);
+                }
             }
             return rec;
+        };
+    }
+
+    /**
+     * @return counts one attempt (one more hop on the wire) of the request of the key in {@code keyField} (keyed or
+     *         claimed; a null {@code keyField} means the thread's request); {@code http.request.resend_count} is
+     *         the attempts less one, plus the resends reported. An ended request ignores it.
+     */
+    public SpyProcessor clientAttempt(final String keyField) {
+        return rec -> {
+            ClientSlot s = target(rec, keyField);
+            if (s != null && !s.isEnded()) {
+                s.addAttempt();
+            }
+            return rec;
+        };
+    }
+
+    /**
+     * @return filter for the end points of a client whose futures are many (pool leases, the request's own): passes
+     *         the record when the key in {@code keyField} belongs to a client request that has not ended (keyed
+     *         or claimed), drops it otherwise, so the processors after it run for those futures only
+     */
+    public SpyProcessor clientKey(final String keyField) {
+        return rec -> {
+            Object key = rec.get(keyField);
+            ClientSlot s = key != null ? clients.get(key) : null;
+            return s != null && !s.isEnded() ? rec : null;
         };
     }
 
@@ -1705,6 +1739,19 @@ public class HttpModule extends AgentModule {
         };
     }
 
+    /**
+     * @return {@link #injectClaimed}, except that a carrier holding a trace context already is left as it is: no
+     *         write and no link (for a hop made from a request that was injected at the begin, whose context is the
+     *         Span's own)
+     */
+    public SpyProcessor injectIfAbsent(final String keyField, final String carrierField, final CarrierAccess access) {
+        final SpyProcessor inject = injectClaimed(keyField, carrierField, access);
+        return rec -> {
+            Object carrier = rec.get(carrierField);
+            return carrier != null && hasContext(access, carrier) ? rec : inject.process(rec);
+        };
+    }
+
     /** @return the client key registry (for tests) */
     RequestRegistry<ClientSlot> clients() {
         return clients;
@@ -1798,6 +1845,9 @@ public class HttpModule extends AgentModule {
             Tracer tracer = ctx.tracer();
             if (st != null) {
                 tracer.newAttr("http.response.status_code", st);
+            }
+            for (Map.Entry<String, Object> e : s.attrs().entrySet()) {
+                tracer.newAttr(e.getKey(), e.getValue());
             }
             int resends = s.resendCount();
             if (resends >= 1) {

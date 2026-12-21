@@ -7,6 +7,7 @@ import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.instrument.http.HttpModule;
+import com.jitlogic.zorka.instrument.http.HttpPoolGauges;
 
 import java.util.Map;
 
@@ -134,14 +135,75 @@ public class HttpExtTestModule extends AgentModule {
             spy.instrument("HTTP_EXT_KEYED_INJECT")
                 .onEnter(spy.fetchArg("K", 1), spy.fetchArg("C", 2), http.injectClaimed("K", "C", MAP_CARRIER))
                 .include(spy.byMethod(KEYED, "inject")),
+            spy.instrument("HTTP_EXT_KEYED_ATTEMPT")
+                .onEnter(spy.fetchArg("K", 1), http.clientAttempt("K"))
+                .include(spy.byMethod(KEYED, "attempt")),
+            spy.instrument("HTTP_EXT_KEYED_INJECT_ABSENT")
+                .onEnter(spy.fetchArg("K", 1), spy.fetchArg("C", 2), http.injectIfAbsent("K", "C", MAP_CARRIER))
+                .include(spy.byMethod(KEYED, "injectAbsent")),
             spy.instrument("HTTP_EXT_CLAIM")
                 .onEnter(spy.fetchArg("K", 1), http.claimClient("K"))
                 .include(spy.byMethod(KEYED, "claim")));
     }
 
-    /** @return a catalog with this Module only */
+    /** A pool of the shape of the Apache connection managers: {@code getTotalStats()} with four counts. */
+    public static class PoolFixture {
+        public volatile int leased = 2, available = 3, max = 5, pending = 1;
+
+        public Stats getTotalStats() {
+            return new Stats(leased, available, max, pending);
+        }
+    }
+
+    /** {@code PoolStats}. */
+    public static class Stats {
+        private final int leased, available, max, pending;
+
+        Stats(int leased, int available, int max, int pending) {
+            this.leased = leased;
+            this.available = available;
+            this.max = max;
+            this.pending = pending;
+        }
+
+        public int getLeased() {
+            return leased;
+        }
+
+        public int getAvailable() {
+            return available;
+        }
+
+        public int getMax() {
+            return max;
+        }
+
+        public int getPending() {
+            return pending;
+        }
+    }
+
+    /** Fixture Module {@code test/http-pool}: {@link HttpPoolGauges} on {@link PoolFixture}s, tracked at {@code FakeAppClass.run}. */
+    public static class PoolModule extends AgentModule {
+        public PoolModule(ModuleContext ctx) {
+            super(ctx);
+            HttpModule http = ctx.require(HttpModule.class);
+            Spy spy = ctx.spy();
+            HttpPoolGauges pools = new HttpPoolGauges(http.clientGroup().metrics())
+                .active("totalStats", "leased").idle("totalStats", "available")
+                .max("totalStats", "max").pending("totalStats", "pending");
+            http.clientGroup().add(spy.instrument("HTTP_EXT_POOL")
+                .include(spy.byMethod("com.example.fakeapp.FakeAppClass", "run"))
+                .onReturn(pools.trackState(spy, "THIS", "NAME")));
+        }
+    }
+
+    /** @return a catalog with this Module and {@code test/http-pool} */
     public static ModuleCatalog catalog() {
-        return ModuleCatalog.of(ModuleCatalog.entry("test/http-ext",
-            "com.jitlogic.zorka.instrument.test.modules.HttpExtTestModule", ctx -> new HttpExtTestModule(ctx)));
+        return ModuleCatalog.of(
+            ModuleCatalog.entry("test/http-ext",
+                "com.jitlogic.zorka.instrument.test.modules.HttpExtTestModule", ctx -> new HttpExtTestModule(ctx)),
+            ModuleCatalog.entry("test/http-pool",
+                "com.jitlogic.zorka.instrument.test.modules.HttpExtTestModule$PoolModule", ctx -> new PoolModule(ctx)));
     }
 }

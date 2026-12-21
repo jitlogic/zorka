@@ -18,7 +18,12 @@ public class HttpGroupSwitchUnitTest {
     private static final String[] SERVER_PROBES = {"SERVLET_HTTP", "CATALINA_HTTP", "JETTY_HTTP", "UNDERTOW_HTTP_2",
         "GRIZZLY_HTTP", "SPRING_MVC_HANDLER", "SPRING_MVC_EXCEPTION", "SPRING_MVC_RENDER"};
     private static final String[] CLIENT_PROBES = {"SPRING_WEB_HTTP_CLIENT", "APACHE_HTTPCLIENT3_EXECUTE",
-        "APACHE_HTTPCLIENT_4_DO_EXECUTE", "JDK_HUC_BEGIN", "JDK_HUC_INPUT", "JDK_HUC_REDIRECT", "JDK_HUC_DISCONNECT",
+        "APACHE_HTTPCLIENT_4_DO_EXECUTE", "APACHE_HTTPCLIENT_4_ATTEMPT", "APACHE_HTTPCLIENT_5_DO_EXECUTE",
+        "APACHE_HTTPCLIENT_5_ATTEMPT", "APACHE_HTTPCLIENT_5_ASYNC_BEGIN", "APACHE_HTTPCLIENT_5_ASYNC_ATTEMPT",
+        "APACHE_HTTPASYNCCLIENT_4_BEGIN", "APACHE_HTTPASYNCCLIENT_4_ATTEMPT", "APACHE_HTTPASYNCCLIENT_4_RESPONSE",
+        "APACHE_HTTPCORE_5_FUTURE_COMPLETED", "APACHE_HTTPCORE_5_FUTURE_FAILED", "APACHE_HTTPCORE_5_FUTURE_CANCEL",
+        "APACHE_HTTPCORE_4_FUTURE_COMPLETED", "APACHE_HTTPCORE_4_FUTURE_FAILED", "APACHE_HTTPCORE_4_FUTURE_CANCEL",
+        "APACHE_HTTPCLIENT_4_POOL", "APACHE_HTTPCLIENT_5_POOL", "JDK_HUC_BEGIN", "JDK_HUC_INPUT", "JDK_HUC_REDIRECT", "JDK_HUC_DISCONNECT",
         "JDK_HTTP_CLIENT_SEND", "JDK_HTTP_CLIENT_BEGIN", "JDK_HTTP_CLIENT_INJECT", "JDK_HTTP_CLIENT_FILTERS",
         "JDK_HTTP_CLIENT_RESPONSE", "JDK_HTTP_CLIENT_FAIL"};
 
@@ -60,6 +65,7 @@ public class HttpGroupSwitchUnitTest {
         assertMetric("http.server.request.duration", "http.server.calls", true);
         assertMetric("http.server.active_requests", "http.server.active_requests.value", true);
         assertMetric("http.client.request.duration", "http.client.calls", true);
+        assertMetric("http.client.connection.max", "http.client.pool.max", true);
     }
 
     @Test
@@ -79,5 +85,6 @@ public class HttpGroupSwitchUnitTest {
         assertProbes(CLIENT_PROBES, false);
         assertMetric("http.server.request.duration", "http.server.calls", true);
         assertMetric("http.client.request.duration", "http.client.calls", false);
+        assertMetric("http.client.connection.max", "http.client.pool.max", false);
     }
 }

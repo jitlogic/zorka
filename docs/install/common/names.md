@@ -139,6 +139,8 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `graphql.operation.error_count`: the number of errors in the result of a GraphQL execution, on its `graphql` Span when there is at least one (OpenTelemetry has no attribute for it).
 
+* `http.client.connection.pool.name`: label of the HTTP client pool gauges: the name of the pool (its connection manager), `<SimpleClassName>@<identityHashCode hex>` unless the library names it.
+
 ## Attribute values
 
 * `rpc.system=ejb`: `rpc.system` of an Enterprise JavaBeans call.
@@ -184,6 +186,10 @@ RSocket.
 
 * `graphql.server.request.duration`: the duration in seconds of Spring GraphQL executions, by `graphql.operation.type` and `graphql.operation.name` (`(anonymous)` for an unnamed operation or none selected; Zabbix family `graphql.server`).
 
+* `http.client.connection.max`: the most connections an HTTP client pool may hold, per `http.client.connection.pool.name` (a gauge; Zabbix family `http.client.pool`).
+
+* `http.client.connection.pending_requests`: the requests of an HTTP client waiting for a connection of the pool, per `http.client.connection.pool.name` (a gauge; Zabbix family `http.client.pool`).
+
 * `zorka.tag.duration`: the duration in seconds of calls, by `zorka.tag.group` and `zorka.tag` (Zabbix family `zorka.tag`), e.g. per tag of a classifier (`http.tags`).
 
 ## Zabbix key families
@@ -221,6 +227,8 @@ RSocket.
 * `http.server.active_requests`: the key `http.server.active_requests.value`, the number of server requests in progress (metric `http.server.active_requests`).
 
 * `http.client`: keys of `http.client.request.duration`: `http.client.calls|errors|time|max|avg1|avg5|avg15|threads[<method>,<server.address>,<status>]` and `http.client.discovery`.
+
+* `http.client.pool`: HTTP client pool gauges per `http.client.connection.pool.name`: `http.client.pool.open_connections[<pool>,active|idle]` (`http.client.open_connections`, label `http.connection.state`), `http.client.pool.max[<pool>]`, `http.client.pool.pending_requests[<pool>]`, `http.client.pool.discovery` (macro `{#NAME}`); template `zorka_http_client.yaml`.
 
 * `jaxrs.server`: the same keys for `jaxrs.server.request.duration` (label method).
 

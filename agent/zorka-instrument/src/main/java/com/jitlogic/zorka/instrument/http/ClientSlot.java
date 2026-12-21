@@ -40,8 +40,8 @@ final class ClientSlot extends RegistryEntry {
     /** Key of a keyed request; null for a thread request. */
     private final WeakReference<Object> key;
 
-    /** Wire calls made for this request. */
-    volatile int attempts;
+    /** Attempts made for this request (wire calls and {@link HttpModule#clientAttempt} Probes). */
+    private int attempts;
     /** Resends a Probe saw besides the wire calls (redirects followed inside one call). */
     private int resends;
     /** Last status a wire record or a claimed key reported. */
@@ -50,6 +50,9 @@ final class ClientSlot extends RegistryEntry {
     volatile Map<String, String> ctxHeaders;
     /** Keyed request: the next response is the final one. */
     volatile boolean lastResponse;
+
+    /** Attributes the wire calls of a thread request reported for its Span, set when it ends (name to value). */
+    private Map<String, Object> attrs;
 
     private final AtomicBoolean ended = new AtomicBoolean();
 
@@ -81,6 +84,24 @@ final class ClientSlot extends RegistryEntry {
 
     boolean isEnded() {
         return ended.get();
+    }
+
+    /** Counts one attempt (a wire call, a hop of an async client); safe from any thread. */
+    synchronized void addAttempt() {
+        attempts++;
+    }
+
+    synchronized void setAttr(String name, Object value) {
+        if (attrs == null) {
+            attrs = new java.util.LinkedHashMap<String, Object>();
+        }
+        attrs.put(name, value);
+    }
+
+    /** @return a copy of the attributes reported for the Span; empty when none */
+    synchronized Map<String, Object> attrs() {
+        return attrs != null ? new java.util.LinkedHashMap<String, Object>(attrs)
+            : java.util.Collections.<String, Object>emptyMap();
     }
 
     synchronized void addResends(int n) {
