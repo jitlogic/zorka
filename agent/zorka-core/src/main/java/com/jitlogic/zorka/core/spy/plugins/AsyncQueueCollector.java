@@ -16,6 +16,7 @@
 package com.jitlogic.zorka.core.spy.plugins;
 
 import com.jitlogic.zorka.common.util.AgentThread;
+import com.jitlogic.zorka.common.util.ThrowableUtil;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.core.spy.SpyContext;
 import com.jitlogic.zorka.core.spy.SpyDefinition;
@@ -133,7 +134,8 @@ public class AsyncQueueCollector implements SpyProcessor, Runnable {
         }
 
         if (log.isDebugEnabled()) {
-            log.debug("Dispatching collector record: " + record);
+            // Values of the record are application objects: their toString() may throw.
+            log.debug("Dispatching collector record: " + ZorkaUtil.castString(record));
         }
 
         SpyDefinition sdef = ((SpyContext) record.get(".CTX")).getSpyDefinition();
@@ -143,12 +145,13 @@ public class AsyncQueueCollector implements SpyProcessor, Runnable {
                 if (null == (record = processor.process(record))) {
                     break;
                 }
-            } catch (Exception e) {
+            } catch (Throwable e) {
                 if (!running && Thread.currentThread() == thread) {
                     // A processor interrupted by stop() ends here: a normal stop, not an error.
-                    log.debug("Record processing ended by stop: " + e);
+                    log.debug("Record processing ended by stop: " + ThrowableUtil.text(e));
                 } else {
-                    log.error("Error transforming record: " + record + " (on processor " + processor + ")", e);
+                    log.error("Error transforming record: " + ZorkaUtil.castString(record)
+                            + " (on processor " + ZorkaUtil.castString(processor) + ")", e);
                 }
                 break;
             }
@@ -190,6 +193,9 @@ public class AsyncQueueCollector implements SpyProcessor, Runnable {
                 if (running) {
                     log.debug("Collector thread interrupted while running; continuing.");
                 }
+            } catch (Throwable e) {
+                // Nothing restarts this thread: no record may end it.
+                log.error("Error processing collector record", e);
             }
         }
     }

@@ -1,6 +1,7 @@
 package com.jitlogic.zorka.core.spy.plugins;
 
 import com.jitlogic.zorka.common.util.ObjectInspector;
+import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.core.spy.TracerLib;
 import org.slf4j.Logger;
@@ -40,7 +41,7 @@ public class ProcAttrProcessor implements SpyProcessor {
 
         if (o == null) {
             if (0 != (flags & PA_WARN_ON_NULL))
-                log.warn("Got NULL when processing args: " + rec);
+                log.warn("Got NULL when processing args: " + ZorkaUtil.castString(rec));
             return rec;
         }
 

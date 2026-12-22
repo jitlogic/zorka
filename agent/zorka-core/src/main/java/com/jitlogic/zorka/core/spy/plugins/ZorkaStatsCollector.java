@@ -21,6 +21,7 @@ import com.jitlogic.zorka.core.mbeans.MBeanServerRegistry;
 import com.jitlogic.zorka.common.stats.MethodCallStatistic;
 import com.jitlogic.zorka.common.stats.MethodCallStatistics;
 import com.jitlogic.zorka.common.util.ObjectInspector;
+import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.core.spy.SpyContext;
 import com.jitlogic.zorka.api.SpyProcessor;
 import org.slf4j.Logger;
@@ -206,7 +207,7 @@ public class ZorkaStatsCollector implements SpyProcessor {
     public Map<String, Object> process(Map<String, Object> record) {
 
         if (log.isDebugEnabled()) {
-            log.debug("Collecting record: " + record);
+            log.debug("Collecting record: " + ZorkaUtil.castString(record));
         }
 
         MethodCallStatistic statistic = cachedStatistic;
@@ -384,7 +385,7 @@ public class ZorkaStatsCollector implements SpyProcessor {
                 throughput = (Number) v;
             } else {
                 if (log.isDebugEnabled()) {
-                    log.debug("Invalid value of throughput field: " + throughput);
+                    log.debug("Invalid value of throughput field: " + ZorkaUtil.castString(v));
                 }
             }
         }
@@ -410,12 +411,12 @@ public class ZorkaStatsCollector implements SpyProcessor {
                 }
             } else {
                 if (log.isDebugEnabled()) {
-                    log.debug("No ON_RETURN nor ON_ERROR marked on record " + record);
+                    log.debug("No ON_RETURN nor ON_ERROR marked on record " + ZorkaUtil.castString(record));
                 }
             }
         } else {
             if (log.isDebugEnabled()) {
-                log.debug("Unknown type of timeField: " + executionTime);
+                log.debug("Unknown type of timeField: " + ZorkaUtil.castString(executionTime));
             }
         }
     }

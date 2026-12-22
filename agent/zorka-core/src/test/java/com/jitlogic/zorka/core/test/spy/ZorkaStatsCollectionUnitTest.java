@@ -21,12 +21,21 @@ import com.jitlogic.zorka.core.test.support.ZorkaFixture;
 import com.jitlogic.zorka.common.stats.MethodCallStatistics;
 import com.jitlogic.zorka.core.spy.SpyContext;
 import com.jitlogic.zorka.core.spy.plugins.ZorkaStatsCollector;
+import com.jitlogic.zorka.core.test.dyn.GlueFixtures;
 
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import org.junit.Test;
+import org.slf4j.LoggerFactory;
+import org.slf4j.impl.MemoryTrapper;
+import org.slf4j.impl.ZorkaLoggerFactory;
+import org.slf4j.impl.ZorkaTrapper;
+import org.slf4j.impl.ZorkaTrapperLogger;
+import org.slf4j.spi.LocationAwareLogger;
 
 import static org.junit.Assert.*;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import static com.jitlogic.zorka.core.test.support.CoreTestUtil.getAttr;
@@ -153,6 +162,68 @@ public class ZorkaStatsCollectionUnitTest extends ZorkaFixture {
         MethodCallStatistics stats = (MethodCallStatistics) getAttr(testMbs, "test:name=SomeBean", "stats");
         assertEquals(600L, ((MethodCallStatistic) stats.getStatistic("AAA")).getThroughput());
         assertEquals(300L, ((MethodCallStatistic) stats.getStatistic("AAA")).getMaxThroughput());
+    }
+
+
+    /** Processes {@code record} with debug logging on and returns the collector's log lines. */
+    private static List<String> processWithDebugLogging(ZorkaStatsCollector collector, Map<String, Object> record) {
+        MemoryTrapper trapper = new MemoryTrapper();
+        ZorkaTrapper oldTrapper = ZorkaLoggerFactory.getInstance().swapTrapper(trapper);
+        trapper.drain();
+
+        ZorkaTrapperLogger logger = (ZorkaTrapperLogger) LoggerFactory.getLogger(ZorkaStatsCollector.class);
+        int oldLevel = logger.getLogLevel();
+        logger.setLogLevel(LocationAwareLogger.DEBUG_INT);
+
+        try {
+            collector.process(record);
+
+            List<String> lines = new ArrayList<String>();
+            for (MemoryTrapper.TrapperMessage m : trapper.getAll()) {
+                if (ZorkaStatsCollector.class.getSimpleName().equals(m.getTag())) {
+                    lines.add(m.getMsg());
+                }
+            }
+            return lines;
+        } finally {
+            logger.setLogLevel(oldLevel);
+            ZorkaLoggerFactory.getInstance().swapTrapper(oldTrapper);
+        }
+    }
+
+
+    @Test
+    public void testUnprintableRecordIsCountedWithDebugLogging() throws Exception {
+        ZorkaStatsCollector collector = new ZorkaStatsCollector(mBeanServerRegistry, "test", "test:name=SomeBean",
+                "stats", "AAA", "T", null, ZorkaStatsCollector.ACTION_STATS);
+
+        SpyContext ctx = new SpyContext(spy.instance("x"), "some.TClass", "testMethod", "()V", 1);
+        GlueFixtures.Hostile hostile = new GlueFixtures.Hostile();
+
+        // counted as a call, without ON_RETURN and ON_ERROR, and with a time that is not a number
+        processWithDebugLogging(collector, ZorkaUtil.<String, Object>map(".CTX", ctx, ".STAGE", ON_SUBMIT,
+                ".STAGES", (1 << ON_RETURN), "T", 1L, "E0", hostile));
+        processWithDebugLogging(collector, ZorkaUtil.<String, Object>map(".CTX", ctx, ".STAGE", ON_SUBMIT,
+                ".STAGES", 0, "T", 1L, "E0", hostile));
+        processWithDebugLogging(collector, ZorkaUtil.<String, Object>map(".CTX", ctx, ".STAGE", ON_SUBMIT,
+                ".STAGES", (1 << ON_RETURN), "T", hostile));
+
+        MethodCallStatistics stats = (MethodCallStatistics) getAttr(testMbs, "test:name=SomeBean", "stats");
+        assertEquals(1L, ((MethodCallStatistic) stats.getStatistic("AAA")).getCalls());
+    }
+
+
+    @Test
+    public void testInvalidThroughputValueIsLogged() throws Exception {
+        ZorkaStatsCollector collector = new ZorkaStatsCollector(mBeanServerRegistry, "test", "test:name=SomeBean",
+                "stats", "AAA", "T", "LEN", ZorkaStatsCollector.ACTION_STATS);
+
+        SpyContext ctx = new SpyContext(spy.instance("x"), "some.TClass", "testMethod", "()V", 1);
+
+        List<String> lines = processWithDebugLogging(collector, ZorkaUtil.<String, Object>map(".CTX", ctx,
+                ".STAGE", ON_SUBMIT, ".STAGES", (1 << ON_RETURN), "T", 1L, "LEN", "many"));
+
+        assertTrue(lines.toString(), lines.contains("Invalid value of throughput field: many"));
     }
 
 
