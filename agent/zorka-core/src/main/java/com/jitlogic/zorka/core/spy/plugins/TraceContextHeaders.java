@@ -65,6 +65,11 @@ public final class TraceContextHeaders {
     private TraceContextHeaders() {
     }
 
+    /** False for a context without a trace id: a dropped one ({@link #dropTrace}), which writes no headers. */
+    public static boolean hasTraceId(DTraceContext ds) {
+        return ds.getTraceId1() != 0 || ds.getTraceId2() != 0;
+    }
+
     // ---- Output --------------------------------------------------------------------------------------------
 
     /**

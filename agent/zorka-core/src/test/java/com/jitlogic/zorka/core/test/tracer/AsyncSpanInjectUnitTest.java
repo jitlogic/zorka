@@ -19,6 +19,8 @@ package com.jitlogic.zorka.core.test.tracer;
 import com.jitlogic.zorka.common.tracedata.DTraceContext;
 import com.jitlogic.zorka.common.tracedata.TraceMarker;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
+import com.jitlogic.zorka.core.spy.ltracer.LTraceHandler;
+import com.jitlogic.zorka.core.spy.ltracer.LTracer;
 import com.jitlogic.zorka.core.test.spy.support.MapCarrierAccess;
 import org.junit.Before;
 import org.junit.Test;
@@ -133,6 +135,22 @@ public class AsyncSpanInjectUnitTest extends AsyncSpanTestBase {
         DTraceContext sc = end(key);
 
         assertEquals("00-" + sc.getTraceIdHex() + "-" + sc.getSpanIdHex() + "-01", c.get("traceparent"));
+    }
+
+    @Test
+    public void spanBegunInADroppedTraceWritesNothing() {
+        LTraceHandler th = ((LTracer) agentInstance.getTracer()).getLtHandler();
+        th.traceEnter(40, 40L);
+        th.traceBegin(sid("HTTP"), 40L, 0);
+        tracer.dtraceInput(DFM_ZIPKIN, DFK_SERVER).process(new HashMap<String, Object>(carrier("b3", "0")));
+        assertTrue("inbound trace dropped", th.getDTraceState().hasFlags(F_DROP));
+        Object key = new Object();
+        tracer.asyncSpanBegin("http", key);
+        Map<String, String> c = carrier();
+
+        tracer.asyncSpanInject(key, DFK_CLIENT, c, new MapCarrierAccess());
+
+        assertTrue("wrote headers in a dropped trace: " + c, c.isEmpty());
     }
 
     @Test

@@ -122,7 +122,7 @@ public class InjectContextProcessor implements SpyProcessor {
                 return null; // the tracer keeps no contexts
             }
             ds = madeSpanContexts((LTraceHandler) handler);
-        } else if (ds.getSpanId() == 0) {
+        } else if (!TraceContextHeaders.hasTraceId(ds)) {
             return null; // a dropped context
         }
         int flags = ds.getFlags();
@@ -146,8 +146,7 @@ public class InjectContextProcessor implements SpyProcessor {
         for (TraceMarker tm : contextless) {
             DTraceContext made = tm.getDstate();
             // a context made below a dropped one is dropped too: it gets no mode, so it writes no headers
-            if (made != null && (made.getTraceId1() != 0 || made.getTraceId2() != 0)
-                    && (made.getFlags() & (DFM_MASK | F_DROP)) == 0) {
+            if (made != null && TraceContextHeaders.hasTraceId(made) && (made.getFlags() & (DFM_MASK | F_DROP)) == 0) {
                 made.setFlags(made.getFlags() | tracerLib.propagationMode());
             }
         }

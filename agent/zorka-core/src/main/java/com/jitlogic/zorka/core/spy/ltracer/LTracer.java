@@ -237,7 +237,7 @@ public class LTracer extends Tracer {
      * context becomes a link of the Async Span; a failing carrier is skipped) and sets its {@code span.kind}.
      *
      * @param spanKind     {@code DFK_*} kind of the call
-     * @param fallbackMode propagation mode ({@code DFM_*}) used when the Span's context has none
+     * @param fallbackMode propagation mode ({@code DFM_*}) used when the Span's context has none, unless it is dropped
      */
     public void asyncInject(Object key, int spanKind, final Object carrier, CarrierAccess access, int fallbackMode) {
         if (key == null || !asyncEnabled) {
@@ -257,7 +257,8 @@ public class LTracer extends Tracer {
         }
         final DTraceContext ctx = span.getContext();
         int m = ctx.getFlags() & TracerLib.DFM_MASK;
-        final int mode = m != 0 ? m : fallbackMode;
+        // a dropped context gets no fallback mode, so it writes no headers
+        final int mode = m != 0 || !TraceContextHeaders.hasTraceId(ctx) ? m : fallbackMode;
         try {
             String link = TraceContextHeaders.inject(access, carrier, h -> TraceContextHeaders.formatOwn(ctx, mode, h));
             if (link != null) {

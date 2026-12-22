@@ -4,6 +4,7 @@ import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.common.tracedata.DTraceContext;
 import com.jitlogic.zorka.core.spy.ltracer.LTraceHandler;
 import com.jitlogic.zorka.core.spy.ltracer.LTracer;
+import com.jitlogic.zorka.core.spy.plugins.TraceContextHeaders;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.core.test.support.ZorkaFixture;
 
@@ -12,6 +13,7 @@ import org.junit.Test;
 import static com.jitlogic.zorka.core.spy.TracerLib.*;
 import static org.junit.Assert.*;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -167,6 +169,22 @@ public class DTraceComponentsUnitTest extends ZorkaFixture {
         th.traceBegin(sid("HTTP_CLI"), 42L, 0);
         tracer.dtraceOutput(0, DFK_CLIENT).process(rec);
         return rec;
+    }
+
+    @Test
+    public void testOutputOfADroppedContextWritesNoHeadersInAnyMode() {
+        LTraceHandler th = ((LTracer) (agentInstance.getTracer())).getLtHandler();
+        th.traceEnter(42, 42L);
+        th.traceBegin(sid("HTTP_CLI"), 42L, 0);
+        for (int mode : new int[]{DFM_ZIPKIN, DFM_W3C, DJM_JAEGER}) {
+            Map<String, Object> rec = new HashMap<String, Object>();
+            rec.put(DTRACE, TraceContextHeaders.dropTrace());
+
+            tracer.dtraceOutput(0, mode | DFK_CLIENT).process(rec);
+
+            assertEquals("wrote headers in a dropped trace: " + rec,
+                    Collections.singleton(DTRACE), rec.keySet());
+        }
     }
 
     @Test

@@ -220,6 +220,66 @@ public class InjectContextRootUnitTest extends ZorkaFixture {
         assertNestedCallInADroppedTraceWritesNothing("jaeger");
     }
 
+    /** The receiving Span of an inbound {@code b3: 0} context, which has a random span id but no trace id. */
+    private void droppedReceivingSpan(String propagation) {
+        configProperties.setProperty("tracer.propagation", propagation);
+        th.traceEnter(40, 40L);
+        th.traceBegin(sid("HTTP"), 40L, 0);
+        Map<String, Object> in = new HashMap<String, Object>();
+        in.put("b3", "0");
+        tracer.dtraceInput(DFM_ZIPKIN, DFK_SERVER).process(in);
+        assertTrue("inbound trace dropped", th.getDTraceState().hasFlags(F_DROP));
+    }
+
+    private void assertCallOfADroppedSpanWritesNothing(String propagation) {
+        droppedReceivingSpan(propagation);
+
+        inject(DFK_CLIENT);
+
+        assertTrue(propagation + " wrote headers in a dropped trace: " + carrier, carrier.isEmpty());
+    }
+
+    @Test
+    public void zipkinCallOfADroppedReceivingSpanWritesNothing() {
+        assertCallOfADroppedSpanWritesNothing("zipkin");
+    }
+
+    @Test
+    public void w3cCallOfADroppedReceivingSpanWritesNothing() {
+        assertCallOfADroppedSpanWritesNothing("w3c");
+    }
+
+    @Test
+    public void jaegerCallOfADroppedReceivingSpanWritesNothing() {
+        assertCallOfADroppedSpanWritesNothing("jaeger");
+    }
+
+    @Test
+    public void callInANestedMethodOfADroppedReceivingSpanWritesNothing() {
+        droppedReceivingSpan("zipkin");
+        th.traceEnter(41, 41L);
+
+        inject(DFK_CLIENT);
+
+        assertTrue("wrote headers in a dropped trace: " + carrier, carrier.isEmpty());
+    }
+
+    /** Unsampled is not dropped: a context with a trace id is passed on, as unsampled. */
+    @Test
+    public void callOfAnUnsampledReceivingSpanPassesItsTraceOnAsUnsampled() {
+        rootSpan();
+        Map<String, Object> in = new HashMap<String, Object>();
+        in.put("x-b3-traceid", TID);
+        in.put("x-b3-spanid", "b7ad6b7169203331");
+        in.put("x-b3-sampled", "0");
+        tracer.dtraceInput(DFM_ZIPKIN, DFK_SERVER).process(in);
+
+        inject(DFK_CLIENT);
+
+        assertEquals(TID, carrier.get("x-b3-traceid"));
+        assertEquals("0", carrier.get("x-b3-sampled"));
+    }
+
     /**
      * A thread that resumes a handed-off Async Span (WebFlux server Span, {@code subscribeOn(boundedElastic)}) makes a
      * client call nested in it: the Async Span's context was made without a propagation mode, so the call's context
