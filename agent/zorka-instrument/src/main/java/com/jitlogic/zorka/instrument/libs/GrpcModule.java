@@ -73,8 +73,6 @@ public class GrpcModule extends AgentModule {
     private static final String STREAM_LISTENER = "io.grpc.internal.ServerCallImpl$ServerStreamListenerImpl";
     private static final String CLIENT_CALL = "io.grpc.ClientCall";
     private static final String CLIENT_LISTENER = "io.grpc.ClientCall$Listener";
-    /** Any argument type: a nested class name cannot be an argument type ({@code $} reads as a regex anchor). */
-    private static final String ANY_TYPE = null;
     private static final String STATUS = "io.grpc.Status";
     private static final String METADATA = "io.grpc.Metadata";
 
@@ -133,7 +131,7 @@ public class GrpcModule extends AgentModule {
                     terminal(spy, tracer, "CALL", server))),
 
             spy.instrument("GRPC_CLIENT_START")
-                .include(spy.bySuperclassAndMethod(Spy.AC_PUBLIC, CLIENT_CALL, "start", "void", ANY_TYPE, METADATA))
+                .include(spy.bySuperclassAndMethod(Spy.AC_PUBLIC, CLIENT_CALL, "start", "void", CLIENT_LISTENER, METADATA))
                 .guard(GUARD_CLIENT)
                 .onEnter(args(spy.fetchArg("THIS", 0), spy.fetchArg("LISTENER", 1), spy.fetchArg("HEADERS", 2),
                     new GrpcDelayedStart(dyn, tracer, "LISTENER"),

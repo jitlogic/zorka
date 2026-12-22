@@ -16,7 +16,7 @@ sdef GRPC_CLIENT_START chain ERROR: custom | AsyncAttrProcessor{attrName="rpc.gr
 sdef GRPC_CLIENT_START chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef GRPC_CLIENT_START group grpc
 sdef GRPC_CLIENT_START guard grpc.client
-sdef GRPC_CLIENT_START match 500: io.grpc.ClientCall/start  (**Lio/grpc/Metadata;**)V, [a=0x0001,f=0x1058]
+sdef GRPC_CLIENT_START match 500: io.grpc.ClientCall/start  (Lio/grpc/ClientCallListener;Lio/grpc/Metadata;**)V, [a=0x0001,f=0x1058]
 sdef GRPC_CLIENT_START probe ENTER SpyArgProbe(HEADERS, 2)
 sdef GRPC_CLIENT_START probe ENTER SpyArgProbe(LISTENER, 1)
 sdef GRPC_CLIENT_START probe ENTER SpyArgProbe(THIS, 0)
