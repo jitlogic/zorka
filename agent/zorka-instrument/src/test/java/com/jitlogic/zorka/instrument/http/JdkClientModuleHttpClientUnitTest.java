@@ -230,6 +230,28 @@ public class JdkClientModuleHttpClientUnitTest {
     }
 
     @Test
+    public void anAppTracestateOnASyncSendIsKept() throws Exception {
+        start("tracer.propagation", "w3c");
+        for (String app : new String[]{null, "app=1"}) {
+            final Request user = new Request("http://svc/a", "GET");
+            final Request a1 = new Request("http://svc/a", "GET");
+            final Request a2 = new Request("http://svc/b", "GET");
+            if (app != null) {
+                for (Request r : new Request[]{user, a1, a2}) {
+                    r.headers.map.put("tracestate", app);
+                }
+            }
+            f.server(KeyedClientFixture.UPSTREAM, () -> syncSendWithRedirect(user, a1, a2));
+
+            // a system header of a name the user set would not go out: none is written
+            assertEquals(app != null ? null : "up=1", a1.system.get("tracestate"));
+            assertEquals(app != null ? null : "up=1", a2.system.get("tracestate"));
+            assertNotNull(a1.system.get("traceparent"));
+            assertNotNull(a2.system.get("traceparent"));
+        }
+    }
+
+    @Test
     public void aSendUnderASpringRequestIsInnerAndReportsToIt() throws Exception {
         start();
         final Request user = new Request("http://svc/redirect", "GET");

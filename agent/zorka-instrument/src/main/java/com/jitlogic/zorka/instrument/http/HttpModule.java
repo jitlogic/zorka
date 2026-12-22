@@ -1760,10 +1760,13 @@ public class HttpModule extends AgentModule {
         return false;
     }
 
+    /** Writes captured context headers into a carrier, never over a header the application set. */
     private static void writeCtx(CarrierAccess access, Object carrier, Map<String, String> ctxHeaders) {
         try {
             for (Map.Entry<String, String> e : ctxHeaders.entrySet()) {
-                access.set(carrier, e.getKey(), e.getValue());
+                if (access.get(carrier, e.getKey()) == null) {
+                    access.set(carrier, e.getKey(), e.getValue());
+                }
             }
         } catch (RuntimeException e) {
             // read-only or sent carrier: skipped

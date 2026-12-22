@@ -332,6 +332,27 @@ public class SpringClientModuleSmokeUnitTest {
     }
 
     @Test
+    public void spring7HeadersKeepAPresetTracestate() {
+        start(true);
+        for (String app : new String[]{null, "app=1"}) {
+            HttpHeaders out = new HttpHeaders();
+            if (app != null) {
+                out.set("tracestate", app);
+            }
+            DTraceContext parent = new DTraceContext(42L, 24L, 44L, 64L, System.currentTimeMillis(), TracerLib.DFM_W3C);
+            parent.setTraceState("up=1");
+            Map<String, Object> rec = new HashMap<String, Object>();
+            rec.put("REQ", new Request7(out));
+            rec.put("DTRACE", parent);
+
+            fixture.run("SPRING_WEB_HTTP_CLIENT", rec, SpyLib.ON_ENTER);
+
+            assertEquals(Collections.singletonList(app != null ? app : "up=1"), out.values("tracestate"));
+            assertEquals(1, out.values("traceparent").size());
+        }
+    }
+
+    @Test
     public void obsoleteSpringClientKeysWarn() {
         try (com.jitlogic.zorka.instrument.test.support.LogCapture log =
                  com.jitlogic.zorka.instrument.test.support.LogCapture.start()) {

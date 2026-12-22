@@ -260,6 +260,25 @@ public class HttpClientModuleClassicUnitTest {
     }
 
     @Test
+    public void aPresetTracestateIsKept() {
+        for (Version v : versions()) {
+            start();
+            for (String app : new String[]{null, "app=1"}) {
+                final Object req = v.request("/a");
+                if (app != null) {
+                    ((Message) req).header("tracestate", app);
+                }
+                f.server(KeyedClientFixture.UPSTREAM, () -> v.doExecute(v.host(), req, () -> v.attempt(200)));
+
+                assertEquals(v.name, app != null ? app : "up=1", ((Message) req).value("tracestate"));
+                assertNotNull(v.name, ((Message) req).value("traceparent"));
+            }
+            f.close();
+            f = null;
+        }
+    }
+
+    @Test
     public void aStatusOf404IsTheErrorType() {
         for (Version v : versions()) {
             start();

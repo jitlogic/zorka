@@ -237,6 +237,20 @@ public class OkHttpModuleUnitTest {
     }
 
     @Test
+    public void anAppTracestateOnAnExecuteIsKept() {
+        start();
+        for (String app : new String[]{null, "app=1"}) {
+            sent.clear();
+            final Call call = new FakeCall(app == null ? new Request("GET", "http://svc/a")
+                : new Request("GET", "http://svc/a", "tracestate", app));
+            f.server(KeyedClientFixture.UPSTREAM, () -> execute(call, () -> attempt(call, 200)));
+
+            assertEquals(app != null ? app : "up=1", sent.get(0).header("tracestate"));
+            assertNotNull(sent.get(0).header("traceparent"));
+        }
+    }
+
+    @Test
     public void a404IsTheErrorType() {
         start();
         final Call call = new FakeCall(new Request("GET", "http://svc/status"));
@@ -324,6 +338,22 @@ public class OkHttpModuleUnitTest {
         assertEquals(LINK, f.attrs(span).get("zorka.links"));
         assertEquals(APP, sent.get(0).header("traceparent"));
         assertEquals(APP, sent.get(1).header("traceparent"));
+    }
+
+    @Test
+    public void anAppTracestateOnAnEnqueueIsKept() throws Exception {
+        start();
+        for (String app : new String[]{null, "app=1"}) {
+            sent.clear();
+            final Call call = new FakeCall(app == null ? new Request("GET", "http://svc/a")
+                : new Request("GET", "http://svc/a", "tracestate", app));
+            final Callback cb = new AppCallback();
+            f.server(KeyedClientFixture.UPSTREAM, () -> enqueue(call, cb));
+            onThread(() -> onResponse(cb, call, attempt(call, 200)));
+
+            assertEquals(app != null ? app : "up=1", sent.get(0).header("tracestate"));
+            assertNotNull(sent.get(0).header("traceparent"));
+        }
     }
 
     @Test

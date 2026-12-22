@@ -229,6 +229,31 @@ public class HttpClientModuleAsyncUnitTest {
     }
 
     @Test
+    public void hc5APresetTracestateIsKept() throws Exception {
+        start();
+        for (String app : new String[]{null, "app=1"}) {
+            final Future future = new Future();
+            final Hc5Request orig = req5("/a");
+            final Hc5Request hop = req5("/a");
+            if (app != null) {
+                orig.header("tracestate", app);
+                hop.header("tracestate", app);
+            }
+            final Hc5Scope scope = scope5(orig, future);
+            f.server(KeyedClientFixture.UPSTREAM, () -> begin5(scope, null));
+            onThread(() -> {
+                attempt5(scope, hop);
+                completed5(future, new Hc5Response(200, "HTTP/1.1"));
+            });
+
+            for (Hc5Request req : new Hc5Request[]{orig, hop}) {
+                assertEquals(app != null ? app : "up=1", req.value("tracestate"));
+                assertNotNull(req.value("traceparent"));
+            }
+        }
+    }
+
+    @Test
     public void hc5AFailureIsTheErrorType() throws Exception {
         start();
         final Future future = new Future();

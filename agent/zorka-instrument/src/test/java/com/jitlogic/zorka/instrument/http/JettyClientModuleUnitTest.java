@@ -472,6 +472,21 @@ public class JettyClientModuleUnitTest {
     }
 
     @Test
+    public void anAppTracestateIsKept() throws Exception {
+        start();
+        for (String app : new String[]{null, "app=1"}) {
+            final Object req = ns.request(ns.conversation(), "GET", "http://svc/a", null);
+            if (app != null) {
+                ns.appHeader(req, "tracestate", app);
+            }
+            f.server(KeyedClientFixture.UPSTREAM, () -> syncSend(req, 200));
+
+            assertEquals(app != null ? app : "up=1", ns.header(req, "tracestate"));
+            assertNotNull(ns.header(req, "traceparent"));
+        }
+    }
+
+    @Test
     public void aNotificationOfAnUnknownListenerDoesNothing() {
         start();
         Object req = ns.request(ns.conversation(), "GET", "http://svc/a", null);

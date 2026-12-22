@@ -54,4 +54,18 @@ public class WebClientInjectUnitTest extends WebClientTestBase {
         assertEquals("0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331", a.get("zorka.links"));
         assertEquals("CLIENT", a.get("span.kind"));
     }
+
+    @Test
+    public void anApplicationSamplingHeaderIsSentUnchanged() {
+        start("tracer.propagation", "zipkin");
+        for (String app : new String[]{null, "0"}) {
+            Map<String, Object> flow = webClient("GET", "http://svc/a",
+                app == null ? null : Collections.singletonMap("x-b3-sampled", app));
+            Map<String, String> sent = attempt(flow);
+            respond(flow, 200);
+
+            assertEquals(sent.toString(), app != null ? app : "1", sent.get("x-b3-sampled"));
+            assertNotNull(sent.toString(), sent.get("x-b3-traceid"));
+        }
+    }
 }

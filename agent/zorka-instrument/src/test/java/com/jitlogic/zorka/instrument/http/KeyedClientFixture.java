@@ -25,6 +25,16 @@ public final class KeyedClientFixture implements AutoCloseable {
 
     static final String KEYED = "com.example.http.KeyedCalls";
 
+    /** Headers of an inbound request whose context has a trace state, for {@link #server(Map, Runnable)}. */
+    public static final Map<String, String> UPSTREAM = upstream();
+
+    private static Map<String, String> upstream() {
+        Map<String, String> m = new LinkedHashMap<String, String>();
+        m.put("traceparent", "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01");
+        m.put("tracestate", "up=1");
+        return Collections.unmodifiableMap(m);
+    }
+
     public final InstrumentFixture fixture;
     public final HttpModule http;
     public final NestedCalls calls;
@@ -139,10 +149,18 @@ public final class KeyedClientFixture implements AutoCloseable {
 
     /** A servlet request running the body (a server Span above the client calls). */
     public void server(Runnable body) {
+        server(Collections.<String, String>emptyMap(), body);
+    }
+
+    /** {@link #server(Runnable)} for a request with these headers, so the server Span can continue a context. */
+    public void server(Map<String, String> headers, Runnable body) {
+        FakeServletRequest req = new FakeServletRequest("/front", "GET", null);
+        for (Map.Entry<String, String> e : headers.entrySet()) {
+            req.header(e.getKey(), e.getValue());
+        }
         try {
             calls.call("SERVLET_HTTP", "com.example.http.TestServlet", "service",
-                new Object[]{new FakeServlet(), new FakeServletRequest("/front", "GET", null),
-                    new FakeServletResponse(200)}, () -> {
+                new Object[]{new FakeServlet(), req, new FakeServletResponse(200)}, () -> {
                     body.run();
                     return null;
                 });

@@ -234,6 +234,21 @@ public class JdkClientModuleHucUnitTest {
         assertEquals("0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331", f.attrs(onlyClientSpan()).get("zorka.links"));
     }
 
+    @Test
+    public void anAppSetTracestateIsKept() throws Exception {
+        start("tracer.propagation", "w3c");
+        for (String app : new String[]{null, "app=1"}) {
+            final Conn c = new Conn("http://svc/a");
+            if (app != null) {
+                c.setRequestProperty("tracestate", app);
+            }
+            f.server(KeyedClientFixture.UPSTREAM, () -> read(c, 200, false));
+
+            assertEquals(app != null ? app : "up=1", c.getRequestProperty("tracestate"));
+            assertNotNull(c.getRequestProperty("traceparent"));
+        }
+    }
+
     /** {@code SPRING_WEB_HTTP_CLIENT} with a Simple-shaped response, running the body inside {@code execute()}. */
     private void spring(final String url, final NestedCalls.Body body) {
         f.call("SPRING_WEB_HTTP_CLIENT", "org.springframework.http.client.SimpleClientHttpRequest", "execute",

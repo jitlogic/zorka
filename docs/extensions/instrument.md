@@ -572,10 +572,16 @@ do nothing, and a carrier or key of the application that fails never makes them 
 
 **Inject** writes an Async Span's own context into an outbound call (async HTTP clients, gRPC and RSocket clients):
 
+* The agent never overwrites a trace header the application set. The rule holds for every write of a context, by
+  `injectContext`, by `asyncInject` and by a Module that writes headers itself, and for each header of
+  `Tracer.CTX_HEADERS` and each `uberctx-*`. With `traceparent`, `b3`, `x-b3-traceid` or `uber-trace-id` present the
+  carrier holds a context and nothing is written; otherwise only the headers it does not hold are written, so a
+  `tracestate` or `x-b3-sampled` of the application is kept. A Module that writes headers itself sets one only when
+  `get` returns `null` for it. The agent writes no `baggage` header.
+
 * `asyncInject(keyField, spanKind, carrierField, access)` writes the trace id and span id of the key's open Async
-  Span into the carrier, with the rules of `injectContext`: a header the application set is never overwritten, a
-  carrier with a context of its own is left as it is and that context becomes a link of the Async Span, and a carrier
-  that cannot be written is skipped. It sets `span.kind` of the Async Span from `spanKind` (`DFK_CLIENT`,
+  Span into the carrier, with the rules of `injectContext`: the rule above holds, the context of a carrier that has
+  one of its own becomes a link of the Async Span, and a carrier that cannot be written is skipped. It sets `span.kind` of the Async Span from `spanKind` (`DFK_CLIENT`,
   `DFK_PRODUCER`). Without an open Async Span it does nothing. The direct form is `asyncSpanInject(key, spanKind,
   carrier, access)`.
 
@@ -723,8 +729,8 @@ never overwrites a context the application put there itself. What it reads and w
   `x-b3-traceid` (with `x-b3-spanid`) and `uber-trace-id`, in that order, and the first header found is the context of
   the carrier: nothing is written, and its trace and span ids become a link of the current Span. A header that cannot
   be parsed is kept without a link; for the link only the two ids must parse (a `b3` without sampling state, an
-  `uber-trace-id` with parent `0` give one). A carrier without a context gets only the headers it does not hold yet:
-  an `x-b3-sampled` or `tracestate` the application set is kept.
+  `uber-trace-id` with parent `0` give one). Which headers a carrier without a context gets is the rule under Inject
+  (Async Span, above).
 
 * A carrier that cannot be written or read (read-only headers, a JMS message already sent, an
   `UnsupportedOperationException` from the application's class) is skipped. The exception does not reach the
