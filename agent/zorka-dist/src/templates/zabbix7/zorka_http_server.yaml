@@ -1,4 +1,4 @@
-# Zorka agent templates for Zabbix 7.0: Zabbix families http.server, http.server.stream, http.server.active_requests, netty.eventloops, netty.server.connections.
+# Zorka agent templates for Zabbix 7.0: Zabbix families http.server, http.server.stream, http.server.active_requests, netty.eventloops, netty.server.connections, tomcat.threads, tomcat.connections, jetty.threads, jetty.connections, undertow.threads, undertow.connections.
 zabbix_export:
   version: '7.0'
   template_groups:
@@ -8,7 +8,7 @@ zabbix_export:
   - uuid: 847117f718c44939bd7839cb4117e9a1
     template: Zorka http.server
     name: Zorka http.server
-    description: 'Zabbix families http.server, http.server.stream, http.server.active_requests, netty.eventloops, netty.server.connections. Passive checks: link either this template or "Zorka http.server active", never both.'
+    description: 'Zabbix families http.server, http.server.stream, http.server.active_requests, netty.eventloops, netty.server.connections, tomcat.threads, tomcat.connections, jetty.threads, jetty.connections, undertow.threads, undertow.connections. Passive checks: link either this template or "Zorka http.server active", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -225,10 +225,124 @@ zabbix_export:
         name: netty.server.connections open connections {#PORT}
         key: netty.server.connections.value[{#PORT}]
         history: 10d
+    - uuid: 9bee99d2b0604f9e9726dfb85aaec817
+      name: tomcat.threads discovery
+      key: tomcat.threads.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of tomcat.threads: tomcat.connector.name.'
+      item_prototypes:
+      - uuid: c7f836e67211426e895e76e44cdbde3c
+        name: tomcat.threads thread count {#NAME}
+        key: tomcat.threads.count[{#NAME}]
+        history: 10d
+      - uuid: e1d7ffa1f7404fe39365804c75fec27a
+        name: tomcat.threads busy threads {#NAME}
+        key: tomcat.threads.busy[{#NAME}]
+        history: 10d
+      - uuid: b4f16e636bdc4eea80f55bfa1765ebf7
+        name: tomcat.threads thread limit {#NAME}
+        key: tomcat.threads.limit[{#NAME}]
+        history: 10d
+      - uuid: 37456110fc4b4435a9d844d049ca25bd
+        name: tomcat.threads queued tasks {#NAME}
+        key: tomcat.threads.queued[{#NAME}]
+        history: 10d
+    - uuid: a8040fe624004f0a80cc6e3da98230de
+      name: tomcat.connections discovery
+      key: tomcat.connections.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of tomcat.connections: tomcat.connector.name.'
+      item_prototypes:
+      - uuid: 2b8f5dd9548648b6bae5ebe957df8df3
+        name: tomcat.connections connections {#NAME}
+        key: tomcat.connections.count[{#NAME}]
+        history: 10d
+      - uuid: 0c7688029ff94a3f8a4a8d17e1d5d81e
+        name: tomcat.connections connection limit {#NAME}
+        key: tomcat.connections.limit[{#NAME}]
+        history: 10d
+    - uuid: d64acc0342a147799e23dc76c16b929d
+      name: jetty.threads discovery
+      key: jetty.threads.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of jetty.threads: jetty.server.name.'
+      item_prototypes:
+      - uuid: 457c55963724496ab7f17729220fd148
+        name: jetty.threads thread count {#NAME}
+        key: jetty.threads.count[{#NAME}]
+        history: 10d
+      - uuid: a1c27a9b045b4cd38508c14a2461b7aa
+        name: jetty.threads busy threads {#NAME}
+        key: jetty.threads.busy[{#NAME}]
+        history: 10d
+      - uuid: 8c7e643acbe647e09f0b90d81b429b4b
+        name: jetty.threads idle threads {#NAME}
+        key: jetty.threads.idle[{#NAME}]
+        history: 10d
+      - uuid: 4c64f40ca2d248b8a4a2807c1d15654b
+        name: jetty.threads thread limit {#NAME}
+        key: jetty.threads.limit[{#NAME}]
+        history: 10d
+      - uuid: 1945c986dec642049f01f7731d977404
+        name: jetty.threads queued tasks {#NAME}
+        key: jetty.threads.queued[{#NAME}]
+        history: 10d
+    - uuid: c85a54a928234dcbbd5fb61621ece029
+      name: jetty.connections discovery
+      key: jetty.connections.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of jetty.connections: jetty.connector.name.'
+      item_prototypes:
+      - uuid: 79bf725727d843e2bbc184a3bade9c35
+        name: jetty.connections connections {#NAME}
+        key: jetty.connections.count[{#NAME}]
+        history: 10d
+    - uuid: ed09cb802d0149539b69f18b7384394d
+      name: undertow.threads discovery
+      key: undertow.threads.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of undertow.threads: undertow.worker.name.'
+      item_prototypes:
+      - uuid: da11f7b4291446be9e5c0989a17007b1
+        name: undertow.threads thread count {#NAME}
+        key: undertow.threads.count[{#NAME}]
+        history: 10d
+      - uuid: 1ac39559093d4693a26a1478894d499b
+        name: undertow.threads busy threads {#NAME}
+        key: undertow.threads.busy[{#NAME}]
+        history: 10d
+      - uuid: 99ea0d3ec5224875a04487a98c702273
+        name: undertow.threads thread limit {#NAME}
+        key: undertow.threads.limit[{#NAME}]
+        history: 10d
+      - uuid: d93963c733f14070a7c4cc37de715e19
+        name: undertow.threads queued tasks {#NAME}
+        key: undertow.threads.queued[{#NAME}]
+        history: 10d
+    - uuid: be8629db5a11414eacfda9c53dacf1b5
+      name: undertow.connections discovery
+      key: undertow.connections.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of undertow.connections: undertow.listener.name.'
+      item_prototypes:
+      - uuid: 7d5dc596ae654335a430f970b78ccca8
+        name: undertow.connections connections {#NAME}
+        key: undertow.connections.count[{#NAME}]
+        history: 10d
+      - uuid: 38d46d4c023b47ffbc76bf8a454022dd
+        name: undertow.connections connection limit {#NAME}
+        key: undertow.connections.limit[{#NAME}]
+        history: 10d
   - uuid: d4c93d1109ba483197d594d8ee81650a
     template: Zorka http.server active
     name: Zorka http.server active
-    description: 'Zabbix families http.server, http.server.stream, http.server.active_requests, netty.eventloops, netty.server.connections. Active checks: link either this template or "Zorka http.server", never both.'
+    description: 'Zabbix families http.server, http.server.stream, http.server.active_requests, netty.eventloops, netty.server.connections, tomcat.threads, tomcat.connections, jetty.threads, jetty.connections, undertow.threads, undertow.connections. Active checks: link either this template or "Zorka http.server", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -485,4 +599,142 @@ zabbix_export:
         name: netty.server.connections open connections {#PORT}
         type: ZABBIX_ACTIVE
         key: netty.server.connections.value[{#PORT}]
+        history: 10d
+    - uuid: d203beffbc614efd9fbd26e5d3f47fc3
+      name: tomcat.threads discovery
+      type: ZABBIX_ACTIVE
+      key: tomcat.threads.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of tomcat.threads: tomcat.connector.name.'
+      item_prototypes:
+      - uuid: 5f7a390426734244ae7093fced71a013
+        name: tomcat.threads thread count {#NAME}
+        type: ZABBIX_ACTIVE
+        key: tomcat.threads.count[{#NAME}]
+        history: 10d
+      - uuid: ab1f3029995840509dfb532ea853c042
+        name: tomcat.threads busy threads {#NAME}
+        type: ZABBIX_ACTIVE
+        key: tomcat.threads.busy[{#NAME}]
+        history: 10d
+      - uuid: f16daa4f501341d0ab39a9b7e6f177c8
+        name: tomcat.threads thread limit {#NAME}
+        type: ZABBIX_ACTIVE
+        key: tomcat.threads.limit[{#NAME}]
+        history: 10d
+      - uuid: 52606a5a978045b8855ca332314a794d
+        name: tomcat.threads queued tasks {#NAME}
+        type: ZABBIX_ACTIVE
+        key: tomcat.threads.queued[{#NAME}]
+        history: 10d
+    - uuid: 76a4349163d348d2b3842bf9cabe8239
+      name: tomcat.connections discovery
+      type: ZABBIX_ACTIVE
+      key: tomcat.connections.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of tomcat.connections: tomcat.connector.name.'
+      item_prototypes:
+      - uuid: 288d26ab56c1456880ad2e8c4f3d08fe
+        name: tomcat.connections connections {#NAME}
+        type: ZABBIX_ACTIVE
+        key: tomcat.connections.count[{#NAME}]
+        history: 10d
+      - uuid: 18b0c0c26b5f42429f7114352049d7f0
+        name: tomcat.connections connection limit {#NAME}
+        type: ZABBIX_ACTIVE
+        key: tomcat.connections.limit[{#NAME}]
+        history: 10d
+    - uuid: dbcbec2d375644e49c0ca3dec46943d2
+      name: jetty.threads discovery
+      type: ZABBIX_ACTIVE
+      key: jetty.threads.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of jetty.threads: jetty.server.name.'
+      item_prototypes:
+      - uuid: e471bedd24f643bba0f9227685aadf79
+        name: jetty.threads thread count {#NAME}
+        type: ZABBIX_ACTIVE
+        key: jetty.threads.count[{#NAME}]
+        history: 10d
+      - uuid: c0f16f8852224168a83749a97456e5d3
+        name: jetty.threads busy threads {#NAME}
+        type: ZABBIX_ACTIVE
+        key: jetty.threads.busy[{#NAME}]
+        history: 10d
+      - uuid: 13b2e1013b9241249d4027a2cc81c42d
+        name: jetty.threads idle threads {#NAME}
+        type: ZABBIX_ACTIVE
+        key: jetty.threads.idle[{#NAME}]
+        history: 10d
+      - uuid: 99a751067cb746f19cc93bf99e429e90
+        name: jetty.threads thread limit {#NAME}
+        type: ZABBIX_ACTIVE
+        key: jetty.threads.limit[{#NAME}]
+        history: 10d
+      - uuid: b01a816528654eb89a6fb56a81ff3ce0
+        name: jetty.threads queued tasks {#NAME}
+        type: ZABBIX_ACTIVE
+        key: jetty.threads.queued[{#NAME}]
+        history: 10d
+    - uuid: a5ac34f157a7426d88b63df96d80acf3
+      name: jetty.connections discovery
+      type: ZABBIX_ACTIVE
+      key: jetty.connections.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of jetty.connections: jetty.connector.name.'
+      item_prototypes:
+      - uuid: 6c21162b1e6749aea1282b37b67f0f9d
+        name: jetty.connections connections {#NAME}
+        type: ZABBIX_ACTIVE
+        key: jetty.connections.count[{#NAME}]
+        history: 10d
+    - uuid: fef7d33ddddd44f48ed9b98e9957a72c
+      name: undertow.threads discovery
+      type: ZABBIX_ACTIVE
+      key: undertow.threads.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of undertow.threads: undertow.worker.name.'
+      item_prototypes:
+      - uuid: 737b27ebce5443efa171d6ae5ae0413c
+        name: undertow.threads thread count {#NAME}
+        type: ZABBIX_ACTIVE
+        key: undertow.threads.count[{#NAME}]
+        history: 10d
+      - uuid: 7a1c65f76a82487ebd013d10601f02f7
+        name: undertow.threads busy threads {#NAME}
+        type: ZABBIX_ACTIVE
+        key: undertow.threads.busy[{#NAME}]
+        history: 10d
+      - uuid: 66a1a11e5264455b80c8828d4ba444d3
+        name: undertow.threads thread limit {#NAME}
+        type: ZABBIX_ACTIVE
+        key: undertow.threads.limit[{#NAME}]
+        history: 10d
+      - uuid: 8dae9edc2c644d37ba3e311df0dc5305
+        name: undertow.threads queued tasks {#NAME}
+        type: ZABBIX_ACTIVE
+        key: undertow.threads.queued[{#NAME}]
+        history: 10d
+    - uuid: 78bbdecc6fa7469d8c04d8c3b2f7ad41
+      name: undertow.connections discovery
+      type: ZABBIX_ACTIVE
+      key: undertow.connections.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of undertow.connections: undertow.listener.name.'
+      item_prototypes:
+      - uuid: 2223c558fb77400fabec8b3a99353e37
+        name: undertow.connections connections {#NAME}
+        type: ZABBIX_ACTIVE
+        key: undertow.connections.count[{#NAME}]
+        history: 10d
+      - uuid: 136dc092d8ea41e1ac6e0295e2858095
+        name: undertow.connections connection limit {#NAME}
+        type: ZABBIX_ACTIVE
+        key: undertow.connections.limit[{#NAME}]
         history: 10d

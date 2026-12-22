@@ -1,0 +1,78 @@
+# Zorka agent templates for Zabbix 7.0: Probe Group tls, Zabbix family tls.expiry (days until the certificates of a Spring Boot SSL bundle expire).
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: 234fa363964945258733ef62a15d6b99
+    template: Zorka tls
+    name: Zorka tls
+    description: 'Spring Boot SSL bundles (Probe Group tls): Zabbix family tls.expiry, the days until the certificates of a bundle expire. Passive checks: link either this template or "Zorka tls active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 4a28c053f7204454a7e876ee00dc48f0
+      name: tls.expiry days to expiry, sum over bundles
+      key: tls.expiry.value[]
+      history: 10d
+      description: 'The sum of the days of all bundles: meaningful only with one bundle. The days of each bundle are the items of tls.expiry discovery.'
+    discovery_rules:
+    - uuid: 3f3e3d615fb44a22910a85ba338938f4
+      name: tls.expiry discovery
+      key: tls.expiry.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of tls.expiry: tls.bundle.name.'
+      item_prototypes:
+      - uuid: ef8efda98034476a8577a6e8cfef4e73
+        name: tls.expiry days to expiry {#NAME}
+        key: tls.expiry.value[{#NAME}]
+        history: 10d
+        units: d
+        trigger_prototypes:
+        - uuid: d3b3f5f955bd4112b4b91fee784a9ebd
+          expression: last(/Zorka tls/tls.expiry.value[{#NAME}])<30
+          name: 'TLS bundle {#NAME}: a certificate expires in less than 30 days'
+          priority: WARNING
+        - uuid: cb076d25dd124d149006d9841546214d
+          expression: last(/Zorka tls/tls.expiry.value[{#NAME}])<7
+          name: 'TLS bundle {#NAME}: a certificate expires in less than 7 days'
+          priority: HIGH
+  - uuid: 1d2a1bed11c041fc8452bfecd173c26a
+    template: Zorka tls active
+    name: Zorka tls active
+    description: 'Spring Boot SSL bundles (Probe Group tls): Zabbix family tls.expiry, the days until the certificates of a bundle expire. Active checks: link either this template or "Zorka tls", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 4a762b954f03435fa3e405db25495f79
+      name: tls.expiry days to expiry, sum over bundles
+      type: ZABBIX_ACTIVE
+      key: tls.expiry.value[]
+      history: 10d
+      description: 'The sum of the days of all bundles: meaningful only with one bundle. The days of each bundle are the items of tls.expiry discovery.'
+    discovery_rules:
+    - uuid: 6a9d2c1dba8a4d59ba4f0cd48d948344
+      name: tls.expiry discovery
+      type: ZABBIX_ACTIVE
+      key: tls.expiry.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of tls.expiry: tls.bundle.name.'
+      item_prototypes:
+      - uuid: 5db19d13ccf44a5eb721f83847e17a2b
+        name: tls.expiry days to expiry {#NAME}
+        type: ZABBIX_ACTIVE
+        key: tls.expiry.value[{#NAME}]
+        history: 10d
+        units: d
+        trigger_prototypes:
+        - uuid: e169f495f9004cc4b91ccbb51c92c135
+          expression: last(/Zorka tls active/tls.expiry.value[{#NAME}])<30
+          name: 'TLS bundle {#NAME}: a certificate expires in less than 30 days'
+          priority: WARNING
+        - uuid: 49eb389e85d64b22964a376545413cf7
+          expression: last(/Zorka tls active/tls.expiry.value[{#NAME}])<7
+          name: 'TLS bundle {#NAME}: a certificate expires in less than 7 days'
+          priority: HIGH

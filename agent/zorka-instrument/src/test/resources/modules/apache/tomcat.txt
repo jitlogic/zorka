@@ -1,9 +1,17 @@
+gaugeset tomcat.connections instance=tomcat.connector.name group=http.server
+gaugeset tomcat.threads instance=tomcat.connector.name group=http.server
 group http.client optional=no enabled=yes
 group http.server optional=no enabled=yes
 metric call http.client.request.duration unit=s zabbix=http.client labels=http.request.method,server.address,http.response.status_code group=http.client
 metric call http.server.request.duration unit=s zabbix=http.server labels=http.request.method,http.route,http.response.status_code group=http.server
 metric call http.server.stream.duration unit=s zabbix=http.server.stream labels=http.request.method,http.route,http.response.stream.close group=http.server
 metric gauge http.server.active_requests unit={request} zabbix=http.server.active_requests labels= group=http.server
+metric gauge tomcat.connection.count unit={connection} zabbix=- labels=tomcat.connector.name group=http.server
+metric gauge tomcat.connection.limit unit={connection} zabbix=- labels=tomcat.connector.name group=http.server
+metric gauge tomcat.thread.busy unit={thread} zabbix=- labels=tomcat.connector.name group=http.server
+metric gauge tomcat.thread.count unit={thread} zabbix=- labels=tomcat.connector.name group=http.server
+metric gauge tomcat.thread.limit unit={thread} zabbix=- labels=tomcat.connector.name group=http.server
+metric gauge tomcat.thread.queued unit={task} zabbix=- labels=tomcat.connector.name group=http.server
 requires apache/catalina
 requires http
 requires jvm
@@ -62,6 +70,14 @@ sdef SERVLET_HTTP probe ENTER SpyTimeProbe(T1)
 sdef SERVLET_HTTP probe ERROR SpyReturnProbe(EX)
 sdef SERVLET_HTTP probe ERROR SpyTimeProbe(T2)
 sdef SERVLET_HTTP probe RETURN SpyTimeProbe(T2)
+sdef TOMCAT_ENDPOINT chain RETURN: GetterProcessor{attrChain=["name"], dstField="NAME", srcField="THIS"} | TrackStateProcessor{instanceField="NAME", objField="THIS"} | TrackStateProcessor{instanceField="NAME", objField="THIS"}
+sdef TOMCAT_ENDPOINT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef TOMCAT_ENDPOINT group http.server
+sdef TOMCAT_ENDPOINT match 500: org.apache.tomcat.util.net.AbstractEndpoint/start  (**)V, [a=0x0000,f=0x0019]
+sdef TOMCAT_ENDPOINT probe ENTER SpyTimeProbe(T1)
+sdef TOMCAT_ENDPOINT probe ERROR SpyTimeProbe(T2)
+sdef TOMCAT_ENDPOINT probe RETURN SpyArgProbe(THIS, 0)
+sdef TOMCAT_ENDPOINT probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]

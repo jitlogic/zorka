@@ -98,8 +98,8 @@ under `RestClient`) and Reactor Netty connection pools; creates `http`; Module T
 * `apache/catalina` - Tomcat / Catalina request tracing and statistics; Module Triggers: `org.apache.catalina`,
 `org.apache.coyote`; options: [Tomcat](../appsrv/tomcat.md);
 
-* `apache/tomcat` - Tomcat monitoring (MBean based Zabbix Keys), creates `apache/catalina`; Module Trigger:
-`org.apache.tomcat`; options: [Tomcat](../appsrv/tomcat.md);
+* `apache/tomcat` - Tomcat thread pool and connection gauges of embedded Tomcat (Probe Group `http.server`, no MBean
+registry needed), creates `apache/catalina`; Module Trigger: `org.apache.tomcat`; options: [Tomcat](../appsrv/tomcat.md);
 
 * `servers/jetty` - Jetty request tracing and statistics; Module Trigger: `org.eclipse.jetty`; options:
 [Jetty](../appsrv/jetty.md);
@@ -215,6 +215,9 @@ options: [Spring](../libs/spring.md);
 
 * `libs/spring5` - no Probes of its own, only obsolete keys (clients: `http/spring-client`, MVC: `http/spring-mvc`,
 RabbitMQ: `messaging/rabbit`); no Module Trigger, created by `libs/spring`; options: [Spring](../libs/spring.md);
+
+* `libs/sslbundle` - days until the certificates of Spring Boot SSL bundles expire (Probe Group `tls`); Module Trigger:
+`org.springframework.boot.ssl.`; options: [tls](../probes/tls.md);
 
 * `libs/quartz` - Quartz job tracing and statistics; Module Trigger: `org.quartz`; options: [Quartz](../libs/quartz.md);
 

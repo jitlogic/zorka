@@ -84,6 +84,12 @@ security.authentication.failure_reason
 security.authorization.decision
 security.token.type
 security.token.outcome
+tomcat.connector.name
+jetty.server.name
+jetty.connector.name
+undertow.worker.name
+undertow.listener.name
+tls.bundle.name
 
 [values]
 messaging.destination.name=(temporary)
@@ -134,6 +140,25 @@ messaging.rabbitmq.returns
 security.authentication.duration
 security.authorization.decisions
 security.token.validation.duration
+tomcat.thread.count
+tomcat.thread.busy
+tomcat.thread.limit
+tomcat.thread.queued
+tomcat.connection.count
+tomcat.connection.limit
+jetty.thread.count
+jetty.thread.busy
+jetty.thread.idle
+jetty.thread.limit
+jetty.thread.queued
+jetty.connection.count
+undertow.thread.count
+undertow.thread.busy
+undertow.thread.limit
+undertow.thread.queued
+undertow.connection.count
+undertow.connection.limit
+tls.certificate.expiry
 
 [zabbix]
 messaging.process
@@ -163,7 +188,6 @@ http.server.response.body.codec
 http.client.request.body.codec
 jaxrs.server
 soap.server
-tomcat
 netty.eventloops
 netty.server.connections
 graphql.server
@@ -179,3 +203,10 @@ security.authentication
 security.authorization
 security.token
 websocket.sessions
+tomcat.threads
+tomcat.connections
+jetty.threads
+jetty.connections
+undertow.threads
+undertow.connections
+tls.expiry

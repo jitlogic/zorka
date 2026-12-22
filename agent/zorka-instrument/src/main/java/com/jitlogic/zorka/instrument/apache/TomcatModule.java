@@ -18,109 +18,54 @@
 package com.jitlogic.zorka.instrument.apache;
 
 import com.jitlogic.zorka.api.AgentModule;
+import com.jitlogic.zorka.api.GaugeSet;
 import com.jitlogic.zorka.api.ModuleContext;
-import com.jitlogic.zorka.api.ZabbixKey;
+import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.instrument.agent.JvmModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
+import com.jitlogic.zorka.instrument.http.HttpModule;
 
 /**
  * Tomcat monitoring (Module {@code apache/tomcat}): requires {@link CatalinaModule} for request tracing, registers
- * the platform MBean server, and answers the {@code tomcat.*} Zabbix keys over the {@code Catalina:*} MBeans.
+ * the platform MBean server, and exports the thread pool and connection gauges of each connector's endpoint, read
+ * from the live object (no MBean registry needed): gauge sets {@code tomcat.threads} and {@code tomcat.connections}
+ * (instance label {@code tomcat.connector.name}) in the Probe Group {@code http.server}. Probe
+ * {@code TOMCAT_ENDPOINT} tracks the endpoint at the return of {@code AbstractEndpoint.start()}, where its executor
+ * exists. The limit of threads is read from the executor, not {@code getMaxThreads()}, which is -1 for an external
+ * (virtual-thread) executor; such an executor has no thread series, its connection series stay. The connection count is
+ * optional: Tomcat answers -1 when it does not count ({@code maxConnections} -1, or a stopped connector).
  */
 public class TomcatModule extends AgentModule {
 
-    private static final String MBS = "java";
+    private static final String FAMILY_THREADS = "tomcat.threads";
+    private static final String FAMILY_CONNECTIONS = "tomcat.connections";
+    private static final String INSTANCE = "tomcat.connector.name";
 
     public TomcatModule(ModuleContext ctx) {
         super(ctx);
         JvmModule jvm = ctx.require(JvmModule.class);
         ctx.require(CatalinaModule.class);
+        HttpModule http = ctx.require(HttpModule.class);
 
+        gauges(http);
         ZabbixModule.tagMetadata(ctx, "TOMCAT");
 
         jvm.autoregister();
     }
 
-    /**
-     * @param name thread pool name
-     * @return busy threads in percent of the maximum; null when either is missing, 0.0 when either is 0 (Fix 6)
-     */
-    @ZabbixKey("tomcat.thread_util")
-    public Double threadUtil(String name) {
-        String bean = "Catalina:type=ThreadPool,name=" + name;
-        Object busy = ctx.jmx().get(MBS, bean, "currentThreadsBusy");
-        Object max = ctx.jmx().get(MBS, bean, "maxThreads");
-        if (!(busy instanceof Number) || !(max instanceof Number)) {
-            return null;
-        }
-        long b = ((Number) busy).longValue();
-        long m = ((Number) max).longValue();
-        if (b == 0 || m == 0) {
-            return 0.0;
-        }
-        return 100.0 * b / m;
-    }
-
-    // Servlets
-
-    @ZabbixKey("tomcat.servlet.discovery")
-    public String servletDiscovery() {
-        return ctx.jmx().discovery(MBS, "Catalina:j2eeType=Servlet,*",
-            "j2eeType", "name", "WebModule", "J2EEApplication", "J2EEServer");
-    }
-
-    /** @return request count of a servlet */
-    @ZabbixKey("tomcat.servlet.requests")
-    public Object servletRequests(String server, String application, String module, String name) {
-        return ctx.jmx().get(MBS, servlet(server, application, module, name), "requestCount");
-    }
-
-    /** @return error count of a servlet */
-    @ZabbixKey("tomcat.servlet.errors")
-    public Object servletErrors(String server, String application, String module, String name) {
-        return ctx.jmx().get(MBS, servlet(server, application, module, name), "errorCount");
-    }
-
-    /** @return average processing time of a servlet over {@code horizon} */
-    @ZabbixKey("tomcat.servlet.time")
-    public Double servletTime(String server, String application, String module, String name, String horizon) {
-        return ctx.jmx().rate(MBS, servlet(server, application, module, name),
-            "processingTime", "requestCount", horizon);
-    }
-
-    /** @return {@code maxTimeCLR} of a servlet */
-    @ZabbixKey("tomcat.servlet.peak")
-    public Object servletPeak(String server, String application, String module, String name) {
-        return ctx.jmx().get(MBS, servlet(server, application, module, name), "maxTimeCLR");
-    }
-
-    private static String servlet(String server, String application, String module, String name) {
-        return "Catalina:j2eeType=Servlet,J2EEServer=" + server + ",J2EEApplication=" + application
-            + ",WebModule=" + module + ",name=" + name;
-    }
-
-    // JSP pages
-
-    @ZabbixKey("tomcat.jsp.discovery")
-    public String jspDiscovery() {
-        return ctx.jmx().discovery(MBS, "Catalina:type=JspMonitor,*",
-            "type", "name", "WebModule", "J2EEApplication", "J2EEServer");
-    }
-
-    /** @return number of JSP pages loaded */
-    @ZabbixKey("tomcat.jsp.count")
-    public Object jspCount(String server, String application, String module, String name) {
-        return ctx.jmx().get(MBS, jsp(server, application, module, name), "jspCount");
-    }
-
-    /** @return number of JSP reloads */
-    @ZabbixKey("tomcat.jsp.reloads")
-    public Object jspReloads(String server, String application, String module, String name) {
-        return ctx.jmx().get(MBS, jsp(server, application, module, name), "jspReloadCount");
-    }
-
-    private static String jsp(String server, String application, String module, String name) {
-        return "Catalina:type=JspMonitor,J2EEServer=" + server + ",J2EEApplication=" + application
-            + ",WebModule=" + module + ",name=" + name;
+    private void gauges(HttpModule http) {
+        Spy spy = ctx.spy();
+        GaugeSet threads = http.serverGroup().metrics().gaugeSet(FAMILY_THREADS, INSTANCE)
+            .gauge("tomcat.thread.count", "{thread}", null, "executor", "poolSize")
+            .gauge("tomcat.thread.busy", "{thread}", null, "executor", "activeCount")
+            .gauge("tomcat.thread.limit", "{thread}", null, "executor", "maximumPoolSize")
+            .gauge("tomcat.thread.queued", "{task}", null, "executor", "queue", "size");
+        GaugeSet connections = http.serverGroup().metrics().gaugeSet(FAMILY_CONNECTIONS, INSTANCE)
+            .optionalGauge("tomcat.connection.count", "{connection}", null, "connectionCount")
+            .gauge("tomcat.connection.limit", "{connection}", null, "maxConnections");
+        http.serverGroup().add(spy.instrument("TOMCAT_ENDPOINT")
+            .onReturn(spy.fetchArg("THIS", 0), spy.get("NAME", "THIS", "name"),
+                spy.trackState(threads, "THIS", "NAME"), spy.trackState(connections, "THIS", "NAME"))
+            .include(spy.byMethod(0, "org.apache.tomcat.util.net.AbstractEndpoint", "start", "void")));
     }
 }

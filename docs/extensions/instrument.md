@@ -362,6 +362,10 @@ group.add(spy.instrument("MY_POOL")
   a configuration error and the gauge is not added; so are a missing argument, malformed const labels, a const label
   named like the instance label, and a gauge whose Zabbix key another gauge of the set already has.
 
+* `optionalGauge(otelName, unit, constLabels, getterPath...)` is the same for a getter that answers `-1` when its
+  library does not have the value: a reading of exactly `-1` removes that series for the cycle, so it is neither
+  exported nor answered by its Zabbix key. `gauge` exports `-1` as any other number.
+
 * `Spy.trackState(set, objField, instanceField)` tracks the object of a record field, typically where the object is
   constructed or started; `set.track(obj, instance)` does the same from glue code. Tracking only puts the object on a
   lock-free queue: no getter is read on the application thread. A record without the object passes unchanged.

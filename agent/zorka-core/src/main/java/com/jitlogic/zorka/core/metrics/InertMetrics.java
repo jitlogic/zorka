@@ -37,6 +37,11 @@ public final class InertMetrics implements Metrics, CallMetric, CounterMetric, G
         }
 
         @Override
+        public GaugeSet optionalGauge(String otelName, String unit, String constLabels, String... getterPath) {
+            return this;
+        }
+
+        @Override
         public void track(Object obj, String instance) {
         }
     };

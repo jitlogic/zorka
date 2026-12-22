@@ -1,9 +1,17 @@
+gaugeset jetty.connections instance=jetty.connector.name group=http.server
+gaugeset jetty.threads instance=jetty.server.name group=http.server
 group http.client optional=no enabled=yes
 group http.server optional=no enabled=yes
 metric call http.client.request.duration unit=s zabbix=http.client labels=http.request.method,server.address,http.response.status_code group=http.client
 metric call http.server.request.duration unit=s zabbix=http.server labels=http.request.method,http.route,http.response.status_code group=http.server
 metric call http.server.stream.duration unit=s zabbix=http.server.stream labels=http.request.method,http.route,http.response.stream.close group=http.server
 metric gauge http.server.active_requests unit={request} zabbix=http.server.active_requests labels= group=http.server
+metric gauge jetty.connection.count unit={connection} zabbix=- labels=jetty.connector.name group=http.server
+metric gauge jetty.thread.busy unit={thread} zabbix=- labels=jetty.server.name group=http.server
+metric gauge jetty.thread.count unit={thread} zabbix=- labels=jetty.server.name group=http.server
+metric gauge jetty.thread.idle unit={thread} zabbix=- labels=jetty.server.name group=http.server
+metric gauge jetty.thread.limit unit={thread} zabbix=- labels=jetty.server.name group=http.server
+metric gauge jetty.thread.queued unit={task} zabbix=- labels=jetty.server.name group=http.server
 requires http
 requires jvm
 requires tracer
@@ -117,6 +125,14 @@ sdef JETTY_ASYNC_TIMEOUT probe ENTER SpyArgProbe(THIS, 0)
 sdef JETTY_ASYNC_TIMEOUT probe ENTER SpyTimeProbe(T1)
 sdef JETTY_ASYNC_TIMEOUT probe ERROR SpyTimeProbe(T2)
 sdef JETTY_ASYNC_TIMEOUT probe RETURN SpyTimeProbe(T2)
+sdef JETTY_CONNECTOR chain RETURN: GetterProcessor{attrChain=["server"], dstField="SERVER", srcField="THIS"} | custom | custom | TrackStateProcessor{instanceField="CONNECTOR_NAME", objField="THIS"} | TrackStateProcessor{instanceField="SERVER_NAME", objField="SERVER"}
+sdef JETTY_CONNECTOR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JETTY_CONNECTOR group http.server
+sdef JETTY_CONNECTOR match 500: org.eclipse.jetty.server.AbstractConnector/doStart  (**)V, [a=0x0000,f=0x0019]
+sdef JETTY_CONNECTOR probe ENTER SpyTimeProbe(T1)
+sdef JETTY_CONNECTOR probe ERROR SpyTimeProbe(T2)
+sdef JETTY_CONNECTOR probe RETURN SpyArgProbe(THIS, 0)
+sdef JETTY_CONNECTOR probe RETURN SpyTimeProbe(T2)
 sdef JETTY_HTTP chain ENTER: custom | custom | custom
 sdef JETTY_HTTP chain ERROR: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1} | custom
 sdef JETTY_HTTP chain RETURN: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1} | custom

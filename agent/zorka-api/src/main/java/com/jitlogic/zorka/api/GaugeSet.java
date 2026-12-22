@@ -55,6 +55,16 @@ public interface GaugeSet {
     GaugeSet gauge(String otelName, String unit, String constLabels, String... getterPath);
 
     /**
+     * As {@link #gauge}, for a getter that answers −1 when its library does not have the value: a reading of exactly −1
+     * removes the object's series of this gauge for that cycle, so it is neither exported nor answered by its Zabbix
+     * key. Every other number, other negative ones included, is exported.
+     *
+     * @return this set
+     * @since 1.1
+     */
+    GaugeSet optionalGauge(String otelName, String unit, String constLabels, String... getterPath);
+
+    /**
      * Tracks an object (glue code; Probes use {@link Spy#trackState}). An object already tracked is ignored, a null
      * one too.
      *

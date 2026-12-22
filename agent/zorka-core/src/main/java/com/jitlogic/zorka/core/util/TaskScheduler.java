@@ -23,6 +23,10 @@ import java.util.concurrent.TimeUnit;
 /**
  * Trivial singleton wrapper around ScheduledExcutorService.
  *
+ * <p>Its thread has a null context class loader, not that of whoever scheduled the first task: libraries whose objects
+ * are read there (gauge getters) then fall back to their own loader, where the system class loader cannot see the
+ * classes and resources of a fat jar.</p>
+ *
  * @author rafal.lewczuk@jitlogic.com
  */
 public class TaskScheduler {
@@ -40,7 +44,14 @@ public class TaskScheduler {
 
     /** Hidden constructor. Use instance() method to get scheduler instance. */
     protected TaskScheduler() {
-        executor = Executors.newSingleThreadScheduledExecutor(new DaemonThreadFactory("ZORKA-scheduler"));
+        executor = Executors.newSingleThreadScheduledExecutor(new DaemonThreadFactory("ZORKA-scheduler") {
+            @Override
+            public Thread newThread(Runnable r) {
+                Thread t = super.newThread(r);
+                t.setContextClassLoader(null);
+                return t;
+            }
+        });
     }
 
     /**

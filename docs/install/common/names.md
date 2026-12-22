@@ -163,6 +163,18 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `http.client.connection.pool.name`: label of the HTTP client pool gauges: the name of the pool (its connection manager), `<SimpleClassName>@<identityHashCode hex>` unless the library names it.
 
+* `tomcat.connector.name`: label of the `tomcat.*` gauges: the name of the Tomcat connector (its endpoint: `http-nio-8080`; `http-nio-auto-1` for port 0).
+
+* `jetty.server.name`: label of the `jetty.thread.*` gauges: `jetty-<local port of the server's first connector>`.
+
+* `jetty.connector.name`: label of `jetty.connection.count`: the connector's name when it has one, else `jetty-<local port>`.
+
+* `undertow.worker.name`: label of the `undertow.thread.*` gauges: the name of the XNIO worker (`XNIO-1`).
+
+* `undertow.listener.name`: label of the `undertow.connection.*` gauges: `undertow-<port>` of the listener.
+
+* `tls.bundle.name`: label of `tls.certificate.expiry`: the name of the Spring Boot SSL bundle.
+
 * `messaging.amqp.disposition`: the outcome of an AMQP 1.0 delivery: on a settle Span the peer's outcome (`accepted`, `rejected`, `released`, `modified`, `transactional`; `settled` without one, or when the application settled first; only `rejected`, `released` and `modified` are errors), `presettled` on the publish Span of a pre-settled send; on a consumer Span the disposition the application or the listener container gave (`accepted`, `released`, `rejected`, `modified`). Probe Group `rabbit` (RabbitMQ AMQP 1.0 client) sets it on the `process` root: `accepted`, `discarded` or `requeued` (the latter two are errors).
 
 * `messaging.pulsar.message.redelivery_count`: Pulsar: how often a message was delivered before (`Message.getRedeliveryCount()`), on its `process` or `receive` Span when above 0 (OpenTelemetry has no attribute for it).
@@ -261,6 +273,44 @@ RSocket.
 * `http.server.response.body.codec.duration`: the same for the calls that write a server response body (Zabbix family `http.server.response.body.codec`).
 
 * `http.client.request.body.codec.duration`: the duration in seconds of the codec calls that write a WebClient request body (Zabbix family `http.client.request.body.codec`).
+
+* `tomcat.thread.count`: the threads of the thread pool of a Tomcat connector (`{thread}`), per `tomcat.connector.name` (a gauge; Zabbix family `tomcat.threads`). No series when the connector's executor is not Tomcat's pool (virtual threads).
+
+* `tomcat.thread.busy`: the threads of a Tomcat connector's pool that run a task (`{thread}`), per `tomcat.connector.name` (a gauge; Zabbix family `tomcat.threads`). Idle threads = count − busy.
+
+* `tomcat.thread.limit`: the most threads a Tomcat connector's pool may hold (`{thread}`), per `tomcat.connector.name` (a gauge; Zabbix family `tomcat.threads`).
+
+* `tomcat.thread.queued`: the tasks waiting for a thread in a Tomcat connector's pool (`{task}`), per `tomcat.connector.name` (a gauge; Zabbix family `tomcat.threads`).
+
+* `tomcat.connection.count`: the connections of a Tomcat connector (`{connection}`), per `tomcat.connector.name` (a gauge; Zabbix family `tomcat.connections`). No series while Tomcat does not count them (`maxConnections` `-1`, or a stopped connector).
+
+* `tomcat.connection.limit`: the `maxConnections` of a Tomcat connector (`{connection}`; `-1`: unlimited), per `tomcat.connector.name` (a gauge; Zabbix family `tomcat.connections`).
+
+* `jetty.thread.count`: the threads of the pool of a Jetty server (`{thread}`), per `jetty.server.name` (a gauge; Zabbix family `jetty.threads`).
+
+* `jetty.thread.busy`: the threads of a Jetty server's pool that run a task (`{thread}`), per `jetty.server.name` (a gauge; Zabbix family `jetty.threads`).
+
+* `jetty.thread.idle`: the idle threads of a Jetty server's pool (`{thread}`), per `jetty.server.name` (a gauge; Zabbix family `jetty.threads`).
+
+* `jetty.thread.limit`: the most threads a Jetty server's pool may hold (`{thread}`), per `jetty.server.name` (a gauge; Zabbix family `jetty.threads`).
+
+* `jetty.thread.queued`: the tasks waiting for a thread in a Jetty server's pool (`{task}`), per `jetty.server.name` (a gauge; Zabbix family `jetty.threads`).
+
+* `jetty.connection.count`: the connections of a Jetty connector (`{connection}`), per `jetty.connector.name` (a gauge; Zabbix family `jetty.connections`).
+
+* `undertow.thread.count`: the threads of the XNIO worker of an Undertow server (`{thread}`), per `undertow.worker.name` (a gauge; Zabbix family `undertow.threads`).
+
+* `undertow.thread.busy`: the threads of an Undertow worker that run a task (`{thread}`), per `undertow.worker.name` (a gauge; Zabbix family `undertow.threads`). No series unless the application runs with `-Djboss.threads.eqe.statistics.active-count=true`; with it, idle threads = count − busy.
+
+* `undertow.thread.limit`: the most threads an Undertow worker may hold (`{thread}`), per `undertow.worker.name` (a gauge; Zabbix family `undertow.threads`).
+
+* `undertow.thread.queued`: the tasks waiting for a thread of an Undertow worker (`{task}`), per `undertow.worker.name` (a gauge; Zabbix family `undertow.threads`).
+
+* `undertow.connection.count`: the connections of an Undertow listener (`{connection}`), per `undertow.listener.name` (a gauge; Zabbix family `undertow.connections`).
+
+* `undertow.connection.limit`: the connection limit (high-water mark) of an Undertow listener (`{connection}`), per `undertow.listener.name` (a gauge; Zabbix family `undertow.connections`).
+
+* `tls.certificate.expiry`: the days (`d`) until the earliest `notAfter` of the key store certificates of a Spring Boot SSL bundle, rounded down, negative once expired, per `tls.bundle.name` (a gauge; Zabbix family `tls.expiry`).
 
 * `messaging.pulsar.nacked.messages`: the number of messages a Pulsar consumer acknowledged negatively, by `messaging.destination.name` (absent for a negative acknowledgement by message id) and `messaging.consumer.group.name` (Zabbix family `messaging.pulsar.nacked`).
 
@@ -362,11 +412,23 @@ RSocket.
 
 * `jvm`: keys about the JVM (`jvm.memutil`, `jvm.heaputil`, `jvm.fdutil`, `jvm.thread.monitor.avg1|avg5|avg15`).
 
-* `tomcat`: the keys that read the MBeans of Tomcat itself: `tomcat.thread_util`, `tomcat.servlet.discovery`, `tomcat.servlet.requests`, `tomcat.servlet.errors`, `tomcat.servlet.time`, `tomcat.servlet.peak`, `tomcat.jsp.discovery`, `tomcat.jsp.count`, `tomcat.jsp.reloads`.
-
 * `netty.eventloops`: `netty.eventloops.value[<group>]` (metric `netty.eventloop.pending_tasks`) and `netty.eventloops.discovery` (macro `{#GROUP}`).
 
 * `netty.server.connections`: `netty.server.connections.value[<port>]` (metric `netty.server.connection.count`) and `netty.server.connections.discovery` (macro `{#PORT}`).
+
+* `tomcat.threads`: `tomcat.threads.count|busy|limit|queued[<connector>]` (metrics `tomcat.thread.*`) and `tomcat.threads.discovery` (macro `{#NAME}`); template `zorka_http_server.yaml`.
+
+* `tomcat.connections`: `tomcat.connections.count|limit[<connector>]` (metrics `tomcat.connection.*`) and `tomcat.connections.discovery` (macro `{#NAME}`); template `zorka_http_server.yaml`.
+
+* `jetty.threads`: `jetty.threads.count|busy|idle|limit|queued[<server>]` (metrics `jetty.thread.*`) and `jetty.threads.discovery` (macro `{#NAME}`); template `zorka_http_server.yaml`.
+
+* `jetty.connections`: `jetty.connections.count[<connector>]` (metric `jetty.connection.count`) and `jetty.connections.discovery` (macro `{#NAME}`); template `zorka_http_server.yaml`.
+
+* `undertow.threads`: `undertow.threads.count|busy|limit|queued[<worker>]` (metrics `undertow.thread.*`) and `undertow.threads.discovery` (macro `{#NAME}`); template `zorka_http_server.yaml`.
+
+* `undertow.connections`: `undertow.connections.count|limit[<listener>]` (metrics `undertow.connection.*`) and `undertow.connections.discovery` (macro `{#NAME}`); template `zorka_http_server.yaml`.
+
+* `tls.expiry`: `tls.expiry.value[<bundle>]` (metric `tls.certificate.expiry`) and `tls.expiry.discovery` (macro `{#NAME}`); template `zorka_tls.yaml`.
 
 ## Trace Types
 

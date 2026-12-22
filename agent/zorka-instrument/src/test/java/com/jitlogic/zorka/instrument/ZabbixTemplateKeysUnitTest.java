@@ -45,6 +45,10 @@ public class ZabbixTemplateKeysUnitTest {
 
     private static final File TEMPLATES = new File("../zorka-dist/src/templates/zabbix7");
 
+    /** Templates over core keys only ({@code zorka.jmx}, {@code zabbix.discovery}): no family and no Module key. */
+    private static final Set<String> NO_KEYS = new HashSet<String>(Arrays.asList("zorka_jvm.yaml",
+        "zorka_apache-tomcat.yaml"));
+
     private static final String[] CALL_STATS = {"calls", "errors", "time", "max", "avg1", "avg5", "avg15", "threads"};
 
     /**
@@ -78,7 +82,7 @@ public class ZabbixTemplateKeysUnitTest {
 
     /**
      * Each Zabbix family of the golden files has, in both templates of its owner's file, its totals items and, when
-     * it has labels, its discovery rule with one prototype per stat (a prototype key needs a macro); every file but {@code zorka_jvm.yaml} holds a family or Module key.
+     * it has labels, its discovery rule with one prototype per stat (a prototype key needs a macro); every file but those of {@code NO_KEYS} holds a family or Module key.
      */
     @Test
     public void everyZabbixFamilyHasItsFile() throws Exception {
@@ -102,7 +106,7 @@ public class ZabbixTemplateKeysUnitTest {
         try {
             ZabbixKeyRegistry keys = f.agent().getZabbixKeyRegistry();
             for (File file : TemplateKeyChecker.files(TEMPLATES)) {
-                if (file.getName().equals("zorka_jvm.yaml") || familyFiles.contains(file.getName())) {
+                if (NO_KEYS.contains(file.getName()) || familyFiles.contains(file.getName())) {
                     continue;
                 }
                 if (!hasModuleKey(TemplateKeyChecker.load(file), keys)) {

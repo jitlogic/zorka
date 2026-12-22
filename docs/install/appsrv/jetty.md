@@ -39,5 +39,8 @@ HTTP instrumentation can be explicitly disabled by adding `http.server.instrumen
 
 ### Zabbix templates
 
-There are no jetty-specific templates so far. Use general templates for HTTP, SQL and LDAP.
+There are no jetty-specific template files. The thread pool and connection gauges (`jetty.threads.*`,
+`jetty.connections.count`, discovery by server and connector, read with no MBean registry needed) are in
+`templates/zabbix7/zorka_http_server.yaml`; see "Server gauges" of [HTTP server](../probes/http.server.md). Use the
+general templates for HTTP, SQL and LDAP.
 

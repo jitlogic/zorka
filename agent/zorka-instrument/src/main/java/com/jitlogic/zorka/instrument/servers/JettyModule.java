@@ -19,6 +19,7 @@ package com.jitlogic.zorka.instrument.servers;
 
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.Dyn;
+import com.jitlogic.zorka.api.GaugeSet;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyMatcher;
@@ -48,7 +49,8 @@ import static com.jitlogic.zorka.instrument.http.HttpModule.F_STATUS;
  * and {@code HttpChannelState.completed} / {@code ServletChannelState.completed} end the request ({@code onTimeout},
  * {@code onError}, {@code asyncError} and the abort after a failed write, {@code HttpChannel.abort} or on Jetty 12 a
  * failed {@code HttpOutput} write, are its markers).
- * Required by {@code apache/activemq}.
+ * Gauges ({@link #gauges}): thread pool of each server and connections of each connector, read from the live
+ * objects (no MBean registry needed). Required by {@code apache/activemq}.
  */
 public class JettyModule extends AgentModule {
 
@@ -62,10 +64,64 @@ public class JettyModule extends AgentModule {
 
         ctx.config().obsolete("http.instrument.jetty", "use http.server.instrument");
         instrument(http);
+        gauges(http);
 
         ZabbixModule.tagMetadata(ctx, "JETTY");
 
         jvm.autoregister();
+    }
+
+    /**
+     * Gauge sets {@code jetty.threads} (per server: its thread pool, label {@code jetty.server.name}) and
+     * {@code jetty.connections} (per connector, label {@code jetty.connector.name}), in the Probe Group
+     * {@code http.server}. Probe {@code JETTY_CONNECTOR} tracks each connector at the return of
+     * {@code AbstractConnector.doStart()}, with its server. The server is tracked only when its pool tells its busy
+     * threads, as a {@code QueuedThreadPool} does: any other pool has no thread series ({@code VirtualThreadPool}, with
+     * virtual threads, would answer -1 threads and 0 idle). The connector, not {@code Server.doStart()}, is the capture point: Boot starts the server with
+     * no connectors and starts them later, so the port that names the server (stable across restarts) is only known
+     * here. A server of several connectors is named by the first that starts. A connector is named by its name, or
+     * {@code jetty-<local port>}.
+     */
+    private void gauges(HttpModule http) {
+        Spy spy = ctx.spy();
+        final Dyn dyn = ctx.dyn();
+        GaugeSet threads = http.serverGroup().metrics().gaugeSet("jetty.threads", "jetty.server.name")
+            .gauge("jetty.thread.count", "{thread}", null, "threadPool", "threads")
+            .gauge("jetty.thread.busy", "{thread}", null, "threadPool", "busyThreads")
+            .gauge("jetty.thread.idle", "{thread}", null, "threadPool", "idleThreads")
+            .gauge("jetty.thread.limit", "{thread}", null, "threadPool", "maxThreads")
+            .gauge("jetty.thread.queued", "{task}", null, "threadPool", "queueSize");
+        GaugeSet connections = http.serverGroup().metrics().gaugeSet("jetty.connections", "jetty.connector.name")
+            .gauge("jetty.connection.count", "{connection}", null, "connectedEndPoints", "size");
+        SpyProcessor names = rec -> {
+            try {
+                Object port = dyn.get(rec.get("THIS"), "localPort");
+                String generated = port instanceof Number ? "jetty-" + ((Number) port).intValue() : null;
+                Object name = dyn.get(rec.get("THIS"), "name");
+                String given = name != null ? name.toString() : "";
+                if (generated != null) {
+                    rec.put("SERVER_NAME", generated);
+                }
+                if (!given.isEmpty() || generated != null) {
+                    rec.put("CONNECTOR_NAME", !given.isEmpty() ? given : generated);
+                }
+            } catch (Throwable e) {
+                // the generated names
+            }
+            return rec;
+        };
+        // no busy threads (VirtualThreadPool): the server is not tracked, so none of its thread gauges is exported
+        SpyProcessor threadPoolsOnly = rec -> {
+            if (!(dyn.get(rec.get("SERVER"), "threadPool", "busyThreads") instanceof Number)) {
+                rec.remove("SERVER");
+            }
+            return rec;
+        };
+        http.serverGroup().add(spy.instrument("JETTY_CONNECTOR")
+            .onReturn(spy.fetchArg("THIS", 0), spy.get("SERVER", "THIS", "server"), names, threadPoolsOnly,
+                spy.trackState(connections, "THIS", "CONNECTOR_NAME"),
+                spy.trackState(threads, "SERVER", "SERVER_NAME"))
+            .include(spy.byMethod(0, "org.eclipse.jetty.server.AbstractConnector", "doStart", "void")));
     }
 
     private void instrument(HttpModule http) {

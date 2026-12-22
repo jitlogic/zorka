@@ -43,6 +43,7 @@ import com.jitlogic.zorka.instrument.libs.RSocketModule;
 import com.jitlogic.zorka.instrument.libs.Spring5Module;
 import com.jitlogic.zorka.instrument.libs.SpringModule;
 import com.jitlogic.zorka.instrument.libs.SpringWsModule;
+import com.jitlogic.zorka.instrument.libs.SslBundleModule;
 import com.jitlogic.zorka.instrument.libs.UnboundidModule;
 import com.jitlogic.zorka.instrument.libs.WebClientModule;
 import com.jitlogic.zorka.instrument.libs.WebFluxModule;
@@ -117,6 +118,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("libs/spring", "com.jitlogic.zorka.instrument.libs.SpringModule", ctx -> new SpringModule(ctx), "org.springframework"),
             ModuleCatalog.entry("libs/spring5", "com.jitlogic.zorka.instrument.libs.Spring5Module", ctx -> new Spring5Module(ctx)),
             ModuleCatalog.entry("libs/springws", "com.jitlogic.zorka.instrument.libs.SpringWsModule", ctx -> new SpringWsModule(ctx), "org.springframework.ws"),
+            ModuleCatalog.entry("libs/sslbundle", "com.jitlogic.zorka.instrument.libs.SslBundleModule", ctx -> new SslBundleModule(ctx), "org.springframework.boot.ssl."),
             ModuleCatalog.entry("libs/unboundid", "com.jitlogic.zorka.instrument.libs.UnboundidModule", ctx -> new UnboundidModule(ctx), "com.unboundid.ldap"),
             ModuleCatalog.entry("libs/webclient", "com.jitlogic.zorka.instrument.libs.WebClientModule", ctx -> new WebClientModule(ctx), "org.springframework.web.reactive.function.client", "reactor.netty.http.client", "reactor.netty.resources"),
             ModuleCatalog.entry("libs/webflux", "com.jitlogic.zorka.instrument.libs.WebFluxModule", ctx -> new WebFluxModule(ctx), "org.springframework.web.server", "org.springframework.web.reactive", "reactor.netty.http.server", "reactor.core.scheduler"),

@@ -11,14 +11,16 @@ doc-idx-3: 10
 
 Tomcat monitoring provides the following things:
 
-* access to tomcat-specific JMX metrics - thread pools, request processors, JSPs, servlets etc.
+* thread pool and connection gauges of embedded Tomcat (Spring Boot), read from the connectors' endpoints with no MBean
+registry needed - see "Server gauges" of [HTTP server](../probes/http.server.md); request processors of a standalone Tomcat
+are read from its Catalina MBeans by the template;
 
 * standard metrics provided by Zorka instrumentation - [HTTP](../probes/http.server.md), [SQL](../common/sql.md),
  [LDAP](../probes/ldap.md) etc. (in some cases adequate Modules need to be created and configured);
 
 * tracing for certain types of requests: [HTTP](../probes/http.server.md), [SQL](../common/sql.md) etc.;
 
-* zabbix templates for (most of) above features: both common features and tomcat mbeans have some ready to use templates;
+* zabbix templates for (most of) above features: both common features and the gauges have some ready to use templates;
 
 ### Agent installation
 
@@ -60,10 +62,12 @@ Depending on application and libraries it uses, additions [tracer tuning](../com
 ### Zabbix templates
 
 `templates/zabbix7/zorka_apache-tomcat.yaml` has the Zabbix 7.0 templates `Zorka apache-tomcat` and
-`Zorka apache-tomcat active`; with low-level discovery they monitor request processors (AJP/HTTP traffic), thread
-pools, servlets and JSP pages through Tomcat's JMX beans and the `tomcat.*` keys.
+`Zorka apache-tomcat active`; with low-level discovery they monitor the request processors (AJP/HTTP traffic) and
+thread pools of a standalone Tomcat through its Catalina MBeans. The other MBean based Tomcat keys of earlier releases
+are removed: thread utilisation and request figures come from the gauges and metrics below (see
+[HTTP server](../probes/http.server.md)), and the JSP statistics have no replacement.
 
-HTTP request handling statistics are the Zabbix key family `http.server` (see [HTTP](../probes/http.server.md)), in
-`zorka_http_server.yaml`; SQL and LDAP statistics are the family `db.client` (see [SQL](../common/sql.md),
-[LDAP](../probes/ldap.md)), in `zorka_db.yaml`.
-
+The thread pool and connection gauges (`tomcat.threads.*`, `tomcat.connections.*`, discovery by connector) and the
+HTTP request handling statistics (family `http.server`) are in `zorka_http_server.yaml` (see
+[HTTP server](../probes/http.server.md)); SQL and LDAP statistics are the family `db.client` (see
+[SQL](../common/sql.md), [LDAP](../probes/ldap.md)), in `zorka_db.yaml`.

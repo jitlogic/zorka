@@ -337,6 +337,59 @@ public class StateGaugeSetUnitTest {
         assertNull(gauge("f.items").value("m"));
     }
 
+    /** A set with {@code idle} as a plain gauge and {@code active} as an optional one (−1: not available). */
+    private StateGaugeSet optionalSet() {
+        return set("fixture.pool").gauge("fixture.pool.idle", "{connection}", null, "idle")
+                .optionalGauge("fixture.pool.active", "{connection}", null, "active");
+    }
+
+    @Test
+    public void testOptionalGaugeReadingMinusOneHasNoSeriesAndNoValue() {
+        StateGaugeSet s = optionalSet();
+        Pool p = new Pool();
+        p.active = -1;
+        s.track(p, "p1");
+        s.collect();
+
+        assertTrue(gauge("fixture.pool.active").series().isEmpty());
+        assertNull(key("fixture.pool.active", "p1"));
+        assertEquals(5.0, key("fixture.pool.idle", "p1"));
+        assertEquals("{\"data\":[{\"{#NAME}\":\"p1\"}]}", key("fixture.pool.discovery"));
+    }
+
+    @Test
+    public void testOptionalGaugeSeriesFollowsTheReadingAcrossCycles() {
+        StateGaugeSet s = optionalSet();
+        Pool p = new Pool();
+        p.active = -1;
+        s.track(p, "p1");
+        s.collect();
+        assertNull(gauge("fixture.pool.active").value("p1"));
+
+        p.active = 4;
+        s.collect();
+        assertEquals(4.0, gauge("fixture.pool.active").value("p1"), 0);
+        assertEquals(4.0, key("fixture.pool.active", "p1"));
+
+        p.active = -1;
+        s.collect();
+        assertTrue(gauge("fixture.pool.active").series().isEmpty());
+        assertNull(key("fixture.pool.active", "p1"));
+    }
+
+    @Test
+    public void testOnlyAnOptionalGaugeDropsMinusOneAndOnlyThatNumber() {
+        StateGaugeSet s = optionalSet();
+        Pool p = new Pool();
+        p.idle = -1;
+        p.active = -2;
+        s.track(p, "p1");
+        s.collect();
+
+        assertEquals("a plain gauge exports -1", -1.0, gauge("fixture.pool.idle").value("p1"), 0);
+        assertEquals(-2.0, gauge("fixture.pool.active").value("p1"), 0);
+    }
+
     @Test
     public void testConfigErrors() {
         StateGaugeSet s = poolSet();
@@ -357,6 +410,9 @@ public class StateGaugeSetUnitTest {
             long errors = AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS);
             s.gauge(b[0], b[1], b[2], Arrays.copyOfRange(b, 3, b.length));
             assertEquals("config error for " + Arrays.toString(b), errors + 1,
+                    AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS));
+            s.optionalGauge(b[0], b[1], b[2], Arrays.copyOfRange(b, 3, b.length));
+            assertEquals("config error for optional " + Arrays.toString(b), errors + 2,
                     AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS));
         }
         s.track(new Pool(), "p1");

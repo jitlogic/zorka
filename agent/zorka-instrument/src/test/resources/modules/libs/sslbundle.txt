@@ -1,0 +1,13 @@
+group tls optional=no enabled=yes
+metric gauge tls.certificate.expiry unit=d zabbix=tls.expiry labels=tls.bundle.name group=tls
+sdef SSL_BUNDLE chain RETURN: custom
+sdef SSL_BUNDLE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef SSL_BUNDLE group tls
+sdef SSL_BUNDLE match 500: org.springframework.boot.ssl.SslBundleRegistry/registerBundle  (Ljava/lang/String;Lorg/springframework/boot/ssl/SslBundle;**)V, [a=0x0000,f=0x101c]
+sdef SSL_BUNDLE match 500: org.springframework.boot.ssl.SslBundleRegistry/updateBundle  (Ljava/lang/String;Lorg/springframework/boot/ssl/SslBundle;**)V, [a=0x0000,f=0x101c]
+sdef SSL_BUNDLE probe ENTER SpyTimeProbe(T1)
+sdef SSL_BUNDLE probe ERROR SpyTimeProbe(T2)
+sdef SSL_BUNDLE probe RETURN SpyArgProbe(BUNDLE, 2)
+sdef SSL_BUNDLE probe RETURN SpyArgProbe(NAME, 1)
+sdef SSL_BUNDLE probe RETURN SpyTimeProbe(T2)
+trigger org.springframework.boot.ssl.

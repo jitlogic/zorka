@@ -61,17 +61,20 @@ public class JmxObject {
      */
 	public Object get(Object key) {
         ClassLoader cl0 = null;
+        boolean switched = false;
         Object ret = null;
 		try {
             if (classLoader != null) {
                 cl0 = Thread.currentThread().getContextClassLoader();
                 Thread.currentThread().setContextClassLoader(classLoader);
+                switched = true;
             }
 			ret = conn.getAttribute(name, key.toString());
 		} catch (Exception e) {
             return "<error: " + e.getMessage() + ">";
 		} finally {
-            if (cl0 != null) {
+            // the thread's own loader may be null (the agent's scheduler thread)
+            if (switched) {
                 Thread.currentThread().setContextClassLoader(cl0);
             }
         }

@@ -1,9 +1,17 @@
+gaugeset undertow.connections instance=undertow.listener.name group=http.server
+gaugeset undertow.threads instance=undertow.worker.name group=http.server
 group http.client optional=no enabled=yes
 group http.server optional=no enabled=yes
 metric call http.client.request.duration unit=s zabbix=http.client labels=http.request.method,server.address,http.response.status_code group=http.client
 metric call http.server.request.duration unit=s zabbix=http.server labels=http.request.method,http.route,http.response.status_code group=http.server
 metric call http.server.stream.duration unit=s zabbix=http.server.stream labels=http.request.method,http.route,http.response.stream.close group=http.server
 metric gauge http.server.active_requests unit={request} zabbix=http.server.active_requests labels= group=http.server
+metric gauge undertow.connection.count unit={connection} zabbix=- labels=undertow.listener.name group=http.server
+metric gauge undertow.connection.limit unit={connection} zabbix=- labels=undertow.listener.name group=http.server
+metric gauge undertow.thread.busy unit={thread} zabbix=- labels=undertow.worker.name group=http.server
+metric gauge undertow.thread.count unit={thread} zabbix=- labels=undertow.worker.name group=http.server
+metric gauge undertow.thread.limit unit={thread} zabbix=- labels=undertow.worker.name group=http.server
+metric gauge undertow.thread.queued unit={task} zabbix=- labels=undertow.worker.name group=http.server
 requires http
 requires tracer
 sdef SERVLET_HTTP chain ENTER: custom | custom
@@ -76,6 +84,22 @@ sdef UNDERTOW_HTTP_2 probe ENTER SpyTimeProbe(T1)
 sdef UNDERTOW_HTTP_2 probe ERROR SpyReturnProbe(EX)
 sdef UNDERTOW_HTTP_2 probe ERROR SpyTimeProbe(T2)
 sdef UNDERTOW_HTTP_2 probe RETURN SpyTimeProbe(T2)
+sdef UNDERTOW_SERVER chain RETURN: GetterProcessor{attrChain=["worker", "name"], dstField="NAME", srcField="THIS"} | TrackStateProcessor{instanceField="NAME", objField="THIS"}
+sdef UNDERTOW_SERVER chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef UNDERTOW_SERVER group http.server
+sdef UNDERTOW_SERVER match 500: io.undertow.Undertow/start  (**)V, [a=0x0000,f=0x0019]
+sdef UNDERTOW_SERVER probe ENTER SpyTimeProbe(T1)
+sdef UNDERTOW_SERVER probe ERROR SpyTimeProbe(T2)
+sdef UNDERTOW_SERVER probe RETURN SpyArgProbe(THIS, 0)
+sdef UNDERTOW_SERVER probe RETURN SpyTimeProbe(T2)
+sdef XNIO_SERVER chain ENTER: custom | TrackStateProcessor{instanceField="NAME", objField="MXBEAN"}
+sdef XNIO_SERVER chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef XNIO_SERVER group http.server
+sdef XNIO_SERVER match 500: org.xnio.XnioWorker/registerServerMXBean  (Lorg/xnio/management/XnioServerMXBean;**)**, [a=0x0000,f=0x1058]
+sdef XNIO_SERVER probe ENTER SpyArgProbe(MXBEAN, 1)
+sdef XNIO_SERVER probe ENTER SpyTimeProbe(T1)
+sdef XNIO_SERVER probe ERROR SpyTimeProbe(T2)
+sdef XNIO_SERVER probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]

@@ -43,8 +43,7 @@ descriptors, agent ping and version; with triggers;
 family has its totals items (`<family>.calls[]`, ...) and a discovery rule `<family>.discovery[]` with one item
 prototype per statistic (see [Metrics](metrics.md));
 
-* `zorka_apache-tomcat.yaml`, `zorka_apache-activemq.yaml` - Tomcat (request processors, thread pools, servlets, JSP
-pages) and ActiveMQ (broker health, queues, topics, broker name in macro `{$AMQ_BROKER}`).
+* `zorka_apache-tomcat.yaml`, `zorka_apache-activemq.yaml` - Tomcat (request processors, thread pools) and ActiveMQ (broker health, queues, topics, broker name in macro `{$AMQ_BROKER}`).
 
 Import a file in Zabbix 7.0 with "Data collection → Templates → Import". Each file holds two templates with the same
 items: `Zorka <owner>` (passive checks, Zabbix polls the agent) and `Zorka <owner> active` (active checks, see below).

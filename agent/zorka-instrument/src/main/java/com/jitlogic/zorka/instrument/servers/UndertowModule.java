@@ -21,6 +21,7 @@ import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.AttrCopy;
 import com.jitlogic.zorka.api.CarrierAccess;
 import com.jitlogic.zorka.api.Dyn;
+import com.jitlogic.zorka.api.GaugeSet;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
@@ -44,6 +45,8 @@ import static com.jitlogic.zorka.instrument.http.HttpModule.F_STATUS;
  * child Span, and {@code HttpServerExchange.invokeExchangeCompleteListeners} (once per exchange, on every end) ends
  * the request ({@code io.undertow.servlet.spec.AsyncContextImpl.handleError}, {@code onAsyncTimeout}, a failed write
  * or flush of {@code ServletOutputStreamImpl} and a closed connection at the terminal event are its markers).
+ * Gauges ({@link #gauges}): the threads of the XNIO worker and the connections of each listener, read from the live
+ * objects (no MBean registry, no Undertow statistics needed).
  */
 public class UndertowModule extends AgentModule {
 
@@ -57,6 +60,59 @@ public class UndertowModule extends AgentModule {
 
         ctx.config().obsolete("http.instrument.undertow", "use http.server.instrument");
         instrument(http);
+        gauges(http);
+    }
+
+    /**
+     * Gauge sets {@code undertow.threads} (per worker, label {@code undertow.worker.name}: the worker's MXBean) and
+     * {@code undertow.connections} (per listener, label {@code undertow.listener.name}), in the Probe Group
+     * {@code http.server}. Probe {@code UNDERTOW_SERVER} tracks the server at the return of {@code Undertow.start()},
+     * where its worker exists (named by the worker). Probe {@code XNIO_SERVER} tracks the
+     * {@code XnioServerMXBean} that each accepting channel registers with its worker, at the entry of
+     * {@code registerServerMXBean} (the channel is bound; the worker keeps the MXBean until the listener closes), named
+     * {@code undertow-<port>} from its bind address; other XNIO users have no server MXBean and are never reached.
+     *
+     * <p>The busy gauge is optional: the worker's jboss-threads pool counts its active threads only when the
+     * application sets {@code jboss.threads.eqe.statistics.active-count}, and answers −1 otherwise (the default).</p>
+     */
+    private void gauges(HttpModule http) {
+        Spy spy = ctx.spy();
+        GaugeSet threads = http.serverGroup().metrics().gaugeSet("undertow.threads", "undertow.worker.name")
+            .gauge("undertow.thread.count", "{thread}", null, "worker", "MXBean", "workerPoolSize")
+            .optionalGauge("undertow.thread.busy", "{thread}", null, "worker", "MXBean", "busyWorkerThreadCount")
+            .gauge("undertow.thread.limit", "{thread}", null, "worker", "MXBean", "maxWorkerPoolSize")
+            .gauge("undertow.thread.queued", "{task}", null, "worker", "MXBean", "workerQueueSize");
+        GaugeSet connections = http.serverGroup().metrics().gaugeSet("undertow.connections", "undertow.listener.name")
+            .gauge("undertow.connection.count", "{connection}", null, "connectionCount")
+            .gauge("undertow.connection.limit", "{connection}", null, "connectionLimitHighWater");
+        final Dyn dyn = ctx.dyn();
+        http.serverGroup().add(
+            spy.instrument("UNDERTOW_SERVER")
+                .onReturn(spy.fetchArg("THIS", 0), spy.get("NAME", "THIS", "worker", "name"),
+                    spy.trackState(threads, "THIS", "NAME"))
+                .include(spy.byMethod(0, "io.undertow.Undertow", "start", "void")),
+            spy.instrument("XNIO_SERVER")
+                .onEnter(spy.fetchArg("MXBEAN", 1), listenerName(dyn),
+                    spy.trackState(connections, "MXBEAN", "NAME"))
+                .include(spy.bySuperclassAndMethod(0, "org.xnio.XnioWorker", "registerServerMXBean", null,
+                    "org.xnio.management.XnioServerMXBean")));
+    }
+
+    /** {@code NAME} = {@code undertow-<port>}: the digits after the last colon of the bind address; unset on a miss. */
+    private static SpyProcessor listenerName(final Dyn dyn) {
+        return rec -> {
+            try {
+                Object bind = dyn.get(rec.get("MXBEAN"), "bindAddress");
+                String s = bind != null ? bind.toString() : "";
+                String port = s.substring(s.lastIndexOf(':') + 1);
+                if (!port.isEmpty() && port.length() <= 5 && port.chars().allMatch(Character::isDigit)) {
+                    rec.put("NAME", "undertow-" + port);
+                }
+            } catch (Throwable e) {
+                // the generated name
+            }
+            return rec;
+        };
     }
 
     private void instrument(HttpModule http) {

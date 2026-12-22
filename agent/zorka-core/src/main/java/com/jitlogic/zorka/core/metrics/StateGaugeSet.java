@@ -67,7 +67,7 @@ public final class StateGaugeSet implements GaugeSet {
     /** The shared keys of the family, or null for no keys. */
     private final StateGaugeFamily shared;
 
-    /** Gauges in declaration order (written by {@link #gauge}, read by the collector and Zabbix keys). */
+    /** Gauges in declaration order (written by {@link #gauge} and {@link #optionalGauge}, read by the collector and Zabbix keys). */
     private final List<StateGauge> gauges = new CopyOnWriteArrayList<StateGauge>();
     /** Metrics held by this set, by name, and its Zabbix stats (guarded by this). */
     private final Map<String, StoredGauge> metrics = new LinkedHashMap<String, StoredGauge>();
@@ -160,8 +160,18 @@ public final class StateGaugeSet implements GaugeSet {
 
     @Override
     public StateGaugeSet gauge(String otelName, String unit, String constLabels, String... getterPath) {
+        return addGauge(otelName, unit, constLabels, getterPath, false);
+    }
+
+    @Override
+    public StateGaugeSet optionalGauge(String otelName, String unit, String constLabels, String... getterPath) {
+        return addGauge(otelName, unit, constLabels, getterPath, true);
+    }
+
+    private StateGaugeSet addGauge(String otelName, String unit, String constLabels, String[] getterPath,
+                                   boolean optional) {
         try {
-            declareGauge(otelName, unit, constLabels, getterPath);
+            declareGauge(otelName, unit, constLabels, getterPath, optional);
         } catch (IllegalArgumentException e) {
             MetricStore.configError(owner, ownerName + ": gauge set " + (family != null ? family : instanceLabel)
                     + ": " + e.getMessage() + " Gauge not added.");
@@ -169,7 +179,8 @@ public final class StateGaugeSet implements GaugeSet {
         return this;
     }
 
-    private synchronized void declareGauge(String otelName, String unit, String constLabels, String[] path) {
+    private synchronized void declareGauge(String otelName, String unit, String constLabels, String[] path,
+                                           boolean optional) {
         if (closed) {
             return;
         }
@@ -220,7 +231,7 @@ public final class StateGaugeSet implements GaugeSet {
             throw new IllegalArgumentException("Gauge '" + otelName + "' is declared as " + def
                     + " but already exists in the set as " + metric.definition() + ".");
         }
-        gauges.add(new StateGauge(metric, stat, consts[0], consts[1], path.clone()));
+        gauges.add(new StateGauge(metric, stat, consts[0], consts[1], path.clone(), optional));
         if (statName == null) {
             stats.put(stat, otelName);
             if (shared != null && !store.gaugeFamilyStat(shared, stat, 1 + consts[0].length, owner)) {
@@ -350,7 +361,7 @@ public final class StateGaugeSet implements GaugeSet {
             names.add(e.name);
             for (StateGauge g : gauges) {
                 Double v = read(obj, g.path);
-                if (v != null) {
+                if (v != null && !(g.optional && v == -1)) {
                     g.metric.set(v, g.labels(e.name));
                 } else {
                     g.metric.remove(g.labels(e.name));

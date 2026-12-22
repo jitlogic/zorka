@@ -132,7 +132,9 @@ The context is what a Module gets from the agent. One context per Module, passed
 
 * `schedule(task, intervalMillis, delayMillis)` runs a task at a fixed rate on a shared scheduler thread of the
   agent, and returns a `TaskHandle`. The task is cancelled when the Module stops. Use it instead of creating a thread
-  or a timer: the Policy Check refuses `new Thread`, `Executors` and `Timer`.
+  or a timer: the Policy Check refuses `new Thread`, `Executors` and `Timer`. The scheduler thread (collector cycles,
+  and so `onCollect` observers, run on it too) has a null context class loader: code that needs one must not take it
+  from `Thread.getContextClassLoader()`.
 
 `TaskHandle` has `cancel()`, which stops further runs without interrupting a run in progress and is harmless when
 repeated, and `isCancelled()`.
