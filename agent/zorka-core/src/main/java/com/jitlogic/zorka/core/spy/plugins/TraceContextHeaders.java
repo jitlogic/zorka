@@ -52,15 +52,15 @@ public final class TraceContextHeaders {
     public final static Pattern RE_HEX128 = Pattern.compile("([0-9a-fA-F]{16})([0-9a-fA-F]{16})");
     public final static Pattern RE_B3_64 = Pattern.compile("([0-9a-fA-F]{16})-([0-9a-fA-F]{16})-(?:([01d])(?:-([0-9a-fA-F]{16}))?)?");
     public final static Pattern RE_B3_128 = Pattern.compile("([0-9a-fA-F]{32})-([0-9a-fA-F]{16})-(?:([01d])(?:-([0-9a-fA-F]{16}))?)?");
-    public final static Pattern RE_JG_64 = Pattern.compile("([0-9a-fA-F]{16}):([0-9a-fA-F]{16}):([0-9a-fA-F]{16}):([0-9a-fA-F]{2})");
-    public final static Pattern RE_JG_128 = Pattern.compile("([0-9a-fA-F]{32}):([0-9a-fA-F]{16}):([0-9a-fA-F]{16}):([0-9a-fA-F]{2})");
+    /**
+     * {@code uber-trace-id}: {@code <traceId>:<spanId>:<parentId>:<flags>}. Ids may lack leading zeros (trace id 1–32
+     * digits, span id and parent 1–16); parent {@code 0} means none; flags have one or two digits.
+     */
+    public final static Pattern RE_JG = Pattern.compile("([0-9a-fA-F]{1,32}):([0-9a-fA-F]{1,16}):([0-9a-fA-F]{1,16}):([0-9a-fA-F]{1,2})");
     public final static Pattern RE_W3 = Pattern.compile("([0-9a-fA-F]{2})-([0-9a-fA-F]{32})-([0-9a-fA-F]{16})-([0-9a-fA-F]{2})");
 
     /** Ids of a single {@code b3} header for a link: sampling state and parent are optional and not checked. */
     private final static Pattern RE_B3_IDS = Pattern.compile("([0-9a-fA-F]{32}|[0-9a-fA-F]{16})-([0-9a-fA-F]{16})(?:-.*)?");
-
-    /** Ids of an {@code uber-trace-id} for a link: ids may lack leading zeros, any parent, one- or two-digit flags. */
-    private final static Pattern RE_JG_IDS = Pattern.compile("([0-9a-fA-F]{1,32}):([0-9a-fA-F]{1,16}):[0-9a-fA-F]{1,16}:[0-9a-fA-F]{1,2}");
 
     private TraceContextHeaders() {
     }
@@ -251,22 +251,34 @@ public final class TraceContextHeaders {
         return null;
     }
 
-    /** Parses the value of {@code uber-trace-id} (without baggage); null when unparseable. */
+    /**
+     * Parses the value of {@code uber-trace-id} (without baggage); null when unparseable. Ids may lack leading zeros
+     * (they are padded here, as Jaeger clients write them unpadded); parent {@code 0} means none; flags have one or
+     * two digits.
+     */
     public static DTraceContext parseJaeger(String uberStr) {
         if (uberStr != null) {
-            Matcher m = RE_JG_128.matcher(uberStr);
-            if (!m.matches()) m = RE_JG_64.matcher(uberStr);
+            Matcher m = RE_JG.matcher(uberStr);
 
             if (m.matches()) {
                 int f = Integer.parseInt(m.group(4), 16);
                 int flags = DJM_JAEGER | ((0 != (f & 1)) ? F_SAMPLE : F_DROP);
                 if (0 != (f & 2)) flags |= F_DEBUG;
-                return dtrace(m.group(1), m.group(2), m.group(3), flags);
+                String traceId = m.group(1);
+                return dtrace(pad(traceId, traceId.length() <= 16 ? 16 : 32), pad(m.group(2), 16),
+                        pad(m.group(3), 16), flags);
             }
         }
 
         log.warn("Cannot parse jaeger context ctx: " + uberStr);
         return null;
+    }
+
+    /** Left-pads a hex id with zeros to {@code len} digits. */
+    private static String pad(String hex, int len) {
+        StringBuilder sb = new StringBuilder(len);
+        for (int i = hex.length(); i < len; i++) sb.append('0');
+        return sb.append(hex).toString();
     }
 
     /**
@@ -369,7 +381,7 @@ public final class TraceContextHeaders {
 
         v = access.get(carrier, DH_UBER_TID);
         if (v != null) {
-            Matcher m = RE_JG_IDS.matcher(v);
+            Matcher m = RE_JG.matcher(v);
             return m.matches() ? link(m.group(1), m.group(2)) : UNPARSEABLE;
         }
 

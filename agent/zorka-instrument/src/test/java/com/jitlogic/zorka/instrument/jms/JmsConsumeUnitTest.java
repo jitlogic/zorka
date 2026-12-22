@@ -99,9 +99,7 @@ public class JmsConsumeUnitTest {
 
     @Test
     public void listenerOfASentMessageIsParentedToTheSendSpan() {
-        // jaeger: a root's uber-trace-id has parent "0", which the tracer's inbound parser rejects
-        // (005-SPRING-MON/MESSAGING/JAEGER-ROOT-PARENT-ZERO)
-        for (String propagation : new String[]{"w3c", "zipkin"}) {
+        for (String propagation : new String[]{"w3c", "zipkin", "jaeger"}) {
             start("tracer.propagation", propagation);
             Object orders = f.queue("orders");
             FakeMessage msg = new FakeMessage().destination(orders);

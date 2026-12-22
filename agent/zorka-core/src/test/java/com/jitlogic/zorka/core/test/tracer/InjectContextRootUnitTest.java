@@ -91,11 +91,9 @@ public class InjectContextRootUnitTest extends ZorkaFixture {
     @Test
     public void jaegerRootSpanWritesItsOwnIdsAsTheReceiversParent() {
         configProperties.setProperty("tracer.propagation", "jaeger");
-        rootSpan();
-        inject(DFK_PRODUCER);
+        assertReceiverIsAChildOfTheRootSpan(DJM_JAEGER);
 
         DTraceContext own = th.getDTraceState();
-        assertEquals(DJM_JAEGER, own.getFlags() & DFM_MASK);
         String[] parts = carrier.get("uber-trace-id").split(":");
         assertEquals(own.getTraceIdHex(), parts[0]);
         assertEquals(String.format("%016x", own.getSpanId()), parts[1]);

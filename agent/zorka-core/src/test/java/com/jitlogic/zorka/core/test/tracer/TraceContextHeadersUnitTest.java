@@ -149,6 +149,73 @@ public class TraceContextHeadersUnitTest {
         assertNull(inbound(null, "traceparent", "garbage"));
     }
 
+    // ---- Inbound: uber-trace-id as parseJaeger reads it ----
+
+    private static DTraceContext jaeger(String uber) {
+        return TraceContextHeaders.parseJaeger(uber);
+    }
+
+    @Test
+    public void jaegerRootWithParentZeroAndTwoDigitFlagsParses() {
+        DTraceContext ds = jaeger(TID + ":" + SID + ":0:01");
+        assertEquals(TID, ds.getTraceIdHex());
+        assertEquals(SID, ds.getSpanIdHex());
+        assertEquals(0, ds.getParentId());
+        assertEquals(DJM_JAEGER | F_SAMPLE, ds.getFlags());
+    }
+
+    @Test
+    public void jaeger16HexTraceIdWithParentZeroParses() {
+        DTraceContext ds = jaeger("463ac35c9f6413ad:" + SID + ":0:01");
+        assertEquals("463ac35c9f6413ad", ds.getTraceIdHex());
+        assertEquals(SID, ds.getSpanIdHex());
+        assertEquals(0, ds.getParentId());
+    }
+
+    @Test
+    public void jaegerSixteenHexParentParses() {
+        DTraceContext ds = jaeger(TID + ":" + SID + ":463ac35c9f6413ad:01");
+        assertEquals(0x463ac35c9f6413adL, ds.getParentId());
+        assertEquals(SID, ds.getSpanIdHex());
+    }
+
+    @Test
+    public void jaegerIdsWithoutLeadingZerosArePadded() {
+        DTraceContext ds = jaeger("af7651916cd43dd:7ad6b7169203331:abc:01");
+        assertEquals("0af7651916cd43dd", ds.getTraceIdHex());
+        assertEquals("07ad6b7169203331", ds.getSpanIdHex());
+        assertEquals(0xabcL, ds.getParentId());
+    }
+
+    @Test
+    public void jaegerThirtyOneHexTraceIdIsPaddedTo128Bits() {
+        DTraceContext ds = jaeger("af7651916cd43dd8448eb211c80319c:" + SID + ":0:01");
+        assertEquals(TID, ds.getTraceIdHex());
+    }
+
+    @Test
+    public void jaegerFifteenHexSpanIdIsPadded() {
+        DTraceContext ds = jaeger(TID + ":7ad6b7169203331:0:01");
+        assertEquals("07ad6b7169203331", ds.getSpanIdHex());
+    }
+
+    @Test
+    public void jaegerOneDigitFlagsGiveSamplingDebugAndDrop() {
+        assertEquals(DJM_JAEGER | F_SAMPLE, jaeger(TID + ":" + SID + ":0:1").getFlags());
+        assertTrue(jaeger(TID + ":" + SID + ":0:0").hasFlags(F_DROP));
+        assertTrue(jaeger(TID + ":" + SID + ":0:3").hasFlags(F_DEBUG));
+    }
+
+    @Test
+    public void jaegerInvalidIdsOrFlagsGiveNull() {
+        assertNull(jaeger("0" + TID + ":" + SID + ":0:01"));
+        assertNull(jaeger(TID + ":0" + SID + ":0:01"));
+        assertNull(jaeger(TID + ":" + SID + ":00000000000000000:01"));
+        assertNull(jaeger(TID + "::0:01"));
+        assertNull(jaeger(TID + ":" + SID + ":0:001"));
+        assertNull(jaeger("0:" + SID + ":0:01"));
+    }
+
     @Test
     public void inboundLooksAtB3BeforeUberBeforeTraceparent() {
         DTraceContext ds = inbound(null, "traceparent", "00-" + TID + "-" + SID + "-01",
