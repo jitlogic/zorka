@@ -442,6 +442,40 @@ public class LTraceHandlerUnitTest extends ZorkaFixture {
 
 
     @Test
+    public void testExceptionWithThrowingGetCauseLeavesNoFrameBehind() {
+        tracer.setTracerMinTraceTime(0);
+        tracer.setTracerMinMethodTime(0);
+
+        Exception e1 = new Exception("oja!");
+        Exception e2 = new RuntimeException("OJA!") {
+            @Override
+            public synchronized Throwable getCause() {
+                throw new IllegalStateException("hostile");
+            }
+        };
+
+        b.traceEnter(mi111,1 * MS);
+        b.traceBegin(t1, 2 * MS, TraceMarker.DROP_INTERIM);
+        b.traceEnter(mi121,3 * MS);
+
+        b.traceError(e1, 4 * MS);
+        b.traceError(e2, 5 * MS);
+
+        assertEquals(1, records.size());
+        SymbolicException exception = (SymbolicException) records.get(0).getException();
+        assertEquals(e2.getClass().getName(), symbols.symbolName(exception.getClassId()));
+
+        b.traceEnter(mi131,6 * MS);
+        b.traceBegin(t2, 7 * MS, TraceMarker.DROP_INTERIM);
+        b.traceReturn(8 * MS);
+
+        assertEquals(2, records.size());
+        assertNull(records.get(1).getParent());
+        assertEquals(t2, records.get(1).getMarker().getTraceId());
+    }
+
+
+    @Test
     public void testTimeCalculationAfterShortMethodDrop() {
         tracer.setTracerMinTraceTime(0);
         tracer.setTracerMinMethodTime(10);

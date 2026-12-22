@@ -2,9 +2,11 @@ package com.jitlogic.zorka.instrument.apache;
 
 import com.example.apache.Outcome;
 import com.example.apache.Request;
+import com.jitlogic.zorka.common.tracedata.SymbolicException;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.instrument.apache.fake.ApacheFakes;
 import com.jitlogic.zorka.instrument.http.HttpModule;
+import com.jitlogic.zorka.instrument.test.support.FaultValues;
 import com.jitlogic.zorka.instrument.test.support.HttpDispatchFixture;
 import org.junit.After;
 import org.junit.Test;
@@ -174,6 +176,29 @@ public class HttpClientModuleDispatchUnitTest {
     }
 
     // forced failure
+
+    @Test
+    public void hc4DoExecuteThrowingAHostileExceptionStillSubmitsItsSpan() throws Throwable {
+        start();
+        Object client = f.instantiate("org.apache.http.impl.client.InternalHttpClient");
+        Throwable boom = new FaultValues.HostileThrowable();
+        try {
+            call(client, "doExecute", hc4Host(false), new Request(false), new Outcome(false, boom));
+            fail();
+        } catch (FaultValues.HostileThrowable e) {
+            assertSame(boom, e);
+        }
+
+        TraceRecord span = onlySpan();
+        String className = FaultValues.HostileThrowable.class.getName();
+        assertEquals(className, f.attrs(span).get("error.type"));
+        SymbolicException exception = (SymbolicException) span.getException();
+        assertEquals(className, f.fixture().symbols().symbolName(exception.getClassId()));
+        assertNull(exception.getMessage());
+        assertEquals(0, exception.getStackTrace().length);
+        assertNull(exception.getCause());
+        assertFalse(f.fixture().module(HttpModule.class).clientActive());
+    }
 
     @Test
     public void hc4DoExecuteWithHostileObjectsReturnsItsResultAndLeavesNothingOpen() throws Throwable {

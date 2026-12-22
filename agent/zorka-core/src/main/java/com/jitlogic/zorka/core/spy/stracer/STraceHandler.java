@@ -23,6 +23,7 @@ import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
 import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
 import com.jitlogic.zorka.common.cbor.CBOR;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
+import com.jitlogic.zorka.common.util.ThrowableUtil;
 import com.jitlogic.zorka.core.spy.TracerLib;
 import com.jitlogic.zorka.core.spy.ltracer.TraceHandler;
 import com.jitlogic.zorka.core.spy.tuner.TracerTuner;
@@ -283,11 +284,12 @@ public class STraceHandler extends TraceHandler {
             writeUInt(ARR_BASE, 5);
             writeInt(id);
             writeInt(symbols.symbolId(e.getClass().getName()));
-            writeString(e.getMessage() != null ? e.getMessage() : "");
+            String message = ThrowableUtil.message(e);
+            writeString(message != null ? message : "");
             writeInt(0); // TODO generate proper causeId
 
             // Stack trace
-            StackTraceElement[] stk = e.getStackTrace();
+            StackTraceElement[] stk = ThrowableUtil.stackTrace(e);
             writeUInt(CBOR.ARR_BASE, stk.length);
             for (StackTraceElement el : stk) {
                 writeUInt(CBOR.ARR_BASE, 4);

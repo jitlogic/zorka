@@ -93,6 +93,36 @@ public class STraceHandlerUnitTest extends ZorkaFixture {
         assertEquals(0, bm.getNputs());
     }
 
+    @Test
+    public void testTraceErrorWithHostileExceptionRecordsTheSameTraceAsWithAPlainOne() {
+        Exception plain = new Exception((String) null);
+        plain.setStackTrace(new StackTraceElement[0]);
+        Exception hostile = new Exception() {
+            @Override
+            public String getMessage() {
+                throw new IllegalStateException("hostile");
+            }
+
+            @Override
+            public StackTraceElement[] getStackTrace() {
+                throw new IllegalStateException("hostile");
+            }
+        };
+
+        assertEquals(chunksCount(traceOfFailedCall(plain)), chunksCount(traceOfFailedCall(hostile)));
+    }
+
+    private STraceBufChunk traceOfFailedCall(Throwable e) {
+        TestTraceBufOutput out = new TestTraceBufOutput();
+        TestSTraceHandler handler = new TestSTraceHandler(bm, symbols, out);
+        handler.setMinimumTraceTime(0);
+        handler.traceEnter(10, 1<<16);
+        handler.traceBegin(1, 11, 0);
+        handler.traceError(e, 9<<16);
+        assertNotNull(out.getChunks());
+        return out.getChunks();
+    }
+
     @Ignore("TBD fix streaming tracer later") @Test
     public void testTraceSingleCallWithSingleMethod() throws Exception {
 

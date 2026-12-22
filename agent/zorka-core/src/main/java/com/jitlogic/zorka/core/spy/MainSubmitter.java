@@ -19,6 +19,7 @@ package com.jitlogic.zorka.core.spy;
 
 import com.jitlogic.zorka.common.util.AgentThread;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
+import com.jitlogic.zorka.common.util.ThrowableUtil;
 import com.jitlogic.zorka.core.spy.stracer.STracer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -174,7 +175,7 @@ public class MainSubmitter {
 
         if (logTrace) {
             if (log.isTraceEnabled()) {
-                log.trace("TraceError: " + exception.getMessage());
+                log.trace("TraceError: " + ThrowableUtil.message(exception));
             }
         }
 

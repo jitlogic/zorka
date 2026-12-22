@@ -16,6 +16,7 @@
 
 package com.jitlogic.zorka.common.tracedata;
 
+import com.jitlogic.zorka.common.util.ThrowableUtil;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 
 import java.io.IOException;
@@ -70,40 +71,32 @@ public class SymbolicException implements SymbolicRecord, Serializable {
 
 
     /**
-     * Creates new symbolic exception object from local throwable object.
+     * Creates new symbolic exception object from local throwable object. Never throws: a message, stack trace or
+     * cause that cannot be read is recorded as missing.
      *
-     * @param exception
-     * @param symbols
+     * @param exception local exception
+     * @param symbols   symbol registry
+     * @param withCause whether to record the cause too (one level only)
      */
-    private SymbolicException(Throwable exception, SymbolRegistry symbols, SymbolicException cause) {
-        init(exception, symbols);
-
-        if (cause != null) {
-            this.cause = cause;
-        }
-    }
-
     public SymbolicException(Throwable exception, SymbolRegistry symbols, boolean withCause) {
         init(exception, symbols);
 
-        if (exception.getCause() != null && withCause) {
-            this.cause = new SymbolicException(exception.getCause(), symbols, null);
+        Throwable inner = withCause ? ThrowableUtil.cause(exception) : null;
+
+        if (inner != null) {
+            this.cause = new SymbolicException(inner, symbols, false);
         }
     }
 
     private void init(Throwable exception, SymbolRegistry symbols) {
         this.classId = symbols.symbolId(exception.getClass().getName());
-        this.message = exception.getMessage();
+        this.message = ThrowableUtil.message(exception);
 
-        StackTraceElement[] orig = exception.getStackTrace();
+        StackTraceElement[] orig = ThrowableUtil.stackTrace(exception);
 
-        if (orig != null && orig.length > 0) {
-            stackTrace = new SymbolicStackElement[orig.length];
-            for (int i = 0; i < orig.length; i++) {
-                stackTrace[i] = new SymbolicStackElement(orig[i], symbols);
-            }
-        } else {
-            stackTrace = new SymbolicStackElement[0];
+        stackTrace = new SymbolicStackElement[orig.length];
+        for (int i = 0; i < orig.length; i++) {
+            stackTrace[i] = new SymbolicStackElement(orig[i], symbols);
         }
     }
 

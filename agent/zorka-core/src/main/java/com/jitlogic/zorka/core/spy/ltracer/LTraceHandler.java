@@ -20,6 +20,7 @@ package com.jitlogic.zorka.core.spy.ltracer;
 import com.jitlogic.zorka.common.ZorkaSubmitter;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.*;
+import com.jitlogic.zorka.common.util.ThrowableUtil;
 import com.jitlogic.zorka.core.spy.TracerLib;
 import com.jitlogic.zorka.core.spy.tuner.TracerTuner;
 
@@ -185,7 +186,10 @@ public class LTraceHandler extends TraceHandler {
                 if (tr.getMid() == 0 && tr.getParent() != null) {
                     tr = tr.getParent();
                 }
-                log.trace("traceError(" + symbols.methodDesc(tr.getMid()) + ")", (Throwable) exception);
+                Throwable t = (Throwable) exception;
+                // not handed to the logger: printing it would call accessors that may throw
+                log.trace("traceError(" + symbols.methodDesc(tr.getMid()) + "): " + t.getClass().getName()
+                        + ": " + ThrowableUtil.message(t));
             }
         }
 
@@ -518,7 +522,7 @@ public class LTraceHandler extends TraceHandler {
             if (cex == tex) {
                 ttop.setException(null);
                 ttop.markFlag(TraceRecord.EXCEPTION_PASS);
-            } else if (cex == ((Throwable) tex).getCause()) {
+            } else if (cex == ThrowableUtil.cause((Throwable) tex)) {
                 ttop.markFlag(TraceRecord.EXCEPTION_WRAP);
             }
         }

@@ -1339,8 +1339,8 @@ public class HttpModule extends AgentModule {
         }
         try {
             return ((Throwable) err).getMessage();
-        } catch (RuntimeException e) {
-            return null;
+        } catch (Throwable e) {
+            return null; // also an Error: a recursive getMessage gives a StackOverflowError
         }
     }
 

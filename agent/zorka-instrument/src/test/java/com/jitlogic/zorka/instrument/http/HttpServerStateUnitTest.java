@@ -194,6 +194,21 @@ public class HttpServerStateUnitTest {
     }
 
     @Test
+    public void recursiveGetMessageLeavesOnlyTheMessageOut() {
+        call("/f", 500, null, new RuntimeException() {
+            @Override
+            public String getMessage() {
+                return getMessage(); // a StackOverflowError, not a RuntimeException
+            }
+        });
+
+        assertNotNull(attrs().get("error.type"));
+        assertNull(attrs().get("exception.message"));
+        assertEquals(0L, http.activeRequests());
+        assertFalse(http.serverActive());
+    }
+
+    @Test
     public void settersWithoutARequestDoNothing() {
         http.setServerAttr("app.x", "1");
         http.setServerRoute("/x");
