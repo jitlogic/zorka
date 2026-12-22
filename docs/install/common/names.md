@@ -183,17 +183,21 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `messaging.kafka.dead_letter`: Kafka: `true` on the `process` Span in which a Spring Kafka `DeadLetterPublishingRecoverer` published the failed record to its dead-letter topic (OpenTelemetry has no attribute for it).
 
-* `security.authentication.mechanism`: how a Spring Security authentication was attempted, from the class of the request token: `password` (form login and HTTP Basic alike), `bearer`, `pre_authenticated`, `remember_me`, `one_time_token`, `anonymous` or `other`; on the current Span (the `http` server Span in the filter chain) and label of `security.authentication.duration`. OpenTelemetry has no authentication convention.
+* `security.authentication.mechanism`: how a Spring Security authentication was attempted, from the class of the request token: `password` (form login and HTTP Basic alike), `bearer`, `pre_authenticated`, `remember_me`, `one_time_token`, `anonymous`, `oauth2_login`, the Authorization Server's `oauth2_client_authentication`, `oauth2_authorization`, `oauth2_authorization_code`, `oauth2_client_credentials`, `oauth2_refresh_token`, `oauth2_device_code`, `oauth2_token_exchange`, `oauth2_device_authorization`, `oauth2_introspection`, `oauth2_revocation` and `oidc`, `saml2`, `cas`, `kerberos`, `webauthn` or `other`; on the current Span (the `http` server Span in the filter chain) and label of `security.authentication.duration`. OpenTelemetry has no authentication convention.
 
 * `security.authentication.outcome`: the outcome of that authentication, on the current Span: `success`, `failure` (an exception) or `none` (no result).
 
-* `security.authentication.failure_reason`: the class name of the exception of a failed authentication (`org.springframework.security.authentication.BadCredentialsException`), on the current Span.
+* `security.authentication.failure_reason`: the class name of the exception of a failed authentication (`org.springframework.security.authentication.BadCredentialsException`), or the protocol error code of an OAuth 2.0 or SAML 2.0 failure when it is a known one (`invalid_client`, `invalid_signature`), on the current Span.
 
 * `security.authorization.decision`: set on the current Span only when a Spring Security authorization decision is `denied`, so a later grant never clears it; label of `security.authorization.decisions` with `granted`, `denied`, `abstain` (no decision) and `error`.
 
-* `security.token.type`: the kind of bearer token validated, on the current Span and label of `security.token.validation.duration`: `jwt` or `opaque`.
+* `security.token.type`: the kind of token or ticket validated: `jwt`, `opaque`, `kerberos` (on the current Span) or `cas` (on the client Span of the validation call); label of `security.token.validation.duration`.
 
-* `security.token.outcome`: the outcome of the token validation, on the current Span: `valid`, `invalid` (a bad, expired or inactive token) or `error` (any other failure, such as a failed key fetch).
+* `security.token.outcome`: the outcome of the token or ticket validation, on the same Span: `valid`, `invalid` (a bad, expired or inactive token, a refused ticket) or `error` (any other failure, such as a failed key fetch).
+
+* `security.oauth2.grant_type`: the OAuth 2.0 grant type (`client_credentials`, `authorization_code`, `refresh_token`, …) of an Authorization Server grant, on the current Span, and of a token request, on the client Span of the token endpoint call.
+
+* `security.webauthn.registration.outcome`: the outcome of a WebAuthn credential registration, on the current Span: `success` or `failure` (an exception).
 
 ## Attribute values
 
@@ -254,11 +258,13 @@ RSocket.
 
 * `http.server.stream.duration`: the duration in seconds of streaming server responses, from the start of the stream to the request's terminal event, by `http.request.method`, `http.route` (`(unmatched)` without one) and `http.response.stream.close` (Zabbix family `http.server.stream`). Streaming requests are not in `http.server.request.duration`.
 
-* `security.authentication.duration`: the duration in seconds of Spring Security authentications (`AuthenticationManager.authenticate`, the outermost on a thread), by `security.authentication.mechanism`; failures are its errors with `error.type` = the exception class name (Zabbix family `security.authentication`).
+* `security.authentication.duration`: the duration in seconds of Spring Security authentications (`AuthenticationManager.authenticate`, the outermost on a thread), by `security.authentication.mechanism`; failures are its errors with `error.type` = `security.authentication.failure_reason` (Zabbix family `security.authentication`).
 
 * `security.authorization.decisions`: Spring Security authorization decisions (a counter), by `security.authorization.decision` (Zabbix family `security.authorization`).
 
-* `security.token.validation.duration`: the duration in seconds of bearer-token validations (JWT decode, opaque introspection), by `security.token.type`; invalid tokens and other failures are its errors with `error.type` = the exception class name (Zabbix family `security.token`).
+* `security.token.validation.duration`: the duration in seconds of bearer-token validations (JWT decode, opaque introspection) and CAS and Kerberos ticket validations, by `security.token.type`; invalid tokens and other failures are its errors with `error.type` = the exception class name (Zabbix family `security.token`).
+
+* `security.webauthn.registration.duration`: the duration in seconds of WebAuthn credential registrations, without labels; failures are its errors with `error.type` = the exception class name (Zabbix family `security.webauthn`).
 
 * `websocket.server.active_sessions`: the open WebSocket sessions of Spring WebSocket and Spring WebFlux servers (a gauge, no labels; Zabbix family `websocket.sessions`).
 
@@ -391,6 +397,8 @@ RSocket.
 * `security.authorization`: keys of `security.authorization.decisions` (a counter): `security.authorization.count[<decision>]` and `security.authorization.discovery` (macro `{#DECISION}`); template `zorka_security.yaml`.
 
 * `security.token`: keys of `security.token.validation.duration`, as `security.authentication`: `security.token.calls|errors|time|max|avg1|avg5|avg15|threads[<type>]` and `security.token.discovery` (macro `{#TYPE}`); template `zorka_security.yaml`.
+
+* `security.webauthn`: keys of `security.webauthn.registration.duration`: `security.webauthn.calls|errors|time|max|avg1|avg5|avg15|threads[]` and `security.webauthn.discovery` (no macro: the metric has no labels); template `zorka_security.yaml`.
 
 * `websocket.sessions`: the key `websocket.sessions.value`, the number of open WebSocket sessions (metric `websocket.server.active_sessions`); template `zorka_websocket.yaml`.
 

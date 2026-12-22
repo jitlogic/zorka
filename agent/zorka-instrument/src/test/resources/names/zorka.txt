@@ -84,6 +84,8 @@ security.authentication.failure_reason
 security.authorization.decision
 security.token.type
 security.token.outcome
+security.oauth2.grant_type
+security.webauthn.registration.outcome
 tomcat.connector.name
 jetty.server.name
 jetty.connector.name
@@ -140,6 +142,7 @@ messaging.rabbitmq.returns
 security.authentication.duration
 security.authorization.decisions
 security.token.validation.duration
+security.webauthn.registration.duration
 tomcat.thread.count
 tomcat.thread.busy
 tomcat.thread.limit
@@ -202,6 +205,7 @@ messaging.rabbitmq.returns
 security.authentication
 security.authorization
 security.token
+security.webauthn
 websocket.sessions
 tomcat.threads
 tomcat.connections

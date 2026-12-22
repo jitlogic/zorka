@@ -1,4 +1,4 @@
-# Zorka agent templates for Zabbix 7.0: Zabbix families security.authentication, security.authorization and security.token (Probe Group security).
+# Zorka agent templates for Zabbix 7.0: Zabbix families security.authentication, security.authorization, security.token and security.webauthn (Probe Group security).
 zabbix_export:
   version: '7.0'
   template_groups:
@@ -8,7 +8,7 @@ zabbix_export:
   - uuid: 1b310f0878084ce493c2ef3916745482
     template: Zorka security
     name: Zorka security
-    description: 'Spring Security authentication, authorization and token validation: Zabbix families security.authentication, security.authorization, security.token. Passive checks: link either this template or "Zorka security active", never both.'
+    description: 'Spring Security authentication, authorization, token validation and WebAuthn registration: Zabbix families security.authentication, security.authorization, security.token, security.webauthn. Passive checks: link either this template or "Zorka security active", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -97,6 +97,47 @@ zabbix_export:
     - uuid: bb81cd3bd1d44985815d69945e7d0056
       name: security.token peak threads
       key: security.token.threads[]
+      history: 10d
+    - uuid: a4252b4674d84f56a9cc2ac4039f2fa3
+      name: security.webauthn calls
+      key: security.webauthn.calls[]
+      history: 10d
+    - uuid: b08874a834474f3fa65ef4d34b7de7db
+      name: security.webauthn errors
+      key: security.webauthn.errors[]
+      history: 10d
+    - uuid: 8b8bc9a8e83e424dbdaec037b94bc8f7
+      name: security.webauthn total time
+      key: security.webauthn.time[]
+      history: 10d
+      units: ms
+    - uuid: 2eb763f287434068bf952b96c999cae4
+      name: security.webauthn max time
+      key: security.webauthn.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 0a550ba158714da8bfa2f527728b2991
+      name: security.webauthn average time (1 min)
+      key: security.webauthn.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: cb7a901f704242429e28ef92ebe6dea7
+      name: security.webauthn average time (5 min)
+      key: security.webauthn.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 480baa12a4844a00b695fecf133e15b1
+      name: security.webauthn average time (15 min)
+      key: security.webauthn.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 410a11fc7bb94f58be83e9b15670edcb
+      name: security.webauthn peak threads
+      key: security.webauthn.threads[]
       history: 10d
     discovery_rules:
     - uuid: 87dcce5e9c5a42bf993d9e7c80748844
@@ -206,10 +247,16 @@ zabbix_export:
         name: security.token peak threads {#TYPE}
         key: security.token.threads[{#TYPE}]
         history: 10d
+    - uuid: ed47a25b5ef64227a2d3043568cd2a7e
+      name: security.webauthn discovery
+      key: security.webauthn.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of security.webauthn: none, the metric has no labels, so there are no item prototypes.'
   - uuid: 9fc9e358d560451fa0b43560ba1e288f
     template: Zorka security active
     name: Zorka security active
-    description: 'Spring Security authentication, authorization and token validation: Zabbix families security.authentication, security.authorization, security.token. Active checks: link either this template or "Zorka security", never both.'
+    description: 'Spring Security authentication, authorization, token validation and WebAuthn registration: Zabbix families security.authentication, security.authorization, security.token, security.webauthn. Active checks: link either this template or "Zorka security", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -315,6 +362,55 @@ zabbix_export:
       name: security.token peak threads
       type: ZABBIX_ACTIVE
       key: security.token.threads[]
+      history: 10d
+    - uuid: d012714d74c845dd89aeeb7d85af9cf9
+      name: security.webauthn calls
+      type: ZABBIX_ACTIVE
+      key: security.webauthn.calls[]
+      history: 10d
+    - uuid: be3943c6d28f43c9a25c36f497afd69c
+      name: security.webauthn errors
+      type: ZABBIX_ACTIVE
+      key: security.webauthn.errors[]
+      history: 10d
+    - uuid: 4ffd2b34e110476fb11f092b4e322e52
+      name: security.webauthn total time
+      type: ZABBIX_ACTIVE
+      key: security.webauthn.time[]
+      history: 10d
+      units: ms
+    - uuid: a913c27528f24596b91725d1936bd452
+      name: security.webauthn max time
+      type: ZABBIX_ACTIVE
+      key: security.webauthn.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 341b20cab64d41c7ac54caebef5125f8
+      name: security.webauthn average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: security.webauthn.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 272c22e4b76743e7982c15205fbcc874
+      name: security.webauthn average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: security.webauthn.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 4dfa97a30d9945b6a266d0ddd9805705
+      name: security.webauthn average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: security.webauthn.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 522f68c543054e53b8d8cc1769cb1e71
+      name: security.webauthn peak threads
+      type: ZABBIX_ACTIVE
+      key: security.webauthn.threads[]
       history: 10d
     discovery_rules:
     - uuid: f39f4e88c94f47c8af9148e0476d38ad
@@ -444,3 +540,10 @@ zabbix_export:
         type: ZABBIX_ACTIVE
         key: security.token.threads[{#TYPE}]
         history: 10d
+    - uuid: 197613bddf0b4b369c4653437c5e6f4b
+      name: security.webauthn discovery
+      type: ZABBIX_ACTIVE
+      key: security.webauthn.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of security.webauthn: none, the metric has no labels, so there are no item prototypes.'

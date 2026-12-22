@@ -110,6 +110,11 @@ public class HttpModule extends AgentModule {
     public static final String F_UA = "UA";
     /** Record field (server, optional): {@code http.request.body.size}. */
     public static final String F_REQ_SIZE = "REQ_SIZE";
+    /**
+     * Record field (client, optional): {@code TRUE} when the message of {@code EX} may hold a secret, so that
+     * {@link #clientEnd} and {@link #wireEnd} leave out {@code exception.message}.
+     */
+    public static final String F_HIDE_MESSAGE = "HTTP_HIDE_MESSAGE";
 
     /**
      * Span attribute of an async server request: how it ended ({@code complete}, {@code error}, {@code abort}; servlet
@@ -2241,7 +2246,7 @@ public class HttpModule extends AgentModule {
             }
             if (errorType != null) {
                 tracer.newAttr("error.type", errorType);
-                String msg = message(ex);
+                String msg = Boolean.TRUE.equals(rec.get(F_HIDE_MESSAGE)) ? null : message(ex);
                 if (msg != null) {
                     tracer.newAttr("exception.message", msg);
                 }

@@ -1,11 +1,19 @@
+group http.client optional=no enabled=yes
+group http.server optional=no enabled=yes
 group security optional=no enabled=yes
+metric call http.client.request.duration unit=s zabbix=http.client labels=http.request.method,server.address,http.response.status_code group=http.client
+metric call http.server.request.duration unit=s zabbix=http.server labels=http.request.method,http.route,http.response.status_code group=http.server
+metric call http.server.stream.duration unit=s zabbix=http.server.stream labels=http.request.method,http.route,http.response.stream.close group=http.server
 metric call security.authentication.duration unit=s zabbix=security.authentication labels=security.authentication.mechanism group=security
 metric call security.token.validation.duration unit=s zabbix=security.token labels=security.token.type group=security
+metric call security.webauthn.registration.duration unit=s zabbix=security.webauthn labels= group=security
 metric counter security.authorization.decisions unit={decision} zabbix=security.authorization labels=security.authorization.decision group=security
+metric gauge http.server.active_requests unit={request} zabbix=http.server.active_requests labels= group=http.server
+requires http
 requires tracer
 sdef SECURITY_AUTHENTICATION chain ENTER: custom
-sdef SECURITY_AUTHENTICATION chain ERROR: custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"security.authentication.mechanism"="SEC_MECH"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"security.authentication.outcome"="SEC_OUTCOME"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"security.authentication.failure_reason"="SEC_REASON"}, traceId="<null>", type=1}]}
-sdef SECURITY_AUTHENTICATION chain RETURN: custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"security.authentication.mechanism"="SEC_MECH"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"security.authentication.outcome"="SEC_OUTCOME"}, traceId="<null>", type=1}]}
+sdef SECURITY_AUTHENTICATION chain ERROR: custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"security.authentication.mechanism"="SEC_MECH"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"security.authentication.outcome"="SEC_OUTCOME"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"security.authentication.failure_reason"="SEC_REASON"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"security.oauth2.grant_type"="SEC_GRANT"}, traceId="<null>", type=1}]}
+sdef SECURITY_AUTHENTICATION chain RETURN: custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"security.authentication.mechanism"="SEC_MECH"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"security.authentication.outcome"="SEC_OUTCOME"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"security.oauth2.grant_type"="SEC_GRANT"}, traceId="<null>", type=1}]}
 sdef SECURITY_AUTHENTICATION chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["SEC_MECH"], timeField="T"}
 sdef SECURITY_AUTHENTICATION group security
 sdef SECURITY_AUTHENTICATION guard security.authentication
@@ -27,6 +35,40 @@ sdef SECURITY_AUTHORIZATION probe ENTER SpyTimeProbe(T1)
 sdef SECURITY_AUTHORIZATION probe ERROR SpyTimeProbe(T2)
 sdef SECURITY_AUTHORIZATION probe RETURN SpyReturnProbe(SEC_RET)
 sdef SECURITY_AUTHORIZATION probe RETURN SpyTimeProbe(T2)
+sdef SECURITY_CAS_VALIDATE chain ENTER: ConstValProcessor{dst="SEC_TYPE", val="cas"} | ConstValProcessor{dst="METHOD", val="GET"} | ConstValProcessor{dst="HTTP_HIDE_MESSAGE", val=true} | custom
+sdef SECURITY_CAS_VALIDATE chain ERROR: custom | LogicalFilterProcessor{mode=0, processors=[custom, custom]}
+sdef SECURITY_CAS_VALIDATE chain RETURN: ConstValProcessor{dst="SEC_OUTCOME", val="valid"} | LogicalFilterProcessor{mode=0, processors=[custom, custom]}
+sdef SECURITY_CAS_VALIDATE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | CallStatsProcessor{labelFields=["SEC_TYPE"], timeField="T"}
+sdef SECURITY_CAS_VALIDATE group security
+sdef SECURITY_CAS_VALIDATE guard http.client
+sdef SECURITY_CAS_VALIDATE match 500: org.apereo.cas.client.validation.TicketValidator/validate  (Ljava/lang/String;Ljava/lang/String;**)**, [a=0x0001,f=0x101c]
+sdef SECURITY_CAS_VALIDATE probe ENTER SpyArgProbe(SEC_ARG, 0)
+sdef SECURITY_CAS_VALIDATE probe ENTER SpyTimeProbe(T1)
+sdef SECURITY_CAS_VALIDATE probe ERROR SpyReturnProbe(EX)
+sdef SECURITY_CAS_VALIDATE probe ERROR SpyReturnProbe(SEC_ERR)
+sdef SECURITY_CAS_VALIDATE probe ERROR SpyTimeProbe(T2)
+sdef SECURITY_CAS_VALIDATE probe RETURN SpyTimeProbe(T2)
+sdef SECURITY_KERBEROS_VALIDATE chain ENTER: ConstValProcessor{dst="SEC_TYPE", val="kerberos"}
+sdef SECURITY_KERBEROS_VALIDATE chain ERROR: custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"security.token.type"="SEC_TYPE"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"security.token.outcome"="SEC_OUTCOME"}, traceId="<null>", type=1}]}
+sdef SECURITY_KERBEROS_VALIDATE chain RETURN: ConstValProcessor{dst="SEC_OUTCOME", val="valid"} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"security.token.type"="SEC_TYPE"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"security.token.outcome"="SEC_OUTCOME"}, traceId="<null>", type=1}]}
+sdef SECURITY_KERBEROS_VALIDATE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["SEC_TYPE"], timeField="T"}
+sdef SECURITY_KERBEROS_VALIDATE group security
+sdef SECURITY_KERBEROS_VALIDATE guard security.token
+sdef SECURITY_KERBEROS_VALIDATE match 500: org.springframework.security.kerberos.authentication.KerberosTicketValidator/validateTicket  ([B**)**, [a=0x0001,f=0x101c]
+sdef SECURITY_KERBEROS_VALIDATE probe ENTER SpyTimeProbe(T1)
+sdef SECURITY_KERBEROS_VALIDATE probe ERROR SpyReturnProbe(SEC_ERR)
+sdef SECURITY_KERBEROS_VALIDATE probe ERROR SpyTimeProbe(T2)
+sdef SECURITY_KERBEROS_VALIDATE probe RETURN SpyTimeProbe(T2)
+sdef SECURITY_OAUTH2_TOKEN_CLIENT chain ENTER: custom | ConstValProcessor{dst="METHOD", val="POST"} | custom | custom
+sdef SECURITY_OAUTH2_TOKEN_CLIENT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef SECURITY_OAUTH2_TOKEN_CLIENT group security
+sdef SECURITY_OAUTH2_TOKEN_CLIENT guard http.client
+sdef SECURITY_OAUTH2_TOKEN_CLIENT match 500: org.springframework.security.oauth2.client.endpoint.OAuth2AccessTokenResponseClient/getTokenResponse  (****)**, [a=0x0001,f=0x101c]
+sdef SECURITY_OAUTH2_TOKEN_CLIENT probe ENTER SpyArgProbe(SEC_ARG, 1)
+sdef SECURITY_OAUTH2_TOKEN_CLIENT probe ENTER SpyTimeProbe(T1)
+sdef SECURITY_OAUTH2_TOKEN_CLIENT probe ERROR SpyReturnProbe(EX)
+sdef SECURITY_OAUTH2_TOKEN_CLIENT probe ERROR SpyTimeProbe(T2)
+sdef SECURITY_OAUTH2_TOKEN_CLIENT probe RETURN SpyTimeProbe(T2)
 sdef SECURITY_TOKEN_JWT chain ENTER: ConstValProcessor{dst="SEC_TYPE", val="jwt"}
 sdef SECURITY_TOKEN_JWT chain ERROR: custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"security.token.type"="SEC_TYPE"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"security.token.outcome"="SEC_OUTCOME"}, traceId="<null>", type=1}]}
 sdef SECURITY_TOKEN_JWT chain RETURN: ConstValProcessor{dst="SEC_OUTCOME", val="valid"} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"security.token.type"="SEC_TYPE"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"security.token.outcome"="SEC_OUTCOME"}, traceId="<null>", type=1}]}
@@ -49,6 +91,31 @@ sdef SECURITY_TOKEN_OPAQUE probe ENTER SpyTimeProbe(T1)
 sdef SECURITY_TOKEN_OPAQUE probe ERROR SpyReturnProbe(SEC_ERR)
 sdef SECURITY_TOKEN_OPAQUE probe ERROR SpyTimeProbe(T2)
 sdef SECURITY_TOKEN_OPAQUE probe RETURN SpyTimeProbe(T2)
+sdef SECURITY_WEBAUTHN_REGISTER chain ERROR: custom | TraceAttrProcessor{attrs={"security.webauthn.registration.outcome"="SEC_OUTCOME"}, traceId="<null>", type=1}
+sdef SECURITY_WEBAUTHN_REGISTER chain RETURN: ConstValProcessor{dst="SEC_OUTCOME", val="success"} | TraceAttrProcessor{attrs={"security.webauthn.registration.outcome"="SEC_OUTCOME"}, traceId="<null>", type=1}
+sdef SECURITY_WEBAUTHN_REGISTER chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=[], timeField="T"}
+sdef SECURITY_WEBAUTHN_REGISTER group security
+sdef SECURITY_WEBAUTHN_REGISTER guard security.webauthn
+sdef SECURITY_WEBAUTHN_REGISTER match 500: org.springframework.security.web.webauthn.management.WebAuthnRelyingPartyOperations/registerCredential  (****)**, [a=0x0001,f=0x101c]
+sdef SECURITY_WEBAUTHN_REGISTER probe ENTER SpyTimeProbe(T1)
+sdef SECURITY_WEBAUTHN_REGISTER probe ERROR SpyReturnProbe(SEC_ERR)
+sdef SECURITY_WEBAUTHN_REGISTER probe ERROR SpyTimeProbe(T2)
+sdef SECURITY_WEBAUTHN_REGISTER probe RETURN SpyTimeProbe(T2)
+sdef SERVLET_HTTP chain ENTER: custom | custom
+sdef SERVLET_HTTP chain ERROR: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
+sdef SERVLET_HTTP chain RETURN: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
+sdef SERVLET_HTTP chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | GetterProcessor{attrChain=["remoteUser"], dstField="USER", srcField="REQ"} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"servlet.info"="${THIS.servletInfo}"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"enduser.id"="USER"}, traceId="<null>", type=1}]}
+sdef SERVLET_HTTP group http.server
+sdef SERVLET_HTTP guard http.server
+sdef SERVLET_HTTP match 500: jakarta.servlet.Servlet/service  (Ljakarta/servlet/ServletRequest;Ljakarta/servlet/ServletResponse;**)V, [a=0x0000,f=0x101c]
+sdef SERVLET_HTTP match 500: javax.servlet.Servlet/service  (Ljavax/servlet/ServletRequest;Ljavax/servlet/ServletResponse;**)V, [a=0x0000,f=0x101c]
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(REQ, 1)
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(RESP, 2)
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(THIS, 0)
+sdef SERVLET_HTTP probe ENTER SpyTimeProbe(T1)
+sdef SERVLET_HTTP probe ERROR SpyReturnProbe(EX)
+sdef SERVLET_HTTP probe ERROR SpyTimeProbe(T2)
+sdef SERVLET_HTTP probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]

@@ -85,6 +85,17 @@ public class HttpClientStateUnitTest {
     }
 
     @Test
+    public void aRecordThatHidesTheExceptionMessageKeepsTheErrorTypeAndTheMetric() {
+        Map<String, Object> rec = rec("http://h/x", null, new java.io.IOException("Ticket ST-1 refused"));
+        rec.put(HttpModule.F_HIDE_MESSAGE, true);
+        fixture.run("HTTP_EXT_WIRE", rec, SpyLib.ON_ENTER, SpyLib.ON_ERROR, SpyLib.ON_SUBMIT);
+
+        assertEquals("java.io.IOException", fixture.traceAttrs().get("error.type"));
+        assertNull(fixture.traceAttrs().get("exception.message"));
+        assertEquals(1L, fixture.zabbix("http.client.errors[GET,h]"));
+    }
+
+    @Test
     public void forcedFailureInTheErrorStillEndsTheClientAndTheNextOneRuns() {
         wire("http://h/x", null, new HttpServerStateUnitTest.FaultyException());
 

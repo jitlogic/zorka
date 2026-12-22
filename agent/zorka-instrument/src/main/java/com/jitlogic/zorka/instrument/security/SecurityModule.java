@@ -19,11 +19,12 @@ package com.jitlogic.zorka.instrument.security;
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
+import com.jitlogic.zorka.instrument.http.HttpModule;
 
 /**
  * Spring Security outcomes (Module {@code security}, Probe Group {@code security}): authentication outcomes,
  * authorization decisions and bearer-token validation, as attributes on the current Span plus outcome metrics.
- * Security never opens a Span of its own.
+ * Security opens no Span but the {@code http} client Span of a token request and of a CAS ticket validation.
  *
  * <ul>
  *   <li>{@code SECURITY_AUTHENTICATION}: {@code AuthenticationManager.authenticate(Authentication)} of any
@@ -33,6 +34,11 @@ import com.jitlogic.zorka.api.Spy;
  *       its typed method both match and the guard keeps one record.</li>
  *   <li>{@code SECURITY_TOKEN_JWT}, {@code SECURITY_TOKEN_OPAQUE}: {@code JwtDecoder.decode(String)},
  *       {@code OpaqueTokenIntrospector.introspect(String)}.</li>
+ *   <li>{@code SECURITY_OAUTH2_TOKEN_CLIENT}, {@code SECURITY_CAS_VALIDATE}:
+ *       {@code OAuth2AccessTokenResponseClient.getTokenResponse} and {@code TicketValidator.validate(String, String)},
+ *       outer client begin points of {@code http} (guard {@code http.client}).</li>
+ *   <li>{@code SECURITY_KERBEROS_VALIDATE}: {@code KerberosTicketValidator.validateTicket(byte[])}.</li>
+ *   <li>{@code SECURITY_WEBAUTHN_REGISTER}: {@code WebAuthnRelyingPartyOperations.registerCredential}.</li>
  * </ul>
  *
  * <p>Reactive Security is not covered: its outcomes come through a {@code Mono}, which a Probe cannot observe
@@ -56,11 +62,30 @@ public class SecurityModule extends AgentModule {
     public static final String BAD_OPAQUE =
         "org.springframework.security.oauth2.server.resource.introspection.BadOpaqueTokenException";
 
+    static final String TOKEN_CLIENT =
+        "org.springframework.security.oauth2.client.endpoint.OAuth2AccessTokenResponseClient";
+    static final String CAS_VALIDATOR = "org.apereo.cas.client.validation.TicketValidator";
+
+    static final String KERBEROS_VALIDATOR =
+        "org.springframework.security.kerberos.authentication.KerberosTicketValidator";
+    static final String RELYING_PARTY =
+        "org.springframework.security.web.webauthn.management.WebAuthnRelyingPartyOperations";
+
+    /** Exceptions of a refused CAS ticket. */
+    public static final String BAD_TICKET = "org.apereo.cas.client.validation.TicketValidationException";
+    public static final String BAD_PROXY_CHAIN =
+        "org.apereo.cas.client.validation.InvalidProxyChainTicketValidationException";
+
+    /** Exception of a refused Kerberos ticket. */
+    public static final String BAD_CREDENTIALS =
+        "org.springframework.security.authentication.BadCredentialsException";
+
     /** Argument type wildcard of a matcher. */
     private static final String ANY_TYPE = null;
 
     public SecurityModule(ModuleContext ctx) {
         super(ctx);
+        HttpModule http = ctx.require(HttpModule.class);
         SecurityProbes sec = new SecurityProbes(ctx, SecurityProbes.MECHANISMS);
         Spy spy = ctx.spy();
         sec.group().add(
@@ -75,6 +100,15 @@ public class SecurityModule extends AgentModule {
                 "jwt", BAD_JWT, JWT_VALIDATION),
             sec.token("SECURITY_TOKEN_OPAQUE",
                 spy.byAnyInterfaceAndMethod(Spy.AC_PUBLIC, INTROSPECTOR, "introspect", null, "java.lang.String"),
-                "opaque", BAD_OPAQUE));
+                "opaque", BAD_OPAQUE),
+            sec.tokenClient(http, spy.byAnyInterfaceAndMethod(Spy.AC_PUBLIC, TOKEN_CLIENT, "getTokenResponse", null,
+                ANY_TYPE)),
+            sec.casValidate(http, spy.byAnyInterfaceAndMethod(Spy.AC_PUBLIC, CAS_VALIDATOR, "validate", null,
+                "java.lang.String", "java.lang.String"), BAD_TICKET, BAD_PROXY_CHAIN),
+            sec.token("SECURITY_KERBEROS_VALIDATE",
+                spy.byAnyInterfaceAndMethod(Spy.AC_PUBLIC, KERBEROS_VALIDATOR, "validateTicket", null, "byte[]"),
+                "kerberos", BAD_CREDENTIALS),
+            sec.webauthnRegister(spy.byAnyInterfaceAndMethod(Spy.AC_PUBLIC, RELYING_PARTY, "registerCredential",
+                null, ANY_TYPE)));
     }
 }

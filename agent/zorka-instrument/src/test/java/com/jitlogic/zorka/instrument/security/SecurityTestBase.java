@@ -32,7 +32,7 @@ import java.util.Map;
 public abstract class SecurityTestBase {
 
     /** Packages of the fakes and of the fake application, loaded through the agent's transformer. */
-    static final String[] PREFIXES = {"org.springframework.security.", "com.example.securityapp.",
+    static final String[] PREFIXES = {"org.springframework.security.", "org.apereo.cas.client.", "com.example.securityapp.",
         "com.example.http."};
 
     static final String APP = "com.example.securityapp.SecurityScenarios";

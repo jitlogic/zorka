@@ -203,8 +203,8 @@ Trigger: `org.springframework.ldap`; options: [LDAP](../probes/ldap.md);
 
 * `libs/unboundid` - UnboundID LDAP SDK tracing; Module Trigger: `com.unboundid.ldap`; options: [LDAP](../probes/ldap.md);
 
-* `security` - Spring Security authentication outcomes, authorization decisions and JWT/opaque token validation as
-attributes on the current Span and metrics (Probe Group `security`); Module Triggers: `org.springframework.security`,
+* `security` - Spring Security authentication outcomes (OAuth2, SAML2, CAS, Kerberos and WebAuthn included),
+authorization decisions, token and ticket validation as Span attributes and metrics (Probe Group `security`); Module Triggers: `org.springframework.security`,
 `org.apereo.cas.client`; options: [Security](../probes/security.md);
 
 ### Libraries and languages
