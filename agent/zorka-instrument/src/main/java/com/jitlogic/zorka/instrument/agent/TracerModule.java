@@ -22,6 +22,7 @@ import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.common.ZorkaSubmitter;
 import com.jitlogic.zorka.common.http.HttpTextOutput;
+import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
 import com.jitlogic.zorka.common.util.ZorkaAsyncThread;
 import com.jitlogic.zorka.core.AgentInstance;
@@ -178,5 +179,10 @@ public class TracerModule extends AgentModule {
     /** @return {@code tracer.min.trace.time} in ms (default 1000) */
     public long minTraceTime() {
         return minTraceTime;
+    }
+
+    /** Counts one async key refused by a full table in {@code AsyncOverflow} (any thread: one atomic add). */
+    public static void countAsyncOverflow() {
+        AgentDiagnostics.inc(AgentDiagnostics.ASYNC_OVERFLOW);
     }
 }

@@ -2,7 +2,7 @@ package org.springframework.http;
 
 import org.springframework.util.MimeType;
 
-/** Test stub under Spring's name: a {@link MimeType} (type and subtype). */
+/** Fake of Spring's {@code MediaType}: a {@link MimeType} (type and subtype); a parsed value loses its parameters. */
 public class MediaType extends MimeType {
 
     public MediaType(String type, String subtype) {
@@ -10,7 +10,13 @@ public class MediaType extends MimeType {
     }
 
     public static MediaType valueOf(String value) {
-        int i = value.indexOf('/');
-        return i < 0 ? new MediaType(value, null) : new MediaType(value.substring(0, i), value.substring(i + 1));
+        return parseMediaType(value);
+    }
+
+    public static MediaType parseMediaType(String value) {
+        int semi = value.indexOf(';');
+        String v = (semi >= 0 ? value.substring(0, semi) : value).trim();
+        int i = v.indexOf('/');
+        return i < 0 ? new MediaType(v, null) : new MediaType(v.substring(0, i), v.substring(i + 1));
     }
 }

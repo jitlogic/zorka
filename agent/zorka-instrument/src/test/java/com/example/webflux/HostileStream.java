@@ -5,12 +5,13 @@ import org.reactivestreams.Publisher;
 import org.springframework.core.ResolvableType;
 import org.springframework.core.codec.Encoder;
 import org.springframework.core.io.buffer.DataBuffer;
+import org.springframework.core.io.buffer.DataBufferFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.util.MimeType;
+import reactor.core.CoreSubscriber;
+import reactor.core.publisher.Flux;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 
 /** Application objects that fail every access of the {@code WEBFLUX_STREAM_*} Probes. */
@@ -65,17 +66,22 @@ public final class HostileStream {
         public static final IllegalStateException FAILURE = new IllegalStateException("encode failed");
 
         @Override
-        public List<DataBuffer> encode(Publisher<?> input, Object bufferFactory, ResolvableType elementType,
-                                       MimeType mimeType, Map<String, Object> hints) {
-            List<DataBuffer> ret = new ArrayList<DataBuffer>();
-            for (Object o : (Iterable<?>) input) {
-                ret.add(encodeValue(o, bufferFactory, elementType, mimeType, hints));
-            }
-            return ret;
+        public Flux<DataBuffer> encode(final Publisher<?> input, final DataBufferFactory bufferFactory,
+                                       final ResolvableType elementType, final MimeType mimeType,
+                                       final Map<String, Object> hints) {
+            return new Flux<DataBuffer>() {
+                @Override
+                public void subscribe(CoreSubscriber<? super DataBuffer> actual) {
+                    for (Object o : (Iterable<?>) input) {
+                        actual.onNext(encodeValue(o, bufferFactory, elementType, mimeType, hints));
+                    }
+                    actual.onComplete();
+                }
+            };
         }
 
         @Override
-        public DataBuffer encodeValue(Object value, Object bufferFactory, ResolvableType valueType,
+        public DataBuffer encodeValue(Object value, DataBufferFactory bufferFactory, ResolvableType valueType,
                                       MimeType mimeType, Map<String, Object> hints) {
             if ("fail".equals(value)) {
                 throw FAILURE;

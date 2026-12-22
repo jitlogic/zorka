@@ -5,56 +5,126 @@ import org.springframework.core.ResolvableType;
 import org.springframework.core.codec.Encoder;
 import org.springframework.core.codec.Hints;
 import org.springframework.core.io.buffer.DataBuffer;
+import org.springframework.core.io.buffer.DataBufferFactory;
 import org.springframework.core.io.buffer.DefaultDataBuffer;
 import org.springframework.util.MimeType;
+import reactor.core.CoreSubscriber;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Test stub under Spring's name ({@code WEBFLUX_STREAM_JACKSON*} hook {@code encodeStreamingValue} by name): a
- * streaming media type encodes each element with the private {@code encodeStreamingValue} (value, factory, hints,
- * sequence writer, byte builder, separator) and hints merged with the context by {@code Hints.merge}, any other
- * value with {@code encodeValue}. "JSON" here is the quoted
- * {@code toString()}.
+ * Fake of spring-web 7's Jackson 3 encoder base ({@code tools.jackson}).
+ * {@code encode} runs at subscription: with a non-empty Reactor context the hints are copied by {@code Hints.merge}
+ * first. A {@code Mono} value goes through {@code encodeValue}, each {@code Flux} element and each element of a
+ * streaming media type through the private {@code encodeStreamingValue} (its Jackson writer arguments are
+ * {@code Object} here), which ends a streamed element with a newline; other publishers' elements (iterable test
+ * bodies) through {@code encodeValue}. "JSON" is the quoted {@code toString()}. A value equal to {@link #FAIL} fails
+ * the encoding.
  */
 public class AbstractJacksonEncoder implements Encoder<Object> {
 
+    public static final String FAIL = "fail";
+
     private static final byte[] NEWLINE = {'\n'};
 
+    /** Entries of the Reactor context the encoding runs in (none: empty). */
+    private final Map<String, Object> context;
+
+    /** An encoder that runs in a non-empty Reactor context (as with Spring Boot 3.2+). */
+    public AbstractJacksonEncoder() {
+        this(Collections.<String, Object>singletonMap("context", "context"));
+    }
+
+    protected AbstractJacksonEncoder(Map<String, Object> context) {
+        this.context = context;
+    }
+
     @Override
-    public List<DataBuffer> encode(Publisher<?> input, Object bufferFactory, ResolvableType elementType,
-                                   MimeType mimeType, Map<String, Object> hints) {
-        List<DataBuffer> ret = new ArrayList<DataBuffer>();
-        // as the real encode with a non-empty Reactor context (Boot 3.2+): the elements get a merged copy of the hints
-        hints = Hints.merge(hints, Hints.CONTEXT_VIEW, "context");
-        boolean streaming = mimeType != null && ("x-ndjson".equals(mimeType.getSubtype())
-            || "stream+json".equals(mimeType.getSubtype()));
-        for (Object o : (Iterable<?>) input) {
-            ret.add(streaming ? encodeStreamingValue(o, bufferFactory, hints, null, null, NEWLINE)
-                : encodeValue(o, bufferFactory, elementType, mimeType, hints));
+    public Flux<DataBuffer> encode(final Publisher<?> inputStream, final DataBufferFactory bufferFactory,
+                                   final ResolvableType elementType, final MimeType mimeType,
+                                   final Map<String, Object> hints) {
+        return new Flux<DataBuffer>() {
+            @Override
+            public void subscribe(CoreSubscriber<? super DataBuffer> actual) {
+                Map<String, Object> h = context.isEmpty() ? hints
+                    : Hints.merge(hints, Hints.CONTEXT_VIEW, context);
+                try {
+                    List<Object> values = values(inputStream);
+                    boolean streaming = mimeType != null && ("x-ndjson".equals(mimeType.getSubtype())
+                        || "stream+json".equals(mimeType.getSubtype()));
+                    byte[] suffix = streaming ? NEWLINE : new byte[0];
+                    for (Object v : values) {
+                        actual.onNext(streaming || inputStream instanceof Flux
+                            ? encodeStreamingValue(v, bufferFactory, h, null, null, new byte[0], suffix)
+                            : encodeValue(v, bufferFactory, elementType, mimeType, h));
+                    }
+                    actual.onComplete();
+                } catch (RuntimeException e) {
+                    actual.onError(e);
+                }
+            }
+        };
+    }
+
+    @Override
+    public DataBuffer encodeValue(Object value, DataBufferFactory bufferFactory, ResolvableType valueType,
+                                  MimeType mimeType, Map<String, Object> hints) {
+        return bytes(value, bufferFactory, new byte[0]);
+    }
+
+    private DataBuffer encodeStreamingValue(Object value, DataBufferFactory bufferFactory, Map<String, Object> hints,
+                                            Object sequenceWriter, Object byteArrayBuilder, byte[] prefix,
+                                            byte[] suffix) {
+        return bytes(value, bufferFactory, suffix);
+    }
+
+    private static DataBuffer bytes(Object value, DataBufferFactory bufferFactory, byte[] suffix) {
+        if (FAIL.equals(value)) {
+            throw new IllegalStateException("cannot encode");
+        }
+        byte[] json = ("\"" + value + "\"").getBytes(StandardCharsets.UTF_8);
+        byte[] b = Arrays.copyOf(json, json.length + suffix.length);
+        System.arraycopy(suffix, 0, b, json.length, suffix.length);
+        return bufferFactory != null ? bufferFactory.wrap(b) : new DefaultDataBuffer(b);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Object> values(Publisher<?> p) {
+        final List<Object> ret = new ArrayList<Object>();
+        if (p instanceof Iterable) {
+            ((Iterable<Object>) p).forEach(ret::add);
+            return ret;
+        }
+        CoreSubscriber<Object> s = new CoreSubscriber<Object>() {
+            @Override
+            public void onSubscribe(org.reactivestreams.Subscription sub) {
+            }
+
+            @Override
+            public void onNext(Object o) {
+                ret.add(o);
+            }
+
+            @Override
+            public void onError(Throwable t) {
+            }
+
+            @Override
+            public void onComplete() {
+            }
+        };
+        if (p instanceof Mono) {
+            ((Mono<Object>) p).subscribe(s);
+        } else {
+            ((Flux<Object>) p).subscribe(s);
         }
         return ret;
-    }
-
-    @Override
-    public DataBuffer encodeValue(Object value, Object bufferFactory, ResolvableType valueType, MimeType mimeType,
-                                  Map<String, Object> hints) {
-        return new DefaultDataBuffer(json(value));
-    }
-
-    private DataBuffer encodeStreamingValue(Object value, Object bufferFactory, Map<String, Object> hints,
-                                            Object sequenceWriter, Object byteArrayBuilder, byte[] separator) {
-        byte[] j = json(value);
-        byte[] b = new byte[j.length + separator.length];
-        System.arraycopy(j, 0, b, 0, j.length);
-        System.arraycopy(separator, 0, b, j.length, separator.length);
-        return new DefaultDataBuffer(b);
-    }
-
-    private static byte[] json(Object value) {
-        return ("\"" + value + "\"").getBytes(StandardCharsets.UTF_8);
     }
 }

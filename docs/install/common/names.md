@@ -112,6 +112,14 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `http.response.reason_phrase`: the reason phrase of the status line an HTTP client received.
 
+* `http.request.body.media_type`: the media type (`type/subtype`, without parameters) of a request body that Spring MVC message converters or WebFlux and WebClient codecs read or wrote, on the server or client `http` Span.
+
+* `http.response.body.media_type`: the same for a response body, on the server `http` Span.
+
+* `http.request.body.codec_duration`: the time in seconds spent reading (server) or writing (client) a request body in Spring MVC message converters or WebFlux and WebClient codecs; the sum of all codec calls of the body.
+
+* `http.response.body.codec_duration`: the same for writing a response body (server).
+
 * `soap.request.envelope`: the SOAP envelope of a request, captured by Axis2 when `soap.fetch.xml.in` is on.
 
 * `soap.action`: the SOAPAction of a SOAP request.
@@ -246,6 +254,12 @@ RSocket.
 
 * `http.client.connection.count`: all connections (active and idle) of an HTTP client pool that cannot tell them apart (OkHttp), per `http.client.connection.pool.name` (a gauge; Zabbix family `http.client.pool`).
 
+* `http.server.request.body.codec.duration`: the duration in seconds of the converter and codec calls that read a server request body (Spring MVC, WebFlux; Zabbix family `http.server.request.body.codec`).
+
+* `http.server.response.body.codec.duration`: the same for the calls that write a server response body (Zabbix family `http.server.response.body.codec`).
+
+* `http.client.request.body.codec.duration`: the duration in seconds of the codec calls that write a WebClient request body (Zabbix family `http.client.request.body.codec`).
+
 * `messaging.pulsar.nacked.messages`: the number of messages a Pulsar consumer acknowledged negatively, by `messaging.destination.name` (absent for a negative acknowledgement by message id) and `messaging.consumer.group.name` (Zabbix family `messaging.pulsar.nacked`).
 
 * `messaging.pulsar.redelivered.messages`: the number of Pulsar messages processed or received again after an earlier delivery (redelivery count above 0), by `messaging.destination.name` and `messaging.consumer.group.name` (Zabbix family `messaging.pulsar.redelivered`).
@@ -307,6 +321,12 @@ RSocket.
 * `http.client`: keys of `http.client.request.duration`: `http.client.calls|errors|time|max|avg1|avg5|avg15|threads[<method>,<server.address>,<status>]` and `http.client.discovery`.
 
 * `http.client.pool`: HTTP client pool gauges per `http.client.connection.pool.name`: `http.client.pool.open_connections[<pool>,active|idle]` (`http.client.open_connections`, label `http.connection.state`), `http.client.pool.max[<pool>]`, `http.client.pool.pending_requests[<pool>]`, `http.client.pool.count[<pool>]` (`http.client.connection.count`), `http.client.pool.discovery` (macro `{#NAME}`); template `zorka_http_client.yaml`.
+
+* `http.server.request.body.codec`: keys of `http.server.request.body.codec.duration`, without labels: `http.server.request.body.codec.calls|errors|time|max|avg1|avg5|avg15|threads[]`; template `zorka_http_codec.yaml`.
+
+* `http.server.response.body.codec`: the same keys for `http.server.response.body.codec.duration`.
+
+* `http.client.request.body.codec`: the same keys for `http.client.request.body.codec.duration`.
 
 * `jaxrs.server`: the same keys for `jaxrs.server.request.duration` (label method).
 

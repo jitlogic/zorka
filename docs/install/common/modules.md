@@ -90,6 +90,11 @@ under `RestClient`) and Reactor Netty connection pools; creates `http`; Module T
 * `http/spring-mvc` - Spring MVC route, handler method, resolved exception and view render on the `http` server Span
 (Probe Group `http.server`); Module Trigger: `org.springframework.web.servlet`; options: [http.server](../probes/http.server.md);
 
+* `http/spring-codec` - time, size and media type of the bodies that Spring MVC message converters and WebFlux and
+`WebClient` codecs read and write, on the `http` Span (Probe Group `http.codec`); creates `http`; Module Triggers:
+`org.springframework.web.servlet.mvc.method.annotation`, `org.springframework.http.codec`,
+`org.springframework.core.codec`; options: [http.codec](../probes/http.codec.md);
+
 * `apache/catalina` - Tomcat / Catalina request tracing and statistics; Module Triggers: `org.apache.catalina`,
 `org.apache.coyote`; options: [Tomcat](../appsrv/tomcat.md);
 

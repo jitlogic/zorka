@@ -3,22 +3,20 @@ package org.springframework.core.codec;
 import org.reactivestreams.Publisher;
 import org.springframework.core.ResolvableType;
 import org.springframework.core.io.buffer.DataBuffer;
+import org.springframework.core.io.buffer.DataBufferFactory;
 import org.springframework.util.MimeType;
+import reactor.core.publisher.Flux;
 
-import java.util.List;
 import java.util.Map;
 
-/**
- * Test stub under Spring's name ({@code WEBFLUX_STREAM_ENCODE} hooks {@code encodeValue} of its implementations): the
- * encode of a body ({@code input} is iterable here, for the fakes) and the encode of one value.
- */
+/** Fake of spring-core's {@code Encoder}: {@code encode} and the default per-value {@code encodeValue}. */
 public interface Encoder<T> {
 
-    List<DataBuffer> encode(Publisher<? extends T> input, Object bufferFactory, ResolvableType elementType,
-                            MimeType mimeType, Map<String, Object> hints);
+    Flux<DataBuffer> encode(Publisher<? extends T> inputStream, DataBufferFactory bufferFactory,
+                            ResolvableType elementType, MimeType mimeType, Map<String, Object> hints);
 
-    default DataBuffer encodeValue(T value, Object bufferFactory, ResolvableType valueType, MimeType mimeType,
-                                   Map<String, Object> hints) {
+    default DataBuffer encodeValue(T value, DataBufferFactory bufferFactory, ResolvableType valueType,
+                                   MimeType mimeType, Map<String, Object> hints) {
         throw new UnsupportedOperationException();
     }
 }

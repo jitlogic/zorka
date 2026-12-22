@@ -15,6 +15,9 @@ Spring 5, 6 and 7 are always registered. The Modules provide monitoring of the f
 * Spring Web MVC - the route, handler method, resolved exception and view render of a request, as attributes of the
 `http` server Span (Module `http/spring-mvc`, see [http.server](../probes/http.server.md));
 
+* Bodies read and written by Spring MVC message converters and WebFlux and `WebClient` codecs: Module
+`http/spring-codec`, described on the Probe Group page [http.codec](../probes/http.codec.md);
+
 * Spring HTTP client - `RestTemplate` and `RestClient` requests: Module `http/spring-client`, described on the
 Probe Group page [http.client](../probes/http.client.md);
 

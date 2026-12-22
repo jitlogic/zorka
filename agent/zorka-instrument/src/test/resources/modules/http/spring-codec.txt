@@ -1,0 +1,123 @@
+group http.client optional=no enabled=yes
+group http.codec optional=no enabled=yes
+group http.server optional=no enabled=yes
+metric call http.client.request.body.codec.duration unit=s zabbix=http.client.request.body.codec labels= group=http.codec
+metric call http.client.request.duration unit=s zabbix=http.client labels=http.request.method,server.address,http.response.status_code group=http.client
+metric call http.server.request.body.codec.duration unit=s zabbix=http.server.request.body.codec labels= group=http.codec
+metric call http.server.request.duration unit=s zabbix=http.server labels=http.request.method,http.route,http.response.status_code group=http.server
+metric call http.server.response.body.codec.duration unit=s zabbix=http.server.response.body.codec labels= group=http.codec
+metric call http.server.stream.duration unit=s zabbix=http.server.stream labels=http.request.method,http.route,http.response.stream.close group=http.server
+metric gauge http.server.active_requests unit={request} zabbix=http.server.active_requests labels= group=http.server
+requires http
+requires tracer
+sdef CODEC_DECODE_RELAY chain ENTER: custom
+sdef CODEC_DECODE_RELAY chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef CODEC_DECODE_RELAY group http.codec
+sdef CODEC_DECODE_RELAY match 500: org.springframework.core.codec.Decoder/decode(ToMono)?  (Lorg/reactivestreams/Publisher;Lorg/springframework/core/ResolvableType;Lorg/springframework/util/MimeType;Ljava/util/Map;**)**, [a=0x0001,f=0x101c]
+sdef CODEC_DECODE_RELAY probe ENTER SpyArgProbe(HINTS, 4)
+sdef CODEC_DECODE_RELAY probe ENTER SpyTimeProbe(T1)
+sdef CODEC_DECODE_RELAY probe ERROR SpyTimeProbe(T2)
+sdef CODEC_DECODE_RELAY probe RETURN SpyTimeProbe(T2)
+sdef CODEC_DECODE_VALUE chain ENTER: custom
+sdef CODEC_DECODE_VALUE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef CODEC_DECODE_VALUE group http.codec
+sdef CODEC_DECODE_VALUE match 500: org.springframework.core.codec.Decoder/decode  (Lorg/springframework/core/io/buffer/DataBuffer;Lorg/springframework/core/ResolvableType;Lorg/springframework/util/MimeType;Ljava/util/Map;**)**, [a=0x0001,f=0x101c]
+sdef CODEC_DECODE_VALUE probe ENTER SpyArgProbe(B, 1)
+sdef CODEC_DECODE_VALUE probe ENTER SpyArgProbe(HINTS, 4)
+sdef CODEC_DECODE_VALUE probe ENTER SpyTimeProbe(T1)
+sdef CODEC_DECODE_VALUE probe ERROR SpyReturnProbe(ERR)
+sdef CODEC_DECODE_VALUE probe ERROR SpyTimeProbe(T2)
+sdef CODEC_DECODE_VALUE probe RETURN SpyTimeProbe(T2)
+sdef CODEC_ENCODE_VALUE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef CODEC_ENCODE_VALUE group http.codec
+sdef CODEC_ENCODE_VALUE match 500: org.springframework.http.codec.json.AbstractJackson2Encoder/encodeStreamingValue  (**)**, [a=0x0000,f=0x0019]
+sdef CODEC_ENCODE_VALUE match 500: org.springframework.http.codec.json.AbstractJackson2Encoder/encodeValue  (**)**, [a=0x0001,f=0x0019]
+sdef CODEC_ENCODE_VALUE probe ENTER SpyArgProbe(A, 3)
+sdef CODEC_ENCODE_VALUE probe ENTER SpyArgProbe(B, 5)
+sdef CODEC_ENCODE_VALUE probe ENTER SpyTimeProbe(T1)
+sdef CODEC_ENCODE_VALUE probe ERROR SpyReturnProbe(ERR)
+sdef CODEC_ENCODE_VALUE probe ERROR SpyTimeProbe(T2)
+sdef CODEC_ENCODE_VALUE probe RETURN SpyReturnProbe(RET)
+sdef CODEC_ENCODE_VALUE probe RETURN SpyTimeProbe(T2)
+sdef CODEC_ENCODE_VALUE_J3 chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef CODEC_ENCODE_VALUE_J3 group http.codec
+sdef CODEC_ENCODE_VALUE_J3 match 500: org.springframework.http.codec.AbstractJacksonEncoder/encodeStreamingValue  (**)**, [a=0x0000,f=0x0019]
+sdef CODEC_ENCODE_VALUE_J3 match 500: org.springframework.http.codec.AbstractJacksonEncoder/encodeValue  (**)**, [a=0x0001,f=0x0019]
+sdef CODEC_ENCODE_VALUE_J3 probe ENTER SpyArgProbe(A, 3)
+sdef CODEC_ENCODE_VALUE_J3 probe ENTER SpyArgProbe(B, 5)
+sdef CODEC_ENCODE_VALUE_J3 probe ENTER SpyTimeProbe(T1)
+sdef CODEC_ENCODE_VALUE_J3 probe ERROR SpyReturnProbe(ERR)
+sdef CODEC_ENCODE_VALUE_J3 probe ERROR SpyTimeProbe(T2)
+sdef CODEC_ENCODE_VALUE_J3 probe RETURN SpyReturnProbe(RET)
+sdef CODEC_ENCODE_VALUE_J3 probe RETURN SpyTimeProbe(T2)
+sdef CODEC_HINTS chain RETURN: custom
+sdef CODEC_HINTS chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef CODEC_HINTS group http.codec
+sdef CODEC_HINTS match 500: org.springframework.core.codec.Hints/merge  (**)**, [a=0x0001,f=0x0019]
+sdef CODEC_HINTS probe ENTER SpyTimeProbe(T1)
+sdef CODEC_HINTS probe ERROR SpyTimeProbe(T2)
+sdef CODEC_HINTS probe RETURN SpyArgProbe(A, 0)
+sdef CODEC_HINTS probe RETURN SpyArgProbe(B, 1)
+sdef CODEC_HINTS probe RETURN SpyReturnProbe(RET)
+sdef CODEC_HINTS probe RETURN SpyTimeProbe(T2)
+sdef CODEC_MVC_READ chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef CODEC_MVC_READ group http.codec
+sdef CODEC_MVC_READ match 500: org.springframework.web.servlet.mvc.method.annotation.AbstractMessageConverterMethodArgumentResolver/readWithMessageConverters  (Lorg/springframework/http/HttpInputMessage;Lorg/springframework/core/MethodParameter;Ljava/lang/reflect/Type;**)**, [a=0x0004,f=0x0019]
+sdef CODEC_MVC_READ probe ENTER SpyArgProbe(MSG, 1)
+sdef CODEC_MVC_READ probe ENTER SpyTimeProbe(T1)
+sdef CODEC_MVC_READ probe ERROR SpyReturnProbe(ERR)
+sdef CODEC_MVC_READ probe ERROR SpyTimeProbe(T2)
+sdef CODEC_MVC_READ probe RETURN SpyTimeProbe(T2)
+sdef CODEC_MVC_WRITE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef CODEC_MVC_WRITE group http.codec
+sdef CODEC_MVC_WRITE match 500: org.springframework.web.servlet.mvc.method.annotation.AbstractMessageConverterMethodProcessor/writeWithMessageConverters  (Ljava/lang/Object;Lorg/springframework/core/MethodParameter;Lorg/springframework/http/server/ServletServerHttpRequest;Lorg/springframework/http/server/ServletServerHttpResponse;**)**, [a=0x0004,f=0x0019]
+sdef CODEC_MVC_WRITE probe ENTER SpyArgProbe(MSG, 4)
+sdef CODEC_MVC_WRITE probe ENTER SpyTimeProbe(T1)
+sdef CODEC_MVC_WRITE probe ERROR SpyReturnProbe(ERR)
+sdef CODEC_MVC_WRITE probe ERROR SpyTimeProbe(T2)
+sdef CODEC_MVC_WRITE probe RETURN SpyTimeProbe(T2)
+sdef CODEC_READ chain ENTER: custom
+sdef CODEC_READ chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef CODEC_READ group http.codec
+sdef CODEC_READ match 500: org.springframework.http.codec.DecoderHttpMessageReader/read(Mono)?  (Lorg/springframework/core/ResolvableType;Lorg/springframework/http/ReactiveHttpInputMessage;Ljava/util/Map;**)**, [a=0x0001,f=0x0019]
+sdef CODEC_READ probe ENTER SpyArgProbe(MSG, 2)
+sdef CODEC_READ probe ENTER SpyTimeProbe(T1)
+sdef CODEC_READ probe ERROR SpyTimeProbe(T2)
+sdef CODEC_READ probe RETURN SpyTimeProbe(T2)
+sdef CODEC_WRITE chain RETURN: custom
+sdef CODEC_WRITE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef CODEC_WRITE group http.codec
+sdef CODEC_WRITE match 500: org.springframework.http.codec.EncoderHttpMessageWriter/write  (Lorg/reactivestreams/Publisher;Lorg/springframework/core/ResolvableType;Lorg/springframework/http/MediaType;Lorg/springframework/http/ReactiveHttpOutputMessage;Ljava/util/Map;**)**, [a=0x0001,f=0x0019]
+sdef CODEC_WRITE probe ENTER SpyTimeProbe(T1)
+sdef CODEC_WRITE probe ERROR SpyTimeProbe(T2)
+sdef CODEC_WRITE probe RETURN SpyArgProbe(HINTS, 5)
+sdef CODEC_WRITE probe RETURN SpyArgProbe(MSG, 4)
+sdef CODEC_WRITE probe RETURN SpyTimeProbe(T2)
+sdef SERVLET_HTTP chain ENTER: custom | custom
+sdef SERVLET_HTTP chain ERROR: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
+sdef SERVLET_HTTP chain RETURN: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
+sdef SERVLET_HTTP chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | GetterProcessor{attrChain=["remoteUser"], dstField="USER", srcField="REQ"} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"servlet.info"="${THIS.servletInfo}"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"enduser.id"="USER"}, traceId="<null>", type=1}]}
+sdef SERVLET_HTTP group http.server
+sdef SERVLET_HTTP guard http.server
+sdef SERVLET_HTTP match 500: jakarta.servlet.Servlet/service  (Ljakarta/servlet/ServletRequest;Ljakarta/servlet/ServletResponse;**)V, [a=0x0000,f=0x101c]
+sdef SERVLET_HTTP match 500: javax.servlet.Servlet/service  (Ljavax/servlet/ServletRequest;Ljavax/servlet/ServletResponse;**)V, [a=0x0000,f=0x101c]
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(REQ, 1)
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(RESP, 2)
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(THIS, 0)
+sdef SERVLET_HTTP probe ENTER SpyTimeProbe(T1)
+sdef SERVLET_HTTP probe ERROR SpyReturnProbe(EX)
+sdef SERVLET_HTTP probe ERROR SpyTimeProbe(T2)
+sdef SERVLET_HTTP probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.proxy.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger org.springframework.core.codec
+trigger org.springframework.http.codec
+trigger org.springframework.web.servlet.mvc.method.annotation

@@ -1,6 +1,6 @@
 package org.springframework.core.io.buffer;
 
-/** Test stub under Spring's name: a buffer of encoded bytes. */
+/** Fake of Spring's {@code DataBuffer}: its readable bytes only. */
 public interface DataBuffer {
 
     int readableByteCount();

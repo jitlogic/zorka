@@ -347,4 +347,75 @@ public class RequestRegistryUnitTest {
         assertNull(r.get(k1));
         assertTrue("not reported as expired", expired.isEmpty());
     }
+
+    /** An entry that counts how often a full registry asks whether it is done. */
+    private static final class Asked extends RegistryEntry {
+        private final AtomicLong asked;
+        private boolean done;
+
+        Asked(AtomicLong asked) {
+            this.asked = asked;
+        }
+
+        @Override
+        boolean expirable() {
+            return false;
+        }
+
+        @Override
+        boolean lostWithKey() {
+            return false;
+        }
+
+        @Override
+        boolean evictable() {
+            asked.incrementAndGet();
+            return done;
+        }
+    }
+
+    @Test
+    public void aFullRegistryOfOpenRequestsIsNotScannedForEveryNewKey() {
+        final int max = 32;
+        AtomicLong asked = new AtomicLong();
+        RequestRegistry<Asked> r = new RequestRegistry<Asked>(max, Long.MAX_VALUE, now::get, e -> { });
+        List<Object> keys = new ArrayList<Object>();
+        List<Asked> held = new ArrayList<Asked>();
+        for (int i = 0; i < max; i++) {
+            keys.add(new Object());
+            held.add(new Asked(asked));
+            assertTrue(r.put(keys.get(i), held.get(i)));
+        }
+
+        for (int i = 0; i < 100; i++) {
+            assertFalse(r.put(new Object(), new Asked(asked)));
+        }
+        assertEquals("one scan for 100 refused keys", max, asked.get());
+
+        held.get(0).done = true;
+        now.addAndGet(RequestRegistry.SCAN_PAUSE_NANOS - 1);
+        assertFalse(r.put(new Object(), new Asked(asked)));
+        assertEquals(max, asked.get());
+
+        now.addAndGet(1);
+        assertTrue("after the pause a done request makes room", r.put(new Object(), new Asked(asked)));
+        assertNull(r.get(keys.get(0)));
+
+        r.remove(held.get(1));
+        assertTrue("room made meanwhile is used without a scan", r.put(new Object(), new Asked(asked)));
+        assertEquals(2 * max, asked.get());
+    }
+
+    @Test
+    public void aScanThatMadeRoomIsFollowedByTheNextOneAtOnce() {
+        AtomicLong asked = new AtomicLong();
+        RequestRegistry<Asked> r = new RequestRegistry<Asked>(4, Long.MAX_VALUE, now::get, e -> { });
+        List<Object> keys = new ArrayList<Object>();
+        for (int i = 0; i < 40; i++) {
+            Asked a = new Asked(asked);
+            a.done = true;
+            keys.add(new Object());
+            assertTrue("key " + i, r.put(keys.get(i), a));
+        }
+    }
 }

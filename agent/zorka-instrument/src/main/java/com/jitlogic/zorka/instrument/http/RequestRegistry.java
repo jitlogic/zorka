@@ -38,7 +38,8 @@ import java.util.function.LongSupplier;
  * one {@linkplain RegistryEntry#lostWithKey() lost} with a collected key (it can no longer be ended). An expired
  * request is removed under all its keys and handed to the expiry callback, at lookup or at {@link #sweep()}; the
  * callback may see a request twice. Any other collected key only loses its own entry. A full registry first drops
- * its {@linkplain RegistryEntry#evictable() evictable} requests (done ones) before it refuses a new key.
+ * its {@linkplain RegistryEntry#evictable() evictable} requests (done ones) before it refuses a new key; when that made
+ * little room, it refuses new keys that do not fit without another scan for {@link #SCAN_PAUSE_NANOS}.
  */
 final class RequestRegistry<R extends RegistryEntry> {
 
@@ -70,6 +71,9 @@ final class RequestRegistry<R extends RegistryEntry> {
         }
     }
 
+    /** How long a full registry refuses new keys without a scan, after a scan that made little room (50 ms). */
+    static final long SCAN_PAUSE_NANOS = 50000000L;
+
     private final ConcurrentHashMap<Key, R> map = new ConcurrentHashMap<Key, R>();
     private final ReferenceQueue<Object> queue = new ReferenceQueue<Object>();
     private final AtomicInteger size = new AtomicInteger();
@@ -79,6 +83,8 @@ final class RequestRegistry<R extends RegistryEntry> {
     private final Consumer<R> onExpiry;
     /** Run when a key does not fit (the registry is full); may be null. */
     private final Runnable onOverflow;
+    /** Clock reading before which a full registry is not scanned again. */
+    private volatile long nextScan;
 
     /**
      * @param max          most keys held
@@ -100,6 +106,7 @@ final class RequestRegistry<R extends RegistryEntry> {
         this.clock = clock;
         this.onExpiry = onExpiry;
         this.onOverflow = onOverflow;
+        this.nextScan = clock.getAsLong();
     }
 
     /** @return number of keys held */
@@ -240,17 +247,24 @@ final class RequestRegistry<R extends RegistryEntry> {
 
     /**
      * Removes every {@linkplain RegistryEntry#evictable() evictable} request (one that is done), without calling the
-     * expiry callback.
+     * expiry callback. A scan that leaves at most 1/16 of the registry free is not repeated for
+     * {@link #SCAN_PAUSE_NANOS}: a table full of open requests must not cost every new key a scan.
      *
      * @return true when any key was removed
      */
     private boolean evict() {
+        if (clock.getAsLong() - nextScan < 0) {
+            return false;
+        }
         boolean any = false;
         for (R r : map.values()) {
             if (r.evictable() && !r.keyHandles().isEmpty()) {
                 remove(r);
                 any = true;
             }
+        }
+        if (max - size.get() <= max / 16) {
+            nextScan = clock.getAsLong() + SCAN_PAUSE_NANOS;
         }
         return any;
     }

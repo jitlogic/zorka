@@ -1,0 +1,291 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix families http.server.request.body.codec, http.server.response.body.codec, http.client.request.body.codec.
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: 7f1893c5aba1406fa566bd94fd61153b
+    template: Zorka http.codec
+    name: Zorka http.codec
+    description: 'Zabbix families http.server.request.body.codec, http.server.response.body.codec, http.client.request.body.codec. Passive checks: link either this template or "Zorka http.codec active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 0deaabc1c844450ca08aeafc58c7a517
+      name: http.server.request.body.codec calls
+      key: http.server.request.body.codec.calls[]
+      history: 10d
+    - uuid: 70bee2c1700e45c98bc8603964f423f4
+      name: http.server.request.body.codec errors
+      key: http.server.request.body.codec.errors[]
+      history: 10d
+    - uuid: debbaa21397b4cc58879cd404fa432ae
+      name: http.server.request.body.codec total time
+      key: http.server.request.body.codec.time[]
+      history: 10d
+      units: ms
+    - uuid: 3658ebddc45845de8bcefa8af68551bd
+      name: http.server.request.body.codec max time
+      key: http.server.request.body.codec.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 8277de9099e045d8a784274c584b4a04
+      name: http.server.request.body.codec average time (1 min)
+      key: http.server.request.body.codec.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 99608ae3860e4740bbb3154c6c6890fa
+      name: http.server.request.body.codec average time (5 min)
+      key: http.server.request.body.codec.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 03553e2556164f77bda463416586a945
+      name: http.server.request.body.codec average time (15 min)
+      key: http.server.request.body.codec.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 8bbbb06367cb47e985ac53b066ffa120
+      name: http.server.request.body.codec peak threads
+      key: http.server.request.body.codec.threads[]
+      history: 10d
+    - uuid: fdb5a5916b89485497567c0ef7763ad5
+      name: http.server.response.body.codec calls
+      key: http.server.response.body.codec.calls[]
+      history: 10d
+    - uuid: c9b5f0e13e294f9aa96316acd718c1ed
+      name: http.server.response.body.codec errors
+      key: http.server.response.body.codec.errors[]
+      history: 10d
+    - uuid: 01ca5adcab394f92a2055b3bc3cfc662
+      name: http.server.response.body.codec total time
+      key: http.server.response.body.codec.time[]
+      history: 10d
+      units: ms
+    - uuid: bce4e2178c5b40f8aecfea444ae33a9a
+      name: http.server.response.body.codec max time
+      key: http.server.response.body.codec.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: f1d754c0dd23441da32c372fac26722b
+      name: http.server.response.body.codec average time (1 min)
+      key: http.server.response.body.codec.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: bfe40ea6a9f2439dbf410d1df0c69e66
+      name: http.server.response.body.codec average time (5 min)
+      key: http.server.response.body.codec.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: a2b57871ce9b41a28ce3fd291adea8cc
+      name: http.server.response.body.codec average time (15 min)
+      key: http.server.response.body.codec.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: cbb5bb5078414ed5adae0f28a654a67d
+      name: http.server.response.body.codec peak threads
+      key: http.server.response.body.codec.threads[]
+      history: 10d
+    - uuid: 7b8591c4bf0e4eedb5c62d8fcc998330
+      name: http.client.request.body.codec calls
+      key: http.client.request.body.codec.calls[]
+      history: 10d
+    - uuid: 847081e08d224002a05ab88be04b9703
+      name: http.client.request.body.codec errors
+      key: http.client.request.body.codec.errors[]
+      history: 10d
+    - uuid: a3967f165c51496d903b53cdc4909692
+      name: http.client.request.body.codec total time
+      key: http.client.request.body.codec.time[]
+      history: 10d
+      units: ms
+    - uuid: 2dc3834b340f4a598135f8371b0e4d9d
+      name: http.client.request.body.codec max time
+      key: http.client.request.body.codec.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: cc3fb74fcaa446b199d532f24ea19fbb
+      name: http.client.request.body.codec average time (1 min)
+      key: http.client.request.body.codec.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 11915327e94c496286704eb8ecc85312
+      name: http.client.request.body.codec average time (5 min)
+      key: http.client.request.body.codec.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 53e47d7f78fe43bca9a2afbf3451360e
+      name: http.client.request.body.codec average time (15 min)
+      key: http.client.request.body.codec.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 32da99ca121f488ab648d369868cfd6f
+      name: http.client.request.body.codec peak threads
+      key: http.client.request.body.codec.threads[]
+      history: 10d
+  - uuid: 43051c692f694a578c5a596b96df82ea
+    template: Zorka http.codec active
+    name: Zorka http.codec active
+    description: 'Zabbix families http.server.request.body.codec, http.server.response.body.codec, http.client.request.body.codec. Active checks: link either this template or "Zorka http.codec", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 0e9297757cf848c0a1923f759ef07b97
+      name: http.server.request.body.codec calls
+      type: ZABBIX_ACTIVE
+      key: http.server.request.body.codec.calls[]
+      history: 10d
+    - uuid: fe055e894aa949069ce20a6f79bf959c
+      name: http.server.request.body.codec errors
+      type: ZABBIX_ACTIVE
+      key: http.server.request.body.codec.errors[]
+      history: 10d
+    - uuid: 860e520aeedc40928ce081e4724ad6d2
+      name: http.server.request.body.codec total time
+      type: ZABBIX_ACTIVE
+      key: http.server.request.body.codec.time[]
+      history: 10d
+      units: ms
+    - uuid: 98f0638d94a44330aef0c43abd88917b
+      name: http.server.request.body.codec max time
+      type: ZABBIX_ACTIVE
+      key: http.server.request.body.codec.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 788f7356654e4bd49a654e3937c58e09
+      name: http.server.request.body.codec average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: http.server.request.body.codec.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 504fa7880b0144c4a63099ac08556799
+      name: http.server.request.body.codec average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: http.server.request.body.codec.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: ac056e1497634b84bd1baebacc128b34
+      name: http.server.request.body.codec average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: http.server.request.body.codec.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: feeec5ef04644a18bcdac433ad06e8e9
+      name: http.server.request.body.codec peak threads
+      type: ZABBIX_ACTIVE
+      key: http.server.request.body.codec.threads[]
+      history: 10d
+    - uuid: 88ebc3eb7d1b4a489236028fc6c465ba
+      name: http.server.response.body.codec calls
+      type: ZABBIX_ACTIVE
+      key: http.server.response.body.codec.calls[]
+      history: 10d
+    - uuid: 6a0c01c2b2104235ab9dc3bbac2bda1b
+      name: http.server.response.body.codec errors
+      type: ZABBIX_ACTIVE
+      key: http.server.response.body.codec.errors[]
+      history: 10d
+    - uuid: 214aa3ddcc994420b57b4df4c4e5a292
+      name: http.server.response.body.codec total time
+      type: ZABBIX_ACTIVE
+      key: http.server.response.body.codec.time[]
+      history: 10d
+      units: ms
+    - uuid: 58403bb63edd4ea1b864e3205edcb7bd
+      name: http.server.response.body.codec max time
+      type: ZABBIX_ACTIVE
+      key: http.server.response.body.codec.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 4d3eea13cdac4cad89d7d26664be4f98
+      name: http.server.response.body.codec average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: http.server.response.body.codec.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: fdb3ef87253d4f5da84b0193e8f57275
+      name: http.server.response.body.codec average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: http.server.response.body.codec.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 7c9fa388ac324487adbf2316883f6574
+      name: http.server.response.body.codec average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: http.server.response.body.codec.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 33fae904745f49a99095e9218120795d
+      name: http.server.response.body.codec peak threads
+      type: ZABBIX_ACTIVE
+      key: http.server.response.body.codec.threads[]
+      history: 10d
+    - uuid: 70b51e0fa33b4c449a521a7525e41e3d
+      name: http.client.request.body.codec calls
+      type: ZABBIX_ACTIVE
+      key: http.client.request.body.codec.calls[]
+      history: 10d
+    - uuid: f07e009b6ac740fab4e1f4639d78340f
+      name: http.client.request.body.codec errors
+      type: ZABBIX_ACTIVE
+      key: http.client.request.body.codec.errors[]
+      history: 10d
+    - uuid: f69eeefe65a641a996fa6de83e10b888
+      name: http.client.request.body.codec total time
+      type: ZABBIX_ACTIVE
+      key: http.client.request.body.codec.time[]
+      history: 10d
+      units: ms
+    - uuid: f31710e76fe949b98a3951d412f29c1e
+      name: http.client.request.body.codec max time
+      type: ZABBIX_ACTIVE
+      key: http.client.request.body.codec.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: ce12775a1a974cca91ee18d3739d4f48
+      name: http.client.request.body.codec average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: http.client.request.body.codec.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: a1558aacc8b74d6d8450cac09733f1f6
+      name: http.client.request.body.codec average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: http.client.request.body.codec.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: ffa313c4270d406db423989e059e8aee
+      name: http.client.request.body.codec average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: http.client.request.body.codec.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: a16ef7d8e62b4e3d984e839660a69c3c
+      name: http.client.request.body.codec peak threads
+      type: ZABBIX_ACTIVE
+      key: http.client.request.body.codec.threads[]
+      history: 10d

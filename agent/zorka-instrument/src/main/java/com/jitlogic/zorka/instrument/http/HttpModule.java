@@ -2113,6 +2113,24 @@ public class HttpModule extends AgentModule {
         return key != null ? key : alias;
     }
 
+    /**
+     * Sets an attribute of the Async Span of the keyed client request that {@code alias} (registered by
+     * {@link #clientAlias}, or the key itself) names, with {@code http.trace}; nothing for a null value.
+     *
+     * @return true while that keyed request is open (also untraced); false for an unknown, claimed or ended one
+     */
+    public boolean setClientAttr(Object alias, String attrName, Object value) {
+        ClientSlot s = alias != null ? clients.get(alias) : null;
+        Object key = s != null && !s.isEnded() ? s.key() : null;
+        if (key == null) {
+            return false;
+        }
+        if (s.traced && value != null) {
+            ctx.tracer().asyncSpanAttr(key, attrName, value);
+        }
+        return true;
+    }
+
     /** @return the client key registry (for tests) */
     RequestRegistry<ClientSlot> clients() {
         return clients;

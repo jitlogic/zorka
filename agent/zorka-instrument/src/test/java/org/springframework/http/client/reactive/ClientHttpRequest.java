@@ -4,7 +4,7 @@ import org.springframework.http.HttpHeaders;
 import reactor.core.publisher.Mono;
 
 /** Test stub under Spring's name: the reactive client request a {@code ClientRequest} is written into. */
-public interface ClientHttpRequest {
+public interface ClientHttpRequest extends org.springframework.http.ReactiveHttpOutputMessage {
 
     HttpHeaders getHeaders();
 

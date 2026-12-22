@@ -4,6 +4,7 @@ import org.reactivestreams.Publisher;
 import org.springframework.core.ResolvableType;
 import org.springframework.core.codec.Encoder;
 import org.springframework.core.io.buffer.DataBuffer;
+import org.springframework.core.io.buffer.DataBufferFactory;
 import org.springframework.core.io.buffer.DefaultDataBuffer;
 import org.springframework.http.MediaType;
 import org.springframework.http.ReactiveHttpOutputMessage;
@@ -69,7 +70,7 @@ public class ServerSentEventHttpMessageWriter {
     }
 
     private List<DataBuffer> encodeEvent(CharSequence markup, Object data, ResolvableType dataType,
-                                         MediaType mediaType, Object factory, Map<String, Object> hints) {
+                                         MediaType mediaType, DataBufferFactory factory, Map<String, Object> hints) {
         List<DataBuffer> ret = new ArrayList<DataBuffer>();
         if (data instanceof String) {
             ret.add(encodeText(markup + "data:" + data + "\n\n"));

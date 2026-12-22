@@ -1,9 +1,10 @@
 package org.springframework.core.io.buffer;
 
-/** Test stub under Spring's name: a buffer over a byte array. */
+/** Fake of Spring's {@code DefaultDataBuffer}: bytes that {@link #consume} reads (then none are readable). */
 public class DefaultDataBuffer implements DataBuffer {
 
     private final byte[] bytes;
+    private int read;
 
     public DefaultDataBuffer(byte[] bytes) {
         this.bytes = bytes;
@@ -11,6 +12,13 @@ public class DefaultDataBuffer implements DataBuffer {
 
     @Override
     public int readableByteCount() {
-        return bytes.length;
+        return bytes.length - read;
+    }
+
+    /** @return the readable bytes as text, now read */
+    public String consume() {
+        String s = new String(bytes, read, bytes.length - read, java.nio.charset.StandardCharsets.UTF_8);
+        read = bytes.length;
+        return s;
     }
 }

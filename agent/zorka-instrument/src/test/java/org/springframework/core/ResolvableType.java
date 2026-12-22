@@ -1,5 +1,9 @@
 package org.springframework.core;
 
-/** Test stub under Spring's name (a parameter type of the codec methods). */
+/** Fake of Spring's {@code ResolvableType}: a marker type of the codec signatures. */
 public class ResolvableType {
+
+    public static ResolvableType forClass(Class<?> c) {
+        return new ResolvableType();
+    }
 }

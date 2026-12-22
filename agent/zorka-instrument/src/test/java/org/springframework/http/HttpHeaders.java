@@ -50,4 +50,14 @@ public class HttpHeaders {
     public int size() {
         return map.size();
     }
+
+    /** @return the {@code Content-Length}, or -1 when unknown */
+    public long getContentLength() {
+        String v = getFirst("Content-Length");
+        return v != null ? Long.parseLong(v) : -1L;
+    }
+
+    public void setContentLength(long length) {
+        set("Content-Length", Long.toString(length));
+    }
 }

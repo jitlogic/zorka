@@ -147,4 +147,46 @@ public class HttpClientAliasUnitTest {
         f.end(key, 200, null);
         assertEquals("200", f.attrs(onlyClientSpan()).get("http.response.status_code"));
     }
+
+    @Test
+    public void anAttributeThroughAnAliasReachesTheOpenKeyedSpanOnly() {
+        f = new KeyedClientFixture(true);
+        Object key = new Object(), alias = new Object();
+        f.begin(key, "http://svc/a", null);
+        assertTrue(f.http.clientAlias(key, alias));
+
+        assertTrue(f.http.setClientAttr(alias, "http.request.body.size", 42L));
+        assertTrue("the key itself", f.http.setClientAttr(key, "http.request.body.media_type", "application/json"));
+        assertFalse("unknown alias", f.http.setClientAttr(new Object(), "x", 1));
+        assertFalse(f.http.setClientAttr(null, "x", 1));
+        f.end(key, 200, null);
+        assertFalse("ended request", f.http.setClientAttr(alias, "http.request.body.size", 43L));
+
+        Map<String, Object> attrs = f.attrs(onlyClientSpan());
+        assertEquals(42L, attrs.get("http.request.body.size"));
+        assertEquals("application/json", attrs.get("http.request.body.media_type"));
+    }
+
+    @Test
+    public void anAttributeThroughAnUntracedAliasIsNotRecordedButTheRequestIsOpen() {
+        f = new KeyedClientFixture(true, "http.trace", "no");
+        Object key = new Object(), alias = new Object();
+        f.begin(key, "http://svc/a", null);
+        assertTrue(f.http.clientAlias(key, alias));
+
+        assertTrue(f.http.setClientAttr(alias, "http.request.body.size", 42L));
+        f.end(key, 200, null);
+        assertTrue(f.clientSpans().isEmpty());
+    }
+
+    @Test
+    public void aClaimedKeyIsNoKeyedRequestForAttributes() {
+        f = new KeyedClientFixture(true);
+        final Object key = new Object();
+        f.server(() -> f.outer(new HashMap<String, String>(), "http://svc/a", () -> {
+            f.claim(key);
+            assertFalse(f.http.setClientAttr(key, "http.request.body.size", 1L));
+            return null;
+        }));
+    }
 }

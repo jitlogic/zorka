@@ -66,6 +66,7 @@ user_agent.original
 http.route
 http.request.resend_count
 http.request.body.size
+http.response.body.size
 messaging.destination.partition.id
 messaging.kafka.offset
 messaging.batch.message_count

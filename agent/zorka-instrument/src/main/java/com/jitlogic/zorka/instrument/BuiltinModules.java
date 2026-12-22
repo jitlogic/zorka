@@ -19,6 +19,7 @@ import com.jitlogic.zorka.instrument.http.JdkClientModule;
 import com.jitlogic.zorka.instrument.http.JettyClientModule;
 import com.jitlogic.zorka.instrument.http.OkHttpModule;
 import com.jitlogic.zorka.instrument.http.SpringClientModule;
+import com.jitlogic.zorka.instrument.http.SpringCodecModule;
 import com.jitlogic.zorka.instrument.http.SpringMvcModule;
 import com.jitlogic.zorka.instrument.jdbc.Db2Module;
 import com.jitlogic.zorka.instrument.jdbc.H2Module;
@@ -89,6 +90,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("http/jetty-client", "com.jitlogic.zorka.instrument.http.JettyClientModule", ctx -> new JettyClientModule(ctx), "org.eclipse.jetty.client."),
             ModuleCatalog.entry("http/okhttp", "com.jitlogic.zorka.instrument.http.OkHttpModule", ctx -> new OkHttpModule(ctx), "okhttp3."),
             ModuleCatalog.entry("http/spring-client", "com.jitlogic.zorka.instrument.http.SpringClientModule", ctx -> new SpringClientModule(ctx), "org.springframework.http.client."),
+            ModuleCatalog.entry("http/spring-codec", "com.jitlogic.zorka.instrument.http.SpringCodecModule", ctx -> new SpringCodecModule(ctx), "org.springframework.web.servlet.mvc.method.annotation", "org.springframework.http.codec", "org.springframework.core.codec"),
             ModuleCatalog.entry("http/spring-mvc", "com.jitlogic.zorka.instrument.http.SpringMvcModule", ctx -> new SpringMvcModule(ctx), "org.springframework.web.servlet"),
             ModuleCatalog.entry("init", "com.jitlogic.zorka.instrument.agent.InitModule", ctx -> new InitModule(ctx)),
             ModuleCatalog.entry("jdbc/db2", "com.jitlogic.zorka.instrument.jdbc.Db2Module", ctx -> new Db2Module(ctx), "com.ibm.db2"),

@@ -49,6 +49,10 @@ http.request.cookie.<key>
 http.response.cookie.<key>
 http.request.param.<key>
 http.response.reason_phrase
+http.request.body.media_type
+http.response.body.media_type
+http.request.body.codec_duration
+http.response.body.codec_duration
 soap.request.envelope
 soap.action
 messaging.rabbitmq.message.delivery_mode
@@ -115,6 +119,9 @@ http.server.stream.duration
 http.client.connection.max
 http.client.connection.pending_requests
 http.client.connection.count
+http.server.request.body.codec.duration
+http.server.response.body.codec.duration
+http.client.request.body.codec.duration
 messaging.pulsar.nacked.messages
 messaging.pulsar.redelivered.messages
 messaging.kafka.consumer.lag
@@ -150,6 +157,9 @@ http.server.stream
 http.server.active_requests
 http.client
 http.client.pool
+http.server.request.body.codec
+http.server.response.body.codec
+http.client.request.body.codec
 jaxrs.server
 soap.server
 tomcat
