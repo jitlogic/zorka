@@ -248,6 +248,8 @@ RSocket.
 
 * `security.token.validation.duration`: the duration in seconds of bearer-token validations (JWT decode, opaque introspection), by `security.token.type`; invalid tokens and other failures are its errors with `error.type` = the exception class name (Zabbix family `security.token`).
 
+* `websocket.server.active_sessions`: the open WebSocket sessions of Spring WebSocket and Spring WebFlux servers (a gauge, no labels; Zabbix family `websocket.sessions`).
+
 * `http.client.connection.max`: the most connections an HTTP client pool may hold, per `http.client.connection.pool.name` (a gauge; Zabbix family `http.client.pool`).
 
 * `http.client.connection.pending_requests`: the requests of an HTTP client waiting for a connection of the pool, per `http.client.connection.pool.name` (a gauge; Zabbix family `http.client.pool`).
@@ -340,6 +342,8 @@ RSocket.
 
 * `security.token`: keys of `security.token.validation.duration`, as `security.authentication`: `security.token.calls|errors|time|max|avg1|avg5|avg15|threads[<type>]` and `security.token.discovery` (macro `{#TYPE}`); template `zorka_security.yaml`.
 
+* `websocket.sessions`: the key `websocket.sessions.value`, the number of open WebSocket sessions (metric `websocket.server.active_sessions`); template `zorka_websocket.yaml`.
+
 * `messaging.pulsar.nacked`: keys of `messaging.pulsar.nacked.messages`: `messaging.pulsar.nacked.count[<destination>,<group>]` and `messaging.pulsar.nacked.discovery` (macros `{#MESSAGING_DESTINATION_NAME}`, `{#MESSAGING_CONSUMER_GROUP_NAME}`); template `zorka_pulsar.yaml`.
 
 * `messaging.pulsar.redelivered`: keys of `messaging.pulsar.redelivered.messages`, as `messaging.pulsar.nacked`: `messaging.pulsar.redelivered.count[<destination>,<group>]`, `messaging.pulsar.redelivered.discovery`.
@@ -379,7 +383,7 @@ A Trace Type is the category of a Span; the technology is an attribute (`db.syst
 
 * `graphql`: a GraphQL operation; shown by `graphql.operation.name`, else `graphql.operation.type`.
 
-* `websocket`: a WebSocket exchange; shown by `url.path`.
+* `websocket`: an inbound WebSocket message or STOMP dispatch; shown by `url.path`, else `messaging.destination.name`.
 
 * `job`: a scheduled or batch job; shown by `job.name`.
 

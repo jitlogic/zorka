@@ -1,0 +1,30 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix family websocket.sessions.
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: e0f928a759d74c20b00b5299c544df7a
+    template: Zorka websocket
+    name: Zorka websocket
+    description: 'Zabbix family websocket.sessions. Passive checks: link either this template or "Zorka websocket active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: f4052a8b59c345cf8bba37d5d320758a
+      name: websocket.sessions open sessions
+      key: websocket.sessions.value[]
+      history: 10d
+  - uuid: 17c986585c7246e887f32401f2843ca4
+    template: Zorka websocket active
+    name: Zorka websocket active
+    description: 'Zabbix family websocket.sessions. Active checks: link either this template or "Zorka websocket", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: c83ea0eabff3447799e8aa31bcb86c80
+      name: websocket.sessions open sessions
+      type: ZABBIX_ACTIVE
+      key: websocket.sessions.value[]
+      history: 10d

@@ -41,6 +41,8 @@ public final class Actions {
                 hop(result, "fromExecutor");
                 hop(result, "virtual");
                 return "hopped";
+            case "upgrade":
+                return new UpgradeStrategy().upgrade(new Mutated(exchange), null, null, null);
             case "ext":
                 ext(exchange, (Ext) result.get("ext"));
                 return "ext";

@@ -53,7 +53,7 @@ public record UiProperties(Integer pageSize, List<FilterDef> filterDefs, Map<Str
         add(m, "messaging", "messaging.destination.name", "messaging.operation.name");
         add(m, "rpc", "rpc.method", "rpc.service");
         add(m, "graphql", "graphql.operation.name", "graphql.operation.type");
-        add(m, "websocket", "url.path");
+        add(m, "websocket", "url.path", "messaging.destination.name");
         add(m, "job", "job.name");
         add(m, "async", "code.function.name");
         add(m, "integration", "integration.endpoint", "integration.route");

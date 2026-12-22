@@ -1,0 +1,116 @@
+group http.client optional=no enabled=yes
+group http.server optional=no enabled=yes
+group websocket optional=no enabled=yes
+metric call http.client.request.duration unit=s zabbix=http.client labels=http.request.method,server.address,http.response.status_code group=http.client
+metric call http.server.request.duration unit=s zabbix=http.server labels=http.request.method,http.route,http.response.status_code group=http.server
+metric call http.server.stream.duration unit=s zabbix=http.server.stream labels=http.request.method,http.route,http.response.stream.close group=http.server
+metric gauge http.server.active_requests unit={request} zabbix=http.server.active_requests labels= group=http.server
+metric gauge websocket.server.active_sessions unit={session} zabbix=websocket.sessions labels= group=websocket
+requires http
+requires tracer
+sdef SERVLET_HTTP chain ENTER: custom | custom
+sdef SERVLET_HTTP chain ERROR: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
+sdef SERVLET_HTTP chain RETURN: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
+sdef SERVLET_HTTP chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | GetterProcessor{attrChain=["remoteUser"], dstField="USER", srcField="REQ"} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"servlet.info"="${THIS.servletInfo}"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"enduser.id"="USER"}, traceId="<null>", type=1}]}
+sdef SERVLET_HTTP group http.server
+sdef SERVLET_HTTP guard http.server
+sdef SERVLET_HTTP match 500: jakarta.servlet.Servlet/service  (Ljakarta/servlet/ServletRequest;Ljakarta/servlet/ServletResponse;**)V, [a=0x0000,f=0x101c]
+sdef SERVLET_HTTP match 500: javax.servlet.Servlet/service  (Ljavax/servlet/ServletRequest;Ljavax/servlet/ServletResponse;**)V, [a=0x0000,f=0x101c]
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(REQ, 1)
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(RESP, 2)
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(THIS, 0)
+sdef SERVLET_HTTP probe ENTER SpyTimeProbe(T1)
+sdef SERVLET_HTTP probe ERROR SpyReturnProbe(EX)
+sdef SERVLET_HTTP probe ERROR SpyTimeProbe(T2)
+sdef SERVLET_HTTP probe RETURN SpyTimeProbe(T2)
+sdef WEBSOCKET_FRAME chain ENTER: custom
+sdef WEBSOCKET_FRAME chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef WEBSOCKET_FRAME group websocket
+sdef WEBSOCKET_FRAME guard websocket.message
+sdef WEBSOCKET_FRAME match 500: reactor.netty.http.server.WebsocketServerOperations/onInboundNext  (Lio/netty/channel/ChannelHandlerContext;Ljava/lang/Object;**)V, [a=0x0000,f=0x0019]
+sdef WEBSOCKET_FRAME probe ENTER SpyArgProbe(MSG, 2)
+sdef WEBSOCKET_FRAME probe ENTER SpyArgProbe(THIS, 0)
+sdef WEBSOCKET_FRAME probe ENTER SpyTimeProbe(T1)
+sdef WEBSOCKET_FRAME probe ERROR SpyTimeProbe(T2)
+sdef WEBSOCKET_FRAME probe RETURN SpyTimeProbe(T2)
+sdef WEBSOCKET_MESSAGE chain ENTER: custom
+sdef WEBSOCKET_MESSAGE chain ERROR: custom
+sdef WEBSOCKET_MESSAGE chain RETURN: custom
+sdef WEBSOCKET_MESSAGE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef WEBSOCKET_MESSAGE group websocket
+sdef WEBSOCKET_MESSAGE guard websocket.message
+sdef WEBSOCKET_MESSAGE match 500: org.springframework.web.socket.WebSocketHandler/handleMessage  (Lorg/springframework/web/socket/WebSocketSession;Lorg/springframework/web/socket/WebSocketMessage;**)V, [a=0x0001,f=0x101c]
+sdef WEBSOCKET_MESSAGE probe ENTER SpyArgProbe(SESSION, 1)
+sdef WEBSOCKET_MESSAGE probe ENTER SpyArgProbe(THIS, 0)
+sdef WEBSOCKET_MESSAGE probe ENTER SpyTimeProbe(T1)
+sdef WEBSOCKET_MESSAGE probe ERROR SpyReturnProbe(EX)
+sdef WEBSOCKET_MESSAGE probe ERROR SpyTimeProbe(T2)
+sdef WEBSOCKET_MESSAGE probe RETURN SpyTimeProbe(T2)
+sdef WEBSOCKET_MESSAGE_CAUGHT chain ENTER: custom
+sdef WEBSOCKET_MESSAGE_CAUGHT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef WEBSOCKET_MESSAGE_CAUGHT group websocket
+sdef WEBSOCKET_MESSAGE_CAUGHT match 500: org.springframework.web.socket.handler.ExceptionWebSocketHandlerDecorator/tryCloseWithError  (Lorg/springframework/web/socket/WebSocketSession;Ljava/lang/Throwable;**)V, [a=0x0000,f=0x0019]
+sdef WEBSOCKET_MESSAGE_CAUGHT probe ENTER SpyArgProbe(EX, 1)
+sdef WEBSOCKET_MESSAGE_CAUGHT probe ENTER SpyTimeProbe(T1)
+sdef WEBSOCKET_MESSAGE_CAUGHT probe ERROR SpyTimeProbe(T2)
+sdef WEBSOCKET_MESSAGE_CAUGHT probe RETURN SpyTimeProbe(T2)
+sdef WEBSOCKET_REACTIVE_SESSION chain RETURN: custom
+sdef WEBSOCKET_REACTIVE_SESSION chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef WEBSOCKET_REACTIVE_SESSION group websocket
+sdef WEBSOCKET_REACTIVE_SESSION match 500: org.springframework.web.reactive.socket.adapter.AbstractWebSocketSession/<init>  (**)V, [a=0x0004,f=0x0019]
+sdef WEBSOCKET_REACTIVE_SESSION probe ENTER SpyTimeProbe(T1)
+sdef WEBSOCKET_REACTIVE_SESSION probe ERROR SpyTimeProbe(T2)
+sdef WEBSOCKET_REACTIVE_SESSION probe RETURN SpyArgProbe(SESSION, 0)
+sdef WEBSOCKET_REACTIVE_SESSION probe RETURN SpyTimeProbe(T2)
+sdef WEBSOCKET_SESSION chain ENTER: custom
+sdef WEBSOCKET_SESSION chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef WEBSOCKET_SESSION group websocket
+sdef WEBSOCKET_SESSION guard websocket.session
+sdef WEBSOCKET_SESSION match 500: org.springframework.web.socket.WebSocketHandler/afterConnectionEstablished  (Lorg/springframework/web/socket/WebSocketSession;**)V, [a=0x0001,f=0x101c]
+sdef WEBSOCKET_SESSION probe ENTER SpyArgProbe(SESSION, 1)
+sdef WEBSOCKET_SESSION probe ENTER SpyTimeProbe(T1)
+sdef WEBSOCKET_SESSION probe ERROR SpyTimeProbe(T2)
+sdef WEBSOCKET_SESSION probe RETURN SpyTimeProbe(T2)
+sdef WEBSOCKET_STOMP chain ENTER: custom
+sdef WEBSOCKET_STOMP chain ERROR: custom
+sdef WEBSOCKET_STOMP chain RETURN: custom
+sdef WEBSOCKET_STOMP chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef WEBSOCKET_STOMP group websocket
+sdef WEBSOCKET_STOMP guard websocket.stomp
+sdef WEBSOCKET_STOMP match 500: org.springframework.messaging.simp.annotation.support.SimpAnnotationMethodMessageHandler/handleMatch  (**)**, [a=0x0004,f=0x0019]
+sdef WEBSOCKET_STOMP probe ENTER SpyArgProbe(HM, 2)
+sdef WEBSOCKET_STOMP probe ENTER SpyArgProbe(MSG, 4)
+sdef WEBSOCKET_STOMP probe ENTER SpyTimeProbe(T1)
+sdef WEBSOCKET_STOMP probe ERROR SpyReturnProbe(EX)
+sdef WEBSOCKET_STOMP probe ERROR SpyTimeProbe(T2)
+sdef WEBSOCKET_STOMP probe RETURN SpyTimeProbe(T2)
+sdef WEBSOCKET_STOMP_ERROR chain ENTER: custom
+sdef WEBSOCKET_STOMP_ERROR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef WEBSOCKET_STOMP_ERROR group websocket
+sdef WEBSOCKET_STOMP_ERROR match 500: org.springframework.messaging.handler.invocation.AbstractMethodMessageHandler/processHandlerMethodException  (Lorg/springframework/messaging/handler/HandlerMethod;Ljava/lang/Exception;Lorg/springframework/messaging/Message;**)V, [a=0x0004,f=0x0019]
+sdef WEBSOCKET_STOMP_ERROR probe ENTER SpyArgProbe(EX, 2)
+sdef WEBSOCKET_STOMP_ERROR probe ENTER SpyTimeProbe(T1)
+sdef WEBSOCKET_STOMP_ERROR probe ERROR SpyTimeProbe(T2)
+sdef WEBSOCKET_STOMP_ERROR probe RETURN SpyTimeProbe(T2)
+sdef WEBSOCKET_UPGRADE chain ENTER: custom
+sdef WEBSOCKET_UPGRADE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef WEBSOCKET_UPGRADE group websocket
+sdef WEBSOCKET_UPGRADE match 500: org.springframework.web.reactive.socket.server.RequestUpgradeStrategy/upgrade  (Lorg/springframework/web/server/ServerWebExchange;**)**, [a=0x0001,f=0x101c]
+sdef WEBSOCKET_UPGRADE probe ENTER SpyArgProbe(EXCHANGE, 1)
+sdef WEBSOCKET_UPGRADE probe ENTER SpyTimeProbe(T1)
+sdef WEBSOCKET_UPGRADE probe ERROR SpyTimeProbe(T2)
+sdef WEBSOCKET_UPGRADE probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.proxy.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger org.springframework.messaging.simp
+trigger org.springframework.web.reactive.socket
+trigger org.springframework.web.socket
+trigger reactor.netty.http.server

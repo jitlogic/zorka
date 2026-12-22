@@ -116,6 +116,7 @@ netty.eventloop.pending_tasks
 netty.server.connection.count
 graphql.server.request.duration
 http.server.stream.duration
+websocket.server.active_sessions
 http.client.connection.max
 http.client.connection.pending_requests
 http.client.connection.count
@@ -177,3 +178,4 @@ messaging.rabbitmq.returns
 security.authentication
 security.authorization
 security.token
+websocket.sessions

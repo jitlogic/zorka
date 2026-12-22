@@ -41,7 +41,7 @@ class UiPropertiesTest {
         "messaging|messaging.destination.name,messaging.operation.name",
         "rpc|rpc.method,rpc.service",
         "graphql|graphql.operation.name,graphql.operation.type",
-        "websocket|url.path",
+        "websocket|url.path,messaging.destination.name",
         "job|job.name",
         "async|code.function.name",
         "integration|integration.endpoint,integration.route",

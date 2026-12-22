@@ -227,6 +227,10 @@ options: [gRPC](../probes/grpc.md);
 * `libs/rsocket` - RSocket requesters and responders of rsocket-core with Spring Messaging (Probe Group `rsocket`);
 Module Triggers: `io.rsocket`, `org.springframework.messaging.rsocket`; options: [RSocket](../probes/rsocket.md);
 
+* `libs/websocket` - Spring WebSocket and STOMP messages, Reactor Netty WebSocket frames and the open-session gauge
+(Probe Group `websocket`); Module Triggers: `org.springframework.web.socket`, `org.springframework.web.reactive.socket`,
+`org.springframework.messaging.simp`, `reactor.netty.http.server`; options: [WebSocket](../probes/websocket.md);
+
 * `libs/hystrix` - Netflix Hystrix command tracing; Module Trigger: `com.netflix.hystrix`; no options page;
 
 * `lang/clojure` - Clojure support (tracer exclusions, Zabbix metadata tag); Module Trigger: `clojure`;
