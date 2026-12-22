@@ -22,6 +22,7 @@ import com.jitlogic.zorka.common.ZorkaService;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.util.TlsContextBuilder;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
+import com.jitlogic.zorka.common.util.ZorkaUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -109,7 +110,7 @@ public class TcpService implements Runnable, ZorkaService {
     /**
      * Opens socket and starts agent thread.
      */
-    public void start() {
+    public synchronized void start() {
         if (!running) {
             try {
                 socket = createSocket();
@@ -133,35 +134,33 @@ public class TcpService implements Runnable, ZorkaService {
 
 
     /**
-     * Stops agent thread and closes socket.
+     * Closes the socket and stops agent thread. A thread that doesn't end within a second is left to end by itself.
      */
-    @SuppressWarnings("deprecation")
-    public void stop() {
+    public synchronized void stop() {
         if (running) {
             running = false;
+            Thread t = thread;
+            ServerSocket s = socket;
+            thread = null;
+            socket = null;
             try {
-                if (socket != null) {
-                    socket.close();
-                    socket = null;
-                }
-                for (int i = 0; i < 100; i++) {
-                    try {
-                        Thread.sleep(10);
-                    } catch (InterruptedException e) {
-                    }
-                    if (thread == null) {
-                        return;
-                    }
-                }
-
-                log.warn("ZORKA-{} thread didn't stop after 1000 milliseconds. Shutting down forcibly.", prefix);
-
-                synchronized (this) {
-                    thread.stop();
-                    thread = null;
+                if (s != null) {
+                    s.close(); // unblocks accept()
                 }
             } catch (IOException e) {
-                log.error("I/O error in zabbix core main loop: {}", e.getMessage());
+                log.error("I/O error while closing ZORKA-{}-main socket: {}", prefix, e.getMessage());
+            }
+            if (t != null) {
+                t.interrupt();
+                try {
+                    t.join(1000);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                if (t.isAlive()) {
+                    log.warn("ZORKA-{}-main thread didn't stop within 1000 milliseconds. Leaving it to end by itself.",
+                            prefix);
+                }
             }
         }
     }
@@ -177,22 +176,17 @@ public class TcpService implements Runnable, ZorkaService {
     public void shutdown() {
         log.info("Shutting down {} agent ...", prefix);
         stop();
-        if (socket != null) {
-            try {
-                socket.close();
-            } catch (IOException e) {
-            }
-            socket = null;
-        }
     }
 
 
     @Override
     public void run() {
-        while (running) {
-            Socket sock;
+        // Own reference: a thread that outlives stop() must not accept on the socket of a later start().
+        ServerSocket s = socket;
+        while (running && s != null && !s.isClosed()) {
+            Socket sock = null;
             try {
-                sock = socket.accept();
+                sock = s.accept();
                 if (!allowedAddr(sock)) {
                     log.warn("Illegal '{}' connection attempt from '{}'.", prefix, sock.getInetAddress());
                     sock.close();
@@ -200,16 +194,18 @@ public class TcpService implements Runnable, ZorkaService {
                     Runnable r = sessionFactory.getSession(sock);
                     if (r != null) {
                         executor.execute(r);
+                    } else {
+                        ZorkaUtil.close(sock);
                     }
                 }
             } catch (Exception e) {
-                if (running) {
+                if (running && !s.isClosed()) {
                     log.error("Error occured when handling {} connection", prefix, e);
                 }
+                // no session took the connection over (e.g. the pool rejected it)
+                ZorkaUtil.close(sock);
             }
         }
-
-        thread = null;
     }
 
 
