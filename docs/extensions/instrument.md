@@ -590,8 +590,9 @@ do nothing, and a carrier or key of the application that fails never makes them 
 
 * A Span made from a parent keeps the parent's trace state and baggage, and they go out with the headers: `tracestate`
   in the W3C mode, `uberctx-*` in the Jaeger mode (the B3 modes write neither). That is so also for an Async Span begun
-  inside another Span, such as the client and producer Spans of Kafka, Pulsar, gRPC, RSocket, AMQP 1.0 and the async
-  HTTP clients.
+  inside another Span, such as the client and producer Spans of Kafka, Pulsar, gRPC, AMQP 1.0 and the async HTTP
+  clients. RSocket requester Spans are the exception: in every propagation mode they send only one Zipkin tracing entry
+  (`message/x.rsocket.tracing-zipkin.v0`: the ids and the sampling flags), so neither `tracestate` nor `uberctx-*`.
 
 **Get and duration** read an Async Span at its end, for metrics counted once per Span:
 
