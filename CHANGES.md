@@ -58,6 +58,8 @@ Zorka 3.0.0 (unreleased)
   thread monitor, tracer and metrics outputs, `/metrics`) on reload: no more duplicates after `zorka.reload[]`;
 * metrics outputs carry `local.pid` and `local.host` labels (drop them with `metrics.attr.exclude`);
 * `tracer.propagation = jaeger` works (it aborted `tracer.bsh`);
+* traces continued from a 64-bit trace id reach zico (they were sent without `X-Zorka-Trace-ID` and rejected), and
+  128-bit trace ids with a zero upper half are continued (a new trace was started);
 * LDAP searches with filter arguments (`InitialDirContext.search(String, String, Object[], SearchControls)`) record
   the formatted filter as `db.statement` (it went to an attribute `FILTER`);
 * the agent's HTTP server (e.g. Prometheus `/metrics`) sent malformed responses after the first one on a kept-alive

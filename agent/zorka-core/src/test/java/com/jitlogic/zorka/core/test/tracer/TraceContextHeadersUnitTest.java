@@ -143,6 +143,46 @@ public class TraceContextHeadersUnitTest {
         assertEquals(DJM_JAEGER | F_SAMPLE, ds.getFlags());
     }
 
+    /** A 64-bit trace id left-padded to 128 bits. */
+    private static final String PADDED = "0000000000000000463ac35c9f6413ad";
+
+    private static void assertPadded(DTraceContext ds) {
+        assertNotNull(ds);
+        assertEquals(PADDED, ds.getTraceIdHex());
+        assertEquals(SID, ds.getSpanIdHex());
+    }
+
+    @Test
+    public void inboundTraceparentWithZeroUpperHalfIsContinued() {
+        assertPadded(inbound(null, "traceparent", "00-" + PADDED + "-" + SID + "-01"));
+    }
+
+    @Test
+    public void inboundSingleB3WithZeroUpperHalfIsContinued() {
+        assertPadded(inbound(null, "b3", PADDED + "-" + SID + "-1"));
+    }
+
+    @Test
+    public void inboundMultiB3WithZeroUpperHalfIsContinued() {
+        assertPadded(inbound(null, "x-b3-traceid", PADDED, "x-b3-spanid", SID));
+    }
+
+    @Test
+    public void inboundUberWithZeroUpperHalfIsContinued() {
+        assertPadded(inbound(null, "uber-trace-id", PADDED + ":" + SID + ":0000000000000000:01"));
+    }
+
+    @Test
+    public void inboundAllZeroTraceIdIsNoContext() {
+        String zero32 = "00000000000000000000000000000000", zero16 = "0000000000000000";
+        assertNull(inbound(null, "traceparent", "00-" + zero32 + "-" + SID + "-01"));
+        for (String zero : new String[] { zero32, zero16 }) {
+            assertNull(inbound(null, "b3", zero + "-" + SID + "-1"));
+            assertNull(inbound(null, "x-b3-traceid", zero, "x-b3-spanid", SID));
+            assertNull(inbound(null, "uber-trace-id", zero + ":" + SID + ":0000000000000000:01"));
+        }
+    }
+
     @Test
     public void inboundWithoutContextOrUnparseableIsNull() {
         assertNull(inbound(null, "accept", "*/*"));

@@ -1,0 +1,77 @@
+package com.jitlogic.zorka.core.test.spy;
+
+import com.jitlogic.zorka.common.http.HttpHandler;
+import com.jitlogic.zorka.common.http.HttpMessage;
+import com.jitlogic.zorka.common.tracedata.DTraceContext;
+import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
+import com.jitlogic.zorka.common.tracedata.TraceMarker;
+import com.jitlogic.zorka.common.tracedata.TraceRecord;
+import com.jitlogic.zorka.common.util.ZorkaConfig;
+import com.jitlogic.zorka.core.spy.output.LTraceHttpOutput;
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+
+/** The {@code X-Zorka-Trace-ID} header of a trace sent to zico, by the trace id of the Span's context. */
+public class LTraceHttpOutputTraceIdUnitTest {
+
+    /** Sends one trace with the given trace id and returns the trace id header of the request. */
+    private static String traceIdHeader(long traceId1, long traceId2) {
+        final List<HttpMessage> requests = new ArrayList<HttpMessage>();
+        HttpHandler zico = new HttpHandler() {
+            @Override
+            public HttpMessage handle(HttpMessage message) {
+                requests.add(message);
+                return HttpMessage.RESP(200, "");
+            }
+        };
+        Map<String, String> conf = new HashMap<String, String>();
+        conf.put("http.qlen", "0");     // submit() sends on the caller's thread
+        conf.put("http.retries", "0");
+        SymbolRegistry reg = new SymbolRegistry();
+        LTraceHttpOutput output = new LTraceHttpOutput(new ZorkaConfig(new Properties()), conf, reg, zico);
+
+        TraceRecord tr = new TraceRecord();
+        tr.setClassId(reg.symbolId("com.example.Foo"));
+        tr.setMethodId(reg.symbolId("bar"));
+        tr.setSignatureId(reg.symbolId("()V"));
+        TraceMarker marker = new TraceMarker(tr, reg.symbolId("trace"), 1L);
+        marker.setDstate(new DTraceContext(traceId1, traceId2, 0L, 0xb7ad6b7169203331L, 1L, 0));
+        tr.setMarker(marker);
+        output.submit(tr);
+
+        List<HttpMessage> traces = new ArrayList<HttpMessage>();
+        for (HttpMessage req : requests) {
+            if (req.getUri().endsWith("/submit/trc")) traces.add(req);
+        }
+        assertEquals("trace requests", 1, traces.size());
+        return traces.get(0).getHeader("X-Zorka-Trace-ID");
+    }
+
+    @Test
+    public void sixtyFourBitTraceIdIsSentAs16Digits() {
+        assertEquals("00000ac35c9f6413", traceIdHeader(0x00000ac35c9f6413L, 0L));
+    }
+
+    @Test
+    public void traceIdWithZeroUpperHalfIsSentAs32Digits() {
+        assertEquals("0000000000000000463ac35c9f6413ad", traceIdHeader(0L, 0x463ac35c9f6413adL));
+    }
+
+    @Test
+    public void fullWidthTraceIdIsSentAs32Digits() {
+        assertEquals("0af7651916cd43dd8448eb211c80319c", traceIdHeader(0x0af7651916cd43ddL, 0x8448eb211c80319cL));
+    }
+
+    @Test
+    public void zeroTraceIdSendsNoHeader() {
+        assertNull(traceIdHeader(0L, 0L));
+    }
+}

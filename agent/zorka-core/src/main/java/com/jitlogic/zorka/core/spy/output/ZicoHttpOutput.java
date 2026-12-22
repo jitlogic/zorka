@@ -109,8 +109,10 @@ public abstract class ZicoHttpOutput extends ZorkaAsyncThread<SymbolicRecord> {
                 HDR_ZORKA_SESSION_ID, sessionID,
                 HDR_ZORKA_SESSION_RESET, ""+reset,
                 "Content-Type", ZORKA_CBOR_CONTENT_TYPE);
-        if (traceId1 != 0 && traceId2 != 0) {
-            req.header("X-Zorka-Trace-ID", ZorkaUtil.hex(traceId1, traceId2));
+        if ((traceId1 | traceId2) != 0) {
+            // 16 or 32 digits, as DTraceContext.getTraceIdHex() writes the id
+            req.header(HDR_ZORKA_TRACE_ID,
+                    traceId2 != 0 ? ZorkaUtil.hex(traceId1, traceId2) : ZorkaUtil.hex(traceId1));
         }
         HttpMessage res = httpClient.handle(req);
         if (res.getStatus() < 300) {

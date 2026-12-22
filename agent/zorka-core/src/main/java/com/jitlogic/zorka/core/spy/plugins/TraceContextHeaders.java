@@ -210,7 +210,8 @@ public final class TraceContextHeaders {
             }
         }
 
-        if (traceId1 == 0) {
+        // a 64-bit id padded to 128 bits has a zero upper half (traceId1) and is a valid id
+        if (traceId1 == 0 && traceId2 == 0) {
             log.warn("Incomplete trace context headers (zipkin, multiheader)");
             return null;
         }
