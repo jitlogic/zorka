@@ -1237,3 +1237,10 @@ org.springframework.core.annotation|AnnotationFilter$1|matches|(Ljava/lang/Class
 org.springframework.boot.context.properties.source|ConfigurationPropertyName$ElementType|allowsFastEqualityCheck|()Z
 org.springframework.beans.factory.support|AbstractBeanFactory|isFactoryBean|(Ljava/lang/String;)Z
 org.springframework.kafka.core|DefaultKafkaProducerFactory$CloseSafeProducer|close|(Ljava/time/Duration;)V
+org.springframework.beans.factory.support|AbstractBeanFactory|isSingleton|(Ljava/lang/String;)Z
+org.springframework.boot.loader.jar|NestedJarFile|getJarEntry|(Ljava/lang/String;)Ljava/util/jar/JarEntry;
+org.springframework.boot.loader.jar|NestedJarFile|hasEntry|(Ljava/lang/String;)Z
+org.springframework.boot.loader.zip|FileDataBlock|read|(Ljava/nio/ByteBuffer;J)I
+org.springframework.kafka.core|DefaultKafkaProducerFactory$CloseSafeProducer$1|onCompletion|(Lorg/apache/kafka/clients/producer/RecordMetadata;Ljava/lang/Exception;)V
+org.springframework.kafka.support|LogIfLevelEnabled|log|(Ljava/util/function/Supplier;)V
+org.springframework.boot.loader.zip|DataBlock|readFully|(Ljava/nio/ByteBuffer;J)V

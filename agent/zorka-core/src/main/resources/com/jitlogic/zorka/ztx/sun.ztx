@@ -577,3 +577,4 @@ sun.nio.ch|SocketChannelImpl|translateInterestOps|(I)I
 sun.nio.ch|SocketChannelImpl|write|([Ljava/nio/ByteBuffer;II)J
 sun.nio.ch|NioSocketImpl$2|write|([BII)V
 sun.nio.ch|NioSocketImpl$1|read|([BII)I
+sun.util|PreHashedMap|get|(Ljava/lang/Object;)Ljava/lang/Object;

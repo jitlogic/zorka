@@ -34,3 +34,4 @@ org.springframework.amqp.rabbit.connection|CachingConnectionFactory$ChannelCachi
 org.springframework.amqp.support.converter|MessagingMessageConverter|fromMessage|(Lorg/springframework/amqp/core/Message;)Ljava/lang/Object;
 org.springframework.amqp.rabbit.listener|BlockingQueueConsumer|nextMessage|(J)Lorg/springframework/amqp/core/Message;
 org.springframework.amqp.support.converter|MessagingMessageConverterAdapter|extractPayload|(Lorg/springframework/amqp/core/Message;)Ljava/lang/Object;
+org.springframework.amqp.rabbit.listener|BlockingQueueConsumer|commitIfNecessary|(Z)Z

@@ -366,3 +366,5 @@ org.apache.activemq.artemis.core.client.impl|ClientSessionImpl|handleReceiveMess
 org.apache.activemq.artemis.core.protocol.core.impl.wireformat|SessionBindingQueryResponseMessage_V3|decodeRest|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
 org.apache.activemq.artemis.core.remoting.impl.netty|ActiveMQChannelHandler|channelRead|(Lio/netty/channel/ChannelHandlerContext;Ljava/lang/Object;)V
 org.apache.activemq.artemis.core.protocol.core.impl.wireformat|SessionBindingQueryResponseMessage_V4|decodeRest|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+org.apache.activemq.artemis.core.client.impl|ClientSessionImpl|addressQuery|(Lorg/apache/activemq/artemis/api/core/SimpleString;)Lorg/apache/activemq/artemis/api/core/client/ClientSession$AddressQuery;
+org.apache.activemq.artemis.core.protocol.core.impl|ActiveMQSessionContext|addressQuery|(Lorg/apache/activemq/artemis/api/core/SimpleString;)Lorg/apache/activemq/artemis/api/core/client/ClientSession$AddressQuery;

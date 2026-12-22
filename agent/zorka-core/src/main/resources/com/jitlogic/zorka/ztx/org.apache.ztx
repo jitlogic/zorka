@@ -1986,3 +1986,13 @@ org.apache.catalina.connector|Request|recycle|()V
 org.apache.coyote.http11|Http11OutputBuffer|init|(Lorg/apache/tomcat/util/net/SocketWrapperBase;)V
 org.apache.tomcat.util.buf|UDecoder|convert|(Lorg/apache/tomcat/util/buf/ByteChunk;Lorg/apache/tomcat/util/buf/EncodedSolidusHandling;)V
 org.apache.coyote|Response|sendHeaders|()V
+org.apache.catalina.connector|CoyoteAdapter|checkRecycled|(Lorg/apache/coyote/Request;Lorg/apache/coyote/Response;)V
+org.apache.coyote.http11|Http11OutputBuffer|recycle|()V
+org.apache.coyote|AbstractProcessor|recycle|()V
+org.apache.tomcat.util.net|NioEndpoint$PollerEvent|reset|(Lorg/apache/tomcat/util/net/NioEndpoint$NioSocketWrapper;I)V
+org.apache.tomcat.util.net|SocketWrapperBase|takeCurrentProcessor|()Ljava/lang/Object;
+org.apache.tomcat.util.threads|TaskQueue|poll|(JLjava/util/concurrent/TimeUnit;)Ljava/lang/Object;
+org.apache.tomcat.util.threads|ThreadPoolExecutor$Worker|lock|()V
+org.apache.tomcat.util.threads|ThreadPoolExecutor$Worker|unlock|()V
+org.apache.tomcat.util.net|NioEndpoint$Poller|add|(Lorg/apache/tomcat/util/net/NioEndpoint$NioSocketWrapper;I)V
+org.apache.tomcat.util.net|NioEndpoint$NioSocketWrapper|registerReadInterest|()V
