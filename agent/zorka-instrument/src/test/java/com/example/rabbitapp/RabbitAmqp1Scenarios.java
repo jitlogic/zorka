@@ -81,7 +81,8 @@ public final class RabbitAmqp1Scenarios {
      *       getters throw.</li>
      *   <li>{@code outcome} ({@code ACCEPTED}, {@code REJECTED}, {@code RELEASED}), {@code failure} (a failed send),
      *       {@code sendFails} ({@code publish} throws).</li>
-     *   <li>{@code sameMessage}: publishes the first message {@code count} times.</li>
+     *   <li>{@code sameMessage}: publishes the first message {@code count} times. With {@code beforeOutcomes} all
+     *       publishes happen while the first Async Span is open; without it an outcome may come between them.</li>
      *   <li>{@code beforeOutcomes}: a {@code Runnable} run after the publishes, before any outcome.</li>
      * </ul>
      * Result: {@code thrown} (class names), {@code callbacks}, {@code sameContexts} (each callback got the context the

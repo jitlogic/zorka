@@ -144,7 +144,9 @@ public class RabbitAmqp1PublishUnitTest extends RabbitTestBase {
 
     @Test
     public void aMessagePublishedTwiceWhileOpenIsOneSpanAndCountedOnce() {
-        Map<String, Object> r = publish(opts("address", "/queues/q", "count", 2, "sameMessage", true));
+        // Holds the outcomes until both publishes are done: else an outcome may end the Span before the second publish.
+        Map<String, Object> r = publish(opts("address", "/queues/q", "count", 2, "sameMessage", true,
+            "beforeOutcomes", (Runnable) () -> { }));
 
         assertEquals(2, r.get("callbacks"));
         assertEquals(Boolean.TRUE, r.get("sameContexts"));
