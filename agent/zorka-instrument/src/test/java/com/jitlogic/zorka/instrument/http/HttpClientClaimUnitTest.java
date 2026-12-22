@@ -111,6 +111,7 @@ public class HttpClientClaimUnitTest {
             f.claim(a);
             return 200;
         }));
+        KeyedClientFixture.pastGrace(f.http, a);
         f.server(() -> f.outer(new HashMap<String, String>(), "http://svc/b", () -> {
             assertTrue(f.http.claimClientRequest(b));
             return 201;

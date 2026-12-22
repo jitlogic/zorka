@@ -33,8 +33,6 @@ import com.jitlogic.zorka.api.SpyProcessor;
  */
 public class SpringClientModule extends AgentModule {
 
-    /** Response field: the response as unwrapped, null for a response whose status needs I/O. */
-
     public SpringClientModule(ModuleContext ctx) {
         super(ctx);
         HttpModule http = ctx.require(HttpModule.class);

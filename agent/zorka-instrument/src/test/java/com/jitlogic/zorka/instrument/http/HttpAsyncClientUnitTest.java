@@ -133,6 +133,7 @@ public class HttpAsyncClientUnitTest {
         f.server(() -> {
             f.begin(a, "http://svc/a", null);
             f.end(a, 200, null);
+            KeyedClientFixture.pastGrace(f.http, a);
             f.begin(b, "http://svc/b", null);
             f.end(b, 201, null);
         });
@@ -140,6 +141,23 @@ public class HttpAsyncClientUnitTest {
         assertEquals(f.clientSpans().toString(), 2, f.clientSpans().size());
         assertEquals(1L, f.zabbix("http.client.calls[GET,svc,200]"));
         assertEquals(1L, f.zabbix("http.client.calls[GET,svc,201]"));
+    }
+
+    @Test
+    public void aLateBeginWithinTheGraceOpensNothingInAFullRegistry() {
+        f = new KeyedClientFixture(true, "tracer.async.max", "1");
+        final Object a = new Object(), b = new Object();
+        f.server(() -> {
+            f.begin(a, "http://svc/a", null);
+            f.end(a, 200, null);
+            f.begin(b, "http://svc/b", null);
+            f.end(b, 201, null);
+            f.begin(a, "http://svc/a", null);
+            f.end(a, 200, null);
+        });
+
+        assertEquals("200", f.attrs(onlyClientSpan()).get("http.response.status_code"));
+        assertEquals(1L, f.zabbix("http.client.calls[]"));
     }
 
     @Test

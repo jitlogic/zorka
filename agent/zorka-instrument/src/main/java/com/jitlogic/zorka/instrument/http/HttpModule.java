@@ -1789,7 +1789,8 @@ public class HttpModule extends AgentModule {
      * Claims a wire client's per-request object (a connection, an exchange) for the calling thread's open client
      * request: a later begin on the key opens nothing, also on another thread or after that request ended, and the
      * key's status and resends go to that request while it is open. Claims are weak, bounded by
-     * {@code tracer.async.max} and expire after {@code tracer.async.timeout}.
+     * {@code tracer.async.max} and expire after {@code tracer.async.timeout}. Exception, under overload: a full registry
+     * drops the keys of requests that ended more than 1 s ago, and a begin on such a key opens a new request.
      *
      * @return true when the key is now claimed for the thread's request; false without an open request, for a null
      * key, a key claimed or open already, or a full registry
@@ -1820,7 +1821,8 @@ public class HttpModule extends AgentModule {
      * request captured for its wire calls into the carrier, if any (never over a context the carrier holds).
      * Otherwise it opens a keyed request: with {@code http.trace}, an {@code http} Async Span under the key with the
      * client attributes, and the trace context injected into the carrier in {@code carrierField} (null: none). It
-     * ends at {@link #asyncClientEnd}, once.
+     * ends at {@link #asyncClientEnd}, once. A begin in a registry full of open or just-ended (1 s) requests is not
+     * recorded.
      */
     public SpyProcessor asyncClientBegin(final String keyField, final String carrierField, final CarrierAccess access) {
         return rec -> {
@@ -1994,10 +1996,11 @@ public class HttpModule extends AgentModule {
 
     /**
      * The end of a keyed request, once (later ends change nothing; the key stays known, so a later begin on it opens
-     * nothing): status ({@code statusField}, else the last one reported), {@code http.request.resend_count}, the
-     * error rule of the client begin points ({@code errorField}: an exception; else a status of 400 or more is the
-     * {@code error.type}), the end of the Async Span and one {@code http.client.request.duration} from its begin
-     * (also with {@code http.trace} off). On a claimed key it only reports the status. Null fields are allowed.
+     * nothing, unless the registry was full more than 1 s after the end and dropped it): status ({@code statusField},
+     * else the last one reported), {@code http.request.resend_count}, the error rule of the client begin points
+     * ({@code errorField}: an exception; else a status of 400 or more is the {@code error.type}), the end of the Async
+     * Span and one {@code http.client.request.duration} from its begin (also with {@code http.trace} off). On a claimed
+     * key it only reports the status. Null fields are allowed.
      */
     public SpyProcessor asyncClientEnd(final String keyField, final String statusField, final String errorField) {
         return rec -> {

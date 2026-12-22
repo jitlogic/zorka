@@ -17,6 +17,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.Assert.assertTrue;
+
 /**
  * Keyed client requests and claimed keys through the real submitter and guard ({@link NestedCalls}) with the
  * definitions of {@code test/http-ext} on {@code com.example.http.KeyedCalls}; every submitted Span captured.
@@ -62,6 +64,13 @@ public final class KeyedClientFixture implements AutoCloseable {
                 }
             });
         }
+    }
+
+    /** Ages the ended request of {@code key} past its re-begin grace, so that a full registry may drop it. */
+    static void pastGrace(HttpModule http, Object key) {
+        ClientSlot s = http.clients().get(key);
+        assertTrue("no ended request under the key", s != null && s.isEnded());
+        s.endedAt.addAndGet(-ClientSlot.REBEGIN_GRACE_NANOS - 1);
     }
 
     public Object call(String sdef, String method, Object[] args, NestedCalls.Body body) {

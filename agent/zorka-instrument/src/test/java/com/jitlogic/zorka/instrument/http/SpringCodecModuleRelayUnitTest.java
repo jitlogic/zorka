@@ -177,6 +177,7 @@ public class SpringCodecModuleRelayUnitTest extends CodecTestBase {
             Object flow = call("ReactiveScenarios", "client", "j2", false, "a");
             held.add(flow);
             call("ReactiveScenarios", "respond", flow);
+            KeyedClientFixture.pastGrace(f.module(HttpModule.class), ((Map<?, ?>) flow).get("request"));
         }
 
         assertEquals(10L, zabbix("http.client.request.body.codec.calls[]"));

@@ -13,7 +13,7 @@ The Probe Group `http.server` traces and counts the HTTP requests a JVM serves. 
 one call in `http.server.request.duration`, however many begin points it passes: a request that enters through the
 Tomcat engine valve and then reaches a servlet is begun by the valve, and the servlet's Probe runs as an inner call
 of it. Its settings are read by Module `http`, which the container Modules (`apache/catalina`, `servers/jetty`,
-`servers/undertow`, `servers/wls`, `servers/grizzly`), `libs/spring5`, `http/spring-mvc` and `libs/webflux` create; Module `http` is
+`servers/undertow`, `servers/wls`, `servers/grizzly`), `http/spring-mvc` and `libs/webflux` create; Module `http` is
 itself created by its Module Triggers `javax.servlet` and `jakarta.servlet`.
 
 ## Key and default

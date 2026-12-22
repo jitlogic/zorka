@@ -19,7 +19,7 @@ package com.jitlogic.zorka.instrument.http;
 
 import java.lang.ref.WeakReference;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * One client request: the open request of a thread (begun by an outer begin point or, without one, by a wire
@@ -28,6 +28,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * status and resends to it from other threads until it ends.
  */
 final class ClientSlot extends RegistryEntry {
+
+    /** How long after its end a request stays in a full registry to block a late re-begin of its keys (1 s). */
+    static final long REBEGIN_GRACE_NANOS = 1000000000L;
 
     final long start;
     final String method;
@@ -54,7 +57,8 @@ final class ClientSlot extends RegistryEntry {
     /** Attributes the wire calls of a thread request reported for its Span, set when it ends (name to value). */
     private Map<String, Object> attrs;
 
-    private final AtomicBoolean ended = new AtomicBoolean();
+    /** {@link System#nanoTime()} of the end, never 0 once ended; 0 while the request is open. */
+    final AtomicLong endedAt = new AtomicLong();
 
     ClientSlot(long start, String method, String address, boolean wire, boolean injectAtWire, boolean traced) {
         this(start, method, address, wire, injectAtWire, traced, null);
@@ -85,11 +89,12 @@ final class ClientSlot extends RegistryEntry {
 
     /** @return true for the one call that ends the request */
     boolean end() {
-        return ended.compareAndSet(false, true);
+        long now = System.nanoTime();
+        return endedAt.compareAndSet(0, now != 0 ? now : 1);
     }
 
     boolean isEnded() {
-        return ended.get();
+        return endedAt.get() != 0;
     }
 
     /** Counts one attempt (a wire call, a hop of an async client); safe from any thread. */
@@ -129,10 +134,14 @@ final class ClientSlot extends RegistryEntry {
         return key != null || isEnded();
     }
 
-    /** An ended request is held only to block a late re-begin of its keys: it gives way to a new key first. */
+    /**
+     * An ended request is held only to block a late re-begin of its keys: it gives way to a new key once it ended more
+     * than {@link #REBEGIN_GRACE_NANOS} ago (such a re-begin follows the end at once).
+     */
     @Override
     boolean evictable() {
-        return isEnded();
+        long at = endedAt.get();
+        return at != 0 && System.nanoTime() - at > REBEGIN_GRACE_NANOS;
     }
 
     /** A keyed request is lost with its key; a collected alias ({@link HttpModule#clientAlias}) only loses itself. */
