@@ -271,7 +271,8 @@ public class DispatchingSubmitter implements SpySubmitter {
                     faults.error(e, processor);
                     continue;
                 }
-                log.error("Error processing record %s (on processor %s, stage=%s)", e, record, processor, stage);
+                log.error("Error processing record {} (on processor {}, stage={})",
+                        ZorkaUtil.castString(record), ZorkaUtil.castString(processor), stage, e);
             }
         }
 

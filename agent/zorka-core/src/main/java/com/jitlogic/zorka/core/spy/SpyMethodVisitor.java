@@ -297,7 +297,7 @@ public class SpyMethodVisitor extends MethodVisitor {
 
         // Emit trace probe if required
         if (tracing) {
-            log.debug("Will trace method: %s.%s", className, methodName);
+            log.debug("Will trace method: {}.{}", className, methodName);
             stackDelta = max(stackDelta, emitTraceEnter(
                     symbolRegistry.symbolId(className),
                     symbolRegistry.symbolId(methodName),

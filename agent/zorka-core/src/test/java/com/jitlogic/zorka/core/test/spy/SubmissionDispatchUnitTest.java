@@ -18,6 +18,7 @@
 package com.jitlogic.zorka.core.test.spy;
 
 import com.jitlogic.zorka.api.SpyProcessor;
+import com.jitlogic.zorka.core.test.dyn.GlueFixtures;
 import com.jitlogic.zorka.core.test.spy.support.TestCollector;
 import com.jitlogic.zorka.core.test.spy.support.TestSpyTransformer;
 import com.jitlogic.zorka.core.test.support.ZorkaFixture;
@@ -28,7 +29,13 @@ import com.jitlogic.zorka.core.spy.SpySubmitter;
 
 import org.junit.Before;
 import org.junit.Test;
+import org.slf4j.impl.MemoryTrapper;
+import org.slf4j.impl.ZorkaLogLevel;
+import org.slf4j.impl.ZorkaLoggerFactory;
+import org.slf4j.impl.ZorkaTrapper;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -211,6 +218,74 @@ public class SubmissionDispatchUnitTest extends ZorkaFixture {
         assertSame("existing context is found under the new definition", actx, found);
         assertEquals(actx.getId(), found.getId());
         assertSame(a2, actx.getSpyDefinition());
+    }
+
+
+    /**
+     * Submits a call whose entry chain has a processor that throws, followed by the collector, and asserts that the
+     * chain went on and that there is one error line naming the processor and the stage, with the exception attached.
+     *
+     * @param e0 value fetched into the record
+     * @return the error line
+     */
+    private String submitToThrowingProcessor(Object e0) {
+        RuntimeException boom = new RuntimeException("boom");
+        SpyProcessor thrower = new SpyProcessor() {
+            @Override
+            public Map<String, Object> process(Map<String, Object> record) {
+                throw boom;
+            }
+
+            @Override
+            public String toString() {
+                return "ThrowingProcessor";
+            }
+        };
+        SpyDefinition sdef = engine.add(spy.instance("x").onEnter(spy.fetchTime("E0"), thrower, collector));
+        SpyContext ctx = engine.lookup(new SpyContext(sdef, "com.TClass", "tMethod", "()V", 1));
+
+        MemoryTrapper trapper = new MemoryTrapper();
+        ZorkaTrapper oldTrapper = ZorkaLoggerFactory.getInstance().swapTrapper(trapper);
+        trapper.drain();
+
+        List<MemoryTrapper.TrapperMessage> errors = new ArrayList<MemoryTrapper.TrapperMessage>();
+        try {
+            submitter.submit(ON_ENTER, ctx.getId(), SF_IMMEDIATE, new Object[]{e0});
+
+            for (MemoryTrapper.TrapperMessage m : trapper.getAll()) {
+                if (m.getLogLevel() == ZorkaLogLevel.ERROR
+                        && DispatchingSubmitter.class.getSimpleName().equals(m.getTag())) {
+                    errors.add(m);
+                }
+            }
+        } finally {
+            ZorkaLoggerFactory.getInstance().swapTrapper(oldTrapper);
+        }
+
+        assertEquals("the collector still gets the record", 1, collector.size());
+        assertEquals(errors.toString(), 1, errors.size());
+
+        String msg = errors.get(0).getMsg();
+        assertTrue(msg, msg.contains("(on processor ThrowingProcessor, stage=" + ON_ENTER + ")"));
+        assertSame(boom, errors.get(0).getE());
+        return msg;
+    }
+
+
+    @Test
+    public void testFailedProcessorGivesErrorWithRecordProcessorStageAndException() throws Exception {
+        String msg = submitToThrowingProcessor("plain");
+
+        assertTrue(msg, msg.startsWith("Error processing record {"));
+        assertTrue(msg, msg.contains("E0=plain"));
+    }
+
+
+    @Test
+    public void testFailedProcessorGivesErrorAlsoForUnprintableRecord() throws Exception {
+        String msg = submitToThrowingProcessor(new GlueFixtures.Hostile());
+
+        assertTrue(msg, msg.startsWith("Error processing record <ERR: "));
     }
 
 

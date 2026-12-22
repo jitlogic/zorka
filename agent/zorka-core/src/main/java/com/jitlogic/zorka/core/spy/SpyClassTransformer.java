@@ -351,7 +351,7 @@ public class SpyClassTransformer implements ClassFileTransformer {
             List<SpyDefinition> found = new ArrayList<SpyDefinition>();
 
             if (log.isTraceEnabled()) {
-                log.trace("Encountered class: %s", className);
+                log.trace("Encountered class: {}", className);
             }
 
             long st1 = System.nanoTime();
@@ -379,7 +379,7 @@ public class SpyClassTransformer implements ClassFileTransformer {
                 long tt1 = System.nanoTime();
 
                 if (log.isDebugEnabled()) {
-                    log.debug("Transforming class: %s (sdefs found: %d; tracer match: %b)", className, found.size(), tracerMatch);
+                    log.debug("Transforming class: {} (sdefs found: {}; tracer match: {})", className, found.size(), tracerMatch);
                 }
 
                 boolean doComputeFrames = computeFrames && (cbf[7] >= (byte) 0x32);

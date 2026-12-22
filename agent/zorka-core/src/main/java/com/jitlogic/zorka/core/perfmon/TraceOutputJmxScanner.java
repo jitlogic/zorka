@@ -99,8 +99,8 @@ public class TraceOutputJmxScanner extends JmxScanner implements Runnable, Label
 
         long t2 = System.nanoTime();
 
-        log.info("Scanner %s execution took " + (t2 - t1) / 1000000L
-            + " milliseconds to execute. Collected samples: " + samples.size());
+        log.info("Scanner {} execution took {} milliseconds to execute. Collected samples: {}",
+                label, (t2 - t1) / 1000000L, samples.size());
 
         AgentDiagnostics.inc(AgentDiagnostics.PMON_TIME, t2 - t1);
         AgentDiagnostics.inc(AgentDiagnostics.PMON_PACKETS_SENT);

@@ -23,12 +23,20 @@ import com.jitlogic.zorka.common.tracedata.PerfRecord;
 import com.jitlogic.zorka.common.tracedata.PerfSample;
 import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
 import com.jitlogic.zorka.common.util.ObjectInspector;
+import com.jitlogic.zorka.core.perfmon.JmxScanner;
 import com.jitlogic.zorka.core.perfmon.TraceOutputJmxScanner;
 import com.jitlogic.zorka.core.perfmon.QueryDef;
 import com.jitlogic.zorka.core.test.support.ZorkaFixture;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
+import org.slf4j.LoggerFactory;
+import org.slf4j.impl.MemoryTrapper;
+import org.slf4j.impl.ZorkaLogLevel;
+import org.slf4j.impl.ZorkaLoggerFactory;
+import org.slf4j.impl.ZorkaTrapper;
+import org.slf4j.impl.ZorkaTrapperLogger;
+import org.slf4j.spi.LocationAwareLogger;
 
 import javax.management.ObjectName;
 import java.util.ArrayList;
@@ -91,6 +99,41 @@ public class JmxAttrScanUnitTest extends ZorkaFixture {
             Metric metric = agentInstance.getMetricsRegistry().getMetric(sample.getMetricId());
             Assert.assertTrue("Template should have non-zero metric ID", metric.getTemplate().getId() > 0);
         }
+    }
+
+
+    @Test
+    public void testScanCycleLogsTheScannerName() throws Exception {
+        TraceOutputJmxScanner scanner = perfmon.scanner("TEST",
+                new QueryDef("test", "test:type=TestJmx,*", "name").get("Nom")
+                        .metric(perfmon.metric("","test", "test", "test", "gauge")));
+        ObjectInspector.setField(scanner, "output", out);
+
+        MemoryTrapper trapper = new MemoryTrapper();
+        ZorkaTrapper oldTrapper = ZorkaLoggerFactory.getInstance().swapTrapper(trapper);
+        trapper.drain();
+
+        ZorkaTrapperLogger logger = (ZorkaTrapperLogger) LoggerFactory.getLogger(JmxScanner.class);
+        int oldLevel = logger.getLogLevel();
+        logger.setLogLevel(LocationAwareLogger.INFO_INT);
+
+        List<String> lines = new ArrayList<String>();
+        try {
+            scanner.runCycle(100);
+
+            for (MemoryTrapper.TrapperMessage m : trapper.getAll()) {
+                if (m.getLogLevel() == ZorkaLogLevel.INFO && JmxScanner.class.getSimpleName().equals(m.getTag())) {
+                    lines.add(m.getMsg());
+                }
+            }
+        } finally {
+            logger.setLogLevel(oldLevel);
+            ZorkaLoggerFactory.getInstance().swapTrapper(oldTrapper);
+        }
+
+        Assert.assertEquals(lines.toString(), 1, lines.size());
+        Assert.assertTrue(lines.get(0), lines.get(0).startsWith("Scanner TEST execution took "));
+        Assert.assertFalse(lines.get(0), lines.get(0).contains("%s"));
     }
 
 
