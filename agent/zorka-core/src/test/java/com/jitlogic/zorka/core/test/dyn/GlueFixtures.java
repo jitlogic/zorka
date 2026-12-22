@@ -93,6 +93,25 @@ public final class GlueFixtures {
         }
     }
 
+    /** {@code getMessage} throws, so {@code toString} does too: the exception cannot be printed. */
+    public static class Hostile extends RuntimeException {
+        @Override
+        public String getMessage() {
+            throw new IllegalStateException("hostile");
+        }
+    }
+
+    /** A {@link Failing} receiver whose exceptions cannot be printed. */
+    public static class HostileThrower {
+        public String boom() {
+            throw new Hostile();
+        }
+
+        public int count() {
+            throw new Hostile();
+        }
+    }
+
     public static class PublicBase {
         public String name() {
             return "base";

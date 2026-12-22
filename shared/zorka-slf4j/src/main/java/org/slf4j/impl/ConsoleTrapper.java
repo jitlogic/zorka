@@ -13,7 +13,7 @@ public class ConsoleTrapper implements ZorkaTrapper {
 
         for (Object val : vals) {
             if (sb.length() > 0) sb.append(sep);
-            sb.append(""+val);
+            sb.append(ZorkaTrapperLogger.safeToString(val));
         }
 
         return sb.toString();
@@ -25,8 +25,8 @@ public class ConsoleTrapper implements ZorkaTrapper {
         } else {
             try {
                 return String.format(message, args);
-            } catch (Exception e) {
-                return "Invalid format '" + message + "' [" + join(",", args) + "]: " + e;
+            } catch (Throwable e) {
+                return "Invalid format '" + message + "' [" + join(",", args) + "]: " + ThrowableText.text(e);
             }
         }
     }
@@ -44,12 +44,16 @@ public class ConsoleTrapper implements ZorkaTrapper {
 
         if (e != null) {
             sb.append(" [");
-            sb.append(e.toString());
+            sb.append(ThrowableText.text(e));
             sb.append("]");
 
             StringWriter sw = new StringWriter(512);
             PrintWriter pw = new PrintWriter(sw);
-            e.printStackTrace(pw);
+            try {
+                e.printStackTrace(pw);
+            } catch (Throwable ignored) {
+                // a cause or suppressed exception cannot be printed: what was written until here stays
+            }
             sb.append("\n");
             sb.append(sw.toString());
         }

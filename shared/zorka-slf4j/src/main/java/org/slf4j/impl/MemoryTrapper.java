@@ -59,7 +59,7 @@ public class MemoryTrapper implements ZorkaTrapper {
 
         @Override
         public String toString() {
-            return String.valueOf(logLevel) + ' ' + tag + ' ' + msg + ' ' + e;
+            return String.valueOf(logLevel) + ' ' + tag + ' ' + msg + ' ' + ThrowableText.text(e);
         }
     }
 

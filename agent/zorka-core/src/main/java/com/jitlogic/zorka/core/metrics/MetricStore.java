@@ -18,6 +18,7 @@ package com.jitlogic.zorka.core.metrics;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.core.ext.Extension;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyRegistry;
+import com.jitlogic.zorka.common.util.ThrowableUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -318,7 +319,7 @@ public final class MetricStore {
                 o.task.run();
             } catch (Throwable e) {
                 if (o.warned.compareAndSet(false, true)) {
-                    log.warn("Metric observer failed (logged once per observer): " + e, e);
+                    log.warn("Metric observer failed (logged once per observer): " + ThrowableUtil.text(e), e);
                 }
             }
         }

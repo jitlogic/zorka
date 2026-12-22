@@ -22,6 +22,9 @@ import com.jitlogic.zorka.core.test.dyn.DynFixtures.ByReturn;
 import com.jitlogic.zorka.core.test.dyn.DynFixtures.Named;
 import com.jitlogic.zorka.core.test.dyn.DynFixtures.Person;
 import com.jitlogic.zorka.core.test.dyn.DynFixtures.Pet;
+import com.jitlogic.zorka.core.test.dyn.GlueFixtures.Failing;
+import com.jitlogic.zorka.core.test.dyn.GlueFixtures.Hostile;
+import com.jitlogic.zorka.core.test.dyn.GlueFixtures.HostileThrower;
 import org.junit.Test;
 
 import java.io.ByteArrayInputStream;
@@ -141,6 +144,29 @@ public class DynUnitTest {
         assertWarnings(1);
         assertTrue(warnings.get(0), warnings.get(0).contains("boom"));
         assertEquals("the method keeps working", "same", dyn.call(impl, "same"));
+    }
+
+    @Test
+    public void testTargetExceptionThatCannotBePrintedReturnsNullWithOneWarning() {
+        for (int i = 0; i < 3; i++) {
+            assertNull(dyn.call(new HostileThrower(), "boom"));
+        }
+        assertWarnings(1);
+        assertTrue(warnings.get(0), warnings.get(0).contains(Hostile.class.getName()));
+    }
+
+    @Test
+    public void testProxyReturnsDefaultWhenTheTargetExceptionCannotBePrinted() {
+        Failing f = dyn.as(Failing.class, new HostileThrower());
+
+        for (int i = 0; i < 3; i++) {
+            assertNull(f.boom());
+            assertEquals(0, f.count());
+        }
+        assertWarnings(2);
+        for (String warning : warnings) {
+            assertTrue(warning, warning.contains(Hostile.class.getName()));
+        }
     }
 
     @Test

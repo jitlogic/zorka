@@ -198,7 +198,16 @@ public class SyslogTrapper extends ZorkaAsyncThread<String> implements ZorkaTrap
         if (e == null) {
             log(logLevel.getSeverity(), defaultFacility, tag, msg);
         } else {
-            log(logLevel.getSeverity(), defaultFacility, tag, msg + ": " + e.getMessage());
+            log(logLevel.getSeverity(), defaultFacility, tag, msg + ": " + messageOf(e));
+        }
+    }
+
+    /** The message of an application exception, its class name when the message cannot be read. */
+    private static String messageOf(Throwable e) {
+        try {
+            return e.getMessage();
+        } catch (Throwable t) {
+            return e.getClass().getName();
         }
     }
 }

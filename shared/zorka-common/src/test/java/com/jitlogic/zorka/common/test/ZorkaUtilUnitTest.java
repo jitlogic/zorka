@@ -130,5 +130,26 @@ public class ZorkaUtilUnitTest {
         assertEquals("127.0.0.1", ipv4("foobar", "127.0.0.1"));
     }
 
+    /** {@code getMessage} throws. */
+    private static class Hostile extends RuntimeException {
+        @Override
+        public String getMessage() {
+            throw new IllegalStateException("hostile");
+        }
+    }
 
+    private static Object throwingToString(final RuntimeException e) {
+        return new Object() {
+            @Override
+            public String toString() {
+                throw e;
+            }
+        };
+    }
+
+    @Test
+    public void testCastStringOfAnObjectWhoseToStringThrows() {
+        Assert.assertEquals("<ERR: boom>", ZorkaUtil.castString(throwingToString(new IllegalStateException("boom"))));
+        Assert.assertEquals("<ERR: null>", ZorkaUtil.castString(throwingToString(new Hostile())));
+    }
 }

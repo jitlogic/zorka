@@ -280,7 +280,7 @@ public class ZorkaTrapperLogger extends MarkerIgnoringBase implements ZorkaLogge
         return sb.toString();
     }
 
-    private static String safeToString(Object o) {
+    static String safeToString(Object o) {
         try {
             return String.valueOf(o);
         } catch (Throwable t) {

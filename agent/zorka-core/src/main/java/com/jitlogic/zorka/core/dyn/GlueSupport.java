@@ -17,6 +17,8 @@
 
 package com.jitlogic.zorka.core.dyn;
 
+import com.jitlogic.zorka.common.util.ThrowableUtil;
+
 import java.lang.reflect.Method;
 
 /**
@@ -30,12 +32,12 @@ public final class GlueSupport {
 
     /** An exception thrown by the target of method {@code idx}: one warning, then the glue returns a default. */
     public static void failed(Exception e, GlueContext ctx, int idx) {
-        ctx.warnOnce(idx, describe(ctx, idx) + " failed: " + e);
+        ctx.warnOnce(idx, describe(ctx, idx) + " failed: " + ThrowableUtil.text(e));
     }
 
     /** A {@link LinkageError} (a signature type that cannot be resolved, for example), as {@link #failed(Exception, GlueContext, int)}. */
     public static void failed(LinkageError e, GlueContext ctx, int idx) {
-        ctx.warnOnce(idx, describe(ctx, idx) + " failed: " + e);
+        ctx.warnOnce(idx, describe(ctx, idx) + " failed: " + ThrowableUtil.text(e));
     }
 
     private static String describe(GlueContext ctx, int idx) {
@@ -49,7 +51,7 @@ public final class GlueSupport {
             DynImpl dyn = ctx.dyn();
             return dyn.convert(m.getReturnType(), dyn.invoke(receiver, m.getName(), args, false));
         } catch (RuntimeException | LinkageError e) {
-            ctx.warnOnce(idx, describe(ctx, idx) + " failed: " + e);
+            ctx.warnOnce(idx, describe(ctx, idx) + " failed: " + ThrowableUtil.text(e));
             return null;
         }
     }

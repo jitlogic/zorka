@@ -168,6 +168,37 @@ public class MetricStoreUnitTest {
         }
     }
 
+    /** {@code getMessage} throws, so {@code toString} does too: the exception cannot be printed. */
+    private static class Hostile extends RuntimeException {
+        @Override
+        public String getMessage() {
+            throw new IllegalStateException("hostile");
+        }
+    }
+
+    @Test
+    public void testObserversRunOnAfterOneThrowsAnExceptionThatCannotBePrinted() {
+        final AtomicInteger runs = new AtomicInteger();
+        store.onCollect(new Runnable() {
+            public void run() {
+                throw new Hostile();
+            }
+        });
+        store.onCollect(new Runnable() {
+            public void run() {
+                runs.incrementAndGet();
+            }
+        });
+
+        try (MetricLogCapture log = new MetricLogCapture()) {
+            store.runObservers();
+            store.runObservers();
+
+            assertEquals(2, runs.get());
+            assertEquals(1, log.lines(ZorkaLogLevel.WARN, Hostile.class.getName()).size());
+        }
+    }
+
     @Test
     public void testRemovedObserverDoesNotRun() {
         final AtomicInteger runs = new AtomicInteger();

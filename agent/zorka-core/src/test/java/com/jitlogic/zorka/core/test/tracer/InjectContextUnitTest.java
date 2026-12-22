@@ -218,6 +218,32 @@ public class InjectContextUnitTest extends ZorkaFixture {
         assertEquals(errors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
     }
 
+    /** {@code getMessage} throws, so {@code toString} does too: the exception cannot be printed. */
+    private static class Hostile extends RuntimeException {
+        @Override
+        public String getMessage() {
+            throw new IllegalStateException("hostile");
+        }
+    }
+
+    @Test
+    public void setThrowingAnExceptionThatCannotBePrintedIsSkippedToo() {
+        parent(DFM_W3C | F_SAMPLE);
+        long errors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
+
+        inject(DFK_CLIENT, new MapCarrierAccess() {
+            @Override
+            public void set(Object carrier, String name, String value) {
+                throw new Hostile();
+            }
+        });
+
+        assertTrue(carrier.isEmpty());
+        assertNotNull(child());
+        assertEquals("CLIENT", attr("span.kind"));
+        assertEquals(errors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+    }
+
     @Test
     public void throwingGetIsSkippedAndSpanIsStillRecorded() {
         parent(DFM_W3C | F_SAMPLE);

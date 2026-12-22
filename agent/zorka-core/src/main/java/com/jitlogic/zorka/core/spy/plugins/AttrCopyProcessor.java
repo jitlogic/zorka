@@ -21,6 +21,7 @@ import com.jitlogic.zorka.api.AttrCopy;
 import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.common.util.StringMatcher;
+import com.jitlogic.zorka.common.util.ThrowableUtil;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.core.spy.TracerLib;
 import org.slf4j.Logger;
@@ -81,7 +82,7 @@ public class AttrCopyProcessor implements SpyProcessor {
         } catch (Exception | LinkageError e) {
             if (!warned) {
                 warned = true;
-                log.warn("Cannot copy attributes of " + spec.getSrc() + ": " + e);
+                log.warn("Cannot copy attributes of " + spec.getSrc() + ": " + ThrowableUtil.text(e));
             }
         }
         return rec;

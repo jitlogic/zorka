@@ -134,6 +134,20 @@ public class DynGlueUnitTest {
         assertTrue(warnings.toString(), warnings.get(0).contains("boom") || warnings.get(1).contains("boom"));
     }
 
+    @Test
+    public void testTargetExceptionThatCannotBePrintedReturnsDefaultWithOneWarning() {
+        Failing f = dyn.as(Failing.class, new HostileThrower());
+
+        for (int i = 0; i < 3; i++) {
+            assertNull(f.boom());
+            assertEquals(0, f.count());
+        }
+        assertWarnings(2);
+        for (String warning : warnings) {
+            assertTrue(warning, warning.contains(Hostile.class.getName()));
+        }
+    }
+
     // ---- conversions ------------------------------------------------------------------------------------------
 
     @Test

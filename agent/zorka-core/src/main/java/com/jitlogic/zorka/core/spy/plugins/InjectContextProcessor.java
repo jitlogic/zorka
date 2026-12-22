@@ -20,6 +20,7 @@ import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.common.tracedata.DTraceContext;
 import com.jitlogic.zorka.common.tracedata.TraceMarker;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
+import com.jitlogic.zorka.common.util.ThrowableUtil;
 import com.jitlogic.zorka.core.spy.Tracer;
 import com.jitlogic.zorka.core.spy.ltracer.LTraceHandler;
 import com.jitlogic.zorka.core.spy.ltracer.TraceHandler;
@@ -162,7 +163,7 @@ public class InjectContextProcessor implements SpyProcessor {
         } catch (Throwable e) {
             if (!logged) {
                 logged = true;
-                log.debug("Trace context not written to " + carrier.getClass().getName() + ": " + e);
+                log.debug("Trace context not written to " + carrier.getClass().getName() + ": " + ThrowableUtil.text(e));
             }
         }
     }

@@ -152,15 +152,12 @@ public class FileTrapper extends ZorkaAsyncThread<String> implements ZorkaTrappe
 
         if (e != null) {
             sb.append(" [");
-            sb.append(e.toString());
+            sb.append(ThrowableUtil.text(e));
             sb.append("]");
 
             if (logExceptions) {
-                StringWriter sw = new StringWriter(512);
-                PrintWriter pw = new PrintWriter(sw);
-                e.printStackTrace(pw);
                 sb.append("\n");
-                sb.append(sw.toString());
+                sb.append(ThrowableUtil.stackTraceText(e));
             }
         }
 
@@ -192,8 +189,8 @@ public class FileTrapper extends ZorkaAsyncThread<String> implements ZorkaTrappe
         } else {
             try {
                 return String.format(message, args);
-            } catch (Exception e) {
-                return "Invalid format '" + message + "' [" + ZorkaUtil.join(",", args) + "]: " + e;
+            } catch (Throwable e) {
+                return "Invalid format '" + message + "' [" + ZorkaUtil.join(",", args) + "]: " + ThrowableUtil.text(e);
             }
         }
     }

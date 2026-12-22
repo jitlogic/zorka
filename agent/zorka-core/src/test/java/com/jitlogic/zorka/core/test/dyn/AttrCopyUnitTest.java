@@ -568,6 +568,29 @@ public class AttrCopyUnitTest {
         assertEquals(list("a=ok"), attrs);
     }
 
+    /** {@code getMessage} throws, so {@code toString} does too: the exception cannot be printed. */
+    private static class Hostile extends RuntimeException {
+        @Override
+        public String getMessage() {
+            throw new IllegalStateException("hostile");
+        }
+    }
+
+    @Test
+    public void testNeverThrowsOnAnExceptionThatCannotBePrinted() {
+        Object bomb = new Object() {
+            @Override
+            public String toString() {
+                throw new Hostile();
+            }
+        };
+
+        run(AttrCopy.map("SRC"), mapOf("a", bomb));
+        run(AttrCopy.map("SRC"), mapOf("a", "ok"));
+
+        assertEquals(list("a=ok"), attrs);
+    }
+
     @Test
     public void testMissingMethodIsADynMiss() {
         run(AttrCopy.named("headerNames", "noSuchMethod", "SRC"), new Req().add("a", "1"));

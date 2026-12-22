@@ -19,6 +19,7 @@ package com.jitlogic.zorka.core.dyn;
 import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.common.util.ObjectInspector;
 import com.jitlogic.zorka.common.util.ReflectionCache;
+import com.jitlogic.zorka.common.util.ThrowableUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -162,7 +163,7 @@ public final class DynImpl implements Dyn {
             if (rethrow) {
                 throw unchecked(ex.getCause());
             }
-            warnOnce(e, "Method " + name + " of " + obj.getClass().getName() + " threw " + ex.getCause());
+            warnOnce(e, "Method " + name + " of " + obj.getClass().getName() + " threw " + ThrowableUtil.text(ex.getCause()));
         } catch (Exception | LinkageError ex) {
             warnOnce(e, "Cannot call " + name + " of " + obj.getClass().getName() + ": " + ex);
         }
