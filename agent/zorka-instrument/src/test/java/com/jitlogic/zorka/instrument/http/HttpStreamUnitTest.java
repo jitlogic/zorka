@@ -10,7 +10,11 @@ import com.jitlogic.zorka.instrument.http.fake.FakeServletRequest;
 import com.jitlogic.zorka.instrument.http.fake.HookResponse;
 import com.jitlogic.zorka.instrument.test.modules.HttpExtTestModule;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
+import com.jitlogic.zorka.core.test.support.TestTaskScheduler;
+import com.jitlogic.zorka.core.util.TaskScheduler;
+import java.lang.reflect.Field;
 import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 
 import java.util.ArrayList;
@@ -37,11 +41,29 @@ public class HttpStreamUnitTest {
     private HttpModule http;
     private final List<TraceRecord> out = Collections.synchronizedList(new ArrayList<TraceRecord>());
 
+    private TaskScheduler savedScheduler;
+    private TestTaskScheduler taskScheduler;
+
+    @Before
+    public void setUp() {
+        savedScheduler = TaskScheduler.instance();
+        taskScheduler = TestTaskScheduler.instance();
+    }
+
     @After
-    public void tearDown() {
+    public void tearDown() throws Exception {
         if (fixture != null) {
             fixture.close();
         }
+        Field instance = TaskScheduler.class.getDeclaredField("instance");
+        instance.setAccessible(true);
+        instance.set(null, savedScheduler);
+    }
+
+    /** A scrape of the gauge, which sweeps the registries first. */
+    private double active() {
+        taskScheduler.runCycle("*");
+        return (Double) fixture.zabbix("http.server.active_requests.value");
     }
 
     private void start(String... props) {
@@ -497,6 +519,86 @@ public class HttpStreamUnitTest {
         assertNotNull(http.earlyStream(emitter));
         Thread.sleep(20);
         assertNull(http.stream(emitter));
+    }
+
+    // tracer.async.timeout: open streams are exempt, up to http.stream.timeout.
+    // Real clock: every sleep waits past a limit, so a loaded host only makes it longer.
+
+    @Test
+    public void openStreamOutlivesTheAsyncTimeoutAndAPlainAsyncRequestDoesNot() throws Exception {
+        start("tracer.async.timeout", "1000");
+        // attached by key (WebFlux writers)
+        final Object byKey = begin();
+        final Map<String, Object> h = hints();
+        assertNotNull(http.serverStream(byKey, h, false));
+        // attached on a thread bound to the request (MVC initialize)
+        final Object byThread = begin();
+        final Object emitter = new Object();
+        http.bindServer(byThread);
+        assertNotNull(http.serverStream(emitter));
+        http.unbindServer();
+        final Object plain = begin();
+
+        Thread.sleep(1200);
+
+        assertEquals("the scrape sweeps the plain request only", 2.0, active(), 0.0);
+        assertNotNull("events are still counted", http.stream(h));
+        http.stream(h).event(1);
+        assertNotNull(http.stream(emitter));
+        http.stream(emitter).event(2);
+        assertFalse(http.endServer(plain, 200, null, "complete"));
+        assertEquals(out.toString(), 0, out.size());
+        assertEquals(0L, count("http.server.calls[]"));
+
+        assertTrue(http.endServer(byKey, 200, null, "complete"));
+        assertFalse(http.endServer(byKey, 200, null, "complete"));
+        assertEquals(1L, onlySpan().get("http.response.stream.events"));
+        assertEquals(1L, count("http.server.stream.calls[]"));
+
+        out.clear();
+        assertTrue(http.endServer(byThread, 200, null, "complete"));
+        assertFalse(http.endServer(byThread, 200, null, "complete"));
+        assertEquals(2L, onlySpan().get("http.response.stream.size"));
+        assertEquals(2L, count("http.server.stream.calls[]"));
+        assertEquals(0L, count("http.server.calls[]"));
+        assertEquals(0.0, active(), 0.0);
+    }
+
+    @Test
+    public void streamWhoseEndIsNeverSeenLeavesAtTheStreamTimeout() throws Exception {
+        start("tracer.async.timeout", "500", "http.stream.timeout", "1500");
+        final Object key = begin();
+        final Map<String, Object> h = hints();
+        assertNotNull(http.serverStream(key, h, false));
+        final long expired = AgentDiagnostics.get(AgentDiagnostics.ASYNC_EXPIRED);
+
+        Thread.sleep(1800);
+
+        assertEquals(0.0, active(), 0.0);
+        assertEquals(0, http.registry().size());
+        assertEquals(0, http.streams().size());
+        assertEquals("the Async Span is forgotten too", -1L,
+            fixture.agent().getTracerLib().asyncSpanEnd(key, null));
+        assertEquals(expired + 1, AgentDiagnostics.get(AgentDiagnostics.ASYNC_EXPIRED));
+        assertFalse(http.endServer(key, 200, null, "complete"));
+        assertEquals(out.toString(), 0, out.size());
+        assertEquals(0L, count("http.server.stream.calls[]"));
+        assertEquals(0L, count("http.server.calls[]"));
+    }
+
+    @Test
+    public void streamTimeoutIsNeverBelowTheAsyncTimeout() throws Exception {
+        start("tracer.async.timeout", "60000", "http.stream.timeout", "1");
+        final Object key = begin();
+        final Map<String, Object> h = hints();
+        assertNotNull(http.serverStream(key, h, false));
+
+        Thread.sleep(20);
+
+        assertEquals(1.0, active(), 0.0);
+        assertNotNull(http.stream(h));
+        assertTrue(http.endServer(key, 200, null, "complete"));
+        assertEquals("complete", onlySpan().get("http.response.stream.close"));
     }
 
     @Test

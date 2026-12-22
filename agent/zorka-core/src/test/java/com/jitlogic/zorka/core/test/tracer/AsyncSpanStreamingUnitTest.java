@@ -78,6 +78,7 @@ public class AsyncSpanStreamingUnitTest extends ZorkaFixture {
             tracer.asyncSpanInject(key, TracerLib.DFK_CLIENT, carrier, new MapCarrierAccess());
             assertNull(tracer.asyncSpanGet(key, "component"));
             tracer.asyncSpanRekey(key, rec.get("KEY2"));
+            tracer.asyncSpanTimeout(key, 1000);
             tracer.asyncSpanDetach(key);
             assertEquals(-1L, tracer.asyncSpanEnd(key, null));
             assertTrue(carrier.isEmpty());

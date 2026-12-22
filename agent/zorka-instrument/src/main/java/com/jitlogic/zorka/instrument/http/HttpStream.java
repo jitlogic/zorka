@@ -24,6 +24,8 @@ import java.util.concurrent.atomic.AtomicLong;
  * time, event and byte counters and the send-failure flag. {@link HttpModule} keeps it under the stream's own key
  * (an emitter, a hints map) and attaches it to the request; the request's terminal event writes the stream
  * attributes and records {@code http.server.stream.duration} instead of {@code http.server.request.duration}.
+ * An attached state, its request and its Async Span live up to {@code http.stream.timeout} instead of
+ * {@code tracer.async.timeout}; an unattached one (early sends) keeps the latter.
  * Counting runs on any thread, with no lock beyond the atomics.
  */
 public final class HttpStream extends RegistryEntry {

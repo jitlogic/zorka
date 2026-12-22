@@ -135,6 +135,66 @@ public class AsyncTableUnitTest {
     }
 
     @Test
+    public void extendedEntryOutlivesTheTableTimeoutUntilItsOwnLimit() {
+        AsyncTable t = table(10, 1000);
+        Object got = new Object(), removed = new Object(), swept = new Object(), plain = new Object();
+        E eg = new E(), er = new E(), es = new E();
+        t.putIfAbsent(got, eg);
+        t.putIfAbsent(removed, er);
+        t.putIfAbsent(swept, es);
+        t.putIfAbsent(plain, new E());
+        t.extend(got, 5000 * MS);
+        t.extend(removed, 5000 * MS);
+        t.extend(swept, 5000 * MS);
+        long before = AgentDiagnostics.get(ASYNC_EXPIRED);
+
+        clock.addAndGet(1001 * MS);
+        t.putIfAbsent(new Object(), new E()); // sweeps
+
+        assertEquals("only the entry without a limit of its own", before + 1, AgentDiagnostics.get(ASYNC_EXPIRED));
+        assertNull(t.get(plain));
+        assertSame(eg, t.get(got));
+        assertSame(er, t.remove(removed));
+
+        clock.addAndGet(4000 * MS); // past the limit of the extended entries
+        before = AgentDiagnostics.get(ASYNC_EXPIRED);
+        assertNull(t.get(got));
+        t.putIfAbsent(new Object(), new E()); // sweeps
+        assertNull(t.get(swept));
+        assertEquals("both extended ones and the put at 2001 ms", before + 3, AgentDiagnostics.get(ASYNC_EXPIRED));
+        assertEquals(1, t.size());
+    }
+
+    @Test
+    public void extendNeverShortensAndIgnoresAFreeKey() {
+        AsyncTable t = table(10, 1000);
+        Object key = new Object();
+        E e = new E();
+        t.putIfAbsent(key, e);
+
+        t.extend(key, 10 * MS);
+        t.extend(new Object(), 5000 * MS);
+        clock.addAndGet(999 * MS);
+
+        assertSame(e, t.get(key));
+        assertEquals(1, t.size());
+    }
+
+    @Test
+    public void extendedLimitMovesWithRekey() {
+        AsyncTable t = table(10, 1000);
+        Object a = new Object(), b = new Object();
+        E e = new E();
+        t.putIfAbsent(a, e);
+        t.extend(a, 5000 * MS);
+
+        assertTrue(t.rekey(a, b));
+        clock.addAndGet(4999 * MS);
+
+        assertSame(e, t.get(b));
+    }
+
+    @Test
     public void putBeyondMaxIsAnOverflowAndCounted() {
         AsyncTable t = table(100, 1000);
         List<Object> keys = new ArrayList<Object>();

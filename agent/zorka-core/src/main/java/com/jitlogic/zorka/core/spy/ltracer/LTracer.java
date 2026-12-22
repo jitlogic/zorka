@@ -281,6 +281,18 @@ public class LTracer extends Tracer {
     }
 
 
+    /** Lengthens the age limit of the key's open Async Span ({@link AsyncTable#extend}), from any thread. */
+    public void asyncTimeout(Object key, long nanos) {
+        if (key == null || !asyncEnabled) {
+            return;
+        }
+        AsyncTable table = asyncTable;
+        if (table.get(key) instanceof AsyncSpan) {
+            table.extend(key, nanos);
+        }
+    }
+
+
     /** @return the attribute of the key's open Async Span, or null when there is none */
     public Object asyncGet(Object key, int attrId) {
         if (key == null || !asyncEnabled) {

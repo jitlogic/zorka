@@ -46,6 +46,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.function.BiConsumer;
 
@@ -207,6 +208,11 @@ public class HttpModule extends AgentModule {
     private final CarrierAccess servletHeaders;
 
     private final RequestRegistry<ServerRequest> registry;
+    /**
+     * Age limit (ms) of an open stream request, its stream state and its Async Span, in place of
+     * {@code tracer.async.timeout}: {@code http.stream.timeout}, so that a stream whose end is never seen leaves.
+     */
+    private final long streamTimeoutMs;
     /** Stream states under their stream keys (emitters, hints maps); an overflow is counted. */
     private final RequestRegistry<HttpStream> streams;
     /** Client keys: keyed requests under their keys, and keys claimed to a thread's request. */
@@ -239,6 +245,8 @@ public class HttpModule extends AgentModule {
         clientDuration = stats ? clientGroup.metrics().call("http.client.request.duration", "s", "http.client",
             "http.request.method", "server.address", "http.response.status_code") : null;
 
+        streamTimeoutMs = Math.max(cfg.longValue("http.stream.timeout", 86400000L),
+            cfg.longValue("tracer.async.timeout", 300000L));
         registry = new RequestRegistry<ServerRequest>(cfg.intValue("tracer.async.max", 10000),
             cfg.longValue("tracer.async.timeout", 300000L) * 1000000L, System::nanoTime, this::expired);
         clients = new RequestRegistry<ClientSlot>(cfg.intValue("tracer.async.max", 10000),
@@ -976,19 +984,40 @@ public class HttpModule extends AgentModule {
         return mapStream(streamKey, attach(r, null, sse));
     }
 
-    /** @return the request's stream state: the one it has, else {@code early} (null: a new one), attached now */
-    private static HttpStream attach(ServerRequest r, HttpStream early, boolean sse) {
+    /**
+     * An open stream is exempt from {@code tracer.async.timeout}: the request, the state and the Async Span get the
+     * limit {@code http.stream.timeout}.
+     *
+     * @return the request's stream state: the one it has, else {@code early} (null: a new one), attached now
+     */
+    private HttpStream attach(ServerRequest r, HttpStream early, boolean sse) {
         HttpStream s;
         synchronized (r) {
             s = r.stream;
-            if (s == null) {
-                s = early != null ? early : new HttpStream(System.nanoTime(), sse);
-                s.request = r;
-                r.stream = s;
-                r.attr("http.response.streaming", Boolean.TRUE);
+            if (s != null) {
+                return s;
             }
+            s = early != null ? early : new HttpStream(System.nanoTime(), sse);
+            s.request = r;
+            s.maxAge = TimeUnit.MILLISECONDS.toNanos(streamTimeoutMs);
+            // before r.stream: a terminal event that sees the stream restamps after this
+            r.maxAge = s.maxAge;
+            r.stream = s;
+            r.attr("http.response.streaming", Boolean.TRUE);
         }
+        extendStreamSpan(r, r.asyncKey());
         return s;
+    }
+
+    /**
+     * Gives the Async Span of a stream request the stream's limit. Called once {@code r.stream} is written, or once
+     * the Span is under its key: an attach and a detach on two threads cannot both miss. Nothing without a key, or
+     * when the key has no Async Span yet.
+     */
+    private void extendStreamSpan(ServerRequest r, Object key) {
+        if (trace && r.traced && key != null) {
+            ctx.tracer().asyncSpanTimeout(key, streamTimeoutMs);
+        }
     }
 
     /**
@@ -1192,6 +1221,10 @@ public class HttpModule extends AgentModule {
         }
         if (!r.claim()) {
             return false;
+        }
+        if (linger) {
+            // ended: it lingers for tracer.async.timeout from now, not for what is left of the stream's limit
+            registry.restamp(r);
         }
         if (status != null) {
             r.status = status;
@@ -1448,9 +1481,7 @@ public class HttpModule extends AgentModule {
                     // event comes, since nothing could complete the request before the registration
                     if (key != null && key == r.asyncKey()) {
                         firstError(r, rec.get(F_EX));
-                        if (detach != null && r.traced) {
-                            detach.process(rec);
-                        }
+                        detachServerSpan(detach, rec, r, key);
                     }
                     return rec;
                 }
@@ -1467,9 +1498,7 @@ public class HttpModule extends AgentModule {
                 r.errorPending = !async;
                 firstError(r, ex);
                 r.pending = true;
-                if (detach != null && r.traced) {
-                    detach.process(rec);
-                }
+                detachServerSpan(detach, rec, r, key);
                 if (async && !probe(started, rec)) {
                     endServer(key, rec.get(F_STATUS), ex);
                 }
@@ -1478,6 +1507,16 @@ public class HttpModule extends AgentModule {
             }
             return rec;
         };
+    }
+
+    /** Detaches the dispatch's server Span under {@code key}; a stream attached already keeps it for longer. */
+    private void detachServerSpan(SpyProcessor detach, Map<String, Object> rec, ServerRequest r, Object key) {
+        if (detach != null && r.traced) {
+            detach.process(rec);
+            if (r.stream != null) {
+                extendStreamSpan(r, key);
+            }
+        }
     }
 
     /**

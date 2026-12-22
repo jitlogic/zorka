@@ -495,7 +495,8 @@ as a Span of Trace Type `traceType`, a child of the Span that was current when i
 * An Async Span is dropped without a trace when it is not ended within `tracer.async.timeout` (default 300000 ms),
   when its key object is garbage collected, and when `tracer.async.max` (default 10000) are open already. The counters
   `AsyncBegun`, `AsyncEnded`, `AsyncExpired`, `AsyncCollected` and `AsyncOverflow` of the agent diagnostics MBean
-  count these; `AsyncOverflow` also counts the Spans of a group beyond 256 that wait for their parent.
+  count these; `AsyncOverflow` also counts the Spans of a group beyond 256 that wait for their parent. A Span known to
+  stay open for long can be given a limit of its own (`asyncSpanTimeout`, see below).
 
 * An Async Span is submitted or dropped together with the trace it began in: it follows the decision about its
   parent, unless it is longer than `tracer.min.trace.time` or ended with an error, which keeps the whole trace.
@@ -614,6 +615,13 @@ spy.add(spy.instrument("MY_CLIENT_DONE")
 * `asyncRekey(oldKeyField, newKeyField)` moves the open Async Span (or hand-off) of the old key to the new key, with
   its start time, attributes and context; its expiry still counts from its begin. It does nothing when the old key has
   none, the new key has one already, or either key is null. The direct form is `asyncSpanRekey(oldKey, newKey)`.
+
+**Longer limit** keeps a Span that stays open for long, such as the server Span of a streaming response (API 1.1,
+direct form only):
+
+* `asyncSpanTimeout(key, timeoutMs)` gives the open Async Span of the key its own limit in place of
+  `tracer.async.timeout`, still counted from its begin (or detach), and kept over a rekey. It only lengthens: a value
+  not above the limit the Span has changes nothing. It does nothing without an open Async Span or for a null key.
 
 ### Context hand-off
 

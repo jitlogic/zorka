@@ -402,6 +402,16 @@ public interface Tracer {
     void asyncSpanRekey(Object oldKey, Object newKey);
 
     /**
+     * Gives the open Async Span of {@code key} an age limit of its own, in place of {@code tracer.async.timeout}: a
+     * Span that is not ended {@code timeoutMs} after it was begun (or detached) is forgotten. For work that is known
+     * to stay open for long, such as a streaming response. It only lengthens: a value not above the limit the Span has
+     * changes nothing. Does nothing without an open Async Span or for a null key.
+     *
+     * @since 1.1
+     */
+    void asyncSpanTimeout(Object key, long timeoutMs);
+
+    /**
      * At a submit point (for example {@code execute(Runnable)}, with the task fetched into {@code keyField}): binds
      * the object in {@code keyField} to the current Span's context, so that {@link #resume} on another thread makes
      * a child Span. Does nothing without a current Span or for a null key. A key that holds an open Async Span keeps

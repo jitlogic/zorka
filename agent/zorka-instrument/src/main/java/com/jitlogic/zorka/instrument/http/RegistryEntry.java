@@ -22,12 +22,15 @@ import java.util.List;
 
 /**
  * A request held by a {@link RequestRegistry}: the registry's key handles (weak references, so a held key can still
- * be collected), the time of its first registration, and the rules by which it expires.
+ * be collected), the time of its first registration, an age limit of its own if it has one, and the rules by which it
+ * expires.
  */
 abstract class RegistryEntry {
 
     /** Clock reading of the registry when the entry was first registered under a key; 0 when never. */
     volatile long registered;
+    /** Age limit of this entry in ns, in place of the registry's timeout (an open stream's); 0: the registry's. */
+    volatile long maxAge;
 
     private final List<Object> keys = new ArrayList<Object>(2);
 

@@ -29,11 +29,12 @@ import java.util.function.LongSupplier;
 
 /**
  * Requests by key (an application object: an async context, an exchange, a client connection), compared by
- * identity and held weakly, bounded in number ({@code tracer.async.max}) and in age ({@code tracer.async.timeout});
- * the pattern of zorka-core's {@code AsyncTable}, which instrumentation code cannot import.
+ * identity and held weakly, bounded in number ({@code tracer.async.max}) and in age ({@code tracer.async.timeout},
+ * or the entry's own longer limit, {@link RegistryEntry#maxAge}); the pattern of zorka-core's {@code AsyncTable},
+ * which instrumentation code cannot import.
  * <p>
  * A lookup in an empty registry allocates nothing, so sync requests never pay for it. Only an
- * {@linkplain RegistryEntry#expirable() expirable} request can expire: one registered longer than the timeout, or
+ * {@linkplain RegistryEntry#expirable() expirable} request can expire: one registered longer than its limit, or
  * one {@linkplain RegistryEntry#lostWithKey() lost} with a collected key (it can no longer be ended). An expired
  * request is removed under all its keys and handed to the expiry callback, at lookup or at {@link #sweep()}; the
  * callback may see a request twice. Any other collected key only loses its own entry. A full registry first drops
@@ -81,7 +82,8 @@ final class RequestRegistry<R extends RegistryEntry> {
 
     /**
      * @param max          most keys held
-     * @param timeoutNanos a request registered longer than this expires (once its dispatch has ended)
+     * @param timeoutNanos a request registered longer than this expires (once its dispatch has ended), unless it has a
+     *                     limit of its own
      * @param clock        nanosecond time source
      * @param onExpiry     called once per expired request, after its keys are removed
      */
@@ -174,6 +176,15 @@ final class RequestRegistry<R extends RegistryEntry> {
         return false;
     }
 
+    /** Counts the request's age from now, by the registry's timeout: drops a limit of its own. */
+    void restamp(R r) {
+        long now = clock.getAsLong();
+        // in this order, and expired() reads them the other way round: a concurrent sweep never sees the default
+        // limit together with the old registration time
+        r.registered = now != 0 ? now : 1;
+        r.maxAge = 0;
+    }
+
     /** Removes every key of the request. */
     void remove(R req) {
         for (Object h : req.takeKeys()) {
@@ -245,7 +256,8 @@ final class RequestRegistry<R extends RegistryEntry> {
     }
 
     private boolean expired(R r, long now) {
-        return r.registered != 0 && r.expirable() && now - r.registered > timeoutNanos;
+        long own = r.maxAge; // read before registered: see restamp
+        return r.registered != 0 && r.expirable() && now - r.registered > (own != 0 ? own : timeoutNanos);
     }
 
     private void expire(R r) {

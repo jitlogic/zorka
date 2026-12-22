@@ -4,6 +4,7 @@ import org.junit.Test;
 
 import java.lang.ref.Reference;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -178,6 +179,47 @@ public class RequestRegistryUnitTest {
         assertEquals(1, expired.size());
         assertSame(a, expired.get(0));
         assertSame(b, r.get(kb));
+    }
+
+    @Test
+    public void aRequestWithALimitOfItsOwnOutlivesTheTimeoutUntilThatLimit() {
+        RequestRegistry<ServerRequest> r = registry(10, 100);
+        ServerRequest a = dispatched(), plain = dispatched();
+        a.maxAge = 500;
+        Object key = new Object(), plainKey = new Object();
+        r.put(key, a);
+        r.put(plainKey, plain);
+
+        now.addAndGet(101);
+        r.sweep();
+        assertSame(a, r.get(key));
+        assertNull(r.get(plainKey));
+        assertEquals(Collections.singletonList(plain), expired);
+
+        now.addAndGet(399);
+        r.sweep();
+        assertSame("not yet", a, r.get(key));
+        now.addAndGet(1);
+        assertNull(r.get(key));
+        assertEquals(0, r.size());
+    }
+
+    @Test
+    public void restampGivesTheRequestTheDefaultTimeoutFromNow() {
+        RequestRegistry<ServerRequest> r = registry(10, 100);
+        ServerRequest a = dispatched();
+        a.maxAge = 500;
+        Object key = new Object();
+        r.put(key, a);
+        now.addAndGet(300);
+
+        r.restamp(a);
+
+        assertSame("not dropped at once, though older than the default timeout", a, r.get(key));
+        now.addAndGet(100);
+        assertSame(a, r.get(key));
+        now.addAndGet(1);
+        assertNull("no longer the limit of its own", r.get(key));
     }
 
     @Test

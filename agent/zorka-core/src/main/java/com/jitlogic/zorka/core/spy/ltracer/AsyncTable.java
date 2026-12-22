@@ -42,6 +42,8 @@ public class AsyncTable {
     /** Base of the table's entries; remembers when the table accepted it. */
     public static abstract class Entry {
         volatile long created;
+        /** Age limit of this entry in ns, set by {@link AsyncTable#extend}; 0: the table's. */
+        volatile long timeoutNanos;
 
         /** @return table clock reading at which the table accepted this entry */
         public long getCreated() {
@@ -88,7 +90,8 @@ public class AsyncTable {
 
     /**
      * @param max          maximum number of entries
-     * @param timeoutNanos entries older than this are removed, never emitted
+     * @param timeoutNanos entries older than this (or than their own longer limit, see {@link #extend}) are removed,
+     *                     never emitted
      * @param clock        nanosecond time source
      */
     public AsyncTable(int max, long timeoutNanos, LongSupplier clock) {
@@ -195,6 +198,18 @@ public class AsyncTable {
         return false;
     }
 
+    /**
+     * Gives the key's live entry an age limit of its own, counted from its creation, in place of the table's timeout.
+     * It only lengthens: a value not above the limit the entry has changes nothing, as does a key without a live
+     * entry. The limit stays with the entry over {@link #rekey}.
+     */
+    public void extend(Object key, long nanos) {
+        Entry e = get(key);
+        if (e != null && nanos > limit(e)) {
+            e.timeoutNanos = nanos;
+        }
+    }
+
     /** @return the key's live entry, now removed (only one caller gets it), or null */
     public Entry remove(Object key) {
         drain();
@@ -212,7 +227,12 @@ public class AsyncTable {
     }
 
     private boolean expired(Entry e, long now) {
-        return now - e.created > timeoutNanos;
+        return now - e.created > limit(e);
+    }
+
+    private long limit(Entry e) {
+        long own = e.timeoutNanos;
+        return own != 0 ? own : timeoutNanos;
     }
 
     private void removeExpired(WeakIdentityKey k, Entry e) {

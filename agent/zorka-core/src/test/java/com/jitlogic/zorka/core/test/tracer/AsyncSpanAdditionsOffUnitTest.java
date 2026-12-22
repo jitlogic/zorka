@@ -68,6 +68,7 @@ public class AsyncSpanAdditionsOffUnitTest extends ZorkaFixture {
         tracer.asyncSpanInject(key, DFK_CLIENT, empty, access);
         assertNull(tracer.asyncSpanGet(key, "component"));
         tracer.asyncSpanRekey(key, key2);
+        tracer.asyncSpanTimeout(key, 1000);
         tracer.asyncSpanDetach(key);
         assertEquals(-1L, tracer.asyncSpanEnd(key, null));
 

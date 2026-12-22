@@ -74,7 +74,7 @@ final class ServerRequest extends RegistryEntry {
      * An ended stream request that was pending servlet async: the claimed request stays under its async key, so the
      * container's redispatch of it begins nothing (STREAMING, Decisions 13 and 14). Released by the container's
      * terminal hook after an earlier end, a dispatch that is no redispatch (a recycled key), the key-reuse guard,
-     * eviction, a collected key or {@code tracer.async.timeout}.
+     * eviction, a collected key or {@code tracer.async.timeout} counted from the stream's end.
      */
     volatile boolean lingering;
     /**

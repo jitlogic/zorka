@@ -611,6 +611,31 @@ public abstract class ServletAsyncContract {
         assertEquals(0, HttpTestAccess.registrySize(http()));
     }
 
+    /** Real clock: the sleep waits past the limit, so a loaded host only makes it longer. */
+    @Test
+    public void openStreamOutlivesTheAsyncTimeout() throws Exception {
+        restartWithTimeout("1000");
+        final Object emitter = new Object();
+        final Exchange x = exchange(request("/stream"));
+        pendingStream(x, emitter, 2);
+        Thread.sleep(1200);
+
+        assertEquals("still in progress", 1.0, active(), 0.0);
+        http().stream(emitter).event(3);
+        onOtherThread(() -> x.terminal(null));
+
+        Map<String, Object> attrs = f.attrs(oneHttpSpan());
+        assertEquals("complete", attrs.get("http.response.stream.close"));
+        assertEquals(3L, attrs.get("http.response.stream.events"));
+        assertEquals(1L, ((Number) f.zabbix("http.server.stream.calls[]")).longValue());
+        assertEquals(0.0, active(), 0.0);
+        assertEquals("lingers for another tracer.async.timeout from its end", 1,
+            HttpTestAccess.registrySize(http()));
+        onOtherThread(() -> x.redispatch(ServletAsyncContract::work));
+        assertEquals(describe(), 1, f.spans().size());
+        assertEquals(0L, calls(""));
+    }
+
     @Test
     public void asyncRequestWithoutAStreamLeavesNothingAfterItsEnd() throws Exception {
         final Exchange x = pending("/async");

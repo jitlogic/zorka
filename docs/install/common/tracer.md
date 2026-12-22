@@ -265,7 +265,8 @@ The following tunable parameters alter global behavior for tracer:
  * `tracer.async.max = 10000` - maximum number of open Async Spans; a Span begun beyond it is not recorded;
 
  * `tracer.async.timeout = 300000` - time (in milliseconds) after which an open Async Span is forgotten and never
-   reported;
+   reported; open streaming server responses are exempt, see `http.stream.timeout` in
+   [HTTP server monitoring](../probes/http.server.md);
 
 Including and excluding classes and methods for tracing can be configured using `tracer.exclude` and `tracer.include`
 configuration properties. Both settings contain comma separated list of patterns:

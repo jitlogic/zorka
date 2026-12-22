@@ -259,6 +259,23 @@ public class AsyncDetachUnitTest extends AsyncSpanTestBase {
     }
 
     @Test
+    public void detachedSpanWithATimeoutOfItsOwnIsEmittedPastTheTableTimeout() throws Exception {
+        final AtomicLong clock = new AtomicLong(System.nanoTime());
+        lt().setAsyncTable(new AsyncTable(100, 1000 * MS, clock::get));
+        long expired = count(AgentDiagnostics.ASYNC_EXPIRED);
+        Object key = new Object();
+        invoke(dfx, "serve", key, 2L);
+        tracer.asyncSpanTimeout(key, 5000);
+        tracer.asyncSpanTimeout(null, 5000);
+
+        clock.addAndGet(1001 * MS);
+        assertTrue(tracer.asyncSpanEnd(key, null) >= 0);
+
+        assertEquals(1, out.size());
+        assertEquals(expired, count(AgentDiagnostics.ASYNC_EXPIRED));
+    }
+
+    @Test
     public void detachedOwnerBelowTheMinimumTimeIsDroppedWithItsPendingMember() throws Exception {
         TraceMarker.setMinTraceTime(10000 * MS);
         Object key = new Object();

@@ -37,6 +37,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static com.jitlogic.zorka.common.cbor.TraceAttributes.*;
@@ -777,6 +778,14 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
         LTracer lt = asyncTarget();
         if (lt != null && oldKey != null && newKey != null) {
             lt.rekey(oldKey, newKey);
+        }
+    }
+
+    @Override
+    public void asyncSpanTimeout(Object key, long timeoutMs) {
+        LTracer lt = asyncTarget();
+        if (lt != null && key != null) {
+            lt.asyncTimeout(key, TimeUnit.MILLISECONDS.toNanos(timeoutMs));
         }
     }
 
