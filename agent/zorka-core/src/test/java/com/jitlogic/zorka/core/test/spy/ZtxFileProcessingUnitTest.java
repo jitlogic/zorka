@@ -12,6 +12,8 @@ import org.junit.rules.TemporaryFolder;
 import com.jitlogic.zorka.core.spy.tuner.AbstractZtxReader;
 
 import java.io.File;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.StringReader;
 import java.util.*;
 
@@ -139,6 +141,74 @@ public class ZtxFileProcessingUnitTest {
         zms.add("test.myapp.SomeClass1", "someMethod", "()V");
         assertFalse(zms.methodMatch("test.myapp.SomeClass1", null, null, null, 1, "someMethod", "()V", null));
         assertTrue(ztxLog.length() > 0);
+    }
+
+    @Test
+    public void initialExclusionsCoverJdkProxiesAndGeneratedAccessors() {
+        ZtxMatcherSet zms = new ZtxMatcherSet(new File(tmpDir, "tuner"), ztxLog, registry, true, true);
+
+        String[] excluded = {
+                "jdk.proxy2.$Proxy17",
+                "com.sun.proxy.$Proxy5",
+                "com.example.$Proxy3",
+                "$Proxy1",
+                "jdk.internal.reflect.GeneratedMethodAccessor5",
+                "jdk.internal.reflect.GeneratedConstructorAccessor7",
+                "jdk.internal.reflect.GeneratedSerializationConstructorAccessor2",
+                "sun.reflect.GeneratedMethodAccessor5",
+                "java.util.HashMap"
+        };
+        for (String cn : excluded) {
+            assertFalse("Excluded class is traced: " + cn,
+                    zms.methodMatch(cn, null, null, null, 1, "invoke", "(Ljava/lang/Object;)V", null));
+        }
+
+        assertTrue("Application class with Proxy in its name is excluded",
+                zms.methodMatch("com.example.ProxyFactory", null, null, null, 1, "invoke", "(Ljava/lang/Object;)V", null));
+        assertTrue("Application class is excluded",
+                zms.methodMatch("com.example.Service", null, null, null, 1, "invoke", "(Ljava/lang/Object;)V", null));
+    }
+
+    /** Numbered class names change from run to run: they belong in the default masks, never in an embedded .ztx. */
+    private static final String NUMBERED_PROXY_OR_ACCESSOR = "\\$Proxy\\d+|Generated\\w*Accessor\\d*";
+
+    @Test
+    public void embeddedZtxFilesHaveNoNumberedProxyOrAccessorEntries() throws Exception {
+        InputStream lst = getClass().getResourceAsStream("/com/jitlogic/zorka/ztx/pkgs.lst");
+        assertNotNull("Embedded pkgs.lst not found", lst);
+        Map<String,String> pkgs;
+        try {
+            pkgs = ZtxMatcherSet.readPkgsList(new InputStreamReader(lst, "UTF-8"));
+        } finally {
+            lst.close();
+        }
+        assertFalse("Embedded pkgs.lst names no files", pkgs.isEmpty());
+
+        final List<String> numbered = new ArrayList<String>();
+        final int[] entries = {0};
+        for (String path : pkgs.values()) {
+            final String res = path.substring("classpath:".length());
+            InputStream is = getClass().getResourceAsStream(res);
+            assertNotNull("Embedded file not found: " + res, is);
+            AbstractZtxReader er = new AbstractZtxReader() {
+                @Override
+                public void add(String p, String c, String m, String s) {
+                    entries[0]++;
+                    if (c.matches(NUMBERED_PROXY_OR_ACCESSOR)) {
+                        numbered.add(res + ": " + p + "." + c + "." + m);
+                    }
+                }
+            };
+            try {
+                er.read(is);
+            } finally {
+                is.close();
+            }
+        }
+
+        assertTrue("No entries read from the embedded files", entries[0] > 0);
+        assertTrue("Numbered proxy or accessor entries (exclude them by mask in ZtxMatcherSet instead): " + numbered,
+                numbered.isEmpty());
     }
 
     @Test

@@ -211,6 +211,8 @@ section Trace exclusion files above) or provided by an Extension. When excluding
 it is important to not overshoot as exclusions create 'blind spots' in
 tracing: no errors nor performance information will be extracted from non-instrumented classes.
 
+JDK dynamic proxies (`$ProxyN` classes in any package, e.g. `jdk.proxy2.$Proxy17`) and generated reflection accessors (`jdk.internal.reflect.GeneratedMethodAccessorN` and similar) are excluded by default: their numbers change from run to run, so they are not listed in `.ztx` files. `tracer.include` can bring them back.
+
 __Note:__ when excluding classes from commonly known libraries or frameworks it is strongly recommended to report such cases as bugs
 in [Zorka issue tracker on Github](https://github.com/jitlogic/zorka/issues), to these can be incorporated into future versions of agent.
 

@@ -46,14 +46,21 @@ public class ZtxMatcherSet implements SpyMatcherSet {
     private File ztxDir;
     private File ztxLog;
 
+    /**
+     * Default tracer exclusions, the one list used by the agent (TracerModule). Numbered classes (JDK proxies,
+     * generated reflection accessors) are masks here, not .ztx entries: their numbers differ from run to run.
+     */
     public final static List<String> INITIAL_EXCLUSIONS = Collections.unmodifiableList(Arrays.asList(
-            "com.jitlogic.zorka.**",
+            "100:com.jitlogic.zorka.**",
             "java.**",
             "sun.reflect.**",
             "sun.awt.**",
             "com.sun.beans.**",
+            "sun.security.**",
             "$Proxy*",
-            "**$$Lambda$**"
+            "**.$Proxy*",
+            "**$$Lambda$**",
+            "jdk.internal.reflect.Generated*Accessor*"
     ));
 
     public ZtxMatcherSet(File ztxDir, File ztxLog, SymbolRegistry registry, boolean initExcl, boolean scanZtx) {
@@ -72,7 +79,7 @@ public class ZtxMatcherSet implements SpyMatcherSet {
 
         if (initExcl) {
             for (String xcl : INITIAL_EXCLUSIONS) {
-                patternMatcherSet = patternMatcherSet.include(SpyMatcher.fromString(xcl));
+                patternMatcherSet = patternMatcherSet.include(SpyMatcher.fromString(xcl).exclude());
             }
             patternMatcherSet = patternMatcherSet.include(SpyMatcher.fromString("**").forTrace().priority(1000));
         }

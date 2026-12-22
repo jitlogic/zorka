@@ -28,6 +28,7 @@ import com.jitlogic.zorka.common.util.ZorkaAsyncThread;
 import com.jitlogic.zorka.core.AgentInstance;
 import com.jitlogic.zorka.core.spy.TracerLib;
 import com.jitlogic.zorka.core.spy.ltracer.LTracerLib;
+import com.jitlogic.zorka.core.spy.tuner.ZtxMatcherSet;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -65,10 +66,7 @@ public class TracerModule extends AgentModule {
                 tracer.exclude(pkg);
             }
 
-            tracer.exclude("100:com.jitlogic.zorka.**");
-            tracer.exclude("java.**", "sun.reflect.**", "sun.awt.**", "com.sun.beans.**", "$Proxy*", "**$$Lambda$**",
-                "sun.security.**");
-            tracer.exclude("com.sun.proxy.$Proxy*");
+            tracer.exclude(ZtxMatcherSet.INITIAL_EXCLUSIONS.toArray(new String[0]));
             tracer.include(agent.getSpyLib().byClass("**").forTrace().priority(1000));
 
             if (cfg.bool("tracer.net", true) && "cbor".equalsIgnoreCase(cfg.string("tracer.net.protocol", "cbor"))) {
