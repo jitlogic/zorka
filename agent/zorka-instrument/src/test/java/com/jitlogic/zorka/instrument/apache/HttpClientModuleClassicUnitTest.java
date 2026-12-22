@@ -4,6 +4,7 @@ import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.instrument.apache.fake.ApacheFakes.Hc4Host;
 import com.jitlogic.zorka.instrument.apache.fake.ApacheFakes.Hc4Request;
 import com.jitlogic.zorka.instrument.apache.fake.ApacheFakes.Hc4Response;
+import com.jitlogic.zorka.instrument.apache.fake.ApacheFakes.Hc4RoutedRequest;
 import com.jitlogic.zorka.instrument.apache.fake.ApacheFakes.Hc5Host;
 import com.jitlogic.zorka.instrument.apache.fake.ApacheFakes.Hc5Request;
 import com.jitlogic.zorka.instrument.apache.fake.ApacheFakes.Hc5Response;
@@ -42,7 +43,7 @@ public class HttpClientModuleClassicUnitTest {
     }
 
     private void start(String... props) {
-        f = new KeyedClientFixture(true, new String[]{"http", "apache/httpclient", "http/spring-client"}, props);
+        f = new KeyedClientFixture(true, new String[]{"http", "apache/httpclient", "http/spring-client", "libs/springws"}, props);
     }
 
     /** A client call of version 4 or 5: the begin point, then the attempts (a body). */
@@ -61,7 +62,12 @@ public class HttpClientModuleClassicUnitTest {
 
         abstract Object doExecute(Object host, Object req, NestedCalls.Body body);
 
-        abstract Object attempt(int status);
+        /** One attempt sending {@code req}, the request argument of {@code MainClientExec#execute}. */
+        abstract Object attempt(Object req, int status);
+
+        Object attempt(int status) {
+            return attempt(null, status);
+        }
 
         Object attemptThrowing(Throwable t) {
             return null;
@@ -78,7 +84,13 @@ public class HttpClientModuleClassicUnitTest {
         }
     }
 
-    private final Version hc4 = new Version("hc4") {
+    private final Version hc4 = new Hc4("hc4");
+
+    private class Hc4 extends Version {
+        Hc4(String name) {
+            super(name);
+        }
+
         @Override
         Object request(String uri) {
             return new Hc4Request("GET", uri);
@@ -101,9 +113,18 @@ public class HttpClientModuleClassicUnitTest {
         }
 
         @Override
-        Object attempt(int status) {
+        Object attempt(Object req, int status) {
             return f.call("APACHE_HTTPCLIENT_4_ATTEMPT", "org.apache.http.impl.execchain.MainClientExec", "execute",
-                new Object[]{null, null, null, null, null}, () -> response(status));
+                new Object[]{null, null, req, null, null}, () -> response(status));
+        }
+    }
+
+    /** httpclient 4.x {@code DefaultHttpClient}: no exec chain, its request director makes the attempts. */
+    private final Version hc4Director = new Hc4("hc4 director") {
+        @Override
+        Object attempt(Object req, int status) {
+            return f.call("APACHE_HTTPCLIENT_4_DIRECTOR_ATTEMPT", "org.apache.http.impl.client.DefaultRequestDirector",
+                "tryExecute", new Object[]{null, new Hc4RoutedRequest(req), null}, () -> response(status));
         }
     };
 
@@ -136,9 +157,9 @@ public class HttpClientModuleClassicUnitTest {
         }
 
         @Override
-        Object attempt(int status) {
+        Object attempt(Object req, int status) {
             return f.call("APACHE_HTTPCLIENT_5_ATTEMPT", "org.apache.hc.client5.http.impl.classic.MainClientExec",
-                "execute", new Object[]{null, null, null, null}, () -> response(status));
+                "execute", new Object[]{null, req, null, null}, () -> response(status));
         }
     };
 
@@ -146,10 +167,21 @@ public class HttpClientModuleClassicUnitTest {
         return new Version[]{hc4, hc5};
     }
 
+    /** Every classic attempt Probe that has the request of the attempt. */
+    private Version[] attemptProbes() {
+        return new Version[]{hc4, hc5, hc4Director};
+    }
+
     private TraceRecord onlyClientSpan() {
         List<TraceRecord> spans = f.clientSpans();
         assertEquals(spans.toString(), 1, spans.size());
         return spans.get(0);
+    }
+
+    /** A Spring WS call: an outer begin point that holds no request headers. */
+    private void soapCall(NestedCalls.Body body) {
+        f.server(() -> f.call("SPRING_WS_CLIENT", "org.springframework.ws.client.core.WebServiceTemplate",
+            "sendAndReceive", new Object[]{null, "http://svc:8080/ws", null, null}, body));
     }
 
     @Test
@@ -257,6 +289,119 @@ public class HttpClientModuleClassicUnitTest {
             f.close();
             f = null;
         }
+    }
+
+    @Test
+    public void underAnOuterBeginPointWithoutHeadersTheAttemptGetsTheContext() {
+        for (Version v : attemptProbes()) {
+            start();
+            final Message sent = (Message) v.request("/ws");
+            soapCall(() -> v.doExecute(v.host(), v.request("/ws"), () -> v.attempt(sent, 200)));
+
+            TraceRecord span = onlyClientSpan();
+            assertEquals(v.name, 1, sent.headers.stream()
+                .filter(h -> h.getName().equalsIgnoreCase("traceparent")).count());
+            assertEquals(v.name, span.getMarker().getDstate().getSpanIdHex(), sent.value("traceparent").split("-")[2]);
+            assertEquals(v.name, "200", f.attrs(span).get("http.response.status_code"));
+            assertNull(v.name, f.attrs(span).get("zorka.links"));
+            f.close();
+            f = null;
+        }
+    }
+
+    @Test
+    public void underAnOuterBeginPointWithoutHeadersEveryAttemptCarriesTheSameContext() {
+        for (Version v : attemptProbes()) {
+            start();
+            // each hop sends a request object of its own, without the context of the one before
+            final Message first = (Message) v.request("/redirect");
+            final Message second = (Message) v.request("/a");
+            soapCall(() -> v.doExecute(v.host(), v.request("/redirect"), () -> {
+                v.attempt(first, 302);
+                return v.attempt(second, 200);
+            }));
+
+            assertNotNull(v.name, first.value("traceparent"));
+            assertEquals(v.name, first.value("traceparent"), second.value("traceparent"));
+            assertNull(v.name, f.attrs(onlyClientSpan()).get("zorka.links"));
+            f.close();
+            f = null;
+        }
+    }
+
+    @Test
+    public void underAnOuterBeginPointWithoutHeadersAPresetTraceparentIsKeptAndLinked() {
+        for (Version v : attemptProbes()) {
+            start();
+            // each hop sends a request object of its own, with the application's context
+            final Message first = (Message) v.request("/redirect");
+            final Message second = (Message) v.request("/a");
+            first.header("traceparent", APP);
+            second.header("traceparent", APP);
+            soapCall(() -> v.doExecute(v.host(), v.request("/redirect"), () -> {
+                v.attempt(first, 302);
+                return v.attempt(second, 200);
+            }));
+
+            for (Message sent : new Message[]{first, second}) {
+                assertEquals(v.name, 1, sent.headers.size());
+                assertEquals(v.name, APP, sent.value("traceparent"));
+            }
+            assertEquals(v.name, LINK, f.attrs(onlyClientSpan()).get("zorka.links"));
+            f.close();
+            f = null;
+        }
+    }
+
+    @Test
+    public void theAttemptAddsNoSecondContextToAStandaloneCall() {
+        for (Version v : versions()) {
+            start();
+            final Message caller = (Message) v.request("/a");
+            final Message bare = (Message) v.request("/a");
+            f.server(() -> v.doExecute(v.host(), caller, () -> v.attempt(bare, 200)));
+
+            assertEquals(v.name, 1, caller.headers.stream()
+                .filter(h -> h.getName().equalsIgnoreCase("traceparent")).count());
+            assertTrue(v.name, bare.headers.isEmpty());
+            assertNull(v.name, f.attrs(onlyClientSpan()).get("zorka.links"));
+            f.close();
+            f = null;
+        }
+    }
+
+    @Test
+    public void theAttemptAddsNoSecondContextUnderAnOuterBeginPointWithHeaders() {
+        for (Version v : versions()) {
+            start();
+            final FakeHttpHeaders headers = new FakeHttpHeaders();
+            final Message bare = (Message) v.request("/a");
+            f.server(() -> f.call("SPRING_WEB_HTTP_CLIENT", "org.springframework.http.client.HttpComponentsClientHttpRequest",
+                "execute", new Object[]{new FakeClientRequest("http://svc:8080/a", headers, "GET")}, () -> {
+                    v.doExecute(v.host(), v.request("/a"), () -> v.attempt(bare, 200));
+                    return new SimpleClientHttpResponse();
+                }));
+
+            assertNotNull(v.name, headers.getFirst("traceparent"));
+            assertTrue(v.name, bare.headers.isEmpty());
+            assertNull(v.name, f.attrs(onlyClientSpan()).get("zorka.links"));
+            f.close();
+            f = null;
+        }
+    }
+
+    /**
+     * HttpClient 4.1 and 4.2: {@code DefaultHttpClient} is no {@code CloseableHttpClient}, so its director runs without
+     * a client request, and there is nothing to tell the attempt's method and address by.
+     */
+    @Test
+    public void aDirectorAttemptOutsideAClientRequestIsNotTraced() {
+        start();
+        final Message sent = (Message) hc4Director.request("/a");
+        f.server(() -> hc4Director.attempt(sent, 200));
+
+        assertEquals("[]", f.clientSpans().toString());
+        assertTrue(sent.headers.toString(), sent.headers.isEmpty());
     }
 
     @Test

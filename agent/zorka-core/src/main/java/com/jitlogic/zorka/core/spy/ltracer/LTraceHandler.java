@@ -371,14 +371,19 @@ public class LTraceHandler extends TraceHandler {
 
 
     /**
-     * Adds a link to a Span's record: appended to the space-separated links attribute, or counted in the dropped
-     * attribute when the Span has {@link #MAX_LINKS} already.
+     * Adds a link to a Span's record, unless the Span has it already (a retried call reads the same context again):
+     * appended to the space-separated links attribute, or counted in the dropped attribute when the Span has
+     * {@link #MAX_LINKS} already.
      */
     public static void addLink(TraceRecord tr, int linksAttr, int droppedAttr, String link) {
         Object cur = tr.getAttr(linksAttr);
         int count = 0;
         if (cur instanceof String) {
             String s = (String) cur;
+            // whole entries: a 64-bit trace id may be the tail of a 128-bit one
+            if ((" " + s + " ").contains(" " + link + " ")) {
+                return;
+            }
             count = 1;
             for (int i = 0; i < s.length(); i++) {
                 if (s.charAt(i) == ' ') count++;

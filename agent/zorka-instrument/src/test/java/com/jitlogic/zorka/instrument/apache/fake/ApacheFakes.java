@@ -132,6 +132,19 @@ public final class ApacheFakes {
         }
     }
 
+    /** httpclient 4.x {@code RoutedRequest}: {@code getRequest()}. */
+    public static class Hc4RoutedRequest {
+        private final Object request;
+
+        public Hc4RoutedRequest(Object request) {
+            this.request = request;
+        }
+
+        public Object getRequest() {
+            return request;
+        }
+    }
+
     /** httpclient 4.x {@code HttpResponse}: {@code getStatusLine()}. */
     public static class Hc4Response extends Message {
         private final int status;

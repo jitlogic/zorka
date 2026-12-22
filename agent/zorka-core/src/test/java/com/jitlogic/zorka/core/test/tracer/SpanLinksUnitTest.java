@@ -78,6 +78,37 @@ public class SpanLinksUnitTest extends ZorkaFixture {
     }
 
     @Test
+    public void aRepeatedLinkIsKeptOnce() {
+        tracer.link(TID, spanId(1));
+        tracer.link(TID, spanId(2));
+        tracer.link(TID.toUpperCase(), spanId(1));
+        tracer.link(TID, spanId(2));
+
+        assertEquals(TID + "-" + spanId(1) + " " + TID + "-" + spanId(2), links());
+        assertNull(dropped());
+    }
+
+    @Test
+    public void aRepeatOfAKeptLinkIsNotCountedAsDropped() {
+        for (int i = 0; i < 16; i++) tracer.link(TID, spanId(i));
+        tracer.link(TID, spanId(0));
+        tracer.link(TID, spanId(15));
+
+        assertEquals(16, links().toString().split(" ").length);
+        assertNull(dropped());
+    }
+
+    @Test
+    public void aLinkThatIsOnlyPartOfAKeptOneIsAdded() {
+        String shortTid = TID.substring(16); // a 64-bit trace id, the tail of the 128-bit one
+
+        tracer.link(TID, spanId(1));
+        tracer.link(shortTid, spanId(1));
+
+        assertEquals(TID + "-" + spanId(1) + " " + shortTid + "-" + spanId(1), links());
+    }
+
+    @Test
     public void nullOrEmptyIdIsIgnored() {
         tracer.link(null, spanId(1));
         tracer.link(TID, null);

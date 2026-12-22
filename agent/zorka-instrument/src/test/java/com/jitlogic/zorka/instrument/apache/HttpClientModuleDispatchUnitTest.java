@@ -2,6 +2,8 @@ package com.jitlogic.zorka.instrument.apache;
 
 import com.example.apache.Outcome;
 import com.example.apache.Request;
+import com.example.http.Outer;
+import com.example.http.Wire;
 import com.jitlogic.zorka.common.tracedata.SymbolicException;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.instrument.apache.fake.ApacheFakes;
@@ -78,6 +80,29 @@ public class HttpClientModuleDispatchUnitTest {
         assertEquals("http://svc:8080/a", attrs.get("url.full"));
         assertEquals("GET", attrs.get("http.request.method"));
         assertEquals("200", attrs.get("http.response.status_code"));
+    }
+
+    @Test
+    public void hc4DirectorsPrivateTryExecuteWritesTheContextIntoTheRoutedRequest() throws Throwable {
+        start();
+        final Object director = f.instantiate("org.apache.http.impl.client.DefaultRequestDirector");
+        Request request = new Request(false);
+        final Object routed = new org.apache.http.impl.client.RoutedRequest(request);
+        Outer outer = (Outer) f.instantiate("com.example.http.OuterClient", (Wire) (headers, url) -> {
+            try {
+                call(director, "tryExecute", routed, null);
+            } catch (Throwable t) {
+                throw new AssertionError(t);
+            }
+            return 200;
+        });
+
+        outer.executeNoHeaders("http://svc:8080/a", 1, null);
+
+        TraceRecord span = onlySpan();
+        assertEquals(request.headers.toString(), 1, request.headers.size());
+        assertTrue(request.headers.get(0), request.headers.get(0).startsWith("traceparent="));
+        assertEquals(span.getMarker().getDstate().getSpanIdHex(), request.headers.get(0).split("-")[2]);
     }
 
     @Test

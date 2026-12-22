@@ -23,7 +23,9 @@ import java.util.concurrent.CancellationException;
  * Apache HTTP clients (Module {@code apache/httpclient}), registered through the Probe Group {@code http.client} and
  * traced as {@code http.trace} / {@code http.trace.time} say: commons-httpclient 3.x ({@code APACHE_HTTPCLIENT3_EXECUTE})
  * as a thread Span; the classic clients of httpclient 4.x and httpcomponents 5.x ({@code doExecute}, attempts at their
- * {@code MainClientExec}) as thread requests on the {@link HttpModule} client API; the async clients of httpcomponents
+ * {@code MainClientExec}, for httpclient 4.x also at {@code MinimalClientExec} and at the request director of
+ * {@code DefaultHttpClient}; each attempt writes the trace context when the outer begin point holds no request headers)
+ * as thread requests on the {@link HttpModule} client API; the async clients of httpcomponents
  * 5.x (exec chain clients and the Minimal ones) and HttpAsyncClient 4.x as keyed requests, ended by their future; and
  * the connection pool gauges of the four pool managers ({@link HttpPoolGauges}).
  */
@@ -37,6 +39,7 @@ public class HttpClientModule extends AgentModule {
     private static final String HC5_HOST = "org.apache.hc.core5.http.HttpHost";
     private static final String HC5_REQUEST = "org.apache.hc.core5.http.ClassicHttpRequest";
 
+    private static final String ROUTED = "ROUTED";
     private static final String KEY = "KEY";
     private static final String ORIG = "ORIG";
     private static final String SCOPE = "SCOPE";
@@ -121,16 +124,13 @@ public class HttpClientModule extends AgentModule {
                 .include(spy.bySuperclassAndMethod(0, "org.apache.http.impl.client.CloseableHttpClient", "doExecute",
                     null, HC4_HOST, HC4_REQUEST, "org.apache.http.protocol.HttpContext"))
                 .guard(HttpModule.CLIENT_GUARD),
-            spy.instrument("APACHE_HTTPCLIENT_4_ATTEMPT")
-                .onEnter(http.wireBegin(null, null))
-                .onReturn(spy.fetchRetVal(HttpModule.F_RESP), hc4Status(HttpModule.F_RESP))
-                .onError(spy.fetchError(HttpModule.F_EX))
-                .onSubmit(http.wireEnd())
-                .include(spy.byMethod(0, "org.apache.http.impl.execchain.MainClientExec", "execute", null,
-                    "org.apache.http.conn.routing.HttpRoute", "org.apache.http.client.methods.HttpRequestWrapper",
-                    "org.apache.http.client.protocol.HttpClientContext",
-                    "org.apache.http.client.methods.HttpExecutionAware"))
-                .guard(HttpModule.WIRE_GUARD),
+            hc4Attempt(http, spy.instrument("APACHE_HTTPCLIENT_4_ATTEMPT")
+                .onEnter(spy.fetchArg(HttpModule.F_REQ, 2), http.wireBegin(HttpModule.F_REQ, headers))
+                .include(hc4ChainEnd(spy, "MainClientExec"), hc4ChainEnd(spy, "MinimalClientExec"))),
+            hc4Attempt(http, spy.instrument("APACHE_HTTPCLIENT_4_DIRECTOR_ATTEMPT")
+                .onEnter(spy.fetchArg(ROUTED, 1), routedRequest(http), http.wireBegin(HttpModule.F_REQ, headers))
+                .include(spy.byMethod(0, "org.apache.http.impl.client.DefaultRequestDirector", "tryExecute", null,
+                    "org.apache.http.impl.client.RoutedRequest", "org.apache.http.protocol.HttpContext"))),
             spy.instrument("APACHE_HTTPCLIENT_5_DO_EXECUTE")
                 .onEnter(spy.fetchArg(HttpModule.F_REQ, 2), spy.fetchArg(TGT, 1), hc5Request(HttpModule.F_REQ),
                     http.clientBegin(HttpModule.F_REQ, headers))
@@ -143,7 +143,7 @@ public class HttpClientModule extends AgentModule {
                     "doExecute", null, HC5_HOST, HC5_REQUEST, "org.apache.hc.core5.http.protocol.HttpContext"))
                 .guard(HttpModule.CLIENT_GUARD),
             spy.instrument("APACHE_HTTPCLIENT_5_ATTEMPT")
-                .onEnter(http.wireBegin(null, null))
+                .onEnter(spy.fetchArg(HttpModule.F_REQ, 1), http.wireBegin(HttpModule.F_REQ, headers))
                 .onReturn(spy.fetchRetVal(HttpModule.F_RESP), hc5Status(HttpModule.F_RESP),
                     http.clientAttr(null, "network.protocol.version", VER))
                 .onError(spy.fetchError(HttpModule.F_EX))
@@ -152,6 +152,38 @@ public class HttpClientModule extends AgentModule {
                     HC5_REQUEST, null /* ExecChain$Scope: a $ is no pattern character */,
                     "org.apache.hc.client5.http.classic.ExecChain"))
                 .guard(HttpModule.WIRE_GUARD));
+    }
+
+    /** {@code execute} of the last element of an httpclient 4.x exec chain. */
+    private static SpyMatcher hc4ChainEnd(Spy spy, String cls) {
+        return spy.byMethod(0, "org.apache.http.impl.execchain." + cls, "execute", null,
+            "org.apache.http.conn.routing.HttpRoute", "org.apache.http.client.methods.HttpRequestWrapper",
+            "org.apache.http.client.protocol.HttpClientContext",
+            "org.apache.http.client.methods.HttpExecutionAware");
+    }
+
+    /** An httpclient 4.x attempt, a wire record: what follows its ENTER. */
+    private SpyDefinition hc4Attempt(HttpModule http, SpyDefinition attempt) {
+        return attempt
+            .onReturn(ctx.spy().fetchRetVal(HttpModule.F_RESP), hc4Status(HttpModule.F_RESP))
+            .onError(ctx.spy().fetchError(HttpModule.F_EX))
+            .onSubmit(http.wireEnd())
+            .guard(HttpModule.WIRE_GUARD);
+    }
+
+    /**
+     * {@code REQ}: the request of the {@code RoutedRequest} in {@code ROUTED}, the object the director sends. Drops
+     * the record outside an open client request: httpclient 4.1 and 4.2 have the director but their
+     * {@code AbstractHttpClient} is no {@code CloseableHttpClient}, so no begin point gave method or address.
+     */
+    private SpyProcessor routedRequest(HttpModule http) {
+        return rec -> {
+            if (!http.clientActive()) {
+                return null;
+            }
+            rec.put(HttpModule.F_REQ, dyn.get(rec.get(ROUTED), "request"));
+            return rec;
+        };
     }
 
     // httpcomponents 5.x async clients

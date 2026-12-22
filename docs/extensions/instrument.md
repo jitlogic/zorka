@@ -749,9 +749,10 @@ never overwrites a context the application put there itself. What it reads and w
   or empty id is ignored).
 
 * A Span keeps its links in the attribute `zorka.links`: `<traceId>-<spanId>` pairs in lower case, separated by
-  spaces, in the order they were added. At most 16 are kept; `zorka.links.dropped` counts the rest and is absent when
-  nothing was dropped. Links need `tracer = yes` and the local tracer; with the streaming tracer, and without a
-  current Span, `link` and `linkFrom` do nothing. zico shows links as plain attributes.
+  spaces, in the order they were added. A link the Span already has is not added again. At most 16 are kept;
+  `zorka.links.dropped` counts the rest and is absent when nothing was dropped. Links need `tracer = yes` and the
+  local tracer; with the streaming tracer, and without a current Span, `link` and `linkFrom` do nothing. zico shows
+  links as plain attributes.
 
 * The agent's own traffic is not traced. Every thread the agent creates is an `AgentThread`, and the tracer drops all
   calls made on it, so the requests of the zico, Zipkin and Zabbix outputs, Prometheus push and the agent's HTTP service

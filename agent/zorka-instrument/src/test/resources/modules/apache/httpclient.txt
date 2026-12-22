@@ -71,11 +71,25 @@ sdef APACHE_HTTPCLIENT_4_ATTEMPT chain SUBMIT: TimeDiffProcessor{rslt="T", tstar
 sdef APACHE_HTTPCLIENT_4_ATTEMPT group http.client
 sdef APACHE_HTTPCLIENT_4_ATTEMPT guard http.client.wire
 sdef APACHE_HTTPCLIENT_4_ATTEMPT match 500: org.apache.http.impl.execchain.MainClientExec/execute  (Lorg/apache/http/conn/routing/HttpRoute;Lorg/apache/http/client/methods/HttpRequestWrapper;Lorg/apache/http/client/protocol/HttpClientContext;Lorg/apache/http/client/methods/HttpExecutionAware;**)**, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPCLIENT_4_ATTEMPT match 500: org.apache.http.impl.execchain.MinimalClientExec/execute  (Lorg/apache/http/conn/routing/HttpRoute;Lorg/apache/http/client/methods/HttpRequestWrapper;Lorg/apache/http/client/protocol/HttpClientContext;Lorg/apache/http/client/methods/HttpExecutionAware;**)**, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPCLIENT_4_ATTEMPT probe ENTER SpyArgProbe(REQ, 2)
 sdef APACHE_HTTPCLIENT_4_ATTEMPT probe ENTER SpyTimeProbe(T1)
 sdef APACHE_HTTPCLIENT_4_ATTEMPT probe ERROR SpyReturnProbe(EX)
 sdef APACHE_HTTPCLIENT_4_ATTEMPT probe ERROR SpyTimeProbe(T2)
 sdef APACHE_HTTPCLIENT_4_ATTEMPT probe RETURN SpyReturnProbe(RESP)
 sdef APACHE_HTTPCLIENT_4_ATTEMPT probe RETURN SpyTimeProbe(T2)
+sdef APACHE_HTTPCLIENT_4_DIRECTOR_ATTEMPT chain ENTER: custom | custom
+sdef APACHE_HTTPCLIENT_4_DIRECTOR_ATTEMPT chain RETURN: custom
+sdef APACHE_HTTPCLIENT_4_DIRECTOR_ATTEMPT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef APACHE_HTTPCLIENT_4_DIRECTOR_ATTEMPT group http.client
+sdef APACHE_HTTPCLIENT_4_DIRECTOR_ATTEMPT guard http.client.wire
+sdef APACHE_HTTPCLIENT_4_DIRECTOR_ATTEMPT match 500: org.apache.http.impl.client.DefaultRequestDirector/tryExecute  (Lorg/apache/http/impl/client/RoutedRequest;Lorg/apache/http/protocol/HttpContext;**)**, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPCLIENT_4_DIRECTOR_ATTEMPT probe ENTER SpyArgProbe(ROUTED, 1)
+sdef APACHE_HTTPCLIENT_4_DIRECTOR_ATTEMPT probe ENTER SpyTimeProbe(T1)
+sdef APACHE_HTTPCLIENT_4_DIRECTOR_ATTEMPT probe ERROR SpyReturnProbe(EX)
+sdef APACHE_HTTPCLIENT_4_DIRECTOR_ATTEMPT probe ERROR SpyTimeProbe(T2)
+sdef APACHE_HTTPCLIENT_4_DIRECTOR_ATTEMPT probe RETURN SpyReturnProbe(RESP)
+sdef APACHE_HTTPCLIENT_4_DIRECTOR_ATTEMPT probe RETURN SpyTimeProbe(T2)
 sdef APACHE_HTTPCLIENT_4_DO_EXECUTE chain ENTER: custom | custom
 sdef APACHE_HTTPCLIENT_4_DO_EXECUTE chain RETURN: custom
 sdef APACHE_HTTPCLIENT_4_DO_EXECUTE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
@@ -122,6 +136,7 @@ sdef APACHE_HTTPCLIENT_5_ATTEMPT chain SUBMIT: TimeDiffProcessor{rslt="T", tstar
 sdef APACHE_HTTPCLIENT_5_ATTEMPT group http.client
 sdef APACHE_HTTPCLIENT_5_ATTEMPT guard http.client.wire
 sdef APACHE_HTTPCLIENT_5_ATTEMPT match 500: org.apache.hc.client5.http.impl.classic.MainClientExec/execute  (Lorg/apache/hc/core5/http/ClassicHttpRequest;**Lorg/apache/hc/client5/http/classic/ExecChain;**)**, [a=0x0000,f=0x0019]
+sdef APACHE_HTTPCLIENT_5_ATTEMPT probe ENTER SpyArgProbe(REQ, 1)
 sdef APACHE_HTTPCLIENT_5_ATTEMPT probe ENTER SpyTimeProbe(T1)
 sdef APACHE_HTTPCLIENT_5_ATTEMPT probe ERROR SpyReturnProbe(EX)
 sdef APACHE_HTTPCLIENT_5_ATTEMPT probe ERROR SpyTimeProbe(T2)
