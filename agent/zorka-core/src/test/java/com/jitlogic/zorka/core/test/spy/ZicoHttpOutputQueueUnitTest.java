@@ -72,9 +72,9 @@ public class ZicoHttpOutputQueueUnitTest {
             LTraceHttpOutput out = unstartedOutput(new HashMap<String, String>());
             List<String> info = log.lines(ZorkaLogLevel.INFO, "tracer.net.http.qlen");
             assertEquals(1, info.size());
-            assertTrue(info.get(0), info.get(0).contains("1024"));
+            assertTrue(info.get(0), info.get(0).contains("4096"));
             assertEquals(0, log.lines(ZorkaLogLevel.WARN, "tracer.net.http.qlen").size());
-            assertEquals(1024, accepted(out, 5000));
+            assertEquals(4096, accepted(out, 5000));
         }
     }
 
@@ -87,7 +87,7 @@ public class ZicoHttpOutputQueueUnitTest {
             List<String> warn = log.lines(ZorkaLogLevel.WARN, "tracer.net.http.qlen");
             assertEquals(1, warn.size());
             assertTrue(warn.get(0), warn.get(0).contains("abc"));
-            assertEquals(1024, accepted(out, 5000));
+            assertEquals(4096, accepted(out, 5000));
         }
     }
 }

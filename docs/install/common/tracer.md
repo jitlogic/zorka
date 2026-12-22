@@ -248,11 +248,19 @@ Controlling trace submission to network collector:
 
  * `tracer.net.pass = changeme` - passphrase used to authenticate agent in the collector;
 
- * `tracer.net.http.qlen = 1024` - length of the queue of trace records that wait for the thread sending them to the
+ * `tracer.net.http.qlen = 4096` - length of the queue of trace records that wait for the thread sending them to the
    collector (zico). A record that finds it full is dropped, counted in `TracesDropped` and warned about in the agent
-   log once a minute. Each queued trace holds its records in heap (about 7 KiB per trace in a measurement with the
-   shipped `.ztx` files, so about 7 MiB for the default). Raise it for bursty asynchronous traffic; the agent logs the
-   effective value at startup (`Trace output queue length (tracer.net.http.qlen): N`);
+   log once a minute. Raise it for bursty asynchronous traffic; lower it to cut the memory cost below. The agent logs
+   the effective value at startup (`Trace output queue length (tracer.net.http.qlen): N`). The queue costs memory:
+
+   - each queued trace holds all its records in heap until it is sent, so a queue that stays full (a burst, or zico
+     unreachable) costs queue length × trace size;
+   - measured: about 7 KiB per trace for small traces (HTTP client calls, the shipped `.ztx` files), about 28.8 MiB for
+     a full default queue of 4096;
+   - the cost grows with the records per trace (at most `tracer.max.trace.records`), so large traces need much more
+     heap than the measurement shows;
+   - to lower it, set a smaller `tracer.net.http.qlen` (1024: about 7.2 MiB in the same measurement, but 15–16 % of the
+     traces of an 8-thread burst were dropped), or record fewer methods per trace;
 
 The following tunable parameters alter global behavior for tracer:
 

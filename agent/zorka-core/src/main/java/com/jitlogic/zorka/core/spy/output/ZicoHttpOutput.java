@@ -35,7 +35,7 @@ import static com.jitlogic.zorka.common.util.ZorkaConfig.parseInt;
 public abstract class ZicoHttpOutput extends ZorkaAsyncThread<SymbolicRecord> {
 
     /** Default length of the output queue (records waiting for the sender thread), {@code tracer.net.http.qlen}. */
-    public static final int DEFAULT_QLEN = 1024;
+    public static final int DEFAULT_QLEN = 4096;
 
     private static final Logger LOG = LoggerFactory.getLogger(ZicoHttpOutput.class);
 

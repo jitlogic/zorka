@@ -215,10 +215,10 @@ agent.attrs.local.service = myapp
 - `tracer.distributed = yes` and `tracer.propagation = zipkin` — bind traces of several applications into one trace.
 - `tracer.min.trace.time = 0` — send every trace; raise it (ms) to send only slower ones.
 - `agent.attrs.local.service` — the service name that the console shows and filters on.
-- `tracer.net.http.qlen` (default 1024, not in the example) — length of the queue between the traced threads and the
+- `tracer.net.http.qlen` (default 4096, not in the example) — length of the queue between the traced threads and the
   thread that sends records to zico. A record that finds the queue full is dropped, counted in `TracesDropped` (not in
   `TracesSubmitted`) and the agent logs a warning once a minute. Raise it when bursts of asynchronous work (messaging,
-  reactive calls) end many Spans at once.
+  reactive calls) end many Spans at once. The queue costs heap, about 28.8 MiB when full at the default; see [tracer.md](../common/tracer.md).
 
 ## Command-line tools
 
