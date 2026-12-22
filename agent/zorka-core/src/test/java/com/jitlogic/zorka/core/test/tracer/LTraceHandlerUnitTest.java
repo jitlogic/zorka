@@ -61,8 +61,11 @@ public class LTraceHandlerUnitTest extends ZorkaFixture {
     private int mi121 = symbols.methodId(new SymbolicMethod(c1,m2,s1));
     private int mi131 = symbols.methodId(new SymbolicMethod(c1,m3,s1));
 
+    private int savedMinTraceCalls;
+
     @Before
     public void setUp() {
+        savedMinTraceCalls = tracer.getTracerMinTraceCalls();
         // TODO get rid of static settings
         tracer.setTracerMaxTraceRecords(4096);
         tracer.setTracerMinMethodTime(250000);
@@ -72,6 +75,7 @@ public class LTraceHandlerUnitTest extends ZorkaFixture {
 
     @After
     public void tearDown() {
+        tracer.setTracerMinTraceCalls(savedMinTraceCalls);
         tracer.setTracerMaxTraceRecords(4096);
         tracer.setTracerMinMethodTime(250000);
         tracer.setTracerMinTraceTime(50);
