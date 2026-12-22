@@ -84,7 +84,7 @@ public class InjectContextUnitTest extends ZorkaFixture {
         child0().getBaggage().put("user", "bob");
         inject(DFK_CLIENT, new MapCarrierAccess());
 
-        assertEquals(TID + ":" + String.format("%016x", child().getSpanId()) + ":" + 0x2222222222222222L + ":"
+        assertEquals(TID + ":" + String.format("%016x", child().getSpanId()) + ":2222222222222222:"
                 + String.format("%02x", child().getFlags() & 0xff), carrier.get("uber-trace-id"));
         assertEquals("bob", carrier.get("uberctx-user"));
         assertEquals(2, carrier.size());
@@ -108,7 +108,7 @@ public class InjectContextUnitTest extends ZorkaFixture {
 
     @Test
     public void receiverParentIsTheClientSpanInEveryMode() {
-        int[] modes = {DFM_ZIPKIN | F_SAMPLE, DFM_ZIPKIN | F_B3_HDR | F_SAMPLE, DFM_W3C | F_SAMPLE};
+        int[] modes = {DFM_ZIPKIN | F_SAMPLE, DFM_ZIPKIN | F_B3_HDR | F_SAMPLE, DFM_W3C | F_SAMPLE, DJM_JAEGER | F_SAMPLE};
         for (int mode : modes) {
             carrier.clear();
             parent(mode);

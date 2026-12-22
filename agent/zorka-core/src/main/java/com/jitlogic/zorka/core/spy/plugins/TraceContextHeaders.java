@@ -90,12 +90,7 @@ public final class TraceContextHeaders {
      * the outbound call: its span id is the client Span, which is what a receiver takes as its parent.
      */
     public static void format(DTraceContext ds, Map<String, Object> out) {
-        int flags = ds.getFlags();
-        if (DJM_JAEGER == (flags & DFM_MASK)) {
-            formatJaeger(ds, out);
-        } else {
-            formatOwn(ds, flags, out);
-        }
+        formatOwn(ds, ds.getFlags(), out);
     }
 
     /**
@@ -141,10 +136,6 @@ public final class TraceContextHeaders {
         }
         String f = (0 != (flags & F_SAMPLE)) ? "1" : (0 != (flags & F_DEBUG)) ? "d" : "0";
         return ds.getTraceIdHex() + "-" + spanId + "-" + f + (parentId != null ? "-" + parentId : "");
-    }
-
-    private static void formatJaeger(DTraceContext ds, Map<String, Object> out) {
-        jaeger(ds, ds.getSpanIdHex(), "" + ds.getParentId(), out);
     }
 
     private static void jaeger(DTraceContext ds, String spanId, String parentId, Map<String, Object> out) {

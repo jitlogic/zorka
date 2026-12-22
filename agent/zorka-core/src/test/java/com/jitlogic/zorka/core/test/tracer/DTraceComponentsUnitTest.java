@@ -207,8 +207,24 @@ public class DTraceComponentsUnitTest extends ZorkaFixture {
         DTraceContext ds = (DTraceContext) rec.get(DTRACE);
 
         assertEquals("0af7651916cd43dd8448eb211c80319c:" + String.format("%016x", ds.getSpanId()) + ":"
-                + 0x2222222222222222L + ":" + String.format("%02x", (ds.getFlags() & 0xff)), rec.get("uber-trace-id"));
+                + "2222222222222222" + ":" + String.format("%02x", (ds.getFlags() & 0xff)), rec.get("uber-trace-id"));
         assertEquals("bob", rec.get("uberctx-user"));
+    }
+
+    @Test
+    public void testOutputJaegerParentWithTopBitSetIsHex() {
+        // 0xb7ad6b7169203331 is negative as a signed long: its decimal form is not 16 hex digits
+        DTraceContext parent = new DTraceContext(0x0af7651916cd43ddL, 0x8448eb211c80319cL, 0, 0xb7ad6b7169203331L, 1L,
+                DJM_JAEGER | F_SAMPLE);
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put(DTRACE, parent);
+        LTraceHandler th = ((LTracer) (agentInstance.getTracer())).getLtHandler();
+        th.traceEnter(42, 42L);
+        th.traceBegin(sid("HTTP_CLI"), 42L, 0);
+        tracer.dtraceOutput(0, DFK_CLIENT).process(rec);
+
+        String[] fields = ((String) rec.get(DH_UBER_TID)).split(":");
+        assertEquals("b7ad6b7169203331", fields[2]);
     }
 
     @Test
