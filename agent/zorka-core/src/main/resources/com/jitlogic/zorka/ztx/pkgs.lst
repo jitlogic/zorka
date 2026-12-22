@@ -15,6 +15,7 @@ com.liferay.ztx
 com.lowagie.ztx
 com.opensymphony.ztx
 com.querydsl.ztx
+com.rabbitmq.ztx
 com.sap.ztx
 com.sun.ztx
 com.thoughtworks.ztx
@@ -36,6 +37,7 @@ io.jsonwebtoken.ztx
 io.lettuce.ztx
 io.micrometer.ztx
 io.netty.ztx
+jakarta.ztx
 javassist.ztx
 javax.ztx
 jdk.internal.ztx
@@ -52,8 +54,10 @@ oracle.jrockit.ztx
 oracle.net.ztx
 org.ajax4jsf.ztx
 org.alfresco.ztx
+org.apache.activemq.ztx
 org.apache.commons.ztx
 org.apache.felix.ztx
+org.apache.kafka.ztx
 org.apache.lucene.ztx
 org.apache.pdfbox.ztx
 org.apache.xerces.ztx
@@ -78,6 +82,7 @@ org.openxmlformats.ztx
 org.picocontainer.ztx
 org.quartz.ztx
 org.slf4j.ztx
+org.springframework.amqp.ztx
 org.springframework.ztx
 org.terracotta.ztx
 org.xml.sax.ztx

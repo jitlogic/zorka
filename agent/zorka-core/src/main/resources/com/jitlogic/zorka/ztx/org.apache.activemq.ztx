@@ -1,0 +1,368 @@
+org.apache.activemq.artemis.api.core
+ RoutingType
+  getType|(B)Lorg/apache/activemq/artemis/api/core/RoutingType;
+ SimpleString
+  of
+   (Ljava/lang/String;)Lorg/apache/activemq/artemis/api/core/SimpleString;
+   (Ljava/lang/String;Lorg/apache/activemq/artemis/api/core/SimpleString$StringSimpleStringPool;)Lorg/apache/activemq/artemis/api/core/SimpleString;
+   ([B)Lorg/apache/activemq/artemis/api/core/SimpleString;
+  sizeof|()I
+  sizeofNullableString|(Lorg/apache/activemq/artemis/api/core/SimpleString;)I
+  sizeofString|(Lorg/apache/activemq/artemis/api/core/SimpleString;)I
+  startsWith|(Lorg/apache/activemq/artemis/api/core/SimpleString;)Z
+  writeNullableSimpleString|(Lio/netty/buffer/ByteBuf;Lorg/apache/activemq/artemis/api/core/SimpleString;)V
+  writeSimpleString|(Lio/netty/buffer/ByteBuf;Lorg/apache/activemq/artemis/api/core/SimpleString;)V
+org.apache.activemq.artemis.core.buffers.impl
+ ChannelBufferWrapper
+  byteBuf|()Lio/netty/buffer/ByteBuf;
+  readableBytes|()I
+  writeBoolean|(Z)V
+  writeByte|(B)V
+  writeInt|(I)V
+  writeLong|(J)V
+  writeNullableSimpleString|(Lorg/apache/activemq/artemis/api/core/SimpleString;)V
+  writeNullableString|(Ljava/lang/String;)V
+  writeSimpleString|(Lorg/apache/activemq/artemis/api/core/SimpleString;)V
+  writeString|(Ljava/lang/String;)V
+  writerIndex|()I
+ ResetLimitWrappedActiveMQBuffer
+  clear|()V
+  readerIndex|(I)V
+  resetReaderIndex|()V
+  writeNullableSimpleString|(Lorg/apache/activemq/artemis/api/core/SimpleString;)V
+org.apache.activemq.artemis.core.client|ActiveMQClientMessageBundle_impl|unblockingACall|(Ljava/lang/Throwable;)Lorg/apache/activemq/artemis/api/core/ActiveMQUnBlockedException;
+org.apache.activemq.artemis.core.client.impl
+ AbstractProducerCreditsImpl
+  acquireCredits|(I)V
+  close|()V
+  decrementRefCount|()I
+  incrementRefCount|()V
+  init|(Lorg/apache/activemq/artemis/spi/core/remoting/SessionContext;)V
+  receiveCredits|(I)V
+ ClientConsumerImpl
+  flowControl|(IZ)V
+ ClientMessageImpl
+  onReceipt|(Lorg/apache/activemq/artemis/core/client/impl/ClientConsumerInternal;)V
+  putByteProperty
+   (Lorg/apache/activemq/artemis/api/core/SimpleString;B)Lorg/apache/activemq/artemis/core/client/impl/ClientMessageImpl;
+   (Lorg/apache/activemq/artemis/api/core/SimpleString;B)Lorg/apache/activemq/artemis/core/message/impl/CoreMessage;
+  putStringProperty
+   (Ljava/lang/String;Ljava/lang/String;)Lorg/apache/activemq/artemis/api/core/Message;
+   (Ljava/lang/String;Ljava/lang/String;)Lorg/apache/activemq/artemis/core/client/impl/ClientMessageImpl;
+   (Lorg/apache/activemq/artemis/api/core/SimpleString;Lorg/apache/activemq/artemis/api/core/SimpleString;)Lorg/apache/activemq/artemis/api/core/Message;
+   (Lorg/apache/activemq/artemis/api/core/SimpleString;Lorg/apache/activemq/artemis/api/core/SimpleString;)Lorg/apache/activemq/artemis/core/client/impl/ClientMessageImpl;
+   (Lorg/apache/activemq/artemis/api/core/SimpleString;Lorg/apache/activemq/artemis/api/core/SimpleString;)Lorg/apache/activemq/artemis/core/message/impl/CoreMessage;
+  setDeliveryCount|(I)Lorg/apache/activemq/artemis/core/client/impl/ClientMessageImpl;
+  setDurable
+   (Z)Lorg/apache/activemq/artemis/api/core/Message;
+   (Z)Lorg/apache/activemq/artemis/core/client/impl/ClientMessageImpl;
+   (Z)Lorg/apache/activemq/artemis/core/message/impl/CoreMessage;
+  setExpiration
+   (J)Lorg/apache/activemq/artemis/api/core/Message;
+   (J)Lorg/apache/activemq/artemis/core/client/impl/ClientMessageImpl;
+   (J)Lorg/apache/activemq/artemis/core/message/impl/CoreMessage;
+  setPriority
+   (B)Lorg/apache/activemq/artemis/api/core/Message;
+   (B)Lorg/apache/activemq/artemis/core/message/impl/CoreMessage;
+ ClientProducerCreditManagerImpl
+  close|()V
+  getCredits|(Lorg/apache/activemq/artemis/api/core/SimpleString;ZLorg/apache/activemq/artemis/spi/core/remoting/SessionContext;)Lorg/apache/activemq/artemis/core/client/impl/ClientProducerCredits;
+  returnCredits|(Lorg/apache/activemq/artemis/api/core/SimpleString;)V
+ ClientProducerCreditsImpl
+  close|()V
+ ClientProducerImpl
+  close|()V
+ ClientSessionFactoryImpl
+  addFailoverListener
+   (Lorg/apache/activemq/artemis/api/core/client/FailoverEventListener;)Lorg/apache/activemq/artemis/api/core/client/ClientSessionFactory;
+   (Lorg/apache/activemq/artemis/api/core/client/FailoverEventListener;)Lorg/apache/activemq/artemis/core/client/impl/ClientSessionFactoryImpl;
+  addFailureListener|(Lorg/apache/activemq/artemis/api/core/client/SessionFailureListener;)V
+  lockFailover|()Ljava/util/concurrent/locks/Lock;
+  removeSession|(Lorg/apache/activemq/artemis/core/client/impl/ClientSessionInternal;Z)V
+ ClientSessionImpl
+  addFailoverListener|(Lorg/apache/activemq/artemis/api/core/client/FailoverEventListener;)V
+  addFailureListener|(Lorg/apache/activemq/artemis/api/core/client/SessionFailureListener;)V
+  addProducer|(Lorg/apache/activemq/artemis/core/client/impl/ClientProducerInternal;)V
+  cloneConsumers|()Ljava/util/Set;
+  cloneProducers|()Ljava/util/Set;
+  createMessage|(BZJJB)Lorg/apache/activemq/artemis/api/core/client/ClientMessage;
+  createProducer
+   (Lorg/apache/activemq/artemis/api/core/SimpleString;)Lorg/apache/activemq/artemis/api/core/client/ClientProducer;
+   (Lorg/apache/activemq/artemis/api/core/SimpleString;I)Lorg/apache/activemq/artemis/api/core/client/ClientProducer;
+  getCredits|(Lorg/apache/activemq/artemis/api/core/SimpleString;Z)Lorg/apache/activemq/artemis/core/client/impl/ClientProducerCredits;
+  removeProducer|(Lorg/apache/activemq/artemis/core/client/impl/ClientProducerInternal;)V
+  sendProducerCreditsMessage|(ILorg/apache/activemq/artemis/api/core/SimpleString;)V
+  start
+   ()Lorg/apache/activemq/artemis/api/core/client/ClientSession;
+   ()Lorg/apache/activemq/artemis/core/client/impl/ClientSessionImpl;
+  startCall|()V
+org.apache.activemq.artemis.core.message.impl
+ CoreMessage
+  encode|()Lorg/apache/activemq/artemis/core/message/impl/CoreMessage;
+  encodeHeadersAndProperties|(Lio/netty/buffer/ByteBuf;)V
+  getSimpleStringProperty|(Lorg/apache/activemq/artemis/api/core/SimpleString;)Lorg/apache/activemq/artemis/api/core/SimpleString;
+  getStringProperty
+   (Ljava/lang/String;)Ljava/lang/String;
+   (Lorg/apache/activemq/artemis/api/core/SimpleString;)Ljava/lang/String;
+  initBuffer|(I)Lorg/apache/activemq/artemis/core/message/impl/CoreMessage;
+  messageChanged|()V
+  putByteProperty|(Lorg/apache/activemq/artemis/api/core/SimpleString;B)Lorg/apache/activemq/artemis/core/message/impl/CoreMessage;
+  putStringProperty
+   (Ljava/lang/String;Ljava/lang/String;)Lorg/apache/activemq/artemis/core/message/impl/CoreMessage;
+   (Lorg/apache/activemq/artemis/api/core/SimpleString;Lorg/apache/activemq/artemis/api/core/SimpleString;)Lorg/apache/activemq/artemis/core/message/impl/CoreMessage;
+  sendBuffer|(Lio/netty/buffer/ByteBuf;I)V
+  setAddress
+   (Lorg/apache/activemq/artemis/api/core/SimpleString;)Lorg/apache/activemq/artemis/api/core/Message;
+   (Lorg/apache/activemq/artemis/api/core/SimpleString;)Lorg/apache/activemq/artemis/core/message/impl/CoreMessage;
+  setDurable|(Z)Lorg/apache/activemq/artemis/core/message/impl/CoreMessage;
+  setExpiration|(J)Lorg/apache/activemq/artemis/core/message/impl/CoreMessage;
+  setPriority|(B)Lorg/apache/activemq/artemis/core/message/impl/CoreMessage;
+  setRoutingType|(Lorg/apache/activemq/artemis/api/core/RoutingType;)Lorg/apache/activemq/artemis/api/core/Message;
+  setTimestamp
+   (J)Lorg/apache/activemq/artemis/api/core/Message;
+   (J)Lorg/apache/activemq/artemis/core/message/impl/CoreMessage;
+  setType|(B)Lorg/apache/activemq/artemis/core/message/impl/CoreMessage;
+  setUserID
+   (Ljava/lang/Object;)Lorg/apache/activemq/artemis/api/core/Message;
+   (Ljava/lang/Object;)Lorg/apache/activemq/artemis/core/message/impl/CoreMessage;
+  toCore
+   ()Lorg/apache/activemq/artemis/api/core/ICoreMessage;
+   ()Lorg/apache/activemq/artemis/core/message/impl/CoreMessage;
+org.apache.activemq.artemis.core.protocol|ClientPacketDecoder|decode|(BLorg/apache/activemq/artemis/core/protocol/core/CoreRemotingConnection;)Lorg/apache/activemq/artemis/core/protocol/core/Packet;
+org.apache.activemq.artemis.core.protocol.core
+ ChannelHandler
+  endOfBatch|()V
+ Packet
+  expectedEncodeSize|()I
+org.apache.activemq.artemis.core.protocol.core.impl
+ ActiveMQClientProtocolManager
+  lockSessionCreation|()Ljava/util/concurrent/locks/Lock;
+ ActiveMQSessionContext
+  cleanup|()V
+  createProducer|(Lorg/apache/activemq/artemis/core/client/impl/ClientProducerInternal;)V
+  getCreditsOnSendingFull|(Lorg/apache/activemq/artemis/api/core/Message;)I
+  linkFlowControl|(Lorg/apache/activemq/artemis/api/core/SimpleString;Lorg/apache/activemq/artemis/core/client/impl/ClientProducerCredits;)V
+  removeProducer|(I)V
+  sendProducerCreditsMessage|(ILorg/apache/activemq/artemis/api/core/SimpleString;)V
+  sessionStart|()V
+  supportsLargeMessage|()Z
+ ChannelImpl
+  close|()V
+  confirm|(Lorg/apache/activemq/artemis/core/protocol/core/Packet;)V
+  endOfBatch|()V
+  handleAsyncResponse|(Lorg/apache/activemq/artemis/core/protocol/core/Packet;)V
+  invokeInterceptors|(Lorg/apache/activemq/artemis/core/protocol/core/Packet;Ljava/util/List;Lorg/apache/activemq/artemis/spi/core/protocol/RemotingConnection;)Ljava/lang/String;
+  returnBlocking
+   ()V
+   (Ljava/lang/Throwable;)V
+  send|(Lorg/apache/activemq/artemis/core/protocol/core/Packet;)Z
+  sendBlocking
+   (Lorg/apache/activemq/artemis/core/protocol/core/Packet;B)Lorg/apache/activemq/artemis/core/protocol/core/Packet;
+   (Lorg/apache/activemq/artemis/core/protocol/core/Packet;IB)Lorg/apache/activemq/artemis/core/protocol/core/Packet;
+   (Lorg/apache/activemq/artemis/core/protocol/core/Packet;IBJZ)Lorg/apache/activemq/artemis/core/protocol/core/Packet;
+ PacketDecoder
+  decode|(BLorg/apache/activemq/artemis/core/protocol/core/CoreRemotingConnection;)Lorg/apache/activemq/artemis/core/protocol/core/Packet;
+ PacketImpl
+  decodeRest|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+  encode|(Lorg/apache/activemq/artemis/core/protocol/core/CoreRemotingConnection;)Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;
+  encodeRest
+   (Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+   (Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;Lorg/apache/activemq/artemis/core/protocol/core/CoreRemotingConnection;)V
+ RemotingConnectionImpl
+  generateChannelID|()J
+  getChannel|(JI)Lorg/apache/activemq/artemis/core/protocol/core/Channel;
+  removeChannel|(J)Z
+org.apache.activemq.artemis.core.protocol.core.impl.wireformat
+ CreateProducerMessage
+  encodeRest|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+ CreateSessionMessage
+  encodeRest|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+ CreateSessionMessage_V2
+  encodeRest|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+ RemoveProducerMessage
+  encodeRest|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+ SessionRequestProducerCreditsMessage
+  encodeRest|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+ SessionSendMessage
+  encodeRest|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+  expectedEncodeSize|()I
+ SessionSendMessage_V2
+  encodeRest|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+ SessionSendMessage_V3
+  encodeRest|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+org.apache.activemq.artemis.core.remoting.impl.netty
+ NettyConnection
+  createTransportBuffer|(I)Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;
+  write
+   (Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;ZZ)V
+   (Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;ZZLio/netty/channel/ChannelFutureListener;)V
+org.apache.activemq.artemis.jms.client
+ ActiveMQConnection
+  checkAck|(ZI)I
+  removeSession|(Lorg/apache/activemq/artemis/jms/client/ActiveMQSession;)V
+ ActiveMQMessage
+  doBeforeSend|()V
+  getStringProperty|(Ljava/lang/String;)Ljava/lang/String;
+  resetMessageID|(Ljava/lang/String;)V
+ ActiveMQMessageProducer
+  close|()V
+ ActiveMQSession
+  createProducer|(Ljakarta/jms/Destination;)Ljakarta/jms/MessageProducer;
+  createTextMessage|(Ljava/lang/String;)Ljakarta/jms/TextMessage;
+ ThreadAwareContext
+  assertNotCompletionListenerThread|()V
+  assertNotMessageListenerThread|()V
+org.apache.activemq.artemis.reader
+ MessageUtil
+  getStringProperty|(Lorg/apache/activemq/artemis/api/core/Message;Ljava/lang/String;)Ljava/lang/String;
+ TextMessageUtil
+  writeBodyText|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;Lorg/apache/activemq/artemis/api/core/SimpleString;)V
+org.apache.activemq.artemis.spi.core.protocol
+ AbstractRemotingConnection
+  bufferReceived|(Ljava/lang/Object;Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+  createTransportBuffer|(I)Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;
+org.apache.activemq.artemis.spi.core.remoting|BufferHandler|endOfBatch|(Ljava/lang/Object;)V
+org.apache.activemq.artemis.utils
+ AbstractPool
+  getOrCreate|(Ljava/lang/Object;)Ljava/lang/Object;
+ ByteUtil
+  ensureExactWritable|(Lio/netty/buffer/ByteBuf;I)V
+ PasswordMaskingUtil
+  resolveMask|(Ljava/lang/Boolean;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+ SimpleIDGenerator
+  generateID|()J
+ Suppliers
+  memoize|(Ljava/util/function/Supplier;)Ljava/util/function/Supplier;
+ UTF8Util
+  calculateUTFSize|(Ljava/lang/String;)I
+  saveUTF|(Lio/netty/buffer/ByteBuf;Ljava/lang/String;)V
+  writeNullableString|(Lio/netty/buffer/ByteBuf;Ljava/lang/String;)V
+  writeString|(Lio/netty/buffer/ByteBuf;Ljava/lang/String;)V
+ UUID
+  asBytes|()[B
+ UUIDGenerator
+  generateStringUUID|()Ljava/lang/String;
+  generateTimeBasedUUID|([B)Lorg/apache/activemq/artemis/utils/UUID;
+  generateUUID|()Lorg/apache/activemq/artemis/utils/UUID;
+ UUIDTimer
+  getTimestamp|([B)V
+org.apache.activemq.artemis.utils.actors|OrderedExecutor|setFair|(Z)Lorg/apache/activemq/artemis/utils/actors/OrderedExecutor;
+org.apache.activemq.artemis.utils.collections
+ ConcurrentHashSet
+  add|(Ljava/lang/Object;)Z
+  contains|(Ljava/lang/Object;)Z
+  remove|(Ljava/lang/Object;)Z
+ LinkedListImpl
+  addTail|(Ljava/lang/Object;)V
+  poll|()Ljava/lang/Object;
+ TypedProperties
+  containsProperty|(Lorg/apache/activemq/artemis/api/core/SimpleString;)Z
+  encode|(Lio/netty/buffer/ByteBuf;)I
+  getBooleanProperty|(Lorg/apache/activemq/artemis/api/core/SimpleString;)Ljava/lang/Boolean;
+  getSimpleStringProperty|(Lorg/apache/activemq/artemis/api/core/SimpleString;)Lorg/apache/activemq/artemis/api/core/SimpleString;
+  putByteProperty|(Lorg/apache/activemq/artemis/api/core/SimpleString;B)V
+  putSimpleStringProperty|(Lorg/apache/activemq/artemis/api/core/SimpleString;Lorg/apache/activemq/artemis/api/core/SimpleString;)V
+ TypedProperties$ByteValue
+  encodeSize|()I
+  write|(Lio/netty/buffer/ByteBuf;)V
+ TypedProperties$StringValue
+  encodeSize|()I
+  write|(Lio/netty/buffer/ByteBuf;)V
+org.apache.activemq.artemis.jms.client|ActiveMQSession|close|()V
+org.apache.activemq.artemis.core.buffers.impl|ChannelBufferWrapper|readerIndex|()I
+org.apache.activemq.artemis.core.protocol.core.impl|RemotingConnectionImpl|endOfBatch|(Ljava/lang/Object;)V
+org.apache.activemq.artemis.utils.collections|LinkedListImpl|size|()I
+org.apache.activemq.artemis.core.client.impl|ClientMessageImpl|setPriority|(B)Lorg/apache/activemq/artemis/core/client/impl/ClientMessageImpl;
+org.apache.activemq.artemis.core.message.impl|CoreMessage|containsProperty|(Lorg/apache/activemq/artemis/api/core/SimpleString;)Z
+org.apache.activemq.artemis.core.client.impl|ClientMessageImpl|checkCompletion|()V
+org.apache.activemq.artemis.jms.client|ActiveMQMessage|createMessage|(Lorg/apache/activemq/artemis/api/core/client/ClientMessage;Lorg/apache/activemq/artemis/api/core/client/ClientSession;Lorg/apache/activemq/artemis/jms/client/ConnectionFactoryOptions;)Lorg/apache/activemq/artemis/jms/client/ActiveMQMessage;
+org.apache.activemq.artemis.core.client.impl|ClientConsumerImpl|acknowledge|(Lorg/apache/activemq/artemis/api/core/client/ClientMessage;)V
+org.apache.activemq.artemis.core.protocol.core.impl.wireformat|SessionCommitMessage_V2|encodeRest|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+org.apache.activemq.artemis.core.protocol.core.impl.wireformat|SessionCommitMessage_V2|expectedEncodeSize|()I
+org.apache.activemq.artemis.core.protocol.core.impl.wireformat|SessionAcknowledgeMessage|encodeRest|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+org.apache.activemq.artemis.core.buffers.impl|ChannelBufferWrapper|readerIndex|(I)V
+org.apache.activemq.artemis.core.client.impl|ClientMessageImpl|setDeliveryCount|(I)Lorg/apache/activemq/artemis/api/core/client/ClientMessage;
+org.apache.activemq.artemis.utils.collections|PriorityLinkedListImpl|addTail|(Ljava/lang/Object;I)V
+org.apache.activemq.artemis.utils|PasswordMaskingUtil|isEncMasked|(Ljava/lang/String;)Z
+org.apache.activemq.artemis.utils|PasswordMaskingUtil|resolveMask|(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+org.apache.activemq.artemis.core.client.impl|ClientProducerCreditsImpl|receiveCredits|(I)V
+org.apache.activemq.artemis.core.client.impl|ClientSessionImpl|returnCredits|(Lorg/apache/activemq/artemis/api/core/SimpleString;)V
+org.apache.activemq.artemis.core.protocol.core.impl|ActiveMQSessionContext|sessionClose|()V
+org.apache.activemq.artemis.core.protocol.core.impl|ActiveMQClientProtocolManager|createSessionContext|(Lorg/apache/activemq/artemis/core/version/Version;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZIILjava/lang/String;)Lorg/apache/activemq/artemis/spi/core/remoting/SessionContext;
+org.apache.activemq.artemis.core.protocol.core.impl|ActiveMQClientProtocolManager|createSessionContext|(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZIILjava/lang/String;)Lorg/apache/activemq/artemis/spi/core/remoting/SessionContext;
+org.apache.activemq.artemis.core.client.impl|ClientSessionFactoryImpl|createSession|(Ljava/lang/String;Ljava/lang/String;ZZZZILjava/lang/String;)Lorg/apache/activemq/artemis/api/core/client/ClientSession;
+org.apache.activemq.artemis.core.client.impl|ClientSessionImpl|close|()V
+org.apache.activemq.artemis.utils.collections|LinkedListImpl|addHead|(Ljava/lang/Object;)V
+org.apache.activemq.artemis.core.client.impl|ClientSessionImpl|endCall|()V
+org.apache.activemq.artemis.utils|Preconditions|checkNotNull|(Ljava/lang/Object;)Ljava/lang/Object;
+org.apache.activemq.artemis.api.core|SimpleString|toSimpleString|(Ljava/lang/String;Lorg/apache/activemq/artemis/api/core/SimpleString$StringSimpleStringPool;)Lorg/apache/activemq/artemis/api/core/SimpleString;
+org.apache.activemq.artemis.api.core|SimpleString|toSimpleString|(Ljava/lang/String;)Lorg/apache/activemq/artemis/api/core/SimpleString;
+org.apache.activemq.artemis.core.client.impl|ClientSessionImpl|workDone|()V
+org.apache.activemq.artemis.core.protocol.core.impl.wireformat|SessionQueueQueryResponseMessage_V3|toQueueQuery|()Lorg/apache/activemq/artemis/api/core/client/ClientSession$QueueQuery;
+org.apache.activemq.artemis.core.protocol.core.impl.wireformat|SessionQueueQueryMessage|encodeRest|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+org.apache.activemq.artemis.core.protocol.core.impl|ActiveMQSessionContext|queueQuery|(Lorg/apache/activemq/artemis/api/core/SimpleString;)Lorg/apache/activemq/artemis/api/core/client/ClientSession$QueueQuery;
+org.apache.activemq.artemis.core.client.impl|ClientSessionImpl|queueQuery|(Lorg/apache/activemq/artemis/api/core/SimpleString;)Lorg/apache/activemq/artemis/api/core/client/ClientSession$QueueQuery;
+org.apache.activemq.artemis.utils.collections|PriorityLinkedListImpl|poll|()Ljava/lang/Object;
+org.apache.activemq.artemis.jms.client|ActiveMQDestination$TYPE|isTemporary|(Lorg/apache/activemq/artemis/jms/client/ActiveMQDestination$TYPE;)Z
+org.apache.activemq.artemis.api.core|SimpleString|contains|(C)Z
+org.apache.activemq.artemis.jms.client|ActiveMQDestination$TYPE|isQueue|(Lorg/apache/activemq/artemis/jms/client/ActiveMQDestination$TYPE;)Z
+org.apache.activemq.artemis.utils.collections|TypedProperties|getByteProperty|(Lorg/apache/activemq/artemis/api/core/SimpleString;Ljava/util/function/Supplier;)Ljava/lang/Byte;
+org.apache.activemq.artemis.jms.client|ActiveMQMessage|doBeforeReceive|()V
+org.apache.activemq.artemis.utils.uri|URISupport|containsQuery|(Lorg/apache/activemq/artemis/api/core/SimpleString;)Z
+org.apache.activemq.artemis.api.core|ParameterisedAddress|isParameterised|(Lorg/apache/activemq/artemis/api/core/SimpleString;)Z
+org.apache.activemq.artemis.jms.client|ActiveMQDestination|createQueue|(Ljava/lang/String;)Lorg/apache/activemq/artemis/jms/client/ActiveMQQueue;
+org.apache.activemq.artemis.core.client|ActiveMQClientMessageBundle_$bundle|unblockingACall|(Ljava/lang/Throwable;)Lorg/apache/activemq/artemis/api/core/ActiveMQUnBlockedException;
+org.apache.activemq.artemis.jms.client|ActiveMQSession|createQueue|(Ljava/lang/String;)Ljakarta/jms/Queue;
+org.apache.activemq.artemis.core.client.impl|ClientMessageImpl|acknowledge|()Lorg/apache/activemq/artemis/core/client/impl/ClientMessageImpl;
+org.apache.activemq.artemis.core.protocol.core.impl|ChannelImpl|sendBatched|(Lorg/apache/activemq/artemis/core/protocol/core/Packet;)Z
+org.apache.activemq.artemis.core.buffers.impl|ChannelBufferWrapper|readByte|()B
+org.apache.activemq.artemis.core.protocol.core.impl|ChannelImpl|handlePacket|(Lorg/apache/activemq/artemis/core/protocol/core/Packet;)V
+org.apache.activemq.artemis.core.client.impl|ClientSessionFactoryImpl$DelegatingBufferHandler|endOfBatch|(Ljava/lang/Object;)V
+org.apache.activemq.artemis.utils|AbstractByteBufPool|getOrCreate|(Lio/netty/buffer/ByteBuf;)Ljava/lang/Object;
+org.apache.activemq.artemis.api.core|SimpleString|readNullableSimpleString|(Lio/netty/buffer/ByteBuf;)Lorg/apache/activemq/artemis/api/core/SimpleString;
+org.apache.activemq.artemis.core.buffers.impl|ChannelBufferWrapper|capacity|()I
+org.apache.activemq.artemis.core.client.impl|ClientProducerCreditManagerImpl|receiveCredits|(Lorg/apache/activemq/artemis/api/core/SimpleString;I)V
+org.apache.activemq.artemis.core.protocol.core.impl|ActiveMQSessionContext|sendACK|(ZZLorg/apache/activemq/artemis/api/core/client/ClientConsumer;Lorg/apache/activemq/artemis/api/core/Message;)V
+org.apache.activemq.artemis.core.client.impl|ClientMessageImpl|acknowledge|()Lorg/apache/activemq/artemis/api/core/client/ClientMessage;
+org.apache.activemq.artemis.core.protocol.core.impl|ChannelImpl|supports|(BI)Z
+org.apache.activemq.artemis.core.protocol.core.impl.wireformat|SessionBindingQueryMessage|encodeRest|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+org.apache.activemq.artemis.core.buffers.impl|ChannelBufferWrapper|readInt|()I
+org.apache.activemq.artemis.core.client.impl|ClientSessionImpl|acknowledge|(Lorg/apache/activemq/artemis/api/core/client/ClientConsumer;Lorg/apache/activemq/artemis/api/core/Message;)V
+org.apache.activemq.artemis.core.client.impl|ClientConsumerImpl|flushAcks|()V
+org.apache.activemq.artemis.api.core|SimpleString|readSimpleString|(Lio/netty/buffer/ByteBuf;I)Lorg/apache/activemq/artemis/api/core/SimpleString;
+org.apache.activemq.artemis.core.buffers.impl|ChannelBufferWrapper|readBoolean|()Z
+org.apache.activemq.artemis.core.buffers.impl|ChannelBufferWrapper|readLong|()J
+org.apache.activemq.artemis.api.core|SimpleString|readSimpleString|(Lio/netty/buffer/ByteBuf;Lorg/apache/activemq/artemis/api/core/SimpleString$ByteBufSimpleStringPool;)Lorg/apache/activemq/artemis/api/core/SimpleString;
+org.apache.activemq.artemis.core.buffers.impl|ChannelBufferWrapper|readNullableSimpleString|()Lorg/apache/activemq/artemis/api/core/SimpleString;
+org.apache.activemq.artemis.api.core|SimpleString|readSimpleString|(Lio/netty/buffer/ByteBuf;)Lorg/apache/activemq/artemis/api/core/SimpleString;
+org.apache.activemq.artemis.core.client.impl|ClientSessionImpl|handleReceiveProducerCredits|(Lorg/apache/activemq/artemis/api/core/SimpleString;I)V
+org.apache.activemq.artemis.core.protocol.core.impl.wireformat|CreateSessionResponseMessage|decodeRest|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+org.apache.activemq.artemis.reader|TextMessageUtil|readBodyText|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)Lorg/apache/activemq/artemis/api/core/SimpleString;
+org.apache.activemq.artemis.utils|BufferHelper|readNullableBoolean|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)Ljava/lang/Boolean;
+org.apache.activemq.artemis.utils|BufferHelper|readNullableLong|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)Ljava/lang/Long;
+org.apache.activemq.artemis.core.remoting.impl.netty|ActiveMQChannelHandler|channelReadComplete|(Lio/netty/channel/ChannelHandlerContext;)V
+org.apache.activemq.artemis.utils|BufferHelper|readNullableInteger|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)Ljava/lang/Integer;
+org.apache.activemq.artemis.core.protocol.core.impl.wireformat|NullResponseMessage_V2|decodeRest|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+org.apache.activemq.artemis.core.protocol.core.impl.wireformat|SessionQueueQueryResponseMessage|decodeRest|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+org.apache.activemq.artemis.api.core|SimpleString|readNullableSimpleString|(Lio/netty/buffer/ByteBuf;Lorg/apache/activemq/artemis/api/core/SimpleString$ByteBufSimpleStringPool;)Lorg/apache/activemq/artemis/api/core/SimpleString;
+org.apache.activemq.artemis.utils.collections|TypedProperties|decode|(Lio/netty/buffer/ByteBuf;Lorg/apache/activemq/artemis/utils/collections/TypedProperties$TypedPropertiesDecoderPools;)V
+org.apache.activemq.artemis.core.buffers.impl|ChannelBufferWrapper|readSimpleString|()Lorg/apache/activemq/artemis/api/core/SimpleString;
+org.apache.activemq.artemis.core.protocol.core.impl|ActiveMQSessionContext$ClientSessionPacketHandler|handlePacket|(Lorg/apache/activemq/artemis/core/protocol/core/Packet;)V
+org.apache.activemq.artemis.jms.client|ActiveMQTextMessage|doBeforeReceive|()V
+org.apache.activemq.artemis.core.protocol.core.impl|PacketImpl|decode|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+org.apache.activemq.artemis.core.protocol|ClientPacketDecoder|decode|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;Lorg/apache/activemq/artemis/core/protocol/core/CoreRemotingConnection;)Lorg/apache/activemq/artemis/core/protocol/core/Packet;
+org.apache.activemq.artemis.core.protocol.core.impl.wireformat|SessionQueueQueryResponseMessage_V2|decodeRest|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+org.apache.activemq.artemis.core.message.impl|CoreMessage|receiveBuffer|(Lio/netty/buffer/ByteBuf;)V
+org.apache.activemq.artemis.core.message.impl|CoreMessage|getBooleanProperty|(Lorg/apache/activemq/artemis/api/core/SimpleString;)Ljava/lang/Boolean;
+org.apache.activemq.artemis.core.protocol.core.impl.wireformat|SessionProducerCreditsMessage|decodeRest|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+org.apache.activemq.artemis.core.protocol.core.impl.wireformat|SessionBindingQueryResponseMessage|decodeRest|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+org.apache.activemq.artemis.core.protocol.core.impl|RemotingConnectionImpl|bufferReceived|(Ljava/lang/Object;Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+org.apache.activemq.artemis.core.protocol.core.impl.wireformat|SessionQueueQueryResponseMessage_V3|decodeRest|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+org.apache.activemq.artemis.core.protocol.core.impl.wireformat|SessionReceiveMessage|decodeRest|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+org.apache.activemq.artemis.core.client.impl|ClientConsumerImpl|handleMessage|(Lorg/apache/activemq/artemis/core/client/impl/ClientMessageInternal;)V
+org.apache.activemq.artemis.core.protocol.core.impl.wireformat|SessionBindingQueryResponseMessage_V2|decodeRest|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+org.apache.activemq.artemis.core.client.impl|ClientSessionFactoryImpl$DelegatingBufferHandler|bufferReceived|(Ljava/lang/Object;Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+org.apache.activemq.artemis.core.client.impl|ClientSessionImpl|handleReceiveMessage|(Lorg/apache/activemq/artemis/spi/core/remoting/ConsumerContext;Lorg/apache/activemq/artemis/core/client/impl/ClientMessageInternal;)V
+org.apache.activemq.artemis.core.protocol.core.impl.wireformat|SessionBindingQueryResponseMessage_V3|decodeRest|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V
+org.apache.activemq.artemis.core.remoting.impl.netty|ActiveMQChannelHandler|channelRead|(Lio/netty/channel/ChannelHandlerContext;Ljava/lang/Object;)V
+org.apache.activemq.artemis.core.protocol.core.impl.wireformat|SessionBindingQueryResponseMessage_V4|decodeRest|(Lorg/apache/activemq/artemis/api/core/ActiveMQBuffer;)V

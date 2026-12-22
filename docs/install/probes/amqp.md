@@ -62,3 +62,10 @@ e2e scenarios run against RabbitMQ 4 (native AMQP 1.0).
 - `messaging.system=amqp` is zorka's value; addresses of brokers other than RabbitMQ are kept as given (no e2e stack for them).
 - No message body or application property other than the trace context is recorded.
 - Unsupported backends: see `docs/UNSUPPORTED_BACKENDS.md`.
+
+## See also
+
+- [Probe Group kafka](kafka.md)
+- [Probe Group rabbit](rabbit.md)
+- [Probe Group jms](jms.md)
+- [Probe Group pulsar](pulsar.md)

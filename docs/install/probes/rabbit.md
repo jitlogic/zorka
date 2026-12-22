@@ -112,3 +112,10 @@ Module Triggers are `com.rabbitmq`, `org.springframework.amqp.rabbit`, `org.spri
 - Not covered: offset tracking, pending-confirm, offset and lag gauges and sub-entry batches of RabbitMQ Streams, and the generic AMQP 1.0 clients Qpid ProtonJ2 and the Spring AMQP client (Probe Group `amqp`); the AMQP 1.0 client's `Requester`/`Responder` RPC beyond their publish and handler Spans, its `MetricsCollector`/`ObservationCollector`, unsettled deliveries, credits and recovery; `delayedRetry`/`defer` dispositions; per-batch traces of spring-rabbitmq-client batch listeners (each delivery has its own root); pull receives (`basicGet`, `RabbitTemplate.receive*`); `RpcClient` and `RpcServer` traces; amqp-client 5's `MetricsCollector`, channel and connection gauges and recovery events; redelivery and requeue counts; the replies `RabbitTemplate`'s own reply consumers take; `BatchingRabbitTemplate` sends are one Span per flushed batch, not per message. Spring Integration AMQP adapters and the Cloud Stream Rabbit binder run inside these Spans. The libraries' own Micrometer observations and meters are left alone.
 - Direct reply-to replies a `DirectReplyToMessageListenerContainer` receives are `process` roots labelled `(temporary)`.
 - Unsupported backends: see `docs/UNSUPPORTED_BACKENDS.md`.
+
+## See also
+
+- [Probe Group kafka](kafka.md)
+- [Probe Group amqp](amqp.md)
+- [Probe Group jms](jms.md)
+- [Probe Group pulsar](pulsar.md)

@@ -1,0 +1,5 @@
+jakarta.servlet.http
+ HttpServletResponseWrapper
+  containsHeader|(Ljava/lang/String;)Z
+  getHeader|(Ljava/lang/String;)Ljava/lang/String;
+  getHeaders|(Ljava/lang/String;)Ljava/util/Collection;

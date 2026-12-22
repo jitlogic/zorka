@@ -115,6 +115,9 @@ sun.misc
   write|(Ljava/io/DataOutputStream;)V
  ProxyGenerator$ConstantPool$ValueEntry
   write|(Ljava/io/DataOutputStream;)V
+ Unsafe
+  getByte|(Ljava/lang/Object;J)B
+  putOrderedObject|(Ljava/lang/Object;JLjava/lang/Object;)V
 sun.net
  DefaultProgressMeteringPolicy
   shouldMeterInput|(Ljava/net/URL;Ljava/lang/String;)Z
@@ -234,6 +237,7 @@ sun.nio.ch
   finishConnect|()Z
   kill|()V
   options|()Lsun/nio/ch/SocketOpts;
+  read|(Ljava/nio/ByteBuffer;)I
   setOption|(Ljava/net/SocketOption;Ljava/lang/Object;)Ljava/nio/channels/SocketChannel;
   socket|()Ljava/net/Socket;
   supportedOptions|()Ljava/util/Set;
@@ -540,3 +544,36 @@ sun.util.logging
   isLoggable|(Ljava/lang/Object;Ljava/lang/Object;)Z
  PlatformLogger
   isLoggable|(Lsun/util/logging/PlatformLogger$Level;)Z
+sun.misc|Unsafe|getShort|(Ljava/lang/Object;J)S
+sun.misc|Unsafe|getInt|(Ljava/lang/Object;J)I
+sun.misc|Unsafe|getLong|(Ljava/lang/Object;J)J
+sun.misc|Unsafe|getLongVolatile|(Ljava/lang/Object;J)J
+sun.misc|Unsafe|compareAndSwapLong|(Ljava/lang/Object;JJJ)Z
+sun.misc|Unsafe|putOrderedLong|(Ljava/lang/Object;JJ)V
+sun.misc|Unsafe|putObject|(Ljava/lang/Object;JLjava/lang/Object;)V
+sun.misc|Unsafe|putByte|(JB)V
+sun.misc|Unsafe|getObjectVolatile|(Ljava/lang/Object;J)Ljava/lang/Object;
+sun.misc|Unsafe|putInt|(Ljava/lang/Object;JI)V
+sun.misc|Unsafe|getInt|(J)I
+sun.misc|Unsafe|putInt|(JI)V
+sun.misc|Unsafe|putByte|(Ljava/lang/Object;JB)V
+sun.misc|Unsafe|compareAndSwapInt|(Ljava/lang/Object;JII)Z
+sun.misc|Unsafe|putOrderedInt|(Ljava/lang/Object;JI)V
+sun.misc|Unsafe|getObject|(Ljava/lang/Object;J)Ljava/lang/Object;
+sun.misc|Unsafe|putLong|(JJ)V
+sun.misc|Unsafe|getLong|(J)J
+sun.misc|Unsafe|copyMemory|(JJJ)V
+sun.misc|Unsafe|getByte|(J)B
+sun.misc|Unsafe|putLong|(Ljava/lang/Object;JJ)V
+sun.misc|Unsafe|copyMemory|(Ljava/lang/Object;JLjava/lang/Object;JJ)V
+sun.misc|Unsafe|storeFence|()V
+sun.misc|Unsafe|putShort|(JS)V
+sun.misc|Unsafe|getAndAddInt|(Ljava/lang/Object;JI)I
+sun.misc|Unsafe|invokeCleaner|(Ljava/nio/ByteBuffer;)V
+sun.misc|Unsafe|getIntVolatile|(Ljava/lang/Object;J)I
+sun.nio.ch|Util$2|iterator|()Ljava/util/Iterator;
+sun.nio.ch|Util$2|clear|()V
+sun.nio.ch|SocketChannelImpl|translateInterestOps|(I)I
+sun.nio.ch|SocketChannelImpl|write|([Ljava/nio/ByteBuffer;II)J
+sun.nio.ch|NioSocketImpl$2|write|([BII)V
+sun.nio.ch|NioSocketImpl$1|read|([BII)I

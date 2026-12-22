@@ -94,3 +94,10 @@ since they go through `KafkaProducer.send`.
 - A batch `process` Span keeps 16 links; the rest are counted in `zorka.links.dropped`.
 - Reactor Kafka: Spans only for `receive()` and `receiveBatch()` (not `receiveAutoAck`, `receiveAtmostOnce`, `receiveExactlyOnce`); no consumer group; the Span ends at the `acknowledge()` or `commit()` call, not at the broker commit; a record never acknowledged expires after `tracer.async.timeout` (counted in the diagnostic `AsyncExpired`, no Span and no metric); the work the application does in its pipeline between emission and acknowledge is not inside the Span; Boot 3.0 to 3.5 only.
 - Unsupported backends: see `docs/UNSUPPORTED_BACKENDS.md`.
+
+## See also
+
+- [Probe Group rabbit](rabbit.md)
+- [Probe Group amqp](amqp.md)
+- [Probe Group jms](jms.md)
+- [Probe Group pulsar](pulsar.md)

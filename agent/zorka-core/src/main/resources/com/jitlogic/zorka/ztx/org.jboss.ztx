@@ -716,3 +716,7 @@ org.jboss.xb.binding.sunday.unmarshalling
   size|()I
  TypeBinding
   getInterceptors|(Ljavax/xml/namespace/QName;)Ljava/util/List;
+org.jboss.logging|Slf4jLocationAwareLogger|isEnabled|(Lorg/jboss/logging/Logger$Level;)Z
+org.jboss.logging|Logger|debugf|(Ljava/lang/String;ILjava/lang/Object;)V
+org.jboss.logging|Logger|tracef|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V
+org.jboss.logging|Logger|tracef|(Ljava/lang/String;Ljava/lang/Object;)V

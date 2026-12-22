@@ -1,3 +1,4 @@
+io.micrometer.common.util.internal.logging|LocationAwareSlf4JLogger|trace|(Ljava/lang/String;)V
 io.micrometer.core.instrument
  Clock$1
   monotonicTime|()J
@@ -8,3 +9,24 @@ io.micrometer.core.instrument.util
  TimeUtils
   convert|(DLjava/util/concurrent/TimeUnit;Ljava/util/concurrent/TimeUnit;)D
   nanosToUnit|(DLjava/util/concurrent/TimeUnit;)D
+io.micrometer.observation
+ NoopObservation
+  openScope|()Lio/micrometer/observation/Observation$Scope;
+  start|()Lio/micrometer/observation/Observation;
+  stop|()V
+ Observation
+  createNotStarted|(Lio/micrometer/observation/ObservationConvention;Lio/micrometer/observation/ObservationConvention;Ljava/util/function/Supplier;Lio/micrometer/observation/ObservationRegistry;)Lio/micrometer/observation/Observation;
+  observe|(Ljava/lang/Runnable;)V
+ Observation$1
+  openScope|()Lio/micrometer/observation/Observation$Scope;
+  start|()Lio/micrometer/observation/Observation;
+  stop|()V
+ Observation$Scope$1
+  close|()V
+ SimpleObservation$SimpleScope
+  close|()V
+io.micrometer.observation.docs|ObservationDocumentation|observation|(Lio/micrometer/observation/ObservationConvention;Lio/micrometer/observation/ObservationConvention;Ljava/util/function/Supplier;Lio/micrometer/observation/ObservationRegistry;)Lio/micrometer/observation/Observation;
+io.micrometer.observation|Observation|observe|(Ljava/util/function/Supplier;)Ljava/lang/Object;
+io.micrometer.observation|NoopButScopeHandlingObservation|start|()Lio/micrometer/observation/Observation;
+io.micrometer.observation|NoopButScopeHandlingObservation|openScope|()Lio/micrometer/observation/Observation$Scope;
+io.micrometer.observation|NoopButScopeHandlingObservation|stop|()V

@@ -67,3 +67,10 @@ loads the JMS API (or list it in `modules`). The Modules `servers/wls` and `serv
 - Not covered: asynchronous sends with a `CompletionListener` (or ActiveMQ's `AsyncCallback`) are timed to the return of `send`, not to the broker's acknowledgement; `JMSConsumer#receiveBody*` (returns no message); durable subscription and consumer group names; the broker address (no JMS API gives it); transaction commit and rollback, acknowledgement failures and connection recovery; vendor APIs beside the JMS interfaces (Artemis core API, OpenWire, Qpid JMS, IBM MQ, WebLogic JMS internals); the broker side.
 - Receives outside a trace give no per-message trace; a listener container's receive loop is covered by its listener's `process` trace.
 - Unsupported backends: see `docs/UNSUPPORTED_BACKENDS.md`.
+
+## See also
+
+- [Probe Group kafka](kafka.md)
+- [Probe Group rabbit](rabbit.md)
+- [Probe Group amqp](amqp.md)
+- [Probe Group pulsar](pulsar.md)

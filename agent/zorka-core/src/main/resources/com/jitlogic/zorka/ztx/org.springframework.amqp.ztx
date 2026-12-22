@@ -1,0 +1,36 @@
+org.springframework.amqp.core
+ MessageDeliveryMode
+  fromInt|(I)Lorg/springframework/amqp/core/MessageDeliveryMode;
+ MessageProperties
+  getHeader|(Ljava/lang/String;)Ljava/lang/Object;
+org.springframework.amqp.rabbit.batch|SimpleBatchingStrategy|canDebatch|(Lorg/springframework/amqp/core/MessageProperties;)Z
+org.springframework.amqp.rabbit.connection
+ CachingConnectionFactory
+  createConnection|()Lorg/springframework/amqp/rabbit/connection/Connection;
+ CachingConnectionFactory$CachedChannelInvocationHandler
+  invoke|(Ljava/lang/Object;Ljava/lang/reflect/Method;[Ljava/lang/Object;)Ljava/lang/Object;
+ CachingConnectionFactory$ChannelCachingConnectionProxy
+  close|()V
+ ConnectionFactoryUtils
+  releaseResources|(Lorg/springframework/amqp/rabbit/connection/RabbitResourceHolder;)V
+ RabbitUtils
+  closeConnection|(Lorg/springframework/amqp/rabbit/connection/Connection;)V
+org.springframework.amqp.support.converter|SimpleMessageConverter|fromMessage|(Lorg/springframework/amqp/core/Message;)Ljava/lang/Object;
+org.springframework.amqp.utils
+ JavaUtils
+  acceptIfCondition|(ZLjava/lang/Object;Ljava/lang/Object;Ljava/util/function/BiConsumer;)Lorg/springframework/amqp/utils/JavaUtils;
+  acceptIfHasText|(Ljava/lang/Object;Ljava/lang/String;Ljava/util/function/BiConsumer;)Lorg/springframework/amqp/utils/JavaUtils;
+  acceptIfNotNull|(Ljava/lang/Object;Ljava/lang/Object;Ljava/util/function/BiConsumer;)Lorg/springframework/amqp/utils/JavaUtils;
+org.springframework.amqp.rabbit.connection|ConnectionFactoryUtils|createConnection|(Lorg/springframework/amqp/rabbit/connection/ConnectionFactory;Z)Lorg/springframework/amqp/rabbit/connection/Connection;
+org.springframework.amqp.rabbit.core|RabbitTemplate|nullSafeRoutingKey|(Ljava/lang/String;)Ljava/lang/String;
+org.springframework.amqp.rabbit.core|RabbitTemplate|nullSafeExchange|(Ljava/lang/String;)Ljava/lang/String;
+org.springframework.amqp.rabbit.support|DefaultMessagePropertiesConverter|toMessageProperties|(Lcom/rabbitmq/client/AMQP$BasicProperties;Lcom/rabbitmq/client/Envelope;Ljava/lang/String;)Lorg/springframework/amqp/core/MessageProperties;
+org.springframework.amqp.rabbit.connection|RabbitUtils|closeChannel|(Lcom/rabbitmq/client/Channel;)V
+org.springframework.amqp.support|SimpleAmqpHeaderMapper|toHeaders|(Ljava/lang/Object;)Lorg/springframework/messaging/MessageHeaders;
+org.springframework.amqp.support|SimpleAmqpHeaderMapper|toHeaders|(Lorg/springframework/amqp/core/MessageProperties;)Lorg/springframework/messaging/MessageHeaders;
+org.springframework.amqp.core|MessageDeliveryMode|toInt|(Lorg/springframework/amqp/core/MessageDeliveryMode;)I
+org.springframework.amqp.rabbit.support|DefaultMessagePropertiesConverter|fromMessageProperties|(Lorg/springframework/amqp/core/MessageProperties;Ljava/lang/String;)Lcom/rabbitmq/client/AMQP$BasicProperties;
+org.springframework.amqp.rabbit.connection|CachingConnectionFactory$ChannelCachingConnectionProxy|createChannel|(Z)Lcom/rabbitmq/client/Channel;
+org.springframework.amqp.support.converter|MessagingMessageConverter|fromMessage|(Lorg/springframework/amqp/core/Message;)Ljava/lang/Object;
+org.springframework.amqp.rabbit.listener|BlockingQueueConsumer|nextMessage|(J)Lorg/springframework/amqp/core/Message;
+org.springframework.amqp.support.converter|MessagingMessageConverterAdapter|extractPayload|(Lorg/springframework/amqp/core/Message;)Ljava/lang/Object;

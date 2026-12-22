@@ -269,6 +269,8 @@ org.apache.commons.lang3.text.translate
  UnicodeEscaper
   translate|(ILjava/io/Writer;)Z
 org.apache.commons.logging
+ LogAdapter$Slf4jLocationAwareLog
+  trace|(Ljava/lang/Object;)V
  LogFactory
   getLog
    (Ljava/lang/Class;)Lorg/apache/commons/logging/Log;
@@ -287,6 +289,8 @@ org.apache.commons.logging.impl
   trace|(Ljava/lang/Object;)V
  SLF4JLocationAwareLog
   debug|(Ljava/lang/Object;)V
+  trace|(Ljava/lang/Object;)V
+ Slf4jLogFactory$Slf4jLocationAwareLog
   trace|(Ljava/lang/Object;)V
  WeakHashtable
   get|(Ljava/lang/Object;)Ljava/lang/Object;

@@ -66,3 +66,10 @@ template sends and raw client sends are traced alike, through the client's own s
 - Acknowledgements (`acknowledge*`), consumer reconnects, pending publishes and subscription backlog are neither traced nor counted; a negative acknowledgement is only counted.
 - Not covered: the Pulsar binder of Spring Cloud Stream, `PulsarTemplate` Spans of their own, template or listener ids, Spring Pulsar's observation switches, Pulsar's own OpenTelemetry tracing and client metrics (never read or touched), `server.address`/`server.port` (a producer exposes no broker address), transactions, payloads and message keys.
 - Unsupported backends: see `docs/UNSUPPORTED_BACKENDS.md`.
+
+## See also
+
+- [Probe Group kafka](kafka.md)
+- [Probe Group rabbit](rabbit.md)
+- [Probe Group amqp](amqp.md)
+- [Probe Group jms](jms.md)
