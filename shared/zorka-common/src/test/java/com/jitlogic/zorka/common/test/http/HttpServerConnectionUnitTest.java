@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
@@ -27,8 +28,8 @@ import java.util.regex.Pattern;
 import static org.junit.Assert.*;
 
 /**
- * How the agent's HttpServer ends a connection: answers to malformed requests and handler errors, and a client's
- * Connection: close. Raw sockets with a read timeout, so a regression fails with SocketTimeoutException and does not
+ * How the agent's HttpServer ends a connection: answers to malformed requests and handler errors, a client's
+ * Connection: close, and a connection the request pool rejects (closed without an answer). Raw sockets with a read timeout, so a regression fails with SocketTimeoutException and does not
  * hang. Each test starts its own server on an ephemeral port. The server thread is a daemon and the server is not
  * stopped.
  */
@@ -65,7 +66,11 @@ public class HttpServerConnectionUnitTest {
     private final RecordingExecutor executor = new RecordingExecutor();
 
     private Socket connect(HttpHandler handler) throws IOException {
-        HttpServer server = new HttpServer("test", "127.0.0.1", 0, new HttpConfig(), handler, executor, null);
+        return connect(handler, executor);
+    }
+
+    private Socket connect(HttpHandler handler, Executor exec) throws IOException {
+        HttpServer server = new HttpServer("test", "127.0.0.1", 0, new HttpConfig(), handler, exec, null);
         server.start();
         Socket s = new Socket("127.0.0.1", server.getLocalPort());
         s.setSoTimeout(2000);
@@ -187,6 +192,23 @@ public class HttpServerConnectionUnitTest {
         assertEof(s.getInputStream(), 1000);
         assertTrue("the connection did not end", executor.done.await(5, TimeUnit.SECONDS));
         assertTrue("escaped run(): " + executor.escaped, executor.escaped.isEmpty());
+    }
+
+    @Test(timeout = 15000)
+    public void connectionRejectedByExecutorIsClosed() throws Exception {
+        Executor rejecting = new Executor() {
+            @Override
+            public void execute(Runnable r) {
+                throw new RejectedExecutionException("pool full-test");
+            }
+        };
+        Socket s = connect(HANDLER, rejecting);
+        try {
+            // Nothing is sent: the server must close the rejected connection on its own, not wait for a request.
+            assertEof(s.getInputStream(), 2000);
+        } finally {
+            s.close();
+        }
     }
 
     @Test(timeout = 15000)

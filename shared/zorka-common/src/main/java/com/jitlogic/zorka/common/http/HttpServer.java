@@ -1,6 +1,7 @@
 package com.jitlogic.zorka.common.http;
 
 import com.jitlogic.zorka.common.util.AgentThread;
+import com.jitlogic.zorka.common.util.ZorkaUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -8,6 +9,7 @@ import javax.net.ssl.SSLContext;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
+import java.net.Socket;
 import java.util.concurrent.Executor;
 
 public class HttpServer implements Runnable {
@@ -99,12 +101,16 @@ public class HttpServer implements Runnable {
     public void run() {
         ServerSocket s = socket;
         while (running && s != null && !s.isClosed()) {
+            Socket sock = null;
             try {
-                executor.execute(new HttpServerConnection(config, s.accept(), listener));
+                sock = s.accept();
+                executor.execute(new HttpServerConnection(config, sock, listener));
             } catch (Exception e) {
                 if (running && !s.isClosed()) {
                     log.error("Error occured when processing request", e);
                 }
+                // A connection the executor rejected is closed here; after a successful execute() the connection owns it.
+                ZorkaUtil.close(sock);
             }
         }
     }
