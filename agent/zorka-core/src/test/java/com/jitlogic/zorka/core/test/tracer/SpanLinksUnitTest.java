@@ -173,4 +173,53 @@ public class SpanLinksUnitTest extends ZorkaFixture {
 
         assertEquals(TID + "-" + spanId(1), links());
     }
+
+    @Test
+    public void linkFromSurvivesACollectionWhoseIteratorFails() {
+        List<Object> hostile = new ArrayList<Object>() {
+            @Override
+            public java.util.Iterator<Object> iterator() {
+                throw new IllegalStateException("iterator fails");
+            }
+        };
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("C", hostile);
+
+        assertSame(rec, tracer.linkFrom("C", new MapCarrierAccess()).process(rec));
+
+        assertNull(links());
+    }
+
+    @Test
+    public void linkFromKeepsTheFirstLinkWhenNextFailsAfterOneElement() {
+        final Map<String, String> first = carrierOf("00-" + TID + "-" + spanId(1) + "-01");
+        List<Object> hostile = new ArrayList<Object>() {
+            @Override
+            public java.util.Iterator<Object> iterator() {
+                return new java.util.Iterator<Object>() {
+                    private boolean done;
+
+                    @Override
+                    public boolean hasNext() {
+                        return true;
+                    }
+
+                    @Override
+                    public Object next() {
+                        if (done) {
+                            throw new IllegalStateException("next fails");
+                        }
+                        done = true;
+                        return first;
+                    }
+                };
+            }
+        };
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("C", hostile);
+
+        assertSame(rec, tracer.linkFrom("C", new MapCarrierAccess()).process(rec));
+
+        assertEquals(TID + "-" + spanId(1), links());
+    }
 }
