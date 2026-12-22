@@ -482,6 +482,9 @@ as a Span of Trace Type `traceType`, a child of the Span that was current when i
 * The key is an object of the application that both places can reach, for example the listener or the request. It is
   compared by identity, never by `equals`, and held weakly: the agent never keeps the object alive.
 
+* An Async Span begun inside another Span has a context that is a child of that Span's: it keeps its trace state and a
+  copy of its baggage. So does the context of a resumed child Span (see Context hand-off).
+
 * `asyncBegin` with a null key does nothing, and so does a begin on a key that already has an open Async Span: the
   first begin wins, so a hook that fires under both the `javax` and the `jakarta` name begins one Span, not two.
 
@@ -574,6 +577,11 @@ do nothing, and a carrier or key of the application that fails never makes them 
 
 * The headers are those of the propagation mode of the Span's context (the one of the inbound call it continues);
   without one, those of `tracer.propagation`. Modules call it only with `tracer.distributed` on, as `injectContext`.
+
+* A Span made from a parent keeps the parent's trace state and baggage, and they go out with the headers: `tracestate`
+  in the W3C mode, `uberctx-*` in the Jaeger mode (the B3 modes write neither). That is so also for an Async Span begun
+  inside another Span, such as the client and producer Spans of Kafka, Pulsar, gRPC, RSocket, AMQP 1.0 and the async
+  HTTP clients.
 
 **Get and duration** read an Async Span at its end, for metrics counted once per Span:
 

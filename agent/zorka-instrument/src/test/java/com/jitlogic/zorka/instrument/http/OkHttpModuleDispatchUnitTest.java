@@ -120,7 +120,7 @@ public class OkHttpModuleDispatchUnitTest {
         assertNoOpenRequest(call, real);
     }
 
-    /** OkHttp 4.0 to 4.4: {@code RealCall} is still {@code okhttp3.RealCall}; hooked side by side with the moved one. */
+    /** OkHttp 4.0 to 4.3: {@code RealCall} is still {@code okhttp3.RealCall}; hooked side by side with the moved one. */
     @Test
     public void executeOfTheEarlyOkHttp4RealCallIsOneSpanCountingTheAttempts() throws Exception {
         f = HttpDispatchFixture.start(new String[]{"http", "http/okhttp"});

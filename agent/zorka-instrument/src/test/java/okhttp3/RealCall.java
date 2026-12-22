@@ -3,8 +3,8 @@ package okhttp3;
 import java.io.IOException;
 
 /**
- * Test stand-in for OkHttp 4.0–4.4's {@code RealCall}, still in package {@code okhttp3} (it moved to
- * {@code okhttp3.internal.connection} later): made with a bridge interceptor, {@code execute()} and {@code enqueue}
+ * Test stand-in for OkHttp 4.0–4.3's {@code RealCall}, still in package {@code okhttp3} (it moved to
+ * {@code okhttp3.internal.connection} in 4.4.0): made with a bridge interceptor, {@code execute()} and {@code enqueue}
  * first run two attempts through it (the first one retried; {@code chain.call()} is this call), then give the
  * response, {@code enqueue} to the callback on the caller's thread.
  */

@@ -56,7 +56,10 @@ final class GraphQlProcessors {
         }
     }
 
-    /** {@code executeAsync} exit (return or error): the thread has no execution any more. */
+    /**
+     * {@code executeAsync} exit (return or error): the thread has no execution any more. The clear on error drops
+     * the request input held on the thread.
+     */
     static final class Forget implements SpyProcessor {
         private final GraphQlStash stash;
 

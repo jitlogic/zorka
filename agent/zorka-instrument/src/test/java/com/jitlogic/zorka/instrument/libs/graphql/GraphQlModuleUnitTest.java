@@ -162,7 +162,7 @@ public class GraphQlModuleUnitTest extends GraphQlTestBase {
         assertTrue(describe(out), spans("graphql").isEmpty());
         assertEquals(0.0, count(scrape(), QUERY, opName("Thrown")), 0);
 
-        // same thread: neither the guard nor the thread's execution stays behind
+        // same thread: the guard is released, and nothing of the failed execution is recorded
         run("mutation", "Next", "");
 
         TraceRecord span = onlySpan("graphql");

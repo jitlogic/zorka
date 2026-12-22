@@ -11,10 +11,11 @@ doc-idx-3: 80
 
 The Probe Group `soap` traces and counts SOAP web service calls, on the server side and in the CXF client. Spring WS
 endpoints add their SOAP operation to the `http` server Span of the servlet container, and a Spring WS
-`WebServiceTemplate` call is the `http` client Span of the SOAP call. Due to the variety of web service frameworks there is no single Module for all of them: Modules of specific frameworks are
-created automatically by their Module Triggers (see [Built-in Modules](../common/modules.md)), or listed in `modules`,
-for example `modules = init, apache/tomcat, apache/axis2`. Module `soap` reads the `soap.*` options; it has no Module
-Trigger and is created by the Modules of the frameworks.
+`WebServiceTemplate` call is the `http` client Span of the SOAP call. Due to the variety of web service frameworks
+there is no single Module for all of them: Modules of specific frameworks are created automatically by their Module
+Triggers (see [Built-in Modules](../common/modules.md)), or listed in `modules`, for example
+`modules = init, apache/tomcat, apache/axis2`. Module `soap` reads the `soap.*` options; it has no Module Trigger and
+is created by the Modules of the frameworks.
 
 ## Key and default
 
@@ -37,7 +38,7 @@ Trigger and is created by the Modules of the frameworks.
 - Probe `SPRING_WS_ENDPOINT` (Module `libs/springws`): hooks `invoke` of every implementation of `org.springframework.ws.server.EndpointAdapter`, once per request that reached an endpoint (argument unmarshalling, the endpoint method and response marshalling); sets `rpc.service` and `rpc.method` on the `http` server Span of the servlet container, and `error.type` (the class of the exception) when the endpoint throws. For an `@Endpoint` method (`MethodEndpoint`) the service is the class that declares the method, never a proxy class, and the method is its name; any other endpoint gives its class name and `invoke`. The operation is taken from the endpoint, never from the SOAP message. It begins no Span of its own.
 - Probe `SPRING_WS_CLIENT` (Module `libs/springws`): hooks `org.springframework.ws.client.core.WebServiceTemplate#sendAndReceive(String, WebServiceMessageCallback, WebServiceMessageExtractor)`, which every public `WebServiceTemplate` call ends in; opens the `http` client Span of the call for `http` and `https` URIs.
 - Probe `SPRING_WS_CLIENT_MARSHAL` (Module `libs/springws`): hooks `WebServiceTemplate#marshalSendAndReceive(String, Object, WebServiceMessageCallback)`, which every `marshalSendAndReceive` ends in; as `SPRING_WS_CLIENT`, and adds `rpc.method`, the simple class name of the request payload (for example `EchoRequest`).
-- Nesting: the outermost of `marshalSendAndReceive` and `sendAndReceive` opens the one client Span of a SOAP call (re-entry guard `http.client`); the message sender's HTTP client beneath (`HttpURLConnection`, the JDK `HttpClient`, Spring `ClientHttpRequest`, Apache HttpClient 4 or 5) adds no Span: it adds the response status and network attributes and injects the trace context into the request headers.
+- Nesting: the outermost of `marshalSendAndReceive` and `sendAndReceive` opens the one client Span of a SOAP call (re-entry guard `http.client`); the message sender's HTTP client beneath (`HttpURLConnection`, the JDK `HttpClient`, Apache HttpClient 4 or 5) adds no Span: it adds the response status and network attributes and injects the trace context into the request headers. A Spring `ClientHttpRequest` in between adds nothing (it is skipped inside the SOAP client Span).
 
 ## Trace Types and attributes
 
@@ -55,5 +56,5 @@ Trigger and is created by the Modules of the frameworks.
 
 ## Limits
 
-- Spring WS: the SOAP message (payload, SOAP action, envelope, attachments, fault strings) is never read. A client call through `sendAndReceive`, `sendSourceAndReceive*` or `sendAndReceive` with callbacks has no request payload object, so its Span has no `rpc.method`. Calls over JMS, mail or XMPP URIs open no Span (they stay plain Method Calls); on the server such a request has no `http` server Span, so only the metric is fed. There is no SOAP client metric, and Spring WS's own Micrometer observation and interceptors are left untouched.
+- Spring WS: the SOAP message (payload, SOAP action, envelope, attachments, fault strings) is never read. A client call through `sendSourceAndReceive*` or any `sendAndReceive` variant (with a response extractor or callbacks) has no request payload object, so its Span has no `rpc.method`. Calls over JMS, mail or XMPP URIs open no Span (they stay plain Method Calls); on the server such a request has no `http` server Span, so only the metric is fed. There is no SOAP client metric, and Spring WS's own Micrometer observation and interceptors are left untouched.
 - Not covered: Axis 2 clients and replies, the XML of CXF messages (the capture of the old script is not ported), and WS-Security headers. Unsupported backends: see `docs/UNSUPPORTED_BACKENDS.md`.

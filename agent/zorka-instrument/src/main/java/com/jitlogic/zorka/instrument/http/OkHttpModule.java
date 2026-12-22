@@ -28,7 +28,7 @@ import com.jitlogic.zorka.api.SpyProcessor;
  * OkHttp 4.x and 5.x (Module {@code http/okhttp}, package {@code okhttp3} in both), Probe Group {@code http.client}:
  * <ul>
  *   <li>{@code Call.execute()} of OkHttp's own {@code RealCall} ({@code okhttp3.internal.connection.RealCall}, on 4.0
- *       to 4.4 {@code okhttp3.RealCall}; never an application's {@code Call} decorating it: the
+ *       to 4.3 {@code okhttp3.RealCall}; never an application's {@code Call} decorating it: the
  *       attempts are keyed by {@code chain.call()}, always the {@code RealCall}) is a wire begin point that counts no
  *       attempt itself: standalone it owns a client Span,
  *       under an outer begin point (Spring's request factory) it is inner; either way the {@code Call} is claimed to
@@ -46,9 +46,9 @@ import com.jitlogic.zorka.api.SpyProcessor;
 public class OkHttpModule extends AgentModule {
 
     static final String CALL = "okhttp3.Call";
-    /** OkHttp's own {@code Call}: the one {@code chain.call()} of every attempt names (4.5+, 5.x). */
+    /** OkHttp's own {@code Call}: the one {@code chain.call()} of every attempt names (4.4+, 5.x). */
     static final String REAL_CALL = "okhttp3.internal.connection.RealCall";
-    /** OkHttp's own {@code Call} of 4.0 to 4.4, before it moved to {@link #REAL_CALL}; hooked side by side. */
+    /** OkHttp's own {@code Call} of 4.0 to 4.3, before it moved to {@link #REAL_CALL}; hooked side by side. */
     static final String REAL_CALL_4_0 = "okhttp3.RealCall";
     static final String CALLBACK = "okhttp3.Callback";
     static final String REQUEST = "okhttp3.Request";

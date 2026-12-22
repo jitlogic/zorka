@@ -52,8 +52,9 @@ import static com.jitlogic.zorka.instrument.messaging.amqp.AmqpFields.TRACKER;
  *       outcome came before the return); a pre-settled send ({@code AT_MOST_ONCE}) gets
  *       {@code messaging.amqp.disposition=presettled} and is counted at once.</li>
  *   <li>{@code PROTONJ2_SETTLED}: {@code ClientTrackable.processDeliveryUpdated} (the client's own update path): a
- *       remote settlement ends the {@code settle} Span with the remote outcome; anything but {@code accepted} is an
- *       error of that type.</li>
+ *       remote settlement ends the {@code settle} Span with the remote outcome; {@code rejected}, {@code released}
+ *       and {@code modified} are errors of that type, {@code transactional} and {@code settled} are not
+ *       ({@link AmqpFields#failed}).</li>
  *   <li>{@code PROTONJ2_LOCAL_SETTLE}: {@code ClientTrackable.settle()} and a settling
  *       {@code disposition(state, true)}: the application settled first, the Span ends without error
  *       ({@link LocalOutcome}).</li>

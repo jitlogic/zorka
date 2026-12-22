@@ -125,7 +125,7 @@ final class AmqpFields {
     }
 
     /**
-     * Puts the disposition of a settled tracker or delivery into {@link #DISPOSITION}: the lower-case name of the
+     * Returns the disposition of a settled tracker or delivery: the lower-case name of the
      * state's type ({@code accepted}, {@code rejected}, {@code released}, {@code modified}, {@code transactional}),
      * {@code settled} for one without a state.
      */

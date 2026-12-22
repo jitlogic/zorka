@@ -157,8 +157,7 @@ public class LTracer extends Tracer {
                 link = carrierLink(carrier, access);
             }
         } else {
-            DTraceContext remote = inbound ? remoteContext(carrier, access) : null;
-            ctx = remote != null ? remoteChild(remote) : LTraceHandler.spanContext(null);
+            ctx = LTraceHandler.spanContext(inbound ? remoteContext(carrier, access) : null);
         }
         ctx.setFlags((ctx.getFlags() & ~TracerLib.DFK_MASK) | kind);
 
@@ -213,12 +212,6 @@ public class LTracer extends Tracer {
         } catch (Throwable e) {
             return null;
         }
-    }
-
-
-    /** @return the context of a server Span continuing the remote Span: its trace, it as parent, a new span id */
-    private static DTraceContext remoteChild(DTraceContext remote) {
-        return LTraceHandler.spanContext(remote);
     }
 
 

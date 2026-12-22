@@ -41,8 +41,10 @@ import com.jitlogic.zorka.instrument.messaging.MessagingMetrics;
  *       {@code Mono} of {@code commit()} is never touched.</li>
  * </ul>
  *
- * <p>A record never acknowledged expires after {@code tracer.async.timeout} (counted by the tracer, no Span and no
- * metric). Both Probes need the tracer: the process metric is taken at the end of the Async Span.</p>
+ * <p>A record never acknowledged expires after {@code tracer.async.timeout} (counted by the tracer as
+ * {@code AsyncExpired}, or as {@code AsyncCollected} when the application drops the record earlier, as the key is held
+ * weakly; no Span and no metric). Both Probes need the tracer: the process metric is taken at the end of the Async
+ * Span.</p>
  */
 final class ReactorKafkaProbes {
 

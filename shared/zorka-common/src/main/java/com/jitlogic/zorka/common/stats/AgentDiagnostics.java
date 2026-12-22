@@ -67,7 +67,10 @@ public class AgentDiagnostics {
     public static final int ASYNC_BEGUN      = 39;
     /** Async Spans ended (found open, emitted or dropped). */
     public static final int ASYNC_ENDED      = 40;
-    /** Async table entries removed because older than {@code tracer.async.timeout}; never emitted. */
+    /**
+     * Async table entries removed because older than {@code tracer.async.timeout}, or than a longer limit of their own
+     * ({@code http.stream.timeout} for open streams); never emitted.
+     */
     public static final int ASYNC_EXPIRED    = 41;
     /** Async table entries removed because their key object was garbage collected; never emitted. */
     public static final int ASYNC_COLLECTED  = 42;
