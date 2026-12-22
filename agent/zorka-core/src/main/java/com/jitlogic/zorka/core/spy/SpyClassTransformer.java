@@ -51,9 +51,10 @@ public class SpyClassTransformer implements ClassFileTransformer {
     private final Logger log = LoggerFactory.getLogger(this.getClass());
 
     /**
-     * All spy defs configured
+     * All spy defs configured, in registration order. Copy-on-write: a published map is never modified, add() and
+     * remove() replace it while holding this, so class loading threads iterate it without a lock.
      */
-    private Map<String, SpyDefinition> sdefs = new LinkedHashMap<String, SpyDefinition>();
+    private volatile Map<String, SpyDefinition> sdefs = new LinkedHashMap<String, SpyDefinition>();
 
 
     /**
@@ -219,7 +220,9 @@ public class SpyClassTransformer implements ClassFileTransformer {
             return null;
         }
 
-        sdefs.put(sdef.getName(), sdef);
+        Map<String, SpyDefinition> changed = new LinkedHashMap<String, SpyDefinition>(sdefs);
+        changed.put(sdef.getName(), sdef);
+        sdefs = changed;
 
         if (retransformer.isEnabled() && (osdef == null || !osdef.sameProbes(sdef))) {
             retransformer.retransform(osdef != null ? osdef.getMatcherSet() : null, sdef.getMatcherSet(), true);
@@ -261,7 +264,9 @@ public class SpyClassTransformer implements ClassFileTransformer {
         if (sdefs.get(sdef.getName()) == sdef) {
             log.info("Removing spy definition: " + sdef.getName());
 
-            sdefs.remove(sdef.getName());
+            Map<String, SpyDefinition> changed = new LinkedHashMap<String, SpyDefinition>(sdefs);
+            changed.remove(sdef.getName());
+            sdefs = changed;
 
             // Only the contexts of the removed definition. Iterator removal, not remove(key): SpyContext.hashCode
             // depends on its (mutable) definition, which add() may have re-pointed while it sits as a key.
