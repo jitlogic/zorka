@@ -4,6 +4,9 @@ import com.example.http.AsyncRequest;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.core.test.support.TestTaskScheduler;
 import com.jitlogic.zorka.core.util.TaskScheduler;
+import com.jitlogic.zorka.instrument.http.HttpModule;
+import com.jitlogic.zorka.instrument.http.HttpStream;
+import com.jitlogic.zorka.instrument.http.HttpTestAccess;
 import org.junit.After;
 import org.junit.Assume;
 import org.junit.Before;
@@ -445,5 +448,201 @@ public abstract class ServletAsyncContract {
         assertEquals("error", stale.get("zorka.http.async.outcome"));
         assertNull(f.attrs(http.get(1)).get("error.type"));
         assertEquals(0.0, active(), 0.0);
+    }
+
+    // streams ended by a failed send (STREAMING, Decision 13): the request lingers under its async key
+
+    private HttpModule http() {
+        return f.fixture().module(HttpModule.class);
+    }
+
+    /** A pending request with a stream state, ended by a failed send from another thread; @return its exchange */
+    private Exchange failedStream(String uri, final Object emitter) throws Exception {
+        final Exchange x = exchange(request(uri));
+        final HttpStream[] s = new HttpStream[1];
+        x.dispatch(() -> {
+            x.startAsync();
+            s[0] = http().serverStream(emitter);
+            work();
+        });
+        assertNotNull(s[0]);
+        onOtherThread(() -> assertTrue(http().streamFailed(s[0], new IOException("Broken pipe"))));
+        return x;
+    }
+
+    @Test
+    public void redispatchAfterAFailedSendBeginsNothing() throws Exception {
+        final Object emitter = new Object();
+        final Exchange x = failedStream("/stream", emitter);
+        final boolean[] bound = {true};
+        onOtherThread(() -> {
+            x.redispatch(ServletAsyncContract::work);
+            bound[0] = HttpTestAccess.threadBound(http());
+        });
+        onOtherThread(() -> x.terminal(null));
+
+        Map<String, Object> attrs = f.attrs(oneHttpSpan());
+        assertEquals(describe(), 1, f.spans().size());
+        assertEquals("abort", attrs.get("zorka.http.async.outcome"));
+        assertEquals("disconnect", attrs.get("http.response.stream.close"));
+        assertEquals(IOException.class.getName(), attrs.get("error.type"));
+        assertFalse("the redispatch thread is not bound afterwards", bound[0]);
+        assertEquals("no request-duration sample", 0L, calls(""));
+        assertEquals(1L, ((Number) f.zabbix("http.server.stream.calls[]")).longValue());
+        assertEquals(0.0, active(), 0.0);
+        assertEquals("nothing left after the terminal hook", 0, HttpTestAccess.registrySize(http()));
+    }
+
+    @Test
+    public void lingeringRequestWithoutTerminalHookExpires() throws Exception {
+        f.close();
+        f = HttpDispatchFixture.start(modules(), "tracer.async.timeout", "300");
+        final Object emitter = new Object();
+        final Exchange x = failedStream("/stream", emitter);
+        onOtherThread(() -> x.redispatch(ServletAsyncContract::work));
+        assertEquals(0.0, active(), 0.0);
+        assertEquals("lingers under its async key", 1, HttpTestAccess.registrySize(http()));
+        Thread.sleep(400);
+
+        assertEquals("never -1", 0.0, active(), 0.0);
+        assertEquals("dropped at tracer.async.timeout", 0, HttpTestAccess.registrySize(http()));
+        assertEquals(describe(), 1, spans("http").size());
+        assertEquals(1L, ((Number) f.zabbix("http.server.stream.calls[]")).longValue());
+        assertEquals(0L, calls(""));
+        assertNotNull(x);
+    }
+
+    @Test
+    public void newRequestOnTheKeyOfALingeringOneBeginsNormally() throws Exception {
+        Assume.assumeTrue(recycling());
+        final Object emitter = new Object();
+        final Exchange x = failedStream("/stream", emitter);
+        x.recycle();
+        x.dispatch(() -> {
+            x.startAsync();
+            work();
+        });
+        assertEquals("the new request is open", 1.0, active(), 0.0);
+        onOtherThread(() -> x.terminal(null));
+
+        List<TraceRecord> http = spans("http");
+        assertEquals(describe(), 2, http.size());
+        assertEquals("disconnect", f.attrs(http.get(0)).get("http.response.stream.close"));
+        assertEquals("complete", f.attrs(http.get(1)).get("zorka.http.async.outcome"));
+        assertEquals(1L, calls(""));
+        assertEquals(1L, ((Number) f.zabbix("http.server.stream.calls[]")).longValue());
+        assertEquals(0.0, active(), 0.0);
+        assertEquals(0, HttpTestAccess.registrySize(http()));
+    }
+
+    // Decision 14: every stream request that was pending async lingers after its terminal event, whichever came first
+
+    private void restartWithTimeout(String millis) {
+        f.close();
+        f = HttpDispatchFixture.start(modules(), "tracer.async.timeout", millis);
+    }
+
+    /** A pending request with a stream state ({@code events} events counted); @return the state */
+    private HttpStream pendingStream(final Exchange x, final Object emitter, final int events) throws Exception {
+        final HttpStream[] s = new HttpStream[1];
+        x.dispatch(() -> {
+            x.startAsync();
+            s[0] = http().serverStream(emitter);
+            for (int i = 0; i < events; i++) {
+                s[0].event(3);
+            }
+            work();
+        });
+        assertNotNull(s[0]);
+        return s[0];
+    }
+
+    @Test
+    public void containerEndedStreamLingersAndItsRedispatchBeginsNothing() throws Exception {
+        restartWithTimeout("1000");
+        final Object emitter = new Object();
+        final Exchange x = exchange(request("/stream"));
+        final HttpStream s = pendingStream(x, emitter, 2);
+        onOtherThread(() -> {
+            try {
+                x.abortMarker(new IOException("Broken pipe"));
+            } catch (IOException e) {
+                // the writer sees it
+            }
+            x.terminal(null);
+        });
+        final boolean[] failed = {true};
+        onOtherThread(() -> failed[0] = http().streamFailed(s, new IOException("Broken pipe")));
+        final boolean[] bound = {true};
+        onOtherThread(() -> {
+            x.redispatch(ServletAsyncContract::work);
+            bound[0] = HttpTestAccess.threadBound(http());
+        });
+
+        Map<String, Object> attrs = f.attrs(oneHttpSpan());
+        assertEquals(describe(), 1, f.spans().size());
+        assertEquals("abort", attrs.get("zorka.http.async.outcome"));
+        assertEquals("disconnect", attrs.get("http.response.stream.close"));
+        assertFalse("the container ended it first", failed[0]);
+        assertFalse("the redispatch thread is not bound afterwards", bound[0]);
+        assertEquals("no request-duration sample", 0L, calls(""));
+        assertEquals(1L, ((Number) f.zabbix("http.server.stream.calls[]")).longValue());
+        assertEquals(0.0, active(), 0.0);
+        assertEquals("only the lingering key", 1, HttpTestAccess.registrySize(http()));
+        Thread.sleep(1200);
+        assertEquals(0.0, active(), 0.0);
+        assertEquals("dropped at tracer.async.timeout", 0, HttpTestAccess.registrySize(http()));
+    }
+
+    @Test
+    public void streamCompletedByTheContainerLingersUntilExpiry() throws Exception {
+        restartWithTimeout("1000");
+        final Object emitter = new Object();
+        final Exchange x = exchange(request("/stream"));
+        pendingStream(x, emitter, 5);
+        onOtherThread(() -> x.terminal(null));
+
+        Map<String, Object> attrs = f.attrs(oneHttpSpan());
+        assertEquals("complete", attrs.get("http.response.stream.close"));
+        assertEquals(5L, attrs.get("http.response.stream.events"));
+        assertEquals(1, HttpTestAccess.registrySize(http()));
+        Thread.sleep(1200);
+        assertEquals(0.0, active(), 0.0);
+        assertEquals(0, HttpTestAccess.registrySize(http()));
+    }
+
+    @Test
+    public void asyncRequestWithoutAStreamLeavesNothingAfterItsEnd() throws Exception {
+        final Exchange x = pending("/async");
+        onOtherThread(() -> x.terminal(null));
+
+        oneHttpSpan();
+        assertEquals(0, HttpTestAccess.registrySize(http()));
+        assertEquals(0.0, active(), 0.0);
+    }
+
+    @Test
+    public void newRequestOnTheKeyOfAContainerEndedStreamBeginsNormally() throws Exception {
+        Assume.assumeTrue(recycling());
+        final Object emitter = new Object();
+        final Exchange x = exchange(request("/stream"));
+        pendingStream(x, emitter, 1);
+        onOtherThread(() -> x.terminal(null));
+        x.recycle();
+        x.dispatch(() -> {
+            x.startAsync();
+            work();
+        });
+        assertEquals("the new request is open", 1.0, active(), 0.0);
+        onOtherThread(() -> x.terminal(null));
+
+        List<TraceRecord> http = spans("http");
+        assertEquals(describe(), 2, http.size());
+        assertEquals("complete", f.attrs(http.get(0)).get("http.response.stream.close"));
+        assertNull(f.attrs(http.get(1)).get("http.response.stream.close"));
+        assertEquals("complete", f.attrs(http.get(1)).get("zorka.http.async.outcome"));
+        assertEquals(1L, calls(""));
+        assertEquals(0.0, active(), 0.0);
+        assertEquals(0, HttpTestAccess.registrySize(http()));
     }
 }

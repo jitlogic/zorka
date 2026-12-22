@@ -3,6 +3,7 @@ group http.client optional=no enabled=yes
 group http.server optional=no enabled=yes
 metric call http.client.request.duration unit=s zabbix=http.client labels=http.request.method,server.address,http.response.status_code group=http.client
 metric call http.server.request.duration unit=s zabbix=http.server labels=http.request.method,http.route,http.response.status_code group=http.server
+metric call http.server.stream.duration unit=s zabbix=http.server.stream labels=http.request.method,http.route,http.response.stream.close group=http.server
 metric gauge http.client.connection.max unit={connection} zabbix=- labels=http.client.connection.pool.name group=http.client
 metric gauge http.client.connection.pending_requests unit={request} zabbix=- labels=http.client.connection.pool.name group=http.client
 metric gauge http.client.open_connections unit={connection} zabbix=- labels=http.client.connection.pool.name,http.connection.state group=http.client

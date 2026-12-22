@@ -2,6 +2,7 @@ group http.client optional=no enabled=yes
 group http.server optional=no enabled=yes
 metric call http.client.request.duration unit=s zabbix=http.client labels=http.request.method,server.address,http.response.status_code group=http.client
 metric call http.server.request.duration unit=s zabbix=http.server labels=http.request.method,http.route,http.response.status_code group=http.server
+metric call http.server.stream.duration unit=s zabbix=http.server.stream labels=http.request.method,http.route,http.response.stream.close group=http.server
 metric gauge http.server.active_requests unit={request} zabbix=http.server.active_requests labels= group=http.server
 metric gauge netty.eventloop.pending_tasks unit={task} zabbix=netty.eventloops labels=netty.eventloop.group group=http.server
 metric gauge netty.server.connection.count unit={connection} zabbix=netty.server.connections labels=server.port group=http.server
@@ -174,6 +175,69 @@ sdef WEBFLUX_RESUME probe ENTER SpyArgProbe(THIS, 0)
 sdef WEBFLUX_RESUME probe ENTER SpyTimeProbe(T1)
 sdef WEBFLUX_RESUME probe ERROR SpyTimeProbe(T2)
 sdef WEBFLUX_RESUME probe RETURN SpyTimeProbe(T2)
+sdef WEBFLUX_STREAM_ENCODE chain RETURN: custom
+sdef WEBFLUX_STREAM_ENCODE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef WEBFLUX_STREAM_ENCODE group http.server
+sdef WEBFLUX_STREAM_ENCODE match 500: org.springframework.core.codec.Encoder/encodeValue  (**)**, [a=0x0001,f=0x101c]
+sdef WEBFLUX_STREAM_ENCODE probe ENTER SpyArgProbe(HINTS, 5)
+sdef WEBFLUX_STREAM_ENCODE probe ENTER SpyTimeProbe(T1)
+sdef WEBFLUX_STREAM_ENCODE probe ERROR SpyTimeProbe(T2)
+sdef WEBFLUX_STREAM_ENCODE probe RETURN SpyReturnProbe(BUF)
+sdef WEBFLUX_STREAM_ENCODE probe RETURN SpyTimeProbe(T2)
+sdef WEBFLUX_STREAM_EVENT chain ENTER: custom
+sdef WEBFLUX_STREAM_EVENT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef WEBFLUX_STREAM_EVENT group http.server
+sdef WEBFLUX_STREAM_EVENT match 500: org.springframework.http.codec.ServerSentEventHttpMessageWriter/encodeEvent  (**)**, [a=0x0000,f=0x0019]
+sdef WEBFLUX_STREAM_EVENT probe ENTER SpyArgProbe(DATA, 2)
+sdef WEBFLUX_STREAM_EVENT probe ENTER SpyArgProbe(HINTS, 6)
+sdef WEBFLUX_STREAM_EVENT probe ENTER SpyTimeProbe(T1)
+sdef WEBFLUX_STREAM_EVENT probe ERROR SpyTimeProbe(T2)
+sdef WEBFLUX_STREAM_EVENT probe RETURN SpyTimeProbe(T2)
+sdef WEBFLUX_STREAM_HINTS chain RETURN: custom
+sdef WEBFLUX_STREAM_HINTS chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef WEBFLUX_STREAM_HINTS group http.server
+sdef WEBFLUX_STREAM_HINTS match 500: org.springframework.core.codec.Hints/merge  (Ljava/util/Map;Ljava/lang/String;Ljava/lang/Object;**)Ljava/util/Map;, [a=0x0000,f=0x0019]
+sdef WEBFLUX_STREAM_HINTS probe ENTER SpyArgProbe(HINTS, 0)
+sdef WEBFLUX_STREAM_HINTS probe ENTER SpyTimeProbe(T1)
+sdef WEBFLUX_STREAM_HINTS probe ERROR SpyTimeProbe(T2)
+sdef WEBFLUX_STREAM_HINTS probe RETURN SpyReturnProbe(MERGED)
+sdef WEBFLUX_STREAM_HINTS probe RETURN SpyTimeProbe(T2)
+sdef WEBFLUX_STREAM_JACKSON2 chain RETURN: custom
+sdef WEBFLUX_STREAM_JACKSON2 chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef WEBFLUX_STREAM_JACKSON2 group http.server
+sdef WEBFLUX_STREAM_JACKSON2 match 500: org.springframework.http.codec.json.AbstractJackson2Encoder/encodeStreamingValue  (**)**, [a=0x0000,f=0x0019]
+sdef WEBFLUX_STREAM_JACKSON2 probe ENTER SpyArgProbe(HINTS, 3)
+sdef WEBFLUX_STREAM_JACKSON2 probe ENTER SpyTimeProbe(T1)
+sdef WEBFLUX_STREAM_JACKSON2 probe ERROR SpyTimeProbe(T2)
+sdef WEBFLUX_STREAM_JACKSON2 probe RETURN SpyReturnProbe(BUF)
+sdef WEBFLUX_STREAM_JACKSON2 probe RETURN SpyTimeProbe(T2)
+sdef WEBFLUX_STREAM_JACKSON3 chain RETURN: custom
+sdef WEBFLUX_STREAM_JACKSON3 chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef WEBFLUX_STREAM_JACKSON3 group http.server
+sdef WEBFLUX_STREAM_JACKSON3 match 500: org.springframework.http.codec.AbstractJacksonEncoder/encodeStreamingValue  (**)**, [a=0x0000,f=0x0019]
+sdef WEBFLUX_STREAM_JACKSON3 probe ENTER SpyArgProbe(HINTS, 3)
+sdef WEBFLUX_STREAM_JACKSON3 probe ENTER SpyTimeProbe(T1)
+sdef WEBFLUX_STREAM_JACKSON3 probe ERROR SpyTimeProbe(T2)
+sdef WEBFLUX_STREAM_JACKSON3 probe RETURN SpyReturnProbe(BUF)
+sdef WEBFLUX_STREAM_JACKSON3 probe RETURN SpyTimeProbe(T2)
+sdef WEBFLUX_STREAM_SSE chain RETURN: custom
+sdef WEBFLUX_STREAM_SSE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef WEBFLUX_STREAM_SSE group http.server
+sdef WEBFLUX_STREAM_SSE match 500: org.springframework.http.codec.ServerSentEventHttpMessageWriter/write  (Lorg/reactivestreams/Publisher;Lorg/springframework/core/ResolvableType;Lorg/springframework/http/MediaType;Lorg/springframework/http/ReactiveHttpOutputMessage;Ljava/util/Map;**)**, [a=0x0001,f=0x0019]
+sdef WEBFLUX_STREAM_SSE probe ENTER SpyArgProbe(HINTS, 5)
+sdef WEBFLUX_STREAM_SSE probe ENTER SpyArgProbe(MSG, 4)
+sdef WEBFLUX_STREAM_SSE probe ENTER SpyTimeProbe(T1)
+sdef WEBFLUX_STREAM_SSE probe ERROR SpyTimeProbe(T2)
+sdef WEBFLUX_STREAM_SSE probe RETURN SpyTimeProbe(T2)
+sdef WEBFLUX_STREAM_WRITE chain RETURN: custom
+sdef WEBFLUX_STREAM_WRITE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef WEBFLUX_STREAM_WRITE group http.server
+sdef WEBFLUX_STREAM_WRITE match 500: org.springframework.http.codec.EncoderHttpMessageWriter/write  (Lorg/reactivestreams/Publisher;Lorg/springframework/core/ResolvableType;Lorg/springframework/http/MediaType;Lorg/springframework/http/ReactiveHttpOutputMessage;Ljava/util/Map;**)**, [a=0x0001,f=0x0019]
+sdef WEBFLUX_STREAM_WRITE probe ENTER SpyArgProbe(HINTS, 5)
+sdef WEBFLUX_STREAM_WRITE probe ENTER SpyArgProbe(MSG, 4)
+sdef WEBFLUX_STREAM_WRITE probe ENTER SpyTimeProbe(T1)
+sdef WEBFLUX_STREAM_WRITE probe ERROR SpyTimeProbe(T2)
+sdef WEBFLUX_STREAM_WRITE probe RETURN SpyTimeProbe(T2)
 sdef WEBFLUX_UNRESOLVED chain ENTER: custom
 sdef WEBFLUX_UNRESOLVED chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef WEBFLUX_UNRESOLVED group http.server

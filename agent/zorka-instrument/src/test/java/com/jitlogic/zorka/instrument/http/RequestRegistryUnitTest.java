@@ -5,6 +5,7 @@ import org.junit.Test;
 import java.lang.ref.Reference;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.Assert.*;
@@ -60,6 +61,62 @@ public class RequestRegistryUnitTest {
         assertFalse(r.put(key, b));
         assertSame(a, r.get(key));
         assertEquals(1, r.size());
+    }
+
+    /** The first two keys of an empty registry race: the loser of the {@code put} always finds the winner. */
+    @Test
+    public void theLoserOfARacingPutFindsTheWinner() throws Exception {
+        final int rounds = 50000;
+        final List<RequestRegistry<ServerRequest>> regs = new ArrayList<RequestRegistry<ServerRequest>>();
+        for (int i = 0; i < rounds; i++) {
+            regs.add(registry(10, 100));
+        }
+        final Object key = new Object();
+        final AtomicInteger[] turn = {new AtomicInteger(), new AtomicInteger()};
+        final AtomicInteger missed = new AtomicInteger();
+        Thread[] threads = new Thread[2];
+        for (int t = 0; t < 2; t++) {
+            final int me = t;
+            threads[t] = new Thread(() -> {
+                for (int i = 0; i < rounds; i++) {
+                    RequestRegistry<ServerRequest> r = regs.get(i);
+                    ServerRequest a = req();
+                    turn[me].set(i + 1);
+                    while (turn[1 - me].get() < i + 1) {
+                        Thread.yield();
+                    }
+                    if (!r.put(key, a) && r.get(key) == null) {
+                        missed.incrementAndGet();
+                    }
+                }
+            });
+            threads[t].start();
+        }
+        for (Thread t : threads) {
+            t.join(30000);
+            assertFalse("still running", t.isAlive());
+        }
+        assertEquals(0, missed.get());
+    }
+
+    @Test
+    public void replaceMovesAKeyOnlyFromTheExpectedRequest() {
+        RequestRegistry<ServerRequest> r = registry(10, 100);
+        ServerRequest a = req(), b = req(), c = req();
+        Object k1 = new Object(), k2 = new Object();
+        r.put(k1, a);
+        r.put(k2, b);
+
+        assertFalse("held by a", r.replace(k1, c, b));
+        assertFalse("unknown key", r.replace(new Object(), a, b));
+        assertTrue(r.replace(k1, a, b));
+        assertSame(b, r.get(k1));
+        assertEquals(2, r.size());
+        r.remove(a);
+        assertSame("a holds no key any more", b, r.get(k1));
+        r.remove(b);
+        assertEquals(0, r.size());
+        assertNull(r.get(k1));
     }
 
     @Test
@@ -214,5 +271,38 @@ public class RequestRegistryUnitTest {
         assertNull(r.get(new Object()));
         r.sweep();
         assertTrue(expired.isEmpty());
+    }
+
+    @Test
+    public void removeExceptKeepsOneKey() {
+        RequestRegistry<ServerRequest> r = registry(10, 100);
+        ServerRequest a = req();
+        Object k1 = new Object(), k2 = new Object(), k3 = new Object();
+        r.put(k1, a);
+        r.put(k2, a);
+        r.put(k3, a);
+
+        r.removeExcept(a, k2);
+
+        assertNull(r.get(k1));
+        assertSame(a, r.get(k2));
+        assertNull(r.get(k3));
+        assertEquals(1, r.size());
+        r.remove(a);
+        assertEquals(0, r.size());
+    }
+
+    @Test
+    public void fullRegistryEvictsALingeringRequestBeforeRefusing() {
+        RequestRegistry<ServerRequest> r = registry(1, 100);
+        ServerRequest lingering = dispatched();
+        Object k1 = new Object(), k2 = new Object();
+        assertTrue(r.put(k1, lingering));
+        lingering.claim();
+        lingering.lingering = true;
+
+        assertTrue(r.put(k2, dispatched()));
+        assertNull(r.get(k1));
+        assertTrue("not reported as expired", expired.isEmpty());
     }
 }

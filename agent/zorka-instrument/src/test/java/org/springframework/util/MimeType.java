@@ -13,6 +13,14 @@ public class MimeType {
         this.subtype = subtype;
     }
 
+    public String getType() {
+        return type;
+    }
+
+    public String getSubtype() {
+        return subtype;
+    }
+
     public static MimeType valueOf(String value) {
         int i = value.indexOf('/');
         return i < 0 ? new MimeType(value, null) : new MimeType(value.substring(0, i), value.substring(i + 1));

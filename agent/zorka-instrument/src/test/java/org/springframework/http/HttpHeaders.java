@@ -30,6 +30,16 @@ public class HttpHeaders {
         map.forEach(action);
     }
 
+    /** @return the parsed {@code Content-Type}, or null */
+    public MediaType getContentType() {
+        String v = getFirst("Content-Type");
+        return v != null ? MediaType.valueOf(v) : null;
+    }
+
+    public void setContentType(MediaType mediaType) {
+        set("Content-Type", mediaType.toString());
+    }
+
     /** @return the values of a header (tests only) */
     public List<String> values(String name) {
         List<String> l = map.get(name.toLowerCase(Locale.ROOT));

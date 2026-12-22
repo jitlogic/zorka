@@ -141,6 +141,14 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `zorka.http.async.outcome`: how an async server request ended, on its `http` server Span: `complete`, `error` or `abort` (cancel or client abort); servlet async (Tomcat, Jetty, Undertow) adds `timeout`. Set by the terminal event that ended the request (see `http.server`).
 
+* `http.response.streaming`: `true` on the `http` server Span of a streaming response (SSE, a Spring MVC `ResponseBodyEmitter` or `SseEmitter`, a streaming WebFlux `Flux`), set when the stream starts; such a request is recorded in `http.server.stream.duration`, not in `http.server.request.duration`.
+
+* `http.response.stream.events`: the number of events of a streaming response, on its `http` server Span: MVC emitter sends, WebFlux SSE events or encoded stream elements.
+
+* `http.response.stream.size`: the bytes of a streaming response known without serializing, on its `http` server Span: MVC: `CharSequence` (UTF-8) and `byte[]` parts of each send, SSE field text included, objects not counted; WebFlux: the encoded element buffers and `CharSequence` SSE data, no SSE framing. Not the exact bytes on the wire.
+
+* `http.response.stream.close`: how a streaming response ended, on its `http` server Span and as a label of `http.server.stream.duration`: `complete`, `error`, `timeout` or `disconnect`.
+
 * `netty.eventloop.group`: label of `netty.eventloop.pending_tasks`: the thread-name prefix of a Reactor Netty loop group (`reactor-http-nio`).
 
 * `graphql.operation.error_count`: the number of errors in the result of a GraphQL execution, on its `graphql` Span when there is at least one (OpenTelemetry has no attribute for it).
@@ -186,6 +194,14 @@ RSocket.
 
 * `zorka.http.async.outcome=abort`: the client went away before the response completed (for servlet async: an I/O error), or the async server request was cancelled.
 
+* `http.response.stream.close=complete`: the stream completed (and no send failed with an I/O error).
+
+* `http.response.stream.close=error`: an error ended the stream.
+
+* `http.response.stream.close=timeout`: the servlet container's async timeout ended the stream.
+
+* `http.response.stream.close=disconnect`: the client went away: a servlet client abort or a send that failed with an `IOException`, a WebFlux cancel.
+
 * `messaging.system=amqp`: `messaging.system` of an AMQP 1.0 client (Qpid ProtonJ2, the Spring AMQP client); OpenTelemetry has no value for AMQP 1.0.
 
 ## Metrics
@@ -203,6 +219,8 @@ RSocket.
 * `netty.server.connection.count`: the open connections of a Reactor Netty server, per `server.port` (a gauge).
 
 * `graphql.server.request.duration`: the duration in seconds of Spring GraphQL executions, by `graphql.operation.type` and `graphql.operation.name` (`(anonymous)` for an unnamed operation or none selected; Zabbix family `graphql.server`).
+
+* `http.server.stream.duration`: the duration in seconds of streaming server responses, from the start of the stream to the request's terminal event, by `http.request.method`, `http.route` (`(unmatched)` without one) and `http.response.stream.close` (Zabbix family `http.server.stream`). Streaming requests are not in `http.server.request.duration`.
 
 * `http.client.connection.max`: the most connections an HTTP client pool may hold, per `http.client.connection.pool.name` (a gauge; Zabbix family `http.client.pool`).
 
@@ -263,6 +281,8 @@ RSocket.
 * `zorka.tag`: keys of `zorka.tag.duration`: `zorka.tag.calls|errors|time|max|avg1|avg5|avg15|threads[<group>,<tag>]`, `zorka.tag.discovery`.
 
 * `http.server`: keys of `http.server.request.duration`: `http.server.calls|errors|time|max|avg1|avg5|avg15|threads[<method>,<route>,<status>]` and `http.server.discovery` (macros `{#METHOD}`, `{#ROUTE}`, `{#STATUS_CODE}`); a request without a route has route `(unmatched)`; missing arguments sum all series.
+
+* `http.server.stream`: keys of `http.server.stream.duration`: `http.server.stream.calls|errors|time|max|avg1|avg5|avg15|threads[<method>,<route>,<close>]` and `http.server.stream.discovery` (macros `{#METHOD}`, `{#ROUTE}`, `{#CLOSE}`); template `zorka_http_server.yaml`.
 
 * `http.server.active_requests`: the key `http.server.active_requests.value`, the number of server requests in progress (metric `http.server.active_requests`).
 

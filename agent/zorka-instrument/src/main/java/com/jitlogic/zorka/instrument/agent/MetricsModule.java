@@ -177,6 +177,14 @@ public class MetricsModule extends AgentModule {
         AgentDiagnostics.inc(AgentDiagnostics.STATE_DROPPED);
     }
 
+    /**
+     * Counts one object that did not fit in a full {@code tracer.async.max}-bounded table in {@code AsyncOverflow}
+     * (any thread: one atomic add).
+     */
+    public static void countAsyncOverflow() {
+        AgentDiagnostics.inc(AgentDiagnostics.ASYNC_OVERFLOW);
+    }
+
     /** @return the defaults (key, value pairs) overlaid by the configuration entries under {@code prefix} */
     private static Map<String, String> withDefaults(ModuleConfig cfg, String prefix, String... defaults) {
         Map<String, String> ret = new HashMap<String, String>();

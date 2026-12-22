@@ -27,6 +27,7 @@ import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.http.HttpModule;
+import com.jitlogic.zorka.instrument.http.HttpStream;
 
 import java.lang.reflect.Method;
 import java.net.InetSocketAddress;
@@ -59,6 +60,19 @@ import java.util.List;
  *       resumed in its {@code run()}/{@code call()}; tasks are never wrapped.</li>
  *   <li>{@code NETTY_LOOPS}, {@code NETTY_ACCEPT}, {@code NETTY_INACTIVE}: the loop groups of {@code LoopResources}
  *       and the accepted server channels of the gauges.</li>
+ *   <li>{@code WEBFLUX_STREAM_SSE}, {@code WEBFLUX_STREAM_WRITE}: return of the generic {@code write} of
+ *       {@code ServerSentEventHttpMessageWriter} (always) and of {@code EncoderHttpMessageWriter} (a
+ *       {@code text/event-stream}, {@code application/x-ndjson} or {@code application/stream+json} response): the
+ *       stream state of {@link HttpModule} is attached to the open request of the message (its
+ *       {@code getNativeResponse()} through response decorators), keyed by the {@code hints} map the encoders
+ *       receive.</li>
+ *   <li>{@code WEBFLUX_STREAM_EVENT}: {@code ServerSentEventHttpMessageWriter.encodeEvent}, one event each, with the
+ *       UTF-8 size of {@code CharSequence} data.</li>
+ *   <li>{@code WEBFLUX_STREAM_JACKSON2}, {@code WEBFLUX_STREAM_JACKSON3} ({@code encodeStreamingValue} of the Jackson 2
+ *       and Jackson 3 encoders), {@code WEBFLUX_STREAM_ENCODE} ({@code Encoder.encodeValue}): the size of the returned
+ *       buffer, one event for a non-SSE stream, bytes only for SSE data.</li>
+ *   <li>{@code WEBFLUX_STREAM_HINTS}: return of the static {@code Hints.merge(Map, String, Object)}; the merged map
+ *       (the Jackson encoders' hints with a non-empty Reactor context) is mapped to the stream of its input.</li>
  * </ul>
  *
  * <p>No Reactor operator, publisher, subscriber or {@code WebFilter} is added or replaced; nothing is registered on
@@ -75,6 +89,12 @@ public class WebFluxModule extends AgentModule {
         "org.springframework.http.server.reactive.observation.ServerRequestObservationContext";
     static final String BEST_MATCHING_PATTERN = "org.springframework.web.reactive.HandlerMapping.bestMatchingPattern";
     static final String SCHEDULER = "reactor.core.scheduler.";
+    static final String SSE_WRITER = "org.springframework.http.codec.ServerSentEventHttpMessageWriter";
+    static final String ENCODER_WRITER = "org.springframework.http.codec.EncoderHttpMessageWriter";
+    static final String OUTPUT_MESSAGE = "org.springframework.http.ReactiveHttpOutputMessage";
+    static final String RESPONSE_DECORATOR = "org.springframework.http.server.reactive.ServerHttpResponseDecorator";
+    /** Most response decorators {@link #messageKey} unwraps. */
+    private static final int MAX_UNWRAP = 16;
 
     /** reactor-core's task classes (3.5–3.9), handed off at construction and resumed when run. */
     static final String[] TASKS = {"SchedulerTask", "WorkerTask", "PeriodicSchedulerTask", "PeriodicWorkerTask",
@@ -90,6 +110,10 @@ public class WebFluxModule extends AgentModule {
     private static final String HEADERS = "HEADERS";
     private static final String EX = "EXCHANGE";
     private static final String ERR = "ERR";
+    private static final String HINTS = "HINTS";
+    private static final String DATA = "DATA";
+    private static final String BUF = "BUF";
+    private static final String MERGED = "MERGED";
 
     private final HttpModule http;
     private final Dyn dyn;
@@ -158,6 +182,8 @@ public class WebFluxModule extends AgentModule {
                 .onEnter(spy.fetchArg(THIS, 0), tracer.resume(THIS, TraceTypes.ASYNC))
                 .include(runs(spy, new String[]{VT_TASK}, new boolean[][]{{true, true}})));
 
+        streams(spy, group);
+
         final NettyGauges gauges = new NettyGauges(group, dyn);
         group.add(
             spy.instrument("NETTY_LOOPS")
@@ -194,6 +220,172 @@ public class WebFluxModule extends AgentModule {
                 })
                 .include(spy.byMethod(Spy.AC_PUBLIC, "reactor.netty.channel.ChannelOperationsHandler",
                     "channelInactive", null)));
+    }
+
+    /** The stream Probes: writers attach, encodes count. */
+    private void streams(Spy spy, ProbeGroup group) {
+        group.add(
+            spy.instrument("WEBFLUX_STREAM_SSE")
+                .onEnter(spy.fetchArg("MSG", 4), spy.fetchArg(HINTS, 5))
+                .onReturn(streamWrite(true))
+                .include(writeMethod(spy, SSE_WRITER)),
+            spy.instrument("WEBFLUX_STREAM_WRITE")
+                .onEnter(spy.fetchArg("MSG", 4), spy.fetchArg(HINTS, 5))
+                .onReturn(streamWrite(false))
+                .include(writeMethod(spy, ENCODER_WRITER)),
+            spy.instrument("WEBFLUX_STREAM_EVENT")
+                .onEnter(spy.fetchArg(DATA, 2), spy.fetchArg(HINTS, 6), sseEvent())
+                .include(spy.byMethod(0, SSE_WRITER, "encodeEvent", null)),
+            spy.instrument("WEBFLUX_STREAM_JACKSON2")
+                .onEnter(spy.fetchArg(HINTS, 3))
+                .onReturn(spy.fetchRetVal(BUF), encoded())
+                .include(spy.byMethod(0, "org.springframework.http.codec.json.AbstractJackson2Encoder",
+                    "encodeStreamingValue", null)),
+            spy.instrument("WEBFLUX_STREAM_JACKSON3")
+                .onEnter(spy.fetchArg(HINTS, 3))
+                .onReturn(spy.fetchRetVal(BUF), encoded())
+                .include(spy.byMethod(0, "org.springframework.http.codec.AbstractJacksonEncoder",
+                    "encodeStreamingValue", null)),
+            spy.instrument("WEBFLUX_STREAM_ENCODE")
+                .onEnter(spy.fetchArg(HINTS, 5))
+                .onReturn(spy.fetchRetVal(BUF), encoded())
+                .include(spy.byAnyInterfaceAndMethod(Spy.AC_PUBLIC, "org.springframework.core.codec.Encoder",
+                    "encodeValue", null)),
+            // the Jackson encoders merge the hints with a non-empty Reactor context: a new map per encode
+            spy.instrument("WEBFLUX_STREAM_HINTS")
+                .onEnter(spy.fetchArg(HINTS, 0))
+                .onReturn(spy.fetchRetVal(MERGED), hintsMerged())
+                .include(spy.byMethod(0, "org.springframework.core.codec.Hints", "merge",
+                    "java.util.Map", "java.util.Map", "java.lang.String", "java.lang.Object")));
+    }
+
+    /** {@code Hints.merge}: the merged map counts for the stream of the hints it was made from. */
+    private SpyProcessor hintsMerged() {
+        return rec -> {
+            try {
+                http.streamAlias(rec.get(HINTS), rec.get(MERGED));
+            } catch (RuntimeException e) {
+                // never into the application
+            }
+            return rec;
+        };
+    }
+
+    private static SpyMatcher writeMethod(Spy spy, String writer) {
+        return spy.byMethod(Spy.AC_PUBLIC, writer, "write", null, "org.reactivestreams.Publisher",
+            "org.springframework.core.ResolvableType", "org.springframework.http.MediaType", OUTPUT_MESSAGE,
+            "java.util.Map");
+    }
+
+    /**
+     * Return of a writer's generic {@code write}: an SSE writer, or an encoder writer whose message has a streaming
+     * content type, attaches the stream state to the open server request of the message, keyed by the hints.
+     */
+    private SpyProcessor streamWrite(final boolean sseWriter) {
+        return rec -> {
+            try {
+                Object msg = rec.get("MSG");
+                if (msg == null) {
+                    return rec;
+                }
+                boolean sse = sseWriter;
+                if (!sseWriter) {
+                    String ct = contentType(msg);
+                    if (ct == null) {
+                        return rec;
+                    }
+                    sse = "text/event-stream".equals(ct);
+                    if (!sse && !"application/x-ndjson".equals(ct) && !"application/stream+json".equals(ct)) {
+                        return rec;
+                    }
+                }
+                Object key = messageKey(msg);
+                if (key != null) {
+                    http.serverStream(key, rec.get(HINTS), sse);
+                }
+            } catch (RuntimeException e) {
+                // never into the application
+            }
+            return rec;
+        };
+    }
+
+    /** @return {@code type/subtype} of the message's {@code Content-Type}, lower case; null when none */
+    private String contentType(Object msg) {
+        Object mt = dyn.call(dyn.call(msg, "getHeaders"), "getContentType");
+        if (mt == null) {
+            return null;
+        }
+        Object type = dyn.call(mt, "getType");
+        Object sub = dyn.call(mt, "getSubtype");
+        return type != null && sub != null ? (type + "/" + sub).toLowerCase(java.util.Locale.ROOT) : null;
+    }
+
+    /** @return the native response of a server response (through its decorators); null for other messages */
+    Object messageKey(Object msg) {
+        Object x = msg;
+        for (int i = 0; i < MAX_UNWRAP && isResponseDecorator(x.getClass()); i++) {
+            Object d = dyn.call(x, "getDelegate");
+            if (d == null) {
+                break;
+            }
+            x = d;
+        }
+        return dyn.get(x, "nativeResponse");
+    }
+
+    private static boolean isResponseDecorator(Class<?> c) {
+        for (Class<?> k = c; k != null; k = k.getSuperclass()) {
+            if (RESPONSE_DECORATOR.equals(k.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** {@code encodeEvent}: one SSE event, with the size of {@code CharSequence} data (other data: its encode). */
+    private SpyProcessor sseEvent() {
+        return rec -> {
+            try {
+                HttpStream s = http.stream(rec.get(HINTS));
+                if (s != null) {
+                    s.event(textSize(rec.get(DATA)));
+                }
+            } catch (RuntimeException e) {
+                // never into the application
+            }
+            return rec;
+        };
+    }
+
+    /** @return UTF-8 size of {@code CharSequence} data; 0 for other data or one that cannot be read */
+    private static long textSize(Object data) {
+        try {
+            return data instanceof CharSequence ? HttpModule.utf8Length((CharSequence) data) : 0;
+        } catch (RuntimeException e) {
+            return 0;
+        }
+    }
+
+    /** An element's encoded buffer: one event of a non-SSE stream, bytes of SSE data. */
+    private SpyProcessor encoded() {
+        return rec -> {
+            try {
+                HttpStream s = http.stream(rec.get(HINTS));
+                if (s != null) {
+                    Object n = dyn.call(rec.get(BUF), "readableByteCount");
+                    long size = n instanceof Number ? ((Number) n).longValue() : 0;
+                    if (s.sse()) {
+                        s.bytes(size);
+                    } else {
+                        s.event(size);
+                    }
+                }
+            } catch (RuntimeException e) {
+                // never into the application
+            }
+            return rec;
+        };
     }
 
     private static SpyMatcher[] tasks(Spy spy, String[] names, String method, int access) {

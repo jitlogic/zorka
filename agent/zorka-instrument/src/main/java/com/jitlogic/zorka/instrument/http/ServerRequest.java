@@ -68,6 +68,21 @@ final class ServerRequest extends RegistryEntry {
     /** Kept open past a first dispatch that threw, for the container's error dispatch (no async request). */
     volatile boolean errorPending;
     private volatile WeakReference<Object> asyncKey;
+    /** Stream state of a streaming response (STREAMING); null for an ordinary response. */
+    volatile HttpStream stream;
+    /**
+     * An ended stream request that was pending servlet async: the claimed request stays under its async key, so the
+     * container's redispatch of it begins nothing (STREAMING, Decisions 13 and 14). Released by the container's
+     * terminal hook after an earlier end, a dispatch that is no redispatch (a recycled key), the key-reuse guard,
+     * eviction, a collected key or {@code tracer.async.timeout}.
+     */
+    volatile boolean lingering;
+    /**
+     * Pending servlet async (a container hook registered the async key): the container may redispatch the request,
+     * so an ended stream request lingers. Not set for a request begun async ({@code serverBeginAsync}: WebFlux),
+     * which no container redispatches (Decision 14).
+     */
+    volatile boolean containerAsync;
 
     ServerRequest(long start, String method, boolean traced) {
         this.start = start;
@@ -156,6 +171,12 @@ final class ServerRequest extends RegistryEntry {
     Object asyncKey() {
         WeakReference<Object> r = asyncKey;
         return r != null ? r.get() : null;
+    }
+
+    /** A lingering request has ended: a full registry drops it first. */
+    @Override
+    boolean evictable() {
+        return lingering && isClaimed();
     }
 
     @Override

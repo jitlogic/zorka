@@ -1,4 +1,4 @@
-# Zorka agent templates for Zabbix 7.0: Zabbix families http.server, http.server.active_requests, netty.eventloops, netty.server.connections.
+# Zorka agent templates for Zabbix 7.0: Zabbix families http.server, http.server.stream, http.server.active_requests, netty.eventloops, netty.server.connections.
 zabbix_export:
   version: '7.0'
   template_groups:
@@ -8,7 +8,7 @@ zabbix_export:
   - uuid: 847117f718c44939bd7839cb4117e9a1
     template: Zorka http.server
     name: Zorka http.server
-    description: 'Zabbix families http.server, http.server.active_requests, netty.eventloops, netty.server.connections. Passive checks: link either this template or "Zorka http.server active", never both.'
+    description: 'Zabbix families http.server, http.server.stream, http.server.active_requests, netty.eventloops, netty.server.connections. Passive checks: link either this template or "Zorka http.server active", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -52,6 +52,47 @@ zabbix_export:
     - uuid: 927fc556321e409f8d3953032a23b3b7
       name: http.server peak threads
       key: http.server.threads[]
+      history: 10d
+    - uuid: 5f5c72611a02456d80ad85ccc5d149e1
+      name: http.server.stream calls
+      key: http.server.stream.calls[]
+      history: 10d
+    - uuid: aefc07642c83445a93286998f309cf3c
+      name: http.server.stream errors
+      key: http.server.stream.errors[]
+      history: 10d
+    - uuid: 1afa70e554714e40b646e7a93b73ab57
+      name: http.server.stream total time
+      key: http.server.stream.time[]
+      history: 10d
+      units: ms
+    - uuid: da87690341e64c649e88f694882f8b27
+      name: http.server.stream max time
+      key: http.server.stream.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 7069968789ee468fa507964f3cfe2bde
+      name: http.server.stream average time (1 min)
+      key: http.server.stream.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: b224d101da6a495f817997bc0b3219fb
+      name: http.server.stream average time (5 min)
+      key: http.server.stream.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 4bbaa5c2ef934ae298d1e30abb2123be
+      name: http.server.stream average time (15 min)
+      key: http.server.stream.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 3ca3d6dba5c24f1e94cbf73d40b19e12
+      name: http.server.stream peak threads
+      key: http.server.stream.threads[]
       history: 10d
     - uuid: 3b31ba7a7ec544679685fe81959120ee
       name: http.server active requests
@@ -114,6 +155,54 @@ zabbix_export:
         name: http.server peak threads {#METHOD} {#ROUTE} {#STATUS_CODE}
         key: http.server.threads[{#METHOD},{#ROUTE},{#STATUS_CODE}]
         history: 10d
+    - uuid: 2dc67829b14f4e72b681949da5e9bb38
+      name: http.server.stream discovery
+      key: http.server.stream.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of http.server.stream: http.request.method, http.route, http.response.stream.close.'
+      item_prototypes:
+      - uuid: c0af84823dbb48db942236a0acde473d
+        name: http.server.stream calls {#METHOD} {#ROUTE} {#CLOSE}
+        key: http.server.stream.calls[{#METHOD},{#ROUTE},{#CLOSE}]
+        history: 10d
+      - uuid: 7c902f879d054a27acc6b9f2451ea85e
+        name: http.server.stream errors {#METHOD} {#ROUTE} {#CLOSE}
+        key: http.server.stream.errors[{#METHOD},{#ROUTE},{#CLOSE}]
+        history: 10d
+      - uuid: 7e7d96d90ed545c0953ea8951c47635d
+        name: http.server.stream total time {#METHOD} {#ROUTE} {#CLOSE}
+        key: http.server.stream.time[{#METHOD},{#ROUTE},{#CLOSE}]
+        history: 10d
+        units: ms
+      - uuid: 9aa86212e29a438fa2f388f504654048
+        name: http.server.stream max time {#METHOD} {#ROUTE} {#CLOSE}
+        key: http.server.stream.max[{#METHOD},{#ROUTE},{#CLOSE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 58d3c6bc73e04d6cad2f603bc87380c2
+        name: http.server.stream average time (1 min) {#METHOD} {#ROUTE} {#CLOSE}
+        key: http.server.stream.avg1[{#METHOD},{#ROUTE},{#CLOSE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: a12a7aea7ddb4126bed5bde919ff608d
+        name: http.server.stream average time (5 min) {#METHOD} {#ROUTE} {#CLOSE}
+        key: http.server.stream.avg5[{#METHOD},{#ROUTE},{#CLOSE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: b2286b5b179c4029a56a309473e76aa6
+        name: http.server.stream average time (15 min) {#METHOD} {#ROUTE} {#CLOSE}
+        key: http.server.stream.avg15[{#METHOD},{#ROUTE},{#CLOSE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: f9e924970917428a85e1a77ac89c2699
+        name: http.server.stream peak threads {#METHOD} {#ROUTE} {#CLOSE}
+        key: http.server.stream.threads[{#METHOD},{#ROUTE},{#CLOSE}]
+        history: 10d
     - uuid: d35361894a1248579b09f649ffe6e3dc
       name: netty.eventloops discovery
       key: netty.eventloops.discovery[]
@@ -139,7 +228,7 @@ zabbix_export:
   - uuid: d4c93d1109ba483197d594d8ee81650a
     template: Zorka http.server active
     name: Zorka http.server active
-    description: 'Zabbix families http.server, http.server.active_requests, netty.eventloops, netty.server.connections. Active checks: link either this template or "Zorka http.server", never both.'
+    description: 'Zabbix families http.server, http.server.stream, http.server.active_requests, netty.eventloops, netty.server.connections. Active checks: link either this template or "Zorka http.server", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -191,6 +280,55 @@ zabbix_export:
       name: http.server peak threads
       type: ZABBIX_ACTIVE
       key: http.server.threads[]
+      history: 10d
+    - uuid: 3d6e25ed21a2497d972e15dc288fe486
+      name: http.server.stream calls
+      type: ZABBIX_ACTIVE
+      key: http.server.stream.calls[]
+      history: 10d
+    - uuid: 998a3638271c48228ca3ca83f680ef47
+      name: http.server.stream errors
+      type: ZABBIX_ACTIVE
+      key: http.server.stream.errors[]
+      history: 10d
+    - uuid: 07e78c5a2b1e43e7b3d47678c8521c2d
+      name: http.server.stream total time
+      type: ZABBIX_ACTIVE
+      key: http.server.stream.time[]
+      history: 10d
+      units: ms
+    - uuid: 1f118f21a0fc4bbfb2e12e4596832a52
+      name: http.server.stream max time
+      type: ZABBIX_ACTIVE
+      key: http.server.stream.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 18ccdb1d7ea3453c93dfde241be5cced
+      name: http.server.stream average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: http.server.stream.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 544cb01ca7734cd6a81f5e2e3074a757
+      name: http.server.stream average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: http.server.stream.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: f2fa243b93e14ae69ba244dedfbf34cd
+      name: http.server.stream average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: http.server.stream.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: fbc9078f5732427d9cdd4f22f733abef
+      name: http.server.stream peak threads
+      type: ZABBIX_ACTIVE
+      key: http.server.stream.threads[]
       history: 10d
     - uuid: c727fd36d1244c4ea93d31f6734ef757
       name: http.server active requests
@@ -264,6 +402,63 @@ zabbix_export:
         name: http.server peak threads {#METHOD} {#ROUTE} {#STATUS_CODE}
         type: ZABBIX_ACTIVE
         key: http.server.threads[{#METHOD},{#ROUTE},{#STATUS_CODE}]
+        history: 10d
+    - uuid: 3fa66f9fad8e46469b308c91b3115844
+      name: http.server.stream discovery
+      type: ZABBIX_ACTIVE
+      key: http.server.stream.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of http.server.stream: http.request.method, http.route, http.response.stream.close.'
+      item_prototypes:
+      - uuid: 212ebea87ad546c9b6c028a615c2b7a8
+        name: http.server.stream calls {#METHOD} {#ROUTE} {#CLOSE}
+        type: ZABBIX_ACTIVE
+        key: http.server.stream.calls[{#METHOD},{#ROUTE},{#CLOSE}]
+        history: 10d
+      - uuid: f451f84f85ae4a35b8b7e18d46b2486b
+        name: http.server.stream errors {#METHOD} {#ROUTE} {#CLOSE}
+        type: ZABBIX_ACTIVE
+        key: http.server.stream.errors[{#METHOD},{#ROUTE},{#CLOSE}]
+        history: 10d
+      - uuid: fd4dd5518ce6418bb788dfaac82599e6
+        name: http.server.stream total time {#METHOD} {#ROUTE} {#CLOSE}
+        type: ZABBIX_ACTIVE
+        key: http.server.stream.time[{#METHOD},{#ROUTE},{#CLOSE}]
+        history: 10d
+        units: ms
+      - uuid: bca74a56ab7f429b89864e75ffb3ed02
+        name: http.server.stream max time {#METHOD} {#ROUTE} {#CLOSE}
+        type: ZABBIX_ACTIVE
+        key: http.server.stream.max[{#METHOD},{#ROUTE},{#CLOSE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 536f1511d41e4b6ab1e530eb14f057a3
+        name: http.server.stream average time (1 min) {#METHOD} {#ROUTE} {#CLOSE}
+        type: ZABBIX_ACTIVE
+        key: http.server.stream.avg1[{#METHOD},{#ROUTE},{#CLOSE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 8f3e3e3bc80f493bbbb3c8c53c55fd77
+        name: http.server.stream average time (5 min) {#METHOD} {#ROUTE} {#CLOSE}
+        type: ZABBIX_ACTIVE
+        key: http.server.stream.avg5[{#METHOD},{#ROUTE},{#CLOSE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: b9a5c9e8c2a54a939abd18cae9c0223b
+        name: http.server.stream average time (15 min) {#METHOD} {#ROUTE} {#CLOSE}
+        type: ZABBIX_ACTIVE
+        key: http.server.stream.avg15[{#METHOD},{#ROUTE},{#CLOSE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 8a44b81881284c13a64761326843ce6c
+        name: http.server.stream peak threads {#METHOD} {#ROUTE} {#CLOSE}
+        type: ZABBIX_ACTIVE
+        key: http.server.stream.threads[{#METHOD},{#ROUTE},{#CLOSE}]
         history: 10d
     - uuid: 4c4d0504cab3442fb5f5c94b54c48e58
       name: netty.eventloops discovery

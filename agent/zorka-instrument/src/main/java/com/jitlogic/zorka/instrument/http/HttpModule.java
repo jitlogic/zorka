@@ -30,6 +30,7 @@ import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
+import com.jitlogic.zorka.instrument.agent.MetricsModule;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 
@@ -115,6 +116,9 @@ public class HttpModule extends AgentModule {
      */
     public static final String ASYNC_OUTCOME = "zorka.http.async.outcome";
 
+    /** Span attribute and metric label: how a streaming response ended. */
+    static final String STREAM_CLOSE = "http.response.stream.close";
+
     /** Superclass of Spring's exchange decorators, compared by name (no class is loaded). */
     private static final String EXCHANGE_DECORATOR = "org.springframework.web.server.ServerWebExchangeDecorator";
     /** Most decorators {@link #webExchange} unwraps. */
@@ -167,6 +171,7 @@ public class HttpModule extends AgentModule {
     private final ProbeGroup serverGroup;
     private final ProbeGroup clientGroup;
     private final CallMetric serverDuration;
+    private final CallMetric streamDuration;
     private final CallMetric clientDuration;
     private final CallMetric tagDuration;
     private final LongAdder activeRequests = new LongAdder();
@@ -202,6 +207,8 @@ public class HttpModule extends AgentModule {
     private final CarrierAccess servletHeaders;
 
     private final RequestRegistry<ServerRequest> registry;
+    /** Stream states under their stream keys (emitters, hints maps); an overflow is counted. */
+    private final RequestRegistry<HttpStream> streams;
     /** Client keys: keyed requests under their keys, and keys claimed to a thread's request. */
     private final RequestRegistry<ClientSlot> clients;
     private final ThreadLocal<ServerRequest> boundServer = new ThreadLocal<ServerRequest>();
@@ -227,6 +234,8 @@ public class HttpModule extends AgentModule {
         stats = cfg.bool("http.stats", true);
         serverDuration = stats ? serverGroup.metrics().call("http.server.request.duration", "s", "http.server",
             "http.request.method", "http.route", "http.response.status_code") : null;
+        streamDuration = stats ? serverGroup.metrics().call("http.server.stream.duration", "s", "http.server.stream",
+            "http.request.method", "http.route", STREAM_CLOSE) : null;
         clientDuration = stats ? clientGroup.metrics().call("http.client.request.duration", "s", "http.client",
             "http.request.method", "server.address", "http.response.status_code") : null;
 
@@ -234,6 +243,9 @@ public class HttpModule extends AgentModule {
             cfg.longValue("tracer.async.timeout", 300000L) * 1000000L, System::nanoTime, this::expired);
         clients = new RequestRegistry<ClientSlot>(cfg.intValue("tracer.async.max", 10000),
             cfg.longValue("tracer.async.timeout", 300000L) * 1000000L, System::nanoTime, s -> s.end());
+        streams = new RequestRegistry<HttpStream>(cfg.intValue("tracer.async.max", 10000),
+            cfg.longValue("tracer.async.timeout", 300000L) * 1000000L, System::nanoTime, s -> { },
+            MetricsModule::countAsyncOverflow);
 
         if (stats) {
             final GaugeMetric active = serverGroup.metrics().gauge("http.server.active_requests", "{request}",
@@ -241,6 +253,7 @@ public class HttpModule extends AgentModule {
             serverGroup.metrics().onCollect(() -> {
                 registry.sweep();
                 clients.sweep();
+                streams.sweep();
                 active.set(activeRequests.sum());
             });
         }
@@ -676,7 +689,7 @@ public class HttpModule extends AgentModule {
             }
             ServerRequest r = (ServerRequest) o;
             boundServer.remove();
-            if (!r.pending && terminal(r, rec.get(F_STATUS), rec.get(F_EX), rec)) {
+            if (!r.pending && terminal(r, rec.get(F_STATUS), rec.get(F_EX), null, rec)) {
                 r.ended();
             }
             if (r.dispatched() && flushOnThread(r) && r.pending) {
@@ -689,6 +702,25 @@ public class HttpModule extends AgentModule {
             }
             return rec;
         };
+    }
+
+    /**
+     * Frees {@code key} when a lingering request (an ended stream request) still holds it: a recycled request
+     * object must never stay unregistered.
+     *
+     * @return true (for use in conditions)
+     */
+    private boolean freeLingering(Object key) {
+        ServerRequest old = registry.get(key);
+        if (old != null && old.lingering && old.isClaimed()) {
+            registry.remove(old);
+        }
+        return true;
+    }
+
+    /** @return true when the calling thread is bound to a server request, open or ended (tests) */
+    boolean threadBound() {
+        return boundServer.get() != null;
     }
 
     /** @return true while the calling thread is bound to an open server request */
@@ -797,8 +829,9 @@ public class HttpModule extends AgentModule {
      */
     public void serverAsync(Object key) {
         ServerRequest r = boundServer.get();
-        if (r != null && !r.isClaimed() && registry.put(key, r)) {
+        if (r != null && !r.isClaimed() && freeLingering(key) && registry.put(key, r)) {
             r.asyncKey(key);
+            r.containerAsync = true;
             r.pending = true;
         }
     }
@@ -866,7 +899,7 @@ public class HttpModule extends AgentModule {
 
     private boolean beginAsync(Object key, String method, Object carrier, CarrierAccess access,
                                Map<String, Object> fields) {
-        if (key == null || registry.get(key) != null) {
+        if (key == null || !freeLingering(key) || registry.get(key) != null) {
             return false;
         }
         ServerRequest r = new ServerRequest(System.nanoTime(), method, trace);
@@ -898,6 +931,167 @@ public class HttpModule extends AgentModule {
         if (r != null && !r.isClaimed()) {
             registry.put(newKey, r);
         }
+    }
+
+    // Streaming responses (STREAMING)
+
+    /**
+     * Attaches a stream state to the request bound to the calling thread (MVC {@code ResponseBodyEmitter.initialize})
+     * and maps {@code streamKey} to it: the key's unattached state ({@link #earlyStream}: made by early sends, or now),
+     * so a concurrent send counts into the same state. Sets {@code http.response.streaming} on the request now. A
+     * request that is a stream already keeps its state: the further key is mapped to it, with what its early sends
+     * counted.
+     *
+     * @return the request's stream state (an existing one for a second attach); null without an open request
+     */
+    public HttpStream serverStream(Object streamKey) {
+        ServerRequest r = boundServer.get();
+        if (r == null || r.isClaimed()) {
+            return null;
+        }
+        if (r.stream != null) {
+            return mapStream(streamKey, r.stream);
+        }
+        // the key's state, made and mapped now when there is none: a send of another thread racing with this
+        // attach (6.2+: initialize sets the handler after this point) makes or finds the same one, never a second
+        HttpStream early = earlyStream(streamKey);
+        HttpStream s = attach(r, early != null && early.request == null ? early : null, false);
+        // null: no key, or refused by a full registry (counted once)
+        return early != null ? mapStream(streamKey, s) : s;
+    }
+
+    /**
+     * Attaches a stream state to the open request under {@code requestKey} (WebFlux writers; client requests have
+     * none) and maps {@code streamKey} to it, unless it is null or an empty {@code Map}. Sets
+     * {@code http.response.streaming} on the request now.
+     *
+     * @param sse an SSE response: element encodes then count bytes, not events
+     * @return the request's stream state (an existing one for a second attach); null without an open request
+     */
+    public HttpStream serverStream(Object requestKey, Object streamKey, boolean sse) {
+        ServerRequest r = requestKey != null ? registry.get(requestKey) : null;
+        if (r == null || r.isClaimed()) {
+            return null;
+        }
+        return mapStream(streamKey, attach(r, null, sse));
+    }
+
+    /** @return the request's stream state: the one it has, else {@code early} (null: a new one), attached now */
+    private static HttpStream attach(ServerRequest r, HttpStream early, boolean sse) {
+        HttpStream s;
+        synchronized (r) {
+            s = r.stream;
+            if (s == null) {
+                s = early != null ? early : new HttpStream(System.nanoTime(), sse);
+                s.request = r;
+                r.stream = s;
+                r.attr("http.response.streaming", Boolean.TRUE);
+            }
+        }
+        return s;
+    }
+
+    /**
+     * Maps the key to an attached state; an unattached one it had (early sends) is replaced and its counts are added.
+     * A key of another request's stream stays with it.
+     *
+     * @return {@code s}
+     */
+    private HttpStream mapStream(Object streamKey, HttpStream s) {
+        if (isKey(streamKey) && !streams.put(streamKey, s)) {
+            HttpStream early = streams.get(streamKey);
+            if (early != null && early.request == null && streams.replace(streamKey, early, s)) {
+                early.request = s.request;
+                s.add(early);
+            }
+        }
+        return s;
+    }
+
+    /**
+     * Maps {@code newKey} to the stream state of {@code oldKey} (WebFlux: hints the encoders merge with the Reactor
+     * context); nothing when {@code oldKey} has none, or {@code newKey} is no key or the same object.
+     */
+    public void streamAlias(Object oldKey, Object newKey) {
+        if (newKey == oldKey || !isKey(newKey)) {
+            return;
+        }
+        HttpStream s = stream(oldKey);
+        if (s != null) {
+            streams.put(newKey, s);
+        }
+    }
+
+    /**
+     * A send of the stream failed (MVC: an {@code IOException}, the client went away): ends its async request through
+     * the terminal event with outcome {@code abort} (close {@code disconnect}, {@code error.type} from {@code error});
+     * a later end by the container loses the race. As every stream request, it then lingers, ended, under its async
+     * key (see {@code terminal}): a redispatch on it begins nothing.
+     *
+     * @return true when this call ended the request; false without an attached async request or when it has ended
+     */
+    public boolean streamFailed(HttpStream stream, Object error) {
+        ServerRequest r = stream != null ? stream.request : null;
+        if (r == null || r.isClaimed()) {
+            return false;
+        }
+        Object key = r.asyncKey();
+        if (key == null) {
+            return false;
+        }
+        return endServer(key, null, error, "abort");
+    }
+
+    /** @return the stream state under {@code streamKey}, or null (none, null key, empty map) */
+    public HttpStream stream(Object streamKey) {
+        return isKey(streamKey) ? streams.get(streamKey) : null;
+    }
+
+    /**
+     * @return the stream state under {@code streamKey}, made unattached when there is none (MVC sends before
+     *         {@code ResponseBodyEmitter.initialize}); null when the registry is full or for no key
+     */
+    public HttpStream earlyStream(Object streamKey) {
+        if (!isKey(streamKey)) {
+            return null;
+        }
+        HttpStream s = streams.get(streamKey);
+        if (s != null) {
+            return s;
+        }
+        s = new HttpStream(System.nanoTime(), false);
+        if (streams.put(streamKey, s)) {
+            return s;
+        }
+        s = streams.get(streamKey);
+        return s;
+    }
+
+    private static boolean isKey(Object streamKey) {
+        return streamKey != null && !(streamKey instanceof Map && ((Map<?, ?>) streamKey).isEmpty());
+    }
+
+    /** @return UTF-8 length of {@code cs}, counted without encoding; 0 for null */
+    public static long utf8Length(CharSequence cs) {
+        if (cs == null) {
+            return 0;
+        }
+        long n = 0;
+        int len = cs.length();
+        for (int i = 0; i < len; i++) {
+            char c = cs.charAt(i);
+            if (c < 0x80) {
+                n++;
+            } else if (c < 0x800) {
+                n += 2;
+            } else if (Character.isHighSurrogate(c) && i + 1 < len && Character.isLowSurrogate(cs.charAt(i + 1))) {
+                n += 4;
+                i++;
+            } else {
+                n += 3;
+            }
+        }
+        return n;
     }
 
     /**
@@ -957,7 +1151,11 @@ public class HttpModule extends AgentModule {
      */
     public boolean endServer(Object key, Object status, Object error, String outcome) {
         ServerRequest r = registry.get(key);
-        if (r == null || !terminal(r, status, error, null)) {
+        if (r != null && r.lingering && r.isClaimed()) {
+            registry.remove(r);
+            return false;
+        }
+        if (r == null || !terminal(r, status, error, outcome, null)) {
             return false;
         }
         if (outcome != null) {
@@ -975,8 +1173,23 @@ public class HttpModule extends AgentModule {
         return r != null ? r : boundServer.get();
     }
 
-    /** The terminal event, once per request: @return true for the call that claimed it */
-    private boolean terminal(ServerRequest r, Object status, Object error, Map<String, Object> rec) {
+    /**
+     * The terminal event, once per request: status, error, keys, active requests and the request metric, or for a
+     * streaming response the stream attributes and the stream metric instead.
+     *
+     * @param outcome how an async request ended ({@code complete}, {@code timeout}, {@code abort}, {@code error});
+     *                null: the {@value #ASYNC_OUTCOME} attribute set already, if any
+     * @return true for the call that claimed it
+     */
+    private boolean terminal(ServerRequest r, Object status, Object error, String outcome, Map<String, Object> rec) {
+        // a stream request pending servlet async lingers, ended, under its async key: whichever end came first
+        // (container hook, failed send), the container's later redispatch of it must begin nothing. Decided before
+        // the claim, so no thread sees it claimed but not yet lingering (lingering counts only once claimed).
+        Object asyncKey = r.asyncKey();
+        boolean linger = r.stream != null && asyncKey != null && r.containerAsync;
+        if (linger) {
+            r.lingering = true;
+        }
         if (!r.claim()) {
             return false;
         }
@@ -994,9 +1207,16 @@ public class HttpModule extends AgentModule {
         String errorType = err instanceof Throwable ? err.getClass().getName()
             : err != null ? err.toString() : st != null && errorCodes.contains(st) ? st : null;
         r.errorType = errorType;
-        registry.remove(r);
+        if (linger) {
+            registry.removeExcept(r, asyncKey);
+        } else {
+            registry.remove(r);
+        }
         activeRequests.decrement();
-        if (serverDuration != null) {
+        HttpStream stream = r.stream;
+        if (stream != null) {
+            endStream(r, stream, errorType, outcome);
+        } else if (serverDuration != null) {
             serverDuration.record(System.nanoTime() - r.start, errorType, normMethod(r.method),
                 r.route != null ? r.route : UNMATCHED_ROUTE, st);
         }
@@ -1007,10 +1227,46 @@ public class HttpModule extends AgentModule {
         return true;
     }
 
+    /** The stream part of the terminal event: attributes, close reason, stream metric, stream keys removed. */
+    private void endStream(ServerRequest r, HttpStream stream, String errorType, String outcome) {
+        Object o = outcome != null ? outcome : r.attrs().get(ASYNC_OUTCOME);
+        String close = closeReason(o != null ? o.toString() : null, errorType, stream.failed());
+        r.attr("http.response.stream.events", stream.events());
+        r.attr("http.response.stream.size", stream.size());
+        r.attr(STREAM_CLOSE, close);
+        streams.remove(stream);
+        if (streamDuration != null) {
+            streamDuration.record(System.nanoTime() - stream.start, errorType, normMethod(r.method),
+                r.route != null ? r.route : UNMATCHED_ROUTE, close);
+        }
+    }
+
+    /**
+     * @return {@code http.response.stream.close} of a stream: by the async outcome ({@code abort} is a client that
+     *         went away); without one, {@code error} for an error, else {@code complete}; a completion after a send
+     *         that failed with an {@code IOException} is {@code disconnect}
+     */
+    static String closeReason(String outcome, String errorType, boolean sendFailed) {
+        if ("timeout".equals(outcome)) {
+            return "timeout";
+        }
+        if ("abort".equals(outcome)) {
+            return "disconnect";
+        }
+        if ("error".equals(outcome) || outcome == null && errorType != null) {
+            return "error";
+        }
+        return sendFailed ? "disconnect" : "complete";
+    }
+
     /** An expired (or no longer reachable) request: out of the active requests, no metric. */
     private void expired(ServerRequest r) {
         if (r.claim()) {
             activeRequests.decrement();
+            HttpStream stream = r.stream;
+            if (stream != null) {
+                streams.remove(stream);
+            }
         }
     }
 
@@ -1113,6 +1369,16 @@ public class HttpModule extends AgentModule {
             try {
                 Object key = rec.get(keyField);
                 ServerRequest r = registry.get(key);
+                if (r != null && r.lingering && r.isClaimed()) {
+                    if (redispatch == null || probe(redispatch, rec)) {
+                        // a redispatch of an ended stream request (Decision 14): begins nothing, binds nothing
+                        rec.put(F_REDISPATCH, r);
+                    } else {
+                        // a recycled key: a new request
+                        registry.remove(r);
+                    }
+                    return rec;
+                }
                 if (r == null || r.isClaimed()) {
                     return rec;
                 }
@@ -1193,10 +1459,11 @@ public class HttpModule extends AgentModule {
                 if (!async && (pendingOnError == null || !probe(pendingOnError, rec))) {
                     return rec;
                 }
-                if (key == null || !registry.put(key, r)) {
+                if (key == null || !freeLingering(key) || !registry.put(key, r)) {
                     return rec;
                 }
                 r.asyncKey(key);
+                r.containerAsync = true;
                 r.errorPending = !async;
                 firstError(r, ex);
                 r.pending = true;
@@ -1242,6 +1509,10 @@ public class HttpModule extends AgentModule {
             try {
                 Object key = rec.get(keyField);
                 ServerRequest r = registry.get(key);
+                if (r != null && r.lingering && r.isClaimed()) {
+                    registry.remove(r);
+                    return rec;
+                }
                 if (r == null || r.isClaimed()) {
                     return rec;
                 }
@@ -2164,6 +2435,11 @@ public class HttpModule extends AgentModule {
     /** @return number of requests in progress (for tests and the gauge) */
     long activeRequests() {
         return activeRequests.sum();
+    }
+
+    /** @return the stream registry (for tests) */
+    RequestRegistry<HttpStream> streams() {
+        return streams;
     }
 
     /** @return the key registry (for tests) */

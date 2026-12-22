@@ -63,6 +63,10 @@ rpc.rsocket.interaction
 spring.mvc.view.name
 spring.mvc.view.render_duration
 zorka.http.async.outcome
+http.response.streaming
+http.response.stream.events
+http.response.stream.size
+http.response.stream.close
 netty.eventloop.group
 graphql.operation.error_count
 http.client.connection.pool.name
@@ -86,6 +90,10 @@ zorka.http.async.outcome=complete
 zorka.http.async.outcome=timeout
 zorka.http.async.outcome=error
 zorka.http.async.outcome=abort
+http.response.stream.close=complete
+http.response.stream.close=error
+http.response.stream.close=timeout
+http.response.stream.close=disconnect
 messaging.system=amqp
 
 [metrics]
@@ -97,6 +105,7 @@ soap.server.request.duration
 netty.eventloop.pending_tasks
 netty.server.connection.count
 graphql.server.request.duration
+http.server.stream.duration
 http.client.connection.max
 http.client.connection.pending_requests
 http.client.connection.count
@@ -128,6 +137,7 @@ activemq
 agent
 jvm
 http.server
+http.server.stream
 http.server.active_requests
 http.client
 http.client.pool

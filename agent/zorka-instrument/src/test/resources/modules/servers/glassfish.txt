@@ -5,6 +5,7 @@ group jaxrs optional=no enabled=yes
 group jms optional=no enabled=yes
 metric call http.client.request.duration unit=s zabbix=http.client labels=http.request.method,server.address,http.response.status_code group=http.client
 metric call http.server.request.duration unit=s zabbix=http.server labels=http.request.method,http.route,http.response.status_code group=http.server
+metric call http.server.stream.duration unit=s zabbix=http.server.stream labels=http.request.method,http.route,http.response.stream.close group=http.server
 metric call messaging.client.operation.duration unit=s zabbix=messaging.client labels=messaging.system,messaging.operation.name,messaging.destination.name,messaging.consumer.group.name group=jms
 metric call messaging.process.duration unit=s zabbix=messaging.process labels=messaging.system,messaging.operation.name,messaging.destination.name,messaging.consumer.group.name group=jms
 metric call rpc.server.duration unit=s zabbix=rpc.server labels=rpc.system,rpc.service,rpc.method group=ejb

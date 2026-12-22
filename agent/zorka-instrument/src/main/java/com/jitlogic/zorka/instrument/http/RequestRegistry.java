@@ -76,6 +76,8 @@ final class RequestRegistry<R extends RegistryEntry> {
     private final long timeoutNanos;
     private final LongSupplier clock;
     private final Consumer<R> onExpiry;
+    /** Run when a key does not fit (the registry is full); may be null. */
+    private final Runnable onOverflow;
 
     /**
      * @param max          most keys held
@@ -84,10 +86,18 @@ final class RequestRegistry<R extends RegistryEntry> {
      * @param onExpiry     called once per expired request, after its keys are removed
      */
     RequestRegistry(int max, long timeoutNanos, LongSupplier clock, Consumer<R> onExpiry) {
+        this(max, timeoutNanos, clock, onExpiry, null);
+    }
+
+    /**
+     * @param onOverflow run once per key that did not fit in a full registry (null: none)
+     */
+    RequestRegistry(int max, long timeoutNanos, LongSupplier clock, Consumer<R> onExpiry, Runnable onOverflow) {
         this.max = max;
         this.timeoutNanos = timeoutNanos;
         this.clock = clock;
         this.onExpiry = onExpiry;
+        this.onOverflow = onOverflow;
     }
 
     /** @return number of keys held */
@@ -111,6 +121,9 @@ final class RequestRegistry<R extends RegistryEntry> {
             return cur == req;
         }
         if (!reserve()) {
+            if (onOverflow != null) {
+                onOverflow.run();
+            }
             return false;
         }
         if (req.registered == 0) {
@@ -129,7 +142,9 @@ final class RequestRegistry<R extends RegistryEntry> {
 
     /** @return the live request of the key, or null; an expired one is removed and reported */
     R get(Object key) {
-        if (key == null || map.isEmpty()) {
+        // size, not map.isEmpty(): it counts a key before the key is in the map, while the map's own count lags behind,
+        // so the loser of a racing put would miss the winner
+        if (key == null || size.get() == 0) {
             return null;
         }
         R r = map.get(new Key(key, null));
@@ -140,12 +155,44 @@ final class RequestRegistry<R extends RegistryEntry> {
         return r;
     }
 
+    /**
+     * Moves a key from one request to another, atomically for lookups.
+     *
+     * @return true when the key was held by {@code from} and now maps to {@code to}
+     */
+    boolean replace(Object key, R from, R to) {
+        if (to.registered == 0) {
+            to.registered = from.registered;
+        }
+        for (Object h : from.keyHandles()) {
+            if (key != null && ((Key) h).get() == key && map.replace((Key) h, from, to)) {
+                from.removeKey(h);
+                to.addKey(h);
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Removes every key of the request. */
     void remove(R req) {
         for (Object h : req.takeKeys()) {
             if (map.remove(h, req)) {
                 size.decrementAndGet();
             }
+        }
+    }
+
+    /** Removes every key of the request but {@code keep} (compared by identity). */
+    void removeExcept(R req, Object keep) {
+        for (Object h : req.keyHandles()) {
+            if (keep != null && ((Key) h).get() == keep) {
+                continue;
+            }
+            if (map.remove(h, req)) {
+                size.decrementAndGet();
+            }
+            req.removeKey(h);
         }
     }
 

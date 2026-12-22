@@ -2,6 +2,7 @@ group http.client optional=no enabled=yes
 group http.server optional=no enabled=yes
 metric call http.client.request.duration unit=s zabbix=http.client labels=http.request.method,server.address,http.response.status_code group=http.client
 metric call http.server.request.duration unit=s zabbix=http.server labels=http.request.method,http.route,http.response.status_code group=http.server
+metric call http.server.stream.duration unit=s zabbix=http.server.stream labels=http.request.method,http.route,http.response.stream.close group=http.server
 metric gauge http.server.active_requests unit={request} zabbix=http.server.active_requests labels= group=http.server
 requires http
 requires tracer
@@ -48,6 +49,56 @@ sdef SPRING_MVC_RENDER probe ENTER SpyArgProbe(MV, 1)
 sdef SPRING_MVC_RENDER probe ENTER SpyTimeProbe(T1)
 sdef SPRING_MVC_RENDER probe ERROR SpyTimeProbe(T2)
 sdef SPRING_MVC_RENDER probe RETURN SpyTimeProbe(T2)
+sdef SPRING_MVC_STREAM_INIT chain ENTER: custom
+sdef SPRING_MVC_STREAM_INIT chain ERROR: custom
+sdef SPRING_MVC_STREAM_INIT chain RETURN: custom
+sdef SPRING_MVC_STREAM_INIT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef SPRING_MVC_STREAM_INIT group http.server
+sdef SPRING_MVC_STREAM_INIT match 500: org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter/initialize  (**)**, [a=0x0000,f=0x0019]
+sdef SPRING_MVC_STREAM_INIT probe ENTER SpyArgProbe(THIS, 0)
+sdef SPRING_MVC_STREAM_INIT probe ENTER SpyTimeProbe(T1)
+sdef SPRING_MVC_STREAM_INIT probe ERROR SpyTimeProbe(T2)
+sdef SPRING_MVC_STREAM_INIT probe RETURN SpyTimeProbe(T2)
+sdef SPRING_MVC_STREAM_JSON chain ENTER: custom
+sdef SPRING_MVC_STREAM_JSON chain ERROR: custom
+sdef SPRING_MVC_STREAM_JSON chain RETURN: custom
+sdef SPRING_MVC_STREAM_JSON chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef SPRING_MVC_STREAM_JSON group http.server
+sdef SPRING_MVC_STREAM_JSON match 500: org.springframework.web.servlet.mvc.method.annotation.ReactiveTypeHandlerJsonEmitterSubscriber/send  (Ljava/lang/Object;**)**, [a=0x0000,f=0x0019]
+sdef SPRING_MVC_STREAM_JSON probe ENTER SpyTimeProbe(T1)
+sdef SPRING_MVC_STREAM_JSON probe ERROR SpyTimeProbe(T2)
+sdef SPRING_MVC_STREAM_JSON probe RETURN SpyTimeProbe(T2)
+sdef SPRING_MVC_STREAM_SEND chain ENTER: custom
+sdef SPRING_MVC_STREAM_SEND chain ERROR: custom
+sdef SPRING_MVC_STREAM_SEND chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef SPRING_MVC_STREAM_SEND group http.server
+sdef SPRING_MVC_STREAM_SEND match 500: org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter/sendInternal  (Ljava/util/Set;**)**, [a=0x0000,f=0x0019]
+sdef SPRING_MVC_STREAM_SEND probe ENTER SpyArgProbe(ITEMS, 1)
+sdef SPRING_MVC_STREAM_SEND probe ENTER SpyArgProbe(THIS, 0)
+sdef SPRING_MVC_STREAM_SEND probe ENTER SpyTimeProbe(T1)
+sdef SPRING_MVC_STREAM_SEND probe ERROR SpyReturnProbe(EX)
+sdef SPRING_MVC_STREAM_SEND probe ERROR SpyTimeProbe(T2)
+sdef SPRING_MVC_STREAM_SEND probe RETURN SpyTimeProbe(T2)
+sdef SPRING_MVC_STREAM_SEND_OBJECT chain ENTER: custom
+sdef SPRING_MVC_STREAM_SEND_OBJECT chain ERROR: custom
+sdef SPRING_MVC_STREAM_SEND_OBJECT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef SPRING_MVC_STREAM_SEND_OBJECT group http.server
+sdef SPRING_MVC_STREAM_SEND_OBJECT match 500: org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter/send  (Ljava/lang/Object;Lorg/springframework/http/MediaType;**)**, [a=0x0000,f=0x0019]
+sdef SPRING_MVC_STREAM_SEND_OBJECT probe ENTER SpyArgProbe(ITEMS, 1)
+sdef SPRING_MVC_STREAM_SEND_OBJECT probe ENTER SpyArgProbe(THIS, 0)
+sdef SPRING_MVC_STREAM_SEND_OBJECT probe ENTER SpyTimeProbe(T1)
+sdef SPRING_MVC_STREAM_SEND_OBJECT probe ERROR SpyReturnProbe(EX)
+sdef SPRING_MVC_STREAM_SEND_OBJECT probe ERROR SpyTimeProbe(T2)
+sdef SPRING_MVC_STREAM_SEND_OBJECT probe RETURN SpyTimeProbe(T2)
+sdef SPRING_MVC_STREAM_SSE chain ENTER: custom
+sdef SPRING_MVC_STREAM_SSE chain ERROR: custom
+sdef SPRING_MVC_STREAM_SSE chain RETURN: custom
+sdef SPRING_MVC_STREAM_SSE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef SPRING_MVC_STREAM_SSE group http.server
+sdef SPRING_MVC_STREAM_SSE match 500: org.springframework.web.servlet.mvc.method.annotation.SseEmitter/send  (Lorg/springframework/web/servlet/mvc/method/annotation/SseEmitterSseEventBuilder;**)**, [a=0x0000,f=0x0019]
+sdef SPRING_MVC_STREAM_SSE probe ENTER SpyTimeProbe(T1)
+sdef SPRING_MVC_STREAM_SSE probe ERROR SpyTimeProbe(T2)
+sdef SPRING_MVC_STREAM_SSE probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
