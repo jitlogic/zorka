@@ -54,9 +54,10 @@ public final class TraceContextHeaders {
     public final static Pattern RE_B3_128 = Pattern.compile("([0-9a-fA-F]{32})-([0-9a-fA-F]{16})-(?:([01d])(?:-([0-9a-fA-F]{16}))?)?");
     /**
      * {@code uber-trace-id}: {@code <traceId>:<spanId>:<parentId>:<flags>}. Ids may lack leading zeros (trace id 1–32
-     * digits, span id and parent 1–16); parent {@code 0} means none; flags have one or two digits.
+     * digits, span id and parent 1–16); parent {@code 0} means none; flags have one or two digits. A separator may be
+     * URL-encoded ({@code %3A}, either case), as the Jaeger Java client writes it over HTTP.
      */
-    public final static Pattern RE_JG = Pattern.compile("([0-9a-fA-F]{1,32}):([0-9a-fA-F]{1,16}):([0-9a-fA-F]{1,16}):([0-9a-fA-F]{1,2})");
+    public final static Pattern RE_JG = Pattern.compile("([0-9a-fA-F]{1,32})(?::|%3[Aa])([0-9a-fA-F]{1,16})(?::|%3[Aa])([0-9a-fA-F]{1,16})(?::|%3[Aa])([0-9a-fA-F]{1,2})");
     public final static Pattern RE_W3 = Pattern.compile("([0-9a-fA-F]{2})-([0-9a-fA-F]{32})-([0-9a-fA-F]{16})-([0-9a-fA-F]{2})");
 
     /** Ids of a single {@code b3} header for a link: sampling state and parent are optional and not checked. */
@@ -260,7 +261,7 @@ public final class TraceContextHeaders {
     /**
      * Parses the value of {@code uber-trace-id} (without baggage); null when unparseable. Ids may lack leading zeros
      * (they are padded here, as Jaeger clients write them unpadded); parent {@code 0} means none; flags have one or
-     * two digits.
+     * two digits; separators may be URL-encoded ({@code %3A}), as the Jaeger Java client writes them over HTTP.
      */
     public static DTraceContext parseJaeger(String uberStr) {
         if (uberStr != null) {

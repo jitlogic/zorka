@@ -75,6 +75,20 @@ public class TraceContextHeadersUnitTest {
     }
 
     @Test
+    public void uberUrlEncodedSeparatorsGiveTraceAndSpanId() {
+        for (String sep : new String[] { "%3A", "%3a" }) {
+            assertEquals(TID + "-" + SID,
+                    existing("uber-trace-id", TID + sep + SID + sep + "0000000000000000" + sep + "01"));
+        }
+    }
+
+    @Test
+    public void uberEncodedValueWithMissingFieldOrOtherEscapeIsUnparseable() {
+        assertEquals(UNPARSEABLE, existing("uber-trace-id", TID + "%3A" + SID + "%3A0"));
+        assertEquals(UNPARSEABLE, existing("uber-trace-id", TID + "%3B" + SID + "%3B0%3B01"));
+    }
+
+    @Test
     public void idsAreLowerCased() {
         assertEquals(TID + "-" + SID,
                 existing("traceparent", "00-" + TID.toUpperCase() + "-" + SID.toUpperCase() + "-01"));
@@ -254,6 +268,36 @@ public class TraceContextHeadersUnitTest {
         assertNull(jaeger(TID + "::0:01"));
         assertNull(jaeger(TID + ":" + SID + ":0:001"));
         assertNull(jaeger("0:" + SID + ":0:01"));
+    }
+
+    @Test
+    public void jaegerUrlEncodedSeparatorsParseAsPlain() {
+        for (String sep : new String[] { "%3A", "%3a" }) {
+            DTraceContext ds = jaeger(TID + sep + SID + sep + "0" + sep + "1");
+            assertNotNull(ds);
+            assertEquals(TID, ds.getTraceIdHex());
+            assertEquals(SID, ds.getSpanIdHex());
+            assertEquals(0, ds.getParentId());
+            assertEquals(DJM_JAEGER | F_SAMPLE, ds.getFlags());
+        }
+    }
+
+    @Test
+    public void jaegerUrlEncodedSeparatorsWithSixteenHexParentParse() {
+        for (String sep : new String[] { "%3A", "%3a" }) {
+            DTraceContext ds = jaeger(TID + sep + SID + sep + "463ac35c9f6413ad" + sep + "01");
+            assertNotNull(ds);
+            assertEquals(TID, ds.getTraceIdHex());
+            assertEquals(SID, ds.getSpanIdHex());
+            assertEquals(0x463ac35c9f6413adL, ds.getParentId());
+            assertEquals(DJM_JAEGER | F_SAMPLE, ds.getFlags());
+        }
+    }
+
+    @Test
+    public void jaegerEncodedValueWithMissingFieldOrOtherEscapeIsNull() {
+        assertNull(jaeger(TID + "%3A" + SID + "%3A0"));
+        assertNull(jaeger(TID + "%3B" + SID + "%3B0%3B01"));
     }
 
     @Test
