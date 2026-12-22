@@ -12,6 +12,7 @@ import com.jitlogic.zorka.instrument.test.modules.HttpExtTestModule;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
 import com.jitlogic.zorka.core.test.support.TestTaskScheduler;
 import com.jitlogic.zorka.core.util.TaskScheduler;
+import java.lang.ref.Reference;
 import java.lang.reflect.Field;
 import org.junit.After;
 import org.junit.Before;
@@ -460,6 +461,41 @@ public class HttpStreamUnitTest {
         assertEquals(15L, fixture.traceAttrs().get("http.response.stream.size"));
         assertEquals("disconnect", fixture.traceAttrs().get("http.response.stream.close"));
         assertEquals("all keys freed", 0, http.streams().size());
+    }
+
+    /** A collected emitter takes only its own key along: the other one still counts into the request's stream. */
+    @Test
+    public void collectedEmitterLeavesTheStreamToTheOther() {
+        start();
+        Object key = begin();
+        Object first = new Object();
+        Object second = new Object();
+        http.bindServer(key);
+        HttpStream s = http.serverStream(first);
+        assertSame(s, http.serverStream(second));
+        http.unbindServer();
+        http.stream(first).event(1);
+
+        collect(s, first);
+        assertEquals("only the first key is gone", 1, http.streams().size());
+        assertSame(s, http.stream(second));
+        http.stream(second).event(2);
+
+        assertTrue(http.endServer(key, 200, null, "complete"));
+        assertEquals(2L, onlySpan().get("http.response.stream.events"));
+        assertEquals(3L, onlySpan().get("http.response.stream.size"));
+        assertEquals(0, http.streams().size());
+    }
+
+    /** Clears and enqueues the state's weak key of {@code emitter}, as its collection does, then sweeps. */
+    private void collect(HttpStream s, Object emitter) {
+        for (Object h : s.keyHandles()) {
+            if (((Reference<?>) h).get() == emitter) {
+                ((Reference<?>) h).clear();
+                ((Reference<?>) h).enqueue();
+            }
+        }
+        http.streams().sweep();
     }
 
     @Test

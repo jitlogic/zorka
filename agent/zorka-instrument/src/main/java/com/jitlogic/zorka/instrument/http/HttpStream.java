@@ -109,9 +109,10 @@ public final class HttpStream extends RegistryEntry {
         return true;
     }
 
+    /** Emitters of one request share this state: it is lost with its last key (the collected one is already removed). */
     @Override
     boolean lostWithKey() {
-        return true;
+        return keyHandles().isEmpty();
     }
 
     @Override
