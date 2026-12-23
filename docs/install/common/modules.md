@@ -214,6 +214,10 @@ on any executor and on virtual threads, gauges of Spring's thread pools and a co
 `async`); Module Triggers: `org.springframework.aop.interceptor`, `org.springframework.scheduling.concurrent`,
 `org.springframework.core.task`; options: [async](../probes/async.md);
 
+* `db/cassandra` - Cassandra: CQL requests of the java-driver as `db` Spans and `db.client.*` metrics, with the Spring Data
+Cassandra template method they were made in (Probe Group `cassandra`); Module Triggers: `com.datastax.oss.driver`,
+`org.springframework.data.cassandra`; options: [cassandra](../probes/cassandra.md);
+
 * `spring/cloud` - Spring Cloud: OpenFeign client calls as `http` client Spans that name the Feign interface method (Probe
 Group `cloud`), creates `http`; Module Triggers: `feign`, `org.springframework.cloud.openfeign`;
 options: [cloud](../probes/cloud.md);

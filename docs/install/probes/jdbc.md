@@ -26,7 +26,7 @@ runs inside `commit` or `executeBatch`.
 - Obsolete Module ids, each an alias of `jdbc` with one warning: `sql`, `jdbc/db2`, `jdbc/h2`, `jdbc/jtds`, `jdbc/mssql`, `jdbc/mysql`, `jdbc/oracle`, `jdbc/pgsql`, `jdbc/wasjdbc`.
 - Obsolete keys, ignored with one warning each: `sql.stats` and `sql.trace` (use `jdbc.instrument`), `sql.stats.mbean` (the metrics are `db.client.*`), `sql.trace.time` (`tracer.min.trace.time` applies).
 - Kept keys: `sql.tags` (default no) also counts every Span in the metric `zorka.tag.duration` by a tag of its SQL; `sql.tags.1.sql`, `sql.tags.2.sql`, … are regular expressions and `sql.tags.1`, `sql.tags.2`, … their tags (the last match wins), `sql.tags.0` is the tag of the rest (default `OTHER`; commits, rollbacks and calls of unknown SQL have it too).
-- Kept key `sql.params` (default no) is accepted without a warning and records nothing at present: parameter values are not recorded.
+- Kept key `sql.params` (default no) is accepted without a warning and records nothing for JDBC at present: parameter values of SQL statements are not recorded. It does apply to CQL, see [cassandra](cassandra.md).
 
 ## Libraries and Boot lines
 
