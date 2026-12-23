@@ -123,3 +123,11 @@ com.rabbitmq.client.impl|AMQImpl|readMethodFrom|(Ljava/io/DataInputStream;)Lcom/
 com.rabbitmq.client.impl|ConsumerWorkService|addWork|(Lcom/rabbitmq/client/Channel;Ljava/lang/Runnable;)V
 com.rabbitmq.client.impl|AMQImpl|readContentHeaderFrom|(Ljava/io/DataInputStream;)Lcom/rabbitmq/client/impl/AMQContentHeader;
 com.rabbitmq.client.impl|AMQChannel|handleFrame|(Lcom/rabbitmq/client/impl/Frame;)V
+com.rabbitmq.client.impl|ChannelN|processAsync|(Lcom/rabbitmq/client/Command;)Z
+com.rabbitmq.client.impl|ConsumerDispatcher|handleDelivery|(Lcom/rabbitmq/client/Consumer;Ljava/lang/String;Lcom/rabbitmq/client/Envelope;Lcom/rabbitmq/client/AMQP$BasicProperties;[B)V
+com.rabbitmq.client.impl|AMQChannel|handleCompleteInboundCommand|(Lcom/rabbitmq/client/impl/AMQCommand;)V
+com.rabbitmq.client.impl|SetQueue|poll|()Ljava/lang/Object;
+com.rabbitmq.client.impl|VariableLinkedBlockingQueue|poll|()Ljava/lang/Object;
+com.rabbitmq.client.impl|VariableLinkedBlockingQueue|size|()I
+com.rabbitmq.client.impl|WorkPool|finishWorkBlock|(Ljava/lang/Object;)Z
+com.rabbitmq.client.impl|WorkPool|nextWorkBlock|(Ljava/util/Collection;I)Ljava/lang/Object;

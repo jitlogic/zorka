@@ -384,3 +384,10 @@ io.netty.buffer|PooledByteBuf|capacity|(I)Lio/netty/buffer/ByteBuf;
 io.netty.channel|DefaultChannelPipeline|fireChannelRead|(Ljava/lang/Object;)Lio/netty/channel/ChannelPipeline;
 io.netty.channel|DefaultChannelPipeline$HeadContext|flush|(Lio/netty/channel/ChannelHandlerContext;)V
 io.netty.channel|AbstractChannelHandlerContext$WriteTask|run|()V
+io.netty.buffer|AdaptivePoolingAllocator$SharedSizeClassedChunkCache|pollChunk|(I)Lio/netty/buffer/AdaptivePoolingAllocator$SizeClassedChunk;
+io.netty.channel.epoll|AbstractEpollChannel$AbstractEpollUnsafe|handle|(Lio/netty/channel/IoRegistration;Lio/netty/channel/IoEvent;)V
+io.netty.util.internal.shaded.org.jctools.queues|MpmcArrayQueue|poll|()Ljava/lang/Object;
+io.netty.buffer|IntPriorityQueue|poll|()I
+io.netty.buffer|IntPriorityQueue|remove|(I)V
+io.netty.buffer|PoolThreadCache$MemoryRegionCache|trim|()V
+io.netty.buffer|SizeClasses|pages2pageIdx|(I)I

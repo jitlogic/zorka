@@ -73,3 +73,4 @@ ch.qos.logback.core.util
   asTypedArray|()[Ljava/lang/Object;
  CachingDateFormatter
   format|(J)Ljava/lang/String;
+ch.qos.logback.classic.util|LoggerNameUtil|getSeparatorIndexOf|(Ljava/lang/String;I)I

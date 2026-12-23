@@ -1996,3 +1996,9 @@ org.apache.tomcat.util.threads|ThreadPoolExecutor$Worker|lock|()V
 org.apache.tomcat.util.threads|ThreadPoolExecutor$Worker|unlock|()V
 org.apache.tomcat.util.net|NioEndpoint$Poller|add|(Lorg/apache/tomcat/util/net/NioEndpoint$NioSocketWrapper;I)V
 org.apache.tomcat.util.net|NioEndpoint$NioSocketWrapper|registerReadInterest|()V
+org.apache.tomcat.util.buf|MessageBytes|newInstance|()Lorg/apache/tomcat/util/buf/MessageBytes;
+org.apache.tomcat.util.http|ConcurrentDateFormat|format|(Ljava/util/Date;)Ljava/lang/String;
+org.apache.tomcat.util.net|NioChannel|reset|(Ljava/nio/channels/SocketChannel;Lorg/apache/tomcat/util/net/NioEndpoint$NioSocketWrapper;)V
+org.apache.tomcat.util.net|NioEndpoint$NioSocketWrapper|interestOpsHas|(I)Z
+org.apache.tomcat.util.net|NioEndpoint$NioSocketWrapper|interestOps|()I
+org.apache.tomcat.util.net|SocketBufferHandler|reset|()V
