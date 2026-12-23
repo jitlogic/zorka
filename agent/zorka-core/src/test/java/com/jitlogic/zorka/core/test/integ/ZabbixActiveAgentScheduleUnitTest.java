@@ -4,19 +4,25 @@ import com.jitlogic.zorka.common.util.ZorkaConfig;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixActiveAgent;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyDispatcher;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyRegistry;
+import com.jitlogic.zorka.core.integ.zabbix.ZabbixUtils;
 import com.jitlogic.zorka.core.test.integ.support.FakeZabbixActiveServer;
 import org.junit.After;
 import org.junit.Test;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 /**
  * Which items of an active check response the Zabbix active agent schedules: every item except those the
  * prefix rejects. A malformed key is scheduled, as on the passive path where it gets a not-supported reply.
+ * A reply that cannot be read or parsed is skipped: the agent keeps what it has scheduled and asks again.
  */
 public class ZabbixActiveAgentScheduleUnitTest {
 
@@ -25,6 +31,7 @@ public class ZabbixActiveAgentScheduleUnitTest {
     private FakeZabbixActiveServer server;
     private ScheduledThreadPoolExecutor scheduler;
     private ZabbixActiveAgent agent;
+    private volatile Thread agentThread;
 
     @After
     public void tearDown() throws Exception {
@@ -41,7 +48,10 @@ public class ZabbixActiveAgentScheduleUnitTest {
 
     private void start(String prefix, String... keys) throws Exception {
         server = new FakeZabbixActiveServer(keys);
+        startAgent(prefix);
+    }
 
+    private void startAgent(String prefix) {
         Properties p = new Properties();
         p.setProperty("zabbix.active.server.addr", "127.0.0.1:" + server.port());
         p.setProperty("zabbix.active.check.interval", "1");
@@ -51,6 +61,7 @@ public class ZabbixActiveAgentScheduleUnitTest {
         agent = new ZabbixActiveAgent(new ZorkaConfig(p), dispatcher, scheduler) {
             @Override
             protected long startDelay() {
+                agentThread = Thread.currentThread();
                 return 0;
             }
         };
@@ -74,6 +85,87 @@ public class ZabbixActiveAgentScheduleUnitTest {
         }
         Thread.sleep(300);
         return liveTasks();
+    }
+
+    private List<Future<?>> scheduledTasks() {
+        List<Future<?>> tasks = new ArrayList<Future<?>>();
+        for (Runnable r : scheduler.getQueue()) {
+            tasks.add((Future<?>) r);
+        }
+        return tasks;
+    }
+
+    /** Starts an agent against a server that gives these replies first, then two items. */
+    private void startWithReplies(byte[]... replies) throws Exception {
+        server = new FakeZabbixActiveServer("2+3", MALFORMED);
+        server.queueReplies(replies);
+        startAgent(null);
+    }
+
+    private void assertRepliesSurvived() throws Exception {
+        assertTrue("the agent asks again after each reply", server.awaitReplies(10000));
+        assertTrue("zabbix.active thread lives", agentThread.isAlive());
+    }
+
+    @Test(timeout = 20000)
+    public void unparseableReplyIsSkipped() throws Exception {
+        startWithReplies(ZabbixUtils.zbx_format("garbage"));
+
+        assertRepliesSurvived();
+        assertEquals("sender, cleaner and two items", 4, awaitTasks(4));
+    }
+
+    @Test(timeout = 20000)
+    public void connectionClosedWithoutReplyIsSkipped() throws Exception {
+        startWithReplies(new byte[0]);
+
+        assertRepliesSurvived();
+        assertEquals("sender, cleaner and two items", 4, awaitTasks(4));
+    }
+
+    @Test(timeout = 20000)
+    public void badRepliesKeepScheduledItems() throws Exception {
+        start(null, "2+3", MALFORMED);
+        assertEquals("sender, cleaner and two items", 4, awaitTasks(4));
+        List<Future<?>> scheduled = scheduledTasks();
+
+        server.queueReplies(
+            new byte[0],
+            ZabbixUtils.zbx_format("garbage"),
+            "{\"response\":\"success\",\"data\":[]}".getBytes("ISO-8859-1"),
+            ZabbixUtils.zbx_format("{\"response\":\"success\",\"data\":["),
+            ZabbixUtils.zbx_format("[1,2]"));
+
+        assertRepliesSurvived();
+        for (Future<?> task : scheduled) {
+            assertFalse("task still scheduled", task.isDone());
+        }
+    }
+
+    @Test(timeout = 20000)
+    public void itemDroppedByOneReplyIsScheduledWhenListedAgain() throws Exception {
+        start(null, "2+3", MALFORMED);
+        assertEquals("sender, cleaner and two items", 4, awaitTasks(4));
+
+        List<Future<?>> scheduled = scheduledTasks();
+
+        server.queueReplies(ZabbixUtils.zbx_format("{\"response\":\"failed\"}"));
+        assertRepliesSurvived();
+        int dropped = 0;
+        for (Future<?> task : scheduled) {
+            dropped += task.isCancelled() ? 1 : 0;
+        }
+        assertEquals("both items dropped", 2, dropped);
+
+        assertEquals("sender, cleaner and two items again", 4, awaitTasks(4));
+    }
+
+    @Test(timeout = 20000)
+    public void replyThatCannotBeScheduledIsSkipped() throws Exception {
+        startWithReplies(ZabbixUtils.zbx_format("{\"response\":\"success\",\"data\":[null]}"));
+
+        assertRepliesSurvived();
+        assertEquals("sender, cleaner and two items", 4, awaitTasks(4));
     }
 
     @Test(timeout = 20000)

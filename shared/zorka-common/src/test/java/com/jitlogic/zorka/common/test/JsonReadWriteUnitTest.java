@@ -18,6 +18,7 @@ package com.jitlogic.zorka.common.test;
 
 import com.jitlogic.zorka.common.util.JSONReader;
 import com.jitlogic.zorka.common.util.JSONWriter;
+import com.jitlogic.zorka.common.util.ZorkaRuntimeException;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import org.junit.Test;
 
@@ -73,6 +74,31 @@ public class JsonReadWriteUnitTest {
     public void structuredDataUnparseTest() {
         assertEquals("[1,2,3]", unparse(lst(1,2,3)));
         assertEquals("[\"a\",\"b\",\"c\"]", unparse(lst("a","b","c")));
+    }
+
+    private static void assertParseFails(String json) {
+        try {
+            Object rslt = parse(json);
+            fail("'" + json + "' parsed as " + rslt);
+        } catch (ZorkaRuntimeException e) {
+            // expected
+        }
+    }
+
+    @Test(timeout = 10000)
+    public void inputWithoutValueFailsTest() {
+        assertParseFails("");
+        assertParseFails("garbage");
+        assertParseFails("{xyz}");
+    }
+
+    @Test(timeout = 10000)
+    public void truncatedInputFailsTest() {
+        assertParseFails("{");
+        assertParseFails("[");
+        assertParseFails("{\"a\":[1,");
+        assertParseFails("{\"res");
+        assertParseFails("\"abc\\");
     }
 
     // TODO typed serialization & deserialization

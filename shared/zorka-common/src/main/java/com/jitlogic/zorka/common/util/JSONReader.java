@@ -100,6 +100,9 @@ public class JSONReader {
 
     protected Object read(Class<?> clazz) {
         skipWhiteSpace();
+        if (c == CharacterIterator.DONE) {
+            throw error("Unexpected end of JSON input");
+        }
         char ch = c;
         next();
         switch (ch) {
@@ -130,12 +133,17 @@ public class JSONReader {
                 break;
             default:
                 c = it.previous();
-                if (Character.isDigit(c) || c == '-') {
-                    token = number();
+                if (!Character.isDigit(c) && c != '-') {
+                    throw error("Unexpected character '" + c + "'");
                 }
+                token = number();
         }
         // System.out.println("token: " + token); // enable this line to see the token stream
         return token;
+    }
+
+    private ZorkaRuntimeException error(String msg) {
+        return new ZorkaRuntimeException(msg + " at position " + it.getIndex());
     }
 
     protected <T> T bean(Class<T> clazz) {
@@ -230,6 +238,9 @@ public class JSONReader {
     protected Object string() {
         buf.setLength(0);
         while (c != '"') {
+            if (c == CharacterIterator.DONE) {
+                throw error("Unterminated string");
+            }
             if (c == '\\') {
                 next();
                 if (c == 'u') {

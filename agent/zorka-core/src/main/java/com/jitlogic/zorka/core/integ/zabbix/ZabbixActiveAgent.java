@@ -319,15 +319,24 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 
 				// get requests for metrics
 				ActiveCheckResponse response = request.getActiveResponse();
-				log.debug("ZabbixActive response.toString() {}", response.toString());
 
-				if(response.getData() == null) {
-				   response.setData(new ArrayList<ActiveCheckQueryItem>());
+				if (response == null) {
+					log.warn("No usable active checks from {}, will ask again in {} seconds",
+						activeIpPort, activeCheckInterval);
+				} else {
+					log.debug("ZabbixActive response.toString() {}", response.toString());
+
+					if (response.getData() == null) {
+						response.setData(new ArrayList<ActiveCheckQueryItem>());
+					}
+					// Schedule all requests
+					scheduleTasks(response);
 				}
-				// Schedule all requests
-				scheduleTasks(response);
 			} catch (IOException e) {
 				log.error("Failed to connect to {}", activeIpPort, e);
+			} catch (RuntimeException e) {
+				// e.g. a reply that parses but holds items that cannot be scheduled
+				log.error("Cannot process active checks from {}", activeIpPort, e);
 			} finally {
 				close();
 			}
@@ -361,7 +370,7 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 		
 		// Delete Tasks
 		for (ActiveCheckQueryItem task : tasksToDelete) {
-			ScheduledFuture<?> taskHandler = runningTasks.get(task);
+			ScheduledFuture<?> taskHandler = runningTasks.remove(task);
 			taskHandler.cancel(false);
 		}
 

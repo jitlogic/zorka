@@ -26,19 +26,25 @@ import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * A Zabbix server for active agent tests: answers an active check request with the given item keys, records
- * every {@code agent data} request and acknowledges it.
+ * A Zabbix server for active agent tests: answers an active check request with the queued replies, then with the
+ * given item keys, records every {@code agent data} request and acknowledges it.
  */
 public class FakeZabbixActiveServer implements AutoCloseable {
 
     private final ServerSocket server;
     private final String activeChecks;
     private final List<String> agentData = new CopyOnWriteArrayList<String>();
+    private final Queue<byte[]> replies = new ConcurrentLinkedQueue<byte[]>();
+    private final AtomicInteger checkRequests = new AtomicInteger();
 
     /** @param keys keys of the items it serves (none: an empty item list) */
     public FakeZabbixActiveServer(String... keys) throws IOException {
@@ -69,12 +75,19 @@ public class FakeZabbixActiveServer implements AutoCloseable {
         while (!server.isClosed()) {
             try (Socket s = server.accept()) {
                 String body = ZabbixUtils.decode(s.getInputStream());
-                String reply = activeChecks;
+                byte[] reply = ZabbixUtils.zbx_format(activeChecks);
                 if (body.contains("\"agent data\"")) {
                     agentData.add(body);
-                    reply = "{\"response\":\"success\",\"info\":\"processed\"}";
+                    reply = ZabbixUtils.zbx_format("{\"response\":\"success\",\"info\":\"processed\"}");
+                } else if (body.contains("\"active checks\"")) {
+                    // count before poll: awaitReplies() relies on it
+                    checkRequests.incrementAndGet();
+                    byte[] queued = replies.poll();
+                    if (queued != null) {
+                        reply = queued;
+                    }
                 }
-                s.getOutputStream().write(ZabbixUtils.zbx_format(reply));
+                s.getOutputStream().write(reply);
                 s.getOutputStream().flush();
             } catch (Exception e) {
                 // closed
@@ -84,6 +97,37 @@ public class FakeZabbixActiveServer implements AutoCloseable {
 
     public int port() {
         return server.getLocalPort();
+    }
+
+    /**
+     * Queues raw replies (bytes as sent, so framed or not) for the next active check requests, one each. An empty
+     * array closes the connection without a reply.
+     */
+    public void queueReplies(byte[]... raw) {
+        replies.addAll(Arrays.asList(raw));
+    }
+
+    /**
+     * Waits until every queued reply is sent and the agent has asked again, so it is done with all of them.
+     *
+     * @return false when that did not happen in time
+     */
+    public boolean awaitReplies(long timeoutMs) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        while (!replies.isEmpty()) {
+            if (System.currentTimeMillis() >= deadline) {
+                return false;
+            }
+            Thread.sleep(50);
+        }
+        int last = checkRequests.get();
+        while (checkRequests.get() == last) {
+            if (System.currentTimeMillis() >= deadline) {
+                return false;
+            }
+            Thread.sleep(50);
+        }
+        return true;
     }
 
     /** Bodies of the {@code agent data} requests received so far. */

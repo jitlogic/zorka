@@ -137,15 +137,22 @@ public class ZabbixActiveRequest {
 
 	/**
 	 * Get and decode an Active Check response
-	 * @return
+	 *
+	 * @return the response, or null when the server closed the connection before a whole reply, sent one longer than
+	 * {@code zabbix.active.message.size}, or sent one that cannot be read or parsed (those are logged)
 	 */
 	public ActiveCheckResponse getActiveResponse() {
 		ActiveCheckResponse response = null;
 		if (reqs.isEmpty()) {
 			try {
-                response = new JSONReader().read(getReq(), ActiveCheckResponse.class);
-			} catch (IOException e) {
-                log.error("Error parsing active response", e);
+				String reply = getReq();
+				if (reply == null) {
+					log.error("Active check response is incomplete or longer than zabbix.active.message.size");
+				} else {
+					response = new JSONReader().read(reply, ActiveCheckResponse.class);
+				}
+			} catch (IOException | RuntimeException e) {
+				log.error("Error parsing active response", e);
 			}
 		}
 		
