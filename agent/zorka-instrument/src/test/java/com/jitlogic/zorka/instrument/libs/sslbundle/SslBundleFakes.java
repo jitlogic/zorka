@@ -311,7 +311,7 @@ final class SslBundleFakes {
     /** {@code SslBundle}, counting the reads of its stores. */
     static final class Bundle {
         final AtomicInteger reads = new AtomicInteger();
-        /** The first reads of the stores throw (a PEM key store whose classpath: location is not yet readable). */
+        /** The first reads of the stores throw (a PEM key store whose files are not there yet). */
         volatile int failFirst;
         private final Object stores;
 

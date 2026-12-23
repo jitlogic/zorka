@@ -160,8 +160,7 @@ public class SslBundleModuleUnitTest {
 
     @Test
     public void aBundleWhoseKeyStoreCannotBeReadYetIsReadAgainAfterSomeCyclesNotEveryCycle() {
-        // Boot builds a PEM key store at its first read and resolves classpath: locations through the thread's context
-        // class loader: that of an application thread, not of the collector's.
+        // Boot builds a PEM key store at its first read, from files that may not be there yet: the first read fails.
         start();
         Bundle b = Bundle.of(new Entries().chain("a", cert(20)));
         b.failFirst = 1;

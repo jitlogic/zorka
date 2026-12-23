@@ -129,13 +129,18 @@ Zorka 3.0.0 (unreleased)
 * the agent's HTTP client skips interim responses (`100`, `102`, `103`): it took them for the answer, and each later call on
   the connection got the answer to the one before;
 * Modules `http`, `apache/catalina` and `apache/tomcat`: generic servlets record `STATUS`/`USER` (status, user and error
-  marking work), `REDIRECT` is set, outgoing catalina headers keep their first value, `http.headers.include`/`.exclude`/
-  `.maxlen` apply, `http.threads` and `tomcat.thread_util` return numbers; `http.sla` is gone;
-* header names in `http.headers.include`/`.exclude` match case-insensitively (plain names and `~regex`):
-  `Authorization` also excludes HTTP/2's `authorization`; parameters, cookies and other filters stay case-sensitive;
+  marking work), `REDIRECT` is set, outgoing catalina headers keep their first value, `http.headers.include`/`.maxlen`
+  apply; `http.sla` is gone;
+* the MBean based Zabbix keys of Module `apache/tomcat` are removed: `tomcat.thread_util`, `tomcat.servlet.discovery`,
+  `.requests`, `.errors`, `.time`, `.peak`, `tomcat.jsp.discovery`, `.count`, `.reloads`; thread utilisation is
+  `tomcat.threads.busy` over `tomcat.threads.limit`, request figures are the family `http.server`, and the JSP statistics
+  have no replacement;
+* header names in `http.headers.include` match case-insensitively (plain names and `~regex`); parameters, cookies and
+  other filters stay case-sensitive; the key `http.headers.exclude` is obsolete (ignored with one warning: use
+  `http.headers.include`);
 * Modules `servers/undertow`, `servers/jetty` and `servers/grizzly`: undertow records request and response header
   attributes and dtrace context headers (header names were never resolved), sets `REDIRECT`, and applies
-  `http.headers.include`/`.exclude`/`.maxlen`;
+  `http.headers.include`/`.maxlen`;
 * fixed in the web service Modules (`soap`, `rest`, `apache/cxf`, `apache/axis2`, `libs/jersey`): Jersey traces carried the
   literal `SERVICE` as `rest.service`; Axis2 took the service name only with `soap.fetch.xml.in` and captured the SOAP
   envelope regardless of it; CXF SOAP/REST server traces ignored `soap.trace.time`/`rest.trace.time` (milliseconds taken
