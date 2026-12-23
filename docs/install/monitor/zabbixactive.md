@@ -56,15 +56,16 @@ intervals are skipped with a warning.
 
 * `zabbix.active = no` - enables zabbix active agent;
 
-* `zabbix.active.batch.size = 10` - maximum number of metrics sent every sender cycle;
+* `zabbix.active.batch.size = 512` - maximum number of metrics sent every sender cycle;
 
-* `zabbix.active.cache.size = 150` - maximum number of collected metrics awaiting to be sent to zabbix server; 
+* `zabbix.active.cache.size = 1024` - maximum number of collected metrics awaiting to be sent to zabbix server; 
 
 * `zabbix.active.check.interval = 120` - defines how often agent will query zabbix server for metrics to check;
 
-* `zabbix.active.message.size = 16384` - maximum size of data messages sent to zabbix server;
+* `zabbix.active.message.size = 262144` - maximum size (in bytes) of a reply received from zabbix server; a longer reply
+is not read;
 
-* `zabbix.active.sender.interval = 60` - defines how often collected metrics will be sent sent to zabbix server;
+* `zabbix.active.sender.interval = 60` - defines how often collected metrics will be sent to zabbix server;
 
 * `zabbix.active.server.addr = ${zabbix.server.addr}` - zabbix server address for handling active requests;
 typically this is the same as `zabbix.server.addr`, so no need for changing this setting in most cases;
