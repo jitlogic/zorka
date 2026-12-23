@@ -20,6 +20,7 @@ com.sap.ztx
 com.sun.ztx
 com.thoughtworks.ztx
 com.tibco.ztx
+com.unboundid.ztx
 com.yahoo.ztx
 com.zaxxer.ztx
 com.ztx
@@ -30,6 +31,7 @@ flexjson.ztx
 flex.messaging.ztx
 freemarker.ztx
 gnu.trove.ztx
+graphql.ztx
 groovyjarjarantlr.ztx
 groovyjarjarasm.ztx
 groovy.ztx
@@ -37,6 +39,8 @@ io.jsonwebtoken.ztx
 io.lettuce.ztx
 io.micrometer.ztx
 io.netty.ztx
+io.smallrye.common.ztx
+io.undertow.ztx
 jakarta.ztx
 javassist.ztx
 javax.ztx
@@ -67,6 +71,7 @@ org.codehaus.ztx
 org.dom4j.ztx
 org.eclipse.gemini.ztx
 org.eclipse.jdt.ztx
+org.eclipse.jetty.ztx
 org.exoplatform.ztx
 org.hibernate.ztx
 org.hsqldb.ztx
@@ -87,9 +92,13 @@ org.springframework.ztx
 org.terracotta.ztx
 org.xml.sax.ztx
 org.ztx
+org.xnio.ztx
 reactor.core.ztx
+reactor.netty.ztx
+reactor.util.ztx
 scala.ztx
 serp.ztx
 sun.ztx
+tools.jackson.ztx
 weblogic.ztx
 webwork.config.ztx

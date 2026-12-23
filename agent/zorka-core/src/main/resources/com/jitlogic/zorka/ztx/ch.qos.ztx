@@ -74,3 +74,6 @@ ch.qos.logback.core.util
  CachingDateFormatter
   format|(J)Ljava/lang/String;
 ch.qos.logback.classic.util|LoggerNameUtil|getSeparatorIndexOf|(Ljava/lang/String;I)I
+ch.qos.logback.classic|LoggerContext|getLogger|(Ljava/lang/String;)Lch/qos/logback/classic/Logger;
+ch.qos.logback.core.util|ReentryGuardFactory|makeGuard|(Lch/qos/logback/core/util/ReentryGuardFactory$GuardType;)Lch/qos/logback/core/util/ReentryGuard;
+ch.qos.logback.core.util|OptionHelper|getSystemProperty|(Ljava/lang/String;)Ljava/lang/String;

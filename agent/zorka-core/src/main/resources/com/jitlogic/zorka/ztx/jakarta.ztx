@@ -3,3 +3,11 @@ jakarta.servlet.http
   containsHeader|(Ljava/lang/String;)Z
   getHeader|(Ljava/lang/String;)Ljava/lang/String;
   getHeaders|(Ljava/lang/String;)Ljava/util/Collection;
+jakarta.servlet|ServletRequestWrapper|getAttribute|(Ljava/lang/String;)Ljava/lang/Object;
+jakarta.servlet|ServletRequestWrapper|getParameterValues|(Ljava/lang/String;)[Ljava/lang/String;
+jakarta.servlet|ServletRequestWrapper|removeAttribute|(Ljava/lang/String;)V
+jakarta.servlet|ServletResponseWrapper|flushBuffer|()V
+jakarta.servlet.http|HttpServletRequestWrapper|getHeader|(Ljava/lang/String;)Ljava/lang/String;
+jakarta.servlet.http|HttpServletRequestWrapper|getHeaders|(Ljava/lang/String;)Ljava/util/Enumeration;
+jakarta.servlet.http|HttpServletRequestWrapper|getSession|(Z)Ljakarta/servlet/http/HttpSession;
+jakarta.servlet.http|HttpServletResponseWrapper|addHeader|(Ljava/lang/String;Ljava/lang/String;)V

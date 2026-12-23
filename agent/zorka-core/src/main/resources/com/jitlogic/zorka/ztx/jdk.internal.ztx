@@ -9,3 +9,4 @@ jdk.internal.org.objectweb.asm
   putShort|(I)Ljdk/internal/org/objectweb/asm/ByteVector;
   putUTF8|(Ljava/lang/String;)Ljdk/internal/org/objectweb/asm/ByteVector;
 jdk.internal.org.objectweb.asm|ClassReader|readUnsignedShort|(I)I
+jdk.internal.reflect|ByteVectorImpl|add|(B)V

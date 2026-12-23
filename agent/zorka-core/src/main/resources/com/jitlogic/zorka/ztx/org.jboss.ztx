@@ -720,3 +720,14 @@ org.jboss.logging|Slf4jLocationAwareLogger|isEnabled|(Lorg/jboss/logging/Logger$
 org.jboss.logging|Logger|debugf|(Ljava/lang/String;ILjava/lang/Object;)V
 org.jboss.logging|Logger|tracef|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V
 org.jboss.logging|Logger|tracef|(Ljava/lang/String;Ljava/lang/Object;)V
+org.jboss.logging|DelegatingBasicLogger|debugf|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V
+org.jboss.logging|DelegatingBasicLogger|logf|(Ljava/lang/String;Lorg/jboss/logging/Logger$Level;Ljava/lang/Throwable;Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V
+org.jboss.logging|DelegatingBasicLogger|tracef|(Ljava/lang/String;ILjava/lang/Object;)V
+org.jboss.logging|DelegatingBasicLogger|tracef|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V
+org.jboss.logging|DelegatingBasicLogger|tracef|(Ljava/lang/String;[Ljava/lang/Object;)V
+org.jboss.logging|Logger|logf|(Ljava/lang/String;Lorg/jboss/logging/Logger$Level;Ljava/lang/Throwable;Ljava/lang/String;Ljava/lang/Object;)V
+org.jboss.logging|Logger|logf|(Ljava/lang/String;Lorg/jboss/logging/Logger$Level;Ljava/lang/Throwable;Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V
+org.jboss.logging|Logger|logf|(Ljava/lang/String;Lorg/jboss/logging/Logger$Level;Ljava/lang/Throwable;Ljava/lang/String;[Ljava/lang/Object;)V
+org.jboss.logging|Logger|tracef|(Ljava/lang/String;ILjava/lang/Object;)V
+org.jboss.threads|ContextHandler$1|captureContext|()Ljava/lang/Object;
+org.jboss.threads|EnhancedQueueExecutor|execute|(Ljava/lang/Runnable;)V

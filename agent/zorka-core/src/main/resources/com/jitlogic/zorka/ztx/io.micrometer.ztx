@@ -30,3 +30,5 @@ io.micrometer.observation|Observation|observe|(Ljava/util/function/Supplier;)Lja
 io.micrometer.observation|NoopButScopeHandlingObservation|start|()Lio/micrometer/observation/Observation;
 io.micrometer.observation|NoopButScopeHandlingObservation|openScope|()Lio/micrometer/observation/Observation$Scope;
 io.micrometer.observation|NoopButScopeHandlingObservation|stop|()V
+io.micrometer.observation|NoopButScopeHandlingObservation|parentObservation|(Lio/micrometer/observation/Observation;)Lio/micrometer/observation/Observation;
+io.micrometer.observation|NoopObservation|parentObservation|(Lio/micrometer/observation/Observation;)Lio/micrometer/observation/Observation;
