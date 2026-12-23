@@ -67,15 +67,16 @@ public class CheckSumProcessor implements SpyProcessor {
         Object val = record.get(srcField);
 
         if (val != null) {
+            String text = "" + ZorkaUtil.castString(val);   // an unprintable value is summed as "<ERR: ...>"
             switch (type) {
                 case CRC32_TYPE:
-                    record.put(dstField, cut(ZorkaUtil.crc32(val.toString())));
+                    record.put(dstField, cut(ZorkaUtil.crc32(text)));
                     break;
                 case MD5_TYPE:
-                    record.put(dstField, cut(ZorkaUtil.md5(val.toString())));
+                    record.put(dstField, cut(ZorkaUtil.md5(text)));
                     break;
                 case SHA1_TYPE:
-                    record.put(dstField, cut(ZorkaUtil.sha1(val.toString())));
+                    record.put(dstField, cut(ZorkaUtil.sha1(text)));
                     break;
                 default:
                     log.error("Unknown checksum type: " + type);

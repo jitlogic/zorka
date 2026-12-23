@@ -231,6 +231,18 @@ public class ObjectInspectorUnitTest extends CommonFixture {
 
 
     @Test
+    public void testSubstitutedValuesAreTakenLiterally() {
+        String[] values = { "a.Foo$Bar", "cost $1", "C:\\x", "x\\$b", "x\\" };
+
+        for (String v : values) {
+            Map<String, Object> rec = ZorkaUtil.map("A", v);
+            assertEquals("record: " + v, v, ObjectInspector.substitute("${A}", rec));
+            assertEquals("array: " + v, v, ObjectInspector.substitute("${0}", new Object[] { v }));
+        }
+    }
+
+
+    @Test
     public void testInspectPrivateFieldInObjectWithSuperclass() throws Exception {
         // JDK 17+ failure, see 002-AGENT-STREAMING-FIXES/F-JDK17-TESTS (private ByteArrayInputStream.buf is not readable)
         Assume.assumeTrue("JDK 17+ failure", Double.parseDouble(System.getProperty("java.specification.version")) < 17);

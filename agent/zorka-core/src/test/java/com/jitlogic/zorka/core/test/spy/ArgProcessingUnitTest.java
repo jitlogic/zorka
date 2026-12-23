@@ -26,9 +26,17 @@ import com.jitlogic.zorka.core.spy.*;
 import static com.jitlogic.zorka.core.spy.SpyLib.*;
 
 import com.jitlogic.zorka.common.util.ZorkaUtil;
+import com.jitlogic.zorka.core.test.dyn.GlueFixtures;
 import org.junit.Before;
 import org.junit.Test;
+import org.slf4j.LoggerFactory;
+import org.slf4j.impl.MemoryTrapper;
+import org.slf4j.impl.ZorkaLoggerFactory;
+import org.slf4j.impl.ZorkaTrapper;
+import org.slf4j.impl.ZorkaTrapperLogger;
+import org.slf4j.spi.LocationAwareLogger;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -483,5 +491,136 @@ public class ArgProcessingUnitTest extends ZorkaFixture {
         proc.process(rec);
 
         assertEquals("fb2f85c88567f3c8ce9b799c7c54642d0c7b41f6", rec.get("SUM"));
+    }
+
+
+    // Values whose toString() throws or returns null (005-SPRING-MON/F-SPY-CONVERT-PRINT).
+    // Records are compared with == : a failed assertEquals would print a value that cannot be printed.
+
+    /** castString() gives "<ERR: hostile>" for it. */
+    private static Object hostile() {
+        return new GlueFixtures.Hostile();
+    }
+
+    private static Object thrower(final String msg) {
+        return new Object() {
+            @Override
+            public String toString() {
+                throw new IllegalStateException(msg);
+            }
+        };
+    }
+
+    private static Object nullString() {
+        return new Object() {
+            @Override
+            public String toString() {
+                return null;
+            }
+        };
+    }
+
+    @Test
+    public void testRegexFilterKeepsRecordOfUnprintableValueThatMatches() {
+        Map<String, Object> rec = ZorkaUtil.map("E0", hostile());
+        assertTrue(new RegexFilterProcessor("E0", "<ERR.*").process(rec) == rec);
+        assertTrue(new RegexFilterProcessor("E0", "<ERR.*", true).process(rec) == null);
+    }
+
+    @Test
+    public void testRegexFilterDropsUnprintableValueThatDoesNotMatch() {
+        assertNull(new RegexFilterProcessor("E0", "[a-z]+").process(ZorkaUtil.map("E0", hostile())));
+
+        Map<String, Object> rec = ZorkaUtil.map("E0", hostile());
+        assertTrue(new RegexFilterProcessor("E0", "[a-z]+", true).process(rec) == rec);
+    }
+
+    @Test
+    public void testRegexTransformOfUnprintableValue() {
+        Map<String, Object> rec = ZorkaUtil.map("E0", hostile());
+        SpyProcessor proc = new RegexFilterProcessor("E0", "D", "<ERR: (.*)>", "${1}", true).transform("T", "${0}");
+
+        assertTrue(proc.process(rec) == rec);
+        assertEquals("hostile", rec.get("D"));
+        assertEquals("<ERR: hostile>", rec.get("T"));
+    }
+
+    @Test
+    public void testRegexTransformKeepsDollarOfUnprintableTextLiteral() {
+        Map<String, Object> rec = ZorkaUtil.map("E0", thrower("a.Foo$Bar"));
+        SpyProcessor proc = new RegexFilterProcessor("E0", "D", "<ERR: (.*)>", "${1}", true);
+
+        assertTrue(proc.process(rec) == rec);
+        assertEquals("a.Foo$Bar", rec.get("D"));
+    }
+
+    @Test
+    public void testRegexTransformWithoutMatchOfUnprintableValue() {
+        Map<String, Object> rec = ZorkaUtil.map("E0", hostile());
+        assertTrue(new RegexFilterProcessor("E0", "D", "^x(.*)", "${1}", "def").process(rec) == rec);
+        assertEquals("def", rec.get("D"));
+
+        assertNull(new RegexFilterProcessor("E0", "D", "^x(.*)", "${1}", true).process(ZorkaUtil.map("E0", hostile())));
+
+        rec = ZorkaUtil.map("E0", hostile());
+        assertTrue(new RegexFilterProcessor("E0", "D", "^x(.*)", "${1}", false).process(rec) == rec);
+        assertFalse(rec.containsKey("D"));
+    }
+
+    @Test
+    public void testChecksumOfUnprintableValue() {
+        Map<String, Object> rec = ZorkaUtil.map("E0", hostile());
+        assertTrue(spy.crc32sum("SUM", "E0").process(rec) == rec);
+        assertEquals(ZorkaUtil.crc32("<ERR: hostile>"), rec.get("SUM"));
+
+        rec = ZorkaUtil.map("E0", hostile());
+        assertTrue(spy.md5sum("SUM", "E0").process(rec) == rec);
+        assertEquals(ZorkaUtil.md5("<ERR: hostile>"), rec.get("SUM"));
+
+        rec = ZorkaUtil.map("E0", hostile());
+        assertTrue(spy.sha1sum("SUM", "E0").process(rec) == rec);
+        assertEquals(ZorkaUtil.sha1("<ERR: hostile>"), rec.get("SUM"));
+    }
+
+    @Test
+    public void testUnprintableValueWithNullToStringIsTextNull() {
+        Map<String, Object> rec = ZorkaUtil.map("E0", nullString());
+        assertTrue(new RegexFilterProcessor("E0", "null").process(rec) == rec);
+
+        rec = ZorkaUtil.map("E0", nullString());
+        assertTrue(spy.crc32sum("SUM", "E0").process(rec) == rec);
+        assertEquals(ZorkaUtil.crc32("null"), rec.get("SUM"));
+    }
+
+    @Test
+    public void testStringMatcherTreatsUnprintableValueAsNonString() {
+        for (Object v : new Object[] { hostile(), thrower("a.Foo$Bar"), 1 }) {
+            Map<String, Object> rec = ZorkaUtil.map("E0", v);
+            assertNull(new StringMatcherProcessor("E0", Arrays.asList("x"), null).process(rec));
+
+            rec = ZorkaUtil.map("E0", v);
+            assertTrue(new StringMatcherProcessor("E0", null, Arrays.asList("x")).process(rec) == rec);
+        }
+    }
+
+    @Test
+    public void testRegexFilterDebugLogDoesNotPrintUnprintableValue() {
+        MemoryTrapper trapper = new MemoryTrapper();
+        ZorkaTrapper oldTrapper = ZorkaLoggerFactory.getInstance().swapTrapper(trapper);
+        ZorkaTrapperLogger logger = (ZorkaTrapperLogger) LoggerFactory.getLogger(RegexFilterProcessor.class);
+        int oldLevel = logger.getLogLevel();
+        logger.setLogLevel(LocationAwareLogger.DEBUG_INT);
+
+        try {
+            Map<String, Object> rec = ZorkaUtil.map("E0", hostile());
+            assertTrue(new RegexFilterProcessor("E0", "<ERR.*").process(rec) == rec);
+
+            rec = ZorkaUtil.map("E0", hostile());
+            assertTrue(new RegexFilterProcessor("E0", "D", "<ERR: (.*)>", "${1}", true).process(rec) == rec);
+            assertEquals("hostile", rec.get("D"));
+        } finally {
+            logger.setLogLevel(oldLevel);
+            ZorkaLoggerFactory.getInstance().swapTrapper(oldTrapper);
+        }
     }
 }

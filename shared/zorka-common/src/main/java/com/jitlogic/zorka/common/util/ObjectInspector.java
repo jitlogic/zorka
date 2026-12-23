@@ -442,9 +442,6 @@ public final class ObjectInspector {
     public static final Pattern reVarSubstPattern = Pattern.compile("\\$\\{([^\\}]+)\\}");
     public static final Pattern reCfgSubstPattern = Pattern.compile("\\$\\{([@$&][^\\}]+)\\}");
 
-    private static final Pattern reDollarSign = Pattern.compile("$", Pattern.LITERAL);
-    private static final String reDollarReplacement = Matcher.quoteReplacement("\\$");
-
     /**
      * Substitutes marked variables in a string with record fields. Variables are marked with
      * '${FIELD.attr1.attr2...}'. Fields are resolved directly from records passed as second
@@ -486,7 +483,7 @@ public final class ObjectInspector {
             if (len != null && s.length() > len) {
                 s = s.substring(0, len);
             }
-            m.appendReplacement(sb, reDollarSign.matcher(s).replaceAll(reDollarReplacement));
+            m.appendReplacement(sb, Matcher.quoteReplacement(s));
         }
 
         m.appendTail(sb);
@@ -580,7 +577,7 @@ public final class ObjectInspector {
             if (len != null && s.length() > len) {
                 s = s.substring(0, len);
             }
-            m.appendReplacement(sb, s);
+            m.appendReplacement(sb, Matcher.quoteReplacement(s));
         }
 
         m.appendTail(sb);

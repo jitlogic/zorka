@@ -18,6 +18,7 @@
 package com.jitlogic.zorka.core.spy.plugins;
 
 import com.jitlogic.zorka.common.util.ObjectInspector;
+import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.api.SpyProcessor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -138,10 +139,12 @@ public class RegexFilterProcessor implements SpyProcessor {
 
     @Override
     public Map<String, Object> process(Map<String, Object> record) {
-        Object val = record.get(src);
+        Object obj = record.get(src);
+        // Converted once: an unprintable value becomes "<ERR: ...>" text, never a throw from toString()
+        String val = obj != null ? "" + ZorkaUtil.castString(obj) : null;
 
         if (expr == null) {
-            boolean matches = val != null && regex.matcher(val.toString()).matches();
+            boolean matches = val != null && regex.matcher(val).matches();
 
             if (log.isDebugEnabled()) {
                 log.debug("Filtering '" + val + "' through '" + regex.pattern() + "': " + matches);
@@ -149,7 +152,7 @@ public class RegexFilterProcessor implements SpyProcessor {
 
             return matches ^ filterOut ? record : null;
         } else if (val != null) {
-            Matcher matcher = regex.matcher(val.toString());
+            Matcher matcher = regex.matcher(val);
             if (matcher.matches()) {
                 Object[] vals = new Object[matcher.groupCount() + 1];
                 for (int i = 0; i < vals.length; i++) {
