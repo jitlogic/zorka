@@ -16,6 +16,7 @@
 
 package com.jitlogic.zorka.core.integ;
 
+import com.jitlogic.zorka.common.tracedata.PerfTextChunk;
 import com.jitlogic.zorka.common.util.ZorkaAsyncThread;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
 import org.slf4j.Logger;
@@ -24,10 +25,11 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
-public class TcpTextOutput extends ZorkaAsyncThread<String> {
+public class TcpTextOutput extends ZorkaAsyncThread<PerfTextChunk> {
 
     private static Logger log = LoggerFactory.getLogger(TcpTextOutput.class);
 
@@ -69,18 +71,19 @@ public class TcpTextOutput extends ZorkaAsyncThread<String> {
     }
 
     @Override
-    protected void process(List<String> msgs) {
+    protected void process(List<PerfTextChunk> msgs) {
         log.debug("Received {} messages to send.", msgs.size());
-        for (String msg : msgs) {
+        for (PerfTextChunk msg : msgs) {
             if (log.isTraceEnabled()) {
-                log.trace("Sending data to {}:{}: {}", host, port, msg);
+                log.trace("Sending data to {}:{}: {}", host, port,
+                        new String(msg.getData(), StandardCharsets.UTF_8));
             }
             Socket socket = null;
             try {
                 socket = new Socket(host, port);
                 socket.setSoTimeout(timeout);
                 OutputStream os = socket.getOutputStream();
-                os.write(msg.getBytes());
+                os.write(msg.getData());
                 os.flush();
                 // TODO AgentDiagnostics.inc(true, AgentDiagnostics.COUNTER_ID);
             } catch (IOException e) {

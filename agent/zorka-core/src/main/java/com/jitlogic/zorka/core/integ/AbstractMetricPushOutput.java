@@ -27,6 +27,7 @@ import com.jitlogic.zorka.core.perfmon.PerfSampleFilter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 public abstract class AbstractMetricPushOutput implements ZorkaSubmitter<SymbolicRecord> {
@@ -255,7 +256,7 @@ public abstract class AbstractMetricPushOutput implements ZorkaSubmitter<Symboli
                 if (log.isTraceEnabled()) {
                     log.trace("Submit: '{}'", sb);
                 }
-                rslt = output.submit(new PerfTextChunk(pr.getLabel(), sb.toString().getBytes()));
+                rslt = output.submit(new PerfTextChunk(pr.getLabel(), sb.toString().getBytes(StandardCharsets.UTF_8)));
             }
         } // if (sr instanceof PerfRecord)
 

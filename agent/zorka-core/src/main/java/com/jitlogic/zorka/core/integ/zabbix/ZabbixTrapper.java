@@ -25,6 +25,7 @@ import org.slf4j.impl.ZorkaTrapper;
 
 import java.io.OutputStream;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
@@ -117,11 +118,11 @@ public class ZabbixTrapper extends ZorkaAsyncThread<String> implements ZorkaTrap
 
         StringBuilder sb = new StringBuilder(384);
         sb.append("<req><host>");
-        sb.append(Base64.encode(host.getBytes(), false));
+        sb.append(Base64.encode(host.getBytes(StandardCharsets.UTF_8), false));
         sb.append("</host><key>");
-        sb.append(Base64.encode(item.getBytes(), false));
+        sb.append(Base64.encode(item.getBytes(StandardCharsets.UTF_8), false));
         sb.append("</key><data>");
-        sb.append(Base64.encode(value.toString().getBytes(), false));
+        sb.append(Base64.encode(value.toString().getBytes(StandardCharsets.UTF_8), false));
         sb.append("</data></req>");
 
         return submit(sb.toString());
@@ -137,7 +138,7 @@ public class ZabbixTrapper extends ZorkaAsyncThread<String> implements ZorkaTrap
                 // TODO this really should be sent at once, not every message in separate connection
                 socket = new Socket(serverAddr, serverPort);
                 OutputStream os = socket.getOutputStream();
-                os.write(msg.getBytes());
+                os.write(msg.getBytes(StandardCharsets.UTF_8));
                 os.flush();
                 AgentDiagnostics.inc(countTraps, AgentDiagnostics.TRAPS_SENT);
             } catch (Exception e) {

@@ -6,7 +6,7 @@ import com.jitlogic.zorka.common.tracedata.PerfTextChunk;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -49,10 +49,10 @@ public class HttpTextEndpoint implements ZorkaSubmitter<PerfTextChunk>, HttpHand
         for (Map.Entry<String,PerfTextChunk> e : chunks.entrySet()) {
             PerfTextChunk p = e.getValue();
             if (p.getTstamp()+horizon > tstamp) {
-                sb.append(new String(p.getData(), Charset.defaultCharset()));
+                sb.append(new String(p.getData(), StandardCharsets.UTF_8));
                 sb.append(separator);
             }
         }
-        return HttpMessage.RESP(200, sb.toString().getBytes(), HttpProtocol.H_CONTENT_TYPE, "text/plain").setStatusLine("OK");
+        return HttpMessage.RESP(200, sb.toString().getBytes(StandardCharsets.UTF_8), HttpProtocol.H_CONTENT_TYPE, "text/plain").setStatusLine("OK");
     }
 }

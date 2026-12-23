@@ -21,11 +21,9 @@ import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.TaskHandle;
-import com.jitlogic.zorka.common.ZorkaSubmitter;
 import com.jitlogic.zorka.common.http.HttpService;
 import com.jitlogic.zorka.common.http.HttpTextOutput;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
-import com.jitlogic.zorka.common.tracedata.PerfTextChunk;
 import com.jitlogic.zorka.core.AgentInstance;
 import com.jitlogic.zorka.core.ZorkaLib;
 import com.jitlogic.zorka.core.integ.HttpTextEndpoint;
@@ -140,7 +138,7 @@ public class MetricsModule extends AgentModule {
             Map<String, String> c = withDefaults(cfg, "graphite", "addr", "127.0.0.1:2003", "prefix", "zorka");
             ctx.log().info("Enabling Graphite (TCP): sending data to:" + c.get("addr"));
             TcpTextOutput tcp = perfmon.tcpTextOutput("GRAPHITE-PUSH-TCP", c);
-            AgentModules.output(ctx, perfmon.graphitePushOutput(c, attrs, attrFilter, sampleFilter, chunks(tcp)), tcp);
+            AgentModules.output(ctx, perfmon.graphitePushOutput(c, attrs, attrFilter, sampleFilter, tcp), tcp);
         }
 
         if (cfg.bool("prometheus.push", false)) {
@@ -197,12 +195,6 @@ public class MetricsModule extends AgentModule {
 
     private static String endpoint(String url, String path) {
         return url + (url.endsWith("/") ? "" : "/") + path;
-    }
-
-    /** The TCP output takes what the push output gives it, as the metrics script passed it (generics aside). */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static ZorkaSubmitter<PerfTextChunk> chunks(TcpTextOutput tcp) {
-        return (ZorkaSubmitter) tcp;
     }
 
     List<TaskHandle> tasks() {

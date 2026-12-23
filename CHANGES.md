@@ -59,7 +59,9 @@ Zorka 3.0.0 (unreleased)
 * active Zabbix item update intervals with a time suffix (`30s`, `5m`, `2h`, `1d`, `1w`) are read; an item without a
   key or a usable interval is skipped with a warning (it used to keep the items after it from being scheduled);
 * the Zabbix active and passive agents and the Zabbix trace output read and write UTF-8, so items with non-ASCII keys
-  and values work;
+  and values work; the Zabbix trapper and the metric outputs (InfluxDB, OpenTSDB, Graphite, the Prometheus push gateway
+  and `/metrics`) send UTF-8 too, whatever the platform charset of the application;
+* the Graphite output sends its data again (its thread died on the first push);
 * bundled Zabbix templates: removed those of dropped Modules (JBoss 4-7, WildFly, WebSphere, Mule ESB, Flex, CAS) and
   items that never worked (`http.sla`, `sql.avg1`, the audit and trapper-only log templates); `http.avg15` fixed in the
   HTTP multi template; a unit test resolves every item key of the remaining templates against the Module keys;
