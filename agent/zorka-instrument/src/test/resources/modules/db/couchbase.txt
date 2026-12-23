@@ -1,0 +1,59 @@
+prop sql.params = yes
+group couchbase optional=no enabled=yes
+metric call db.client.operation.duration unit=s zabbix=db.client labels=db.system.name,db.namespace,db.operation.name,db.collection.name,server.address group=couchbase
+requires tracer
+sdef CB_DONE chain ENTER: GetterProcessor{attrChain=["methodName"], dstField="METHOD", srcField=".CTX"} | custom | AsyncAttrProcessor{attrName="server.address", keyField="REQ", srcField="server.address"} | AsyncAttrProcessor{attrName="server.port", keyField="REQ", srcField="PORT"} | AsyncAttrProcessor{attrName="db.response.status_code", keyField="REQ", srcField="STATUS"} | AsyncAttrProcessor{attrName="error.type", keyField="REQ", srcField="ERROR_TYPE"} | AsyncGetProcessor{attrName="db.system.name", dstField="db.system.name", keyField="REQ"} | AsyncGetProcessor{attrName="db.operation.name", dstField="db.operation.name", keyField="REQ"} | AsyncGetProcessor{attrName="db.namespace", dstField="db.namespace", keyField="REQ"} | AsyncGetProcessor{attrName="db.collection.name", dstField="db.collection.name", keyField="REQ"} | AsyncEndProcessor{errorField="ERR", keyField="REQ"} | ComparatorProcessor{a="ASYNC_DURATION", b=null, op=5, v=null} | custom
+sdef CB_DONE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef CB_DONE group couchbase
+sdef CB_DONE match 500: com.couchbase.client.core.msg.BaseRequest/cancel  (Lcom/couchbase/client/core/msg/CancellationReason;Ljava/util/function/Function;**)V, [a=0x0001,f=0x0019]
+sdef CB_DONE match 500: com.couchbase.client.core.msg.BaseRequest/fail  (Ljava/lang/Throwable;**)V, [a=0x0001,f=0x0019]
+sdef CB_DONE match 500: com.couchbase.client.core.msg.BaseRequest/succeed  (Lcom/couchbase/client/core/msg/Response;**)V, [a=0x0001,f=0x0019]
+sdef CB_DONE probe ENTER SpyArgProbe(ARG, 1)
+sdef CB_DONE probe ENTER SpyArgProbe(REQ, 0)
+sdef CB_DONE probe ENTER SpyTimeProbe(T1)
+sdef CB_DONE probe ERROR SpyTimeProbe(T2)
+sdef CB_DONE probe RETURN SpyTimeProbe(T2)
+sdef CB_QUERY_PARAMS chain RETURN: GetterProcessor{attrChain=["methodName"], dstField="METHOD", srcField=".CTX"} | custom
+sdef CB_QUERY_PARAMS chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef CB_QUERY_PARAMS group couchbase
+sdef CB_QUERY_PARAMS match 500: com.couchbase.client.core.classic.query.ClassicCoreQueryOps/queryRequest  (Ljava/lang/String;Lcom/couchbase/client/core/api/query/CoreQueryOptions;**)Lcom/couchbase/client/core/msg/query/QueryRequest;, [a=0x0000,f=0x0019]
+sdef CB_QUERY_PARAMS match 500: com.couchbase.client.core.msg.query.QueryRequest/toExecuteRequest  (Ljava/lang/String;Ljava/lang/String;Lcom/couchbase/client/core/cnc/RequestTracer;**)Lcom/couchbase/client/core/msg/query/QueryRequest;, [a=0x0001,f=0x0019]
+sdef CB_QUERY_PARAMS probe ENTER SpyTimeProbe(T1)
+sdef CB_QUERY_PARAMS probe ERROR SpyTimeProbe(T2)
+sdef CB_QUERY_PARAMS probe RETURN SpyArgProbe(OPTIONS, 2)
+sdef CB_QUERY_PARAMS probe RETURN SpyArgProbe(THIS, 0)
+sdef CB_QUERY_PARAMS probe RETURN SpyReturnProbe(REQ)
+sdef CB_QUERY_PARAMS probe RETURN SpyTimeProbe(T2)
+sdef CB_SEND chain ENTER: custom | AsyncBeginProcessor{keyField="REQ", traceType="db"} | AsyncAttrProcessor{attrName="db.system.name", keyField="REQ", srcField="db.system.name"} | AsyncAttrProcessor{attrName="db.operation.name", keyField="REQ", srcField="db.operation.name"} | AsyncAttrProcessor{attrName="db.namespace", keyField="REQ", srcField="db.namespace"} | AsyncAttrProcessor{attrName="db.collection.name", keyField="REQ", srcField="db.collection.name"} | AsyncAttrProcessor{attrName="db.query.text", keyField="REQ", srcField="STATEMENT"} | custom | AsyncAttrProcessor{attrName="spring.data.operation", keyField="REQ", srcField="TEMPLATE_OPERATION"} | custom | custom | AsyncInjectProcessor{carrierField=null, keyField="REQ", spanKind=1048576}
+sdef CB_SEND chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef CB_SEND group couchbase
+sdef CB_SEND guard couchbase
+sdef CB_SEND match 500: com.couchbase.client.core.Core/send  (Lcom/couchbase/client/core/msg/Request;**)V, [a=0x0001,f=0x0019]
+sdef CB_SEND probe ENTER SpyArgProbe(REQ, 1)
+sdef CB_SEND probe ENTER SpyTimeProbe(T1)
+sdef CB_SEND probe ERROR SpyTimeProbe(T2)
+sdef CB_SEND probe RETURN SpyTimeProbe(T2)
+sdef CB_SPRING_DATA chain ENTER: custom
+sdef CB_SPRING_DATA chain ERROR: custom
+sdef CB_SPRING_DATA chain RETURN: custom
+sdef CB_SPRING_DATA chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef CB_SPRING_DATA group couchbase
+sdef CB_SPRING_DATA guard spring.data.couchbase
+sdef CB_SPRING_DATA match 500: org.springframework.data.couchbase.core.Executable*OperationSupportExecutable*Support/*  (**)**, [a=0x0001,f=0x0019]
+sdef CB_SPRING_DATA probe ENTER SpyArgProbe(THIS, 0)
+sdef CB_SPRING_DATA probe ENTER SpyTimeProbe(T1)
+sdef CB_SPRING_DATA probe ERROR SpyTimeProbe(T2)
+sdef CB_SPRING_DATA probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger com.couchbase.client
+trigger org.springframework.data.couchbase

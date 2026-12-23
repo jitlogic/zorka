@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this software. If not, see <http://www.gnu.org/licenses/>.
  */
-package com.jitlogic.zorka.instrument.db.jdbc;
+package com.jitlogic.zorka.instrument.db;
 
 import org.junit.Test;
 
@@ -93,6 +93,48 @@ public class WeakIdentityMapUnitTest {
         assertNull(map.get(keys[4]));
         map.put(keys[0], 7);
         assertEquals(Integer.valueOf(7), map.get(keys[0]));
+    }
+
+    @Test
+    public void takeRemovesAndReturnsTheValueOnce() {
+        WeakIdentityMap<String> map = new WeakIdentityMap<String>(1);
+        String a = new String("k");
+        map.put(a, "A");
+        assertNull(map.take(new String("k")));
+        assertNull(map.take(null));
+        assertEquals("A", map.take(a));
+        assertNull(map.take(a));
+        assertNull(map.get(a));
+        assertEquals(0, map.size());
+        map.put(new Object(), "B");
+        assertEquals("the place is free again", 1, map.size());
+    }
+
+    @Test
+    public void aTakenKeyCollectedLaterIsNotCountedTwice() throws Exception {
+        WeakIdentityMap<String> map = new WeakIdentityMap<String>(1000);
+        List<WeakReference<Object>> refs = new ArrayList<WeakReference<Object>>();
+        for (int i = 0; i < 100; i++) {
+            Object k = new Object();
+            refs.add(new WeakReference<Object>(k));
+            map.put(k, "v");
+            assertEquals("v", map.take(k));
+        }
+        Object live = new Object();
+        long deadline = System.nanoTime() + 5000000000L;
+        boolean collected = false;
+        while (System.nanoTime() < deadline && !collected) {
+            System.gc();
+            Thread.sleep(10);
+            map.put(live, "live");
+            collected = true;
+            for (WeakReference<Object> r : refs) {
+                collected &= r.get() == null;
+            }
+        }
+        assertTrue(collected);
+        map.put(live, "live");
+        assertEquals(1, map.size());
     }
 
     @Test

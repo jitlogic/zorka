@@ -185,6 +185,10 @@ class name prefixes of the common drivers and pools; replaces `sql`, `jdbc/db2`,
 * `db/cache` - hits, misses and writes of Spring caches, per cache (Probe Group `cache`); Module Trigger:
 `org.springframework.cache.`; options: [Cache](../probes/cache.md);
 
+* `db/couchbase` - Couchbase Java SDK 3.4 to 3.13 and Spring Data Couchbase 5.0 to 6.2: a `db` Span per key-value
+operation and SQL++ query, from the send to its completion (Probe Group `couchbase`); Module Triggers:
+`com.couchbase.client`, `org.springframework.data.couchbase`; options: [Couchbase](../probes/couchbase.md);
+
 * `db/hazelcast` - a `db` Span and the metric `db.client.operation.duration` per map operation of a Hazelcast client
 (Probe Group `hazelcast`); Module Trigger: `com.hazelcast.client`; options: [Hazelcast](../probes/hazelcast.md);
 

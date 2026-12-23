@@ -18,6 +18,7 @@ package com.jitlogic.zorka.instrument.db.jdbc;
 
 import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.instrument.db.DbSystems;
+import com.jitlogic.zorka.instrument.db.WeakIdentityMap;
 
 /**
  * What the {@code jdbc} Probes know about live connections, statements and data sources, by object identity and held

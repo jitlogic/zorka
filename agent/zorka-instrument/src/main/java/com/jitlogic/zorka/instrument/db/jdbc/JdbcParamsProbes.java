@@ -25,6 +25,7 @@ import com.jitlogic.zorka.api.SpyMatcher;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.db.DbParams;
+import com.jitlogic.zorka.instrument.db.WeakIdentityMap;
 
 import java.util.ArrayList;
 import java.util.List;

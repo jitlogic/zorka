@@ -26,6 +26,7 @@ import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.TypeCheck;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.db.DbMetrics;
+import com.jitlogic.zorka.instrument.db.WeakIdentityMap;
 
 import java.util.List;
 import java.util.Map;

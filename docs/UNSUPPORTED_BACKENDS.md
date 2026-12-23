@@ -50,6 +50,7 @@ Group pages name this file as code (`docs/UNSUPPORTED_BACKENDS.md`) and do not l
 | Apache Cassandra | `cassandra:5.0.9`, `cassandra@sha256:f65a731d1f9cb554205ef5af05ee62b7607076b4b63e4606f52319e84b53db6f` | 2026-12-23, `DOCKER_CONFIG=$(mktemp -d) docker pull cassandra:5.0.9` (exit 0) | none |
 | Hazelcast | `hazelcast/hazelcast:5.7.0`, `hazelcast/hazelcast@sha256:f086bf0ecb23fcb2e9a516e337e51018156b89df41543ab768b8468ab281ad67` | 2026-12-23, `DOCKER_CONFIG=$(mktemp -d) docker pull hazelcast/hazelcast:5.7.0` (exit 0) | none (the community image needs no licence key) |
 | Infinispan Server | `infinispan/server:16.3.3`, `infinispan/server@sha256:fa558bab7c2f83d9a6bcc0ed88281f45850d4bf66b4aa5fa1051dbd12e23c52c` | 2026-12-23, `DOCKER_CONFIG=$(mktemp -d) docker pull infinispan/server:16.3.3` (exit 0) | none (the e2e stack sets `USER` and `PASS`, an account of the server, not a login) |
+| Couchbase Server (Community) | `couchbase:community-8.0.2`, `couchbase@sha256:bf950912e79995054b6db68d6db8bd7c83dba9ca1559df4bcbf29f2e5ba39336` | 2026-12-23, `DOCKER_CONFIG=$(mktemp -d) docker pull couchbase:community-8.0.2` (exit 0) | none |
 
 Notes:
 

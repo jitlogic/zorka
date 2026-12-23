@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this software. If not, see <http://www.gnu.org/licenses/>.
  */
-package com.jitlogic.zorka.instrument.db.jdbc;
+package com.jitlogic.zorka.instrument.db;
 
 import java.lang.ref.Reference;
 import java.lang.ref.ReferenceQueue;
@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Data of application objects, by identity and held weakly: an entry goes away with its key, at the next
  * {@link #put}. A value must not refer to its key. A full map skips new keys. Lookups allocate no reference.
  */
-final class WeakIdentityMap<V> {
+public final class WeakIdentityMap<V> {
 
     private static final class Key extends WeakReference<Object> {
 
@@ -79,21 +79,21 @@ final class WeakIdentityMap<V> {
     private final int max;
 
     /** @param max most entries held */
-    WeakIdentityMap(int max) {
+    public WeakIdentityMap(int max) {
         this.max = max;
     }
 
     /** @return number of entries, those of collected keys included until the next {@link #put} */
-    int size() {
+    public int size() {
         return size.get();
     }
 
-    V get(Object key) {
+    public V get(Object key) {
         return key != null ? map.get(new Lookup(key)) : null;
     }
 
     /** Sets the value of a key; does nothing for a null key or value, and for a new key when the map is full. */
-    void put(Object key, V value) {
+    public void put(Object key, V value) {
         expunge();
         if (key == null || value == null || map.replace(new Lookup(key), value) != null) {
             return;
@@ -104,12 +104,21 @@ final class WeakIdentityMap<V> {
     }
 
     /** Takes a key out. @return its value, or null when it had none: of callers that race, one gets it */
-    V remove(Object key) {
+    public V remove(Object key) {
         V ret = key != null ? map.remove(new Lookup(key)) : null;
         if (ret != null) {
             size.decrementAndGet();
         }
         return ret;
+    }
+
+    /** Removes the entry of a key. @return its value, or null when there was none */
+    public V take(Object key) {
+        V value = key != null ? map.remove(new Lookup(key)) : null;
+        if (value != null) {
+            size.decrementAndGet();
+        }
+        return value;
     }
 
     private void expunge() {

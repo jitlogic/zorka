@@ -227,6 +227,10 @@ Zorka 3.0.0 (unreleased)
   `db/infinispan`, Hot Rod client 14 to 16), keys `hazelcast.instrument` and `infinispan.instrument`, default yes: one
   `db` Span (an Async Span for single-key async methods) and one `db.client.operation.duration` record per map or cache
   operation; keys and values are never recorded;
+* new Module `db/couchbase` with Probe Group `couchbase` (key `couchbase.instrument`, default yes): one `db` Span and one
+  call of `db.client.operation.duration` per key-value operation and SQL++ query of the Couchbase Java SDK 3.4 to 3.13,
+  with the statement, the server and the Spring Data Couchbase template operation; document ids and contents are never
+  recorded, query parameters only with `sql.params = yes`;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------
