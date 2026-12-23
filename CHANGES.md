@@ -190,6 +190,10 @@ Zorka 3.0.0 (unreleased)
   WebClient, body codecs, Undertow): requests, exchanges, messages and headers are read through generated glue, a client
   URL is parsed once, the native request of a reactive message is looked up once, and request registries are asked
   without a weak reference per lookup; behaviour is the same;
+* Module `apache/camel` for Camel 4 (Probe Group `camel`, key `camel.instrument`, default yes): one `integration` trace per
+  exchange in a route, open until the exchange is completed (also on another thread), a sub-Span per endpoint send with
+  the URI's scheme only, the redelivery count, the metric `integration.route.duration` and the Zabbix template
+  `zorka_camel.yaml`; the Probe `CAMEL_PROCESSOR` is gone: processors are no Spans any more, they show in the Call Tree;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

@@ -18,41 +18,30 @@ package com.jitlogic.zorka.instrument.apache;
 
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.ModuleContext;
-import com.jitlogic.zorka.api.Spy;
-import com.jitlogic.zorka.api.TraceTypes;
-import com.jitlogic.zorka.api.Tracer;
+import com.jitlogic.zorka.api.ProbeGroup;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 
-/** Apache Camel tracing (Module {@code apache/camel}): {@code CAMEL_PROCESSOR}. */
+/**
+ * Apache Camel routes and endpoint sends (Module {@code apache/camel}, Probe Group {@code camel}); the Probes are
+ * described in {@link CamelProbes}. With {@code tracer = no} only the metric {@code integration.route.duration} is
+ * taken.
+ */
 public class CamelModule extends AgentModule {
+
+    /** Probe Group of the Camel Probes. */
+    public static final String GROUP = "camel";
 
     public CamelModule(ModuleContext ctx) {
         super(ctx);
         TracerModule tm = ctx.require(TracerModule.class);
-        boolean trace = tm.traceEnabled();
-        boolean dtrace = tm.dtraceEnabled();
-        int dtraceFlags = tm.dtraceInputFlags();
-        Spy spy = ctx.spy();
-        Tracer tracer = ctx.tracer();
+        ProbeGroup group = ctx.group(GROUP);
+        CamelProbes probes = new CamelProbes(ctx, group.metrics(), tm);
 
-        spy.add(spy.instrument("CAMEL_PROCESSOR")
-            .onEnter(spy.fetchArg("THIS", 0), spy.fetchArg("EXCH", 1),
-                trace ? spy.subchain(
-                    tracer.begin(TraceTypes.INTEGRATION),
-                    dtrace ? tracer.dtraceInput(dtraceFlags, Tracer.DFK_COMPONENT) : null,
-                    tracer.formatAttrs(ctx.agentAttrs(), "code.function.name", "${THIS.class.name}.process",
-                        "camel.context.name", "${EXCH.context.name}", "integration.route", "${EXCH.fromRouteId}")
-                ) : null)
-            .include(
-                spy.byInterfaceAndMethod("org.apache.camel.Processor", "process"),
-                spy.byInterfaceAndMethod("org.apache.camel.Producer", "process"),
-                spy.byMethod("org.apache.camel.component.http.HttpProducer", "process"),
-                spy.byMethod("org.apache.camel.component.direct.DirectProducer", "process"),
-                spy.byMethod("org.apache.camel.component.direct.DirectBlockingProducer", "process"),
-                spy.byMethod("org.apache.camel.component.directvm.DirectVmProducer", "process"),
-                spy.byMethod("org.apache.camel.component.directvm.DirectVmBlockingProducer", "process")
-            ));
+        group.add(probes.route(), probes.complete());
+        if (tm.traceEnabled()) {
+            group.add(probes.endpoint());
+        }
 
         ZabbixModule.tagMetadata(ctx, "CAMEL");
     }

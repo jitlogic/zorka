@@ -168,7 +168,8 @@ options: [RabbitMQ](../probes/rabbit.md);
 * `apache/activemq` - Apache ActiveMQ: `activemq.health` Zabbix Key, creates `servers/jetty`; Module Trigger:
 `org.apache.activemq`; options: [JMS](../probes/jms.md);
 
-* `apache/camel` - Apache Camel processor tracing; Module Trigger: `org.apache.camel`; no options page;
+* `apache/camel` - Apache Camel routes and endpoint sends: a trace per exchange, redeliveries, route durations (Probe
+Group `camel`); Module Trigger: `org.apache.camel`; options: [Camel](../probes/camel.md);
 
 * `apache/httpclient` - Apache HTTP clients (commons-httpclient 3.x, HttpClient 4.5, HttpAsyncClient 4.1 and
 HttpClient 5.1 to 5.6, classic and async) request tracing and connection pool gauges; creates `http`;

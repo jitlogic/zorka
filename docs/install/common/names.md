@@ -73,6 +73,8 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `camel.context.name`: the name of the Apache Camel context a Span runs in.
 
+* `integration.redelivery.count`: how often Camel's error handler redelivered an exchange, on its `integration` route Span when above 0 (OpenTelemetry has no attribute for it).
+
 * `messaging.message.body`: the text of a message, captured with `jms.fetch.text`.
 
 * `messaging.jms.message.timestamp`: JMS: the time the message was handed to the provider (`JMSTimestamp`).
@@ -256,6 +258,8 @@ RSocket.
 
 * `graphql.server.request.duration`: the duration in seconds of Spring GraphQL executions, by `graphql.operation.type` and `graphql.operation.name` (`(anonymous)` for an unnamed operation or none selected; Zabbix family `graphql.server`).
 
+* `integration.route.duration`: the duration in seconds of exchanges in Apache Camel routes, from the entry into the first route to the completion of the exchange, by `integration.route` (the route id) and `error.type` (Zabbix family `integration.route`).
+
 * `http.server.stream.duration`: the duration in seconds of streaming server responses, from the start of the stream to the request's terminal event, by `http.request.method`, `http.route` (`(unmatched)` without one) and `http.response.stream.close` (Zabbix family `http.server.stream`). Streaming requests are not in `http.server.request.duration`.
 
 * `security.authentication.duration`: the duration in seconds of Spring Security authentications (`AuthenticationManager.authenticate`, the outermost on a thread), by `security.authentication.mechanism`; failures are its errors with `error.type` = `security.authentication.failure_reason` (Zabbix family `security.authentication`).
@@ -391,6 +395,8 @@ RSocket.
 * `soap.server`: the same keys for `soap.server.request.duration` (labels `rpc.service`, `rpc.method`).
 
 * `graphql.server`: keys of `graphql.server.request.duration`: `graphql.server.calls|errors|time|max|avg1|avg5|avg15|threads[<type>,<name>]` and `graphql.server.discovery` (macros `{#TYPE}`, `{#NAME}`); template `zorka_graphql.yaml`.
+
+* `integration.route`: keys of the durations of exchanges in Camel routes: `integration.route.calls|errors|time|max|avg1|avg5|avg15|threads[<route>]` and `integration.route.discovery` (macro `{#ROUTE}`); template `zorka_camel.yaml`.
 
 * `security.authentication`: keys of `security.authentication.duration`: `security.authentication.calls|errors|time|max|avg1|avg5|avg15|threads[<mechanism>]` and `security.authentication.discovery` (macro `{#MECHANISM}`); template `zorka_security.yaml`.
 

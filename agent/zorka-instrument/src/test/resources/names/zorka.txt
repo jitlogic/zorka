@@ -30,6 +30,7 @@ job.quartz.stateful
 breaker.group
 ldap.base_dn
 camel.context.name
+integration.redelivery.count
 messaging.message.body
 messaging.jms.message.timestamp
 messaging.jms.message.delivery_mode
@@ -123,6 +124,7 @@ soap.server.request.duration
 netty.eventloop.pending_tasks
 netty.server.connection.count
 graphql.server.request.duration
+integration.route.duration
 http.server.stream.duration
 websocket.server.active_sessions
 http.client.connection.max
@@ -194,6 +196,7 @@ soap.server
 netty.eventloops
 netty.server.connections
 graphql.server
+integration.route
 messaging.pulsar.nacked
 messaging.pulsar.redelivered
 messaging.kafka.consumer.lag

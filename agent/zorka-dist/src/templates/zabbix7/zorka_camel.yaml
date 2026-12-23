@@ -1,0 +1,218 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix family integration.route (Probe Group camel).
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: 5c63e863d5664791a49d4b04dbdc463f
+    template: Zorka camel
+    name: Zorka camel
+    description: 'Apache Camel routes: Zabbix family integration.route. Passive checks: link either this template or "Zorka camel active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 2c394789650a4579a7f6f48d5ac1b214
+      name: integration.route calls
+      key: integration.route.calls[]
+      history: 10d
+    - uuid: 3e04e9edc937492196dd35b55f951439
+      name: integration.route errors
+      key: integration.route.errors[]
+      history: 10d
+    - uuid: 13530c4d0eca45bd98b188e6bf504833
+      name: integration.route total time
+      key: integration.route.time[]
+      history: 10d
+      units: ms
+    - uuid: bc17e744cac14adca7cfd87797a139df
+      name: integration.route max time
+      key: integration.route.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: e9e19316f5784b47a72c054b58c1813c
+      name: integration.route average time (1 min)
+      key: integration.route.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 82e2834b45ff4d31a738b5ad93d3e828
+      name: integration.route average time (5 min)
+      key: integration.route.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 747e0feaffed42f5999ae82257741dc1
+      name: integration.route average time (15 min)
+      key: integration.route.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: d61464ed65404e74a0b2de62778d98f2
+      name: integration.route peak threads
+      key: integration.route.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: 77f633d5a2474660aad27a1530bc0848
+      name: integration.route discovery
+      key: integration.route.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of integration.route: integration.route.'
+      item_prototypes:
+      - uuid: 3a1a06b581434eada8de7f6b22abb348
+        name: integration.route calls {#ROUTE}
+        key: integration.route.calls[{#ROUTE}]
+        history: 10d
+      - uuid: 99289310a5d247b599b9876f22be9f19
+        name: integration.route errors {#ROUTE}
+        key: integration.route.errors[{#ROUTE}]
+        history: 10d
+      - uuid: 9a1e2408fe4c49c683441e7846b1303d
+        name: integration.route total time {#ROUTE}
+        key: integration.route.time[{#ROUTE}]
+        history: 10d
+        units: ms
+      - uuid: 227ed9b5a017455483da711c63d84cac
+        name: integration.route max time {#ROUTE}
+        key: integration.route.max[{#ROUTE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: b4d8e28c42a54d33b72fc096981939db
+        name: integration.route average time (1 min) {#ROUTE}
+        key: integration.route.avg1[{#ROUTE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 5bb96d2b7d5d4158a135f7330e66e1b3
+        name: integration.route average time (5 min) {#ROUTE}
+        key: integration.route.avg5[{#ROUTE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: e47fc64a2a5c4cf9a34dabedab3544f0
+        name: integration.route average time (15 min) {#ROUTE}
+        key: integration.route.avg15[{#ROUTE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: f9665a76636f45ca872a8ad78b2f0697
+        name: integration.route peak threads {#ROUTE}
+        key: integration.route.threads[{#ROUTE}]
+        history: 10d
+  - uuid: db7abcab7e024413969769940616cb92
+    template: Zorka camel active
+    name: Zorka camel active
+    description: 'Apache Camel routes: Zabbix family integration.route. Active checks: link either this template or "Zorka camel", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: f49aa29d1f874a1bbceb50d40d60ad12
+      name: integration.route calls
+      type: ZABBIX_ACTIVE
+      key: integration.route.calls[]
+      history: 10d
+    - uuid: 50240a291e2e4360ad3688360e2313ce
+      name: integration.route errors
+      type: ZABBIX_ACTIVE
+      key: integration.route.errors[]
+      history: 10d
+    - uuid: 8b093889c8c14fce9a017321f66e1e4e
+      name: integration.route total time
+      type: ZABBIX_ACTIVE
+      key: integration.route.time[]
+      history: 10d
+      units: ms
+    - uuid: d4e9ea58fbda4d50b261dc7654d800b2
+      name: integration.route max time
+      type: ZABBIX_ACTIVE
+      key: integration.route.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 9c1b29fd22dc42db905a4da455227741
+      name: integration.route average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: integration.route.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 7b0573f7f83149ff9721f02c1e32fd1e
+      name: integration.route average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: integration.route.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: fe0eecc5fb774b12a3d0a49c20e4eee2
+      name: integration.route average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: integration.route.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 8d5fe7b1c995446ebeaf4cbec486b580
+      name: integration.route peak threads
+      type: ZABBIX_ACTIVE
+      key: integration.route.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: c74cba51c939494a8e95c01af278de9f
+      name: integration.route discovery
+      type: ZABBIX_ACTIVE
+      key: integration.route.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of integration.route: integration.route.'
+      item_prototypes:
+      - uuid: a92d36f977fb4d118e5589896c56b56c
+        name: integration.route calls {#ROUTE}
+        type: ZABBIX_ACTIVE
+        key: integration.route.calls[{#ROUTE}]
+        history: 10d
+      - uuid: f1c9b759e4894b7ba80e17929a201ce9
+        name: integration.route errors {#ROUTE}
+        type: ZABBIX_ACTIVE
+        key: integration.route.errors[{#ROUTE}]
+        history: 10d
+      - uuid: c0c8b8ec7b4745ad80c44d3928f4f616
+        name: integration.route total time {#ROUTE}
+        type: ZABBIX_ACTIVE
+        key: integration.route.time[{#ROUTE}]
+        history: 10d
+        units: ms
+      - uuid: 520a27a7c3d945fcadd788d21a6b540d
+        name: integration.route max time {#ROUTE}
+        type: ZABBIX_ACTIVE
+        key: integration.route.max[{#ROUTE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 7475632151074481b23ba13d7a1f7478
+        name: integration.route average time (1 min) {#ROUTE}
+        type: ZABBIX_ACTIVE
+        key: integration.route.avg1[{#ROUTE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 9cb0f565a3ad4f668864c956ada73981
+        name: integration.route average time (5 min) {#ROUTE}
+        type: ZABBIX_ACTIVE
+        key: integration.route.avg5[{#ROUTE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 005ab64390dd404586f2f8e98b6a9499
+        name: integration.route average time (15 min) {#ROUTE}
+        type: ZABBIX_ACTIVE
+        key: integration.route.avg15[{#ROUTE}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: a61a40ee721e4097a582131fcce5163f
+        name: integration.route peak threads {#ROUTE}
+        type: ZABBIX_ACTIVE
+        key: integration.route.threads[{#ROUTE}]
+        history: 10d

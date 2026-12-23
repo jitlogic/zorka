@@ -1,18 +1,44 @@
+group camel optional=no enabled=yes
+metric call integration.route.duration unit=s zabbix=integration.route labels=integration.route group=camel
 requires tracer
-sdef CAMEL_PROCESSOR chain ENTER: LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=-1000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="integration"}, DTraceInputProcessor{addFlags=7340032, defFlags=65536}, TraceAttrProcessor{attrs={"camel.context.name"="${EXCH.context.name}", "code.function.name"="${THIS.class.name}.process", "integration.route"="${EXCH.fromRouteId}"}, traceId="<null>", type=2}]}
-sdef CAMEL_PROCESSOR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
-sdef CAMEL_PROCESSOR match 500: org.apache.camel.Processor/process  (**)**, [a=0x0001,f=0x000c]
-sdef CAMEL_PROCESSOR match 500: org.apache.camel.Producer/process  (**)**, [a=0x0001,f=0x000c]
-sdef CAMEL_PROCESSOR match 500: org.apache.camel.component.direct.DirectBlockingProducer/process  (**)**, [a=0x0001,f=0x0009]
-sdef CAMEL_PROCESSOR match 500: org.apache.camel.component.direct.DirectProducer/process  (**)**, [a=0x0001,f=0x0009]
-sdef CAMEL_PROCESSOR match 500: org.apache.camel.component.directvm.DirectVmBlockingProducer/process  (**)**, [a=0x0001,f=0x0009]
-sdef CAMEL_PROCESSOR match 500: org.apache.camel.component.directvm.DirectVmProducer/process  (**)**, [a=0x0001,f=0x0009]
-sdef CAMEL_PROCESSOR match 500: org.apache.camel.component.http.HttpProducer/process  (**)**, [a=0x0001,f=0x0009]
-sdef CAMEL_PROCESSOR probe ENTER SpyArgProbe(EXCH, 1)
-sdef CAMEL_PROCESSOR probe ENTER SpyArgProbe(THIS, 0)
-sdef CAMEL_PROCESSOR probe ENTER SpyTimeProbe(T1)
-sdef CAMEL_PROCESSOR probe ERROR SpyTimeProbe(T2)
-sdef CAMEL_PROCESSOR probe RETURN SpyTimeProbe(T2)
+sdef CAMEL_COMPLETE chain ENTER: custom
+sdef CAMEL_COMPLETE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef CAMEL_COMPLETE group camel
+sdef CAMEL_COMPLETE match 500: org.apache.camel.spi.UnitOfWork/done  (Lorg/apache/camel/Exchange;**)**, [a=0x0000,f=0x101c]
+sdef CAMEL_COMPLETE probe ENTER SpyArgProbe(EXCH, 1)
+sdef CAMEL_COMPLETE probe ENTER SpyTimeProbe(T1)
+sdef CAMEL_COMPLETE probe ERROR SpyTimeProbe(T2)
+sdef CAMEL_COMPLETE probe RETURN SpyTimeProbe(T2)
+sdef CAMEL_ENDPOINT chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[custom, TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=-1000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="integration"}]} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | custom | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | TraceAttrProcessor{attrs={"integration.endpoint"="integration.endpoint"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"code.function.name"="code.function.name"}, traceId="<null>", type=1} | custom
+sdef CAMEL_ENDPOINT chain ERROR: custom
+sdef CAMEL_ENDPOINT chain RETURN: custom
+sdef CAMEL_ENDPOINT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef CAMEL_ENDPOINT group camel
+sdef CAMEL_ENDPOINT match 500: org.apache.camel.Producer/process  (Lorg/apache/camel/Exchange;)**, [a=0x0000,f=0x101c]
+sdef CAMEL_ENDPOINT match 500: org.apache.camel.Producer/process  (Lorg/apache/camel/Exchange;Lorg/apache/camel/AsyncCallback;)**, [a=0x0000,f=0x101c]
+sdef CAMEL_ENDPOINT match 500: org.apache.camel.component.direct.DirectBlockingProducer/process  (**)**, [a=0x0001,f=0x0009]
+sdef CAMEL_ENDPOINT match 500: org.apache.camel.component.direct.DirectProducer/process  (**)**, [a=0x0001,f=0x0009]
+sdef CAMEL_ENDPOINT match 500: org.apache.camel.component.directvm.DirectVmBlockingProducer/process  (**)**, [a=0x0001,f=0x0009]
+sdef CAMEL_ENDPOINT match 500: org.apache.camel.component.directvm.DirectVmProducer/process  (**)**, [a=0x0001,f=0x0009]
+sdef CAMEL_ENDPOINT match 500: org.apache.camel.component.http.HttpProducer/process  (**)**, [a=0x0001,f=0x0009]
+sdef CAMEL_ENDPOINT probe ENTER SpyArgProbe(EXCH, 1)
+sdef CAMEL_ENDPOINT probe ENTER SpyArgProbe(THIS, 0)
+sdef CAMEL_ENDPOINT probe ENTER SpyTimeProbe(T1)
+sdef CAMEL_ENDPOINT probe ERROR SpyReturnProbe(ERR)
+sdef CAMEL_ENDPOINT probe ERROR SpyTimeProbe(T2)
+sdef CAMEL_ENDPOINT probe RETURN SpyTimeProbe(T2)
+sdef CAMEL_ROUTE chain ENTER: custom | custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=-1000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="integration"} | DTraceInputProcessor{addFlags=4194304, defFlags=65536} | custom | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | TraceAttrProcessor{attrs={"integration.route"="integration.route"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"camel.context.name"="camel.context.name"}, traceId="<null>", type=1} | custom
+sdef CAMEL_ROUTE chain ERROR: custom
+sdef CAMEL_ROUTE chain RETURN: custom
+sdef CAMEL_ROUTE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef CAMEL_ROUTE group camel
+sdef CAMEL_ROUTE match 500: org.apache.camel.processor.Pipeline/process  (Lorg/apache/camel/Exchange;Lorg/apache/camel/AsyncCallback;**)**, [a=0x0000,f=0x0019]
+sdef CAMEL_ROUTE probe ENTER SpyArgProbe(EXCH, 1)
+sdef CAMEL_ROUTE probe ENTER SpyArgProbe(THIS, 0)
+sdef CAMEL_ROUTE probe ENTER SpyTimeProbe(T1)
+sdef CAMEL_ROUTE probe ERROR SpyReturnProbe(ERR)
+sdef CAMEL_ROUTE probe ERROR SpyTimeProbe(T2)
+sdef CAMEL_ROUTE probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
