@@ -105,7 +105,10 @@ public class HttpProtocol {
     public static final String HEADER_LINE = "(" + TOKEN + "):" + LWS + "*(" + QUOTED + "|" + TEXT + ")*" + LWS + "*";
     public static final Pattern RE_HEADER_LINE = Pattern.compile(HEADER_LINE);
 
-    public static final Pattern RE_HEADER = Pattern.compile("\\s*(" + TOKEN + "):\\s*(\\S.*)\\s*"); // TODO get rid of this
+    // The value may be empty or blank (RFC 9110, 5.5), so group 2 is "" then. \s*+ is possessive, and there is no
+    // trailing \s*: with either, a line of many spaces and a line terminator that . does not match takes cubic or
+    // quadratic time to refuse. .* already takes trailing whitespace; the caller trims the value.
+    public static final Pattern RE_HEADER = Pattern.compile("\\s*(" + TOKEN + "):\\s*+(\\S.*|)"); // TODO get rid of this
 
 
     // TODO implement way to limit available methods early on message decoding stage
