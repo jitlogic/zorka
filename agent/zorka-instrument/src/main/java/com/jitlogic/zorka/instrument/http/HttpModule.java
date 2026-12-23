@@ -1937,7 +1937,8 @@ public class HttpModule extends AgentModule {
      * Last ENTER processor of a keyed client begin point ({@code F_METHOD}, {@code F_URL} set before it), for a
      * client whose request ends on another thread or in a later call. A key claimed or open already gives nothing.
      * Inside an open client request it claims the key (see {@link #claimClientRequest}) and writes the headers that
-     * request captured for its wire calls into the carrier, if any (never over a context the carrier holds).
+     * request captured for its wire calls into the carrier, if any (never over a context the carrier holds); they do
+     * not depend on the key, so they are written also when a full registry refuses the claim.
      * Otherwise it opens a keyed request: with {@code http.trace}, an {@code http} Async Span under the key with the
      * client attributes, and the trace context injected into the carrier in {@code carrierField} (null: none). It
      * ends at {@link #asyncClientEnd}, once. A keyed request begun in a registry full of open or just-ended (1 s)
@@ -1954,10 +1955,11 @@ public class HttpModule extends AgentModule {
             ClientSlot s = clientSlot.get();
             if (s != null) {
                 adoptUrl(s, rec); // needs no place in the registry, so before the claim: a full one refuses that
-                if (!claimClientRequest(key)) {
+                if (claimClientRequest(key)) {
+                    s.addClaim();
+                } else if (s.isEnded() || clients.get(key) != null) {
                     return rec;
                 }
-                s.addClaim();
                 Map<String, String> captured = s.ctxHeaders;
                 if (carrier != null && captured != null && !hasContext(access, carrier)) {
                     writeCtx(access, carrier, captured);
@@ -2197,13 +2199,22 @@ public class HttpModule extends AgentModule {
      * carrier in {@code carrierField}. A keyed request injects its Async Span's context (never over a header the
      * application set; an application context becomes a link). A key claimed to a request that captured its
      * context ({@link #wireBegin(String, CarrierAccess, boolean)}, or an outer begin point without headers) gets
-     * those headers unless the carrier holds a context. Otherwise nothing.
+     * those headers unless the carrier holds a context. An unknown key stands for the calling thread's open request,
+     * if any: a full registry may have refused the claim. That reaches only an attempt injected on the thread that
+     * began the request, as the first one of the JDK client's {@code send()} is; its {@code sendAsync()} runs the
+     * request filters on an executor thread, which finds no request there. Otherwise nothing.
      */
     public SpyProcessor injectClaimed(final String keyField, final String carrierField, final CarrierAccess access) {
         return rec -> {
             Object key = rec.get(keyField);
             Object carrier = rec.get(carrierField);
-            ClientSlot s = key != null && carrier != null ? clients.get(key) : null;
+            if (key == null || carrier == null) {
+                return rec;
+            }
+            ClientSlot s = clients.get(key);
+            if (s == null) {
+                s = clientSlot.get();
+            }
             if (s == null || s.isEnded()) {
                 return rec;
             }

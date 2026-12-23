@@ -150,6 +150,62 @@ public class HttpClientClaimUnitTest {
     }
 
     @Test
+    public void aRefusedClaimStillGetsTheContextOfTheOuterRequest() {
+        f = new KeyedClientFixture(true, "tracer.async.max", "1");
+        final Object full = new Object(), conn = new Object();
+        final Map<String, String> headers = new HashMap<String, String>();
+        f.server(() -> f.bare(() -> {
+            f.claim(full);
+            f.begin(conn, "http://svc/a", headers);
+            assertFalse("the table has no place", f.http.clientClaimed(conn));
+            return null;
+        }));
+
+        TraceRecord span = onlyClientSpan();
+        assertNotNull(headers.toString(), headers.get("traceparent"));
+        assertEquals(span.getMarker().getDstate().getSpanIdHex(), headers.get("traceparent").split("-")[2]);
+        assertNull(f.attrs(span).get("http.request.resend_count"));
+    }
+
+    @Test
+    public void aRefusedClaimLeavesACarrierWithATraceContextAsItIs() {
+        f = new KeyedClientFixture(true, "tracer.async.max", "1");
+        final Object full = new Object(), conn = new Object();
+        final Map<String, String> headers = new HashMap<String, String>();
+        headers.put("traceparent", APP);
+        f.server(() -> f.bare(() -> {
+            f.claim(full);
+            f.begin(conn, "http://svc/a", headers);
+            assertFalse("the table has no place", f.http.clientClaimed(conn));
+            return null;
+        }));
+
+        assertEquals(java.util.Collections.singletonMap("traceparent", APP), headers);
+    }
+
+    @Test
+    public void anInjectOnARefusedKeyWritesTheContextOfTheThreadsRequest() {
+        f = new KeyedClientFixture(true, "tracer.async.max", "1");
+        final Object full = new Object(), exchange = new Object();
+        final Map<String, String> req = new HashMap<String, String>(), attempt = new HashMap<String, String>(),
+            other = new HashMap<String, String>();
+        f.server(() -> f.deferred(req, "http://svc/d", () -> {
+            f.claim(full);
+            f.begin(exchange, "http://svc/d", null);
+            f.inject(exchange, attempt);
+            Thread t = new Thread(() -> f.inject(exchange, other));
+            t.start();
+            t.join();
+            return 200;
+        }));
+
+        TraceRecord span = onlyClientSpan();
+        assertNotNull(attempt.toString(), attempt.get("traceparent"));
+        assertEquals(span.getMarker().getDstate().getSpanIdHex(), attempt.get("traceparent").split("-")[2]);
+        assertTrue("another thread has no request to take it from: " + other, other.isEmpty());
+    }
+
+    @Test
     public void claimsAreBoundedByTracerAsyncMax() {
         f = new KeyedClientFixture(true, "tracer.async.max", "1");
         final Object a = new Object(), b = new Object();
