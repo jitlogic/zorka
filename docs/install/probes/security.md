@@ -57,7 +57,7 @@ application loads Spring Security (or list it in `modules`).
 - `security.token.type` (`jwt`, `opaque`, `kerberos`, or `cas` on the client Span of the validation) and `security.token.outcome`: `valid`, `invalid` (`BadJwtException`, `JwtValidationException` such as an expired token, `BadOpaqueTokenException` such as an inactive token, `TicketValidationException` and `InvalidProxyChainTicketValidationException` of CAS, `BadCredentialsException` of Kerberos; matched by exact class name) or `error` (any other exception, such as a failed JWK set fetch).
 - The JWK set fetch of the JWT decoder and the call of the opaque token introspector are ordinary `http` client Spans (Probe Group `http.client`), children of the request's Span; Security adds nothing to them.
 - `security.webauthn.registration.outcome`: `success` or `failure` (an exception) of a WebAuthn credential registration.
-- The client Span of a failed CAS validation has `error.type` but no `exception.message`: CAS puts the ticket into its error text.
+- The client Span of a failed CAS validation has `error.type` but no `exception.message`: CAS puts the ticket into its error text. The server Span leaves the message out too when that exception, or one caused by it, fails the request.
 
 ## Metrics
 

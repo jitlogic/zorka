@@ -113,6 +113,20 @@ public final class ApacheFakes {
         }
     }
 
+    /** httpclient 4.x {@code HttpRoute}: {@code getTargetHost()}, with the scheme's default port filled in (4.4+). */
+    public static class Hc4Route {
+        private final Hc4Host targetHost;
+
+        public Hc4Route(Hc4Host target) {
+            this.targetHost = target.getPort() >= 0 ? target
+                : new Hc4Host(target.getSchemeName(), target.getHostName(), "https".equals(target.getSchemeName()) ? 443 : 80);
+        }
+
+        public Hc4Host getTargetHost() {
+            return targetHost;
+        }
+    }
+
     /** {@code RequestLine}. */
     public static class RequestLine {
         private final String method;
@@ -132,12 +146,18 @@ public final class ApacheFakes {
         }
     }
 
-    /** httpclient 4.x {@code RoutedRequest}: {@code getRequest()}. */
+    /** httpclient 4.x {@code RoutedRequest}: {@code getRequest()} and {@code getRoute()}. */
     public static class Hc4RoutedRequest {
         private final Object request;
+        private final Hc4Route route;
 
-        public Hc4RoutedRequest(Object request) {
+        public Hc4RoutedRequest(Object request, Hc4Route route) {
             this.request = request;
+            this.route = route;
+        }
+
+        public Hc4Route getRoute() {
+            return route;
         }
 
         public Object getRequest() {

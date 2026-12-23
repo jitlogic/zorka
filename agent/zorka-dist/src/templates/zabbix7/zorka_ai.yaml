@@ -1,0 +1,251 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix families gen_ai.client.operation and gen_ai.client.token (Probe Group ai).
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: 4e128f586635422b8143c3ff91dc0c54
+    template: Zorka ai
+    name: Zorka ai
+    description: 'Spring AI model calls and their tokens: Zabbix families gen_ai.client.operation, gen_ai.client.token. Passive checks: link either this template or "Zorka ai active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 9f962874ab784787a5c6240679234c35
+      name: gen_ai.client.operation calls
+      key: gen_ai.client.operation.calls[]
+      history: 10d
+    - uuid: 61ff781cd36d4be7a039b50d828f9daa
+      name: gen_ai.client.operation errors
+      key: gen_ai.client.operation.errors[]
+      history: 10d
+    - uuid: 33c3112cc6d2462aafb4127cd3f0f44e
+      name: gen_ai.client.operation total time
+      key: gen_ai.client.operation.time[]
+      history: 10d
+      units: ms
+    - uuid: 6bffacae70624f4b89c329c79a0b7e78
+      name: gen_ai.client.operation max time
+      key: gen_ai.client.operation.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: ffac0fa7b79848218af9a36e5ac79b60
+      name: gen_ai.client.operation average time (1 min)
+      key: gen_ai.client.operation.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 25431609cc4d4514b4aee9eb3f476cea
+      name: gen_ai.client.operation average time (5 min)
+      key: gen_ai.client.operation.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: f0d59878242f46a2be5be9545fb26bc1
+      name: gen_ai.client.operation average time (15 min)
+      key: gen_ai.client.operation.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: ad0f9f620b0142b1ae183d264fe0adae
+      name: gen_ai.client.operation peak threads
+      key: gen_ai.client.operation.threads[]
+      history: 10d
+    - uuid: 5eb24ac79b7844539b7d731a279535fe
+      name: gen_ai.client.token tokens
+      key: gen_ai.client.token.count[]
+      history: 10d
+    discovery_rules:
+    - uuid: ced0dcb3fecc451290d1bc82949cbf88
+      name: gen_ai.client.operation discovery
+      key: gen_ai.client.operation.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of gen_ai.client.operation: gen_ai.operation.name, gen_ai.provider.name, gen_ai.request.model.'
+      item_prototypes:
+      - uuid: 4f09a13a6524430397513096b8494546
+        name: gen_ai.client.operation calls {#GEN_AI_OPERATION_NAME} {#GEN_AI_PROVIDER_NAME} {#GEN_AI_REQUEST_MODEL}
+        key: gen_ai.client.operation.calls[{#GEN_AI_OPERATION_NAME},{#GEN_AI_PROVIDER_NAME},{#GEN_AI_REQUEST_MODEL}]
+        history: 10d
+      - uuid: 5f839cb587c24b4c9916a89077650e1f
+        name: gen_ai.client.operation errors {#GEN_AI_OPERATION_NAME} {#GEN_AI_PROVIDER_NAME} {#GEN_AI_REQUEST_MODEL}
+        key: gen_ai.client.operation.errors[{#GEN_AI_OPERATION_NAME},{#GEN_AI_PROVIDER_NAME},{#GEN_AI_REQUEST_MODEL}]
+        history: 10d
+      - uuid: 3cfe1ebc1c224501be1ac9e09a3c849f
+        name: gen_ai.client.operation total time {#GEN_AI_OPERATION_NAME} {#GEN_AI_PROVIDER_NAME} {#GEN_AI_REQUEST_MODEL}
+        key: gen_ai.client.operation.time[{#GEN_AI_OPERATION_NAME},{#GEN_AI_PROVIDER_NAME},{#GEN_AI_REQUEST_MODEL}]
+        history: 10d
+        units: ms
+      - uuid: 8f037fe0447b4a14877751758935189d
+        name: gen_ai.client.operation max time {#GEN_AI_OPERATION_NAME} {#GEN_AI_PROVIDER_NAME} {#GEN_AI_REQUEST_MODEL}
+        key: gen_ai.client.operation.max[{#GEN_AI_OPERATION_NAME},{#GEN_AI_PROVIDER_NAME},{#GEN_AI_REQUEST_MODEL}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: bb10b7670afd4a96b0bd27fab3934f38
+        name: gen_ai.client.operation average time (1 min) {#GEN_AI_OPERATION_NAME} {#GEN_AI_PROVIDER_NAME} {#GEN_AI_REQUEST_MODEL}
+        key: gen_ai.client.operation.avg1[{#GEN_AI_OPERATION_NAME},{#GEN_AI_PROVIDER_NAME},{#GEN_AI_REQUEST_MODEL}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 4ea2b7a9a6144a5fb1c9f7f3abe5613b
+        name: gen_ai.client.operation average time (5 min) {#GEN_AI_OPERATION_NAME} {#GEN_AI_PROVIDER_NAME} {#GEN_AI_REQUEST_MODEL}
+        key: gen_ai.client.operation.avg5[{#GEN_AI_OPERATION_NAME},{#GEN_AI_PROVIDER_NAME},{#GEN_AI_REQUEST_MODEL}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: c1d2073d08ef4ca49401be75efae2c59
+        name: gen_ai.client.operation average time (15 min) {#GEN_AI_OPERATION_NAME} {#GEN_AI_PROVIDER_NAME} {#GEN_AI_REQUEST_MODEL}
+        key: gen_ai.client.operation.avg15[{#GEN_AI_OPERATION_NAME},{#GEN_AI_PROVIDER_NAME},{#GEN_AI_REQUEST_MODEL}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: c46ea85551ca43ab97494557a34ced66
+        name: gen_ai.client.operation peak threads {#GEN_AI_OPERATION_NAME} {#GEN_AI_PROVIDER_NAME} {#GEN_AI_REQUEST_MODEL}
+        key: gen_ai.client.operation.threads[{#GEN_AI_OPERATION_NAME},{#GEN_AI_PROVIDER_NAME},{#GEN_AI_REQUEST_MODEL}]
+        history: 10d
+    - uuid: 583f057104cf42da82efb6d5542983a1
+      name: gen_ai.client.token discovery
+      key: gen_ai.client.token.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of gen_ai.client.token: gen_ai.operation.name, gen_ai.provider.name, gen_ai.request.model, gen_ai.token.type.'
+      item_prototypes:
+      - uuid: d72f9dc19065442e92d0e3f6f15583e2
+        name: gen_ai.client.token tokens {#GEN_AI_OPERATION_NAME} {#GEN_AI_PROVIDER_NAME} {#GEN_AI_REQUEST_MODEL} {#GEN_AI_TOKEN_TYPE}
+        key: gen_ai.client.token.count[{#GEN_AI_OPERATION_NAME},{#GEN_AI_PROVIDER_NAME},{#GEN_AI_REQUEST_MODEL},{#GEN_AI_TOKEN_TYPE}]
+        history: 10d
+  - uuid: 7bad58f17248474ab30090321a0adec7
+    template: Zorka ai active
+    name: Zorka ai active
+    description: 'Spring AI model calls and their tokens: Zabbix families gen_ai.client.operation, gen_ai.client.token. Active checks: link either this template or "Zorka ai", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: ccec9d5caf8945e6820afaed65afba6d
+      name: gen_ai.client.operation calls
+      type: ZABBIX_ACTIVE
+      key: gen_ai.client.operation.calls[]
+      history: 10d
+    - uuid: 1135dc3f080e4530863c438c32c6bc77
+      name: gen_ai.client.operation errors
+      type: ZABBIX_ACTIVE
+      key: gen_ai.client.operation.errors[]
+      history: 10d
+    - uuid: ef6c59ecd28142999fb42e0ce657250b
+      name: gen_ai.client.operation total time
+      type: ZABBIX_ACTIVE
+      key: gen_ai.client.operation.time[]
+      history: 10d
+      units: ms
+    - uuid: 1b48abcb3bf644f5b7e84d40cebe50a5
+      name: gen_ai.client.operation max time
+      type: ZABBIX_ACTIVE
+      key: gen_ai.client.operation.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 7016377fb26648e7915c87ea3e5e983c
+      name: gen_ai.client.operation average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: gen_ai.client.operation.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: c41d5604b56b46e9a9bbff0e85b62eab
+      name: gen_ai.client.operation average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: gen_ai.client.operation.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 3d4cabfaaead4e83becc0c7eaa4b36d9
+      name: gen_ai.client.operation average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: gen_ai.client.operation.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 3827870d1a014b4cb0f3376e689d9bd4
+      name: gen_ai.client.operation peak threads
+      type: ZABBIX_ACTIVE
+      key: gen_ai.client.operation.threads[]
+      history: 10d
+    - uuid: c85f910f7fd7401d87c2fff0f1367a76
+      name: gen_ai.client.token tokens
+      type: ZABBIX_ACTIVE
+      key: gen_ai.client.token.count[]
+      history: 10d
+    discovery_rules:
+    - uuid: c0c5aac1e8764d87816141ddc11333df
+      name: gen_ai.client.operation discovery
+      type: ZABBIX_ACTIVE
+      key: gen_ai.client.operation.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of gen_ai.client.operation: gen_ai.operation.name, gen_ai.provider.name, gen_ai.request.model.'
+      item_prototypes:
+      - uuid: 1e43dfff84964fc7863c9a6e2b36f45d
+        name: gen_ai.client.operation calls {#GEN_AI_OPERATION_NAME} {#GEN_AI_PROVIDER_NAME} {#GEN_AI_REQUEST_MODEL}
+        type: ZABBIX_ACTIVE
+        key: gen_ai.client.operation.calls[{#GEN_AI_OPERATION_NAME},{#GEN_AI_PROVIDER_NAME},{#GEN_AI_REQUEST_MODEL}]
+        history: 10d
+      - uuid: cf69fb7e2bba428d910a3ca0e2098b1c
+        name: gen_ai.client.operation errors {#GEN_AI_OPERATION_NAME} {#GEN_AI_PROVIDER_NAME} {#GEN_AI_REQUEST_MODEL}
+        type: ZABBIX_ACTIVE
+        key: gen_ai.client.operation.errors[{#GEN_AI_OPERATION_NAME},{#GEN_AI_PROVIDER_NAME},{#GEN_AI_REQUEST_MODEL}]
+        history: 10d
+      - uuid: 53f1501106db40d89685dcda53c12dec
+        name: gen_ai.client.operation total time {#GEN_AI_OPERATION_NAME} {#GEN_AI_PROVIDER_NAME} {#GEN_AI_REQUEST_MODEL}
+        type: ZABBIX_ACTIVE
+        key: gen_ai.client.operation.time[{#GEN_AI_OPERATION_NAME},{#GEN_AI_PROVIDER_NAME},{#GEN_AI_REQUEST_MODEL}]
+        history: 10d
+        units: ms
+      - uuid: 430d7ce3ef98465b84361a90ab26ce95
+        name: gen_ai.client.operation max time {#GEN_AI_OPERATION_NAME} {#GEN_AI_PROVIDER_NAME} {#GEN_AI_REQUEST_MODEL}
+        type: ZABBIX_ACTIVE
+        key: gen_ai.client.operation.max[{#GEN_AI_OPERATION_NAME},{#GEN_AI_PROVIDER_NAME},{#GEN_AI_REQUEST_MODEL}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: b8b029744e034255bb32bb6e72e0a53b
+        name: gen_ai.client.operation average time (1 min) {#GEN_AI_OPERATION_NAME} {#GEN_AI_PROVIDER_NAME} {#GEN_AI_REQUEST_MODEL}
+        type: ZABBIX_ACTIVE
+        key: gen_ai.client.operation.avg1[{#GEN_AI_OPERATION_NAME},{#GEN_AI_PROVIDER_NAME},{#GEN_AI_REQUEST_MODEL}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 8dfa9366f22241f0aa59b262f078e837
+        name: gen_ai.client.operation average time (5 min) {#GEN_AI_OPERATION_NAME} {#GEN_AI_PROVIDER_NAME} {#GEN_AI_REQUEST_MODEL}
+        type: ZABBIX_ACTIVE
+        key: gen_ai.client.operation.avg5[{#GEN_AI_OPERATION_NAME},{#GEN_AI_PROVIDER_NAME},{#GEN_AI_REQUEST_MODEL}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 517a49983af64a919837554cf9802bf0
+        name: gen_ai.client.operation average time (15 min) {#GEN_AI_OPERATION_NAME} {#GEN_AI_PROVIDER_NAME} {#GEN_AI_REQUEST_MODEL}
+        type: ZABBIX_ACTIVE
+        key: gen_ai.client.operation.avg15[{#GEN_AI_OPERATION_NAME},{#GEN_AI_PROVIDER_NAME},{#GEN_AI_REQUEST_MODEL}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 3e5d112270504f22a8878d9838a295b8
+        name: gen_ai.client.operation peak threads {#GEN_AI_OPERATION_NAME} {#GEN_AI_PROVIDER_NAME} {#GEN_AI_REQUEST_MODEL}
+        type: ZABBIX_ACTIVE
+        key: gen_ai.client.operation.threads[{#GEN_AI_OPERATION_NAME},{#GEN_AI_PROVIDER_NAME},{#GEN_AI_REQUEST_MODEL}]
+        history: 10d
+    - uuid: 9e26a77e0b98477fafc4e1bf923c3966
+      name: gen_ai.client.token discovery
+      type: ZABBIX_ACTIVE
+      key: gen_ai.client.token.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of gen_ai.client.token: gen_ai.operation.name, gen_ai.provider.name, gen_ai.request.model, gen_ai.token.type.'
+      item_prototypes:
+      - uuid: ce5af849163648599cf3a1755312f287
+        name: gen_ai.client.token tokens {#GEN_AI_OPERATION_NAME} {#GEN_AI_PROVIDER_NAME} {#GEN_AI_REQUEST_MODEL} {#GEN_AI_TOKEN_TYPE}
+        type: ZABBIX_ACTIVE
+        key: gen_ai.client.token.count[{#GEN_AI_OPERATION_NAME},{#GEN_AI_PROVIDER_NAME},{#GEN_AI_REQUEST_MODEL},{#GEN_AI_TOKEN_TYPE}]
+        history: 10d

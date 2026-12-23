@@ -257,6 +257,55 @@ public class HttpInterfaceUnitTest {
     }
 
     @Test
+    public void outerWithoutUrlTakesMethodAndUrlOfTheFirstWireCall() throws Exception {
+        start("http");
+        Wire wire = wire(503, 200);
+        Outer outer = outer(wire);
+        inServer(() -> outer.executeBare(null, "http://svc:81/a?secret=1", "http://other/b"));
+
+        TraceRecord span = clientSpan();
+        Map<String, Object> attrs = f.attrs(span);
+        assertEquals("http://svc:81/a", attrs.get("url.full"));
+        assertEquals("svc", attrs.get("server.address"));
+        assertEquals(81, attrs.get("server.port"));
+        assertEquals("GET", attrs.get("http.request.method"));
+        assertEquals("200", attrs.get("http.response.status_code"));
+        assertEquals(1, attrs.get("http.request.resend_count"));
+        assertEquals(1L, f.zabbix("http.client.calls[GET,svc,200]"));
+        assertEquals(1L, f.zabbix("http.client.calls[]"));
+        for (Map<String, String> m : sent(wire)) {
+            assertEquals(span.getMarker().getDstate().getSpanIdHex(), m.get("traceparent").split("-")[2]);
+        }
+    }
+
+    @Test
+    public void outerWithAUrlKeepsItsOwnMethodAndUrl() {
+        start("http");
+        Wire wire = wire(200);
+        Wire elsewhere = (headers, url) -> wire.send(headers, "http://elsewhere/w");
+        Outer outer = outer(elsewhere);
+        inServer(() -> outer.executeNoHeaders("http://svc/x", 1, null));
+
+        Map<String, Object> attrs = f.attrs(clientSpan());
+        assertEquals("http://svc/x", attrs.get("url.full"));
+        assertEquals("svc", attrs.get("server.address"));
+        assertEquals("POST", attrs.get("http.request.method"));
+        assertEquals(1L, f.zabbix("http.client.calls[POST,svc,200]"));
+    }
+
+    @Test
+    public void aRetryReusingItsCarrierIsNotLinkedToItsOwnContext() {
+        start("http");
+        Map<String, String> headers = new HashMap<String, String>();
+        Outer outer = outer(wire(503, 200));
+        inServer(() -> outer.executeBare(headers, "http://svc/a", "http://svc/a"));
+
+        TraceRecord span = clientSpan();
+        assertEquals(span.getMarker().getDstate().getSpanIdHex(), headers.get("traceparent").split("-")[2]);
+        assertNull(f.attrs(span).get("zorka.links"));
+    }
+
+    @Test
     public void clientActiveOnlyInsideARequest() {
         start("http");
         HttpModule http = f.fixture().module(HttpModule.class);

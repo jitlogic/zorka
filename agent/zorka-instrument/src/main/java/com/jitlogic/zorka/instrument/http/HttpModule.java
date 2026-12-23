@@ -112,9 +112,16 @@ public class HttpModule extends AgentModule {
     public static final String F_REQ_SIZE = "REQ_SIZE";
     /**
      * Record field (client, optional): {@code TRUE} when the message of {@code EX} may hold a secret, so that
-     * {@link #clientEnd} and {@link #wireEnd} leave out {@code exception.message}.
+     * {@link #clientEnd} and {@link #wireEnd} leave out {@code exception.message}, and so does every other Span of
+     * this Module the exception reaches later, as itself, as one of its causes or wrapped (the enclosing server Span).
      */
     public static final String F_HIDE_MESSAGE = "HTTP_HIDE_MESSAGE";
+
+    /** Longest chain of causes looked at for {@link #F_HIDE_MESSAGE}. */
+    private static final int MAX_CAUSES = 32;
+
+    /** Least number of exceptions (each cause counts) remembered for {@link #F_HIDE_MESSAGE}. */
+    private static final int MIN_HIDDEN_ERRORS = 1000;
 
     /**
      * Span attribute of an async server request: how it ended ({@code complete}, {@code error}, {@code abort}; servlet
@@ -222,6 +229,8 @@ public class HttpModule extends AgentModule {
     private final RequestRegistry<HttpStream> streams;
     /** Client keys: keyed requests under their keys, and keys claimed to a thread's request. */
     private final RequestRegistry<ClientSlot> clients;
+    /** Exceptions of ended client requests with {@link #F_HIDE_MESSAGE}, and their causes. */
+    private final RequestRegistry<HiddenError> hiddenErrors;
     private final ThreadLocal<ServerRequest> boundServer = new ThreadLocal<ServerRequest>();
     private final ThreadLocal<ClientSlot> clientSlot = new ThreadLocal<ClientSlot>();
 
@@ -259,6 +268,10 @@ public class HttpModule extends AgentModule {
         streams = new RequestRegistry<HttpStream>(cfg.intValue("tracer.async.max", 10000),
             cfg.longValue("tracer.async.timeout", 300000L) * 1000000L, System::nanoTime, s -> { },
             MetricsModule::countAsyncOverflow);
+        // it holds exceptions, no Async Spans: a small tracer.async.max must not make it forget them
+        hiddenErrors = new RequestRegistry<HiddenError>(
+            Math.max(MIN_HIDDEN_ERRORS, cfg.intValue("tracer.async.max", 10000)), Long.MAX_VALUE,
+            System::nanoTime, e -> { });
 
         if (stats) {
             final GaugeMetric active = serverGroup.metrics().gauge("http.server.active_requests", "{request}",
@@ -267,6 +280,7 @@ public class HttpModule extends AgentModule {
                 registry.sweep();
                 clients.sweep();
                 streams.sweep();
+                hiddenErrors.sweep();
                 active.set(activeRequests.sum());
             });
         }
@@ -535,7 +549,13 @@ public class HttpModule extends AgentModule {
                 uriQualifier,
                 tracer.flags(Tracer.SUBMIT_TRACE),
                 tracer.formatAttr("error.type", "${EX.class.name}"),
-                tracer.formatAttr("exception.message", "${EX.message}")
+                rec -> {
+                    String msg = message(rec.get(F_EX));
+                    if (msg != null) {
+                        tracer.newAttr("exception.message", msg);
+                    }
+                    return rec;
+                }
             ) : null);
     }
 
@@ -1339,15 +1359,50 @@ public class HttpModule extends AgentModule {
         return true;
     }
 
-    /** Message of an application exception, or {@code null}; a throwing {@code getMessage} gives {@code null}. */
-    private static String message(Object err) {
-        if (!(err instanceof Throwable)) {
+    /**
+     * Message of an application exception, or {@code null}: also when {@code getMessage} throws, and for an exception
+     * whose message is hidden ({@link #F_HIDE_MESSAGE}) or that has such a one among its causes.
+     */
+    private String message(Object err) {
+        if (!(err instanceof Throwable) || hidden((Throwable) err)) {
             return null;
         }
         try {
             return ((Throwable) err).getMessage();
         } catch (Throwable e) {
             return null; // also an Error: a recursive getMessage gives a StackOverflowError
+        }
+    }
+
+    /** Hides the messages of the exception and of its causes from every Span that ends later. */
+    private void hideMessage(Throwable err) {
+        HiddenError entry = new HiddenError();
+        Throwable t = err;
+        for (int i = 0; t != null && i < MAX_CAUSES; i++) {
+            hiddenErrors.put(t, entry);
+            t = cause(t);
+        }
+    }
+
+    private boolean hidden(Throwable err) {
+        if (hiddenErrors.size() == 0) {
+            return false;
+        }
+        Throwable t = err;
+        for (int i = 0; t != null && i < MAX_CAUSES; i++) {
+            if (hiddenErrors.get(t) != null) {
+                return true;
+            }
+            t = cause(t);
+        }
+        return false;
+    }
+
+    private static Throwable cause(Throwable t) {
+        try {
+            return t.getCause();
+        } catch (Throwable e) {
+            return null; // the application's own getCause
         }
     }
 
@@ -1642,8 +1697,9 @@ public class HttpModule extends AgentModule {
      * Last ENTER processor of an outer client begin point (definition with {@code .guard(CLIENT_GUARD)}): opens the
      * thread's client slot and, with {@code http.trace}, begins the {@code http} client Span ({@code METHOD},
      * {@code URL}) and injects the trace context into the carrier in {@code carrierField}. A {@code null}
-     * {@code carrierField} (the method holds no request headers) makes every wire call of the request inject. Inside
-     * a wire client's request the call is inner: no Span, header or metric.
+     * {@code carrierField} (the method holds no request headers) makes every wire call of the request inject. Without
+     * {@code URL} the request takes method and URL from its first wire call (or claimed key) that has one. Inside a
+     * wire client's request the call is inner: no Span, header or metric.
      */
     public SpyProcessor clientBegin(final String carrierField, final CarrierAccess access) {
         final ClientOpen open = new ClientOpen(carrierField, access, false);
@@ -1705,6 +1761,7 @@ public class HttpModule extends AgentModule {
                     s.addAttempt();
                 }
                 rec.put(F_WIRE_INNER, s);
+                adoptUrl(s, rec);
                 if (linkApp != null && s.ctxHeaders != null) {
                     injectAtWire(rec, carrierField, access, linkApp, s.ctxHeaders);
                 }
@@ -1741,8 +1798,9 @@ public class HttpModule extends AgentModule {
 
     /**
      * Writes the client Span's context into a wire carrier, every attempt the same; a carrier holding a trace context
-     * already (set by the application) is left as it is, and its context becomes a link of the client Span
-     * ({@code linkApp}, the tracer's {@code linkFrom}).
+     * already is left as it is. Set by the application, its context becomes a link of the client Span
+     * ({@code linkApp}, the tracer's {@code linkFrom}); this request's own (the copy a retry or a redirect sends) does
+     * not.
      */
     private static void injectAtWire(Map<String, Object> rec, String carrierField, CarrierAccess access,
                                      SpyProcessor linkApp, Map<String, String> ctxHeaders) {
@@ -1751,10 +1809,58 @@ public class HttpModule extends AgentModule {
             return;
         }
         if (hasContext(access, carrier)) {
-            linkApp.process(rec);
+            if (!hasOwnContext(access, carrier, ctxHeaders)) {
+                linkApp.process(rec);
+            }
             return;
         }
         writeCtx(access, carrier, ctxHeaders);
+    }
+
+    /** @return true when the trace context headers of the carrier are the ones in {@code ctxHeaders} */
+    private static boolean hasOwnContext(CarrierAccess access, Object carrier, Map<String, String> ctxHeaders) {
+        for (String h : CTX_PRESENT) {
+            String v = getHeader(access, carrier, h);
+            if (v != null && !v.equals(captured(ctxHeaders, h))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static String captured(Map<String, String> ctxHeaders, String name) {
+        for (Map.Entry<String, String> e : ctxHeaders.entrySet()) {
+            if (e.getKey().equalsIgnoreCase(name)) {
+                return e.getValue();
+            }
+        }
+        return null;
+    }
+
+    /** Gives an outer request without a URL the {@code METHOD} and {@code URL} of a wire call's record, once. */
+    private static void adoptUrl(ClientSlot s, Map<String, Object> rec) {
+        Object url = rec.get(F_URL);
+        if (url == null) {
+            return;
+        }
+        Object m = rec.get(F_METHOD);
+        if (s.adoptUrl(m != null ? m.toString() : null, host(url)) && s.traced) {
+            if (s.method() != null) {
+                s.setAttr("http.request.method", s.method());
+            }
+            urlAttrs(url, s::setAttr);
+        }
+    }
+
+    /**
+     * @return {@code urlFields} (it puts {@code METHOD} and {@code URL}, for {@link #wireBegin}), run only when they are
+     *         used: not for an attempt of an outer request that has its URL
+     */
+    public SpyProcessor whenUrlWanted(final SpyProcessor urlFields) {
+        return rec -> {
+            ClientSlot s = clientSlot.get();
+            return s != null && !s.wire && !s.wantsUrl() ? rec : urlFields.process(rec);
+        };
     }
 
     /** @return true when the carrier holds a trace context (one the application set) */
@@ -1836,9 +1942,13 @@ public class HttpModule extends AgentModule {
             Object carrier = carrierField != null ? rec.get(carrierField) : null;
             ClientSlot s = clientSlot.get();
             if (s != null) {
+                if (!claimClientRequest(key)) {
+                    return rec;
+                }
+                s.addClaim();
+                adoptUrl(s, rec);
                 Map<String, String> captured = s.ctxHeaders;
-                if (claimClientRequest(key) && carrier != null && captured != null
-                    && !hasContext(access, carrier)) {
+                if (carrier != null && captured != null && !hasContext(access, carrier)) {
                     writeCtx(access, carrier, captured);
                 }
                 return rec;
@@ -2067,7 +2177,7 @@ public class HttpModule extends AgentModule {
             tracer.asyncSpanEnd(key, ex instanceof Throwable ? ex : null);
         }
         if (clientDuration != null) {
-            clientDuration.record(System.nanoTime() - s.start, errorType, normMethod(s.method), s.address, st);
+            clientDuration.record(System.nanoTime() - s.start, errorType, normMethod(s.method()), s.address(), st);
         }
     }
 
@@ -2207,6 +2317,9 @@ public class HttpModule extends AgentModule {
             Object url = rec.get(F_URL);
             ClientSlot s = new ClientSlot(System.nanoTime(), method, host(url), wire, injectAtWire, trace, null,
                 attempts);
+            if (!wire && url == null) {
+                s.wantUrl();
+            }
             clientSlot.set(s);
             rec.put(F_CLIENT_SLOT, s);
             if (trace) {
@@ -2266,7 +2379,11 @@ public class HttpModule extends AgentModule {
             }
             if (errorType != null) {
                 tracer.newAttr("error.type", errorType);
-                String msg = Boolean.TRUE.equals(rec.get(F_HIDE_MESSAGE)) ? null : message(ex);
+                boolean hide = Boolean.TRUE.equals(rec.get(F_HIDE_MESSAGE));
+                if (hide && ex instanceof Throwable) {
+                    hideMessage((Throwable) ex); // for the other Spans; this one goes by the flag
+                }
+                String msg = hide ? null : message(ex);
                 if (msg != null) {
                     tracer.newAttr("exception.message", msg);
                 }
@@ -2275,8 +2392,10 @@ public class HttpModule extends AgentModule {
                 tracer.newFlags(Tracer.SUBMIT_TRACE | Tracer.ERROR_MARK);
             }
         }
-        if (clientDuration != null) {
-            clientDuration.record(System.nanoTime() - s.start, errorType, normMethod(s.method), s.address, st);
+        // an outer request that no HTTP client served (a model in the JVM, an answer from a cache) is no HTTP request;
+        // a failed one counts: HttpClient 5 connects before its attempt Probe, so a refused connection shows no attempt
+        if (clientDuration != null && (!s.withoutWire() || ex instanceof Throwable)) {
+            clientDuration.record(System.nanoTime() - s.start, errorType, normMethod(s.method()), s.address(), st);
         }
     }
 

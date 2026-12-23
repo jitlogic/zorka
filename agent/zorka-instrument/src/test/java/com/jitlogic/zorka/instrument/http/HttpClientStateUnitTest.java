@@ -96,6 +96,63 @@ public class HttpClientStateUnitTest {
     }
 
     @Test
+    public void aHiddenMessageStaysHiddenInTheSpansOfServersAndOtherClients() {
+        fixture.close();
+        fixture = InstrumentFixture.builder().catalog(BuiltinModules.catalog(), TestModules.http())
+            .tracer(true).modules("http", "test/http-ext", "servers/grizzly").start();
+        Exception secret = new java.io.IOException("SECRET");
+        Map<String, Object> rec = rec("http://h/x", null, secret);
+        rec.put(HttpModule.F_HIDE_MESSAGE, true);
+        fixture.run("HTTP_EXT_WIRE", rec, SpyLib.ON_ENTER, SpyLib.ON_ERROR, SpyLib.ON_SUBMIT);
+        Exception wrapped = new IllegalStateException("caused by SECRET", secret);
+
+        wire("http://h/y", null, wrapped);
+        assertEquals("java.lang.IllegalStateException", fixture.traceAttrs().get("error.type"));
+        assertNull(fixture.traceAttrs().get("exception.message"));
+
+        assertNull(grizzly(wrapped).get("exception.message"));
+        assertEquals("boom", grizzly(new IllegalStateException("boom")).get("exception.message"));
+        assertEquals("java.lang.IllegalStateException", fixture.traceAttrs().get("error.type"));
+    }
+
+    @Test
+    public void aHiddenMessageStaysHiddenWithoutPlaceForAsyncSpans() {
+        fixture.close();
+        fixture = InstrumentFixture.builder().catalog(BuiltinModules.catalog(), TestModules.http())
+            .tracer(true).modules("http", "test/http-ext", "servers/grizzly").prop("tracer.async.max", "0").start();
+        Exception secret = new java.io.IOException("SECRET");
+        Map<String, Object> rec = rec("http://h/x", null, secret);
+        rec.put(HttpModule.F_HIDE_MESSAGE, true);
+        fixture.run("HTTP_EXT_WIRE", rec, SpyLib.ON_ENTER, SpyLib.ON_ERROR, SpyLib.ON_SUBMIT);
+
+        assertEquals("java.io.IOException", fixture.traceAttrs().get("error.type"));
+        assertNull(fixture.traceAttrs().get("exception.message"));
+        assertNull(grizzly(secret).get("exception.message"));
+    }
+
+    @Test
+    public void anOuterRequestWithoutAWireCallIsACallOnlyWhenItFails() {
+        fixture.run("HTTP_EXT_OUTER_BARE", new HashMap<String, Object>(), SpyLib.ON_ENTER, SpyLib.ON_RETURN,
+            SpyLib.ON_SUBMIT);
+        assertEquals(0L, fixture.zabbix("http.client.calls[]"));
+
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("EX", new java.net.ConnectException("refused"));
+        fixture.run("HTTP_EXT_OUTER_BARE", rec, SpyLib.ON_ENTER, SpyLib.ON_ERROR, SpyLib.ON_SUBMIT);
+        assertEquals(1L, fixture.zabbix("http.client.errors[]"));
+        assertEquals("java.net.ConnectException", fixture.traceAttrs().get("error.type"));
+    }
+
+    private Map<String, Object> grizzly(Exception ex) {
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("REQ", java.util.Collections.singletonMap("request",
+            java.util.Collections.singletonMap("requestURI", "/a")));
+        rec.put("EX", ex);
+        fixture.run("GRIZZLY_HTTP", rec, SpyLib.ON_ENTER, SpyLib.ON_ERROR, SpyLib.ON_SUBMIT);
+        return fixture.traceAttrs();
+    }
+
+    @Test
     public void forcedFailureInTheErrorStillEndsTheClientAndTheNextOneRuns() {
         wire("http://h/x", null, new HttpServerStateUnitTest.FaultyException());
 

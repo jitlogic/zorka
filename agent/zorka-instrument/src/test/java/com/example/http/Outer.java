@@ -9,4 +9,7 @@ public interface Outer {
     int executeNested(Map<String, String> headers, String url, int times);
 
     int executeNoHeaders(String url, int times, String appTraceparent);
+
+    /** One wire call per URL, each with {@code headers} (null: a fresh carrier); the begin point knows no URL. */
+    int executeBare(Map<String, String> headers, String... urls);
 }

@@ -39,7 +39,7 @@ descriptors, agent ping and version; with triggers;
 `zorka_ejb.yaml`, `zorka_grpc.yaml` (`rpc.client`, and the gRPC series of `rpc.server` under the discovery key
 `rpc.server.discovery[grpc]`), `zorka_rsocket.yaml` (the RSocket series of `rpc.client` and `rpc.server`, under
 `rpc.client.discovery[rsocket]` and `rpc.server.discovery[rsocket]`), `zorka_soap.yaml`, `zorka_jaxrs.yaml`, `zorka_libs-quartz.yaml`,
-`zorka_kafka.yaml` (`messaging.kafka.consumer.lag`, `messaging.kafka.consumer.rebalances`, `messaging.kafka.failed_attempts`, `messaging.kafka.dlt`), `zorka_websocket.yaml` (`websocket.sessions`); each
+`zorka_kafka.yaml` (`messaging.kafka.consumer.lag`, `messaging.kafka.consumer.rebalances`, `messaging.kafka.failed_attempts`, `messaging.kafka.dlt`), `zorka_websocket.yaml` (`websocket.sessions`), `zorka_ai.yaml` (`gen_ai.client.operation`, `gen_ai.client.token`); each
 family has its totals items (`<family>.calls[]`, ...) and a discovery rule `<family>.discovery[]` with one item
 prototype per statistic (see [Metrics](metrics.md));
 

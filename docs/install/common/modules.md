@@ -234,6 +234,9 @@ Module Triggers: `io.rsocket`, `org.springframework.messaging.rsocket`; options:
 (Probe Group `websocket`); Module Triggers: `org.springframework.web.socket`, `org.springframework.web.reactive.socket`,
 `org.springframework.messaging.simp`, `reactor.netty.http.server`; options: [WebSocket](../probes/websocket.md);
 
+* `libs/springai` - Spring AI chat and embedding model calls as `http` client Spans with `gen_ai.*` attributes, and token
+counts (Probe Group `ai`), creates `http`; Module Trigger: `org.springframework.ai`; options: [AI](../probes/ai.md);
+
 * `libs/hystrix` - Netflix Hystrix command tracing; Module Trigger: `com.netflix.hystrix`; no options page;
 
 * `lang/clojure` - Clojure support (tracer exclusions, Zabbix metadata tag); Module Trigger: `clojure`;

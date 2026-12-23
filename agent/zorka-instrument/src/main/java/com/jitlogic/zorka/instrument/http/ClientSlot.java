@@ -33,8 +33,11 @@ final class ClientSlot extends RegistryEntry {
     static final long REBEGIN_GRACE_NANOS = 1000000000L;
 
     final long start;
-    final String method;
-    final String address;
+    /** Method and address: of the begin point, or (an outer one without a URL) of its first wire call. */
+    private volatile String method;
+    private volatile String address;
+    /** An outer begin point gave no URL: the first wire call with one gives it (see {@link #adoptUrl}). */
+    private boolean urlWanted;
     /** True when a wire record owns the slot (no outer begin point). */
     final boolean wire;
     /** True when the outer begin point holds no request headers: every wire attempt injects. */
@@ -45,6 +48,8 @@ final class ClientSlot extends RegistryEntry {
 
     /** Attempts made for this request (wire calls and {@link HttpModule#clientAttempt} Probes). */
     private int attempts;
+    /** Keys that {@link HttpModule#asyncClientBegin} claimed to this request: one attempt each at least. */
+    private int claims;
     /** Resends a Probe saw besides the wire calls (redirects followed inside one call). */
     private int resends;
     /** Last status a wire record or a claimed key reported. */
@@ -102,6 +107,51 @@ final class ClientSlot extends RegistryEntry {
         attempts++;
     }
 
+    /** Counts one key claimed by a keyed begin point; safe from any thread. */
+    synchronized void addClaim() {
+        claims++;
+    }
+
+    String method() {
+        return method;
+    }
+
+    String address() {
+        return address;
+    }
+
+    /** Marks the request of an outer begin point that knows no URL. */
+    synchronized void wantUrl() {
+        urlWanted = true;
+    }
+
+    /** @return true while an outer request without a URL has not seen a wire call with one */
+    synchronized boolean wantsUrl() {
+        return urlWanted;
+    }
+
+    /** @return true for an outer request without a URL that saw no wire call, claimed key or attempt at all */
+    synchronized boolean withoutWire() {
+        return urlWanted && attempts == 0 && claims == 0;
+    }
+
+    /**
+     * Takes method (unless the begin point gave one) and address from the first wire call that has a URL.
+     *
+     * @return true for that one call; false for a request that has its URL
+     */
+    synchronized boolean adoptUrl(String wireMethod, String wireAddress) {
+        if (!urlWanted) {
+            return false;
+        }
+        urlWanted = false;
+        if (method == null) {
+            method = wireMethod;
+        }
+        address = wireAddress;
+        return true;
+    }
+
     synchronized void setAttr(String name, Object value) {
         if (attrs == null) {
             attrs = new java.util.LinkedHashMap<String, Object>();
@@ -123,9 +173,12 @@ final class ClientSlot extends RegistryEntry {
         resends = n;
     }
 
-    /** @return {@code http.request.resend_count}: max(attempts - 1, 0) plus the resends reported */
+    /**
+     * @return {@code http.request.resend_count}: max(attempts, claimed keys) - 1, at least 0, plus the resends reported
+     *         (a client may count its attempts itself, claim one key per attempt, or both)
+     */
     synchronized int resendCount() {
-        return Math.max(attempts - 1, 0) + resends;
+        return Math.max(Math.max(attempts, claims) - 1, 0) + resends;
     }
 
     /** A keyed request ages out by time; a thread request only once it has ended (its claimed keys then linger). */

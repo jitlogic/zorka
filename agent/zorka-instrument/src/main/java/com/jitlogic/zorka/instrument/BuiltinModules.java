@@ -41,6 +41,7 @@ import com.jitlogic.zorka.instrument.libs.JerseyModule;
 import com.jitlogic.zorka.instrument.libs.QuartzModule;
 import com.jitlogic.zorka.instrument.libs.RSocketModule;
 import com.jitlogic.zorka.instrument.libs.Spring5Module;
+import com.jitlogic.zorka.instrument.libs.SpringAiModule;
 import com.jitlogic.zorka.instrument.libs.SpringModule;
 import com.jitlogic.zorka.instrument.libs.SpringWsModule;
 import com.jitlogic.zorka.instrument.libs.SslBundleModule;
@@ -117,6 +118,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("libs/rsocket", "com.jitlogic.zorka.instrument.libs.RSocketModule", ctx -> new RSocketModule(ctx), "io.rsocket", "org.springframework.messaging.rsocket"),
             ModuleCatalog.entry("libs/spring", "com.jitlogic.zorka.instrument.libs.SpringModule", ctx -> new SpringModule(ctx), "org.springframework"),
             ModuleCatalog.entry("libs/spring5", "com.jitlogic.zorka.instrument.libs.Spring5Module", ctx -> new Spring5Module(ctx)),
+            ModuleCatalog.entry("libs/springai", "com.jitlogic.zorka.instrument.libs.SpringAiModule", ctx -> new SpringAiModule(ctx), "org.springframework.ai"),
             ModuleCatalog.entry("libs/springws", "com.jitlogic.zorka.instrument.libs.SpringWsModule", ctx -> new SpringWsModule(ctx), "org.springframework.ws"),
             ModuleCatalog.entry("libs/sslbundle", "com.jitlogic.zorka.instrument.libs.SslBundleModule", ctx -> new SslBundleModule(ctx), "org.springframework.boot.ssl."),
             ModuleCatalog.entry("libs/unboundid", "com.jitlogic.zorka.instrument.libs.UnboundidModule", ctx -> new UnboundidModule(ctx), "com.unboundid.ldap"),

@@ -400,6 +400,10 @@ RSocket.
 
 * `security.webauthn`: keys of `security.webauthn.registration.duration`: `security.webauthn.calls|errors|time|max|avg1|avg5|avg15|threads[]` and `security.webauthn.discovery` (no macro: the metric has no labels); template `zorka_security.yaml`.
 
+* `gen_ai.client.operation`: keys of `gen_ai.client.operation.duration`, labels `gen_ai.operation.name`, `gen_ai.provider.name`, `gen_ai.request.model`: `gen_ai.client.operation.calls|errors|time|max|avg1|avg5|avg15|threads[<operation>,<provider>,<model>]` and `gen_ai.client.operation.discovery` (macros `{#GEN_AI_OPERATION_NAME}`, `{#GEN_AI_PROVIDER_NAME}`, `{#GEN_AI_REQUEST_MODEL}`); template `zorka_ai.yaml`.
+
+* `gen_ai.client.token`: keys of `gen_ai.client.token.usage` (a counter of tokens), as `gen_ai.client.operation` with `gen_ai.token.type` as the last label: `gen_ai.client.token.count[<operation>,<provider>,<model>,input|output]`, `gen_ai.client.token.discovery` (also macro `{#GEN_AI_TOKEN_TYPE}`); template `zorka_ai.yaml`.
+
 * `websocket.sessions`: the key `websocket.sessions.value`, the number of open WebSocket sessions (metric `websocket.server.active_sessions`); template `zorka_websocket.yaml`.
 
 * `messaging.pulsar.nacked`: keys of `messaging.pulsar.nacked.messages`: `messaging.pulsar.nacked.count[<destination>,<group>]` and `messaging.pulsar.nacked.discovery` (macros `{#MESSAGING_DESTINATION_NAME}`, `{#MESSAGING_CONSUMER_GROUP_NAME}`); template `zorka_pulsar.yaml`.

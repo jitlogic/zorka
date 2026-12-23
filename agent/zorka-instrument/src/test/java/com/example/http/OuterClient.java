@@ -41,4 +41,13 @@ public class OuterClient implements Outer {
         }
         return status;
     }
+
+    @Override
+    public int executeBare(Map<String, String> headers, String... urls) {
+        int status = 0;
+        for (String url : urls) {
+            status = wire.send(headers != null ? headers : new HashMap<String, String>(), url);
+        }
+        return status;
+    }
 }

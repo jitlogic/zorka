@@ -40,6 +40,7 @@ public class HttpClientModule extends AgentModule {
     private static final String HC5_REQUEST = "org.apache.hc.core5.http.ClassicHttpRequest";
 
     private static final String ROUTED = "ROUTED";
+    private static final String ROUTE = "ROUTE";
     private static final String KEY = "KEY";
     private static final String ORIG = "ORIG";
     private static final String SCOPE = "SCOPE";
@@ -124,11 +125,16 @@ public class HttpClientModule extends AgentModule {
                 .include(spy.bySuperclassAndMethod(0, "org.apache.http.impl.client.CloseableHttpClient", "doExecute",
                     null, HC4_HOST, HC4_REQUEST, "org.apache.http.protocol.HttpContext"))
                 .guard(HttpModule.CLIENT_GUARD),
+            // under an outer begin point without headers or URL the attempt injects and gives the URL
             hc4Attempt(http, spy.instrument("APACHE_HTTPCLIENT_4_ATTEMPT")
-                .onEnter(spy.fetchArg(HttpModule.F_REQ, 2), http.wireBegin(HttpModule.F_REQ, headers))
+                .onEnter(spy.fetchArg(ROUTE, 1), spy.fetchArg(HttpModule.F_REQ, 2),
+                    http.whenUrlWanted(hc4RoutedUrl()),
+                    http.wireBegin(HttpModule.F_REQ, headers))
                 .include(hc4ChainEnd(spy, "MainClientExec"), hc4ChainEnd(spy, "MinimalClientExec"))),
             hc4Attempt(http, spy.instrument("APACHE_HTTPCLIENT_4_DIRECTOR_ATTEMPT")
-                .onEnter(spy.fetchArg(ROUTED, 1), routedRequest(http), http.wireBegin(HttpModule.F_REQ, headers))
+                .onEnter(spy.fetchArg(ROUTED, 1), routedRequest(http),
+                    http.whenUrlWanted(spy.subchain(spy.get(ROUTE, ROUTED, "route"), hc4RoutedUrl())),
+                    http.wireBegin(HttpModule.F_REQ, headers))
                 .include(spy.byMethod(0, "org.apache.http.impl.client.DefaultRequestDirector", "tryExecute", null,
                     "org.apache.http.impl.client.RoutedRequest", "org.apache.http.protocol.HttpContext"))),
             spy.instrument("APACHE_HTTPCLIENT_5_DO_EXECUTE")
@@ -143,7 +149,8 @@ public class HttpClientModule extends AgentModule {
                     "doExecute", null, HC5_HOST, HC5_REQUEST, "org.apache.hc.core5.http.protocol.HttpContext"))
                 .guard(HttpModule.CLIENT_GUARD),
             spy.instrument("APACHE_HTTPCLIENT_5_ATTEMPT")
-                .onEnter(spy.fetchArg(HttpModule.F_REQ, 1), http.wireBegin(HttpModule.F_REQ, headers))
+                .onEnter(spy.fetchArg(HttpModule.F_REQ, 1),
+                    http.whenUrlWanted(hc5Request(HttpModule.F_REQ)), http.wireBegin(HttpModule.F_REQ, headers))
                 .onReturn(spy.fetchRetVal(HttpModule.F_RESP), hc5Status(HttpModule.F_RESP),
                     http.clientAttr(null, "network.protocol.version", VER))
                 .onError(spy.fetchError(HttpModule.F_EX))
@@ -471,6 +478,33 @@ public class HttpClientModule extends AgentModule {
         }
         Object base = dyn.call(target, "toURI");
         return base != null ? base + uri : uri;
+    }
+
+    /**
+     * {@code METHOD} and {@code URL} of the attempt that sends {@code REQ} over the {@code HttpRoute} in {@code ROUTE}
+     * (the request itself has no {@code getTarget()} in httpclient 4.3). From 4.4 on a route fills in the default port
+     * of the scheme; it is left out of the URL, as in the URL of a request that names no port.
+     */
+    private SpyProcessor hc4RoutedUrl() {
+        SpyProcessor request = hc4Request(HttpModule.F_REQ);
+        return rec -> {
+            Object target = dyn.get(rec.get(ROUTE), "targetHost");
+            rec.put(TGT, target);
+            request.process(rec);
+            Object url = rec.get(HttpModule.F_URL);
+            Object port = dyn.get(target, "port");
+            Object scheme = dyn.get(target, "schemeName");
+            if (url != null && scheme != null && port != null
+                && port.equals(HttpModule.defaultPort(scheme.toString()))) {
+                String base = String.valueOf(dyn.call(target, "toURI"));
+                String suffix = ":" + port;
+                if (base.endsWith(suffix) && url.toString().startsWith(base + "/")) {
+                    rec.put(HttpModule.F_URL, base.substring(0, base.length() - suffix.length())
+                        + url.toString().substring(base.length()));
+                }
+            }
+            return rec;
+        };
     }
 
     /** {@code METHOD} and {@code URL} of the httpclient 5.x request in {@code reqField} (target in {@code TGT}). */

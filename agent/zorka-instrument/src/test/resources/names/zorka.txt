@@ -214,3 +214,5 @@ jetty.connections
 undertow.threads
 undertow.connections
 tls.expiry
+gen_ai.client.operation
+gen_ai.client.token

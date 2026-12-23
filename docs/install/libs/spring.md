@@ -21,6 +21,9 @@ Spring 5, 6 and 7 are always registered. The Modules provide monitoring of the f
 * Spring HTTP client - `RestTemplate` and `RestClient` requests: Module `http/spring-client`, described on the
 Probe Group page [http.client](../probes/http.client.md);
 
+* Spring AI - chat and embedding model calls: Module `libs/springai`, described on the Probe Group page
+[ai](../probes/ai.md);
+
 * Spring AMQP - RabbitMQ sends and listener deliveries: Module `messaging/rabbit`, described on the Probe Group page
 [rabbit](../probes/rabbit.md);
 

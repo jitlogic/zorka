@@ -75,6 +75,14 @@ network.protocol.name
 messaging.destination.anonymous
 messaging.message.body.size
 messaging.rabbitmq.message.delivery_tag
+gen_ai.operation.name
+gen_ai.provider.name
+gen_ai.request.model
+gen_ai.response.model
+gen_ai.usage.input_tokens
+gen_ai.usage.output_tokens
+gen_ai.response.finish_reasons
+gen_ai.token.type
 
 [values]
 messaging.system=jms
@@ -145,3 +153,5 @@ http.server.request.duration
 http.client.request.duration
 http.client.open_connections
 http.server.active_requests
+gen_ai.client.operation.duration
+gen_ai.client.token.usage

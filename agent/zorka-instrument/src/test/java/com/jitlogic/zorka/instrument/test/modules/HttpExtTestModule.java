@@ -15,7 +15,7 @@ import java.util.Map;
  * Fixture Module {@code test/http-ext}: a Module outside the {@code http} package using the HTTP span model's API,
  * on the fixture classes of {@code com.example.http}. An attribute through {@code serverAttr}, a key through
  * {@code serverKey}, the keyed {@code setServerAttr} and a route through {@code serverRoute} ({@code ExtCalls}); outer client begin points with
- * {@code CLIENT_GUARD} ({@code OuterClient}, with and without a carrier); a wire client with {@code WIRE_GUARD}
+ * {@code CLIENT_GUARD} ({@code OuterClient}, with and without a carrier, and without URL and method); a wire client with {@code WIRE_GUARD}
  * ({@code WireClient}, also the deferred form and the deferred one that counts no attempt); keyed client requests and claimed keys ({@code KeyedCalls}, driven by
  * {@code NestedCalls}).
  */
@@ -97,6 +97,12 @@ public class HttpExtTestModule extends AgentModule {
                 .onError(spy.fetchError(HttpModule.F_EX))
                 .onSubmit(http.clientEnd())
                 .include(spy.byMethod(OUTER, "executeNoHeaders"))
+                .guard(HttpModule.CLIENT_GUARD),
+            spy.instrument("HTTP_EXT_OUTER_BARE")
+                .onEnter(http.clientBegin(null, null))
+                .onError(spy.fetchError(HttpModule.F_EX))
+                .onSubmit(http.clientEnd())
+                .include(spy.byMethod(OUTER, "executeBare"))
                 .guard(HttpModule.CLIENT_GUARD),
             spy.instrument("HTTP_EXT_WIRE")
                 .onEnter(spy.fetchArg(HttpModule.F_REQ, 1), spy.fetchArg(HttpModule.F_URL, 2),

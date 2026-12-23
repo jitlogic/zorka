@@ -1,0 +1,66 @@
+group ai optional=no enabled=yes
+group http.client optional=no enabled=yes
+group http.server optional=no enabled=yes
+metric call gen_ai.client.operation.duration unit=s zabbix=gen_ai.client.operation labels=gen_ai.operation.name,gen_ai.provider.name,gen_ai.request.model group=ai
+metric call http.client.request.duration unit=s zabbix=http.client labels=http.request.method,server.address,http.response.status_code group=http.client
+metric call http.server.request.duration unit=s zabbix=http.server labels=http.request.method,http.route,http.response.status_code group=http.server
+metric call http.server.stream.duration unit=s zabbix=http.server.stream labels=http.request.method,http.route,http.response.stream.close group=http.server
+metric counter gen_ai.client.token.usage unit={token} zabbix=gen_ai.client.token labels=gen_ai.operation.name,gen_ai.provider.name,gen_ai.request.model,gen_ai.token.type group=ai
+metric gauge http.server.active_requests unit={request} zabbix=http.server.active_requests labels= group=http.server
+requires http
+requires tracer
+sdef SERVLET_HTTP chain ENTER: custom | custom
+sdef SERVLET_HTTP chain ERROR: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
+sdef SERVLET_HTTP chain RETURN: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
+sdef SERVLET_HTTP chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | GetterProcessor{attrChain=["remoteUser"], dstField="USER", srcField="REQ"} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"servlet.info"="${THIS.servletInfo}"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"enduser.id"="USER"}, traceId="<null>", type=1}]}
+sdef SERVLET_HTTP group http.server
+sdef SERVLET_HTTP guard http.server
+sdef SERVLET_HTTP match 500: jakarta.servlet.Servlet/service  (Ljakarta/servlet/ServletRequest;Ljakarta/servlet/ServletResponse;**)V, [a=0x0000,f=0x101c]
+sdef SERVLET_HTTP match 500: javax.servlet.Servlet/service  (Ljavax/servlet/ServletRequest;Ljavax/servlet/ServletResponse;**)V, [a=0x0000,f=0x101c]
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(REQ, 1)
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(RESP, 2)
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(THIS, 0)
+sdef SERVLET_HTTP probe ENTER SpyTimeProbe(T1)
+sdef SERVLET_HTTP probe ERROR SpyReturnProbe(EX)
+sdef SERVLET_HTTP probe ERROR SpyTimeProbe(T2)
+sdef SERVLET_HTTP probe RETURN SpyTimeProbe(T2)
+sdef SPRING_AI_CHAT chain ENTER: ConstValProcessor{dst="AI_OP", val="chat"} | ConstValProcessor{dst="HTTP_HIDE_MESSAGE", val=true} | custom | StringFormatProcessor{dstField="AI_REQ_MODEL", expr="${AI_REQ.options.model|THIS.options.model|THIS.defaultOptions.model}", len=-1} | custom | custom | custom | custom | custom
+sdef SPRING_AI_CHAT chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${EX.class.name}", len=-1}
+sdef SPRING_AI_CHAT chain RETURN: StringFormatProcessor{dstField="AI_RSP_MODEL", expr="${AI_RSP.metadata.model}", len=-1} | StringFormatProcessor{dstField="AI_INPUT", expr="${AI_RSP.metadata.usage.promptTokens}", len=-1} | StringFormatProcessor{dstField="AI_OUTPUT", expr="${AI_RSP.metadata.usage.completionTokens}", len=-1} | StringFormatProcessor{dstField="AI_FINISH", expr="${AI_RSP.result.metadata.finishReason}", len=-1} | custom | custom | custom | custom | custom | custom
+sdef SPRING_AI_CHAT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | CallStatsProcessor{labelFields=["AI_OP", "AI_PROVIDER", "AI_REQ_MODEL"], timeField="T"}
+sdef SPRING_AI_CHAT group ai
+sdef SPRING_AI_CHAT guard http.client
+sdef SPRING_AI_CHAT match 500: org.springframework.ai.chat.model.ChatModel/call  (Lorg/springframework/ai/chat/prompt/Prompt;)Lorg/springframework/ai/chat/model/ChatResponse;, [a=0x0000,f=0x101c]
+sdef SPRING_AI_CHAT probe ENTER SpyArgProbe(AI_REQ, 1)
+sdef SPRING_AI_CHAT probe ENTER SpyArgProbe(THIS, 0)
+sdef SPRING_AI_CHAT probe ENTER SpyTimeProbe(T1)
+sdef SPRING_AI_CHAT probe ERROR SpyReturnProbe(EX)
+sdef SPRING_AI_CHAT probe ERROR SpyTimeProbe(T2)
+sdef SPRING_AI_CHAT probe RETURN SpyReturnProbe(AI_RSP)
+sdef SPRING_AI_CHAT probe RETURN SpyTimeProbe(T2)
+sdef SPRING_AI_EMBEDDING chain ENTER: ConstValProcessor{dst="AI_OP", val="embeddings"} | ConstValProcessor{dst="HTTP_HIDE_MESSAGE", val=true} | custom | StringFormatProcessor{dstField="AI_REQ_MODEL", expr="${AI_REQ.options.model|THIS.options.model|THIS.defaultOptions.model}", len=-1} | custom | custom | custom | custom | custom
+sdef SPRING_AI_EMBEDDING chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${EX.class.name}", len=-1}
+sdef SPRING_AI_EMBEDDING chain RETURN: StringFormatProcessor{dstField="AI_RSP_MODEL", expr="${AI_RSP.metadata.model}", len=-1} | StringFormatProcessor{dstField="AI_INPUT", expr="${AI_RSP.metadata.usage.promptTokens}", len=-1} | custom | custom | custom | custom
+sdef SPRING_AI_EMBEDDING chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | CallStatsProcessor{labelFields=["AI_OP", "AI_PROVIDER", "AI_REQ_MODEL"], timeField="T"}
+sdef SPRING_AI_EMBEDDING group ai
+sdef SPRING_AI_EMBEDDING guard http.client
+sdef SPRING_AI_EMBEDDING match 500: org.springframework.ai.embedding.EmbeddingModel/call  (Lorg/springframework/ai/embedding/EmbeddingRequest;)Lorg/springframework/ai/embedding/EmbeddingResponse;, [a=0x0000,f=0x101c]
+sdef SPRING_AI_EMBEDDING probe ENTER SpyArgProbe(AI_REQ, 1)
+sdef SPRING_AI_EMBEDDING probe ENTER SpyArgProbe(THIS, 0)
+sdef SPRING_AI_EMBEDDING probe ENTER SpyTimeProbe(T1)
+sdef SPRING_AI_EMBEDDING probe ERROR SpyReturnProbe(EX)
+sdef SPRING_AI_EMBEDDING probe ERROR SpyTimeProbe(T2)
+sdef SPRING_AI_EMBEDDING probe RETURN SpyReturnProbe(AI_RSP)
+sdef SPRING_AI_EMBEDDING probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger org.springframework.ai

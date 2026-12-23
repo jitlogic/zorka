@@ -90,6 +90,47 @@ public class HttpClientClaimUnitTest {
     }
 
     @Test
+    public void anOuterRequestWithoutUrlTakesItFromTheFirstClaimedKeyAndCountsTheKeysAsAttempts() {
+        f = new KeyedClientFixture(true);
+        final Object first = new Object(), second = new Object();
+        final Map<String, String> h1 = new HashMap<String, String>(), h2 = new HashMap<String, String>();
+        f.server(() -> f.bare(() -> {
+            f.begin(first, "http://svc:81/a?secret=1", h1);
+            f.begin(first, "http://svc:81/a?secret=1", h1);
+            f.end(first, 503, null);
+            f.begin(second, "http://other/b", h2);
+            f.end(second, 200, null);
+            return null;
+        }));
+
+        TraceRecord span = onlyClientSpan();
+        Map<String, Object> attrs = f.attrs(span);
+        assertEquals("http://svc:81/a", attrs.get("url.full"));
+        assertEquals("svc", attrs.get("server.address"));
+        assertEquals(81, attrs.get("server.port"));
+        assertEquals("GET", attrs.get("http.request.method"));
+        assertEquals("200", attrs.get("http.response.status_code"));
+        assertEquals(1, attrs.get("http.request.resend_count"));
+        assertEquals(span.getMarker().getDstate().getSpanIdHex(), h1.get("traceparent").split("-")[2]);
+        assertEquals(h1, h2);
+        assertEquals(1L, f.zabbix("http.client.calls[GET,svc,200]"));
+    }
+
+    @Test
+    public void aClaimedKeyThatCountsItsOwnAttemptIsNoResend() {
+        f = new KeyedClientFixture(true);
+        final Object conn = new Object();
+        f.server(() -> f.bare(() -> {
+            f.begin(conn, "http://svc/a", null);
+            f.attempt(conn);
+            f.end(conn, 200, null);
+            return null;
+        }));
+
+        assertNull(f.attrs(onlyClientSpan()).get("http.request.resend_count"));
+    }
+
+    @Test
     public void claimsAreBoundedByTracerAsyncMax() {
         f = new KeyedClientFixture(true, "tracer.async.max", "1");
         final Object a = new Object(), b = new Object();

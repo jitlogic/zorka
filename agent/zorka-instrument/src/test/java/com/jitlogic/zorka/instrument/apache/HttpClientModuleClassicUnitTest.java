@@ -4,6 +4,7 @@ import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.instrument.apache.fake.ApacheFakes.Hc4Host;
 import com.jitlogic.zorka.instrument.apache.fake.ApacheFakes.Hc4Request;
 import com.jitlogic.zorka.instrument.apache.fake.ApacheFakes.Hc4Response;
+import com.jitlogic.zorka.instrument.apache.fake.ApacheFakes.Hc4Route;
 import com.jitlogic.zorka.instrument.apache.fake.ApacheFakes.Hc4RoutedRequest;
 import com.jitlogic.zorka.instrument.apache.fake.ApacheFakes.Hc5Host;
 import com.jitlogic.zorka.instrument.apache.fake.ApacheFakes.Hc5Request;
@@ -63,7 +64,12 @@ public class HttpClientModuleClassicUnitTest {
         abstract Object doExecute(Object host, Object req, NestedCalls.Body body);
 
         /** One attempt sending {@code req}, the request argument of {@code MainClientExec#execute}. */
-        abstract Object attempt(Object req, int status);
+        Object attempt(Object req, int status) {
+            return attempt(null, req, status);
+        }
+
+        /** {@link #attempt(Object, int)} to a target: the route of httpclient 4.x (5.x has it in the request). */
+        abstract Object attempt(Hc4Host target, Object req, int status);
 
         Object attempt(int status) {
             return attempt(null, status);
@@ -113,18 +119,22 @@ public class HttpClientModuleClassicUnitTest {
         }
 
         @Override
-        Object attempt(Object req, int status) {
+        Object attempt(Hc4Host target, Object req, int status) {
             return f.call("APACHE_HTTPCLIENT_4_ATTEMPT", "org.apache.http.impl.execchain.MainClientExec", "execute",
-                new Object[]{null, null, req, null, null}, () -> response(status));
+                new Object[]{null, route(target), req, null, null}, () -> response(status));
+        }
+
+        Hc4Route route(Hc4Host target) {
+            return target != null ? new Hc4Route(target) : null;
         }
     }
 
     /** httpclient 4.x {@code DefaultHttpClient}: no exec chain, its request director makes the attempts. */
     private final Version hc4Director = new Hc4("hc4 director") {
         @Override
-        Object attempt(Object req, int status) {
+        Object attempt(Hc4Host target, Object req, int status) {
             return f.call("APACHE_HTTPCLIENT_4_DIRECTOR_ATTEMPT", "org.apache.http.impl.client.DefaultRequestDirector",
-                "tryExecute", new Object[]{null, new Hc4RoutedRequest(req), null}, () -> response(status));
+                "tryExecute", new Object[]{null, new Hc4RoutedRequest(req, route(target)), null}, () -> response(status));
         }
     };
 
@@ -157,7 +167,7 @@ public class HttpClientModuleClassicUnitTest {
         }
 
         @Override
-        Object attempt(Object req, int status) {
+        Object attempt(Hc4Host target, Object req, int status) {
             return f.call("APACHE_HTTPCLIENT_5_ATTEMPT", "org.apache.hc.client5.http.impl.classic.MainClientExec",
                 "execute", new Object[]{null, req, null, null}, () -> response(status));
         }
@@ -250,6 +260,76 @@ public class HttpClientModuleClassicUnitTest {
             assertEquals(v.name, 1L, f.zabbix("http.client.calls[]"));
             assertEquals(v.name, 1, f.calls.spans().stream().filter(s -> "SPRING_WEB_HTTP_CLIENT".equals(s.sdef)).count());
             assertEquals(v.name, 0, f.calls.spans().stream().filter(s -> s.sdef.startsWith("APACHE_")).count());
+            f.close();
+            f = null;
+        }
+    }
+
+    @Test
+    public void underAnOuterRequestWithoutHeadersAndUrlEachAttemptInjectsAndTheFirstGivesTheUrl() {
+        for (Version v : attemptProbes()) {
+            final Object[] reqs = v == hc5
+                ? new Object[]{new Hc5Request("POST", "http", "svc:8080", "/v1/a?k=1"), new Hc5Request("GET", "http", "other", "/b")}
+                : new Object[]{new Hc4Request("POST", "/v1/a?k=1"), new Hc4Request("GET", "/b")};
+            f = new KeyedClientFixture(true, new String[]{"http", "apache/httpclient", "test/http-ext"},
+                new String[0]);
+            f.server(() -> f.bare(() -> {
+                v.attempt(new Hc4Host("http", "svc", 8080), reqs[0], 302);
+                return v.attempt(new Hc4Host("http", "other", 80), reqs[1], 200);
+            }));
+
+            TraceRecord span = onlyClientSpan();
+            Map<String, Object> attrs = f.attrs(span);
+            assertEquals(v.name, "http://svc:8080/v1/a", attrs.get("url.full"));
+            assertEquals(v.name, "svc", attrs.get("server.address"));
+            assertEquals(v.name, 8080, attrs.get("server.port"));
+            assertEquals(v.name, "POST", attrs.get("http.request.method"));
+            assertEquals(v.name, "200", attrs.get("http.response.status_code"));
+            assertEquals(v.name, 1, attrs.get("http.request.resend_count"));
+            for (Object r : reqs) {
+                assertEquals(v.name, 1, ((Message) r).headers.size());
+                assertEquals(v.name, span.getMarker().getDstate().getSpanIdHex(),
+                    ((Message) r).value("traceparent").split("-")[2]);
+            }
+            f.close();
+            f = null;
+        }
+    }
+
+    @Test
+    public void theDefaultPortTheRouteFillsInIsNotInTheUrl() {
+        for (Version v : new Version[]{hc4, hc4Director}) {
+            for (String uri : new String[]{"/v1/a", "https://svc/v1/a"}) {
+                f = new KeyedClientFixture(true, new String[]{"http", "apache/httpclient", "test/http-ext"},
+                    new String[0]);
+                f.server(() -> f.bare(() -> v.attempt(new Hc4Host("https", "svc", -1), new Hc4Request("GET", uri), 200)));
+
+                Map<String, Object> attrs = f.attrs(onlyClientSpan());
+                assertEquals(v.name, "https://svc/v1/a", attrs.get("url.full"));
+                assertEquals(v.name, "svc", attrs.get("server.address"));
+                assertEquals(v.name, 443, attrs.get("server.port"));
+                f.close();
+                f = null;
+            }
+        }
+    }
+
+    /** HttpClient 5 connects ({@code ConnectExec}) before {@code MainClientExec}: a refused connection has no attempt. */
+    @Test
+    public void aConnectFailureUnderAnOuterRequestWithoutUrlIsAFailedCall() {
+        for (Version v : versions()) {
+            f = new KeyedClientFixture(true, new String[]{"http", "apache/httpclient", "test/http-ext"},
+                new String[0]);
+            try {
+                f.bare(() -> v.doExecute(v.host(), v.request("/v1/a"), () -> {
+                    throw new java.net.ConnectException("refused");
+                }));
+                fail(v.name + ": the exception was swallowed");
+            } catch (IllegalStateException e) {
+                assertTrue(v.name, e.getCause() instanceof java.net.ConnectException);
+            }
+            assertEquals(v.name, 1L, f.zabbix("http.client.errors[]"));
+            assertEquals(v.name, 1L, f.zabbix("http.client.calls[]"));
             f.close();
             f = null;
         }

@@ -132,6 +132,11 @@ public final class KeyedClientFixture implements AutoCloseable {
         }
     }
 
+    /** An outer client request without carrier, URL and method ({@code HTTP_EXT_OUTER_BARE}) running the body. */
+    public Object bare(NestedCalls.Body body) {
+        return call("HTTP_EXT_OUTER_BARE", "com.example.http.OuterClient", "executeBare", new Object[]{null}, body);
+    }
+
     /** A deferred wire client call ({@code HTTP_EXT_WIRE_DEFERRED}) on the request {@code req}, running the body. */
     Object deferred(Map<String, String> req, String url, NestedCalls.Body body) {
         try {
