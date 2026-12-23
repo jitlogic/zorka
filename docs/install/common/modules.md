@@ -182,6 +182,9 @@ class name prefixes of the common drivers and pools; replaces `sql`, `jdbc/db2`,
 `jdbc/mysql`, `jdbc/oracle`, `jdbc/pgsql` and `jdbc/wasjdbc`, which are aliases of it now (one warning each); options:
 [SQL](../probes/jdbc.md);
 
+* `db/cache` - hits, misses and writes of Spring caches, per cache (Probe Group `cache`); Module Trigger:
+`org.springframework.cache.`; options: [Cache](../probes/cache.md);
+
 * `ldap` - JNDI LDAP client tracing; Module Triggers: `javax.naming.directory.InitialDirContext`,
 `javax.naming.spi.NamingManager`; options: [LDAP](../probes/ldap.md);
 

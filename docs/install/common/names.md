@@ -183,6 +183,12 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `async.queue.wait`: milliseconds an `@Async` call waited between its submission and its start, on its `async` Span.
 
+* `cache.name`: the name of a Spring cache (`Cache.getName()`), on the current Span of a counted cache call, the last call of the Span winning; also a label of `cache.requests` and `cache.operations` (see `cache`). OpenTelemetry has no cache convention.
+
+* `cache.result`: the result of the last cache request of a Span, `hit` or `miss`; also a label of `cache.requests`.
+
+* `cache.operation.name`: the kind of a cache write, `put`, `evict` or `clear`; a label of `cache.operations` only, not a Span attribute.
+
 * `messaging.amqp.disposition`: the outcome of an AMQP 1.0 delivery: on a settle Span the peer's outcome (`accepted`, `rejected`, `released`, `modified`, `transactional`; `settled` without one, or when the application settled first; only `rejected`, `released` and `modified` are errors), `presettled` on the publish Span of a pre-settled send; on a consumer Span the disposition the application or the listener container gave (`accepted`, `released`, `rejected`, `modified`). Probe Group `rabbit` (RabbitMQ AMQP 1.0 client) sets it on the `process` root: `accepted`, `discarded` or `requeued` (the latter two are errors).
 
 * `messaging.pulsar.message.redelivery_count`: Pulsar: how often a message was delivered before (`Message.getRedeliveryCount()`), on its `process` or `receive` Span when above 0 (OpenTelemetry has no attribute for it).
@@ -358,6 +364,10 @@ RSocket.
 
 * `executor.rejected`: the tasks a Spring executor refused with a `TaskRejectedException` (`{task}`), per `executor.name` (a counter; Zabbix family `executor.rejected`).
 
+* `cache.requests`: requests to Spring caches (`{request}`), per `cache.name` and `cache.result` (`hit`, `miss`) (a counter; Zabbix family `cache.requests`).
+
+* `cache.operations`: writes to Spring caches (`{operation}`), per `cache.name` and `cache.operation.name` (`put`, `evict`, `clear`) (a counter; Zabbix family `cache.operations`).
+
 ## Zabbix key families
 
 * `messaging.process`: keys of `messaging.process.duration`, labels `messaging.system`, `messaging.operation.name`, `messaging.destination.name`, `messaging.consumer.group.name`: `messaging.process.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<operation>,<destination>,<group>]`, `messaging.process.discovery` with macros `{#MESSAGING_SYSTEM}`, `{#MESSAGING_OPERATION_NAME}`, `{#MESSAGING_DESTINATION_NAME}`, `{#MESSAGING_CONSUMER_GROUP_NAME}`; empty or missing arguments mean any; template `zorka_messaging.yaml`.
@@ -469,6 +479,10 @@ RSocket.
 * `executor`: `executor.<stat>[<executor>]` with the statistics `active`, `size`, `max`, `queue` and `completed` (metrics `executor.active`, `executor.pool.size`, `executor.pool.max`, `executor.queue`, `executor.completed`) and `executor.discovery` (macro `{#NAME}`); template `zorka_async.yaml`.
 
 * `executor.rejected`: `executor.rejected.count[<executor>]` (metric `executor.rejected`) and `executor.rejected.discovery` (macro `{#NAME}`); template `zorka_async.yaml`.
+
+* `cache.requests`: `cache.requests.count[<name>,<result>]` (metric `cache.requests`) and `cache.requests.discovery` (macros `{#NAME}`, `{#RESULT}`); template `zorka_cache.yaml`.
+
+* `cache.operations`: `cache.operations.count[<name>,<operation>]` (metric `cache.operations`) and `cache.operations.discovery` (macros `{#CACHE_NAME}`, `{#CACHE_OPERATION_NAME}`); template `zorka_cache.yaml`.
 
 ## Trace Types
 

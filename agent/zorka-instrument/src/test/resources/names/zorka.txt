@@ -96,6 +96,9 @@ undertow.listener.name
 tls.bundle.name
 executor.name
 async.queue.wait
+cache.name
+cache.result
+cache.operation.name
 
 [values]
 messaging.destination.name=(temporary)
@@ -173,6 +176,8 @@ executor.pool.max
 executor.queue
 executor.completed
 executor.rejected
+cache.requests
+cache.operations
 
 [zabbix]
 messaging.process
@@ -230,3 +235,5 @@ gen_ai.client.operation
 gen_ai.client.token
 executor
 executor.rejected
+cache.requests
+cache.operations

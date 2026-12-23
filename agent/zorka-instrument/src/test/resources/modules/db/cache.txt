@@ -1,0 +1,99 @@
+group cache optional=no enabled=yes
+metric counter cache.operations unit={operation} zabbix=cache.operations labels=cache.name,cache.operation.name group=cache
+metric counter cache.requests unit={request} zabbix=cache.requests labels=cache.name,cache.result group=cache
+requires tracer
+sdef CACHE_ASPECT chain ENTER: GetterProcessor{attrChain=["methodName"], dstField="METHOD", srcField=".CTX"} | custom
+sdef CACHE_ASPECT chain ERROR: custom
+sdef CACHE_ASPECT chain RETURN: custom
+sdef CACHE_ASPECT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef CACHE_ASPECT group cache
+sdef CACHE_ASPECT match 500: org.springframework.cache.interceptor.CacheAspectSupport/execute  (Lorg/springframework/cache/interceptor/CacheOperationInvoker;Ljava/lang/Object;Ljava/lang/reflect/Method;[Ljava/lang/Object;)**, [a=0x0000,f=0x0019]
+sdef CACHE_ASPECT match 500: org.springframework.cache.interceptor.CacheAspectSupport/invokeOperation  (Lorg/springframework/cache/interceptor/CacheOperationInvoker;)**, [a=0x0000,f=0x0019]
+sdef CACHE_ASPECT probe ENTER SpyTimeProbe(T1)
+sdef CACHE_ASPECT probe ERROR SpyTimeProbe(T2)
+sdef CACHE_ASPECT probe RETURN SpyTimeProbe(T2)
+sdef CACHE_CLEAR chain ENTER: custom
+sdef CACHE_CLEAR chain ERROR: custom
+sdef CACHE_CLEAR chain RETURN: custom | TraceAttrProcessor{attrs={"cache.name"="CACHE_NAME"}, traceId="<null>", type=1}
+sdef CACHE_CLEAR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef CACHE_CLEAR group cache
+sdef CACHE_CLEAR match 500: org.springframework.cache.Cache/clear  ()**, [a=0x0001,f=0x101c]
+sdef CACHE_CLEAR match 500: org.springframework.cache.Cache/invalidate  ()**, [a=0x0001,f=0x0019]
+sdef CACHE_CLEAR match 500: org.springframework.cache.Cache/invalidate  ()**, [a=0x0001,f=0x101c]
+sdef CACHE_CLEAR probe ENTER SpyArgProbe(THIS, 0)
+sdef CACHE_CLEAR probe ENTER SpyTimeProbe(T1)
+sdef CACHE_CLEAR probe ERROR SpyTimeProbe(T2)
+sdef CACHE_CLEAR probe RETURN SpyTimeProbe(T2)
+sdef CACHE_EVICT chain ENTER: custom
+sdef CACHE_EVICT chain ERROR: custom
+sdef CACHE_EVICT chain RETURN: custom | TraceAttrProcessor{attrs={"cache.name"="CACHE_NAME"}, traceId="<null>", type=1}
+sdef CACHE_EVICT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef CACHE_EVICT group cache
+sdef CACHE_EVICT match 500: org.springframework.cache.Cache/evict  (Ljava/lang/Object;)**, [a=0x0001,f=0x101c]
+sdef CACHE_EVICT match 500: org.springframework.cache.Cache/evictIfPresent  (Ljava/lang/Object;)**, [a=0x0001,f=0x0019]
+sdef CACHE_EVICT match 500: org.springframework.cache.Cache/evictIfPresent  (Ljava/lang/Object;)**, [a=0x0001,f=0x101c]
+sdef CACHE_EVICT probe ENTER SpyArgProbe(THIS, 0)
+sdef CACHE_EVICT probe ENTER SpyTimeProbe(T1)
+sdef CACHE_EVICT probe ERROR SpyTimeProbe(T2)
+sdef CACHE_EVICT probe RETURN SpyTimeProbe(T2)
+sdef CACHE_GET chain ENTER: custom
+sdef CACHE_GET chain ERROR: custom
+sdef CACHE_GET chain RETURN: custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"cache.name"="CACHE_NAME"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"cache.result"="CACHE_RESULT"}, traceId="<null>", type=1}]}
+sdef CACHE_GET chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef CACHE_GET group cache
+sdef CACHE_GET match 500: org.springframework.cache.Cache/get  (Ljava/lang/Object;)**, [a=0x0001,f=0x101c]
+sdef CACHE_GET match 500: org.springframework.cache.Cache/get  (Ljava/lang/Object;Ljava/lang/Class;)**, [a=0x0001,f=0x101c]
+sdef CACHE_GET probe ENTER SpyArgProbe(THIS, 0)
+sdef CACHE_GET probe ENTER SpyTimeProbe(T1)
+sdef CACHE_GET probe ERROR SpyTimeProbe(T2)
+sdef CACHE_GET probe RETURN SpyReturnProbe(RET)
+sdef CACHE_GET probe RETURN SpyTimeProbe(T2)
+sdef CACHE_GET_LOADER chain ENTER: custom
+sdef CACHE_GET_LOADER chain ERROR: custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"cache.name"="CACHE_NAME"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"cache.result"="CACHE_RESULT"}, traceId="<null>", type=1}]}
+sdef CACHE_GET_LOADER chain RETURN: custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"cache.name"="CACHE_NAME"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"cache.result"="CACHE_RESULT"}, traceId="<null>", type=1}]}
+sdef CACHE_GET_LOADER chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef CACHE_GET_LOADER group cache
+sdef CACHE_GET_LOADER match 500: org.springframework.cache.Cache/get  (Ljava/lang/Object;Ljava/util/concurrent/Callable;)**, [a=0x0001,f=0x101c]
+sdef CACHE_GET_LOADER probe ENTER SpyArgProbe(THIS, 0)
+sdef CACHE_GET_LOADER probe ENTER SpyTimeProbe(T1)
+sdef CACHE_GET_LOADER probe ERROR SpyTimeProbe(T2)
+sdef CACHE_GET_LOADER probe RETURN SpyTimeProbe(T2)
+sdef CACHE_PUT chain ENTER: custom
+sdef CACHE_PUT chain ERROR: custom
+sdef CACHE_PUT chain RETURN: custom | TraceAttrProcessor{attrs={"cache.name"="CACHE_NAME"}, traceId="<null>", type=1}
+sdef CACHE_PUT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef CACHE_PUT group cache
+sdef CACHE_PUT match 500: org.springframework.cache.Cache/put  (Ljava/lang/Object;Ljava/lang/Object;)**, [a=0x0001,f=0x101c]
+sdef CACHE_PUT match 500: org.springframework.cache.Cache/putIfAbsent  (Ljava/lang/Object;Ljava/lang/Object;)**, [a=0x0001,f=0x0019]
+sdef CACHE_PUT match 500: org.springframework.cache.Cache/putIfAbsent  (Ljava/lang/Object;Ljava/lang/Object;)**, [a=0x0001,f=0x101c]
+sdef CACHE_PUT probe ENTER SpyArgProbe(THIS, 0)
+sdef CACHE_PUT probe ENTER SpyTimeProbe(T1)
+sdef CACHE_PUT probe ERROR SpyTimeProbe(T2)
+sdef CACHE_PUT probe RETURN SpyReturnProbe(RET)
+sdef CACHE_PUT probe RETURN SpyTimeProbe(T2)
+sdef CACHE_RETRIEVE chain ENTER: GetterProcessor{attrChain=["methodSignature"], dstField="SIGNATURE", srcField=".CTX"} | custom
+sdef CACHE_RETRIEVE chain ERROR: custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"cache.name"="CACHE_NAME"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"cache.result"="CACHE_RESULT"}, traceId="<null>", type=1}]}
+sdef CACHE_RETRIEVE chain RETURN: custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"cache.name"="CACHE_NAME"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"cache.result"="CACHE_RESULT"}, traceId="<null>", type=1}]}
+sdef CACHE_RETRIEVE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef CACHE_RETRIEVE group cache
+sdef CACHE_RETRIEVE match 500: org.springframework.cache.Cache/retrieve  (Ljava/lang/Object;)**, [a=0x0001,f=0x0019]
+sdef CACHE_RETRIEVE match 500: org.springframework.cache.Cache/retrieve  (Ljava/lang/Object;)**, [a=0x0001,f=0x101c]
+sdef CACHE_RETRIEVE match 500: org.springframework.cache.Cache/retrieve  (Ljava/lang/Object;Ljava/util/function/Supplier;)**, [a=0x0001,f=0x0019]
+sdef CACHE_RETRIEVE match 500: org.springframework.cache.Cache/retrieve  (Ljava/lang/Object;Ljava/util/function/Supplier;)**, [a=0x0001,f=0x101c]
+sdef CACHE_RETRIEVE probe ENTER SpyArgProbe(THIS, 0)
+sdef CACHE_RETRIEVE probe ENTER SpyTimeProbe(T1)
+sdef CACHE_RETRIEVE probe ERROR SpyTimeProbe(T2)
+sdef CACHE_RETRIEVE probe RETURN SpyReturnProbe(RET)
+sdef CACHE_RETRIEVE probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger org.springframework.cache.

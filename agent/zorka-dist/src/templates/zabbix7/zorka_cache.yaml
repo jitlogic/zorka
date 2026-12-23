@@ -1,0 +1,89 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix families cache.requests, cache.operations (Probe Group cache).
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: c256f84df4884e4a8012119c7d0ba42d
+    template: Zorka cache
+    name: Zorka cache
+    description: 'Requests and writes of Spring caches: Zabbix families cache.requests, cache.operations. Passive checks: link either this template or "Zorka cache active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 2d091033a0ab4ec3a575c4b7a3a35c32
+      name: cache.requests requests
+      key: cache.requests.count[]
+      history: 10d
+    - uuid: 4d86c845367c453ca285f106889b10be
+      name: cache.operations operations
+      key: cache.operations.count[]
+      history: 10d
+    discovery_rules:
+    - uuid: 3abdbf55d78b466e898f3dcb9c11afba
+      name: cache.requests discovery
+      key: cache.requests.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of cache.requests: cache.name, cache.result.'
+      item_prototypes:
+      - uuid: 368848801b4248a9ae1ffe2006b9a051
+        name: cache.requests requests {#NAME} {#RESULT}
+        key: cache.requests.count[{#NAME},{#RESULT}]
+        history: 10d
+    - uuid: 36a30d62c0954d1ca563358d3d36af62
+      name: cache.operations discovery
+      key: cache.operations.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of cache.operations: cache.name, cache.operation.name.'
+      item_prototypes:
+      - uuid: 1e576106a856481b806267d38c0a6286
+        name: cache.operations operations {#CACHE_NAME} {#CACHE_OPERATION_NAME}
+        key: cache.operations.count[{#CACHE_NAME},{#CACHE_OPERATION_NAME}]
+        history: 10d
+  - uuid: a7fc67c375e24781b7ddab35ee8b4bfc
+    template: Zorka cache active
+    name: Zorka cache active
+    description: 'Requests and writes of Spring caches: Zabbix families cache.requests, cache.operations. Active checks: link either this template or "Zorka cache", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 3a1109f3a7e44e5bb4ba5d0fc47e23a0
+      name: cache.requests requests
+      type: ZABBIX_ACTIVE
+      key: cache.requests.count[]
+      history: 10d
+    - uuid: a06ef9f921334c4f823eb1f9508a4d9f
+      name: cache.operations operations
+      type: ZABBIX_ACTIVE
+      key: cache.operations.count[]
+      history: 10d
+    discovery_rules:
+    - uuid: a2ee23940dbe4c2e935669eea17ac269
+      name: cache.requests discovery
+      type: ZABBIX_ACTIVE
+      key: cache.requests.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of cache.requests: cache.name, cache.result.'
+      item_prototypes:
+      - uuid: 71328fef24ec46ac9ff3695b3416fc72
+        name: cache.requests requests {#NAME} {#RESULT}
+        type: ZABBIX_ACTIVE
+        key: cache.requests.count[{#NAME},{#RESULT}]
+        history: 10d
+    - uuid: 6f2a28de524f45319d3663d8ba156b03
+      name: cache.operations discovery
+      type: ZABBIX_ACTIVE
+      key: cache.operations.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of cache.operations: cache.name, cache.operation.name.'
+      item_prototypes:
+      - uuid: 8252c404837a4fd18517fa9284bebae4
+        name: cache.operations operations {#CACHE_NAME} {#CACHE_OPERATION_NAME}
+        type: ZABBIX_ACTIVE
+        key: cache.operations.count[{#CACHE_NAME},{#CACHE_OPERATION_NAME}]
+        history: 10d
