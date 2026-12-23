@@ -188,3 +188,4 @@ tools.jackson.databind.introspect|AnnotationMap|merge|(Ltools/jackson/databind/i
 tools.jackson.databind.introspect|AnnotatedClass|resolveType|(Ljava/lang/reflect/Type;)Ltools/jackson/databind/JavaType;
 tools.jackson.databind.introspect|AnnotationCollector$EmptyCollector|asAnnotationMap|()Ltools/jackson/databind/introspect/AnnotationMap;
 tools.jackson.databind.type|TypeFactory|resolveMemberType|(Ljava/lang/reflect/Type;Ltools/jackson/databind/type/TypeBindings;)Ltools/jackson/databind/JavaType;
+tools.jackson.databind.deser.bean|BeanPropertyMap|initMatcher|(Ltools/jackson/core/TokenStreamFactory;)Ltools/jackson/databind/deser/bean/BeanPropertyMap;

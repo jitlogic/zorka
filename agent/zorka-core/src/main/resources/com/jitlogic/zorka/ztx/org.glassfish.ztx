@@ -1,0 +1,3 @@
+org.glassfish.hk2.utilities.general.internal|WeakHashLRUImpl|releaseMatching|(Lorg/glassfish/hk2/utilities/cache/CacheKeyFilter;)V
+org.glassfish.hk2.utilities.reflection|ReflectionHelper|getRawClass|(Ljava/lang/reflect/Type;)Ljava/lang/Class;
+org.glassfish.jaxb.runtime.v2.model.annotation|LocatableAnnotation|create|(Ljava/lang/annotation/Annotation;Lorg/glassfish/jaxb/core/v2/model/annotation/Locatable;)Ljava/lang/annotation/Annotation;

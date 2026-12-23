@@ -73,6 +73,7 @@ org.eclipse.gemini.ztx
 org.eclipse.jdt.ztx
 org.eclipse.jetty.ztx
 org.exoplatform.ztx
+org.glassfish.ztx
 org.hibernate.ztx
 org.hsqldb.ztx
 org.htmlparser.ztx
@@ -81,6 +82,7 @@ org.jboss.ztx
 org.jibx.ztx
 org.joda.ztx
 org.json.ztx
+org.jvnet.ztx
 org.mozilla.javascript.ztx
 org.objectweb.asm.ztx
 org.openxmlformats.ztx

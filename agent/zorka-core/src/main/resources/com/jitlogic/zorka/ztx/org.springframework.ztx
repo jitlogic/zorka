@@ -1840,3 +1840,17 @@ org.springframework.boot.loader.jar|JarFileEntries$EntryIterator|next|()Lorg/spr
 org.springframework.core.annotation|SynthesizedMergedAnnotationInvocationHandler|invoke|(Ljava/lang/Object;Ljava/lang/reflect/Method;[Ljava/lang/Object;)Ljava/lang/Object;
 org.springframework.core.io.support|SpringFactoriesLoader$Factories|byType|()Ljava/util/Map;
 org.springframework.util|ReflectionUtils|isToStringMethod|(Ljava/lang/reflect/Method;)Z
+org.springframework.cglib.core|TypeUtils|getTypes|([Ljava/lang/Class;)[Lorg/springframework/asm/Type;
+org.springframework.core.io.support|PropertiesLoaderUtils|fillProperties|(Ljava/util/Properties;Lorg/springframework/core/io/Resource;)V
+org.springframework.http.server.observation|ServerHttpObservationDocumentation$HighCardinalityKeyNames$1|asString|()Ljava/lang/String;
+org.springframework.util|MethodInvoker|getTypeDifferenceWeight|([Ljava/lang/Class;[Ljava/lang/Object;)I
+org.springframework.aop.support|ClassFilters$UnionClassFilter|matches|(Ljava/lang/Class;)Z
+org.springframework.aop.support|MethodMatchers$UnionMethodMatcher|forTargetClass|(Ljava/lang/Class;)Lorg/springframework/aop/MethodMatcher;
+org.springframework.beans.factory.config|InstantiationAwareBeanPostProcessor|postProcessBeforeInstantiation|(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Object;
+org.springframework.beans.factory.support|DefaultListableBeanFactory|findAnnotationOnBean|(Ljava/lang/String;Ljava/lang/Class;)Ljava/lang/annotation/Annotation;
+org.springframework.boot.context.properties.source|SoftReferenceConfigurationPropertyCache$ActiveCacheOverride|active|()Ljava/util/concurrent/atomic/AtomicBoolean;
+org.springframework.boot.context.properties.source|SoftReferenceConfigurationPropertyCache$ActiveCacheOverride|lastAccessed|()Ljava/time/Instant;
+org.springframework.core|ResolvableType|forRawClass|(Ljava/lang/Class;)Lorg/springframework/core/ResolvableType;
+org.springframework.core.annotation|AnnotationUtils|isCandidateClass|(Ljava/lang/Class;Ljava/util/Collection;)Z
+org.springframework.core.convert.support|GenericConversionService|addConverter|(Lorg/springframework/core/convert/converter/GenericConverter;)V
+org.springframework.core.type.classreading|CachingMetadataReaderFactory|getMetadataReader|(Ljava/lang/String;)Lorg/springframework/core/type/classreading/MetadataReader;

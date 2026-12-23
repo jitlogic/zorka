@@ -2040,3 +2040,4 @@ org.apache.tomcat.util.net|SocketWrapperBase|close|()V
 org.apache.tomcat.util.res|StringManager|getString|(Ljava/lang/String;)Ljava/lang/String;
 org.apache.tomcat.util.net|SocketProcessorBase|run|()V
 org.apache.tomcat.util.buf|MessageBytes$MessageBytesFactory|newInstance|()Lorg/apache/tomcat/util/buf/MessageBytes;
+org.apache.coyote|Request|remoteAddr|()Lorg/apache/tomcat/util/buf/MessageBytes;

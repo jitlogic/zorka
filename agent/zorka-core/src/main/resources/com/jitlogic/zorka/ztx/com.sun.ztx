@@ -1262,3 +1262,4 @@ com.sun.xml.ws.util.xml
  XMLStreamReaderFilter
   getTextCharacters|(I[CII)I
   next|()I
+com.sun.org.apache.xpath.internal.compiler|OpMap|getOp|(I)I

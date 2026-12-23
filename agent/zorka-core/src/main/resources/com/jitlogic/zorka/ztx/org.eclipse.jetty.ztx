@@ -441,3 +441,5 @@ org.eclipse.jetty.server.internal|HttpConnection$DemandContentCallback|succeeded
 org.eclipse.jetty.server.internal|HttpConnection$FillableCallback|succeeded|()V
 org.eclipse.jetty.server.internal|HttpConnection$HttpStreamOverHTTP1|demand|()V
 org.eclipse.jetty.session|AbstractSessionManager$SessionStreamWrapper|succeeded|()V
+org.eclipse.jetty.util.security|SecurityUtils|doPrivileged|(Ljava/security/PrivilegedAction;)Ljava/lang/Object;
+org.eclipse.jetty.util.thread|ReservedThreadExecutor$ReservedThread|run|()V

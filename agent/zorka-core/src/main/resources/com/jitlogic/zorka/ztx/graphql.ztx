@@ -26,3 +26,8 @@ graphql.org.antlr.v4.runtime.atn|ATNState|addTransition|(Lgraphql/org/antlr/v4/r
 graphql.org.antlr.v4.runtime.misc|MurmurHash|initialize|()I
 graphql.org.antlr.v4.runtime.misc|MurmurHash|update|(ILjava/lang/Object;)I
 graphql.util|DefaultTraverserContext|thisNode|()Ljava/lang/Object;
+graphql|Assert|assertFalse|(ZLjava/lang/String;)V
+graphql|Assert|assertNotNull|(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;
+graphql|Assert|assertTrue|(ZLjava/lang/String;)V
+graphql.com.google.common.collect|ImmutableCollection|toArray|()[Ljava/lang/Object;
+graphql.util|DefaultTraverserContext|getVarFromParents|(Ljava/lang/Class;)Ljava/lang/Object;
