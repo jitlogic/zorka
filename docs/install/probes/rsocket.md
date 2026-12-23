@@ -53,7 +53,7 @@ support (or list it in `modules`). Requests over TCP are covered (e2e scenarios 
 ## Metrics
 
 - Metric `rpc.server.duration` (seconds, one per request a responder handles, shared with the groups `ejb` and `grpc`): Prometheus `rpc_server_duration_seconds` with labels `rpc_system` (`rsocket`), `rpc_method` (the route) and, for errors, `error_type`; Zabbix keys `rpc.server.calls[{#SYSTEM},{#SERVICE},{#METHOD}]` (with an empty `{#SERVICE}`, e.g. `rpc.server.calls[rsocket,,echo]`), `rpc.server.errors`, `rpc.server.time`, `rpc.server.max`, `rpc.server.avg1`, `rpc.server.avg5`, `rpc.server.avg15`, `rpc.server.threads` and `rpc.server.discovery`, LLD macros `{#SYSTEM}`, `{#SERVICE}`, `{#METHOD}`.
-- Metric `rpc.client.duration` (seconds, one per request a requester makes, shared with the group `grpc`): Prometheus `rpc_client_duration_seconds` with the same labels; Zabbix keys `rpc.client.calls[{#SYSTEM},{#SERVICE},{#METHOD}]` and the other `rpc.client` keys, `rpc.client.discovery`, the same LLD macros.
+- Metric `rpc.client.duration` (seconds, one per request a requester makes, shared with the group `grpc`): Prometheus `rpc_client_duration_seconds` with the same labels; Zabbix keys `rpc.client.calls[{#SYSTEM},{#SERVICE},{#METHOD}]`, `rpc.client.errors`, `rpc.client.time`, `rpc.client.max`, `rpc.client.avg1`, `rpc.client.avg5`, `rpc.client.avg15`, `rpc.client.threads` and `rpc.client.discovery`, the same LLD macros.
 - Each request is counted once, at the event that ended its Span, with the Span's duration. Routes are names the application chooses: keep ids out of them (`@MessageMapping("order.{id}")` with ids filled in makes one series per id until `metrics.series.max`, after which new routes land in the overflow series).
 
 ## Template
