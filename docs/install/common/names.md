@@ -192,6 +192,18 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `cache.operation.name`: the kind of a cache write, `put`, `evict` or `clear`; a label of `cache.operations` only, not a Span attribute.
 
+* `jpa.operation`: the `EntityManager` operation (`find`, `getReference`, `persist`, `merge`, `remove`, `refresh`, `lock`, `flush`) that a JDBC Span was run by, the outermost one; absent on statements run outside one, as at the flush of a commit (see `jpa`). OpenTelemetry has no JPA convention.
+
+* `jpa.persistence_unit.name`: the persistence unit of the flushed Hibernate session factory; a label of `hibernate.flush.duration` only, not a Span attribute.
+
+* `jpa.lock.failure_kind`: `optimistic`, `pessimistic` or `timeout`, from the class of the JPA lock exception; a label of `jpa.lock.failures` only, not a Span attribute.
+
+* `hibernate.session.statements`: the statements and JDBC batches a Hibernate session executed (Hibernate's "JDBC statements executed"), on the Span the session closes in.
+
+* `hibernate.session.flushes`: the flushes of a Hibernate session that had work, on the Span the session closes in.
+
+* `hibernate.session.entities`: the entities a Hibernate session manages when it closes, on the Span it closes in.
+
 * `messaging.amqp.disposition`: the outcome of an AMQP 1.0 delivery: on a settle Span the peer's outcome (`accepted`, `rejected`, `released`, `modified`, `transactional`; `settled` without one, or when the application settled first; only `rejected`, `released` and `modified` are errors), `presettled` on the publish Span of a pre-settled send; on a consumer Span the disposition the application or the listener container gave (`accepted`, `released`, `rejected`, `modified`). Probe Group `rabbit` (RabbitMQ AMQP 1.0 client) sets it on the `process` root: `accepted`, `discarded` or `requeued` (the latter two are errors).
 
 * `messaging.pulsar.message.redelivery_count`: Pulsar: how often a message was delivered before (`Message.getRedeliveryCount()`), on its `process` or `receive` Span when above 0 (OpenTelemetry has no attribute for it).
@@ -371,6 +383,10 @@ RSocket.
 
 * `cache.operations`: writes to Spring caches (`{operation}`), per `cache.name` and `cache.operation.name` (`put`, `evict`, `clear`) (a counter; Zabbix family `cache.operations`).
 
+* `hibernate.flush.duration`: duration of the flushes of Hibernate sessions (seconds), per `jpa.persistence_unit.name` (a call metric with `error.type`; Zabbix family `hibernate.flush`).
+
+* `jpa.lock.failures`: lock failures of JPA providers (`{failure}`), per `jpa.lock.failure_kind` (a counter; Zabbix family `jpa.lock.failures`).
+
 ## Zabbix key families
 
 * `messaging.process`: keys of `messaging.process.duration`, labels `messaging.system`, `messaging.operation.name`, `messaging.destination.name`, `messaging.consumer.group.name`: `messaging.process.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<operation>,<destination>,<group>]`, `messaging.process.discovery` with macros `{#MESSAGING_SYSTEM}`, `{#MESSAGING_OPERATION_NAME}`, `{#MESSAGING_DESTINATION_NAME}`, `{#MESSAGING_CONSUMER_GROUP_NAME}`; empty or missing arguments mean any; template `zorka_messaging.yaml`.
@@ -486,6 +502,10 @@ RSocket.
 * `cache.requests`: `cache.requests.count[<name>,<result>]` (metric `cache.requests`) and `cache.requests.discovery` (macros `{#NAME}`, `{#RESULT}`); template `zorka_cache.yaml`.
 
 * `cache.operations`: `cache.operations.count[<name>,<operation>]` (metric `cache.operations`) and `cache.operations.discovery` (macros `{#CACHE_NAME}`, `{#CACHE_OPERATION_NAME}`); template `zorka_cache.yaml`.
+
+* `hibernate.flush`: keys of `hibernate.flush.duration`: `hibernate.flush.calls|errors|time|max|avg1|avg5|avg15|threads[<unit>]` and `hibernate.flush.discovery` (macro `{#NAME}`); template `zorka_jpa.yaml`.
+
+* `jpa.lock.failures`: `jpa.lock.failures.count[<kind>]` (metric `jpa.lock.failures`) and `jpa.lock.failures.discovery` (macro `{#FAILURE_KIND}`); template `zorka_jpa.yaml`.
 
 ## Trace Types
 

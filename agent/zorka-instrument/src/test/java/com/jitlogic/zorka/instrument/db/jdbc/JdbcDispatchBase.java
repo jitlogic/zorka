@@ -37,8 +37,8 @@ import static org.junit.Assert.assertEquals;
 /** The fakes of package {@code fake}, instrumented by a running agent and dispatched as in a real one. */
 public abstract class JdbcDispatchBase {
 
-    static final String PACKAGE = "com.jitlogic.zorka.instrument.db.jdbc.fake.";
-    static final String URL = "jdbc:postgresql://u:secret@db1:5432/app?password=secret";
+    protected static final String PACKAGE = "com.jitlogic.zorka.instrument.db.jdbc.fake.";
+    protected static final String URL = "jdbc:postgresql://u:secret@db1:5432/app?password=secret";
 
     protected InstrumentFixture f;
     protected TransformingLoader app;
@@ -53,6 +53,7 @@ public abstract class JdbcDispatchBase {
         for (int i = 0; i < props.length; i += 2) {
             b.prop(props[i], props[i + 1]);
         }
+        configure(b);
         f = b.start();
         f.agent().getTracerLib().output(new ZorkaSubmitter<SymbolicRecord>() {
             @Override
@@ -61,8 +62,17 @@ public abstract class JdbcDispatchBase {
             }
         });
         MainSubmitter.setSubmitter(f.agent().getSubmitter());
-        app = new TransformingLoader(f.agent(), PACKAGE);
+        app = new TransformingLoader(f.agent(), prefixes());
         spyErrors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
+    }
+
+    /** Further settings of the fixture, for subclasses. */
+    protected void configure(InstrumentFixture.Builder builder) {
+    }
+
+    /** @return the package prefixes of the classes the test's application loader transforms */
+    protected String[] prefixes() {
+        return new String[]{PACKAGE};
     }
 
     @After

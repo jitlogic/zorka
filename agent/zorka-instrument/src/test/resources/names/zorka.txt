@@ -100,6 +100,12 @@ async.queue.wait
 cache.name
 cache.result
 cache.operation.name
+jpa.operation
+jpa.persistence_unit.name
+jpa.lock.failure_kind
+hibernate.session.statements
+hibernate.session.flushes
+hibernate.session.entities
 
 [values]
 messaging.destination.name=(temporary)
@@ -179,6 +185,8 @@ executor.completed
 executor.rejected
 cache.requests
 cache.operations
+hibernate.flush.duration
+jpa.lock.failures
 
 [zabbix]
 messaging.process
@@ -238,3 +246,5 @@ executor
 executor.rejected
 cache.requests
 cache.operations
+hibernate.flush
+jpa.lock.failures

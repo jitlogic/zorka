@@ -1,0 +1,353 @@
+group jdbc optional=no enabled=yes
+group jdbc.rows optional=yes enabled=yes
+group jpa optional=no enabled=yes
+metric call db.client.operation.duration unit=s zabbix=db.client labels=db.system.name,db.namespace,db.operation.name,db.collection.name,server.address group=jdbc
+metric call hibernate.flush.duration unit=s zabbix=hibernate.flush labels=jpa.persistence_unit.name group=jpa
+metric counter db.client.response.returned_rows unit={row} zabbix=db.client.returned_rows labels=db.system.name,db.namespace group=jdbc.rows
+metric counter jpa.lock.failures unit={failure} zabbix=jpa.lock.failures labels=jpa.lock.failure_kind group=jpa
+requires jdbc
+requires tracer
+sdef HIBERNATE_FLUSH chain ENTER: custom
+sdef HIBERNATE_FLUSH chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1}
+sdef HIBERNATE_FLUSH chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["UNIT"], timeField="T"}
+sdef HIBERNATE_FLUSH group jpa
+sdef HIBERNATE_FLUSH guard hibernate.flush
+sdef HIBERNATE_FLUSH match 500: org.hibernate.event.internal.DefaultFlushEventListener/onFlush  (Lorg/hibernate/event/spi/FlushEvent;)**, [a=0x0000,f=0x0019]
+sdef HIBERNATE_FLUSH probe ENTER SpyArgProbe(EVENT, 1)
+sdef HIBERNATE_FLUSH probe ENTER SpyTimeProbe(T1)
+sdef HIBERNATE_FLUSH probe ERROR SpyReturnProbe(ERR)
+sdef HIBERNATE_FLUSH probe ERROR SpyTimeProbe(T2)
+sdef HIBERNATE_FLUSH probe RETURN SpyTimeProbe(T2)
+sdef HIBERNATE_FLUSH_END chain ENTER: custom
+sdef HIBERNATE_FLUSH_END chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef HIBERNATE_FLUSH_END group jpa
+sdef HIBERNATE_FLUSH_END match 500: org.hibernate.engine.spi.SessionEventListenerManager/flushEnd  (II)**, [a=0x0001,f=0x101c]
+sdef HIBERNATE_FLUSH_END probe ENTER SpyArgProbe(THIS, 0)
+sdef HIBERNATE_FLUSH_END probe ENTER SpyTimeProbe(T1)
+sdef HIBERNATE_FLUSH_END probe ERROR SpyTimeProbe(T2)
+sdef HIBERNATE_FLUSH_END probe RETURN SpyTimeProbe(T2)
+sdef HIBERNATE_SESSION_CLOSE chain ENTER: custom | TraceAttrProcessor{attrs={"hibernate.session.statements"="HIBERNATE_STATEMENTS"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"hibernate.session.flushes"="HIBERNATE_FLUSHES"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"hibernate.session.entities"="HIBERNATE_ENTITIES"}, traceId="<null>", type=1}
+sdef HIBERNATE_SESSION_CLOSE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef HIBERNATE_SESSION_CLOSE group jpa
+sdef HIBERNATE_SESSION_CLOSE match 500: org.hibernate.internal.AbstractSharedSessionContract/close  ()**, [a=0x0000,f=0x0019]
+sdef HIBERNATE_SESSION_CLOSE probe ENTER SpyArgProbe(THIS, 0)
+sdef HIBERNATE_SESSION_CLOSE probe ENTER SpyTimeProbe(T1)
+sdef HIBERNATE_SESSION_CLOSE probe ERROR SpyTimeProbe(T2)
+sdef HIBERNATE_SESSION_CLOSE probe RETURN SpyTimeProbe(T2)
+sdef HIBERNATE_STATEMENT chain ENTER: custom
+sdef HIBERNATE_STATEMENT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef HIBERNATE_STATEMENT group jpa
+sdef HIBERNATE_STATEMENT match 500: org.hibernate.engine.spi.SessionEventListenerManager/jdbcExecuteBatchStart  (**)**, [a=0x0001,f=0x100c]
+sdef HIBERNATE_STATEMENT match 500: org.hibernate.engine.spi.SessionEventListenerManager/jdbcExecuteStatementStart  (**)**, [a=0x0001,f=0x100c]
+sdef HIBERNATE_STATEMENT probe ENTER SpyArgProbe(THIS, 0)
+sdef HIBERNATE_STATEMENT probe ENTER SpyTimeProbe(T1)
+sdef HIBERNATE_STATEMENT probe ERROR SpyTimeProbe(T2)
+sdef HIBERNATE_STATEMENT probe RETURN SpyTimeProbe(T2)
+sdef JDBC_ADD_BATCH chain RETURN: custom
+sdef JDBC_ADD_BATCH chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDBC_ADD_BATCH group jdbc
+sdef JDBC_ADD_BATCH guard jdbc.batch
+sdef JDBC_ADD_BATCH match 500: java.sql.Statement/addBatch  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_ADD_BATCH probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_ADD_BATCH probe ENTER SpyTimeProbe(T1)
+sdef JDBC_ADD_BATCH probe ERROR SpyTimeProbe(T2)
+sdef JDBC_ADD_BATCH probe RETURN SpyTimeProbe(T2)
+sdef JDBC_ADD_BATCH_SQL chain RETURN: custom
+sdef JDBC_ADD_BATCH_SQL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDBC_ADD_BATCH_SQL group jdbc
+sdef JDBC_ADD_BATCH_SQL guard jdbc.batch
+sdef JDBC_ADD_BATCH_SQL match 500: java.sql.Statement/addBatch  (Ljava/lang/String;**)**, [a=0x0001,f=0x101c]
+sdef JDBC_ADD_BATCH_SQL probe ENTER SpyArgProbe(SQL, 1)
+sdef JDBC_ADD_BATCH_SQL probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_ADD_BATCH_SQL probe ENTER SpyTimeProbe(T1)
+sdef JDBC_ADD_BATCH_SQL probe ERROR SpyTimeProbe(T2)
+sdef JDBC_ADD_BATCH_SQL probe RETURN SpyTimeProbe(T2)
+sdef JDBC_CLEAR_BATCH chain RETURN: custom
+sdef JDBC_CLEAR_BATCH chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDBC_CLEAR_BATCH group jdbc
+sdef JDBC_CLEAR_BATCH guard jdbc.batch
+sdef JDBC_CLEAR_BATCH match 500: java.sql.Statement/clearBatch  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_CLEAR_BATCH probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_CLEAR_BATCH probe ENTER SpyTimeProbe(T1)
+sdef JDBC_CLEAR_BATCH probe ERROR SpyTimeProbe(T2)
+sdef JDBC_CLEAR_BATCH probe RETURN SpyTimeProbe(T2)
+sdef JDBC_CONNECT chain ENTER: custom
+sdef JDBC_CONNECT chain ERROR: custom
+sdef JDBC_CONNECT chain RETURN: custom
+sdef JDBC_CONNECT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDBC_CONNECT group jdbc
+sdef JDBC_CONNECT match 500: java.sql.Driver/connect  (Ljava/lang/String;Ljava/util/Properties;**)**, [a=0x0001,f=0x101c]
+sdef JDBC_CONNECT probe ENTER SpyArgProbe(URL, 1)
+sdef JDBC_CONNECT probe ENTER SpyTimeProbe(T1)
+sdef JDBC_CONNECT probe ERROR SpyTimeProbe(T2)
+sdef JDBC_CONNECT probe RETURN SpyReturnProbe(RESULT)
+sdef JDBC_CONNECT probe RETURN SpyTimeProbe(T2)
+sdef JDBC_CREATE_STMT chain ENTER: custom
+sdef JDBC_CREATE_STMT chain ERROR: custom
+sdef JDBC_CREATE_STMT chain RETURN: custom
+sdef JDBC_CREATE_STMT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDBC_CREATE_STMT group jdbc
+sdef JDBC_CREATE_STMT match 500: java.sql.Connection/createStatement  (**)**, [a=0x0001,f=0x101c]
+sdef JDBC_CREATE_STMT probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_CREATE_STMT probe ENTER SpyTimeProbe(T1)
+sdef JDBC_CREATE_STMT probe ERROR SpyTimeProbe(T2)
+sdef JDBC_CREATE_STMT probe RETURN SpyReturnProbe(RESULT)
+sdef JDBC_CREATE_STMT probe RETURN SpyTimeProbe(T2)
+sdef JDBC_DS_CONNECT chain ENTER: custom
+sdef JDBC_DS_CONNECT chain ERROR: custom
+sdef JDBC_DS_CONNECT chain RETURN: custom
+sdef JDBC_DS_CONNECT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDBC_DS_CONNECT group jdbc
+sdef JDBC_DS_CONNECT match 500: javax.sql.DataSource/getConnection  (**)**, [a=0x0001,f=0x101c]
+sdef JDBC_DS_CONNECT match 500: org.apache.tomcat.jdbc.pool.DataSourceProxy/getConnection  (**)**, [a=0x0001,f=0x0019]
+sdef JDBC_DS_CONNECT probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_DS_CONNECT probe ENTER SpyTimeProbe(T1)
+sdef JDBC_DS_CONNECT probe ERROR SpyTimeProbe(T2)
+sdef JDBC_DS_CONNECT probe RETURN SpyReturnProbe(RESULT)
+sdef JDBC_DS_CONNECT probe RETURN SpyTimeProbe(T2)
+sdef JDBC_EXEC chain ENTER: custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | custom | custom | custom
+sdef JDBC_EXEC chain ERROR: custom
+sdef JDBC_EXEC chain RETURN: custom | custom
+sdef JDBC_EXEC chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef JDBC_EXEC group jdbc
+sdef JDBC_EXEC guard jdbc
+sdef JDBC_EXEC match 500: java.sql.Statement/execute  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_EXEC match 500: java.sql.Statement/executeLargeUpdate  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_EXEC match 500: java.sql.Statement/executeQuery  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_EXEC match 500: java.sql.Statement/executeUpdate  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_EXEC probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_EXEC probe ENTER SpyTimeProbe(T1)
+sdef JDBC_EXEC probe ERROR SpyReturnProbe(ERR)
+sdef JDBC_EXEC probe ERROR SpyTimeProbe(T2)
+sdef JDBC_EXEC probe RETURN SpyReturnProbe(RET)
+sdef JDBC_EXEC probe RETURN SpyReturnProbe(ROWS)
+sdef JDBC_EXEC probe RETURN SpyTimeProbe(T2)
+sdef JDBC_EXEC_BATCH chain ENTER: custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | custom | custom | custom
+sdef JDBC_EXEC_BATCH chain ERROR: custom | custom
+sdef JDBC_EXEC_BATCH chain RETURN: custom | custom | custom
+sdef JDBC_EXEC_BATCH chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef JDBC_EXEC_BATCH group jdbc
+sdef JDBC_EXEC_BATCH guard jdbc
+sdef JDBC_EXEC_BATCH match 500: java.sql.Statement/executeBatch  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_EXEC_BATCH match 500: java.sql.Statement/executeLargeBatch  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_EXEC_BATCH probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_EXEC_BATCH probe ENTER SpyTimeProbe(T1)
+sdef JDBC_EXEC_BATCH probe ERROR SpyReturnProbe(ERR)
+sdef JDBC_EXEC_BATCH probe ERROR SpyTimeProbe(T2)
+sdef JDBC_EXEC_BATCH probe RETURN SpyReturnProbe(RET)
+sdef JDBC_EXEC_BATCH probe RETURN SpyReturnProbe(ROWS)
+sdef JDBC_EXEC_BATCH probe RETURN SpyTimeProbe(T2)
+sdef JDBC_EXEC_SQL chain ENTER: custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | custom | custom | custom
+sdef JDBC_EXEC_SQL chain ERROR: custom
+sdef JDBC_EXEC_SQL chain RETURN: custom | custom
+sdef JDBC_EXEC_SQL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef JDBC_EXEC_SQL group jdbc
+sdef JDBC_EXEC_SQL guard jdbc
+sdef JDBC_EXEC_SQL match 500: java.sql.Statement/execute  (Ljava/lang/String;**)**, [a=0x0001,f=0x101c]
+sdef JDBC_EXEC_SQL match 500: java.sql.Statement/executeLargeUpdate  (Ljava/lang/String;**)**, [a=0x0001,f=0x101c]
+sdef JDBC_EXEC_SQL match 500: java.sql.Statement/executeQuery  (Ljava/lang/String;**)**, [a=0x0001,f=0x101c]
+sdef JDBC_EXEC_SQL match 500: java.sql.Statement/executeUpdate  (Ljava/lang/String;**)**, [a=0x0001,f=0x101c]
+sdef JDBC_EXEC_SQL probe ENTER SpyArgProbe(SQL, 1)
+sdef JDBC_EXEC_SQL probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_EXEC_SQL probe ENTER SpyTimeProbe(T1)
+sdef JDBC_EXEC_SQL probe ERROR SpyReturnProbe(ERR)
+sdef JDBC_EXEC_SQL probe ERROR SpyTimeProbe(T2)
+sdef JDBC_EXEC_SQL probe RETURN SpyReturnProbe(RET)
+sdef JDBC_EXEC_SQL probe RETURN SpyReturnProbe(ROWS)
+sdef JDBC_EXEC_SQL probe RETURN SpyTimeProbe(T2)
+sdef JDBC_PREPARE chain ENTER: custom
+sdef JDBC_PREPARE chain ERROR: custom
+sdef JDBC_PREPARE chain RETURN: custom
+sdef JDBC_PREPARE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDBC_PREPARE group jdbc
+sdef JDBC_PREPARE match 500: java.sql.Connection/prepareCall  (Ljava/lang/String;**)**, [a=0x0001,f=0x101c]
+sdef JDBC_PREPARE match 500: java.sql.Connection/prepareStatement  (Ljava/lang/String;**)**, [a=0x0001,f=0x101c]
+sdef JDBC_PREPARE probe ENTER SpyArgProbe(SQL, 1)
+sdef JDBC_PREPARE probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_PREPARE probe ENTER SpyTimeProbe(T1)
+sdef JDBC_PREPARE probe ERROR SpyTimeProbe(T2)
+sdef JDBC_PREPARE probe RETURN SpyReturnProbe(RESULT)
+sdef JDBC_PREPARE probe RETURN SpyTimeProbe(T2)
+sdef JDBC_ROWS_CLOSE chain ENTER: custom
+sdef JDBC_ROWS_CLOSE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDBC_ROWS_CLOSE group jdbc.rows
+sdef JDBC_ROWS_CLOSE guard jdbc.rows.close
+sdef JDBC_ROWS_CLOSE match 500: java.sql.ResultSet/close  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_ROWS_CLOSE probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_ROWS_CLOSE probe ENTER SpyTimeProbe(T1)
+sdef JDBC_ROWS_CLOSE probe ERROR SpyTimeProbe(T2)
+sdef JDBC_ROWS_CLOSE probe RETURN SpyTimeProbe(T2)
+sdef JDBC_ROWS_NEXT chain RETURN: custom
+sdef JDBC_ROWS_NEXT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDBC_ROWS_NEXT group jdbc.rows
+sdef JDBC_ROWS_NEXT guard jdbc.rows.next
+sdef JDBC_ROWS_NEXT match 500: java.sql.ResultSet/next  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_ROWS_NEXT probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_ROWS_NEXT probe ENTER SpyTimeProbe(T1)
+sdef JDBC_ROWS_NEXT probe ERROR SpyTimeProbe(T2)
+sdef JDBC_ROWS_NEXT probe RETURN SpyReturnProbe(RET)
+sdef JDBC_ROWS_NEXT probe RETURN SpyTimeProbe(T2)
+sdef JDBC_ROWS_OPEN chain RETURN: custom
+sdef JDBC_ROWS_OPEN chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDBC_ROWS_OPEN group jdbc.rows
+sdef JDBC_ROWS_OPEN guard jdbc.rows.open
+sdef JDBC_ROWS_OPEN match 500: java.sql.Statement/getResultSet  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_ROWS_OPEN probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_ROWS_OPEN probe ENTER SpyTimeProbe(T1)
+sdef JDBC_ROWS_OPEN probe ERROR SpyTimeProbe(T2)
+sdef JDBC_ROWS_OPEN probe RETURN SpyReturnProbe(RET)
+sdef JDBC_ROWS_OPEN probe RETURN SpyTimeProbe(T2)
+sdef JDBC_TX chain ENTER: GetterProcessor{attrChain=["methodName"], dstField="TX", srcField=".CTX"} | custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | custom | custom | custom
+sdef JDBC_TX chain ERROR: custom
+sdef JDBC_TX chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef JDBC_TX group jdbc
+sdef JDBC_TX guard jdbc
+sdef JDBC_TX match 500: java.sql.Connection/commit  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_TX match 500: java.sql.Connection/rollback  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_TX probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_TX probe ENTER SpyTimeProbe(T1)
+sdef JDBC_TX probe ERROR SpyReturnProbe(ERR)
+sdef JDBC_TX probe ERROR SpyTimeProbe(T2)
+sdef JDBC_TX probe RETURN SpyTimeProbe(T2)
+sdef JPA_EM_FIND chain ENTER: ConstValProcessor{dst="JPA_OP", val="find"} | custom
+sdef JPA_EM_FIND chain ERROR: custom
+sdef JPA_EM_FIND chain RETURN: custom
+sdef JPA_EM_FIND chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JPA_EM_FIND group jpa
+sdef JPA_EM_FIND guard jpa.em
+sdef JPA_EM_FIND match 500: jakarta.persistence.EntityManager/find  (**)**, [a=0x0001,f=0x100c]
+sdef JPA_EM_FIND match 500: javax.persistence.EntityManager/find  (**)**, [a=0x0001,f=0x100c]
+sdef JPA_EM_FIND probe ENTER SpyTimeProbe(T1)
+sdef JPA_EM_FIND probe ERROR SpyTimeProbe(T2)
+sdef JPA_EM_FIND probe RETURN SpyTimeProbe(T2)
+sdef JPA_EM_FLUSH chain ENTER: ConstValProcessor{dst="JPA_OP", val="flush"} | custom
+sdef JPA_EM_FLUSH chain ERROR: custom
+sdef JPA_EM_FLUSH chain RETURN: custom
+sdef JPA_EM_FLUSH chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JPA_EM_FLUSH group jpa
+sdef JPA_EM_FLUSH guard jpa.em
+sdef JPA_EM_FLUSH match 500: jakarta.persistence.EntityManager/flush  (**)**, [a=0x0001,f=0x100c]
+sdef JPA_EM_FLUSH match 500: javax.persistence.EntityManager/flush  (**)**, [a=0x0001,f=0x100c]
+sdef JPA_EM_FLUSH probe ENTER SpyTimeProbe(T1)
+sdef JPA_EM_FLUSH probe ERROR SpyTimeProbe(T2)
+sdef JPA_EM_FLUSH probe RETURN SpyTimeProbe(T2)
+sdef JPA_EM_GET_REFERENCE chain ENTER: ConstValProcessor{dst="JPA_OP", val="getReference"} | custom
+sdef JPA_EM_GET_REFERENCE chain ERROR: custom
+sdef JPA_EM_GET_REFERENCE chain RETURN: custom
+sdef JPA_EM_GET_REFERENCE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JPA_EM_GET_REFERENCE group jpa
+sdef JPA_EM_GET_REFERENCE guard jpa.em
+sdef JPA_EM_GET_REFERENCE match 500: jakarta.persistence.EntityManager/getReference  (**)**, [a=0x0001,f=0x100c]
+sdef JPA_EM_GET_REFERENCE match 500: javax.persistence.EntityManager/getReference  (**)**, [a=0x0001,f=0x100c]
+sdef JPA_EM_GET_REFERENCE probe ENTER SpyTimeProbe(T1)
+sdef JPA_EM_GET_REFERENCE probe ERROR SpyTimeProbe(T2)
+sdef JPA_EM_GET_REFERENCE probe RETURN SpyTimeProbe(T2)
+sdef JPA_EM_LOCK chain ENTER: ConstValProcessor{dst="JPA_OP", val="lock"} | custom
+sdef JPA_EM_LOCK chain ERROR: custom
+sdef JPA_EM_LOCK chain RETURN: custom
+sdef JPA_EM_LOCK chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JPA_EM_LOCK group jpa
+sdef JPA_EM_LOCK guard jpa.em
+sdef JPA_EM_LOCK match 500: jakarta.persistence.EntityManager/lock  (**)**, [a=0x0001,f=0x100c]
+sdef JPA_EM_LOCK match 500: javax.persistence.EntityManager/lock  (**)**, [a=0x0001,f=0x100c]
+sdef JPA_EM_LOCK probe ENTER SpyTimeProbe(T1)
+sdef JPA_EM_LOCK probe ERROR SpyTimeProbe(T2)
+sdef JPA_EM_LOCK probe RETURN SpyTimeProbe(T2)
+sdef JPA_EM_MERGE chain ENTER: ConstValProcessor{dst="JPA_OP", val="merge"} | custom
+sdef JPA_EM_MERGE chain ERROR: custom
+sdef JPA_EM_MERGE chain RETURN: custom
+sdef JPA_EM_MERGE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JPA_EM_MERGE group jpa
+sdef JPA_EM_MERGE guard jpa.em
+sdef JPA_EM_MERGE match 500: jakarta.persistence.EntityManager/merge  (**)**, [a=0x0001,f=0x100c]
+sdef JPA_EM_MERGE match 500: javax.persistence.EntityManager/merge  (**)**, [a=0x0001,f=0x100c]
+sdef JPA_EM_MERGE probe ENTER SpyTimeProbe(T1)
+sdef JPA_EM_MERGE probe ERROR SpyTimeProbe(T2)
+sdef JPA_EM_MERGE probe RETURN SpyTimeProbe(T2)
+sdef JPA_EM_PERSIST chain ENTER: ConstValProcessor{dst="JPA_OP", val="persist"} | custom
+sdef JPA_EM_PERSIST chain ERROR: custom
+sdef JPA_EM_PERSIST chain RETURN: custom
+sdef JPA_EM_PERSIST chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JPA_EM_PERSIST group jpa
+sdef JPA_EM_PERSIST guard jpa.em
+sdef JPA_EM_PERSIST match 500: jakarta.persistence.EntityManager/persist  (**)**, [a=0x0001,f=0x100c]
+sdef JPA_EM_PERSIST match 500: javax.persistence.EntityManager/persist  (**)**, [a=0x0001,f=0x100c]
+sdef JPA_EM_PERSIST probe ENTER SpyTimeProbe(T1)
+sdef JPA_EM_PERSIST probe ERROR SpyTimeProbe(T2)
+sdef JPA_EM_PERSIST probe RETURN SpyTimeProbe(T2)
+sdef JPA_EM_REFRESH chain ENTER: ConstValProcessor{dst="JPA_OP", val="refresh"} | custom
+sdef JPA_EM_REFRESH chain ERROR: custom
+sdef JPA_EM_REFRESH chain RETURN: custom
+sdef JPA_EM_REFRESH chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JPA_EM_REFRESH group jpa
+sdef JPA_EM_REFRESH guard jpa.em
+sdef JPA_EM_REFRESH match 500: jakarta.persistence.EntityManager/refresh  (**)**, [a=0x0001,f=0x100c]
+sdef JPA_EM_REFRESH match 500: javax.persistence.EntityManager/refresh  (**)**, [a=0x0001,f=0x100c]
+sdef JPA_EM_REFRESH probe ENTER SpyTimeProbe(T1)
+sdef JPA_EM_REFRESH probe ERROR SpyTimeProbe(T2)
+sdef JPA_EM_REFRESH probe RETURN SpyTimeProbe(T2)
+sdef JPA_EM_REMOVE chain ENTER: ConstValProcessor{dst="JPA_OP", val="remove"} | custom
+sdef JPA_EM_REMOVE chain ERROR: custom
+sdef JPA_EM_REMOVE chain RETURN: custom
+sdef JPA_EM_REMOVE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JPA_EM_REMOVE group jpa
+sdef JPA_EM_REMOVE guard jpa.em
+sdef JPA_EM_REMOVE match 500: jakarta.persistence.EntityManager/remove  (**)**, [a=0x0001,f=0x100c]
+sdef JPA_EM_REMOVE match 500: javax.persistence.EntityManager/remove  (**)**, [a=0x0001,f=0x100c]
+sdef JPA_EM_REMOVE probe ENTER SpyTimeProbe(T1)
+sdef JPA_EM_REMOVE probe ERROR SpyTimeProbe(T2)
+sdef JPA_EM_REMOVE probe RETURN SpyTimeProbe(T2)
+sdef JPA_LOCK_OPTIMISTIC chain RETURN: ConstValProcessor{dst="JPA_LOCK_KIND", val="optimistic"} | custom
+sdef JPA_LOCK_OPTIMISTIC chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JPA_LOCK_OPTIMISTIC group jpa
+sdef JPA_LOCK_OPTIMISTIC match 500: jakarta.persistence.OptimisticLockException/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef JPA_LOCK_OPTIMISTIC match 500: javax.persistence.OptimisticLockException/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef JPA_LOCK_OPTIMISTIC probe ENTER SpyTimeProbe(T1)
+sdef JPA_LOCK_OPTIMISTIC probe ERROR SpyTimeProbe(T2)
+sdef JPA_LOCK_OPTIMISTIC probe RETURN SpyArgProbe(THIS, 0)
+sdef JPA_LOCK_OPTIMISTIC probe RETURN SpyTimeProbe(T2)
+sdef JPA_LOCK_PESSIMISTIC chain RETURN: ConstValProcessor{dst="JPA_LOCK_KIND", val="pessimistic"} | custom
+sdef JPA_LOCK_PESSIMISTIC chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JPA_LOCK_PESSIMISTIC group jpa
+sdef JPA_LOCK_PESSIMISTIC match 500: jakarta.persistence.PessimisticLockException/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef JPA_LOCK_PESSIMISTIC match 500: javax.persistence.PessimisticLockException/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef JPA_LOCK_PESSIMISTIC probe ENTER SpyTimeProbe(T1)
+sdef JPA_LOCK_PESSIMISTIC probe ERROR SpyTimeProbe(T2)
+sdef JPA_LOCK_PESSIMISTIC probe RETURN SpyArgProbe(THIS, 0)
+sdef JPA_LOCK_PESSIMISTIC probe RETURN SpyTimeProbe(T2)
+sdef JPA_LOCK_TIMEOUT chain RETURN: ConstValProcessor{dst="JPA_LOCK_KIND", val="timeout"} | custom
+sdef JPA_LOCK_TIMEOUT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JPA_LOCK_TIMEOUT group jpa
+sdef JPA_LOCK_TIMEOUT match 500: jakarta.persistence.LockTimeoutException/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef JPA_LOCK_TIMEOUT match 500: javax.persistence.LockTimeoutException/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef JPA_LOCK_TIMEOUT probe ENTER SpyTimeProbe(T1)
+sdef JPA_LOCK_TIMEOUT probe ERROR SpyTimeProbe(T2)
+sdef JPA_LOCK_TIMEOUT probe RETURN SpyArgProbe(THIS, 0)
+sdef JPA_LOCK_TIMEOUT probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.ibm.db2.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.microsoft.sqlserver.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.mysql.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: net.sourceforge.jtds.jdbc.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: oracle.jdbc.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: oracle.sql.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: org.apache.derby.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: org.firebirdsql.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: org.h2.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: org.hsqldb.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: org.mariadb.jdbc.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: org.postgresql.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: org.sqlite.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger jakarta.persistence
+trigger javax.persistence
+trigger org.hibernate

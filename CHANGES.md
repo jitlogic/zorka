@@ -237,6 +237,10 @@ Zorka 3.0.0 (unreleased)
   in place of the `http` Span of the Apache client beneath, with endpoint id, index, status, bulk batch size and failed
   items and the Spring Data Elasticsearch template operation; document ids, search bodies and documents are never
   recorded;
+* new Probe Group `jpa` (Module `db/jpa`, key `jpa.instrument`, default yes): `jpa.operation` on the JDBC Spans of an
+  `EntityManager` operation (`jakarta.persistence` and `javax.persistence`), the statement, flush and entity counts of a
+  Hibernate 6 or 7 session (`hibernate.session.*`) on the Span it closes in, `hibernate.flush.duration` per persistence
+  unit and `jpa.lock.failures` per kind; Hibernate `Statistics` is not enabled; new Zabbix template `zorka_jpa.yaml`;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

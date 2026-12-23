@@ -201,6 +201,10 @@ options: [Elasticsearch](../probes/elasticsearch.md);
 * `db/infinispan` - the same per `RemoteCache` operation of the Infinispan Hot Rod client (Probe Group `infinispan`);
 Module Trigger: `org.infinispan.client.hotrod`; options: [Infinispan](../probes/infinispan.md);
 
+* `db/jpa` - JPA and Hibernate: the `EntityManager` operation on JDBC Spans, per-session statement, flush and entity
+counts, flush timing and lock failures (Probe Group `jpa`), creates `jdbc`; Module Triggers: `jakarta.persistence`,
+`javax.persistence`, `org.hibernate`; options: [jpa](../probes/jpa.md);
+
 * `ldap` - JNDI LDAP client tracing; Module Triggers: `javax.naming.directory.InitialDirContext`,
 `javax.naming.spi.NamingManager`; options: [LDAP](../probes/ldap.md);
 

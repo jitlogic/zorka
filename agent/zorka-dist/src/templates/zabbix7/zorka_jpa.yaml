@@ -1,0 +1,251 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix families hibernate.flush, jpa.lock.failures (Probe Group jpa).
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: bfebb5b304074fb4b9513531143f8229
+    template: Zorka jpa
+    name: Zorka jpa
+    description: 'Hibernate flushes and JPA lock failures: Zabbix families hibernate.flush, jpa.lock.failures. Passive checks: link either this template or "Zorka jpa active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: d79a31319fa142dbbe0275d97e8dd6a2
+      name: hibernate.flush calls
+      key: hibernate.flush.calls[]
+      history: 10d
+    - uuid: 77b8e60358244f84b695b8e5bb288ed3
+      name: hibernate.flush errors
+      key: hibernate.flush.errors[]
+      history: 10d
+    - uuid: a75cc74d22fe4edc9e72e7ce296a14c4
+      name: hibernate.flush total time
+      key: hibernate.flush.time[]
+      history: 10d
+      units: ms
+    - uuid: 55fe0564bc1b4166b1a0fb3832a03e58
+      name: hibernate.flush max time
+      key: hibernate.flush.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 310905004d514b77a206712408e07819
+      name: hibernate.flush average time (1 min)
+      key: hibernate.flush.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: e27344c616b34ccfb9b799bee7229a7e
+      name: hibernate.flush average time (5 min)
+      key: hibernate.flush.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 82a46202c54f4bb1b0fb13e7550a2680
+      name: hibernate.flush average time (15 min)
+      key: hibernate.flush.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 11fae061ee1941b8990276930b6c64c2
+      name: hibernate.flush peak threads
+      key: hibernate.flush.threads[]
+      history: 10d
+    - uuid: e9f36ce84ebe4aa39d07c67828fc5dee
+      name: jpa.lock.failures failures
+      key: jpa.lock.failures.count[]
+      history: 10d
+    discovery_rules:
+    - uuid: 2e05c7bdba78446cbee327bcc718e6ec
+      name: hibernate.flush discovery
+      key: hibernate.flush.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of hibernate.flush: jpa.persistence_unit.name.'
+      item_prototypes:
+      - uuid: 6a19accd31e948299b377aa5d3710b9d
+        name: hibernate.flush calls {#NAME}
+        key: hibernate.flush.calls[{#NAME}]
+        history: 10d
+      - uuid: 20a1bdb279d14cef878b67afb80f5aff
+        name: hibernate.flush errors {#NAME}
+        key: hibernate.flush.errors[{#NAME}]
+        history: 10d
+      - uuid: 689b85fc8a2e4d77943d0bb819eefd1e
+        name: hibernate.flush total time {#NAME}
+        key: hibernate.flush.time[{#NAME}]
+        history: 10d
+        units: ms
+      - uuid: c1acff00e75a466b9deb724c60c108b7
+        name: hibernate.flush max time {#NAME}
+        key: hibernate.flush.max[{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 9570390804f7457284a8eea5ba560051
+        name: hibernate.flush average time (1 min) {#NAME}
+        key: hibernate.flush.avg1[{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 35fc22b6ab8f4b54854ff1844f9534d6
+        name: hibernate.flush average time (5 min) {#NAME}
+        key: hibernate.flush.avg5[{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: c2b58b6e208847f1ae3e6d971322b8f0
+        name: hibernate.flush average time (15 min) {#NAME}
+        key: hibernate.flush.avg15[{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 357d81ad42184a88bb92a3bc03180dda
+        name: hibernate.flush peak threads {#NAME}
+        key: hibernate.flush.threads[{#NAME}]
+        history: 10d
+    - uuid: c73cf9286e4f46da99dca1b2629ce975
+      name: jpa.lock.failures discovery
+      key: jpa.lock.failures.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of jpa.lock.failures: jpa.lock.failure_kind.'
+      item_prototypes:
+      - uuid: 7ebde64a38b54b3c8aa5b37a4d66306b
+        name: jpa.lock.failures failures {#FAILURE_KIND}
+        key: jpa.lock.failures.count[{#FAILURE_KIND}]
+        history: 10d
+  - uuid: 5459824de7d54d91bf1ce1ad3461b07f
+    template: Zorka jpa active
+    name: Zorka jpa active
+    description: 'Hibernate flushes and JPA lock failures: Zabbix families hibernate.flush, jpa.lock.failures. Active checks: link either this template or "Zorka jpa", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: e447b58af08947a89f5070b7738f9edf
+      name: hibernate.flush calls
+      type: ZABBIX_ACTIVE
+      key: hibernate.flush.calls[]
+      history: 10d
+    - uuid: 3ed8fdf7c05e4ba2a51268d548fb5ae8
+      name: hibernate.flush errors
+      type: ZABBIX_ACTIVE
+      key: hibernate.flush.errors[]
+      history: 10d
+    - uuid: ddafddb1d5014033935c65cc1b3891b6
+      name: hibernate.flush total time
+      type: ZABBIX_ACTIVE
+      key: hibernate.flush.time[]
+      history: 10d
+      units: ms
+    - uuid: b39fe8cd869d44f18f48cab3a2988338
+      name: hibernate.flush max time
+      type: ZABBIX_ACTIVE
+      key: hibernate.flush.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: e6b91451b0394c02a2fd54e29bff8807
+      name: hibernate.flush average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: hibernate.flush.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 31621b4328994fa7a345a598068afc37
+      name: hibernate.flush average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: hibernate.flush.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: fa455b45232242b0bef28ce2764d55b9
+      name: hibernate.flush average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: hibernate.flush.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 1233aa6ba9e2479887121cfdd68f5270
+      name: hibernate.flush peak threads
+      type: ZABBIX_ACTIVE
+      key: hibernate.flush.threads[]
+      history: 10d
+    - uuid: 9a64a2e746eb47c2986baf4c2141022d
+      name: jpa.lock.failures failures
+      type: ZABBIX_ACTIVE
+      key: jpa.lock.failures.count[]
+      history: 10d
+    discovery_rules:
+    - uuid: 0c1b24d6fd464e0aba191bd303d91f50
+      name: hibernate.flush discovery
+      type: ZABBIX_ACTIVE
+      key: hibernate.flush.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of hibernate.flush: jpa.persistence_unit.name.'
+      item_prototypes:
+      - uuid: a64739faebfa4ce6aed22c81253c7564
+        name: hibernate.flush calls {#NAME}
+        type: ZABBIX_ACTIVE
+        key: hibernate.flush.calls[{#NAME}]
+        history: 10d
+      - uuid: 1f14dd179c4744b892f04a48f1870b4f
+        name: hibernate.flush errors {#NAME}
+        type: ZABBIX_ACTIVE
+        key: hibernate.flush.errors[{#NAME}]
+        history: 10d
+      - uuid: f6df5d41e1194adb8e33e24da6d6c507
+        name: hibernate.flush total time {#NAME}
+        type: ZABBIX_ACTIVE
+        key: hibernate.flush.time[{#NAME}]
+        history: 10d
+        units: ms
+      - uuid: c639d79c76ca4b2fa815d84541327b6d
+        name: hibernate.flush max time {#NAME}
+        type: ZABBIX_ACTIVE
+        key: hibernate.flush.max[{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 75981caec2bf493aae1951968117c7ce
+        name: hibernate.flush average time (1 min) {#NAME}
+        type: ZABBIX_ACTIVE
+        key: hibernate.flush.avg1[{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 962e04d1fdfb446389282b67aa8e98e8
+        name: hibernate.flush average time (5 min) {#NAME}
+        type: ZABBIX_ACTIVE
+        key: hibernate.flush.avg5[{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 3b9ced13bfb44dff92e462612313e92f
+        name: hibernate.flush average time (15 min) {#NAME}
+        type: ZABBIX_ACTIVE
+        key: hibernate.flush.avg15[{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 95a8a1018b1b4d8d960dea81e7dd7674
+        name: hibernate.flush peak threads {#NAME}
+        type: ZABBIX_ACTIVE
+        key: hibernate.flush.threads[{#NAME}]
+        history: 10d
+    - uuid: fc60d3947f784d18ae9a430500d1f75d
+      name: jpa.lock.failures discovery
+      type: ZABBIX_ACTIVE
+      key: jpa.lock.failures.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of jpa.lock.failures: jpa.lock.failure_kind.'
+      item_prototypes:
+      - uuid: 0acc0bb12992407798b90509ffc42244
+        name: jpa.lock.failures failures {#FAILURE_KIND}
+        type: ZABBIX_ACTIVE
+        key: jpa.lock.failures.count[{#FAILURE_KIND}]
+        history: 10d

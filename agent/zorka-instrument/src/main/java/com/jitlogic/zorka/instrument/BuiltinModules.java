@@ -20,6 +20,7 @@ import com.jitlogic.zorka.instrument.db.elasticsearch.ElasticsearchModule;
 import com.jitlogic.zorka.instrument.db.hazelcast.HazelcastModule;
 import com.jitlogic.zorka.instrument.db.infinispan.InfinispanModule;
 import com.jitlogic.zorka.instrument.db.jdbc.JdbcModule;
+import com.jitlogic.zorka.instrument.db.jpa.JpaModule;
 import com.jitlogic.zorka.instrument.ejb.EjbModule;
 import com.jitlogic.zorka.instrument.http.HttpModule;
 import com.jitlogic.zorka.instrument.http.JdkClientModule;
@@ -93,6 +94,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("db/elasticsearch", "com.jitlogic.zorka.instrument.db.elasticsearch.ElasticsearchModule", ctx -> new ElasticsearchModule(ctx), "co.elastic.clients", "org.elasticsearch.client", "org.springframework.data.elasticsearch"),
             ModuleCatalog.entry("db/hazelcast", "com.jitlogic.zorka.instrument.db.hazelcast.HazelcastModule", ctx -> new HazelcastModule(ctx), "com.hazelcast.client"),
             ModuleCatalog.entry("db/infinispan", "com.jitlogic.zorka.instrument.db.infinispan.InfinispanModule", ctx -> new InfinispanModule(ctx), "org.infinispan.client.hotrod"),
+            ModuleCatalog.entry("db/jpa", "com.jitlogic.zorka.instrument.db.jpa.JpaModule", ctx -> new JpaModule(ctx), "jakarta.persistence", "javax.persistence", "org.hibernate"),
             ModuleCatalog.entry("ejb", "com.jitlogic.zorka.instrument.ejb.EjbModule", ctx -> new EjbModule(ctx)),
             ModuleCatalog.entry("http", "com.jitlogic.zorka.instrument.http.HttpModule", ctx -> new HttpModule(ctx), "javax.servlet", "jakarta.servlet"),
             ModuleCatalog.entry("http/jdk-client", "com.jitlogic.zorka.instrument.http.JdkClientModule", ctx -> new JdkClientModule(ctx), "sun.net.www.protocol.http.HttpURLConnection", "jdk.internal.net.http.HttpClientImpl", "sun.net.www.protocol.https.AbstractDelegateHttpsURLConnection"),
