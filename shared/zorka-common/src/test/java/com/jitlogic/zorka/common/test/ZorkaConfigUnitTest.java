@@ -1,0 +1,97 @@
+/*
+ * Copyright 2012-2020 Rafal Lewczuk <rafal.lewczuk@jitlogic.com>
+ * <p/>
+ * This is free software. You can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software
+ * Foundation, either version 3 of the License, or (at your option) any later
+ * version.
+ * <p/>
+ * This software is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * <p/>
+ * You should have received a copy of the GNU General Public License
+ * along with this software. If not, see <http://www.gnu.org/licenses/>.
+ */
+package com.jitlogic.zorka.common.test;
+
+import com.jitlogic.zorka.common.util.ZorkaConfig;
+import org.junit.Test;
+
+import java.util.Properties;
+
+import static org.junit.Assert.assertEquals;
+
+/**
+ * Substitution of ${...} references in configuration values: a '$' or a backslash in the
+ * substituted value or default is taken literally.
+ */
+public class ZorkaConfigUnitTest {
+
+    private static ZorkaConfig configWithHome(String home) {
+        Properties p = new Properties();
+        p.setProperty("home", home);
+        p.setProperty("log", "${&home}/log");
+        return new ZorkaConfig(p);
+    }
+
+    private static void assertValue(String home) {
+        ZorkaConfig cfg = configWithHome(home);
+        assertEquals("get(log) with home=" + home, home + "/log", cfg.get("log"));
+        assertEquals("formatCfg with home=" + home, home + "/log", cfg.formatCfg("${home}/log"));
+    }
+
+    private static void assertDefault(String def) {
+        Properties p = new Properties();
+        p.setProperty("p", "${&none:" + def + "}/log");
+        ZorkaConfig cfg = new ZorkaConfig(p);
+        assertEquals("get(p) with default=" + def, def + "/log", cfg.get("p"));
+        assertEquals("formatCfg with default=" + def, def + "/log", cfg.formatCfg("${none:" + def + "}/log"));
+    }
+
+    @Test
+    public void testWindowsPathValue() {
+        assertValue("C:\\zorka");
+    }
+
+    @Test
+    public void testDollarValue() {
+        assertValue("a$b");
+    }
+
+    @Test
+    public void testDollarDigitValue() {
+        assertValue("x$1");
+    }
+
+    @Test
+    public void testTrailingBackslashValue() {
+        assertValue("dir\\");
+    }
+
+    @Test
+    public void testDoubledBackslashValueStaysDoubled() {
+        // Two backslash characters in the value are kept as they are.
+        assertValue("C:\\\\zorka");
+    }
+
+    @Test
+    public void testDollarDefault() {
+        assertDefault("a$b");
+    }
+
+    @Test
+    public void testDollarDigitDefault() {
+        assertDefault("x$1");
+    }
+
+    @Test
+    public void testBackslashDefault() {
+        assertDefault("dir\\log");
+    }
+
+    @Test
+    public void testTrailingBackslashDefault() {
+        assertDefault("dir\\");
+    }
+}

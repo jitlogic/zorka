@@ -525,9 +525,9 @@ public final class ObjectInspector {
                 if (len != null && val.length() > len) {
                     val = val.substring(0, len);
                 }
-                m.appendReplacement(sb, val);
+                m.appendReplacement(sb, Matcher.quoteReplacement(val));
             } else if (def != null) {
-                m.appendReplacement(sb, def);
+                m.appendReplacement(sb, Matcher.quoteReplacement(def));
             }
         }
 

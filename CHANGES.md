@@ -20,6 +20,8 @@ Zorka 3.0.0 (unreleased)
   overrides a Module Trigger (the built-in rules are compiled into the agent now, not listed in `zorka.properties`);
   `extensions`, `zorka.ext.dir` (default `$ZORKA_HOME/ext`), `ext.<id>.policy = strict|warn` and `ext.error.limit`
   (default 100, 0 = never) configure Extensions;
+* a `$` or a backslash in a substituted configuration value or default (`${&prop}`, `${@sysprop}`, `${$ENV}`) is taken
+  as it is (it was lost or raised an error); a backslash doubled to work around this now stays doubled;
 * agent Modules replace the BSH scripts: `init`, `jvm`, `zabbix`, `tracer`, `metrics`, `http`, `sql`, `jdbc/*`, `libs/*`,
   `apache/*`, `servers/*` and the rest of the built-in catalog, created by Module Triggers (class name prefixes) or by
   `modules`; the default configuration is `modules = init` and `modules.auto = yes`; `docs/install/common/modules.md`
