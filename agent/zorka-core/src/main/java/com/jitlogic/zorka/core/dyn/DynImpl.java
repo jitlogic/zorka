@@ -153,6 +153,9 @@ public final class DynImpl implements Dyn {
                 }
                 return null;
             }
+            if (a.length == 0) { // every candidate accepts no arguments: the most preferred one
+                return e.method().invoke(obj, a);
+            }
             for (Method m : e.methods()) {
                 if (accepts(m.getParameterTypes(), a)) {
                     return m.invoke(obj, a);

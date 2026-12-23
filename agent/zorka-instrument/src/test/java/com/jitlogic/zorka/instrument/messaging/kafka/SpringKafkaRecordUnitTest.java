@@ -68,6 +68,39 @@ public class SpringKafkaRecordUnitTest extends SpringKafkaTestBase {
     }
 
     @Test
+    public void aRecordWithEveryTraceContextHeaderContinuesTheB3SpanOfThem() {
+        spring("deliverHeaders", "headers", new String[][]{
+            {"x-b3-traceid", T}, {"x-b3-spanid", "0000000000000001"}, {"x-b3-parentspanid", "0000000000000002"},
+            {"x-b3-flags", "0"}, {"x-b3-sampled", "1"}, {"b3", T + "-0000000000000003-1"},
+            {"uber-trace-id", T + ":0000000000000004:0:1"}, {"traceparent", TP}, {"tracestate", "app=1"},
+            {"kafka_replyTopic", "replies"}});
+
+        TraceRecord root = onlySpan("process");
+        assertEquals(T, ctx(root).getTraceIdHex());
+        assertEquals("the X-B3 headers are read before the others", 1L, ctx(root).getParentId());
+        assertTrue(replies().isReply("replies"));
+    }
+
+    @Test
+    public void theLastOfARepeatedHeaderCounts() {
+        spring("deliverHeaders", "headers", new String[][]{
+            {"traceparent", "00-" + T + "-0000000000000001-01"}, {"kafka_replyTopic", "first"},
+            {"traceparent", TP}, {"kafka_replyTopic", "last"}});
+
+        assertEquals(Long.parseUnsignedLong(S, 16), ctx(onlySpan("process")).getParentId());
+        assertTrue(replies().isReply("last"));
+        assertFalse(replies().isReply("first"));
+    }
+
+    @Test
+    public void aHeaderWithoutValueIsNoContext() {
+        spring("deliverHeaders", "headers", new String[][]{
+            {"traceparent", TP}, {"traceparent", null}, {"kafka_replyTopic", null}});
+
+        assertEquals(0L, ctx(onlySpan("process")).getParentId());
+    }
+
+    @Test
     public void aRecordRedeliveredAfterFailuresCountsItsAttemptsAndSuccessForgetsThem() {
         spring("deliver", "failures", 2);
 

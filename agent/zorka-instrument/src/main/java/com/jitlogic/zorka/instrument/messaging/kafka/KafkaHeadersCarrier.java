@@ -26,7 +26,8 @@ import java.nio.charset.StandardCharsets;
  * records: {@code get} is the UTF-8 value of {@code lastHeader(name)} (null without the header or its value),
  * {@code set} is {@code add(name, UTF-8 bytes)} through {@link Dyn#callOrThrow}, so the
  * {@code IllegalStateException} of read-only headers (a record already sent) reaches the tracer, which skips the
- * carrier. Header names are used as given (exact lower-case names).
+ * carrier. Header names are used as given (exact lower-case names). A caller that reads several headers of one record
+ * passes a {@link KafkaHeadersView} of them to {@code get}; {@code set} takes only the headers themselves.
  */
 public final class KafkaHeadersCarrier implements CarrierAccess {
 
@@ -38,9 +39,10 @@ public final class KafkaHeadersCarrier implements CarrierAccess {
 
     @Override
     public String get(Object carrier, String name) {
-        Object header = dyn.call(carrier, "lastHeader", name);
-        Object value = header != null ? dyn.call(header, "value") : null;
-        return value instanceof byte[] ? new String((byte[]) value, StandardCharsets.UTF_8) : null;
+        KafkaHeadersView headers = dyn.as(KafkaHeadersView.class, carrier);
+        KafkaHeaderView header = headers != null ? dyn.as(KafkaHeaderView.class, headers.lastHeader(name)) : null;
+        byte[] value = header != null ? header.value() : null;
+        return value != null ? new String(value, StandardCharsets.UTF_8) : null;
     }
 
     @Override

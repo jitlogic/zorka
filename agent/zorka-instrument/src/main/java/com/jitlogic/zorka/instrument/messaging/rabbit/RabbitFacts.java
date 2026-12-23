@@ -19,6 +19,7 @@ package com.jitlogic.zorka.instrument.messaging.rabbit;
 import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.instrument.messaging.MessagingMetrics;
+import com.jitlogic.zorka.instrument.messaging.MessagingTypes;
 
 import java.net.InetAddress;
 import java.nio.ByteBuffer;
@@ -29,8 +30,9 @@ import static com.jitlogic.zorka.instrument.messaging.MessagingTypes.isA;
 
 /**
  * Record fields and processors of the {@code messaging/rabbit} Probes: every read of an application object is here,
- * through {@link Dyn}, after a check of the object's type by class name (no class loading). No processor throws into
- * the application; a getter that throws leaves its field unset.
+ * through {@link Dyn}, after a check of the object's type by class name (no class loading). What runs per message is
+ * read through views ({@link Dyn#as}), which never leave the processor that made them. No processor throws into the
+ * application; a getter that throws leaves its field unset.
  */
 final class RabbitFacts {
 
@@ -72,11 +74,12 @@ final class RabbitFacts {
     static final String SERVER_PORT = "SERVER_PORT";
     static final String CLIENT_ID = "CLIENT_ID";
 
-    static final String CHANNEL_TYPE = "com.rabbitmq.client.Channel";
-    static final String CONNECTION_TYPE = "com.rabbitmq.client.Connection";
-    static final String ENVELOPE_TYPE = "com.rabbitmq.client.Envelope";
-    static final String DEFAULT_CONSUMER = "com.rabbitmq.client.DefaultConsumer";
-    static final String TEMPLATE_TYPE = "org.springframework.amqp.rabbit.core.RabbitTemplate";
+    static final MessagingTypes.Type CHANNEL_TYPE = MessagingTypes.type("com.rabbitmq.client.Channel");
+    static final MessagingTypes.Type CONNECTION_TYPE = MessagingTypes.type("com.rabbitmq.client.Connection");
+    static final MessagingTypes.Type ENVELOPE_TYPE = MessagingTypes.type("com.rabbitmq.client.Envelope");
+    static final MessagingTypes.Type DEFAULT_CONSUMER = MessagingTypes.type("com.rabbitmq.client.DefaultConsumer");
+    static final MessagingTypes.Type TEMPLATE_TYPE =
+        MessagingTypes.type("org.springframework.amqp.rabbit.core.RabbitTemplate");
     static final String AMQP1_PUBLISHER = "com.rabbitmq.client.amqp.Publisher";
 
     /**
@@ -125,7 +128,7 @@ final class RabbitFacts {
         return rec -> {
             try {
                 Object t = rec.get(THIS);
-                if (isA(t, TEMPLATE_TYPE)) {
+                if (TEMPLATE_TYPE.is(t)) {
                     if (rec.get(EXCH) == null) {
                         put(rec, EXCH, string(dyn.field(t, "exchange")));
                     }
@@ -149,27 +152,26 @@ final class RabbitFacts {
         return rec -> {
             try {
                 Object m = rec.get(MSG);
-                if (!isA(m, RabbitCarrier.SPRING_MESSAGE)) {
+                if (!RabbitCarrier.SPRING_MESSAGE.is(m)) {
                     return rec;
                 }
-                put(rec, BODY_SIZE, bodySize(dyn.call(m, "getBody")));
-                Object p = dyn.call(m, "getMessageProperties");
-                if (!isA(p, RabbitCarrier.SPRING_PROPERTIES)) {
+                RabbitMessageView mv = dyn.as(RabbitMessageView.class, m);
+                put(rec, BODY_SIZE, bodySize(mv.getBody()));
+                Object p = mv.getMessageProperties();
+                if (!RabbitCarrier.SPRING_PROPERTIES.is(p)) {
                     return rec;
                 }
-                Object h = dyn.call(p, "getHeaders");
-                put(rec, HEADERS, h instanceof Map ? h : null);
-                put(rec, MSG_ID, string(dyn.call(p, "getMessageId")));
-                put(rec, CORR_ID, string(dyn.call(p, "getCorrelationId")));
-                put(rec, CONTENT_TYPE, string(dyn.call(p, "getContentType")));
-                Object prio = dyn.call(p, "getPriority");
+                RabbitPropertiesView pv = dyn.as(RabbitPropertiesView.class, p);
+                messageFacts(rec, pv);
+                put(rec, CONTENT_TYPE, string(pv.getContentType()));
+                Object prio = pv.getPriority();
                 put(rec, PRIORITY, prio instanceof Number ? prio : null);
-                put(rec, DELIVERY_MODE, string(dyn.call(p, "getDeliveryMode")));
+                put(rec, DELIVERY_MODE, string(pv.getDeliveryMode()));
                 if (received) {
-                    put(rec, EXCH, string(dyn.call(p, "getReceivedExchange")));
-                    put(rec, RKEY, string(dyn.call(p, "getReceivedRoutingKey")));
-                    put(rec, QUEUE, string(dyn.call(p, "getConsumerQueue")));
-                    Object tag = dyn.call(p, "getDeliveryTag");
+                    put(rec, EXCH, string(pv.getReceivedExchange()));
+                    put(rec, RKEY, string(pv.getReceivedRoutingKey()));
+                    put(rec, QUEUE, string(pv.getConsumerQueue()));
+                    Object tag = pv.getDeliveryTag();
                     put(rec, DELIVERY_TAG, tag instanceof Number && ((Number) tag).longValue() > 0 ? tag : null);
                 }
             } catch (Throwable e) {
@@ -179,13 +181,23 @@ final class RabbitFacts {
         };
     }
 
+    /** {@link #HEADERS}, {@link #MSG_ID} and {@link #CORR_ID} of message properties. */
+    private static void messageFacts(Map<String, Object> rec, RabbitHeadersView p) {
+        Object h = p.getHeaders();
+        put(rec, HEADERS, h instanceof Map ? h : null);
+        put(rec, MSG_ID, string(p.getMessageId()));
+        put(rec, CORR_ID, string(p.getCorrelationId()));
+    }
+
     /** {@link #HEADERS}: the headers map of the Spring {@code Message} in {@link #MSG}. */
     static SpyProcessor springHeaders(final Dyn dyn) {
         return rec -> {
             try {
                 Object m = rec.get(MSG);
-                Object p = isA(m, RabbitCarrier.SPRING_MESSAGE) ? dyn.call(m, "getMessageProperties") : null;
-                Object h = isA(p, RabbitCarrier.SPRING_PROPERTIES) ? dyn.call(p, "getHeaders") : null;
+                Object p = RabbitCarrier.SPRING_MESSAGE.is(m)
+                    ? dyn.as(RabbitMessageView.class, m).getMessageProperties() : null;
+                Object h = RabbitCarrier.SPRING_PROPERTIES.is(p)
+                    ? dyn.as(RabbitHeadersView.class, p).getHeaders() : null;
                 put(rec, HEADERS, h instanceof Map ? h : null);
             } catch (Throwable e) {
                 // never into the application
@@ -203,11 +215,8 @@ final class RabbitFacts {
             try {
                 put(rec, BODY_SIZE, bodySize(rec.get(BODY)));
                 Object p = rec.get(PROPS);
-                if (isA(p, RabbitCarrier.BASIC_PROPERTIES)) {
-                    Object h = dyn.call(p, "getHeaders");
-                    put(rec, HEADERS, h instanceof Map ? h : null);
-                    put(rec, MSG_ID, string(dyn.call(p, "getMessageId")));
-                    put(rec, CORR_ID, string(dyn.call(p, "getCorrelationId")));
+                if (RabbitCarrier.BASIC_PROPERTIES.is(p)) {
+                    messageFacts(rec, dyn.as(RabbitHeadersView.class, p));
                 }
             } catch (Throwable e) {
                 // never into the application
@@ -264,10 +273,11 @@ final class RabbitFacts {
         return rec -> {
             try {
                 Object env = rec.get(ENV);
-                if (isA(env, ENVELOPE_TYPE)) {
-                    put(rec, EXCH, string(dyn.call(env, "getExchange")));
-                    put(rec, RKEY, string(dyn.call(env, "getRoutingKey")));
-                    Object tag = dyn.call(env, "getDeliveryTag");
+                if (ENVELOPE_TYPE.is(env)) {
+                    RabbitEnvelopeView v = dyn.as(RabbitEnvelopeView.class, env);
+                    put(rec, EXCH, string(v.getExchange()));
+                    put(rec, RKEY, string(v.getRoutingKey()));
+                    Object tag = v.getDeliveryTag();
                     put(rec, DELIVERY_TAG, tag instanceof Number ? tag : null);
                 }
             } catch (Throwable e) {
@@ -285,13 +295,14 @@ final class RabbitFacts {
         return rec -> {
             try {
                 Object ch = rec.get(CHANNEL);
-                Object conn = isA(ch, CHANNEL_TYPE) ? dyn.call(ch, "getConnection") : null;
-                if (isA(conn, CONNECTION_TYPE)) {
-                    Object addr = dyn.call(conn, "getAddress");
+                Object conn = CHANNEL_TYPE.is(ch) ? dyn.as(RabbitChannelView.class, ch).getConnection() : null;
+                if (CONNECTION_TYPE.is(conn)) {
+                    RabbitConnectionView v = dyn.as(RabbitConnectionView.class, conn);
+                    Object addr = v.getAddress();
                     put(rec, SERVER_ADDR, addr instanceof InetAddress ? ((InetAddress) addr).getHostAddress() : null);
-                    Object port = dyn.call(conn, "getPort");
+                    Object port = v.getPort();
                     put(rec, SERVER_PORT, port instanceof Number && ((Number) port).intValue() > 0 ? port : null);
-                    put(rec, CLIENT_ID, string(dyn.call(conn, "getId")));
+                    put(rec, CLIENT_ID, string(v.getId()));
                 }
             } catch (Throwable e) {
                 // never into the application
@@ -305,7 +316,7 @@ final class RabbitFacts {
         return rec -> {
             try {
                 Object c = rec.get(THIS);
-                if (isA(c, DEFAULT_CONSUMER)) {
+                if (DEFAULT_CONSUMER.is(c)) {
                     put(rec, CHANNEL, dyn.call(c, "getChannel"));
                 }
             } catch (Throwable e) {

@@ -103,8 +103,8 @@ public final class JmsDestinations {
     /** @return the queue or topic name of a destination, or null */
     static String name(Dyn dyn, Object dest) {
         int kind = kind(dest);
-        Object name = (kind & QUEUE) != 0 ? dyn.call(dest, "getQueueName")
-            : (kind & TOPIC) != 0 ? dyn.call(dest, "getTopicName") : null;
+        Object name = (kind & QUEUE) != 0 ? dyn.as(JmsQueueView.class, dest).getQueueName()
+            : (kind & TOPIC) != 0 ? dyn.as(JmsTopicView.class, dest).getTopicName() : null;
         return name != null ? name.toString() : null;
     }
 

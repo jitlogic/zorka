@@ -23,7 +23,9 @@ import com.jitlogic.zorka.api.Tracer;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Trace headers as JMS message properties. A JMS property name must be a Java identifier for some clients
@@ -40,6 +42,9 @@ public final class JmsCarrier implements CarrierAccess {
     /** What {@code -} becomes in a property name. */
     public static final String DASH = "__dash__";
 
+    /** The property names of the trace context headers, which are looked up per message. */
+    private static final Map<String, String> ENCODED = encodedNames();
+
     private final Dyn dyn;
 
     public JmsCarrier(Dyn dyn) {
@@ -48,7 +53,20 @@ public final class JmsCarrier implements CarrierAccess {
 
     /** @return the property name of a header name ({@code -} as {@value #DASH}) */
     public static String encode(String name) {
+        String known = ENCODED.get(name);
+        return known != null ? known : dashes(name);
+    }
+
+    private static String dashes(String name) {
         return name.indexOf('-') < 0 ? name : name.replace("-", DASH);
+    }
+
+    private static Map<String, String> encodedNames() {
+        Map<String, String> m = new HashMap<String, String>();
+        for (String h : Tracer.CTX_HEADERS) {
+            m.put(h, dashes(h));
+        }
+        return m;
     }
 
     /** The carrier of a {@code JMSProducer.send(Destination, Message)}. */

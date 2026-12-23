@@ -101,7 +101,7 @@ final class RabbitStreamProbes {
         Spy spy = ctx.spy();
         group.add(
             publish(ctx, mm, c, "RABBIT_STREAM_TEMPLATE_SEND",
-                spy.byMethod(Spy.AC_PUBLIC, TEMPLATE, "send", null, RabbitCarrier.SPRING_MESSAGE, Spy.SM_NOARGS),
+                spy.byMethod(Spy.AC_PUBLIC, TEMPLATE, "send", null, RabbitCarrier.SPRING_MESSAGE.name(), Spy.SM_NOARGS),
                 templateFacts(dyn), c.carrier, true),
             publish(ctx, mm, c, "RABBIT_STREAM_SEND",
                 spy.byAnyInterfaceAndMethod(Spy.AC_PUBLIC, PRODUCER, "send", "void", MESSAGE, HANDLER,
@@ -214,8 +214,8 @@ final class RabbitStreamProbes {
             try {
                 RabbitFacts.put(rec, STREAM, string(dyn.field(rec.get(THIS), "streamName")));
                 Object m = rec.get(MSG);
-                Object p = isA(m, RabbitCarrier.SPRING_MESSAGE) ? dyn.call(m, "getMessageProperties") : null;
-                RabbitFacts.put(rec, MSG_ID, isA(p, RabbitCarrier.SPRING_PROPERTIES)
+                Object p = RabbitCarrier.SPRING_MESSAGE.is(m) ? dyn.call(m, "getMessageProperties") : null;
+                RabbitFacts.put(rec, MSG_ID, RabbitCarrier.SPRING_PROPERTIES.is(p)
                     ? RabbitCarrier.text(dyn.call(p, "getMessageId")) : null);
             } catch (Throwable e) {
                 // never into the application

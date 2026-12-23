@@ -241,4 +241,35 @@ public class JmsSendUnitTest {
         assertEquals(JmsFixture.ctx(process).getSpanId(), JmsFixture.ctx(send).getParentId());
         assertEquals(JmsFixture.ctx(process).getTraceIdHex(), JmsFixture.ctx(send).getTraceIdHex());
     }
+
+    /** A producer whose destination cannot be read. */
+    public static class HostileProducer {
+        public Object getDestination() {
+            throw new IllegalStateException("closed");
+        }
+    }
+
+    @Test
+    public void sendUsesTheProducersDestination() {
+        start();
+
+        f.call("SEND", new Object[]{new FakeMessageProducer(f.queue("bound")), new FakeMessage()}, null);
+
+        assertEquals("bound", f.attrs(f.only("send")).get("messaging.destination.name"));
+        assertEquals(1L, f.zabbix("messaging.sent.count[jms,send,bound]"));
+    }
+
+    @Test
+    public void sendOfAProducerWithoutReadableDestinationHasNone() {
+        for (Object producer : new Object[]{new HostileProducer(), new Object(), new FakeMessageProducer(null)}) {
+            start();
+
+            f.call("SEND", new Object[]{producer, new FakeMessage()}, null);
+
+            Map<String, Object> a = f.attrs(f.only("send"));
+            assertEquals("send", a.get("messaging.operation.name"));
+            assertFalse(a.toString(), a.containsKey("messaging.destination.name"));
+            assertEquals(1L, f.zabbix("messaging.sent.count[]"));
+        }
+    }
 }

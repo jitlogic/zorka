@@ -7,6 +7,7 @@ import com.jitlogic.zorka.instrument.jms.fake.FakeProducer;
 import org.junit.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -143,5 +144,14 @@ public class JmsCarrierUnitTest {
             }
         }
         return false;
+    }
+
+    @Test
+    public void everyNameIsEncodedByReplacingItsDashes() {
+        List<String> names = new ArrayList<String>(Tracer.CTX_HEADERS);
+        names.addAll(Arrays.asList("uberctx-a-b", "uberctx-", "-", "--", "", "tenant", "X-B3-TraceId"));
+        for (String n : names) {
+            assertEquals(n, n.replace("-", JmsCarrier.DASH), JmsCarrier.encode(n));
+        }
     }
 }

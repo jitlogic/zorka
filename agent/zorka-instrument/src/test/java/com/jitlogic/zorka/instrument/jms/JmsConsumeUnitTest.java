@@ -337,4 +337,55 @@ public class JmsConsumeUnitTest {
         assertEquals("in", f.attrs(f.only("receive")).get("messaging.message.body"));
         assertNull(f.attrs(f.only("send")).get("messaging.jms.message.redelivered"));
     }
+
+    /** A topic subscriber: no {@code getQueue()}. */
+    public static class TopicSubscriber {
+        private final Object topic;
+
+        TopicSubscriber(Object topic) {
+            this.topic = topic;
+        }
+
+        public Object getTopic() {
+            return topic;
+        }
+    }
+
+    /** A consumer whose destinations cannot be read. */
+    public static class HostileConsumer {
+        public Object getQueue() {
+            throw new IllegalStateException("closed");
+        }
+
+        public Object getTopic() {
+            throw new IllegalStateException("closed");
+        }
+    }
+
+    @Test
+    public void receiveTakesTheConsumersTemporaryTopic() {
+        start();
+        FakeMessage trigger = new FakeMessage().destination(f.queue("trigger"));
+        FakeMessage msg = new FakeMessage().destination(f.queue("reply-3"));
+        Object consumer = new TopicSubscriber(f.temporaryTopic("reply-3"));
+
+        f.call("LISTENER", new Object[]{null, trigger}, () -> f.call("RECEIVE", new Object[]{consumer}, () -> msg));
+
+        Map<String, Object> a = f.attrs(f.only("receive"));
+        assertEquals("reply-3", a.get("messaging.destination.name"));
+        assertEquals(Boolean.TRUE, a.get("messaging.destination.temporary"));
+    }
+
+    @Test
+    public void receiveKeepsTheMessagesDestinationWhenTheConsumersCannotBeRead() {
+        for (Object consumer : new Object[]{new HostileConsumer(), new Object()}) {
+            start();
+            FakeMessage trigger = new FakeMessage().destination(f.queue("trigger"));
+            FakeMessage msg = new FakeMessage().destination(f.queue("orders"));
+
+            f.call("LISTENER", new Object[]{null, trigger}, () -> f.call("RECEIVE", new Object[]{consumer}, () -> msg));
+
+            assertEquals("orders", f.attrs(f.only("receive")).get("messaging.destination.name"));
+        }
+    }
 }

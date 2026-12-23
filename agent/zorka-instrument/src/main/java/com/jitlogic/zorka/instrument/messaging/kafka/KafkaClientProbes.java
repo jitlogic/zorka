@@ -211,7 +211,7 @@ final class KafkaClientProbes {
             rec.put(COUNT, 0);
             try {
                 Object ret = rec.get("RET");
-                Object records = ret != null ? dyn.get(ret, ".records") : null;
+                Object records = ret != null ? dyn.field(ret, "records") : null;
                 if (!(records instanceof Map) || ((Map<?, ?>) records).isEmpty()) {
                     return rec;
                 }
@@ -220,7 +220,7 @@ final class KafkaClientProbes {
                 for (Map.Entry<?, ?> e : ((Map<?, ?>) records).entrySet()) {
                     Object recs = e.getValue();
                     int n = recs instanceof Collection ? ((Collection<?>) recs).size() : 0;
-                    Object topic = n > 0 ? dyn.get(e.getKey(), ".topic") : null;
+                    Object topic = n > 0 ? dyn.field(e.getKey(), "topic") : null;
                     if (topic instanceof String) {
                         String label = MessagingDestinations.label((String) topic, replies.isReply((String) topic), false);
                         mm.consumed().add(n, SYSTEM, "poll", label, (String) group);
@@ -246,12 +246,12 @@ final class KafkaClientProbes {
             List<Object> headers = new ArrayList<Object>();
             try {
                 Object ret = rec.get("RET");
-                Object records = ret != null ? dyn.get(ret, ".records") : null;
+                Object records = ret != null ? dyn.field(ret, "records") : null;
                 if (records instanceof Map) {
                     for (Object recs : ((Map<?, ?>) records).values()) {
                         if (recs instanceof Collection) {
                             for (Object r : (Collection<?>) recs) {
-                                Object h = dyn.get(r, ".headers");
+                                Object h = dyn.field(r, "headers");
                                 if (h != null) {
                                     headers.add(h);
                                 }
@@ -448,16 +448,17 @@ final class KafkaClientProbes {
                 return rec;
             }
             try {
-                Object offset = dyn.call(meta, "offset");
+                KafkaMetadataView m = dyn.as(KafkaMetadataView.class, meta);
+                Object offset = m.offset();
                 if (offset instanceof Long && (Long) offset >= 0) {
                     tracer.asyncSpanAttr(key, ATTR_OFFSET, offset);
                 }
-                Object partition = dyn.call(meta, "partition");
+                Object partition = m.partition();
                 if (partition instanceof Integer && (Integer) partition >= 0
                     && tracer.asyncSpanGet(key, ATTR_PARTITION) == null) {
                     tracer.asyncSpanAttr(key, ATTR_PARTITION, partition.toString());
                 }
-            } catch (RuntimeException e) {
+            } catch (Throwable e) {
                 // never into the application
             }
             return rec;

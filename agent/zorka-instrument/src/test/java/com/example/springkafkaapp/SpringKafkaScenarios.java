@@ -112,6 +112,23 @@ public final class SpringKafkaScenarios {
     }
 
     /**
+     * One record of {@code orders} with the headers of {@code headers} ({@code String[][]} of name and value, a null
+     * value allowed), delivered once.
+     */
+    public static Map<String, Object> deliverHeaders(Map<String, Object> o) {
+        KafkaMessageListenerContainer<String, String> c =
+            new KafkaMessageListenerContainer<String, String>(str(o, "group", "billing"));
+        c.recordListener = r -> {
+        };
+        ConsumerRecord<String, String> r = new ConsumerRecord<String, String>("orders", 0, 7L);
+        for (String[] h : (String[][]) o.get("headers")) {
+            r.headers().add(h[0], h[1] != null ? h[1].getBytes(StandardCharsets.UTF_8) : null);
+        }
+        c.deliver(r);
+        return new LinkedHashMap<String, Object>();
+    }
+
+    /**
      * One batch of {@code count} records (default 50), record {@code i} on {@code topics[i % topics.length]}
      * (default {@code orders}) with offset {@code i}; with {@code withContext} each carries
      * {@code traceparent(i + 1)}, with {@code replyTopic} a {@code kafka_replyTopic} header. {@code viaRecords}: the container passes no list (a {@code ConsumerRecords}

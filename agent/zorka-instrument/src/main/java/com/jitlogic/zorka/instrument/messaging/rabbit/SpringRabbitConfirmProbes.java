@@ -27,10 +27,10 @@ import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.AgentAttrs;
 import com.jitlogic.zorka.instrument.messaging.MessagingMetrics;
+import com.jitlogic.zorka.instrument.messaging.MessagingTypes;
 
 import java.util.Map;
 
-import static com.jitlogic.zorka.instrument.messaging.MessagingTypes.isA;
 import static com.jitlogic.zorka.instrument.messaging.rabbit.RabbitFacts.DEST_ANON;
 import static com.jitlogic.zorka.instrument.messaging.rabbit.RabbitFacts.DEST_NAME;
 import static com.jitlogic.zorka.instrument.messaging.rabbit.RabbitFacts.DEST_TEMP;
@@ -63,10 +63,13 @@ final class SpringRabbitConfirmProbes {
 
     static final String CHANNEL_IMPL = "org.springframework.amqp.rabbit.connection.PublisherCallbackChannelImpl";
     static final String LISTENER = "org.springframework.amqp.rabbit.connection.PublisherCallbackChannel$Listener";
-    static final String PENDING_CONFIRM = "org.springframework.amqp.rabbit.connection.PendingConfirm";
-    static final String CORRELATION = "org.springframework.amqp.rabbit.connection.CorrelationData";
-    static final String RETURNED_MESSAGE = "org.springframework.amqp.core.ReturnedMessage";
-    static final String RETURN = "com.rabbitmq.client.Return";
+    static final MessagingTypes.Type PENDING_CONFIRM =
+        MessagingTypes.type("org.springframework.amqp.rabbit.connection.PendingConfirm");
+    static final MessagingTypes.Type CORRELATION =
+        MessagingTypes.type("org.springframework.amqp.rabbit.connection.CorrelationData");
+    static final MessagingTypes.Type RETURNED_MESSAGE =
+        MessagingTypes.type("org.springframework.amqp.core.ReturnedMessage");
+    static final MessagingTypes.Type RETURN = MessagingTypes.type("com.rabbitmq.client.Return");
 
     /** Record fields. */
     static final String PENDING = "PENDING";
@@ -114,7 +117,7 @@ final class SpringRabbitConfirmProbes {
         Tracer tracer = ctx.tracer();
         return spy.instrument("SPRING_RABBIT_CONFIRM_PENDING")
             .include(spy.byMethod(Spy.AC_PUBLIC, CHANNEL_IMPL, "addPendingConfirm", "void", LISTENER, "long",
-                PENDING_CONFIRM))
+                PENDING_CONFIRM.name()))
             .onReturn(spy.fetchArg(PENDING, 3), held(),
                 spy.put(MessagingMetrics.SYSTEM, RabbitModule.SYSTEM), spy.put(SETTLE, "settle"),
                 spy.put(PROTOCOL, "amqp"), spy.put(PROTOCOL_VERSION, "0.9.1"),
@@ -133,7 +136,8 @@ final class SpringRabbitConfirmProbes {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
         return spy.instrument("SPRING_RABBIT_CONFIRM")
-            .include(spy.byMethod(0, CHANNEL_IMPL, "doHandleConfirm", "void", "boolean", LISTENER, PENDING_CONFIRM))
+            .include(spy.byMethod(0, CHANNEL_IMPL, "doHandleConfirm", "void", "boolean", LISTENER,
+                PENDING_CONFIRM.name()))
             .onEnter(spy.fetchArg(ACK, 1), spy.fetchArg(PENDING, 3), confirmFacts(ctx.dyn(), c.trace),
                 c.traced(
                     tracer.asyncAttr(PENDING, "messaging.operation.name", MessagingMetrics.OPERATION),
@@ -148,7 +152,7 @@ final class SpringRabbitConfirmProbes {
     private static SpyDefinition returned(ModuleContext ctx, CounterMetric returns) {
         Spy spy = ctx.spy();
         return spy.instrument("SPRING_RABBIT_RETURN")
-            .include(spy.byMethod(Spy.AC_PUBLIC, CHANNEL_IMPL, "handle", "void", RETURN))
+            .include(spy.byMethod(Spy.AC_PUBLIC, CHANNEL_IMPL, "handle", "void", RETURN.name()))
             .onEnter(spy.fetchArg(RET, 1), returnFacts(ctx.dyn()),
                 RabbitDestinations.into(RabbitDestinations.Kind.PUBLISH),
                 spy.count(returns, MessagingMetrics.DESTINATION));
@@ -170,7 +174,7 @@ final class SpringRabbitConfirmProbes {
             try {
                 Object ack = rec.get(ACK);
                 Object pc = rec.get(PENDING);
-                if (!(ack instanceof Boolean) || !isA(pc, PENDING_CONFIRM)) {
+                if (!(ack instanceof Boolean) || !PENDING_CONFIRM.is(pc)) {
                     return null;
                 }
                 boolean a = (Boolean) ack;
@@ -202,8 +206,8 @@ final class SpringRabbitConfirmProbes {
         try {
             put(rec, RETURNED, Boolean.TRUE.equals(dyn.call(pc, "isReturned")) ? Boolean.TRUE : null);
             Object cd = dyn.call(pc, "getCorrelationData");
-            Object rm = isA(cd, CORRELATION) ? dyn.call(cd, "getReturned") : null;
-            Object code = isA(rm, RETURNED_MESSAGE) ? dyn.call(rm, "getReplyCode") : null;
+            Object rm = CORRELATION.is(cd) ? dyn.call(cd, "getReturned") : null;
+            Object code = RETURNED_MESSAGE.is(rm) ? dyn.call(rm, "getReplyCode") : null;
             put(rec, RETURN_CODE, code instanceof Number ? code : null);
             if (!ack) {
                 String cause = string(dyn.call(pc, "getCause"));
@@ -222,7 +226,7 @@ final class SpringRabbitConfirmProbes {
         return rec -> {
             try {
                 Object r = rec.get(RET);
-                if (!isA(r, RETURN)) {
+                if (!RETURN.is(r)) {
                     return null;
                 }
                 put(rec, EXCH, string(dyn.call(r, "getExchange")));

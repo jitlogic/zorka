@@ -22,8 +22,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -280,5 +282,34 @@ public class MessagingMetricsUnitTest {
         public Object remove(Object key) {
             throw new IllegalStateException("remove");
         }
+    }
+
+    /** A record without {@code T}'s value: reading it throws after the missing fields were put. */
+    private static class ThrowingTime extends HashMap<String, Object> {
+        ThrowingTime(Map<String, Object> m) {
+            super(m);
+        }
+
+        @Override
+        public Object get(Object key) {
+            if ("T".equals(key)) {
+                throw new IllegalStateException("T");
+            }
+            return super.get(key);
+        }
+    }
+
+    @Test
+    public void theFieldsAddedAreRemovedWhenTheStatisticsThrow() {
+        for (String present : new String[]{MessagingMetrics.SYSTEM, MessagingMetrics.OPERATION,
+            MessagingMetrics.DESTINATION, MessagingMetrics.GROUP}) {
+            Map<String, Object> r = new ThrowingTime(rec(present, null));
+            Set<String> before = new HashSet<String>(r.keySet());
+
+            assertSame(r, m.a.operationStats(m.spy, "T").process(r));
+
+            assertEquals("a field present with null stays", before, r.keySet());
+        }
+        assertEquals(0, scrape(OPERATION_COUNT).size());
     }
 }

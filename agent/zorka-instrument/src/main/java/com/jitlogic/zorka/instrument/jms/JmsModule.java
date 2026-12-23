@@ -252,7 +252,7 @@ public class JmsModule extends AgentModule {
             try {
                 Object p = rec.get("THIS");
                 if (p != null) {
-                    rec.put("DEST", dyn.call(p, "getDestination"));
+                    rec.put("DEST", dyn.as(JmsProducerView.class, p).getDestination());
                 }
             } catch (Throwable e) {
                 // never into the application
@@ -286,9 +286,9 @@ public class JmsModule extends AgentModule {
             try {
                 Object c = rec.get("THIS");
                 if (c != null && (JmsDestinations.kind(rec.get("DEST")) & JmsDestinations.TEMPORARY) == 0) {
-                    Object d = dyn.call(c, "getQueue");
+                    Object d = dyn.as(JmsQueueReceiverView.class, c).getQueue();
                     if (d == null) {
-                        d = dyn.call(c, "getTopic");
+                        d = dyn.as(JmsTopicSubscriberView.class, c).getTopic();
                     }
                     if ((JmsDestinations.kind(d) & JmsDestinations.TEMPORARY) != 0) {
                         rec.put("DEST", d);

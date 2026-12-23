@@ -20,13 +20,12 @@ import com.jitlogic.zorka.api.CarrierAccess;
 import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.api.Tracer;
+import com.jitlogic.zorka.instrument.messaging.MessagingTypes;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-
-import static com.jitlogic.zorka.instrument.messaging.MessagingTypes.isA;
 
 /**
  * {@link CarrierAccess} on the headers of a RabbitMQ message: a Spring AMQP {@code Message}, its
@@ -42,9 +41,10 @@ import static com.jitlogic.zorka.instrument.messaging.MessagingTypes.isA;
  */
 public final class RabbitCarrier implements CarrierAccess {
 
-    static final String SPRING_MESSAGE = "org.springframework.amqp.core.Message";
-    static final String SPRING_PROPERTIES = "org.springframework.amqp.core.MessageProperties";
-    static final String BASIC_PROPERTIES = "com.rabbitmq.client.BasicProperties";
+    static final MessagingTypes.Type SPRING_MESSAGE = MessagingTypes.type("org.springframework.amqp.core.Message");
+    static final MessagingTypes.Type SPRING_PROPERTIES =
+        MessagingTypes.type("org.springframework.amqp.core.MessageProperties");
+    static final MessagingTypes.Type BASIC_PROPERTIES = MessagingTypes.type("com.rabbitmq.client.BasicProperties");
 
     private final Dyn dyn;
 
@@ -66,10 +66,10 @@ public final class RabbitCarrier implements CarrierAccess {
     @SuppressWarnings("unchecked")
     public void set(Object carrier, String name, String value) {
         Object props = carrier;
-        if (isA(carrier, SPRING_MESSAGE)) {
+        if (SPRING_MESSAGE.is(carrier)) {
             props = dyn.callOrThrow(carrier, "getMessageProperties");
         }
-        if (!isA(props, SPRING_PROPERTIES)) {
+        if (!SPRING_PROPERTIES.is(props)) {
             throw new UnsupportedOperationException("not a Spring message: headers are not written");
         }
         Object h = dyn.callOrThrow(props, "getHeaders");
@@ -91,11 +91,11 @@ public final class RabbitCarrier implements CarrierAccess {
             return (Map<?, ?>) carrier;
         }
         Object props = carrier;
-        if (isA(carrier, SPRING_MESSAGE)) {
-            props = dyn.call(carrier, "getMessageProperties");
+        if (SPRING_MESSAGE.is(carrier)) {
+            props = dyn.as(RabbitMessageView.class, carrier).getMessageProperties();
         }
-        if (isA(props, SPRING_PROPERTIES) || isA(props, BASIC_PROPERTIES)) {
-            Object h = dyn.call(props, "getHeaders");
+        if (SPRING_PROPERTIES.is(props) || BASIC_PROPERTIES.is(props)) {
+            Object h = dyn.as(RabbitHeadersView.class, props).getHeaders();
             return h instanceof Map ? (Map<?, ?>) h : null;
         }
         return null;

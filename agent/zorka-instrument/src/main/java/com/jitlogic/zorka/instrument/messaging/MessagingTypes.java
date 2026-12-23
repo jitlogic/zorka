@@ -22,15 +22,51 @@ package com.jitlogic.zorka.instrument.messaging;
  */
 public final class MessagingTypes {
 
+    /**
+     * One type name to check objects against: {@link MessagingTypes#isA} answered once per class. For the checks made
+     * per message; keep it in a constant. The answers are kept with the checked classes and refer to no class.
+     */
+    public static final class Type {
+
+        private final String name;
+
+        private final ClassValue<Boolean> answers = new ClassValue<Boolean>() {
+            @Override
+            protected Boolean computeValue(Class<?> type) {
+                return isA(type, name);
+            }
+        };
+
+        private Type(String name) {
+            this.name = name;
+        }
+
+        /** @return the class name */
+        public String name() {
+            return name;
+        }
+
+        /** @return true when the object's class, a superclass or any interface of them has the name */
+        public boolean is(Object obj) {
+            return obj != null && answers.get(obj.getClass());
+        }
+    }
+
     private MessagingTypes() {
+    }
+
+    /** @return the check for a class name */
+    public static Type type(String name) {
+        return new Type(name);
     }
 
     /** @return true when the object's class, a superclass or any interface of them has the name */
     public static boolean isA(Object obj, String name) {
-        if (obj == null) {
-            return false;
-        }
-        for (Class<?> c = obj.getClass(); c != null; c = c.getSuperclass()) {
+        return obj != null && isA(obj.getClass(), name);
+    }
+
+    private static boolean isA(Class<?> type, String name) {
+        for (Class<?> c = type; c != null; c = c.getSuperclass()) {
             if (name.equals(c.getName()) || hasInterface(c, name)) {
                 return true;
             }

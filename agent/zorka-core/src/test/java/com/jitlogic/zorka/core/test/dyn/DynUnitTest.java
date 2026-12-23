@@ -233,6 +233,49 @@ public class DynUnitTest {
         assertWarnings(0);
     }
 
+    /** Declares {@code value()} with a wider return type: the implementation gets a bridge method. */
+    public interface Valued {
+        Object value();
+    }
+
+    /** A bridge, an overload of arity 1 and a hiding superclass method for calls without arguments. */
+    public static class NoArgs implements Valued {
+        @Override
+        public String value() {
+            return "none";
+        }
+
+        public String value(String s) {
+            return "one-" + s;
+        }
+
+        public String only(String s) {
+            return "only-" + s;
+        }
+    }
+
+    public static class NoArgsChild extends NoArgs {
+        @Override
+        public String value() {
+            return "child";
+        }
+    }
+
+    @Test
+    public void testCallWithoutArgumentsTakesTheMethodOfThatArity() {
+        for (int i = 0; i < 3; i++) {
+            assertEquals("none", dyn.call(new NoArgs(), "value"));
+            assertEquals("child", dyn.call(new NoArgsChild(), "value"));
+            assertEquals("child", dyn.callOrThrow(new NoArgsChild(), "value"));
+            assertEquals("one-x", dyn.call(new NoArgs(), "value", "x"));
+        }
+        assertWarnings(0);
+        for (int i = 0; i < 3; i++) {
+            assertNull("only an overload with an argument", dyn.call(new NoArgs(), "only"));
+        }
+        assertWarnings(1);
+    }
+
     // ---- field ----------------------------------------------------------------------------------------------
 
     @Test

@@ -22,9 +22,6 @@ import com.jitlogic.zorka.api.Metrics;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
 
-import java.util.ArrayList;
-import java.util.List;
-
 /**
  * The one declaration of the shared messaging metrics: {@code messaging.client.operation.duration},
  * {@code messaging.process.duration}, {@code messaging.client.sent.messages} and
@@ -129,15 +126,12 @@ public final class MessagingMetrics {
      */
     private static SpyProcessor nullFilling(final SpyProcessor inner, final String[] fields) {
         return rec -> {
-            List<String> added = null;
+            int added = 0; // bit i: fields[i] was put
             try {
-                for (String f : fields) {
-                    if (!rec.containsKey(f)) {
-                        rec.put(f, null);
-                        if (added == null) {
-                            added = new ArrayList<String>(fields.length);
-                        }
-                        added.add(f);
+                for (int i = 0; i < fields.length; i++) {
+                    if (!rec.containsKey(fields[i])) {
+                        rec.put(fields[i], null);
+                        added |= 1 << i;
                     }
                 }
                 inner.process(rec);
@@ -145,9 +139,9 @@ public final class MessagingMetrics {
                 // never into the application
             }
             try {
-                if (added != null) {
-                    for (String f : added) {
-                        rec.remove(f);
+                for (int i = 0; added != 0; i++, added >>>= 1) {
+                    if ((added & 1) != 0) {
+                        rec.remove(fields[i]);
                     }
                 }
             } catch (Throwable e) {

@@ -303,7 +303,7 @@ final class SpringKafkaProbes {
         return string(dyn.field(listenerConsumer, "consumerGroupId"));
     }
 
-    /** Reads the reply topic header of a record's headers into the registry. */
+    /** Reads the reply topic header of a record's headers (or a view of them) into the registry. */
     private void registerReplyTopic(Object headers) {
         if (headers != null) {
             replies.register(carrier.get(headers, REPLY_TOPIC_HEADER));
@@ -331,7 +331,7 @@ final class SpringKafkaProbes {
                     String topic = v.topic();
                     long offset = v.offset();
                     int partition = v.partition();
-                    Object headers = v.headers();
+                    KafkaHeadersView headers = dyn.as(KafkaHeadersView.class, v.headers());
                     registerReplyTopic(headers);
                     if (dtrace && headers != null) {
                         contextHeaders(rec, headers);
@@ -418,7 +418,7 @@ final class SpringKafkaProbes {
     }
 
     /** The trace context headers of a record into the record's fields, for {@code dtraceInput}. */
-    private void contextHeaders(Map<String, Object> rec, Object headers) {
+    private void contextHeaders(Map<String, Object> rec, KafkaHeadersView headers) {
         for (String name : Tracer.CTX_HEADERS) {
             String v = carrier.get(headers, name);
             if (v != null) {

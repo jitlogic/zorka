@@ -88,4 +88,44 @@ public class JmsDestinationsUnitTest {
         rec.put("DEST", dest);
         return JmsDestinations.into(dyn, "DEST").process(rec);
     }
+
+    /** A queue and a topic at once: named by the queue. */
+    public static class QueueAndTopic implements javax.jms.Queue, javax.jms.Topic {
+        @Override
+        public String getQueueName() {
+            return "q";
+        }
+
+        @Override
+        public String getTopicName() {
+            return "t";
+        }
+    }
+
+    /** A topic whose name cannot be read. */
+    public static class HostileTopic implements jakarta.jms.Topic {
+        @Override
+        public String getTopicName() {
+            throw new IllegalStateException("closed");
+        }
+    }
+
+    @Test
+    public void namesAreReadWithoutWarnings() {
+        assertEquals("q", JmsDestinations.name(dyn, new QueueAndTopic()));
+        assertEquals("q", JmsDestinations.name(dyn, JakartaDestinations.queue("q")));
+        assertEquals("t", JmsDestinations.name(dyn, JavaxDestinations.topic("t")));
+        assertNull(JmsDestinations.name(dyn, JavaxDestinations.queue(null)));
+        assertEquals(warnings.toString(), 0, warnings.size());
+    }
+
+    @Test
+    public void aNameThatCannotBeReadIsNullWithOneWarning() {
+        for (int i = 0; i < 3; i++) {
+            Map<String, Object> rec = into(new HostileTopic());
+            assertNull(rec.get(JmsDestinations.DEST_NAME));
+            assertEquals(Boolean.FALSE, rec.get(JmsDestinations.DEST_TEMP));
+        }
+        assertEquals(warnings.toString(), 1, warnings.size());
+    }
 }

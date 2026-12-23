@@ -163,6 +163,9 @@ Zorka 3.0.0 (unreleased)
   chains, the frame stack, logical filters and trace attributes are plain arrays, and property getters of `${...}` and
   `Dyn`, the method of an Async Span and the attribute names of map keys (up to 1024 per Probe) are looked up once;
   behaviour is the same, except that a submission made while no tracer is set no longer throws into the application;
+* less agent CPU per message in the `kafka`, `rabbit` and `jms` Probes: messages, headers and connections are read through
+  generated glue instead of reflective calls, and type checks by class name are answered once per class; behaviour is
+  the same;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------
