@@ -74,4 +74,37 @@ public class HttpTextOutputUrlParamsUnitTest {
             executor.shutdownNow();
         }
     }
+
+    /** A configured URL with RFC 3986 characters in its path and query is accepted and sent as written. */
+    @Test(timeout = 15000)
+    public void testUrlWithRfcCharactersIsCreatedAndSent() throws Exception {
+        final List<String> uris = new CopyOnWriteArrayList<String>();
+        final List<String> queries = new CopyOnWriteArrayList<String>();
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        HttpServer server = new HttpServer("test", "127.0.0.1", 0, new HttpConfig(), new HttpHandler() {
+            @Override
+            public HttpMessage handle(HttpMessage message) {
+                uris.add(message.getUri());
+                queries.add(message.getQuery());
+                return HttpMessage.RESP(200, "ok-test");
+            }
+        }, executor, null);
+        server.start();
+        try {
+            HttpTextOutput output = new HttpTextOutput("test",
+                    ZorkaUtil.<String, String>map("qlen", "0",
+                            "url", "http://127.0.0.1:" + server.getLocalPort() + "/a+b/write?db=my.db"),
+                    ZorkaUtil.<String, String>map("p", "x"),
+                    null, new MethodCallStatistics());
+            output.start();
+            output.submit(new PerfTextChunk("test", new byte[] { 'x' }));
+
+            assertEquals(1, uris.size());
+            assertEquals("/a+b/write", uris.get(0));
+            assertEquals("?db=my.db&p=x", queries.get(0));
+        } finally {
+            server.stop();
+            executor.shutdownNow();
+        }
+    }
 }

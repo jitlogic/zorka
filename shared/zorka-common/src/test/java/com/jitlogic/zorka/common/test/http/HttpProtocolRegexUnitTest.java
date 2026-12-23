@@ -39,4 +39,73 @@ public class HttpProtocolRegexUnitTest {
                 "?text=SQL%20bromba", "HTTP/1.1");
     }
 
+    private static final String[] QUERIES_RFC = {
+            "?db=my.db", "?match[]=a:b", "?m=a+b", "?m=a,b", "?t=@x", "?t=(a)", "?t=a?b",
+            "?Az09-._~!$&'()*+,;=:@/?%2B",
+    };
+
+    private static final String[] PATHS_RFC = {
+            "/a+b", "/a@b", "/a,b", "/a;v=1",
+            "/Az09-._~!$&'()*+,;=:@/%2B",
+    };
+
+    /** Characters that were accepted before the fix and must stay accepted. */
+    private static final String[] KEPT_QUERIES = { "?a=`[]%", "?b=%zz" };
+    private static final String[] KEPT_PATHS = { "/a`#^" };
+
+    /** Characters refused before the fix and after it: a refused character in the middle of the text. */
+    private static final String[] REFUSED_CHARS = { " ", "\t", "\u0001", "\u007f", "\u00e9", "\u017c" };
+
+    private void urlAndReqLine(String path, String query) {
+        String q = query.isEmpty() ? null : query;
+        are(RE_URL, "http://127.0.0.1:8086" + path + query, "http", "127.0.0.1", ":8086", path, q);
+        are(RE_REQ_LINE, "GET " + path + query + " HTTP/1.1", "GET", path, q, "HTTP/1.1");
+    }
+
+    private void refused(String s) {
+        assertFalse("Matches URL: '" + s + "'", RE_URL.matcher("http://127.0.0.1:8086" + s).matches());
+        assertFalse("Matches request line: '" + s + "'", RE_REQ_LINE.matcher("GET " + s + " HTTP/1.1").matches());
+    }
+
+    @Test
+    public void testQueryCharactersAllowedByRfc3986() {
+        for (String q : QUERIES_RFC) {
+            urlAndReqLine("/write", q);
+        }
+    }
+
+    @Test
+    public void testPathCharactersAllowedByRfc3986() {
+        for (String p : PATHS_RFC) {
+            urlAndReqLine(p, "");
+            urlAndReqLine(p, "?x=1");
+        }
+    }
+
+    @Test
+    public void testQueryEndsPathAndCapturesGroups() {
+        urlAndReqLine("/a", "?b=c?d/e");
+    }
+
+    @Test
+    public void testCharactersAcceptedBeforeStillAccepted() {
+        for (String q : KEPT_QUERIES) {
+            urlAndReqLine("/write", q);
+        }
+        for (String p : KEPT_PATHS) {
+            urlAndReqLine(p, "");
+            urlAndReqLine(p, "?x=1");
+        }
+    }
+
+    @Test
+    public void testSpaceControlAndNonAsciiRefusedInPathAndQuery() {
+        for (String c : REFUSED_CHARS) {
+            refused("/a" + c + "b");
+            refused("/write?x=a" + c + "b");
+        }
+        refused("/a[b");
+        refused("/a%zzb");
+    }
+
 }
