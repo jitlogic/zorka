@@ -16,6 +16,7 @@ import static com.jitlogic.zorka.core.spy.TracerLib.DFM_ZIPKIN;
 import static org.junit.Assert.*;
 import static com.jitlogic.zorka.common.util.ObjectInspector.get;
 
+import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -92,15 +93,22 @@ public class DTraceOutputsUnitTest extends ZorkaFixture {
     }
 
 
-    /** Formats {@link #tr1()} with an unprintable {@code url.path} and returns the tags of the one span sent. */
-    private Object tagsWithUnprintablePath(List<String> tagIncludes) throws Exception {
+    /** Formats {@link #tr1()} with one attribute set to {@code value} and returns the one span sent, parsed. */
+    private Object sentSpan(String attr, Object value, List<String> tagIncludes) throws Exception {
+        results.clear();
         TraceRecord tr = tr1();
-        tr.setAttr(sid("url.path"), new GlueFixtures.Hostile());
+        tr.setAttr(sid(attr), value);
 
         new DTraceOutput(new DTraceFormatterZJ(config, symbols, tagIncludes), rawOutput).submit(tr);
 
         assertEquals(1, results.size());
-        return get(new JSONReader().read(new String(results.get(0).getData())), "0", "tags");
+        return new JSONReader().read(new String(results.get(0).getData()));
+    }
+
+
+    /** Formats {@link #tr1()} with an unprintable {@code url.path} and returns the tags of the one span sent. */
+    private Object tagsWithUnprintablePath(List<String> tagIncludes) throws Exception {
+        return get(sentSpan("url.path", new GlueFixtures.Hostile(), tagIncludes), "0", "tags");
     }
 
 
@@ -122,6 +130,62 @@ public class DTraceOutputsUnitTest extends ZorkaFixture {
         assertEquals("<ERR: hostile>", get(tags, "url.path"));
         assertEquals("GET", get(tags, "http.request.method"));
         assertEquals("200", get(tags, "http.response.status_code"));
+    }
+
+
+    @Test
+    public void remotePeerAddressAsInetAddressIsSentAsItsIpv4() throws Exception {
+        Object span = sentSpan("network.peer.address",
+                InetAddress.getByAddress(new byte[]{1, 2, 3, 4}), TracerLib.OPENTRACING_TAGS);
+
+        assertEquals("1.2.3.4", get(span, "0", "remoteEndpoint", "ipv4"));
+        assertEquals((Object) 80L, get(span, "0", "remoteEndpoint", "port"));
+        assertEquals("5.6.7.8", get(span, "0", "localEndpoint", "ipv4"));
+    }
+
+
+    @Test
+    public void localIpv4AsInetAddressIsSentAsItsIpv4() throws Exception {
+        Object span = sentSpan("local.ipv4",
+                InetAddress.getByAddress(new byte[]{5, 6, 7, 8}), TracerLib.OPENTRACING_TAGS);
+
+        assertEquals("5.6.7.8", get(span, "0", "localEndpoint", "ipv4"));
+        assertEquals((Object) 8080L, get(span, "0", "localEndpoint", "port"));
+        assertEquals("1.2.3.4", get(span, "0", "remoteEndpoint", "ipv4"));
+    }
+
+
+    @Test
+    public void unprintableOrNonAddressValueIsSentAsDefaultIpv4() throws Exception {
+        // Not value.toString(): the Hostile one throws from it
+        for (Object value : new Object[]{new GlueFixtures.Hostile(), 42}) {
+            String what = value.getClass().getSimpleName();
+
+            Object remote = sentSpan("network.peer.address", value, TracerLib.OPENTRACING_TAGS);
+            assertEquals(what, "127.0.0.1", get(remote, "0", "remoteEndpoint", "ipv4"));
+            assertEquals(what, "5.6.7.8", get(remote, "0", "localEndpoint", "ipv4"));
+
+            Object local = sentSpan("local.ipv4", value, TracerLib.OPENTRACING_TAGS);
+            assertEquals(what, "127.0.0.1", get(local, "0", "localEndpoint", "ipv4"));
+            assertEquals(what, "1.2.3.4", get(local, "0", "remoteEndpoint", "ipv4"));
+        }
+    }
+
+
+    @Test
+    public void nullAddressIsSentAsDefaultIpv4() throws Exception {
+        assertEquals("127.0.0.1",
+                get(sentSpan("network.peer.address", null, TracerLib.OPENTRACING_TAGS), "0", "remoteEndpoint", "ipv4"));
+        assertEquals("127.0.0.1",
+                get(sentSpan("local.ipv4", null, TracerLib.OPENTRACING_TAGS), "0", "localEndpoint", "ipv4"));
+    }
+
+
+    @Test
+    public void addressTextWithPortIsSearchedForIpv4() throws Exception {
+        Object span = sentSpan("network.peer.address", "/1.2.3.4:80", TracerLib.OPENTRACING_TAGS);
+
+        assertEquals("1.2.3.4", get(span, "0", "remoteEndpoint", "ipv4"));
     }
 
 

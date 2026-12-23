@@ -81,7 +81,7 @@ public class DTraceFormatterZJ implements DTraceFormatter {
             if (ds.hasFlags(F_DEBUG)) span.put("debug", true);
 
             // Remote endpoint
-            String remoteIp = ipv4((String) tr.getAttr(remoteIpAttr), "127.0.0.1");
+            String remoteIp = ipv4(ZorkaUtil.castString(tr.getAttr(remoteIpAttr)), "127.0.0.1");
             Integer remotePort = ZorkaUtil.lcastInt(tr.getAttr(remotePortAttr));
             if (remoteIp != null || remotePort != null) {
                 Map<String, Object> re = new TreeMap<String, Object>();
@@ -91,7 +91,7 @@ public class DTraceFormatterZJ implements DTraceFormatter {
             }
 
             // Local endpoint
-            String localIp = ipv4((String) tr.getAttr(localIpAttr), "127.0.0.1");
+            String localIp = ipv4(ZorkaUtil.castString(tr.getAttr(localIpAttr)), "127.0.0.1");
             Integer localPort = ZorkaUtil.lcastInt(tr.getAttr(localPortAttr));
             Map<String, Object> le = new TreeMap<String, Object>();
             if (localIp != null) le.put("ipv4", localIp);
