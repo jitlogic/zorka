@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.Map;
 
 import static com.jitlogic.zorka.core.test.spy.support.cbor.STTrcTestUtils.chunksCount;
+import static com.jitlogic.zorka.core.test.spy.support.cbor.STTrcTestUtils.chunksMerge;
 import static com.jitlogic.zorka.core.test.spy.support.cbor.STTrcTestUtils.decodeTrace;
 import static com.jitlogic.zorka.core.test.spy.support.cbor.STTrcTestUtils.mkString;
 import static org.junit.Assert.*;
@@ -121,6 +122,66 @@ public class STraceHandlerUnitTest extends ZorkaFixture {
         handler.traceError(e, 9<<16);
         assertNotNull(out.getChunks());
         return out.getChunks();
+    }
+
+    /** Hex of the stream, with the random span id of traceBegin cut out. */
+    private static String bytesOf(STraceBufChunk chunks) {
+        return ZorkaUtil.hex(chunksMerge(chunks)).replaceAll("(c5830b01)[13]b.{16}", "$1");
+    }
+
+    private static final String TRACE_WITH_IN_ATTR =
+        "c3820a1a00010000" + "c5830b01" + "c682186362696e" + "c4821a0009000001ff";
+
+    /**
+     * A method 10 with a traceBegin and an attribute "in", flushed by its return. A stray attribute
+     * (no frame on the stack) is set before it, on a new handler or after a finished method.
+     */
+    private static String traceWithStrayAttr(Integer strayTraceId, boolean afterFinishedMethod) {
+        TestTraceBufOutput out = new TestTraceBufOutput();
+        TestSTraceHandler h = new TestSTraceHandler(new STraceBufManager(128, 4), new SymbolRegistry(), out);
+        h.setMinimumTraceTime(0);
+        if (afterFinishedMethod) {
+            h.traceEnter(9, 1<<16);
+            h.traceReturn(9<<16);
+        }
+        if (strayTraceId != null) {
+            h.newAttr(strayTraceId, 99, "abc");
+        }
+        h.traceEnter(10, 1<<16);
+        h.traceBegin(1, 11, 0);
+        h.newAttr(-1, 99, "in");
+        h.traceReturn(9<<16);
+        return bytesOf(out.getChunks());
+    }
+
+    @Test
+    public void traceWithoutAStrayAttrHasTheExpectedBytes() {
+        assertEquals(TRACE_WITH_IN_ATTR, traceWithStrayAttr(null, false));
+        assertEquals(TRACE_WITH_IN_ATTR, traceWithStrayAttr(null, true));
+    }
+
+    @Test
+    public void strayAttrOnANewHandlerIsDroppedAndTheNextTraceIsUnchanged() {
+        assertEquals(TRACE_WITH_IN_ATTR, traceWithStrayAttr(-1, false));
+        assertEquals(TRACE_WITH_IN_ATTR, traceWithStrayAttr(7, false));
+    }
+
+    @Test
+    public void strayAttrAfterAFinishedMethodIsDroppedAndTheNextTraceIsUnchanged() {
+        assertEquals(TRACE_WITH_IN_ATTR, traceWithStrayAttr(-1, true));
+        assertEquals(TRACE_WITH_IN_ATTR, traceWithStrayAttr(7, true));
+    }
+
+    @Test
+    public void attrInsideATracedMethodIsWrittenAsBefore() {
+        r.traceEnter(10, 1<<16);
+        r.traceEnter(11, 2<<16);
+        r.newAttr(-1, 99, "abc");
+        r.traceReturn(3<<16);
+        r.flush();
+
+        assertEquals("c3820a1a00010000" + "c3820b1a00020000" + "c682186363616263" + "c4821a0003000001ff",
+            bytesOf(o.getChunks()));
     }
 
     @Ignore("TBD fix streaming tracer later") @Test

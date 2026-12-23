@@ -49,6 +49,20 @@ public class InTraceStreamingUnitTest extends ZorkaFixture {
     }
 
     @Test
+    public void attrOutsideATracedMethodDoesNotThrowAndRecordPassesThrough() {
+        tracer.output(new ZorkaSubmitter<SymbolicRecord>() {
+            @Override
+            public boolean submit(SymbolicRecord obj) {
+                return true;
+            }
+        });
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("URI", "/index");
+
+        assertSame(rec, tracer.attr("URI", "URI").process(rec));
+    }
+
+    @Test
     public void streamingTracerStopsOutsideATraceAndPassesInsideOne() {
         tracer.output(new ZorkaSubmitter<SymbolicRecord>() {
             @Override

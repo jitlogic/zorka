@@ -368,6 +368,8 @@ public class STraceHandler extends TraceHandler {
 
     @Override
     public void newAttr(int traceId, int attrId, Object attrVal) {
+        if (stackPos == 0) return;
+
         if (attrVal instanceof String && ((String)attrVal).length() > maxAttrLen) {
             attrVal = ((String)attrVal).substring(0, maxAttrLen-3) + "...";
         }
