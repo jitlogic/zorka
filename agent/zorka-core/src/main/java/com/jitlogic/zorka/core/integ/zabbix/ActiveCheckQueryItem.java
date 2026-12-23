@@ -16,10 +16,16 @@
  */
 package com.jitlogic.zorka.core.integ.zabbix;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 /**
  * Represents single item from active check query.
  */
 public class ActiveCheckQueryItem {
+
+    /** Plain seconds, or a number with a Zabbix time suffix. */
+    private static final Pattern DELAY_PATTERN = Pattern.compile("(\\d+)([smhdw]?)");
 
     /**
      * Item key.
@@ -27,9 +33,9 @@ public class ActiveCheckQueryItem {
 	protected String key;
 
     /**
-     * Item iterval (seconds).
+     * Item interval as the server sent it.
      */
-	private int delay;
+	private String delay;
 
 
     /**
@@ -51,12 +57,35 @@ public class ActiveCheckQueryItem {
 		this.key = key;
 	}
 	
+	/**
+	 * Item interval in seconds. 0 means the item cannot be scheduled: the delay is missing, zero, negative, over
+	 * {@link Integer#MAX_VALUE} seconds or not understood (e.g. flexible and scheduling intervals).
+	 */
 	public int getDelay() {
-		return delay;
+		Matcher m = delay != null ? DELAY_PATTERN.matcher(delay) : null;
+		if (m == null || !m.matches()) {
+			return 0;
+		}
+
+		long unit;
+		switch (m.group(2)) {
+			case "m": unit = 60; break;
+			case "h": unit = 3600; break;
+			case "d": unit = 86400; break;
+			case "w": unit = 604800; break;
+			default: unit = 1;
+		}
+
+		try {
+			long n = Long.parseLong(m.group(1));
+			return n <= Integer.MAX_VALUE / unit ? (int) (n * unit) : 0;
+		} catch (NumberFormatException e) {
+			return 0;
+		}
 	}
 	
 	public void setDelay(int delay) {
-		this.delay = delay;
+		this.delay = String.valueOf(delay);
 	}
 	
 	public int getLastlogsize() {
@@ -85,7 +114,7 @@ public class ActiveCheckQueryItem {
 		final int prime = 31;
 		int result = 1;
 		result = prime * result + ((key == null) ? 0 : key.hashCode());
-		result = prime * result + delay;
+		result = prime * result + getDelay();
 		result = prime * result + mtime;
 		return result;
 	}
@@ -117,7 +146,7 @@ public class ActiveCheckQueryItem {
 			}
 		}
 		
-		if (delay != other.delay) { 
+		if (getDelay() != other.getDelay()) { 
 			return false;
 		}
 		

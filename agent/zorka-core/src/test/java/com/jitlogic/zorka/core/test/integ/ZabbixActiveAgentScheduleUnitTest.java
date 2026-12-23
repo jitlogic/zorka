@@ -2,6 +2,7 @@ package com.jitlogic.zorka.core.test.integ;
 
 import com.jitlogic.zorka.common.util.ZorkaConfig;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixActiveAgent;
+import com.jitlogic.zorka.core.integ.zabbix.ZabbixActiveTask;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyDispatcher;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyRegistry;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixUtils;
@@ -10,10 +11,15 @@ import org.junit.After;
 import org.junit.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Properties;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Future;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -32,6 +38,8 @@ public class ZabbixActiveAgentScheduleUnitTest {
     private ScheduledThreadPoolExecutor scheduler;
     private ZabbixActiveAgent agent;
     private volatile Thread agentThread;
+    /** Periods (seconds) of the items scheduled so far, cancelled ones included. */
+    private final List<Long> itemPeriods = new CopyOnWriteArrayList<Long>();
 
     @After
     public void tearDown() throws Exception {
@@ -56,7 +64,17 @@ public class ZabbixActiveAgentScheduleUnitTest {
         p.setProperty("zabbix.active.server.addr", "127.0.0.1:" + server.port());
         p.setProperty("zabbix.active.check.interval", "1");
         p.setProperty("zorka.hostname", "test");
-        scheduler = new ScheduledThreadPoolExecutor(1);
+        scheduler = new ScheduledThreadPoolExecutor(1) {
+            @Override
+            public ScheduledFuture<?> scheduleAtFixedRate(Runnable command, long initialDelay, long period,
+                                                          TimeUnit unit) {
+                ScheduledFuture<?> future = super.scheduleAtFixedRate(command, initialDelay, period, unit);
+                if (command instanceof ZabbixActiveTask) {
+                    itemPeriods.add(unit.toSeconds(period));
+                }
+                return future;
+            }
+        };
         ZabbixKeyDispatcher dispatcher = new ZabbixKeyDispatcher(new ZabbixKeyRegistry(), prefix, Runnable::run, scheduler, 100);
         agent = new ZabbixActiveAgent(new ZorkaConfig(p), dispatcher, scheduler) {
             @Override
@@ -166,6 +184,49 @@ public class ZabbixActiveAgentScheduleUnitTest {
 
         assertRepliesSurvived();
         assertEquals("sender, cleaner and two items", 4, awaitTasks(4));
+    }
+
+    /** Serves one reply with these items (raw JSON) and returns the periods of the items scheduled, sorted. */
+    private List<Long> periodsFor(String items) throws Exception {
+        server = new FakeZabbixActiveServer();
+        server.queueReplies(ZabbixUtils.zbx_format("{\"response\":\"success\",\"data\":[" + items + "]}"));
+        startAgent(null);
+        assertRepliesSurvived();
+        List<Long> periods = new ArrayList<Long>(itemPeriods);
+        Collections.sort(periods);
+        return periods;
+    }
+
+    private static String item(String key, String delay) {
+        return "{\"key\":\"" + key + "\",\"delay\":" + delay + "}";
+    }
+
+    @Test(timeout = 20000)
+    public void unusableItemsDoNotKeepTheOthersFromBeingScheduled() throws Exception {
+        List<Long> periods = periodsFor(String.join(",",
+            "null",
+            item("a[1]", "31"),
+            item("b[zero]", "0"),
+            item("c[2]", "32"),
+            item("d[negative]", "-1"),
+            "{\"delay\":35}",
+            item("e[3]", "33"),
+            "1",
+            item("f[unreadable]", "\"x\""),
+            item("g[4]", "34"),
+            "{\"key\":\"h[none]\"}"));
+
+        assertEquals(Arrays.asList(31L, 32L, 33L, 34L), periods);
+    }
+
+    @Test(timeout = 20000)
+    public void delayStringsAreScheduledAsSeconds() throws Exception {
+        List<Long> periods = periodsFor(String.join(",",
+            item("a[plain]", "\"30\""),
+            item("b[seconds]", "\"30s\""),
+            item("c[minutes]", "\"5m\"")));
+
+        assertEquals(Arrays.asList(30L, 30L, 300L), periods);
     }
 
     @Test(timeout = 20000)

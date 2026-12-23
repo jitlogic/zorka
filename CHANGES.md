@@ -53,6 +53,8 @@ Zorka 3.0.0 (unreleased)
   truncated or not JSON): the `zabbix.active` thread no longer dies, a truncated reply no longer exhausts the
   application's heap or stack, the scheduled checks keep running and the agent asks again after
   `zabbix.active.check.interval`; an item dropped by one reply is scheduled again when a later one lists it;
+* active Zabbix item update intervals with a time suffix (`30s`, `5m`, `2h`, `1d`, `1w`) are read; an item without a
+  key or a usable interval is skipped with a warning (it used to keep the items after it from being scheduled);
 * the Zabbix active agent and the Zabbix trace output read and write UTF-8, so items with non-ASCII keys and values
   work;
 * bundled Zabbix templates: removed those of dropped Modules (JBoss 4-7, WildFly, WebSphere, Mule ESB, Flex, CAS) and

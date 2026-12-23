@@ -99,6 +99,31 @@ public class ZabbixActiveUnitTest {
         }
     }
 
+    /** Delay of an item parsed with this raw JSON value as its "delay" (null: the item has none). */
+    private static int parsedDelay(String delay) {
+        String json = "{\"key\":\"k\"" + (delay != null ? ",\"delay\":" + delay : "") + "}";
+        return new JSONReader().read(json, ActiveCheckQueryItem.class).getDelay();
+    }
+
+    @Test
+    public void testDelayIsReadAsSeconds() {
+        assertEquals(30, parsedDelay("30"));
+        assertEquals(30, parsedDelay("\"30\""));
+        assertEquals(30, parsedDelay("\"30s\""));
+        assertEquals(300, parsedDelay("\"5m\""));
+        assertEquals(7200, parsedDelay("\"2h\""));
+        assertEquals(86400, parsedDelay("\"1d\""));
+        assertEquals(604800, parsedDelay("\"1w\""));
+    }
+
+    @Test
+    public void testUnusableDelayIsReadAsZero() {
+        for (String delay : new String[]{null, "null", "0", "-1", "\"x\"", "\"\"", "\"30s;10s/1-5,09:00-18:00\"",
+            "\"md1h9\"", "\"99999999999999999999w\"", "\"3551w\""}) {
+            assertEquals("delay " + delay, 0, parsedDelay(delay));
+        }
+    }
+
     private static ActiveCheckResult result(String key, String value) {
         ActiveCheckResult r = new ActiveCheckResult();
         r.setHost("h");

@@ -27,6 +27,7 @@ import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -335,7 +336,7 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 			} catch (IOException e) {
 				log.error("Failed to connect to {}", activeIpPort, e);
 			} catch (RuntimeException e) {
-				// e.g. a reply that parses but holds items that cannot be scheduled
+				// safety net: a failure while scheduling must not end the thread
 				log.error("Cannot process active checks from {}", activeIpPort, e);
 			} finally {
 				close();
@@ -356,8 +357,8 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 			return;
 		}
 
-		Set<ActiveCheckQueryItem> newTasks = new HashSet<ActiveCheckQueryItem>(checkData.getData());
-		Set<ActiveCheckQueryItem> tasksToInsert = new HashSet<ActiveCheckQueryItem>(checkData.getData());
+		Set<ActiveCheckQueryItem> newTasks = usableItems(checkData);
+		Set<ActiveCheckQueryItem> tasksToInsert = new HashSet<ActiveCheckQueryItem>(newTasks);
 		Set<ActiveCheckQueryItem> tasksToDelete = new HashSet<ActiveCheckQueryItem>(runningTasks.keySet());
 
 		log.debug("ZabbixActive - schedule Tasks: {}", checkData.toString());
@@ -386,6 +387,32 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 		log.debug("ZabbixActive - new scheduled tasks: {}", tasksToInsert.size());
 		log.debug("ZabbixActive - deleted old tasks: {}", tasksToDelete.size());
 		
+	}
+
+	/**
+	 * Items of a reply that can be scheduled: those with a key and a usable delay. The others are named in one warning.
+	 */
+	private Set<ActiveCheckQueryItem> usableItems(ActiveCheckResponse checkData) {
+		Set<ActiveCheckQueryItem> usable = new HashSet<ActiveCheckQueryItem>();
+		List<String> skipped = new ArrayList<String>();
+
+		// as List<?>: the parser puts whatever the reply holds into the list, not only items
+		for (Object entry : (List<?>) checkData.getData()) {
+			if (entry instanceof ActiveCheckQueryItem) {
+				ActiveCheckQueryItem item = (ActiveCheckQueryItem) entry;
+				if (item.getKey() != null && item.getDelay() > 0) {
+					usable.add(item);
+					continue;
+				}
+			}
+			skipped.add(String.valueOf(entry));
+		}
+
+		if (!skipped.isEmpty()) {
+			log.warn("Skipping active checks from {} without a key or a usable delay: {}", activeIpPort, skipped);
+		}
+
+		return usable;
 	}
 
 	private synchronized void scheduleTasks() {

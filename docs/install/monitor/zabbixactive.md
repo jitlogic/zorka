@@ -51,6 +51,9 @@ zabbix.active.host.metadata = 1qaz2wsx3edc4rfv5tgb ZORKA_JVM
 
 ### Active checks related options
 
+Item update intervals are plain seconds or a number with `s`, `m`, `h`, `d` or `w`; items with flexible or scheduling
+intervals are skipped with a warning.
+
 * `zabbix.active = no` - enables zabbix active agent;
 
 * `zabbix.active.batch.size = 10` - maximum number of metrics sent every sender cycle;
