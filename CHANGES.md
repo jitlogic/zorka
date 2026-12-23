@@ -131,6 +131,9 @@ Zorka 3.0.0 (unreleased)
 * the agent's HTTP client sends a request again only if no byte of the response was read (after a response cut short
   or malformed it sent the request up to 3 times, so an output could deliver its data more than once), and opens no
   connection after giving up;
+* the agent's HTTP client gives up a server that accepts the connection and never answers (it waited forever, and the
+  output sent nothing more): after 30 s, for the trace output after `tracer.net.http.timeout` (default 60 s), which had
+  no effect;
 * Modules `http`, `apache/catalina` and `apache/tomcat`: generic servlets record `STATUS`/`USER` (status, user and error
   marking work), `REDIRECT` is set, outgoing catalina headers keep their first value, `http.headers.include`/`.maxlen`
   apply; `http.sla` is gone;

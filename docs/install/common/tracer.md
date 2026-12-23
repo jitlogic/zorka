@@ -278,6 +278,10 @@ Controlling trace submission to network collector:
    - to lower it, set a smaller `tracer.net.http.qlen` (1024: about 7.2 MiB in the same measurement, but 15–16 % of the
      traces of an 8-thread burst were dropped), or record fewer methods per trace;
 
+ * `tracer.net.http.timeout = 60000` - milliseconds the agent waits for data from the collector (zico) before it gives
+   up the request and closes the connection; the record is then tried again as after any other error
+   (`tracer.net.http.retries`); 0 waits without a limit;
+
 The following tunable parameters alter global behavior for tracer:
 
  * `tracer.min.method.time` - minimum time method must execute to be included in trace;

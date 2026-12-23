@@ -19,7 +19,8 @@ import static org.junit.Assert.*;
 
 /**
  * {@link HttpClient} and a failed call: the request is sent again only if no byte of the response was read, as a
- * server that has started to answer has most likely handled the request. The clients have the default number of
+ * server that has started to answer has most likely handled the request (nor is it sent again after a read timeout:
+ * {@link HttpClientReadTimeoutUnitTest}). The clients have the default number of
  * attempts (3). The server reads one request head on each connection, writes the answer scripted for that
  * connection (the last one repeats) and closes it. Connects are counted by the client's statistic too: a surplus one
  * may still wait in the server's backlog when the call returns.

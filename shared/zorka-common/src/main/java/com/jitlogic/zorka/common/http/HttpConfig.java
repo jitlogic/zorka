@@ -23,6 +23,8 @@ public class HttpConfig {
 
     private static final int MAX_RETRIES = 3;
     public static final int KEEP_ALIVE = 30;
+    /** Default of {@link #getReadTimeout()}, in milliseconds. */
+    public static final int READ_TIMEOUT = 30000;
     public static final int MAX_LINE_SIZE = 32 * 1024;
     public static final int MAX_BODY_SIZE = 8 * 1024 * 1024;
     /** All header lines of one message together, their CR LF included. */
@@ -34,6 +36,7 @@ public class HttpConfig {
     private int maxHeadersSize = MAX_HEADERS_SIZE;
     /** Number of attempts to send a request, the first one included (not the number of retries). */
     private int maxRetries = MAX_RETRIES;
+    private int readTimeout = READ_TIMEOUT;
 
     private String host;
 
@@ -97,6 +100,16 @@ public class HttpConfig {
     /** @param maxRetries number of attempts to send a request, the first one included (not the number of retries) */
     public void setMaxRetries(int maxRetries) {
         this.maxRetries = maxRetries;
+    }
+
+    /** @return milliseconds one read from the server may block, 0 = no limit; used by {@link HttpClient} only */
+    public int getReadTimeout() {
+        return readTimeout;
+    }
+
+    /** @param readTimeout milliseconds one read from the server may block, 0 = no limit; used by {@link HttpClient} only */
+    public void setReadTimeout(int readTimeout) {
+        this.readTimeout = readTimeout;
     }
 
     public String getHost() {

@@ -19,6 +19,7 @@ package com.jitlogic.zorka.common.http;
 import com.jitlogic.zorka.common.stats.MethodCallStatistic;
 import com.jitlogic.zorka.common.stats.MethodCallStatistics;
 import com.jitlogic.zorka.common.util.TlsContextBuilder;
+import com.jitlogic.zorka.common.util.ZorkaConfig;
 import com.jitlogic.zorka.common.util.ZorkaRuntimeException;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import org.slf4j.Logger;
@@ -32,6 +33,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -97,7 +99,9 @@ public class HttpClient implements HttpHandler, Closeable {
      * Sends a request and returns its response. A failed attempt is repeated, up to {@link HttpConfig#getMaxRetries()}
      * attempts in all, only if no byte of the response was read (the write failed, or the connection ended before the
      * answer, as a kept-alive one closed by the peer does). After the first byte the server has most likely handled the
-     * request, so it is not sent again. A failed connect ends the call at once.
+     * request, so it is not sent again. Neither is it after a read timeout ({@link HttpConfig#getReadTimeout()}): a
+     * request that was written may have been handled although nothing was answered. A failed connect ends the call at
+     * once.
      *
      * @throws HttpException if the server cannot be connected to, or if the call ends without a complete response
      */
@@ -129,11 +133,21 @@ public class HttpClient implements HttpHandler, Closeable {
             } catch (Exception e1) {
                 e = e1;
                 close();
-                if (input != null && input.started) break; // the server has most likely handled the request
+                // In both cases the server has, or may have, handled the request.
+                if (input != null && input.started || isTimeout(e1)) break;
             }
         }
 
         throw new HttpException("Error executing HTTP call", e);
+    }
+
+
+    /** A wrapped one too: the encoder and the decoder wrap I/O errors, and so do some JDKs in the TLS handshake. */
+    private static boolean isTimeout(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof SocketTimeoutException) return true;
+        }
+        return false;
     }
 
 
@@ -150,9 +164,12 @@ public class HttpClient implements HttpHandler, Closeable {
     private void connect() {
         try {
             socket = socketFactory.createSocket(addr, port);
+            // Before the first write: it also covers the TLS handshake.
+            socket.setSoTimeout(config.getReadTimeout());
             output = new BufferedOutputStream(socket.getOutputStream());
             evtConnects.logCall();
         } catch (IOException e) {
+            close(); // the socket may be open: setting it up failed
             evtConnects.logError(1);
             throw new HttpException("Cannot connect to " + addr + ":" + port, e);
         }
@@ -194,6 +211,7 @@ public class HttpClient implements HttpHandler, Closeable {
         }
 
         HttpConfig httpConfig = new HttpConfig();
+        httpConfig.setReadTimeout(ZorkaConfig.parseInt(conf.get("http.timeout"), 60000, "http.timeout"));
 
         if ("https".equalsIgnoreCase(m.group(REG_URL_PROTO))) {
             log.info("Creating TLS context for: {}", url);

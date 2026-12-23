@@ -16,7 +16,6 @@
 
 package com.jitlogic.zorka.core.spy.output;
 
-import com.jitlogic.zorka.common.http.HttpConfig;
 import com.jitlogic.zorka.common.http.HttpHandler;
 import com.jitlogic.zorka.common.http.HttpMessage;
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
@@ -45,14 +44,13 @@ public abstract class ZicoHttpOutput extends ZorkaAsyncThread<SymbolicRecord> {
 
     protected String submitTraceUrl, submitAgentUrl;
 
-    protected int retries, timeout;
+    protected int retries;
     protected long retryTime, retryTimeExp;
 
     protected SymbolRegistry registry;
 
     protected ZorkaConfig config;
 
-    protected HttpConfig httpConfig;
     protected HttpHandler httpClient;
 
     protected Random rand = new Random();
@@ -70,11 +68,7 @@ public abstract class ZicoHttpOutput extends ZorkaAsyncThread<SymbolicRecord> {
         this.retries = parseInt(conf.get("http.retries"), 10, "tracer.net.http.retries");
         this.retryTime = parseInt(conf.get("http.retry.time"), 125, "tracer.net.http.retry.time");
         this.retryTimeExp = parseInt(conf.get("http.retry.exp"), 2, "tracer.net.http.retry.exp");
-        this.timeout = parseInt(conf.get("http.timeout"), 60000, "tracer.net.http.timeout");
         this.registry = registry;
-
-        this.httpConfig = new HttpConfig();
-        httpConfig.setKeepAliveTimeout(timeout);
 
         this.httpClient = httpClient;
 
