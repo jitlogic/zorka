@@ -152,4 +152,18 @@ public class ZorkaUtilUnitTest {
         Assert.assertEquals("<ERR: boom>", ZorkaUtil.castString(throwingToString(new IllegalStateException("boom"))));
         Assert.assertEquals("<ERR: null>", ZorkaUtil.castString(throwingToString(new Hostile())));
     }
+
+    @Test
+    public void testCastStringOfAnObjectWhoseToStringReturnsNull() {
+        Assert.assertEquals("null", ZorkaUtil.castString(nullToString()));
+    }
+
+    private static Object nullToString() {
+        return new Object() {
+            @Override
+            public String toString() {
+                return null;
+            }
+        };
+    }
 }

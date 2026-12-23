@@ -67,7 +67,7 @@ public class CheckSumProcessor implements SpyProcessor {
         Object val = record.get(srcField);
 
         if (val != null) {
-            String text = "" + ZorkaUtil.castString(val);   // an unprintable value is summed as "<ERR: ...>"
+            String text = ZorkaUtil.castString(val);   // an unprintable value is summed as "<ERR: ...>"
             switch (type) {
                 case CRC32_TYPE:
                     record.put(dstField, cut(ZorkaUtil.crc32(text)));

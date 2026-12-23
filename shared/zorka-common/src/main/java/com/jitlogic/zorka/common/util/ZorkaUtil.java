@@ -112,7 +112,8 @@ public class ZorkaUtil {
 
     public static String castString(Object val) {
         try {
-            return val != null ? val.toString() : "null";
+            String s = val != null ? val.toString() : null;
+            return s != null ? s : "null";
         } catch (Throwable e) {
             return "<ERR: " + ThrowableUtil.message(e) + ">";
         }

@@ -295,6 +295,42 @@ public class ObjectInspectorUnitTest extends CommonFixture {
         public byte b = 1;
         public int n = 5;
         public Map<String, String> m = new HashMap<String, String>();
+        public String s;
+    }
+
+
+    private static Object nullText() {
+        return new Object() {
+            @Override
+            public String toString() {
+                return null;
+            }
+        };
+    }
+
+
+    @Test
+    public void testSubstituteOfValueWhoseToStringReturnsNull() {
+        Map<String, Object> rec = ZorkaUtil.<String, Object>map("A", nullText());
+        Object[] vals = {nullText()};
+
+        assertEquals("null", ObjectInspector.substitute("${A}", rec));
+        assertEquals("null", ObjectInspector.substitute("${0}", vals));
+        assertEquals("null", ObjectInspector.substitute("${A~10}", rec));
+        assertEquals("null", ObjectInspector.substitute("${0~10}", vals));
+        assertEquals("nu", ObjectInspector.substitute("${A~2}", rec));
+        assertEquals("nu", ObjectInspector.substitute("${0~2}", vals));
+        assertEquals("null", ObjectInspector.substitute("${A:def}", rec));
+        assertEquals("null", ObjectInspector.substitute("${0:def}", vals));
+    }
+
+
+    @Test
+    public void testSetFieldWithValueWhoseToStringReturnsNullStoresText() {
+        Typed t = new Typed();
+
+        assertTrue(ObjectInspector.setField(t, "s", nullText()));
+        assertEquals("null", t.s);
     }
 
 

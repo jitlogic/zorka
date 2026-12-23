@@ -141,7 +141,7 @@ public class RegexFilterProcessor implements SpyProcessor {
     public Map<String, Object> process(Map<String, Object> record) {
         Object obj = record.get(src);
         // Converted once: an unprintable value becomes "<ERR: ...>" text, never a throw from toString()
-        String val = obj != null ? "" + ZorkaUtil.castString(obj) : null;
+        String val = obj != null ? ZorkaUtil.castString(obj) : null;
 
         if (expr == null) {
             boolean matches = val != null && regex.matcher(val).matches();
