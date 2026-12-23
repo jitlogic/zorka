@@ -93,6 +93,8 @@ Zorka 3.0.0 (unreleased)
 * `tracer.propagation = jaeger` works (it aborted `tracer.bsh`);
 * traces continued from a 64-bit trace id reach zico (they were sent without `X-Zorka-Trace-ID` and rejected), and
   128-bit trace ids with a zero upper half are continued (a new trace was started);
+* `traceparent` is written with a 32-digit trace id also when its lower half is zero (it had 16 digits and receivers
+  rejected it, so the trace broke at the next service);
 * LDAP searches with filter arguments (`InitialDirContext.search(String, String, Object[], SearchControls)`) record
   the formatted filter as `db.statement` (it went to an attribute `FILTER`);
 * the agent's HTTP server (e.g. Prometheus `/metrics`) sent malformed responses after the first one on a kept-alive

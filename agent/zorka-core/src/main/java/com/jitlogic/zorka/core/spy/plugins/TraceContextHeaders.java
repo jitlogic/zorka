@@ -158,7 +158,9 @@ public final class TraceContextHeaders {
     }
 
     private static void w3(DTraceContext ds, String spanId, Map<String, Object> out) {
-        String s = "00-" + ds.getTraceIdHex() + "-" + spanId + "-" + ZorkaUtil.hexByte(ds.getFlags());
+        // traceparent has a 32-digit trace id even when the lower half is zero: getTraceIdHex() would give 16 digits
+        String s = "00-" + ZorkaUtil.hex(ds.getTraceId1(), ds.getTraceId2()) + "-" + spanId + "-" +
+                ZorkaUtil.hexByte(ds.getFlags());
         out.put(DH_W3_TRACEPARENT, s);
         if (ds.getTraceState() != null) out.put(DH_W3_TRACESTATE, ds.getTraceState());
     }

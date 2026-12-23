@@ -388,7 +388,6 @@ public class TraceContextHeadersUnitTest {
         long[][] traceIds = { { 0x463ac35c9f6413adL, 0 }, { 1, -1 }, { Long.MIN_VALUE, 15 }, { 0, 1 } };
         for (int mode : modes) {
             for (long[] tid : traceIds) {
-                if (mode == DFM_W3C && tid[1] == 0) continue; // traceparent has 128-bit ids only
                 DTraceContext out = new DTraceContext(tid[0], tid[1], mode == DFM_W3C ? 0 : 0x0f, -2L,
                         System.currentTimeMillis(), mode | F_SAMPLE);
                 Map<String, Object> written = new HashMap<String, Object>();
@@ -405,10 +404,18 @@ public class TraceContextHeadersUnitTest {
     }
 
     @Test
+    public void traceparentWithZeroLowerHalfIsWrittenWith32DigitsAsReceived() {
+        String header = "00-463ac35c9f6413ad0000000000000000-b7ad6b7169203331-01";
+        Map<String, Object> written = new HashMap<String, Object>();
+        TraceContextHeaders.format(inbound(null, "traceparent", header), written);
+        assertEquals(header, written.get("traceparent"));
+    }
+
+    @Test
     public void flagsAreWrittenWithTwoDigits() {
         Map<String, Object> written = new HashMap<String, Object>();
         TraceContextHeaders.format(new DTraceContext(1, 0, 0, 2, 0, DFM_W3C | F_SAMPLE), written);
-        assertEquals("00-" + ONE + "-0000000000000002-" + String.format("%02x", (DFM_W3C | F_SAMPLE) & 0xff),
+        assertEquals("00-" + ONE + "0000000000000000-0000000000000002-" + String.format("%02x", (DFM_W3C | F_SAMPLE) & 0xff),
                 written.get("traceparent"));
 
         written.clear();
