@@ -53,6 +53,8 @@ Zorka 3.0.0 (unreleased)
   truncated or not JSON): the `zabbix.active` thread no longer dies, a truncated reply no longer exhausts the
   application's heap or stack, the scheduled checks keep running and the agent asks again after
   `zabbix.active.check.interval`; an item dropped by one reply is scheduled again when a later one lists it;
+* the Zabbix active agent and the Zabbix trace output read and write UTF-8, so items with non-ASCII keys and values
+  work;
 * bundled Zabbix templates: removed those of dropped Modules (JBoss 4-7, WildFly, WebSphere, Mule ESB, Flex, CAS) and
   items that never worked (`http.sla`, `sql.avg1`, the audit and trapper-only log templates); `http.avg15` fixed in the
   HTTP multi template; a unit test resolves every item key of the remaining templates against the Module keys;

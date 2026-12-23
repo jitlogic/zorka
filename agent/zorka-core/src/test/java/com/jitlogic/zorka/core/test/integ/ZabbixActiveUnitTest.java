@@ -27,6 +27,10 @@ import com.jitlogic.zorka.core.integ.zabbix.ActiveCheckResponse;
 import com.jitlogic.zorka.core.test.support.CoreTestUtil;
 import org.junit.Test;
 
+import java.io.ByteArrayInputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 
@@ -121,6 +125,31 @@ public class ZabbixActiveUnitTest {
         assertEquals("{\"clock\":200,\"data\":[{\"clock\":100,\"host\":\"h\",\"key\":\"k\",\"lastlogsize\":0,"
             + "\"state\":1,\"value\":\"unknown key\"}],\"request\":\"agent data\"}",
             ZabbixUtils.createAgentData(results, 200));
+    }
+
+    /** A Zabbix frame built by hand: "ZBXD" 0x01, the body length in bytes (8 bytes, little endian), UTF-8 body. */
+    private static byte[] frame(String body) {
+        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+        return ByteBuffer.allocate(13 + bytes.length).order(ByteOrder.LITTLE_ENDIAN)
+            .put(new byte[]{'Z', 'B', 'X', 'D', 1}).putLong(bytes.length).put(bytes).array();
+    }
+
+    @Test
+    public void testDecodeReplyWithNonAsciiKey() throws Exception {
+        byte[] reply = frame("{\"response\":\"success\",\"data\":[{\"key\":\"czujnik-zażółć\",\"delay\":30}]}");
+
+        String json = ZabbixUtils.decode(new ByteArrayInputStream(reply));
+
+        ActiveCheckResponse resp = new JSONReader().read(json, ActiveCheckResponse.class);
+        assertEquals("czujnik-zażółć", resp.getData().get(0).getKey());
+    }
+
+    @Test
+    public void testRequestWithNonAsciiKeyIsWrittenAsUtf8() {
+        // the emoji takes 4 bytes in UTF-8 and 2 chars in Java
+        String request = "{\"request\":\"agent data\",\"data\":[{\"key\":\"czujnik-zażółć\",\"value\":\"😀\"}]}";
+
+        assertArrayEquals(frame(request), ZabbixUtils.zbx_format(request));
     }
 
 }

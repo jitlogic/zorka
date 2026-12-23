@@ -100,6 +100,13 @@ public class ZabbixActiveAgentNotSupportedUnitTest {
     }
 
     @Test(timeout = 20000)
+    public void nonAsciiKeyReachesTheServerIntact() throws Exception {
+        start("nosuch.zażółć[test]");
+
+        assertNotSupported("nosuch.zażółć[test]", "unknown key");
+    }
+
+    @Test(timeout = 20000)
     public void failingAndEmptyKeysAreReportedNotSupported() throws Exception {
         start("t.fail[test]", "t.null[test]");
 

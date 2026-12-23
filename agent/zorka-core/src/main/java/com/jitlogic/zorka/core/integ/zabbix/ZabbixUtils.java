@@ -18,6 +18,7 @@ package com.jitlogic.zorka.core.integ.zabbix;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -64,19 +65,20 @@ public final class ZabbixUtils {
 	
 	
 	/**
-	 * Creates a Zabbbix message with a "ZBXD\x01" + message.len()[8 byte] + message 
+	 * Creates a Zabbbix message with a "ZBXD\x01" + length of the message in bytes [8 byte] + message in UTF-8
 	 * @param msg
 	 * @return
 	 */
 	public static byte[] zbx_format(String msg) {
 
-		byte[] buf = new byte[ZabbixUtils._ZBX_HDR.length + 8 + msg.length()];
+		byte[] body = msg.getBytes(StandardCharsets.UTF_8);
+		byte[] buf = new byte[ZabbixUtils._ZBX_HDR.length + 8 + body.length];
 
 		for (int i = 0; i < ZabbixUtils._ZBX_HDR.length; i++) {
 			buf[i] = ZabbixUtils._ZBX_HDR[i];
 		}
 
-		long len = msg.length();
+		long len = body.length;
 		log.debug("Message: '{}'", msg);
 		log.debug("Message length: {}", len);
 
@@ -85,9 +87,7 @@ public final class ZabbixUtils {
 			len >>= 8;
 		}
 
-		for (int i = 0; i < msg.length(); i++) {
-			buf[i + ZabbixUtils._ZBX_HDR.length + 8] = (byte) msg.charAt(i);
-		}
+		System.arraycopy(body, 0, buf, ZabbixUtils._ZBX_HDR.length + 8, body.length);
 
 		return buf.clone();
 	}
@@ -188,13 +188,9 @@ public final class ZabbixUtils {
             pos--;
         }
 
-        StringBuffer sb = new StringBuffer(pos);
+        int off = hasHdr ? (_HDR_LEN + _LEN_LEN) : 0;
 
-        for (int i = hasHdr ? (_HDR_LEN + _LEN_LEN) : 0; i < pos; i++) {
-            sb.append((char) buf[i]);
-        }
-
-        return sb.toString();
+        return new String(buf, off, pos - off, StandardCharsets.UTF_8);
 	}
 
 
