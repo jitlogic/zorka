@@ -154,6 +154,8 @@ public class HttpModule extends AgentModule {
     static final String F_CLIENT_SLOT = "HTTP_CLIENT_SLOT";
     /** Record field holding the {@link ClientSlot} of an inner wire record. */
     static final String F_WIRE_INNER = "HTTP_WIRE_INNER";
+    /** Record field holding the thread's slot from before {@link #interceptorsBegin} or {@link #chainEndBegin}. */
+    private static final String F_CLIENT_PREVIOUS = "HTTP_CLIENT_PREVIOUS";
     /** Record field holding the map that captures the client Span's context for "inject at wire". */
     private static final String F_CTX_CAPTURE = "HTTP_CTX_CAPTURE";
 
@@ -1735,6 +1737,55 @@ public class HttpModule extends AgentModule {
     }
 
     /**
+     * ENTER of a method running a client's interceptor chain inside an outer client request: what the interceptors
+     * send themselves (a token request) goes to a detached slot, so it is no attempt of that request and reports no
+     * status to it. Undone by {@link #slotRestore}.
+     */
+    SpyProcessor interceptorsBegin() {
+        return rec -> {
+            ClientSlot s = clientSlot.get();
+            if (s != null && !s.wire) {
+                switchSlot(rec, s, ClientSlot.detached(s));
+            }
+            return rec;
+        };
+    }
+
+    /**
+     * ENTER of the end of the chain, which sends the application's own request: the thread gets that request's slot
+     * back. Nothing outside a chain. Undone by {@link #slotRestore}.
+     */
+    SpyProcessor chainEndBegin() {
+        return rec -> {
+            ClientSlot s = clientSlot.get();
+            if (s != null && s.outer != null) {
+                switchSlot(rec, s, s.outer);
+            }
+            return rec;
+        };
+    }
+
+    /** ON_SUBMIT of both: the slot from before; a detached one that is left for good ends. */
+    SpyProcessor slotRestore() {
+        return rec -> {
+            Object previous = rec.get(F_CLIENT_PREVIOUS);
+            if (previous instanceof ClientSlot) {
+                ClientSlot s = clientSlot.get();
+                if (s != null && s.outer == previous) {
+                    s.end();
+                }
+                clientSlot.set((ClientSlot) previous);
+            }
+            return rec;
+        };
+    }
+
+    private void switchSlot(Map<String, Object> rec, ClientSlot from, ClientSlot to) {
+        rec.put(F_CLIENT_PREVIOUS, from);
+        clientSlot.set(to);
+    }
+
+    /**
      * Last ENTER processor of a wire client (definition with {@code .guard(WIRE_GUARD)}): inside an outer client
      * request it counts one attempt and is inner (no Span); it injects into its own carrier only when the outer begin
      * point holds no headers. Without an outer request it acts as {@link #clientBegin}, owning the request.
@@ -2374,10 +2425,25 @@ public class HttpModule extends AgentModule {
         }
     }
 
-    private void endClient(ClientSlot s, Map<String, Object> rec) {
-        if (clientSlot.get() == s) {
-            clientSlot.remove();
+    /**
+     * Clears the thread's slot when it is {@code s}, or one detached from it whose {@link #slotRestore} did not run
+     * (those end too).
+     */
+    private void leaveSlot(ClientSlot s) {
+        ClientSlot current = clientSlot.get();
+        for (ClientSlot c = current; c != null; c = c.outer) {
+            if (c == s) {
+                for (ClientSlot d = current; d != s; d = d.outer) {
+                    d.end();
+                }
+                clientSlot.remove();
+                return;
+            }
         }
+    }
+
+    private void endClient(ClientSlot s, Map<String, Object> rec) {
+        leaveSlot(s);
         s.end();
         Object status = rec.get(F_STATUS);
         if (status == null) {

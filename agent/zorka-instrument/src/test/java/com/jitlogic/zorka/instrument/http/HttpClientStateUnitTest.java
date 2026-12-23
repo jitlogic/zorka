@@ -209,6 +209,18 @@ public class HttpClientStateUnitTest {
     }
 
     @Test
+    public void aDetachedSlotLeftWithoutSubmitEndsWithItsRequest() {
+        Map<String, Object> outer = fixture.run("HTTP_EXT_OUTER", rec("http://h/o", 200, null), SpyLib.ON_ENTER);
+        // two nested interceptor chains, neither of which restores the slot
+        http.interceptorsBegin().process(new HashMap<String, Object>());
+        http.interceptorsBegin().process(new HashMap<String, Object>());
+        fixture.run("HTTP_EXT_OUTER", outer, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
+
+        assertFalse(http.clientActive());
+        assertEquals(1L, fixture.zabbix("http.client.calls[GET,h,200]"));
+    }
+
+    @Test
     public void slotLeftOpenByAnEnterOnlyRunDoesNotBreakTheNextRequest() {
         fixture.run("HTTP_EXT_WIRE", rec("http://h/x", null, null), SpyLib.ON_ENTER);
         wire("http://h/y", 200, null);

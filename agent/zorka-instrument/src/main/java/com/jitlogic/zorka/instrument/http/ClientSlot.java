@@ -25,7 +25,8 @@ import java.util.concurrent.atomic.AtomicLong;
  * One client request: the open request of a thread (begun by an outer begin point or, without one, by a wire
  * client), or a keyed request (an Async Span under an application object, ended on any thread). A thread request is
  * used by its thread, except through the keys claimed to it ({@link HttpModule#claimClientRequest}): those report
- * status and resends to it from other threads until it ends.
+ * status and resends to it from other threads until it ends. A detached slot ({@link #detached}) stands in front of
+ * a thread request while code runs whose own requests are no part of it.
  */
 final class ClientSlot extends RegistryEntry {
 
@@ -45,6 +46,8 @@ final class ClientSlot extends RegistryEntry {
     final boolean traced;
     /** Key of a keyed request; null for a thread request. */
     private final WeakReference<Object> key;
+    /** The slot a detached one stands in front of; null in every other slot. */
+    final ClientSlot outer;
 
     /** Attempts made for this request (wire calls and {@link HttpModule#clientAttempt} Probes). */
     private int attempts;
@@ -77,6 +80,7 @@ final class ClientSlot extends RegistryEntry {
     /** @param attempts attempts made when the request opens (1 for a wire call that is an attempt itself) */
     ClientSlot(long start, String method, String address, boolean wire, boolean injectAtWire, boolean traced,
                Object key, int attempts) {
+        this.outer = null;
         this.start = start;
         this.method = method;
         this.address = address;
@@ -85,6 +89,24 @@ final class ClientSlot extends RegistryEntry {
         this.traced = traced;
         this.key = key != null ? new WeakReference<Object>(key) : null;
         this.attempts = attempts;
+    }
+
+    private ClientSlot(ClientSlot outer) {
+        this.outer = outer;
+        this.start = outer.start;
+        this.wire = false;
+        this.injectAtWire = false;
+        this.traced = false;
+        this.key = null;
+        this.ctxHeaders = outer.ctxHeaders;
+    }
+
+    /**
+     * @return a slot for requests made beside {@code outer} (by a client interceptor): it collects what their wire
+     *         calls report and nobody reads it; they send the trace headers they would send within {@code outer}
+     */
+    static ClientSlot detached(ClientSlot outer) {
+        return new ClientSlot(outer);
     }
 
     /** @return true when this is the keyed request of {@code k} (not a request {@code k} is claimed to) */

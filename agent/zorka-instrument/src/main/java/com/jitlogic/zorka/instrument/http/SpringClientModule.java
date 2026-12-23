@@ -25,13 +25,26 @@ import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
 
+import java.util.Iterator;
+
 /**
  * Spring's client requests (Module {@code http/spring-client}): {@code ClientHttpRequest.execute()} of RestTemplate
  * and RestClient ({@code SPRING_WEB_HTTP_CLIENT}), the outer client begin point of the HTTP span model in Probe Group
  * {@code http.client}. Wrappers ({@code InterceptingClientHttpRequest}, {@code BufferingClientHttpRequestWrapper}) and
  * the factory's wire client are inner.
+ *
+ * <p>A request a {@code ClientHttpRequestInterceptor} makes itself on the calling thread (a token request, say) is no
+ * part of the outer one. Everything {@code InterceptingClientHttpRequest#executeInternal} runs is interceptor code
+ * ({@code SPRING_WEB_HTTP_INTERCEPT} sets the outer request aside) except the end of the chain, which sends the
+ * application's own request, each retry again ({@code SPRING_WEB_HTTP_CHAIN_END} puts it back): {@code execute} of
+ * {@code RequestExecution} or {@code InterceptingRequestExecution}, depending on the version, without a next
+ * interceptor up to Framework 6, {@code EndOfChainRequestExecution#execute} from 7.</p>
  */
 public class SpringClientModule extends AgentModule {
+
+    private static final String INTERCEPTING = "org.springframework.http.client.InterceptingClientHttpRequest";
+    /** The end of the chain from Framework 7: it only sends, and has no {@code iterator}. */
+    private static final String END_OF_CHAIN = "$EndOfChainRequestExecution";
 
     public SpringClientModule(ModuleContext ctx) {
         super(ctx);
@@ -60,6 +73,43 @@ public class SpringClientModule extends AgentModule {
             .include(spy.byAnyInterfaceAndMethod(0, "org.springframework.http.client.ClientHttpRequest", "execute",
                 null, Spy.SM_NOARGS))
             .guard(HttpModule.CLIENT_GUARD));
+
+        // Entry and exit processors on both ways out, so that ON_SUBMIT runs after the method, not at its entry.
+        SpyProcessor noop = rec -> rec;
+        http.clientGroup().add(
+            spy.instrument("SPRING_WEB_HTTP_INTERCEPT")
+                .onEnter(http.interceptorsBegin())
+                .onReturn(noop)
+                .onError(noop)
+                .onSubmit(http.slotRestore())
+                .include(spy.byMethod(0, INTERCEPTING, "executeInternal", null)),
+            spy.instrument("SPRING_WEB_HTTP_CHAIN_END")
+                .onEnter(spy.fetchArg("THIS", 0), chainEnd(dyn, http.chainEndBegin()))
+                .onReturn(noop)
+                .onError(noop)
+                .onSubmit(http.slotRestore())
+                // up to Framework 6 the chain calls the next interceptor, and sends when there is none
+                .include(spy.byMethod(0, INTERCEPTING + "$RequestExecution", "execute", null),
+                    spy.byMethod(0, INTERCEPTING + "$InterceptingRequestExecution", "execute", null),
+                    spy.byMethod(0, INTERCEPTING + END_OF_CHAIN, "execute", null)));
+    }
+
+    /**
+     * Runs {@code switchBack} unless the execution in {@code THIS} still has an interceptor to call. An unreadable
+     * {@code iterator} counts as the end of the chain.
+     */
+    private static SpyProcessor chainEnd(final Dyn dyn, final SpyProcessor switchBack) {
+        return rec -> {
+            Object execution = rec.get("THIS");
+            // the Framework 7 class has no iterator, and Dyn warns on a missing field
+            if (execution != null && !execution.getClass().getName().endsWith(END_OF_CHAIN)) {
+                Object iterator = dyn.field(execution, "iterator");
+                if (iterator instanceof Iterator && ((Iterator<?>) iterator).hasNext()) {
+                    return rec;
+                }
+            }
+            return switchBack.process(rec);
+        };
     }
 
     /**

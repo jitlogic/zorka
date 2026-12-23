@@ -21,6 +21,18 @@ sdef SERVLET_HTTP probe ENTER SpyTimeProbe(T1)
 sdef SERVLET_HTTP probe ERROR SpyReturnProbe(EX)
 sdef SERVLET_HTTP probe ERROR SpyTimeProbe(T2)
 sdef SERVLET_HTTP probe RETURN SpyTimeProbe(T2)
+sdef SPRING_WEB_HTTP_CHAIN_END chain ENTER: custom
+sdef SPRING_WEB_HTTP_CHAIN_END chain ERROR: custom
+sdef SPRING_WEB_HTTP_CHAIN_END chain RETURN: custom
+sdef SPRING_WEB_HTTP_CHAIN_END chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef SPRING_WEB_HTTP_CHAIN_END group http.client
+sdef SPRING_WEB_HTTP_CHAIN_END match 500: org.springframework.http.client.InterceptingClientHttpRequestEndOfChainRequestExecution/execute  (**)**, [a=0x0000,f=0x0019]
+sdef SPRING_WEB_HTTP_CHAIN_END match 500: org.springframework.http.client.InterceptingClientHttpRequestInterceptingRequestExecution/execute  (**)**, [a=0x0000,f=0x0019]
+sdef SPRING_WEB_HTTP_CHAIN_END match 500: org.springframework.http.client.InterceptingClientHttpRequestRequestExecution/execute  (**)**, [a=0x0000,f=0x0019]
+sdef SPRING_WEB_HTTP_CHAIN_END probe ENTER SpyArgProbe(THIS, 0)
+sdef SPRING_WEB_HTTP_CHAIN_END probe ENTER SpyTimeProbe(T1)
+sdef SPRING_WEB_HTTP_CHAIN_END probe ERROR SpyTimeProbe(T2)
+sdef SPRING_WEB_HTTP_CHAIN_END probe RETURN SpyTimeProbe(T2)
 sdef SPRING_WEB_HTTP_CLIENT chain ENTER: GetterProcessor{attrChain=["headers"], dstField="HDR_OUT", srcField="REQ"} | StringFormatProcessor{dstField="METHOD", expr="${REQ.method}", len=-1} | GetterProcessor{attrChain=["URI"], dstField="URL", srcField="REQ"} | custom
 sdef SPRING_WEB_HTTP_CLIENT chain RETURN: custom
 sdef SPRING_WEB_HTTP_CLIENT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
@@ -33,6 +45,15 @@ sdef SPRING_WEB_HTTP_CLIENT probe ERROR SpyReturnProbe(EX)
 sdef SPRING_WEB_HTTP_CLIENT probe ERROR SpyTimeProbe(T2)
 sdef SPRING_WEB_HTTP_CLIENT probe RETURN SpyReturnProbe(RESP)
 sdef SPRING_WEB_HTTP_CLIENT probe RETURN SpyTimeProbe(T2)
+sdef SPRING_WEB_HTTP_INTERCEPT chain ENTER: custom
+sdef SPRING_WEB_HTTP_INTERCEPT chain ERROR: custom
+sdef SPRING_WEB_HTTP_INTERCEPT chain RETURN: custom
+sdef SPRING_WEB_HTTP_INTERCEPT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef SPRING_WEB_HTTP_INTERCEPT group http.client
+sdef SPRING_WEB_HTTP_INTERCEPT match 500: org.springframework.http.client.InterceptingClientHttpRequest/executeInternal  (**)**, [a=0x0000,f=0x0019]
+sdef SPRING_WEB_HTTP_INTERCEPT probe ENTER SpyTimeProbe(T1)
+sdef SPRING_WEB_HTTP_INTERCEPT probe ERROR SpyTimeProbe(T2)
+sdef SPRING_WEB_HTTP_INTERCEPT probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
