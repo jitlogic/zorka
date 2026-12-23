@@ -216,7 +216,10 @@ public class STraceHandler extends TraceHandler {
         boolean fsm = 0 != (w0 & TF_SUBMIT_METHOD);
 
         if (tuningEnabled) {
-            tuningProbe((int)(w2 & MID_MASK), tstamp, dur << 16);
+            // The tuner needs the call time in nanoseconds, which dur is not once nanoTime passes 40 bits, and dur
+            // also decides which records are written, so it stays as it is. Masking the difference gives the right
+            // call time for any start timestamp.
+            tuningProbe((int)(w2 & MID_MASK), tstamp, (tstamp - w0) & TSTAMP_MASK);
         }
 
         if (dur >= minMethodTime || fsm || pos < bufOffs || tid != 0) {

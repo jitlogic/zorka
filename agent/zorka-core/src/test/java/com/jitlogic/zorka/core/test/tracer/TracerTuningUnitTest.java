@@ -26,7 +26,7 @@ public class TracerTuningUnitTest extends ZorkaFixture {
     public static Collection<Object[]> data() {
         return Arrays.asList(new Object[][] {
             {"local"},
-            // TODO fix me {"streaming"}
+            {"streaming"}
         });
     }
 
@@ -156,6 +156,55 @@ public class TracerTuningUnitTest extends ZorkaFixture {
         assertEquals(21, tuner.getLastCalls());
         assertEquals(1, spyRetransformer.getClassNames().size());
 
+    }
+
+    /**
+     * Calls of 1000 ns, 2000 ns apart, from the given start timestamp (in nanoseconds). Each one should raise
+     * the rank of its method by 1, as it is shorter than the default minimum method time.
+     */
+    private void shortCalls(long start, int n) {
+        for (int i = 0; i < n; i++) {
+            long t = start + 2000L * i;
+            h.traceEnter(m[0], t);
+            h.traceReturn(t + 1000);
+        }
+    }
+
+    /**
+     * Short calls from the given start, then one call of 11 ms: the rank must be 100 before the long call and
+     * lower after it, but above zero (the penalty is 11000000 >>> 18 = 41).
+     */
+    private void shortThenLongCall(long start) throws Exception {
+        // Keep the handler's stats for the whole test; the exchange would otherwise reset them at the long call.
+        TraceHandler.setTuningDefaultExchInterval(Long.MAX_VALUE / 4);
+
+        shortCalls(start, 100);
+
+        TraceTuningStats ts = getField(h, "tunStats");
+        assertNotNull(ts);
+        assertEquals("Short calls should raise the rank.", 100, ts.getRank(m[0]));
+
+        long t = start + 200000;
+        h.traceEnter(m[0], t);
+        h.traceReturn(t + 11000000L);
+
+        long rank = ts.getRank(m[0]);
+        assertTrue("A call longer than the threshold should lower the rank, got " + rank, rank < 100 && rank > 0);
+    }
+
+    @Test
+    public void detShortCallsRaiseRankUnitTest() throws Exception {
+        shortThenLongCall(5000);
+    }
+
+    @Test
+    public void detShortCallsRaiseRankAboveFortyBitsUnitTest() throws Exception {
+        shortThenLongCall((1L << 40) + 5000);
+    }
+
+    @Test
+    public void detShortCallsRaiseRankAcrossFortyBitsUnitTest() throws Exception {
+        shortThenLongCall((1L << 40) - 50000);
     }
 
     // TODO debugging messages in TraceTuner class

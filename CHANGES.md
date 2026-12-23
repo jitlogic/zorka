@@ -126,6 +126,8 @@ Zorka 3.0.0 (unreleased)
 * tracer tuner: new keys `tracer.tuner.handover.interval` (ms, default 30000) and `tracer.tuner.handover.min.calls`
   (default 1024) say when a thread hands its method ranks over to the tuner without a Span ending; the call limit was
   1048576, so threads on which no Span begins were tuned late or never;
+* tracer tuner with `tracer.type=streaming`: the tuner got call times 65536 times too long, so hot short methods were
+  never excluded;
 * installation docs: the audit and traps pages and the slow/error log settings of the HTTP, SQL, EJB, JMS and SOAP
   pages were removed; no agent code implements audit logs, traps or slow/error logs;
 * less agent CPU per traced call: cached member lookups of `Dyn` and `${...}` build no key string, trace and span ids
