@@ -19,6 +19,7 @@ package com.jitlogic.zorka.core.spy.plugins;
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.common.util.ObjectInspector;
+import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.core.spy.Tracer;
 import com.jitlogic.zorka.core.spy.ltracer.LTraceHandler;
@@ -96,10 +97,14 @@ public class TraceAttrProcessor implements SpyProcessor {
                 : ObjectInspector.substitute(e.getValue(), record);
             if (val != null) {
                 if (log.isDebugEnabled()) {
-                    TraceRecord top = ((LTraceHandler) (tracer.getHandler())).realTop(); // TODO fix when STracer implementation appears
-                    log.debug("Value: '" + val + "' stored as trace attribute "
-                        + symbolRegistry.symbolName(e.getKey()) + " (classId= " + top.getClassId() + " methodId=" + top.getMethodId()
-                        + " signatureId=" + top.getSignatureId() + ")");
+                    String frame = ""; // the streaming tracer keeps no record of the current frame
+                    if (tracer.getHandler() instanceof LTraceHandler) {
+                        TraceRecord top = ((LTraceHandler) (tracer.getHandler())).realTop();
+                        frame = " (classId= " + top.getClassId() + " methodId=" + top.getMethodId()
+                            + " signatureId=" + top.getSignatureId() + ")";
+                    }
+                    log.debug("Value: '" + ZorkaUtil.castString(val) + "' stored as trace attribute "
+                        + symbolRegistry.symbolName(e.getKey()) + frame);
                 }
                 tracer.getHandler().newAttr(traceId, e.getKey(), val);
             } else {

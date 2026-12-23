@@ -6,6 +6,7 @@ import com.jitlogic.zorka.common.util.JSONReader;
 import com.jitlogic.zorka.core.spy.TracerLib;
 import com.jitlogic.zorka.core.spy.output.DTraceFormatterZJ;
 import com.jitlogic.zorka.core.spy.output.DTraceOutput;
+import com.jitlogic.zorka.core.test.dyn.GlueFixtures;
 import com.jitlogic.zorka.core.test.support.ZorkaFixture;
 
 import org.junit.Test;
@@ -16,6 +17,7 @@ import static org.junit.Assert.*;
 import static com.jitlogic.zorka.common.util.ObjectInspector.get;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -87,6 +89,39 @@ public class DTraceOutputsUnitTest extends ZorkaFixture {
         assertNull(get(json, "0", "tags", "http.url"));
         assertNull(get(json, "0", "tags", "peer.ipv4"));
 
+    }
+
+
+    /** Formats {@link #tr1()} with an unprintable {@code url.path} and returns the tags of the one span sent. */
+    private Object tagsWithUnprintablePath(List<String> tagIncludes) throws Exception {
+        TraceRecord tr = tr1();
+        tr.setAttr(sid("url.path"), new GlueFixtures.Hostile());
+
+        new DTraceOutput(new DTraceFormatterZJ(config, symbols, tagIncludes), rawOutput).submit(tr);
+
+        assertEquals(1, results.size());
+        return get(new JSONReader().read(new String(results.get(0).getData())), "0", "tags");
+    }
+
+
+    @Test
+    public void unprintableListedTagIsSentAsErrorText() throws Exception {
+        Object tags = tagsWithUnprintablePath(TracerLib.OPENTRACING_TAGS);
+
+        assertEquals("<ERR: hostile>", get(tags, "url.path"));
+        assertEquals("GET", get(tags, "http.request.method"));
+        assertEquals("200", get(tags, "http.response.status_code"));
+    }
+
+
+    @Test
+    public void unprintableTagMatchedByPatternIsSentAsErrorText() throws Exception {
+        Object tags = tagsWithUnprintablePath(
+                Arrays.asList("~url.*", "http.request.method", "http.response.status_code"));
+
+        assertEquals("<ERR: hostile>", get(tags, "url.path"));
+        assertEquals("GET", get(tags, "http.request.method"));
+        assertEquals("200", get(tags, "http.response.status_code"));
     }
 
 

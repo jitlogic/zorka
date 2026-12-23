@@ -15,6 +15,7 @@
  */
 package com.jitlogic.zorka.core.spy.plugins;
 
+import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.core.spy.SpyStateShelf;
 import com.jitlogic.zorka.core.spy.SpyStateShelfData;
@@ -66,7 +67,7 @@ public class SpyStateShelfProcessor implements SpyProcessor {
                 }
                 SpyStateShelfData sd = new SpyStateShelfData(System.currentTimeMillis(), timeout, data);
                 if (log.isDebugEnabled()) {
-                    log.debug("Shelving: k=" + key + ", data=" + sd);
+                    log.debug("Shelving: k=" + ZorkaUtil.castString(key) + ", data=" + ZorkaUtil.castString(sd));
                 }
                 shelf.shelve(key, sd);
             } else {
@@ -80,7 +81,7 @@ public class SpyStateShelfProcessor implements SpyProcessor {
                       rec.put(vAttrs[i], data.get(i));
                   }
                 } else {
-                    log.warn("Unable to find object with key=" + key);
+                    log.warn("Unable to find object with key=" + ZorkaUtil.castString(key));
                 }
             }
         } else {

@@ -107,6 +107,7 @@ public class ProcAttrProcessor implements SpyProcessor {
     }
 
     private Object cast(Object o) {
-        return 0 != (flags & PA_TO_STRING) ? ""+o : o;
+        // "" + ... keeps the text "null" for a value whose toString() returns null
+        return 0 != (flags & PA_TO_STRING) ? "" + ZorkaUtil.castString(o) : o;
     }
 }

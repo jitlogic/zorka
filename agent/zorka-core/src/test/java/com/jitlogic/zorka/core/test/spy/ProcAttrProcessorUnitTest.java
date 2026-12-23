@@ -15,8 +15,12 @@
  */
 package com.jitlogic.zorka.core.test.spy;
 
+import com.jitlogic.zorka.api.SpyProcessor;
+import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.core.spy.TracerLib;
+import com.jitlogic.zorka.core.spy.ltracer.LTraceHandler;
+import com.jitlogic.zorka.core.spy.ltracer.LTracer;
 import com.jitlogic.zorka.core.spy.plugins.ProcAttrProcessor;
 import com.jitlogic.zorka.core.test.dyn.GlueFixtures;
 import com.jitlogic.zorka.core.test.support.ZorkaFixture;
@@ -26,10 +30,13 @@ import org.slf4j.impl.ZorkaLogLevel;
 import org.slf4j.impl.ZorkaLoggerFactory;
 import org.slf4j.impl.ZorkaTrapper;
 
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 public class ProcAttrProcessorUnitTest extends ZorkaFixture {
 
@@ -57,5 +64,65 @@ public class ProcAttrProcessorUnitTest extends ZorkaFixture {
         } finally {
             ZorkaLoggerFactory.getInstance().swapTrapper(oldTrapper);
         }
+    }
+
+
+    /** Runs {@code tracer.procAttr(flags, prefix, "L")} on the value inside a traced frame and returns the frame. */
+    private TraceRecord procAttr(int flags, String prefix, Object value) {
+        LTraceHandler handler = ((LTracer) agentInstance.getTracer()).getLtHandler();
+        handler.traceEnter(1, 10L);
+        Map<String, Object> record = ZorkaUtil.map("L", value);
+
+        SpyProcessor processor = tracer.procAttr(flags, prefix, "L");
+        assertTrue(processor.process(record) == record);
+
+        return handler.realTop();
+    }
+
+    @Test
+    public void unprintableListValueIsStoredAsErrorText() {
+        TraceRecord tr = procAttr(TracerLib.PA_LIST_OF_ANY | TracerLib.PA_TO_STRING, "x",
+                Arrays.asList("a", new GlueFixtures.Hostile(), "b", null));
+
+        assertEquals("a", tr.getAttr(sid("x.0")));
+        assertEquals("<ERR: hostile>", tr.getAttr(sid("x.1")));
+        assertEquals("b", tr.getAttr(sid("x.2")));
+        assertEquals("null", tr.getAttr(sid("x.3")));
+    }
+
+    @Test
+    public void valueWithNullTextIsStoredAsNull() {
+        Object nameless = new Object() {
+            @Override
+            public String toString() {
+                return null;
+            }
+        };
+
+        TraceRecord tr = procAttr(TracerLib.PA_LIST_OF_ANY | TracerLib.PA_TO_STRING, "x",
+                Arrays.asList(nameless));
+
+        assertEquals("null", tr.getAttr(sid("x.0")));
+    }
+
+    @Test
+    public void unprintableMapValueDoesNotStopTheFollowingEntries() {
+        Map<String, Object> map = new LinkedHashMap<String, Object>();
+        map.put("a", new GlueFixtures.Hostile());
+        map.put("b", "c");
+
+        TraceRecord tr = procAttr(TracerLib.PA_MAP_OF_ANY | TracerLib.PA_TO_STRING, "x.", map);
+
+        assertEquals("<ERR: hostile>", tr.getAttr(sid("x.a")));
+        assertEquals("c", tr.getAttr(sid("x.b")));
+    }
+
+    @Test
+    public void withoutToStringTheValueItselfIsStored() {
+        Object hostile = new GlueFixtures.Hostile();
+
+        TraceRecord tr = procAttr(TracerLib.PA_LIST_OF_ANY, "x", Arrays.asList(hostile));
+
+        assertTrue(tr.getAttr(sid("x.0")) == hostile);
     }
 }

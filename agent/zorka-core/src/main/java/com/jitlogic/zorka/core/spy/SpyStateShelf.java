@@ -1,5 +1,6 @@
 package com.jitlogic.zorka.core.spy;
 
+import com.jitlogic.zorka.common.util.ZorkaUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -14,7 +15,8 @@ public class SpyStateShelf {
 
     public synchronized void shelve(Object key, SpyStateShelfData obj) {
         if (log.isDebugEnabled()) {
-            log.debug("[" + this + "] Shelving: " + key + " obj=" + obj);
+            log.debug("[" + this + "] Shelving: " + ZorkaUtil.castString(key)
+                    + " obj=" + ZorkaUtil.castString(obj));
         }
         objects.put(key, obj);
     }
@@ -22,7 +24,8 @@ public class SpyStateShelf {
     public synchronized SpyStateShelfData unshelve(Object key) {
         SpyStateShelfData obj = objects.get(key);
         if (log.isDebugEnabled()) {
-            log.debug("[" + this + "] Unshelving: " + key + ", obj=" + obj);
+            log.debug("[" + this + "] Unshelving: " + ZorkaUtil.castString(key)
+                    + ", obj=" + ZorkaUtil.castString(obj));
         }
         if (obj != null) objects.remove(key);
         return obj;

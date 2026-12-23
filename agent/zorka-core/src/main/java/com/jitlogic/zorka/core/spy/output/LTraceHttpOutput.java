@@ -108,7 +108,7 @@ public class LTraceHttpOutput extends ZicoHttpOutput {
         // Attributes (if any)
         if (attrs != null) {
             for (Map.Entry<Integer,Object> e : attrs.entrySet()) {
-                ttdw.traceAttr(ref(e.getKey()), ""+e.getValue());
+                ttdw.traceAttr(ref(e.getKey()), "" + ZorkaUtil.castString(e.getValue()));
             }
         }
 

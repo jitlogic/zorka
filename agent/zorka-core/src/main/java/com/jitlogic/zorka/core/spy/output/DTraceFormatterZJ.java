@@ -110,12 +110,12 @@ public class DTraceFormatterZJ implements DTraceFormatter {
             if (tr.getAttrs() != null) {
                 for (Map.Entry<Integer,Object> e : tr.getAttrs().entrySet()) {
                     if (tagIncludeIds.contains(e.getKey())) {
-                        tags.put(symbols.symbolName(e.getKey()), ""+e.getValue());
+                        tags.put(symbols.symbolName(e.getKey()), "" + ZorkaUtil.castString(e.getValue()));
                     } else if (!tagIncludeRex.isEmpty()) {
                         String name = symbols.symbolName(e.getKey());
                         for (Pattern re : tagIncludeRex) {
                             if (re.matcher(name).matches()) {
-                                tags.put(name, ""+e.getValue());
+                                tags.put(name, "" + ZorkaUtil.castString(e.getValue()));
                             }
                         }
                     }

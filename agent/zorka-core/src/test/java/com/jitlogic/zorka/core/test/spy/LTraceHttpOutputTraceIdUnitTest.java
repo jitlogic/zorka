@@ -8,8 +8,10 @@ import com.jitlogic.zorka.common.tracedata.TraceMarker;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
 import com.jitlogic.zorka.core.spy.output.LTraceHttpOutput;
+import com.jitlogic.zorka.core.test.dyn.GlueFixtures;
 import org.junit.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -18,12 +20,16 @@ import java.util.Properties;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
-/** The {@code X-Zorka-Trace-ID} header of a trace sent to zico, by the trace id of the Span's context. */
+/**
+ * A trace sent to zico: the {@code X-Zorka-Trace-ID} header, by the trace id of the Span's context, and an attribute
+ * value that cannot be printed.
+ */
 public class LTraceHttpOutputTraceIdUnitTest {
 
-    /** Sends one trace with the given trace id and returns the trace id header of the request. */
-    private static String traceIdHeader(long traceId1, long traceId2) {
+    /** Sends the trace and returns the one request that carried it. */
+    private static HttpMessage send(SymbolRegistry reg, TraceRecord tr) {
         final List<HttpMessage> requests = new ArrayList<HttpMessage>();
         HttpHandler zico = new HttpHandler() {
             @Override
@@ -35,16 +41,7 @@ public class LTraceHttpOutputTraceIdUnitTest {
         Map<String, String> conf = new HashMap<String, String>();
         conf.put("http.qlen", "0");     // submit() sends on the caller's thread
         conf.put("http.retries", "0");
-        SymbolRegistry reg = new SymbolRegistry();
         LTraceHttpOutput output = new LTraceHttpOutput(new ZorkaConfig(new Properties()), conf, reg, zico);
-
-        TraceRecord tr = new TraceRecord();
-        tr.setClassId(reg.symbolId("com.example.Foo"));
-        tr.setMethodId(reg.symbolId("bar"));
-        tr.setSignatureId(reg.symbolId("()V"));
-        TraceMarker marker = new TraceMarker(tr, reg.symbolId("trace"), 1L);
-        marker.setDstate(new DTraceContext(traceId1, traceId2, 0L, 0xb7ad6b7169203331L, 1L, 0));
-        tr.setMarker(marker);
         output.submit(tr);
 
         List<HttpMessage> traces = new ArrayList<HttpMessage>();
@@ -52,7 +49,38 @@ public class LTraceHttpOutputTraceIdUnitTest {
             if (req.getUri().endsWith("/submit/trc")) traces.add(req);
         }
         assertEquals("trace requests", 1, traces.size());
-        return traces.get(0).getHeader("X-Zorka-Trace-ID");
+        return traces.get(0);
+    }
+
+    /** A trace of one method call with the given trace id. */
+    private static TraceRecord trace(SymbolRegistry reg, long traceId1, long traceId2) {
+        TraceRecord tr = new TraceRecord();
+        tr.setClassId(reg.symbolId("com.example.Foo"));
+        tr.setMethodId(reg.symbolId("bar"));
+        tr.setSignatureId(reg.symbolId("()V"));
+        TraceMarker marker = new TraceMarker(tr, reg.symbolId("trace"), 1L);
+        marker.setDstate(new DTraceContext(traceId1, traceId2, 0L, 0xb7ad6b7169203331L, 1L, 0));
+        tr.setMarker(marker);
+        return tr;
+    }
+
+    /** Sends one trace with the given trace id and returns the trace id header of the request. */
+    private static String traceIdHeader(long traceId1, long traceId2) {
+        SymbolRegistry reg = new SymbolRegistry();
+        return send(reg, trace(reg, traceId1, traceId2)).getHeader("X-Zorka-Trace-ID");
+    }
+
+    @Test
+    public void unprintableAttributeIsSentAsErrorText() {
+        SymbolRegistry reg = new SymbolRegistry();
+        TraceRecord tr = trace(reg, 1L, 0L);
+        tr.setAttr(reg.symbolId("hostile"), new GlueFixtures.Hostile());
+        tr.setAttr(reg.symbolId("plain"), "plain-value");
+
+        String body = new String(send(reg, tr).getBody(), StandardCharsets.ISO_8859_1);
+
+        assertTrue(body, body.contains("<ERR: hostile>"));
+        assertTrue(body, body.contains("plain-value"));
     }
 
     @Test

@@ -17,6 +17,7 @@
 package com.jitlogic.zorka.core.spy.plugins;
 
 import com.jitlogic.zorka.common.util.ObjectInspector;
+import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.api.SpyProcessor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -70,7 +71,7 @@ public class GetterProcessor implements SpyProcessor {
         Object val = ObjectInspector.get(record.get(srcField), attrChain);
 
         if (log.isDebugEnabled()) {
-            log.debug("Final result: '" + val + "' stored to slot " + dstField);
+            log.debug("Final result: '" + ZorkaUtil.castString(val) + "' stored to slot " + dstField);
         }
 
         record.put(dstField, val);

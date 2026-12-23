@@ -15,6 +15,7 @@
  */
 package com.jitlogic.zorka.core.spy.plugins;
 
+import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.api.SpyProcessor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,7 +45,8 @@ public class SetFilterProcessor implements SpyProcessor {
         Object val = record.get(srcField);
         boolean pass = candidates.contains(val) ^ invert;
         if (log.isDebugEnabled()) {
-            log.debug("pass(" + val + ":" + val.getClass().getName() + ") -> " + pass);
+            String className = val != null ? val.getClass().getName() : null;
+            log.debug("pass(" + ZorkaUtil.castString(val) + ":" + className + ") -> " + pass);
         }
         return pass ? record : null;
     }
