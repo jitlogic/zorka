@@ -53,7 +53,10 @@ public class HttpProtocol {
     public static final String URI_ESC   = "%" + HEX + "{2}";
     public static final String URI_HSEG  = "(?:[0-9A-Za-z_!~*`\\-]|" + URI_ESC + ")+";
     public static final String URI_HOST  = URI_HSEG + "(?:\\."+ URI_HSEG +")*";
-    public static final String URI_PATH  = "/(?:[0-9A-Za-z_!~*`/#:^$\\-.&'()+,;=@]|" + URI_ESC + ")*";
+    // The repeated group is possessive (*+): java.util.regex then matches a long path in a loop, not recursively,
+    // which keeps a path of some thousands of characters from overflowing the stack. Nothing that follows a path
+    // may start with a character of the path class, or the path could never give characters back to match it.
+    public static final String URI_PATH  = "/(?:[0-9A-Za-z_!~*`/#:^$\\-.&'()+,;=@]|" + URI_ESC + ")*+";
     public static final String URI_QSTR  = "\\?[0-9A-Za-z_!~*`/\\-&=\\[\\]%.$'()+,;:@?]*";
 
     public static final String URL = "(" + URI_PROTO + ")://(" + IPV4_ADDR + "|" + URI_HOST + "|" + ")"

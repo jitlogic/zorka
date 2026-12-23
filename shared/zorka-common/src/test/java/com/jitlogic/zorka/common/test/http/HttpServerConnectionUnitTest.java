@@ -347,4 +347,65 @@ public class HttpServerConnectionUnitTest {
             s.close();
         }
     }
+
+    /** Answers with the path it was given, so the test can compare the path the handler saw with the path sent. */
+    private static final HttpHandler ECHO_URI = new HttpHandler() {
+        @Override
+        public HttpMessage handle(HttpMessage message) {
+            return HttpMessage.RESP(200, message.getUri());
+        }
+    };
+
+    /** A path of about 30,000 characters: {@code unit} repeated after a leading slash. */
+    private static String longPath(String unit) {
+        StringBuilder sb = new StringBuilder("/");
+        while (sb.length() < 30000) sb.append(unit);
+        return sb.toString();
+    }
+
+    private void assertAnsweredWithPath(String path) throws Exception {
+        Socket s = connect(ECHO_URI);
+        try {
+            send(s, "GET " + path + " HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n");
+            String resp = readResponse(s.getInputStream());
+            assertTrue("no 200 answer", resp.startsWith("HTTP/1.1 200 "));
+            assertEquals("body length", path.length(), bodyLength(resp));
+            assertTrue("the handler saw another path", resp.endsWith(path));
+            assertEof(s.getInputStream(), 1000);
+            assertTrue("the connection did not end", executor.done.await(5, TimeUnit.SECONDS));
+            assertTrue("escaped run(): " + executor.escaped, executor.escaped.isEmpty());
+        } finally {
+            s.close();
+        }
+    }
+
+    @Test(timeout = 15000)
+    public void longPlainPathIsAnswered() throws Exception {
+        assertAnsweredWithPath(longPath("a"));
+    }
+
+    @Test(timeout = 15000)
+    public void longAlternatingPathIsAnswered() throws Exception {
+        assertAnsweredWithPath(longPath("a%41"));
+    }
+
+    private void assertLongPathWithBarePercentIsAnswered400(String unit) throws Exception {
+        Socket s = connect(HANDLER);
+        try {
+            send(s, "GET " + longPath(unit) + "%/a HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+            assertErrorAnswerThenEof(s, "400");
+        } finally {
+            s.close();
+        }
+    }
+
+    @Test(timeout = 15000)
+    public void longPlainPathWithBarePercentIsAnswered400() throws Exception {
+        assertLongPathWithBarePercentIsAnswered400("a");
+    }
+
+    @Test(timeout = 15000)
+    public void longAlternatingPathWithBarePercentIsAnswered400() throws Exception {
+        assertLongPathWithBarePercentIsAnswered400("a%41");
+    }
 }

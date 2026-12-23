@@ -1,5 +1,6 @@
 package com.jitlogic.zorka.common.test.http;
 
+import com.jitlogic.zorka.common.http.HttpConfig;
 import org.junit.Test;
 
 import java.util.regex.Matcher;
@@ -106,6 +107,30 @@ public class HttpProtocolRegexUnitTest {
         }
         refused("/a[b");
         refused("/a%zzb");
+    }
+
+    /** A path of exactly {@code length} characters, built from whole {@code unit}s and padded with 'a'. */
+    private static String pathOf(String unit, int length) {
+        StringBuilder sb = new StringBuilder("/");
+        while (sb.length() + unit.length() <= length) sb.append(unit);
+        while (sb.length() < length) sb.append('a');
+        return sb.toString();
+    }
+
+    @Test
+    public void testPathOfMaxLineSizeMatchedPlainAndAlternating() {
+        int n = HttpConfig.MAX_LINE_SIZE;
+        urlAndReqLine(pathOf("a", n), "");
+        urlAndReqLine(pathOf("a", n), "?x=1");
+        urlAndReqLine(pathOf("a%41", n), "");
+        urlAndReqLine(pathOf("a%41", n), "?x=1");
+    }
+
+    @Test
+    public void testPathOfMaxLineSizeWithBarePercentRefused() {
+        int n = HttpConfig.MAX_LINE_SIZE;
+        refused(pathOf("a", n) + "%/a");
+        refused(pathOf("a%41", n) + "%/a");
     }
 
 }

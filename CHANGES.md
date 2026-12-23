@@ -74,6 +74,8 @@ Zorka 3.0.0 (unreleased)
   no longer appear in the agent log; at `DEBUG` the agent still logs whole HTTP requests, password included;
 * configured URLs of the HTTP outputs and requests to the agent's HTTP server may hold every character RFC 3986 allows in
   a path or a query (e.g. `/write?db=my.db`); such a URL was refused as invalid, such a request answered with 400;
+* a request to the agent's HTTP server with a path of some 3000 characters or more is answered (it used to close the
+  connection without an answer, with a `StackOverflowError` on `stderr`), and so are long paths in configured URLs;
 * new key `tracer.exception.message.exclude`: exceptions of Spring AI and of its provider SDKs, the CAS client's
   validation exceptions (the default) and their wrappers are recorded without their message, which may quote the prompt
   or the service ticket; the exception of a failed CAS validation or hooked Spring AI model call has no message in any
