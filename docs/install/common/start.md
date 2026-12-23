@@ -95,10 +95,10 @@ In order to disable automatic creation, set `modules.auto = no` and enter comma 
 and tracer:
 
     modules.auto = no
-    modules = init, apache/tomcat, jdbc/pgsql, ldap
+    modules = init, apache/tomcat, jdbc, ldap
 
-This will create Modules responsible for base setup, apache tomcat, postgresql JDBC driver and ldap client
-connections. Modules needed by them (for example `sql`, `http` or `tracer`) are created automatically. The `modules`
+This will create Modules responsible for base setup, apache tomcat, JDBC (SQL) and ldap client
+connections. Modules needed by them (for example `http` or `tracer`) are created automatically. The `modules`
 list can be also used with automatic creation enabled, for Modules that have no Module Trigger (for example
 `servers/jbossejb`) or that should exist before their classes are loaded.
 

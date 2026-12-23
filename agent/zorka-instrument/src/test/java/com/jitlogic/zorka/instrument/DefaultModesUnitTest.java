@@ -21,9 +21,9 @@ public class DefaultModesUnitTest {
     @Test
     public void defaultConfigurationCreatesTriggeredModule() {
         try (InstrumentFixture f = InstrumentFixture.builder().unset("modules", "modules.auto").start()) {
-            assertFalse(f.createdModules().contains("jdbc/h2"));
+            assertFalse(f.createdModules().contains("jdbc"));
             f.agent().getModuleManager().probe("org.h2.Driver");
-            assertTrue(f.createdModules().toString(), f.createdModules().contains("jdbc/h2"));
+            assertTrue(f.createdModules().toString(), f.createdModules().contains("jdbc"));
         }
     }
 
@@ -31,7 +31,7 @@ public class DefaultModesUnitTest {
     public void triggersAreOffWithModulesAutoNo() {
         try (InstrumentFixture f = InstrumentFixture.builder().unset("modules").prop("modules.auto", "no").start()) {
             f.agent().getModuleManager().probe("org.h2.Driver");
-            assertFalse(f.createdModules().toString(), f.createdModules().contains("jdbc/h2"));
+            assertFalse(f.createdModules().toString(), f.createdModules().contains("jdbc"));
         }
     }
 }

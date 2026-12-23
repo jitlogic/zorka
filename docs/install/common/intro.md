@@ -32,7 +32,7 @@ these instructions administrator can perform basic installation and configuratio
 More detailed description of configuration options for particular subsystems (common across application servers)
 is located in Common options section: [JVM](jvm.md), [HTTP server](../probes/http.server.md),
 [HTTP client](../probes/http.client.md), 
-[SOAP](../probes/soap.md), [SQL](sql.md), [EJB](../probes/ejb.md), 
+[SOAP](../probes/soap.md), [SQL](../probes/jdbc.md), [EJB](../probes/ejb.md), 
 [JMS](../probes/jms.md), [LDAP](../probes/ldap.md).
 Popular libraries and application frameworks are also supported out of the box:
 [Spring](../libs/spring.md), [Quartz](../libs/quartz.md) and

@@ -14,22 +14,10 @@
  * You should have received a copy of the GNU General Public License
  * along with this software. If not, see <http://www.gnu.org/licenses/>.
  */
+package com.jitlogic.zorka.instrument.db.jdbc.fake;
 
-package com.jitlogic.zorka.instrument.jdbc;
+/** Driver interface over the JDK's, as pgjdbc's {@code BaseStatement}: {@code executeWithFlags} is no JDBC method. */
+interface DriverStatement extends java.sql.CallableStatement {
 
-/**
- * The part of pgjdbc's {@code org.postgresql.core.ParameterList} that {@link PgsqlModule} reads, for {@code Dyn.as}.
- * Public, because the glue the agent generates cannot implement a non-public interface.
- */
-public interface PgParameterList {
-
-    /** @return number of parameters of the statement */
-    int getParameterCount();
-
-    /**
-     * @param index                    parameter index, from 1
-     * @param standardConformingStrings how to quote string values
-     * @return the parameter's value as SQL text
-     */
-    String toString(int index, boolean standardConformingStrings);
+    boolean executeWithFlags(int flags) throws java.sql.SQLException;
 }

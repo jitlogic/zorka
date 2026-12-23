@@ -69,6 +69,8 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `ldap.base_dn`: search base of an LDAP search (the distinguished name the search starts from), set on `db` Spans of LDAP searches only.
 
+* `db.response.affected_rows`: rows changed by a SQL statement: the update count an execution returned, or the sum of the known counts of a batch.
+
 * `breaker.group`: the group of a circuit breaker command (Hystrix command group).
 
 * `camel.context.name`: the name of the Apache Camel context a Span runs in.

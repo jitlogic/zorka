@@ -1,0 +1,79 @@
+---
+layout: docs
+title: "Probe Group jdbc"
+short: "jdbc"
+comment: "SQL through any JDBC driver and connection pool"
+doc-level: 3
+doc-idx-1: 10
+doc-idx-2: 60
+doc-idx-3: 42
+---
+
+The Probe Group `jdbc` (Module `jdbc`) traces and counts SQL calls of any JDBC driver behind any connection pool: one
+`db` Span and one call of the metric `db.client.operation.duration` per statement execution, batch, commit and
+rollback. The Probes hook the interfaces of `java.sql` and `javax.sql`, not the classes of single drivers. The Module
+is created by its Module Triggers when classes of `java.sql`, `javax.sql`, a driver or a pool are loaded, or listed in
+`modules`, for example `modules = init, jdbc`.
+
+All execution Probes share the re-entry guard `jdbc`: the outermost call on a thread, usually on the pool's proxy,
+opens the Span and records the metric; the driver's calls inside it are not counted again, nor are statements a driver
+runs inside `commit` or `executeBatch`.
+
+## Key and default
+
+- Key `jdbc.instrument`, default yes; the group is not optional, so `instrument.optional` does not apply. With `jdbc.instrument = no` no JDBC Probe is registered and the metric of the group is not exported.
+- Tracing follows `tracer`; the minimum time of a trace is `tracer.min.trace.time` (a call inside another trace is part of it anyway).
+- Obsolete Module ids, each an alias of `jdbc` with one warning: `sql`, `jdbc/db2`, `jdbc/h2`, `jdbc/jtds`, `jdbc/mssql`, `jdbc/mysql`, `jdbc/oracle`, `jdbc/pgsql`, `jdbc/wasjdbc`.
+- Obsolete keys, ignored with one warning each: `sql.stats` and `sql.trace` (use `jdbc.instrument`), `sql.stats.mbean` (the metrics are `db.client.*`), `sql.trace.time` (`tracer.min.trace.time` applies).
+- Kept keys: `sql.tags` (default no) also counts every Span in the metric `zorka.tag.duration` by a tag of its SQL; `sql.tags.1.sql`, `sql.tags.2.sql`, … are regular expressions and `sql.tags.1`, `sql.tags.2`, … their tags (the last match wins), `sql.tags.0` is the tag of the rest (default `OTHER`; commits, rollbacks and calls of unknown SQL have it too).
+- Kept key `sql.params` (default no) is accepted without a warning and records nothing at present: parameter values are not recorded.
+
+## Libraries and Boot lines
+
+- Any JDBC driver and any pool that implements the `java.sql` and `javax.sql` interfaces, on JDK 8 to 25; these packages have no `jakarta` twin.
+- Drivers matched on every Boot line from 3.0 to 4.2 (Probe Coverage Check): PostgreSQL, MySQL Connector/J, MariaDB, Oracle, Microsoft SQL Server, Firebird (Jaybird), SQLite, H2, DB2, jTDS, Derby and HSQLDB.
+- Pools matched the same way: HikariCP, Commons DBCP 2, Tomcat JDBC, Oracle UCP and Vibur DBCP.
+
+## Probes
+
+- Probe `JDBC_EXEC_SQL`: hooks `java.sql.Statement#execute`, `#executeQuery`, `#executeUpdate` and `#executeLargeUpdate` with the SQL as first argument; records the Span and the metric.
+- Probe `JDBC_EXEC`: hooks the same methods without arguments (prepared and callable statements); records the Span and the metric, with the SQL the statement was prepared with.
+- Probe `JDBC_EXEC_BATCH`: hooks `java.sql.Statement#executeBatch` and `#executeLargeBatch`; records one Span and one call for the whole batch.
+- Probe `JDBC_TX`: hooks `java.sql.Connection#commit()` and `#rollback()`; records the Span and the metric. `rollback(Savepoint)` does not end a transaction and is not recorded.
+- Probe `JDBC_ADD_BATCH`: hooks `java.sql.Statement#addBatch()`; counts the statements of a batch.
+- Probe `JDBC_ADD_BATCH_SQL`: hooks `java.sql.Statement#addBatch(String)`; counts them and remembers up to 16 distinct texts.
+- Probe `JDBC_CLEAR_BATCH`: hooks `java.sql.Statement#clearBatch`; forgets the batch.
+- Probe `JDBC_PREPARE`: hooks `java.sql.Connection#prepareStatement` and `#prepareCall`; remembers the SQL and the connection of the returned statement.
+- Probe `JDBC_CREATE_STMT`: hooks `java.sql.Connection#createStatement`; remembers the connection of the returned statement.
+- Probe `JDBC_CONNECT`: hooks `java.sql.Driver#connect`; remembers the database of the returned connection, parsed from the URL.
+- Probe `JDBC_DS_CONNECT`: hooks `javax.sql.DataSource#getConnection` (and `org.apache.tomcat.jdbc.pool.DataSourceProxy#getConnection`); remembers the database of the returned connection: that of the driver's connection opened inside, else that of the JDBC URL the data source has.
+
+## Trace Types and attributes
+
+- Trace Type `db`; technology attribute `db.system.name` (from the JDBC URL, for example `postgresql`, `mysql`, `oracle.db`, `microsoft.sql_server`, `h2database`; `other_sql` when it is not known). Names are described in `install/common/names.md`.
+- Attributes `server.address`, `server.port` and `db.namespace`: host, port (when the URL has one) and database name, SID, service or file name without directory and extension (H2: with the path), parsed from the JDBC URL. The URL itself, user names, passwords and other connection properties are never recorded.
+- Attribute `db.query.text`: the SQL as executed, with its `?` placeholders; for a batch of texts, the distinct ones joined by `; `. Values that are written into the text by the application are part of it.
+- Attribute `db.operation.name`: the first keyword of the SQL (`SELECT`, `INSERT`, `CALL`, …), `COMMIT`, `ROLLBACK`, `BATCH INSERT` for a batch of one operation, `BATCH` for a mixed one, `other` when it is not known.
+- Attribute `db.operation.batch.size`: the number of statements of a batch of two or more; a smaller batch is recorded as a plain execution.
+- Attribute `db.response.affected_rows`: the update count returned by `executeUpdate` and `executeLargeUpdate`, or the sum of the known counts a batch returned.
+- Attributes `error.type` (class name of the exception) and `db.response.status_code` (the SQL state of a `java.sql.SQLException`) on a failed call.
+
+## Metrics
+
+- Metric `db.client.operation.duration` (seconds, per operation; shared with LDAP and the data stores): Prometheus `db_client_operation_duration_seconds` with labels `db_system_name`, `db_namespace` (absent when longer than 64 characters), `db_operation_name`, `server_address` and `error_type` for failed calls; `db_collection_name` is not set for SQL.
+- Its Zabbix keys: `db.client.calls[{system},{namespace},{operation},,{server}]`, `db.client.errors`, `db.client.time`, `db.client.max`, `db.client.avg1`, `db.client.avg5`, `db.client.avg15` and `db.client.threads` with the same arguments, and `db.client.discovery[]`, LLD macros `{#DB_SYSTEM_NAME}`, `{#DB_NAMESPACE}`, `{#DB_OPERATION_NAME}`, `{#DB_COLLECTION_NAME}`, `{#SERVER_ADDRESS}`; missing trailing arguments mean any, for example `db.client.calls[postgresql,shop]`.
+- Metric `zorka.tag.duration` (only with `sql.tags = yes`): labels `zorka_tag_group` (`sql`) and `zorka_tag`; Zabbix keys `zorka.tag.calls[sql,{tag}]` and the other `zorka.tag.*` keys.
+
+## Template
+
+- File `templates/zabbix7/zorka_db.yaml`; templates `Zorka db` and `Zorka db active`; items and discovery of the family `db.client` (calls, errors and times per system, namespace, operation, collection and server), shared by every database Module.
+
+## Limits
+
+- Not covered: connecting, preparing, fetching rows, closing and savepoints have no Span of their own; row counts of queries, parameter values and pool gauges are not recorded.
+- A pool rolls back a connection that is returned with an open transaction (HikariCP does): that `ROLLBACK` is recorded as any other. So is a statement that a driver or a pool runs by itself outside another call, such as a validity check or connection setup.
+- The WebSphere adapter is matched like any pool; the JNDI name of its data source is no longer recorded.
+- A pool whose connections are run-time proxies and that has no readable JDBC URL gets its database from the first statement on; an earlier commit has `other_sql`.
+- A statement created before the Module has no SQL text when it is executed without arguments, and the agent never asks the statement for it (its text may hold parameter values).
+- At most 100,000 live connections, statements and data sources each are remembered; calls on those beyond it are recorded without their database or prepared SQL.
+- Unsupported backends: see `docs/UNSUPPORTED_BACKENDS.md`.

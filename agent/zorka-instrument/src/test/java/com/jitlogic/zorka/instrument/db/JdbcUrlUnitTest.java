@@ -132,7 +132,9 @@ public class JdbcUrlUnitTest {
         }
         for (String s : new String[]{null, "", " ", "jdbc:", "jdbc", "jdbc:::", "jdbc:oracle:thin:@(((", "jdbc:h2:", "jdbc:x://@",
             "jdbc:sqlserver://;databaseName=", "jdbc:oracle:thin:@(HOST=", garbage.toString(),
-            "jdbc:oracle:thin:@(DESCRIPTION=(HOST=" + garbage + ")", garbage.substring(5)}) {
+            "jdbc:oracle:thin:@(DESCRIPTION=(HOST=" + garbage + ")", garbage.substring(5),
+            "jdbc:firebirdsql:", "jdbc:firebirdsql:[", "jdbc:firebirdsql::", "jdbc:hsqldb:", "jdbc:hsqldb:mem:", "jdbc:derby:", "jdbc:derby://",
+            "jdbc:sqlite:/", "jdbc:sqlite:.", "jdbc:sap://?databaseName", "jdbc:informix-sqli://:"}) {
             JdbcUrl u = JdbcUrl.parse(s);
             assertNotNull(u);
             u.serverAddress();
@@ -143,6 +145,67 @@ public class JdbcUrlUnitTest {
         assertNull(g.serverAddress());
         assertNull(g.serverPort());
         assertNull(g.namespace());
+    }
+
+    @Test
+    public void sqliteFileIsNamedWithoutDirectoryAndExtension() {
+        check("jdbc:sqlite:/var/data/shop.db?cache=shared&password=secret", null, null, "shop");
+        check("jdbc:sqlite:shop.sqlite3", null, null, "shop");
+        check("jdbc:sqlite:C:\\data\\shop.db?password=tiger", null, null, "shop");
+        check("jdbc:sqlite:file:/var/data/shop.db?mode=ro&key=secret", null, null, "shop");
+        check("jdbc:sqlite::memory:", null, null, ":memory:");
+        check("jdbc:sqlite:file::memory:?cache=shared&password=secret", null, null, ":memory:");
+        check("jdbc:sqlite:", null, null, null);
+    }
+
+    @Test
+    public void hsqldbInProcessAndServer() {
+        check("jdbc:hsqldb:mem:shop;user=scott;password=tiger", null, null, "shop");
+        check("jdbc:hsqldb:file:/var/data/shop;user=scott;password=tiger;shutdown=true", null, null, "shop");
+        check("jdbc:hsqldb:res:/org/example/catalog;password=secret", null, null, "catalog");
+        check("jdbc:hsqldb:/var/data/shop;password=secret", null, null, "shop");
+        check("jdbc:hsqldb:hsql://hs.example.com:9001/xdb;user=scott;password=tiger", "hs.example.com", 9001, "xdb");
+        check("jdbc:hsqldb:hsqls://hs.example.com/xdb;password=tiger", "hs.example.com", null, "xdb");
+    }
+
+    @Test
+    public void derbyEmbeddedMemoryAndServer() {
+        check("jdbc:derby:memory:shop;create=true;user=scott;password=tiger", null, null, "shop");
+        check("jdbc:derby:/var/data/shop;user=scott;password=tiger", null, null, "shop");
+        check("jdbc:derby:directory:data/shop;bootPassword=secret", null, null, "shop");
+        check("jdbc:derby://derby.example.com:1527/shop;user=scott;password=tiger", "derby.example.com", 1527, "shop");
+        check("jdbc:derby://derby.example.com:1527//var/data/shop;password=tiger", "derby.example.com", 1527, "shop");
+        check("jdbc:derby://derby.example.com/memory:shop;password=tiger", "derby.example.com", null, "shop");
+        check("jdbc:derby:;shutdown=true;password=tiger", null, null, null);
+    }
+
+    @Test
+    public void firebirdUrlLegacyAndEmbeddedForms() {
+        check("jdbc:firebirdsql://fb.example.com:3051//var/data/shop.fdb?user=scott&password=tiger", "fb.example.com", 3051, "shop");
+        check("jdbc:firebird://fb.example.com/employee?password=secret", "fb.example.com", null, "employee");
+        check("jdbc:firebirdsql://fb.example.com:3050/C:/data/shop.fdb?password=secret", "fb.example.com", 3050, "shop");
+        check("jdbc:firebirdsql:fb.example.com/3051:/var/data/shop.fdb?password=secret", "fb.example.com", 3051, "shop");
+        check("jdbc:firebirdsql:fb.example.com:C:\\data\\shop.fdb?password=secret", "fb.example.com", null, "shop");
+        check("jdbc:firebirdsql:[::1]/3050:employee", "::1", 3050, "employee");
+        check("jdbc:firebirdsql:native:fb.example.com/3050:employee?user=scott", "fb.example.com", 3050, "employee");
+        check("jdbc:firebirdsql:embedded:/var/data/shop.fdb?password=secret", null, null, "shop");
+        check("jdbc:firebirdsql:local:C:\\data\\shop.fdb?password=secret", null, null, "shop");
+        check("jdbc:firebirdsql:/var/data/shop.fdb", null, null, "shop");
+        check("jdbc:firebirdsql:C:\\data\\shop.fdb", null, null, "shop");
+        check("jdbc:firebirdsql:scott:tiger@fb.example.com", null, null, null);
+        check("jdbc:firebirdsql:fb.example.com/notaport:employee", null, null, null);
+    }
+
+    @Test
+    public void informixDropsColonProperties() {
+        check("jdbc:informix-sqli://ifx.example.com:9088/stores:INFORMIXSERVER=ol1;user=scott;password=tiger", "ifx.example.com", 9088, "stores");
+        check("jdbc:informix-sqli://ifx.example.com/stores", "ifx.example.com", null, "stores");
+    }
+
+    @Test
+    public void sapHanaDatabaseNameIsTheOneReadProperty() {
+        check("jdbc:sap://hana.example.com:30015/?databaseName=HXE&user=scott&password=tiger", "hana.example.com", 30015, "HXE");
+        check("jdbc:sap://hana.example.com:30015?user=scott&password=tiger", "hana.example.com", 30015, null);
     }
 
     @Test

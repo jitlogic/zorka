@@ -21,8 +21,8 @@ after a reload) it creates the Module; Triggers can be switched off with `module
 
 * by listing its id in `modules`;
 
-* by another Module: a Module creates the Modules it needs, for example every JDBC driver Module creates `sql`
-and `tracer`; this is automatic and needs no configuration.
+* by another Module: a Module creates the Modules it needs, for example `jdbc` creates `tracer`; this is automatic
+and needs no configuration.
 
 Modules marked "no Module Trigger" are created only by one of the last two ways. Additional rules can be added or
 changed with `auto.<prefix> = <module id>`.
@@ -177,24 +177,10 @@ Module Triggers: `org.apache.commons.httpclient`, `org.apache.http`, `org.apache
 
 ### Databases
 
-* `sql` - shared SQL monitoring: statistics, tracing, statement parameters; no Module Trigger, created by every JDBC
-driver Module or listed in `modules`; options: [SQL](sql.md);
-
-* `jdbc/db2` - IBM DB2 driver; Module Trigger: `com.ibm.db2`; options: [SQL](sql.md);
-
-* `jdbc/h2` - H2 database driver; Module Trigger: `org.h2`; options: [SQL](sql.md);
-
-* `jdbc/jtds` - jTDS driver; Module Trigger: `net.sourceforge.jtds`; options: [SQL](sql.md);
-
-* `jdbc/mssql` - Microsoft SQL Server driver; Module Trigger: `com.microsoft.sqlserver.jdbc`; options: [SQL](sql.md);
-
-* `jdbc/mysql` - MySQL Connector/J driver; Module Trigger: `com.mysql.jdbc`; options: [SQL](sql.md);
-
-* `jdbc/oracle` - Oracle driver; Module Trigger: `oracle.jdbc`; options: [SQL](sql.md);
-
-* `jdbc/pgsql` - PostgreSQL driver; Module Trigger: `org.postgresql`; options: [SQL](sql.md);
-
-* `jdbc/wasjdbc` - IBM WebSphere JDBC adapter; Module Trigger: `com.ibm.ws.rsadapter.jdbc`; options: [SQL](sql.md);
+* `jdbc` - SQL calls through any JDBC driver and connection pool; Module Triggers: `java.sql.`, `javax.sql.` and the
+class name prefixes of the common drivers and pools; replaces `sql`, `jdbc/db2`, `jdbc/h2`, `jdbc/jtds`, `jdbc/mssql`,
+`jdbc/mysql`, `jdbc/oracle`, `jdbc/pgsql` and `jdbc/wasjdbc`, which are aliases of it now (one warning each); options:
+[SQL](../probes/jdbc.md);
 
 * `ldap` - JNDI LDAP client tracing; Module Triggers: `javax.naming.directory.InitialDirContext`,
 `javax.naming.spi.NamingManager`; options: [LDAP](../probes/ldap.md);

@@ -15,10 +15,10 @@ Tomcat monitoring provides the following things:
 registry needed - see "Server gauges" of [HTTP server](../probes/http.server.md); request processors of a standalone Tomcat
 are read from its Catalina MBeans by the template;
 
-* standard metrics provided by Zorka instrumentation - [HTTP](../probes/http.server.md), [SQL](../common/sql.md),
+* standard metrics provided by Zorka instrumentation - [HTTP](../probes/http.server.md), [SQL](../probes/jdbc.md),
  [LDAP](../probes/ldap.md) etc. (in some cases adequate Modules need to be created and configured);
 
-* tracing for certain types of requests: [HTTP](../probes/http.server.md), [SQL](../common/sql.md) etc.;
+* tracing for certain types of requests: [HTTP](../probes/http.server.md), [SQL](../probes/jdbc.md) etc.;
 
 * zabbix templates for (most of) above features: both common features and the gauges have some ready to use templates;
 
@@ -43,7 +43,7 @@ In order to install zorka agent on Tomcat:
 ### Configuration settings
 
 Tomcat Modules `apache/tomcat` and `apache/catalina` (created automatically, their Module Triggers are `org.apache.tomcat`, `org.apache.catalina` and `org.apache.coyote`) implement standard [HTTP](../probes/http.server.md) monitoring, so standard options
-for HTTP do apply. Also, consider [SQL](../common/sql.md) and/or [LDAP](../probes/ldap.md) monitoring if your
+for HTTP do apply. Also, consider [SQL](../probes/jdbc.md) and/or [LDAP](../probes/ldap.md) monitoring if your
 application uses SQL database(s) and/or LDAP. Modules for frameworks and libraries, eg. [Spring](../libs/spring.md)
 should also be considered. There are no specific settings for Tomcat.
 
@@ -70,4 +70,4 @@ are removed: thread utilisation and request figures come from the gauges and met
 The thread pool and connection gauges (`tomcat.threads.*`, `tomcat.connections.*`, discovery by connector) and the
 HTTP request handling statistics (family `http.server`) are in `zorka_http_server.yaml` (see
 [HTTP server](../probes/http.server.md)); SQL and LDAP statistics are the family `db.client` (see
-[SQL](../common/sql.md), [LDAP](../probes/ldap.md)), in `zorka_db.yaml`.
+[SQL](../probes/jdbc.md), [LDAP](../probes/ldap.md)), in `zorka_db.yaml`.

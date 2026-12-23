@@ -11,6 +11,7 @@ url.path
 url.full
 db.system.name
 db.query.text
+db.operation.batch.size
 db.operation.name
 messaging.system
 messaging.destination.name

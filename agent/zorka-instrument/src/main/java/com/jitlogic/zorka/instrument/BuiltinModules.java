@@ -13,6 +13,7 @@ import com.jitlogic.zorka.instrument.apache.CatalinaModule;
 import com.jitlogic.zorka.instrument.apache.CxfModule;
 import com.jitlogic.zorka.instrument.apache.HttpClientModule;
 import com.jitlogic.zorka.instrument.apache.TomcatModule;
+import com.jitlogic.zorka.instrument.db.jdbc.JdbcModule;
 import com.jitlogic.zorka.instrument.ejb.EjbModule;
 import com.jitlogic.zorka.instrument.http.HttpModule;
 import com.jitlogic.zorka.instrument.http.JdkClientModule;
@@ -21,14 +22,6 @@ import com.jitlogic.zorka.instrument.http.OkHttpModule;
 import com.jitlogic.zorka.instrument.http.SpringClientModule;
 import com.jitlogic.zorka.instrument.http.SpringCodecModule;
 import com.jitlogic.zorka.instrument.http.SpringMvcModule;
-import com.jitlogic.zorka.instrument.jdbc.Db2Module;
-import com.jitlogic.zorka.instrument.jdbc.H2Module;
-import com.jitlogic.zorka.instrument.jdbc.JtdsModule;
-import com.jitlogic.zorka.instrument.jdbc.MssqlModule;
-import com.jitlogic.zorka.instrument.jdbc.MysqlModule;
-import com.jitlogic.zorka.instrument.jdbc.OracleModule;
-import com.jitlogic.zorka.instrument.jdbc.PgsqlModule;
-import com.jitlogic.zorka.instrument.jdbc.WasjdbcModule;
 import com.jitlogic.zorka.instrument.jms.JmsModule;
 import com.jitlogic.zorka.instrument.lang.ClojureModule;
 import com.jitlogic.zorka.instrument.lang.GroovyModule;
@@ -62,7 +55,6 @@ import com.jitlogic.zorka.instrument.servers.JettyModule;
 import com.jitlogic.zorka.instrument.servers.UndertowModule;
 import com.jitlogic.zorka.instrument.servers.WlsModule;
 import com.jitlogic.zorka.instrument.soap.SoapModule;
-import com.jitlogic.zorka.instrument.sql.SqlModule;
 
 /**
  * Catalog of the Modules built into the agent. {@code AgentMain} passes it to {@code AgentInstance}.
@@ -96,14 +88,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("http/spring-codec", "com.jitlogic.zorka.instrument.http.SpringCodecModule", ctx -> new SpringCodecModule(ctx), "org.springframework.web.servlet.mvc.method.annotation", "org.springframework.http.codec", "org.springframework.core.codec"),
             ModuleCatalog.entry("http/spring-mvc", "com.jitlogic.zorka.instrument.http.SpringMvcModule", ctx -> new SpringMvcModule(ctx), "org.springframework.web.servlet"),
             ModuleCatalog.entry("init", "com.jitlogic.zorka.instrument.agent.InitModule", ctx -> new InitModule(ctx)),
-            ModuleCatalog.entry("jdbc/db2", "com.jitlogic.zorka.instrument.jdbc.Db2Module", ctx -> new Db2Module(ctx), "com.ibm.db2"),
-            ModuleCatalog.entry("jdbc/h2", "com.jitlogic.zorka.instrument.jdbc.H2Module", ctx -> new H2Module(ctx), "org.h2"),
-            ModuleCatalog.entry("jdbc/jtds", "com.jitlogic.zorka.instrument.jdbc.JtdsModule", ctx -> new JtdsModule(ctx), "net.sourceforge.jtds"),
-            ModuleCatalog.entry("jdbc/mssql", "com.jitlogic.zorka.instrument.jdbc.MssqlModule", ctx -> new MssqlModule(ctx), "com.microsoft.sqlserver.jdbc"),
-            ModuleCatalog.entry("jdbc/mysql", "com.jitlogic.zorka.instrument.jdbc.MysqlModule", ctx -> new MysqlModule(ctx), "com.mysql.jdbc"),
-            ModuleCatalog.entry("jdbc/oracle", "com.jitlogic.zorka.instrument.jdbc.OracleModule", ctx -> new OracleModule(ctx), "oracle.jdbc"),
-            ModuleCatalog.entry("jdbc/pgsql", "com.jitlogic.zorka.instrument.jdbc.PgsqlModule", ctx -> new PgsqlModule(ctx), "org.postgresql"),
-            ModuleCatalog.entry("jdbc/wasjdbc", "com.jitlogic.zorka.instrument.jdbc.WasjdbcModule", ctx -> new WasjdbcModule(ctx), "com.ibm.ws.rsadapter.jdbc"),
+            ModuleCatalog.entry("jdbc", "com.jitlogic.zorka.instrument.db.jdbc.JdbcModule", ctx -> new JdbcModule(ctx), "java.sql.", "javax.sql.", "com.ibm.db2", "org.h2", "net.sourceforge.jtds", "com.microsoft.sqlserver.jdbc", "com.mysql.jdbc", "oracle.jdbc", "org.postgresql", "com.ibm.ws.rsadapter.jdbc", "com.mysql.cj", "org.mariadb.jdbc", "org.firebirdsql", "org.sqlite", "org.hsqldb", "org.apache.derby", "com.zaxxer.hikari", "org.apache.commons.dbcp2", "org.apache.tomcat.jdbc.pool", "oracle.ucp", "org.vibur.dbcp"),
             ModuleCatalog.entry("jms", "com.jitlogic.zorka.instrument.jms.JmsModule", ctx -> new JmsModule(ctx), "javax.jms", "jakarta.jms"),
             ModuleCatalog.entry("jvm", "com.jitlogic.zorka.instrument.agent.JvmModule", ctx -> new JvmModule(ctx)),
             ModuleCatalog.entry("lang/clojure", "com.jitlogic.zorka.instrument.lang.ClojureModule", ctx -> new ClojureModule(ctx), "clojure"),
@@ -139,9 +124,17 @@ public final class BuiltinModules {
             ModuleCatalog.entry("servers/undertow", "com.jitlogic.zorka.instrument.servers.UndertowModule", ctx -> new UndertowModule(ctx), "io.undertow"),
             ModuleCatalog.entry("servers/wls", "com.jitlogic.zorka.instrument.servers.WlsModule", ctx -> new WlsModule(ctx), "com.bea", "weblogic"),
             ModuleCatalog.entry("soap", "com.jitlogic.zorka.instrument.soap.SoapModule", ctx -> new SoapModule(ctx)),
-            ModuleCatalog.entry("sql", "com.jitlogic.zorka.instrument.sql.SqlModule", ctx -> new SqlModule(ctx)),
             ModuleCatalog.entry("tracer", "com.jitlogic.zorka.instrument.agent.TracerModule", ctx -> new TracerModule(ctx)),
             ModuleCatalog.entry("zabbix", "com.jitlogic.zorka.instrument.agent.ZabbixModule", ctx -> new ZabbixModule(ctx))
-        );
+        )
+            .withAlias("sql", "jdbc")
+            .withAlias("jdbc/db2", "jdbc")
+            .withAlias("jdbc/h2", "jdbc")
+            .withAlias("jdbc/jtds", "jdbc")
+            .withAlias("jdbc/mssql", "jdbc")
+            .withAlias("jdbc/mysql", "jdbc")
+            .withAlias("jdbc/oracle", "jdbc")
+            .withAlias("jdbc/pgsql", "jdbc")
+            .withAlias("jdbc/wasjdbc", "jdbc");
     }
 }

@@ -195,7 +195,7 @@ Add these lines to `zorka.properties` of the agent (see [Tracer](../common/trace
 host that runs zico and `myapp` names the monitored service in the console:
 
 ```properties
-modules = init, apache/tomcat, libs/spring, jdbc/h2, apache/httpclient
+modules = init, apache/tomcat, libs/spring, jdbc, apache/httpclient
 zabbix = no
 tracer = yes
 tracer.type = local

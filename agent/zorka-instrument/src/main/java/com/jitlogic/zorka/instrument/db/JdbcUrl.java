@@ -25,7 +25,9 @@ import java.util.Locale;
  * not understand gives nulls. Forms: {@code jdbc:<sub>[:<sub2>]://host[:port][/db]} (also with a list of hosts, the
  * first is taken), SQL Server {@code ;databaseName=}, Oracle {@code @host:port:SID}, {@code @//host:port/service},
  * {@code @host:port/service} and {@code @(DESCRIPTION=...)}, H2 {@code mem:}, {@code file:}, a plain path and
- * {@code tcp://}; R2DBC {@code r2dbc:<driver>[:<protocol>]://[user:pw@]host[:port][/db][?...]}, H2
+ * {@code tcp://}, SQLite and Derby files and {@code memory:}, HSQLDB {@code mem:}, {@code file:}, {@code res:} and
+ * {@code hsql://}, Firebird {@code //host:port/path}, {@code host/port:path} and embedded, Informix with colon
+ * properties, SAP HANA {@code ?databaseName=}; R2DBC {@code r2dbc:<driver>[:<protocol>]://[user:pw@]host[:port][/db][?...]}, H2
  * {@code r2dbc:h2:mem:///name} and {@code r2dbc:h2:file//path}. Wrapper prefixes ({@link DbSystems#body}) are skipped.
  */
 public final class JdbcUrl {
@@ -34,6 +36,10 @@ public final class JdbcUrl {
     private static final int MAX_NAMESPACE = 256;
     private static final JdbcUrl NONE = new JdbcUrl(null, null, null);
     private static final String[] H2_KINDS = {"mem:", "file:", "zip:", "nio:", "niomapped:", "async:", "split:"};
+    private static final String[] HSQLDB_FILES = {"file:", "res:"};
+    private static final String[] DERBY_KINDS = {"memory:", "directory:", "classpath:", "jar:"};
+    private static final String[] FIREBIRD_REMOTE = {"native:", "java:"};
+    private static final String[] FIREBIRD_EMBEDDED = {"embedded:", "local:"};
 
     private final String serverAddress;
     private final Integer serverPort;
@@ -94,8 +100,88 @@ public final class JdbcUrl {
             return oracle(rest.substring(7));
         } else if (lower.startsWith("h2:")) {
             return h2(rest.substring(3));
+        } else if (lower.startsWith("sqlite:")) {
+            return new JdbcUrl(null, null, pathName(after(cutProps(rest.substring(7)), "file:")));
+        } else if (lower.startsWith("hsqldb:")) {
+            return hsqldb(rest);
+        } else if (lower.startsWith("derby:")) {
+            return derby(rest.substring(6));
+        } else if (lower.startsWith("firebirdsql:")) {
+            return firebird(rest.substring(12));
+        } else if (lower.startsWith("firebird:")) {
+            return firebird(rest.substring(9));
         }
-        return generic(rest, lower.startsWith("db2:"));
+        return generic(rest, lower.startsWith("db2:") || lower.startsWith("informix-sqli:"));
+    }
+
+    /** {@code hsqldb:mem:name}, {@code file:path}, {@code res:path}, a plain path, or {@code hsql://host[:port][/alias]}. */
+    private static JdbcUrl hsqldb(String rest) {
+        String db = cutProps(rest.substring(7));
+        String mem = after(db, "mem:");
+        if (mem.length() != db.length()) {
+            return new JdbcUrl(null, null, name(mem));
+        }
+        String path = after(db, HSQLDB_FILES);
+        return path.length() == db.length() && db.contains("://") ? generic(rest, false)
+            : new JdbcUrl(null, null, pathName(path));
+    }
+
+    /** {@code memory:name}, {@code [directory:]path} or {@code //host[:port]/db}, properties after a semicolon. */
+    private static JdbcUrl derby(String rest) {
+        if (rest.startsWith("//")) {
+            JdbcUrl u = authorityForm(rest.substring(2), false);
+            return new JdbcUrl(u.serverAddress, u.serverPort, pathName(after(u.namespace, DERBY_KINDS)));
+        }
+        return new JdbcUrl(null, null, pathName(after(cutProps(rest), DERBY_KINDS)));
+    }
+
+    /** {@code //host[:port]/path}, {@code host[/port]:path}, or a path or alias alone (embedded). */
+    private static JdbcUrl firebird(String rest) {
+        String embedded = after(rest, FIREBIRD_EMBEDDED);
+        if (embedded.length() != rest.length()) {
+            return new JdbcUrl(null, null, pathName(cutProps(embedded)));
+        }
+        String db = after(rest, FIREBIRD_REMOTE);
+        if (db.startsWith("//")) {
+            JdbcUrl u = authorityForm(db.substring(2), false);
+            return new JdbcUrl(u.serverAddress, u.serverPort, pathName(u.namespace));
+        }
+        db = cutProps(db);
+        if (db.indexOf('@') >= 0) {
+            return NONE; // no user info in this form: whatever it is, it may hold a password
+        }
+        int colon = db.indexOf(':', db.startsWith("[") ? db.indexOf(']') + 1 : 0);
+        if (colon < 0 || colon == 1 || db.startsWith("/")) {
+            return new JdbcUrl(null, null, pathName(db)); // no host; one letter before the colon is a drive
+        }
+        String host = db.substring(0, colon);
+        int slash = host.indexOf('/');
+        String[] hp = hostPort(slash < 0 ? host : host.substring(0, slash) + ":" + host.substring(slash + 1));
+        return hp == null || hp[0] == null ? NONE
+            : new JdbcUrl(hp[0], port(hp[1]), pathName(db.substring(colon + 1)));
+    }
+
+    /** @return {@code s} without the first of the prefixes it starts with (any case); null for null */
+    private static String after(String s, String... prefixes) {
+        if (s != null) {
+            for (String p : prefixes) {
+                if (s.regionMatches(true, 0, p, 0, p.length())) {
+                    return s.substring(p.length());
+                }
+            }
+        }
+        return s;
+    }
+
+    /** @return the last element of a file path, without its extension; null when there is none */
+    private static String pathName(String path) {
+        if (path == null) {
+            return null;
+        }
+        String s = path.trim();
+        s = s.substring(Math.max(s.lastIndexOf('/'), s.lastIndexOf('\\')) + 1);
+        int dot = s.lastIndexOf('.');
+        return name(dot > 0 ? s.substring(0, dot) : s);
     }
 
     /** {@code <sub>[:<sub2>]://authority...}: the subprotocol part ends with a colon right before the slashes. */

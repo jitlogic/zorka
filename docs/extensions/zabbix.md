@@ -140,19 +140,16 @@ attribute (and a path into its value) of every matching MBean, `listAs(regex, na
 current object that match a mask or (after `~`) a regular expression, storing each under a name, and
 `getValueAs(attr, name)` fetches an attribute and stores its value under a name.
 
-The built-in `sql` Module uses all of this:
+The built-in Module `apache/activemq` reads one attribute with it:
 
-File `agent/zorka-instrument/src/main/java/com/jitlogic/zorka/instrument/sql/SqlModule.java`:
+File `agent/zorka-instrument/src/main/java/com/jitlogic/zorka/instrument/apache/ActiveMqModule.java`:
 
 ```java
-    @ZabbixKey("sql.discovery")
-    public String discovery(String attr, String tag) {
-        return jmx.discovery(jmx.query(MBS, mbean, "name", "type").get(attr).listAs("**", tag));
-    }
-
-    @ZabbixKey("sql.avg5")
-    public Double avg5(String attr, String tag) {
-        return jmx.rate(MBS, mbean, attr, tag, "time", "calls", "AVG5");
+    @ZabbixKey("activemq.health")
+    public int health(String brokerName) {
+        Object status = ctx.jmx().get(MBS, "org.apache.activemq:type=Broker,brokerName=" + brokerName
+            + ",service=Health", "CurrentStatus");
+        return "Good".equals(status) ? 1 : 2;
     }
 ```
 

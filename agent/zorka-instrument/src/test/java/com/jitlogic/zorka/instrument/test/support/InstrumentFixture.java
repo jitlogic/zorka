@@ -45,7 +45,7 @@ import java.util.concurrent.TimeUnit;
  * runs inside the recording class loader of the class loading safety tests.
  *
  * <pre>
- * try (InstrumentFixture f = InstrumentFixture.builder().modules("jdbc/pgsql").tracer(true).start()) {
+ * try (InstrumentFixture f = InstrumentFixture.builder().modules("jdbc").tracer(true).start()) {
  *     f.sdefs() ...
  * }
  * </pre>
