@@ -166,20 +166,21 @@ public class JSONReader {
     protected <T> T bean(Class<T> clazz) {
         T obj = ObjectInspector.instantiate(clazz);
 
-        String key = (String)read(String.class);
-
+        // The member name is cast only inside the loop, after the OBJECT_END check, so that an empty object gives an empty bean.
+        Object key = read(String.class);
 
         while (token != OBJECT_END) {
-            Field field = ObjectInspector.lookupField(clazz, key);
+            String name = (String)key;
+            Field field = ObjectInspector.lookupField(clazz, name);
             Class<?> fieldClazz = field != null ? field.getType() : Object.class;
             if (fieldClazz == List.class || ZorkaUtil.interfaceOf(fieldClazz, "java.util.List")) {
                 fieldClazz = (Class)((ParameterizedType)field.getGenericType()).getActualTypeArguments()[0];
             }
             read(Object.class); // should be a colon
             if (token != OBJECT_END) {
-                ObjectInspector.setField(obj, key, read(fieldClazz));
+                ObjectInspector.setField(obj, name, read(fieldClazz));
                 if (read(Object.class) == COMMA) {
-                    key = (String)read(String.class);
+                    key = read(String.class);
                 }
             }
         }

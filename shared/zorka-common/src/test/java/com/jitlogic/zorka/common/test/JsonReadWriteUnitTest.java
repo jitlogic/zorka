@@ -71,6 +71,23 @@ public class JsonReadWriteUnitTest {
         assertEquals(map("a", 1L, "b", 2L), parse("{\"a\":1,\"b\":2}"));
     }
 
+    public static class Named {
+        public String name;
+    }
+
+    @Test
+    public void emptyObjectReadAsBeanGivesEmptyBean() {
+        Named bean = new JSONReader().read("{}", Named.class);
+        assertNotNull(bean);
+        assertNull(bean.name);
+    }
+
+    @Test
+    public void trailingCommaInBeanIsAcceptedAsInMap() {
+        Named bean = new JSONReader().read("{\"name\":\"x\",}", Named.class);
+        assertEquals("x", bean.name);
+    }
+
     @Test
     public void structuredDataUnparseTest() {
         assertEquals("[1,2,3]", unparse(lst(1,2,3)));

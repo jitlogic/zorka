@@ -106,6 +106,26 @@ public class ZabbixActiveUnitTest {
         }
     }
 
+    @Test
+    public void testEmptyItemIsReadAsItemWithoutKeyAndReplyIsKept() {
+        ActiveCheckResponse resp = new JSONReader().read("{\"response\":\"success\",\"data\":[{}]}",
+            ActiveCheckResponse.class);
+        assertNotNull("Reply with an empty item was dropped.", resp);
+        assertEquals("success", resp.getResponse());
+        assertEquals(1, resp.getData().size());
+        assertNull(resp.getData().get(0).getKey());
+    }
+
+    @Test
+    public void testItemAfterEmptyItemIsKept() {
+        ActiveCheckResponse resp = new JSONReader().read(
+            "{\"response\":\"success\",\"data\":[{},{\"key\":\"k\",\"delay\":30}]}", ActiveCheckResponse.class);
+        assertEquals(2, resp.getData().size());
+        assertNull(resp.getData().get(0).getKey());
+        assertEquals("k", resp.getData().get(1).getKey());
+        assertEquals(30, resp.getData().get(1).getDelay());
+    }
+
     /** Delay of an item parsed with this raw JSON value as its "delay" (null: the item has none). */
     private static int parsedDelay(String delay) {
         String json = "{\"key\":\"k\"" + (delay != null ? ",\"delay\":" + delay : "") + "}";

@@ -61,7 +61,8 @@ Zorka 3.0.0 (unreleased)
   (they stay queued for the next run); results dropped from a full cache while the sender waits for its reply no longer
   make it discard results it never sent;
 * active Zabbix item update intervals with a time suffix (`30s`, `5m`, `2h`, `1d`, `1w`) are read; an item without a
-  key or a usable interval is skipped with a warning (it used to keep the items after it from being scheduled);
+  key or a usable interval is skipped with a warning (it used to keep the items after it from being scheduled); an empty
+  item `{}` is skipped too and no longer drops the whole reply;
 * the Zabbix active and passive agents and the Zabbix trace output read and write UTF-8, so items with non-ASCII keys
   and values work; the Zabbix trapper and the metric outputs (InfluxDB, OpenTSDB, Graphite, the Prometheus push gateway
   and `/metrics`) send UTF-8 too, whatever the platform charset of the application;
