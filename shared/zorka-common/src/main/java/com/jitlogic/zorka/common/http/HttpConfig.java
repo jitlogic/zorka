@@ -32,6 +32,7 @@ public class HttpConfig {
     private int maxLineSize = MAX_LINE_SIZE;
     private int maxBodySize = MAX_BODY_SIZE;
     private int maxHeadersSize = MAX_HEADERS_SIZE;
+    /** Number of attempts to send a request, the first one included (not the number of retries). */
     private int maxRetries = MAX_RETRIES;
 
     private String host;
@@ -88,10 +89,12 @@ public class HttpConfig {
         return keepAliveString;
     }
 
+    /** @return number of attempts to send a request, the first one included (not the number of retries) */
     public int getMaxRetries() {
         return maxRetries;
     }
 
+    /** @param maxRetries number of attempts to send a request, the first one included (not the number of retries) */
     public void setMaxRetries(int maxRetries) {
         this.maxRetries = maxRetries;
     }

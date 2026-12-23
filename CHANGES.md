@@ -128,6 +128,9 @@ Zorka 3.0.0 (unreleased)
   `HEAD`;
 * the agent's HTTP client skips interim responses (`100`, `102`, `103`): it took them for the answer, and each later call on
   the connection got the answer to the one before;
+* the agent's HTTP client sends a request again only if no byte of the response was read (after a response cut short
+  or malformed it sent the request up to 3 times, so an output could deliver its data more than once), and opens no
+  connection after giving up;
 * Modules `http`, `apache/catalina` and `apache/tomcat`: generic servlets record `STATUS`/`USER` (status, user and error
   marking work), `REDIRECT` is set, outgoing catalina headers keep their first value, `http.headers.include`/`.maxlen`
   apply; `http.sla` is gone;

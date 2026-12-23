@@ -27,7 +27,9 @@ import org.slf4j.LoggerFactory;
 import javax.net.SocketFactory;
 import java.io.BufferedOutputStream;
 import java.io.Closeable;
+import java.io.FilterInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.Socket;
 import java.net.UnknownHostException;
@@ -91,22 +93,30 @@ public class HttpClient implements HttpHandler, Closeable {
     }
 
 
+    /**
+     * Sends a request and returns its response. A failed attempt is repeated, up to {@link HttpConfig#getMaxRetries()}
+     * attempts in all, only if no byte of the response was read (the write failed, or the connection ended before the
+     * answer, as a kept-alive one closed by the peer does). After the first byte the server has most likely handled the
+     * request, so it is not sent again. A failed connect ends the call at once.
+     *
+     * @throws HttpException if the server cannot be connected to, or if the call ends without a complete response
+     */
     @Override
     public HttpMessage handle(HttpMessage req) {
 
-        if (socket == null || !socket.isConnected()) {
-            connect();
-        }
-
         Exception e = null;
 
-
-
         for (int i = 0; i < config.getMaxRetries(); i++) {
+            // Outside of the try block: a failed connect ends the call.
+            if (socket == null || !socket.isConnected()) {
+                connect();
+            }
+            ResponseStream input = null;
             try {
                 new HttpEncoder(config, baseUri, output).handle(req);
                 output.flush();
-                HttpDecoder decoder = new HttpDecoder(socket.getInputStream(), config);
+                input = new ResponseStream(socket.getInputStream());
+                HttpDecoder decoder = new HttpDecoder(input, config);
                 HttpMessage msg = decoder.decodeResponse(req.getMethod());
                 // An interim response (1xx, RFC 9110, 15.2) is not the answer: skip it and read the final
                 // response that follows on the same connection. 101 Switching Protocols is returned as it is.
@@ -118,17 +128,12 @@ public class HttpClient implements HttpHandler, Closeable {
                 return msg;
             } catch (Exception e1) {
                 e = e1;
-                reconnect();
+                close();
+                if (input != null && input.started) break; // the server has most likely handled the request
             }
         }
 
         throw new HttpException("Error executing HTTP call", e);
-    }
-
-
-    private void reconnect() {
-        close();
-        connect();
     }
 
 
@@ -150,6 +155,31 @@ public class HttpClient implements HttpHandler, Closeable {
         } catch (IOException e) {
             evtConnects.logError(1);
             throw new HttpException("Cannot connect to " + addr + ":" + port, e);
+        }
+    }
+
+
+    /** The input of one attempt: notes whether any byte of the response has been read. */
+    private static final class ResponseStream extends FilterInputStream {
+
+        private boolean started;
+
+        private ResponseStream(InputStream in) {
+            super(in);
+        }
+
+        @Override
+        public int read() throws IOException {
+            int b = super.read();
+            if (b >= 0) started = true;
+            return b;
+        }
+
+        @Override
+        public int read(byte[] b, int off, int len) throws IOException {
+            int n = super.read(b, off, len);
+            if (n > 0) started = true;
+            return n;
         }
     }
 
