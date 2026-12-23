@@ -11,4 +11,9 @@ public class MainClientExec {
             inside.run();
         }
     }
+
+    /** The library's signature, which the matcher of the begin point requires (for transformed calls). */
+    public void prepare(HttpHost target, HttpRequest original, InternalState state,
+                        AbstractClientExchangeHandler handler) {
+    }
 }

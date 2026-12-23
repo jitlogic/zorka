@@ -189,6 +189,12 @@ class name prefixes of the common drivers and pools; replaces `sql`, `jdbc/db2`,
 operation and SQL++ query, from the send to its completion (Probe Group `couchbase`); Module Triggers:
 `com.couchbase.client`, `org.springframework.data.couchbase`; options: [Couchbase](../probes/couchbase.md);
 
+* `db/elasticsearch` - Elasticsearch requests of elasticsearch-java 8.5 to 9.5, of the low-level
+`elasticsearch-rest-client` and `elasticsearch-rest5-client` and the operations of Spring Data Elasticsearch: one `db`
+Span per request in place of the `http` Span, bulk batch size and failed items (Probe Group `elasticsearch`); creates
+`http`; Module Triggers: `co.elastic.clients`, `org.elasticsearch.client`, `org.springframework.data.elasticsearch`;
+options: [Elasticsearch](../probes/elasticsearch.md);
+
 * `db/hazelcast` - a `db` Span and the metric `db.client.operation.duration` per map operation of a Hazelcast client
 (Probe Group `hazelcast`); Module Trigger: `com.hazelcast.client`; options: [Hazelcast](../probes/hazelcast.md);
 

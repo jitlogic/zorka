@@ -1,0 +1,127 @@
+group elasticsearch optional=no enabled=yes
+group http.client optional=no enabled=yes
+group http.server optional=no enabled=yes
+metric call db.client.operation.duration unit=s zabbix=db.client labels=db.system.name,db.namespace,db.operation.name,db.collection.name,server.address group=elasticsearch
+metric call http.client.request.duration unit=s zabbix=http.client labels=http.request.method,server.address,http.response.status_code group=http.client
+metric call http.server.request.duration unit=s zabbix=http.server labels=http.request.method,http.route,http.response.status_code group=http.server
+metric call http.server.stream.duration unit=s zabbix=http.server.stream labels=http.request.method,http.route,http.response.stream.close group=http.server
+metric gauge http.server.active_requests unit={request} zabbix=http.server.active_requests labels= group=http.server
+requires http
+requires tracer
+sdef ES_LL chain ENTER: custom | custom
+sdef ES_LL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom | custom | custom
+sdef ES_LL group elasticsearch
+sdef ES_LL guard http.client
+sdef ES_LL match 500: co.elastic.clients.transport.rest5_client.low_level.Rest5Client/performRequest  (Lco/elastic/clients/transport/rest5_client/low_level/Request;)Lco/elastic/clients/transport/rest5_client/low_level/Response;, [a=0x0001,f=0x0019]
+sdef ES_LL match 500: org.elasticsearch.client.RestClient/performRequest  (Lorg/elasticsearch/client/Request;)Lorg/elasticsearch/client/Response;, [a=0x0001,f=0x0019]
+sdef ES_LL probe ENTER SpyArgProbe(REQ, 1)
+sdef ES_LL probe ENTER SpyTimeProbe(T1)
+sdef ES_LL probe ERROR SpyReturnProbe(ERR)
+sdef ES_LL probe ERROR SpyTimeProbe(T2)
+sdef ES_LL probe RETURN SpyReturnProbe(RET)
+sdef ES_LL probe RETURN SpyTimeProbe(T2)
+sdef ES_LL_ASYNC chain ENTER: custom | custom
+sdef ES_LL_ASYNC chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef ES_LL_ASYNC group elasticsearch
+sdef ES_LL_ASYNC guard http.client
+sdef ES_LL_ASYNC match 500: co.elastic.clients.transport.rest5_client.low_level.Rest5Client/performRequestAsync  (Lco/elastic/clients/transport/rest5_client/low_level/Request;Lco/elastic/clients/transport/rest5_client/low_level/ResponseListener;)Lco/elastic/clients/transport/rest5_client/low_level/Cancellable;, [a=0x0001,f=0x0019]
+sdef ES_LL_ASYNC match 500: org.elasticsearch.client.RestClient/performRequestAsync  (Lorg/elasticsearch/client/Request;Lorg/elasticsearch/client/ResponseListener;)Lorg/elasticsearch/client/Cancellable;, [a=0x0001,f=0x0019]
+sdef ES_LL_ASYNC probe ENTER SpyArgProbe(LISTENER, 2)
+sdef ES_LL_ASYNC probe ENTER SpyArgProbe(REQ, 1)
+sdef ES_LL_ASYNC probe ENTER SpyTimeProbe(T1)
+sdef ES_LL_ASYNC probe ERROR SpyTimeProbe(T2)
+sdef ES_LL_ASYNC probe RETURN SpyTimeProbe(T2)
+sdef ES_LL_DONE chain ENTER: custom | custom
+sdef ES_LL_DONE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef ES_LL_DONE group elasticsearch
+sdef ES_LL_DONE match 500: co.elastic.clients.transport.rest5_client.low_level.ResponseListener/onFailure  (Ljava/lang/Exception;)V, [a=0x0001,f=0x101c]
+sdef ES_LL_DONE match 500: co.elastic.clients.transport.rest5_client.low_level.ResponseListener/onSuccess  (Lco/elastic/clients/transport/rest5_client/low_level/Response;)V, [a=0x0001,f=0x101c]
+sdef ES_LL_DONE match 500: org.elasticsearch.client.ResponseListener/onFailure  (Ljava/lang/Exception;)V, [a=0x0001,f=0x101c]
+sdef ES_LL_DONE match 500: org.elasticsearch.client.ResponseListener/onSuccess  (Lorg/elasticsearch/client/Response;)V, [a=0x0001,f=0x101c]
+sdef ES_LL_DONE probe ENTER SpyArgProbe(LISTENER, 0)
+sdef ES_LL_DONE probe ENTER SpyArgProbe(OUTCOME, 1)
+sdef ES_LL_DONE probe ENTER SpyTimeProbe(T1)
+sdef ES_LL_DONE probe ERROR SpyTimeProbe(T2)
+sdef ES_LL_DONE probe RETURN SpyTimeProbe(T2)
+sdef ES_OP chain ENTER: TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={"db.system.name"="elasticsearch"}, traceId="<null>", type=2} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | custom
+sdef ES_OP chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom | custom
+sdef ES_OP group elasticsearch
+sdef ES_OP guard elasticsearch
+sdef ES_OP match 500: co.elastic.clients.transport.Transport/performRequest  (Ljava/lang/Object;Lco/elastic/clients/transport/Endpoint;Lco/elastic/clients/transport/TransportOptions;)Ljava/lang/Object;, [a=0x0001,f=0x101c]
+sdef ES_OP probe ENTER SpyArgProbe(ENDPOINT, 2)
+sdef ES_OP probe ENTER SpyArgProbe(REQ, 1)
+sdef ES_OP probe ENTER SpyTimeProbe(T1)
+sdef ES_OP probe ERROR SpyReturnProbe(ERR)
+sdef ES_OP probe ERROR SpyTimeProbe(T2)
+sdef ES_OP probe RETURN SpyReturnProbe(RET)
+sdef ES_OP probe RETURN SpyTimeProbe(T2)
+sdef ES_OP_ASYNC chain ENTER: custom
+sdef ES_OP_ASYNC chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef ES_OP_ASYNC group elasticsearch
+sdef ES_OP_ASYNC guard elasticsearch
+sdef ES_OP_ASYNC match 500: co.elastic.clients.transport.Transport/performRequestAsync  (Ljava/lang/Object;Lco/elastic/clients/transport/Endpoint;Lco/elastic/clients/transport/TransportOptions;)Ljava/util/concurrent/CompletableFuture;, [a=0x0001,f=0x101c]
+sdef ES_OP_ASYNC probe ENTER SpyArgProbe(ENDPOINT, 2)
+sdef ES_OP_ASYNC probe ENTER SpyArgProbe(REQ, 1)
+sdef ES_OP_ASYNC probe ENTER SpyTimeProbe(T1)
+sdef ES_OP_ASYNC probe ERROR SpyTimeProbe(T2)
+sdef ES_OP_ASYNC probe RETURN SpyTimeProbe(T2)
+sdef ES_RETRY chain ENTER: custom
+sdef ES_RETRY chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef ES_RETRY group elasticsearch
+sdef ES_RETRY guard http.client
+sdef ES_RETRY match 500: co.elastic.clients.transport.rest5_client.low_level.Rest5Client/performRequestAsync  (******)V, [a=0x0000,f=0x0019]
+sdef ES_RETRY match 500: org.elasticsearch.client.RestClient/performRequestAsync  (******)V, [a=0x0000,f=0x0019]
+sdef ES_RETRY probe ENTER SpyTimeProbe(T1)
+sdef ES_RETRY probe ERROR SpyTimeProbe(T2)
+sdef ES_RETRY probe RETURN SpyTimeProbe(T2)
+sdef ES_SPRING_DATA chain ENTER: GetterProcessor{attrChain=["methodName"], dstField="METHOD", srcField=".CTX"} | custom
+sdef ES_SPRING_DATA chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef ES_SPRING_DATA group elasticsearch
+sdef ES_SPRING_DATA guard spring.data.elasticsearch
+sdef ES_SPRING_DATA match 500: org.springframework.data.elasticsearch.core.ElasticsearchOperations/bulkIndex  (**)**, [a=0x0001,f=0x100c]
+sdef ES_SPRING_DATA match 500: org.springframework.data.elasticsearch.core.ElasticsearchOperations/bulkUpdate  (**)**, [a=0x0001,f=0x100c]
+sdef ES_SPRING_DATA match 500: org.springframework.data.elasticsearch.core.ElasticsearchOperations/count  (**)**, [a=0x0001,f=0x100c]
+sdef ES_SPRING_DATA match 500: org.springframework.data.elasticsearch.core.ElasticsearchOperations/delete  (**)**, [a=0x0001,f=0x100c]
+sdef ES_SPRING_DATA match 500: org.springframework.data.elasticsearch.core.ElasticsearchOperations/exists  (**)**, [a=0x0001,f=0x100c]
+sdef ES_SPRING_DATA match 500: org.springframework.data.elasticsearch.core.ElasticsearchOperations/get  (**)**, [a=0x0001,f=0x100c]
+sdef ES_SPRING_DATA match 500: org.springframework.data.elasticsearch.core.ElasticsearchOperations/index  (**)**, [a=0x0001,f=0x100c]
+sdef ES_SPRING_DATA match 500: org.springframework.data.elasticsearch.core.ElasticsearchOperations/multiGet  (**)**, [a=0x0001,f=0x100c]
+sdef ES_SPRING_DATA match 500: org.springframework.data.elasticsearch.core.ElasticsearchOperations/multiSearch  (**)**, [a=0x0001,f=0x100c]
+sdef ES_SPRING_DATA match 500: org.springframework.data.elasticsearch.core.ElasticsearchOperations/reindex  (**)**, [a=0x0001,f=0x100c]
+sdef ES_SPRING_DATA match 500: org.springframework.data.elasticsearch.core.ElasticsearchOperations/save  (**)**, [a=0x0001,f=0x100c]
+sdef ES_SPRING_DATA match 500: org.springframework.data.elasticsearch.core.ElasticsearchOperations/search  (**)**, [a=0x0001,f=0x100c]
+sdef ES_SPRING_DATA match 500: org.springframework.data.elasticsearch.core.ElasticsearchOperations/searchForStream  (**)**, [a=0x0001,f=0x100c]
+sdef ES_SPRING_DATA match 500: org.springframework.data.elasticsearch.core.ElasticsearchOperations/update  (**)**, [a=0x0001,f=0x100c]
+sdef ES_SPRING_DATA match 500: org.springframework.data.elasticsearch.core.ElasticsearchOperations/updateByQuery  (**)**, [a=0x0001,f=0x100c]
+sdef ES_SPRING_DATA probe ENTER SpyTimeProbe(T1)
+sdef ES_SPRING_DATA probe ERROR SpyTimeProbe(T2)
+sdef ES_SPRING_DATA probe RETURN SpyTimeProbe(T2)
+sdef SERVLET_HTTP chain ENTER: custom | custom
+sdef SERVLET_HTTP chain ERROR: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
+sdef SERVLET_HTTP chain RETURN: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
+sdef SERVLET_HTTP chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | GetterProcessor{attrChain=["remoteUser"], dstField="USER", srcField="REQ"} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"servlet.info"="${THIS.servletInfo}"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"enduser.id"="USER"}, traceId="<null>", type=1}]}
+sdef SERVLET_HTTP group http.server
+sdef SERVLET_HTTP guard http.server
+sdef SERVLET_HTTP match 500: jakarta.servlet.Servlet/service  (Ljakarta/servlet/ServletRequest;Ljakarta/servlet/ServletResponse;**)V, [a=0x0000,f=0x101c]
+sdef SERVLET_HTTP match 500: javax.servlet.Servlet/service  (Ljavax/servlet/ServletRequest;Ljavax/servlet/ServletResponse;**)V, [a=0x0000,f=0x101c]
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(REQ, 1)
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(RESP, 2)
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(THIS, 0)
+sdef SERVLET_HTTP probe ENTER SpyTimeProbe(T1)
+sdef SERVLET_HTTP probe ERROR SpyReturnProbe(EX)
+sdef SERVLET_HTTP probe ERROR SpyTimeProbe(T2)
+sdef SERVLET_HTTP probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger co.elastic.clients
+trigger org.elasticsearch.client
+trigger org.springframework.data.elasticsearch

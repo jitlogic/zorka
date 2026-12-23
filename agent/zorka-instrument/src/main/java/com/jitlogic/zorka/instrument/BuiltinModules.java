@@ -16,6 +16,7 @@ import com.jitlogic.zorka.instrument.apache.TomcatModule;
 import com.jitlogic.zorka.instrument.db.cache.CacheModule;
 import com.jitlogic.zorka.instrument.db.cassandra.CassandraModule;
 import com.jitlogic.zorka.instrument.db.couchbase.CouchbaseModule;
+import com.jitlogic.zorka.instrument.db.elasticsearch.ElasticsearchModule;
 import com.jitlogic.zorka.instrument.db.hazelcast.HazelcastModule;
 import com.jitlogic.zorka.instrument.db.infinispan.InfinispanModule;
 import com.jitlogic.zorka.instrument.db.jdbc.JdbcModule;
@@ -89,6 +90,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("db/cache", "com.jitlogic.zorka.instrument.db.cache.CacheModule", ctx -> new CacheModule(ctx), "org.springframework.cache."),
             ModuleCatalog.entry("db/cassandra", "com.jitlogic.zorka.instrument.db.cassandra.CassandraModule", ctx -> new CassandraModule(ctx), "com.datastax.oss.driver", "org.springframework.data.cassandra"),
             ModuleCatalog.entry("db/couchbase", "com.jitlogic.zorka.instrument.db.couchbase.CouchbaseModule", ctx -> new CouchbaseModule(ctx), "com.couchbase.client", "org.springframework.data.couchbase"),
+            ModuleCatalog.entry("db/elasticsearch", "com.jitlogic.zorka.instrument.db.elasticsearch.ElasticsearchModule", ctx -> new ElasticsearchModule(ctx), "co.elastic.clients", "org.elasticsearch.client", "org.springframework.data.elasticsearch"),
             ModuleCatalog.entry("db/hazelcast", "com.jitlogic.zorka.instrument.db.hazelcast.HazelcastModule", ctx -> new HazelcastModule(ctx), "com.hazelcast.client"),
             ModuleCatalog.entry("db/infinispan", "com.jitlogic.zorka.instrument.db.infinispan.InfinispanModule", ctx -> new InfinispanModule(ctx), "org.infinispan.client.hotrod"),
             ModuleCatalog.entry("ejb", "com.jitlogic.zorka.instrument.ejb.EjbModule", ctx -> new EjbModule(ctx)),

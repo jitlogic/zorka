@@ -18,7 +18,7 @@ import java.util.Map;
  * {@code CLIENT_GUARD} ({@code OuterClient}, with and without a carrier, and without URL and method, also one that may
  * send no HTTP); a wire client with {@code WIRE_GUARD}
  * ({@code WireClient}, also the deferred form and the deferred one that counts no attempt); keyed client requests and claimed keys ({@code KeyedCalls}, driven by
- * {@code NestedCalls}).
+ * {@code NestedCalls}), and a method covered by another client Span ({@code KeyedCalls.cover}).
  */
 public class HttpExtTestModule extends AgentModule {
 
@@ -165,7 +165,11 @@ public class HttpExtTestModule extends AgentModule {
                 .include(spy.byMethod(KEYED, "injectAbsent")),
             spy.instrument("HTTP_EXT_CLAIM")
                 .onEnter(spy.fetchArg("K", 1), http.claimClient("K"))
-                .include(spy.byMethod(KEYED, "claim")));
+                .include(spy.byMethod(KEYED, "claim")),
+            spy.instrument("HTTP_EXT_COVER")
+                .onEnter(http.coverClient())
+                .onSubmit(http.uncoverClient())
+                .include(spy.byMethod(KEYED, "cover")));
     }
 
     /** A pool of the shape of the Apache connection managers: {@code getTotalStats()} with four counts. */

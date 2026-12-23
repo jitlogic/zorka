@@ -12,6 +12,10 @@ public class HttpHost {
         return "svc";
     }
 
+    public int getPort() {
+        return 8080;
+    }
+
     public String getSchemeName() {
         return "http";
     }

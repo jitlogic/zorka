@@ -409,4 +409,74 @@ public class HttpAsyncClientUnitTest {
         assertEquals(1, f.attrs(onlyClientSpan()).get("http.request.resend_count"));
         assertEquals(1L, f.zabbix("http.client.calls[]"));
     }
+    @Test
+    public void aCoveredThreadBeginsInjectsRecordsAndClaimsNothing() {
+        f = new KeyedClientFixture(true);
+        final Object key = new Object();
+        final Map<String, String> carrier = new HashMap<String, String>();
+        f.server(() -> f.cover(() -> {
+            f.begin(key, "http://svc/a", carrier);
+            f.attempt(key);
+            f.inject(key, carrier);
+            f.claim(key);
+            f.end(key, 200, null);
+            f.outer(carrier, "http://svc/b", () -> 200);
+            f.uncounted(carrier, "http://svc/c", () -> 200);
+            return null;
+        }));
+
+        assertTrue(f.clientSpans().toString(), f.clientSpans().isEmpty());
+        assertTrue(carrier.toString(), carrier.isEmpty());
+        assertFalse(f.http.clientClaimed(key));
+        assertEquals(0L, f.zabbix("http.client.calls[]"));
+    }
+
+    @Test
+    public void aCoverHidesAnOuterRequestAndGivesItBack() {
+        f = new KeyedClientFixture(true);
+        final Object covered = new Object(), after = new Object();
+        final Map<String, String> coveredCarrier = new HashMap<String, String>();
+        final Map<String, String> afterCarrier = new HashMap<String, String>();
+        f.server(() -> f.bare(() -> {
+            f.cover(() -> {
+                f.begin(covered, "http://db/a", coveredCarrier);
+                f.inject(covered, coveredCarrier);
+                return null;
+            });
+            f.begin(after, "http://svc/a", afterCarrier);
+            assertFalse(f.http.clientClaimed(covered));
+            assertTrue(f.http.clientClaimed(after));
+            return null;
+        }));
+
+        assertTrue(coveredCarrier.toString(), coveredCarrier.isEmpty());
+        assertTrue(afterCarrier.toString(), afterCarrier.containsKey("traceparent"));
+        assertEquals("svc", f.attrs(onlyClientSpan()).get("server.address"));
+    }
+
+    @Test
+    public void nestedCoversAndAThrowingBodyLeaveTheThreadUncovered() {
+        f = new KeyedClientFixture(true);
+        final Object inner = new Object(), between = new Object(), after = new Object();
+        f.server(() -> {
+            try {
+                f.cover(() -> {
+                    f.cover(() -> {
+                        f.begin(inner, "http://svc/inner", null);
+                        return null;
+                    });
+                    f.begin(between, "http://svc/between", null);
+                    throw new IllegalArgumentException("boom");
+                });
+                fail();
+            } catch (IllegalArgumentException e) {
+                assertFalse("the thread has no client request left", f.http.clientActive());
+            }
+            f.begin(after, "http://svc/after", null);
+            f.end(after, 200, null);
+        });
+
+        assertEquals("http://svc/after", f.attrs(onlyClientSpan()).get("url.full"));
+        assertEquals(1L, f.zabbix("http.client.calls[]"));
+    }
 }

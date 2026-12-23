@@ -167,6 +167,11 @@ public final class KeyedClientFixture implements AutoCloseable {
         }
     }
 
+    /** A method whose outgoing requests another client Span stands for ({@code HTTP_EXT_COVER}) running the body. */
+    void cover(NestedCalls.Body body) {
+        call("HTTP_EXT_COVER", "cover", new Object[]{null}, body);
+    }
+
     /** A servlet request running the body (a server Span above the client calls). */
     public void server(Runnable body) {
         server(Collections.<String, String>emptyMap(), body);

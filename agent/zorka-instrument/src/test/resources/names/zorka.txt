@@ -30,6 +30,7 @@ job.quartz.stateful
 breaker.group
 ldap.base_dn
 db.response.affected_rows
+elasticsearch.bulk.failed_items
 camel.context.name
 integration.redelivery.count
 messaging.message.body

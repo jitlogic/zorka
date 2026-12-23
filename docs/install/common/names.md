@@ -71,6 +71,9 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `db.response.affected_rows`: rows changed by a SQL statement: the update count an execution returned, or the sum of the known counts of a batch.
 
+* `elasticsearch.bulk.failed_items`: the items of an Elasticsearch `bulk` response that carry an error, on the `db`
+  Span of a sync bulk call with such items.
+
 * `breaker.group`: the group of a circuit breaker command (Hystrix command group).
 
 * `camel.context.name`: the name of the Apache Camel context a Span runs in.

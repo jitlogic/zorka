@@ -231,6 +231,12 @@ Zorka 3.0.0 (unreleased)
   call of `db.client.operation.duration` per key-value operation and SQL++ query of the Couchbase Java SDK 3.4 to 3.13,
   with the statement, the server and the Spring Data Couchbase template operation; document ids and contents are never
   recorded, query parameters only with `sql.params = yes`;
+* new Module `db/elasticsearch` with Probe Group `elasticsearch` (key `elasticsearch.instrument`, default yes):
+  requests of elasticsearch-java 8.5 to 9.5 and of the low-level `elasticsearch-rest-client` and
+  `elasticsearch-rest5-client`, sync and async, are one `db` Span and one call of `db.client.operation.duration` each,
+  in place of the `http` Span of the Apache client beneath, with endpoint id, index, status, bulk batch size and failed
+  items and the Spring Data Elasticsearch template operation; document ids, search bodies and documents are never
+  recorded;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

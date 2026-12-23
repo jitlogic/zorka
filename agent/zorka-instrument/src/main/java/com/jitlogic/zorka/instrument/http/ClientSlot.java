@@ -26,7 +26,8 @@ import java.util.concurrent.atomic.AtomicLong;
  * client), or a keyed request (an Async Span under an application object, ended on any thread). A thread request is
  * used by its thread, except through the keys claimed to it ({@link HttpModule#claimClientRequest}): those report
  * status and resends to it from other threads until it ends. A detached slot ({@link #detached}) stands in front of
- * a thread request while code runs whose own requests are no part of it.
+ * a thread request while code runs whose own requests are no part of it. A covering slot ({@link #covering}) is no
+ * request: it stands on a thread while code runs whose requests another client Span stands for.
  */
 final class ClientSlot extends RegistryEntry {
 
@@ -48,6 +49,8 @@ final class ClientSlot extends RegistryEntry {
     private final WeakReference<Object> key;
     /** The slot a detached one stands in front of; null in every other slot. */
     final ClientSlot outer;
+    /** A covering slot: client begin points of this thread open, claim and inject nothing. */
+    final boolean covering;
 
     /** Attempts made for this request (wire calls and {@link HttpModule#clientAttempt} Probes). */
     private int attempts;
@@ -81,6 +84,7 @@ final class ClientSlot extends RegistryEntry {
     ClientSlot(long start, String method, String address, boolean wire, boolean injectAtWire, boolean traced,
                Object key, int attempts) {
         this.outer = null;
+        this.covering = false;
         this.start = start;
         this.method = method;
         this.address = address;
@@ -98,7 +102,23 @@ final class ClientSlot extends RegistryEntry {
         this.injectAtWire = false;
         this.traced = false;
         this.key = null;
+        this.covering = false;
         this.ctxHeaders = outer.ctxHeaders;
+    }
+
+    private ClientSlot() {
+        this.outer = null;
+        this.covering = true;
+        this.start = 0;
+        this.wire = false;
+        this.injectAtWire = false;
+        this.traced = false;
+        this.key = null;
+    }
+
+    /** @return a slot under which the thread's requests are part of a client Span made elsewhere */
+    static ClientSlot covering() {
+        return new ClientSlot();
     }
 
     /**

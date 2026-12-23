@@ -165,6 +165,8 @@ public class HttpModule extends AgentModule {
     static final String F_WIRE_INNER = "HTTP_WIRE_INNER";
     /** Record field holding the thread's slot from before {@link #interceptorsBegin} or {@link #chainEndBegin}. */
     private static final String F_CLIENT_PREVIOUS = "HTTP_CLIENT_PREVIOUS";
+    private static final String F_COVERED = "HTTP_COVERED";
+    private static final String F_COVER_PREVIOUS = "HTTP_COVER_PREVIOUS";
     /** Record field holding the map that captures the client Span's context for "inject at wire". */
     private static final String F_CTX_CAPTURE = "HTTP_CTX_CAPTURE";
 
@@ -1726,7 +1728,7 @@ public class HttpModule extends AgentModule {
         final ClientOpen open = new ClientOpen(carrierField, access, false);
         return rec -> {
             ClientSlot s = clientSlot.get();
-            if (s != null && s.wire) {
+            if (s != null && (s.wire || s.covering)) {
                 return rec;
             }
             open.open(rec);
@@ -1788,6 +1790,39 @@ public class HttpModule extends AgentModule {
                     s.end();
                 }
                 clientSlot.set((ClientSlot) previous);
+            }
+            return rec;
+        };
+    }
+
+    /**
+     * Last ENTER processor of a method whose outgoing requests are part of a client Span that another Module makes
+     * (a database client over HTTP): until {@link #uncoverClient}, client begin points on this thread open no Span,
+     * write no header, record no metric and claim no key, whatever request the thread had open. Unlike
+     * {@link #CLIENT_GUARD} it also holds for the keyed begin points, which carry no guard.
+     */
+    public SpyProcessor coverClient() {
+        return rec -> {
+            ClientSlot previous = clientSlot.get();
+            if (previous != null) {
+                rec.put(F_COVER_PREVIOUS, previous);
+            }
+            rec.put(F_COVERED, Boolean.TRUE);
+            clientSlot.set(ClientSlot.covering());
+            return rec;
+        };
+    }
+
+    /** First ON_SUBMIT processor of a covering method: the thread's slot from before, also none. */
+    public SpyProcessor uncoverClient() {
+        return rec -> {
+            if (rec.remove(F_COVERED) != null) {
+                Object previous = rec.get(F_COVER_PREVIOUS);
+                if (previous instanceof ClientSlot) {
+                    clientSlot.set((ClientSlot) previous);
+                } else {
+                    clientSlot.remove();
+                }
             }
             return rec;
         };
@@ -1962,7 +1997,7 @@ public class HttpModule extends AgentModule {
         }
     }
 
-    /** @return true while the calling thread has an open client request */
+    /** @return true while the calling thread has an open client request, or is covered ({@link #coverClient}) */
     public boolean clientActive() {
         return clientSlot.get() != null;
     }
@@ -1981,7 +2016,7 @@ public class HttpModule extends AgentModule {
      */
     public boolean claimClientRequest(Object key) {
         ClientSlot s = clientSlot.get();
-        return s != null && key != null && !s.isEnded() && clients.put(key, s);
+        return s != null && key != null && !s.covering && !s.isEnded() && clients.put(key, s);
     }
 
     /** @return processor form of {@link #claimClientRequest} for the key in {@code keyField} */
@@ -2018,6 +2053,9 @@ public class HttpModule extends AgentModule {
             }
             Object carrier = carrierField != null ? rec.get(carrierField) : null;
             ClientSlot s = clientSlot.get();
+            if (s != null && s.covering) {
+                return rec;
+            }
             if (s != null) {
                 adoptUrl(s, rec); // needs no place in the registry, so before the claim: a full one refuses that
                 if (claimClientRequest(key)) {
