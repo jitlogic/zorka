@@ -18,6 +18,7 @@ package com.jitlogic.zorka.core.integ;
 import com.jitlogic.zorka.common.util.*;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import org.slf4j.impl.ZorkaLogLevel;
+import org.slf4j.impl.ZorkaLoggerFactory;
 import org.slf4j.impl.ZorkaTrapper;
 
 import java.io.IOException;
@@ -65,7 +66,7 @@ public class SyslogTrapper extends ZorkaAsyncThread<String> implements ZorkaTrap
     /**
      * UDP socket used to send packet to syslog server
      */
-    private DatagramSocket socket;
+    private volatile DatagramSocket socket;
 
 
     /**
@@ -172,8 +173,12 @@ public class SyslogTrapper extends ZorkaAsyncThread<String> implements ZorkaTrap
 
     @Override
     public void close() {
-        socket.close();
+        // called by shutdown() and again by the ending thread, possibly at the same time
+        DatagramSocket s = socket;
         socket = null;
+        if (s != null) {
+            s.close();
+        }
     }
 
 
@@ -185,7 +190,10 @@ public class SyslogTrapper extends ZorkaAsyncThread<String> implements ZorkaTrap
                 socket.send(new DatagramPacket(buf, 0, buf.length, syslogAddress, syslogPort));
                 AgentDiagnostics.inc(countTraps, AgentDiagnostics.TRAPS_SENT);
             } catch (IOException e) {
-                if (log != null) {
+                if (ZorkaLoggerFactory.getInstance().getTrapper() == this) {
+                    // this is the agent's log: a line would be queued here and fail again
+                    AgentDiagnostics.inc(AgentDiagnostics.TRAPS_DROPPED);
+                } else {
                     handleError("Cannot send syslog packet: " + msg, e);
                 }
             }
