@@ -177,6 +177,8 @@ final class CamelProbes {
             if (!tracer.inTrace()) {
                 return null;
             }
+            // a Span begun by resumeContext has no thread name of its own, unlike the other sends
+            tracer.newAttr("thread.name", Thread.currentThread().getName());
             rec.put(F_RESUMED, Boolean.TRUE);
             return rec;
         };
