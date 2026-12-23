@@ -42,6 +42,11 @@ public class BufferedStreamLineReader {
         }
     }
 
+    /**
+     * Reads exactly <code>len</code> bytes.
+     *
+     * @throws HttpException if the stream ends before that
+     */
     public byte[] readData(int len) {
         int pos = 0;
         byte[] buf = new byte[len];
@@ -52,6 +57,10 @@ public class BufferedStreamLineReader {
             }
         } catch (IOException e) {
             throw new HttpException("I/O error reading", 503, "", null, e);
+        }
+
+        if (pos < len) {
+            throw new HttpException("Error decoding HTTP message", 400, HttpDecoder.MALFORMED_MSG, null, null);
         }
 
         return buf;

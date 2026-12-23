@@ -184,6 +184,25 @@ public class HttpServerConnectionUnitTest {
         assertEquals(1, executor.connections.get());
     }
 
+    @Test(timeout = 15000)
+    public void requestAfterChunkedRequestIsAnswered() throws Exception {
+        Socket s = connect(HANDLER);
+        try {
+            send(s, "POST /ok HTTP/1.1\r\nHost: 127.0.0.1\r\nTransfer-Encoding: chunked\r\n\r\n"
+                    + "5\r\nhello\r\n0\r\n\r\n");
+            String first = readResponse(s.getInputStream());
+            assertTrue(first, first.startsWith("HTTP/1.1 200 "));
+
+            send(s, "GET /ok HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+            String second = readResponse(s.getInputStream());
+            assertTrue(second, second.startsWith("HTTP/1.1 200 "));
+            assertTrue(second, second.endsWith("hello"));
+        } finally {
+            s.close();
+        }
+        assertEquals(1, executor.connections.get());
+    }
+
     private void assertErrorAnswerThenEof(Socket s, String status) throws Exception {
         String resp = readResponse(s.getInputStream());
         assertTrue(resp, resp.startsWith("HTTP/1.1 " + status + " "));

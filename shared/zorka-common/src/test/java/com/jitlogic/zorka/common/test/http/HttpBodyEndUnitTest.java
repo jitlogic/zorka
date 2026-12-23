@@ -1,0 +1,140 @@
+package com.jitlogic.zorka.common.test.http;
+
+import com.jitlogic.zorka.common.http.HttpConfig;
+import com.jitlogic.zorka.common.http.HttpDecoder;
+import com.jitlogic.zorka.common.http.HttpException;
+import com.jitlogic.zorka.common.http.HttpMessage;
+import org.junit.Test;
+
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.io.UnsupportedEncodingException;
+
+import static org.junit.Assert.*;
+
+/** Where {@link HttpDecoder} takes the body of a message to end. */
+public class HttpBodyEndUnitTest {
+
+    private static final String CHUNKED_HEAD = "POST /p HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n";
+
+    private final HttpConfig config = new HttpConfig();
+
+    private HttpDecoder decoder(String input) throws UnsupportedEncodingException {
+        InputStream is = new ByteArrayInputStream(input.getBytes("US-ASCII"));
+        return new HttpDecoder(is, config);
+    }
+
+    private void assertRefused(String input, String statusLine) throws Exception {
+        try {
+            decoder(input).decode(false);
+            fail("accepted: " + input);
+        } catch (HttpException e) {
+            assertEquals(400, e.getStatus());
+            assertEquals(statusLine, e.getStatusLine());
+        }
+    }
+
+    @Test
+    public void trailerIsReadAndNotAddedToTheHeaders() throws Exception {
+        HttpDecoder decoder = decoder(CHUNKED_HEAD + "5\r\nhello\r\n0\r\nX-Checksum: 1234\r\nX-Other: a,b\r\n\r\n"
+                + "GET /next HTTP/1.1\r\n\r\n");
+
+        HttpMessage first = decoder.decode(false);
+        assertEquals("hello", first.getBodyAsString());
+        assertEquals(1, first.getHeaders().size());
+
+        assertEquals("/next", decoder.decode(false).getUri());
+    }
+
+    @Test
+    public void streamEndingAfterTheLastChunkSizeLineIsAccepted() throws Exception {
+        assertEquals("hello", decoder(CHUNKED_HEAD + "5\r\nhello\r\n0\r\n").decode(false).getBodyAsString());
+        assertEquals("hello", decoder(CHUNKED_HEAD + "5\r\nhello\r\n0").decode(false).getBodyAsString());
+    }
+
+    /** CHUNKED_HEAD has one header line of 28 bytes, CR LF included; "T: " + 20 characters + CR LF is 25. */
+    private static final String TRAILER_LINE = "T: aaaaaaaaaaaaaaaaaaaa\r\n";
+
+    @Test
+    public void headerAndTrailerOfExactlyMaxHeadersSizeAreRead() throws Exception {
+        config.setMaxHeadersSize(28 + 2 * 25);
+        String message = CHUNKED_HEAD + "0\r\n" + TRAILER_LINE + TRAILER_LINE + "\r\n";
+        HttpDecoder decoder = decoder(message + message);
+        assertEquals("/p", decoder.decode(false).getUri());
+        assertEquals("/p", decoder.decode(false).getUri());
+    }
+
+    @Test
+    public void trailerCountsAgainstMaxHeadersSizeWithTheHeaders() throws Exception {
+        config.setMaxHeadersSize(28 + 2 * 25 - 1);
+        assertRefused(CHUNKED_HEAD + "0\r\n" + TRAILER_LINE + TRAILER_LINE + "\r\n", HttpDecoder.TOO_LARGE_MSG);
+    }
+
+    @Test
+    public void trailerFieldWithAnEmptyValueIsRead() throws Exception {
+        HttpDecoder decoder = decoder(CHUNKED_HEAD + "5\r\nhello\r\n0\r\nX-E:\r\nX-F: \r\n\r\n"
+                + "GET /next HTTP/1.1\r\n\r\n");
+
+        assertEquals("hello", decoder.decode(false).getBodyAsString());
+        assertEquals("/next", decoder.decode(false).getUri());
+    }
+
+    @Test
+    public void bodyCutShortIsMalformed() throws Exception {
+        assertRefused("POST /p HTTP/1.1\r\nContent-Length: 50\r\n\r\nfour", HttpDecoder.MALFORMED_MSG);
+        assertRefused("POST /p HTTP/1.1\r\nContent-Length: 50\r\n\r\n", HttpDecoder.MALFORMED_MSG);
+        assertRefused(CHUNKED_HEAD + "5\r\nhel", HttpDecoder.MALFORMED_MSG);
+    }
+
+    @Test
+    public void bodyOfExactlyItsContentLengthIsRead() throws Exception {
+        HttpMessage msg = decoder("POST /p HTTP/1.1\r\nContent-Length: 4\r\n\r\nfour").decode(false);
+        assertEquals("four", msg.getBodyAsString());
+    }
+
+    @Test
+    public void chunkDataNotFollowedByAnEmptyLineIsMalformed() throws Exception {
+        assertRefused(CHUNKED_HEAD + "5\r\nhelloXX\r\n0\r\n\r\n", HttpDecoder.MALFORMED_MSG);
+    }
+
+    @Test
+    public void signedChunkSizeIsMalformed() throws Exception {
+        assertRefused(CHUNKED_HEAD + "-1\r\n", HttpDecoder.MALFORMED_MSG);
+        assertRefused(CHUNKED_HEAD + "+5\r\nhello\r\n0\r\n\r\n", HttpDecoder.MALFORMED_MSG);
+    }
+
+    @Test
+    public void chunkSizeWithAnExtensionIsRead() throws Exception {
+        HttpMessage msg = decoder(CHUNKED_HEAD + "5;ext=1\r\nhello\r\n0;last\r\n\r\n").decode(false);
+        assertEquals("hello", msg.getBodyAsString());
+    }
+
+    @Test
+    public void signedContentLengthIsMalformed() throws Exception {
+        assertRefused("POST /p HTTP/1.1\r\nContent-Length: -4\r\n\r\nfour", HttpDecoder.MALFORMED_MSG);
+        assertRefused("POST /p HTTP/1.1\r\nContent-Length: +4\r\n\r\nfour", HttpDecoder.MALFORMED_MSG);
+    }
+
+    @Test
+    public void whitespaceAfterAHeaderValueDoesNotHideTheBody() throws Exception {
+        assertEquals("four", decoder("POST /p HTTP/1.1\r\nContent-Length: 4 \t\r\n\r\nfour").decode(false)
+                .getBodyAsString());
+        assertEquals("four", decoder("POST /p HTTP/1.1\r\nTransfer-Encoding: chunked \r\n\r\n4\r\nfour\r\n0\r\n\r\n")
+                .decode(false).getBodyAsString());
+    }
+
+    @Test
+    public void informationalNoContentAndNotModifiedResponsesHaveNoBodyWhateverTheirHeadersSay() throws Exception {
+        HttpDecoder decoder = decoder("HTTP/1.1 100 Continue\r\nContent-Length: 4\r\n\r\n"
+                + "HTTP/1.1 204 No Content\r\nTransfer-Encoding: chunked\r\n\r\n"
+                + "HTTP/1.1 304 Not Modified\r\nContent-Length: 4\r\n\r\n"
+                + "HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked\r\n\r\n"
+                + "HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nfour");
+        for (int status : new int[] {100, 204, 304, 304}) {
+            HttpMessage msg = decoder.decode(true);
+            assertEquals(status, msg.getStatus());
+            assertNull(msg.getBody());
+        }
+        assertEquals("four", decoder.decode(true).getBodyAsString());
+    }
+}

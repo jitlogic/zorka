@@ -5,6 +5,7 @@ package com.jitlogic.zorka.common.http;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,6 +22,10 @@ public class HttpDecoder {
     public static final int BODY_MAX = 8 * 1024 * 1024;
     public static final int LINE_MAX = 32 * 1024;
 
+    /** A chunk size and a Content-Length: digits only, no sign (which Integer.parseInt would take). */
+    private static final Pattern RE_CHUNK_SIZE = Pattern.compile(HEX + "+");
+    private static final Pattern RE_CONTENT_LENGTH = Pattern.compile(DIGIT + "+");
+
     private final int maxBody;
     private final int maxLine;
     private final int maxHeaders;
@@ -29,6 +34,8 @@ public class HttpDecoder {
 
     private int contentLength = 0;
     boolean chunked = false;
+    /** Bytes of the header and trailer lines of the message being decoded, their CR LF included. */
+    private int fieldsSize = 0;
 
     private HttpConfig config;
     private BufferedStreamLineReader reader;
@@ -82,12 +89,13 @@ public class HttpDecoder {
     private int processContentLength(String cl) {
         int rr = 0;
         if (cl != null) {
+            if (!RE_CONTENT_LENGTH.matcher(cl).matches()) {
+                throw new HttpException("Error decoding HTTP message", 400, MALFORMED_MSG, "Content-Length: " + cl, null);
+            }
             try {
                 rr = Integer.parseInt(cl);
-                if (rr > 0) {
-                    if (rr > maxBody) {
-                        throw new HttpException("Error decoding HTTP message", 400, TOO_LARGE_MSG, cl, null);
-                    }
+                if (rr > maxBody) {
+                    throw new HttpException("Error decoding HTTP message", 400, TOO_LARGE_MSG, cl, null);
                 }
             } catch (NumberFormatException e) {
                 throw new HttpException("Error decoding HTTP message", 400, MALFORMED_MSG, "Content-Length: " + cl, e);
@@ -96,36 +104,51 @@ public class HttpDecoder {
         return rr;
     }
 
+    /** Counts a header or trailer line against the limit on the headers. */
+    private void countField(String line) {
+        fieldsSize += line.length() + 2; // with its CR LF
+        if (fieldsSize > maxHeaders) {
+            throw new HttpException("Error decoding HTTP message", 400, TOO_LARGE_MSG, null, null);
+        }
+        if (log.isDebugEnabled()) log.debug("HDR: " + line);
+    }
+
     private void parseHeaders() {
         String line = reader.readLine();
         String cl = null;
-        int size = 0;
 
         while (line != null && !line.isEmpty()) {
-            size += line.length() + 2; // with its CR LF
-            if (size > maxHeaders) {
-                throw new HttpException("Error decoding HTTP message", 400, TOO_LARGE_MSG, null, null);
-            }
-            if (log.isDebugEnabled()) log.debug("HDR: " + line);
+            countField(line);
             Matcher m = RE_HEADER.matcher(line);
-            if (m.matches()) {
-                String k = m.group(1), v = m.group(2);
-                processHeader(k, v);
-                chunked |= H_TRANSFER_ENCODING.equalsIgnoreCase(k) && "chunked".equalsIgnoreCase(v);
-                if (H_CONTENT_LENGTH.equalsIgnoreCase(k)) {
-                    cl = v;
-                }
-            } else {
+            if (!m.matches()) {
                 throw new HttpException("Error parsing HTTP header", 400, MALFORMED_MSG, line, null);
+            }
+            String k = m.group(1), v = m.group(2).trim(); // the pattern leaves the trailing whitespace in
+            processHeader(k, v);
+            chunked |= H_TRANSFER_ENCODING.equalsIgnoreCase(k) && "chunked".equalsIgnoreCase(v);
+            if (H_CONTENT_LENGTH.equalsIgnoreCase(k)) {
+                cl = v;
             }
             line = reader.readLine();
         }
         this.contentLength = chunked ? 0 : processContentLength(cl);
     }
 
+    /**
+     * Reads the trailer section after the last chunk, up to and including its blank line or to the end of the stream,
+     * so that the next message of the connection starts where the stream is. The lines are counted and dropped, not
+     * parsed: a field with an empty value is legal.
+     */
+    private void readTrailer() {
+        for (String line = reader.readLine(); !line.isEmpty(); line = reader.readLine()) {
+            countField(line);
+        }
+    }
+
     public HttpMessage decode(boolean isResponse) {
         chunked = false;
         contentLength = 0;
+        fieldsSize = 0;
         httpMessage = new HttpMessage(isResponse);
 
         if (!isResponse) {
@@ -136,6 +159,10 @@ public class HttpDecoder {
 
         parseHeaders();
 
+        if (emptyBodyExpected(httpMessage.getStatus())) { // 1xx, 204 and 304 responses, whatever their headers say
+            return httpMessage;
+        }
+
         if (chunked) {
             // Collected in a growing buffer: the body may come in very many small chunks.
             ByteArrayOutputStream body = new ByteArrayOutputStream();
@@ -145,11 +172,13 @@ public class HttpDecoder {
                     throw new HttpException("Error decoding HTTP message", 400, TOO_LARGE_MSG, null, null);
                 }
                 body.write(reader.readData(rr), 0, rr);
-                reader.readLine(); // Read empty line
+                if (!reader.readLine().isEmpty()) { // the CR LF after the data
+                    throw new HttpException("Error decoding HTTP message", 400, MALFORMED_MSG, null, null);
+                }
             }
+            readTrailer();
             if (body.size() > 0) httpMessage.setBody(body.toByteArray());
-        } else if (contentLength > 0 && httpMessage.getStatus() != 204) {
-            // TODO handle chunked encoding
+        } else if (contentLength > 0) {
             httpMessage.setBody(reader.readData(contentLength));
         }
 
@@ -161,7 +190,6 @@ public class HttpDecoder {
     }
 
     private int getChunkSize(String hex) {
-        // TODO switch to regex
         hex = hex.trim();
         for (int i = 0; i < hex.length(); i++) {
             char c = hex.charAt(i);
@@ -170,9 +198,12 @@ public class HttpDecoder {
                 break;
             }
         }
+        if (!RE_CHUNK_SIZE.matcher(hex).matches()) {
+            throw new HttpException("Error decoding HTTP message", 400, MALFORMED_MSG, hex, null);
+        }
         try {
             return Integer.parseInt(hex, 16);
-        } catch (Exception e) {
+        } catch (NumberFormatException e) { // over Integer.MAX_VALUE
             throw new HttpException("Error decoding HTTP message", 400, MALFORMED_MSG, hex, e);
         }
     }

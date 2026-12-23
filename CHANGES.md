@@ -104,6 +104,11 @@ Zorka 3.0.0 (unreleased)
   trace in the agent log);
 * the agent's HTTP server answers a request whose header lines add up to more than 64 KiB, or whose chunked body adds up
   to more than 8 MiB, with 400 (both were read into the heap without a limit);
+* the agent's HTTP server and client read a chunked message to its end, trailer included (the next request on a kept-alive
+  connection got no answer, and the client sent its request again), and refuse a body cut short (it was padded with
+  zeros);
+* they also refuse a signed `Content-Length` or chunk size and chunk data not followed by an empty line, ignore
+  whitespace after a header value, and read no body of a 1xx, 204 or 304 response;
 * Modules `http`, `apache/catalina` and `apache/tomcat`: generic servlets record `STATUS`/`USER` (status, user and error
   marking work), `REDIRECT` is set, outgoing catalina headers keep their first value, `http.headers.include`/`.exclude`/
   `.maxlen` apply, `http.threads` and `tomcat.thread_util` return numbers; `http.sla` is gone;
