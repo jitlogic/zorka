@@ -131,7 +131,8 @@ public class HttpDecoder {
             }
             line = reader.readLine();
         }
-        this.contentLength = chunked ? 0 : processContentLength(cl);
+        // A response without a body may name the size of the full document (RFC 9110, 8.6).
+        this.contentLength = chunked || emptyBodyExpected(httpMessage.getStatus()) ? 0 : processContentLength(cl);
     }
 
     /**

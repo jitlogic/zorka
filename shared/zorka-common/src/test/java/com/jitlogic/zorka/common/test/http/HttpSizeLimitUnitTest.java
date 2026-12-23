@@ -116,4 +116,42 @@ public class HttpSizeLimitUnitTest {
         assertEquals(2, decoder.decode(false).getHeaders().size());
         assertEquals(2, decoder.decode(false).getHeaders().size());
     }
+
+    /** A response without a body may name the size of the full document (RFC 9110, 8.6): that size is not read. */
+    @Test
+    public void contentLengthOfAResponseWithoutABodyIsNotLimited() throws Exception {
+        config.setMaxBodySize(100);
+        HttpDecoder decoder = decoder(
+                "HTTP/1.1 304 Not Modified\r\nContent-Length: 101\r\n\r\n" +
+                "HTTP/1.1 304 Not Modified\r\nContent-Length: 3000000000\r\n\r\n" +
+                "HTTP/1.1 204 No Content\r\nContent-Length: 101\r\n\r\n" +
+                "HTTP/1.1 100 Continue\r\nContent-Length: 101\r\n\r\n" +
+                "HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nfour");
+        for (int status : new int[]{304, 304, 204, 100}) {
+            HttpMessage msg = decoder.decode(true);
+            assertEquals(status, msg.getStatus());
+            assertNull(msg.getBody());
+        }
+        HttpMessage last = decoder.decode(true);
+        assertEquals(200, last.getStatus());
+        assertEquals("four", new String(last.getBody(), "US-ASCII"));
+    }
+
+    @Test
+    public void requestWithContentLengthOverMaxBodySizeIsRefused() throws Exception {
+        config.setMaxBodySize(100);
+        assertTooLarge("POST /p HTTP/1.1\r\nContent-Length: 101\r\n\r\n");
+    }
+
+    @Test
+    public void responseWithABodyOverMaxBodySizeIsRefused() throws Exception {
+        config.setMaxBodySize(100);
+        try {
+            decoder("HTTP/1.1 200 OK\r\nContent-Length: 101\r\n\r\n").decode(true);
+            fail("accepted");
+        } catch (HttpException e) {
+            assertEquals(400, e.getStatus());
+            assertEquals(HttpDecoder.TOO_LARGE_MSG, e.getStatusLine());
+        }
+    }
 }
