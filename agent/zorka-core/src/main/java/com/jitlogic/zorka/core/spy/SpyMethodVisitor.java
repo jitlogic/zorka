@@ -92,7 +92,9 @@ public class SpyMethodVisitor extends MethodVisitor {
     private final Type returnType;
 
     /**
-     * Slot in method stack for retaining return values (or exception objects)
+     * Local variable slot retaining return values (or exception objects): the first one above all locals of the
+     * original method, which the method's own code (exception handlers included) never reads or writes.
+     * Used only if there is a return probe.
      */
     private int retValProbeSlot;
 
@@ -181,6 +183,7 @@ public class SpyMethodVisitor extends MethodVisitor {
      * @param methodName      method name
      * @param methodSignature method descriptor
      * @param ctxs            spy contexts interested in receiving data from this visitor
+     * @param origMaxLocals   maxLocals of the original method; only used if any context has a return probe
      * @param mv              method visitor (next in processing chain)
      * @param tracerMatched   tracer matcher set matched this method (decided without method annotations)
      * @param traceSpyMethods spy-instrumented methods are traced: trace if any context matches once annotations are known
@@ -189,7 +192,7 @@ public class SpyMethodVisitor extends MethodVisitor {
                             String className, List<String> superclasses, List<String> allSuperclasses,
                             List<String> classAnnotations, List<String> classInterfaces, List<String> allInterfaces,
                             int access, String methodName, String methodSignature,
-                            List<SpyContext> ctxs, MethodVisitor mv) {
+                            List<SpyContext> ctxs, int origMaxLocals, MethodVisitor mv) {
         super(Opcodes.ASM9, mv);
         this.matches = matches;
         this.symbolRegistry = symbolRegistry;
@@ -210,7 +213,7 @@ public class SpyMethodVisitor extends MethodVisitor {
         argTypes = Type.getArgumentTypes(methodSignature);
         returnType = Type.getReturnType(methodSignature);
 
-        checkReturnVals();
+        checkReturnVals(origMaxLocals);
 
         for (SpyContext ctx : ctxs) {
             List<SpyProbe> ep = ctx.getSpyDefinition().getProbes(ON_ENTER);
@@ -413,7 +416,8 @@ public class SpyMethodVisitor extends MethodVisitor {
         mv.visitInsn(ATHROW);
         mv.visitTryCatchBlock(lTryFrom, lTryTo, lTryHandler, null);
 
-        mv.visitMaxs(maxStack + stackDelta + nProbes, max(maxLocals, retValProbeSlot + 1));
+        mv.visitMaxs(maxStack + stackDelta + nProbes,
+                returnProbe != null ? max(maxLocals, retValProbeSlot + 1) : maxLocals);
 
         if (spyProbesEmitted > 0 || tracerProbesEmitted > 0) {
             AgentDiagnostics.inc(AgentDiagnostics.METHODS_INSTRUMENTED);
@@ -456,26 +460,41 @@ public class SpyMethodVisitor extends MethodVisitor {
 
     /**
      * Checks if any probe looks for return value or thrown exception object. If so,
-     * returnProbe will obtain reference to first probe found and retValProbeSlot will
-     * be assigned properly.
+     * returnProbe will obtain reference to one such probe and retValProbeSlot will
+     * be assigned the slot above the locals of the original method.
+     *
+     * @param origMaxLocals maxLocals of the original method
      */
-    private void checkReturnVals() {
+    private void checkReturnVals(int origMaxLocals) {
 
         for (SpyContext ctx : ctxs) {
-            for (int stage : new int[]{ON_ERROR, ON_RETURN}) {
-                for (SpyProbe spe : ctx.getSpyDefinition().getProbes(stage)) {
-                    if (spe instanceof SpyReturnProbe) {
-                        returnProbe = spe;
-                    }
-                }
+            SpyProbe probe = findReturnProbe(ctx);
+            if (probe != null) {
+                returnProbe = probe;
             }
         }
 
         if (returnProbe != null) {
-            retValProbeSlot = argTypes.length + 1;
+            retValProbeSlot = origMaxLocals;
         }
 
     } // checkReturnVals()
+
+
+    /**
+     * Returns a probe of the context that needs the return value or the thrown exception object, or null if there
+     * is none.
+     */
+    static SpyProbe findReturnProbe(SpyContext ctx) {
+        for (int stage : new int[]{ON_ERROR, ON_RETURN}) {
+            for (SpyProbe probe : ctx.getSpyDefinition().getProbes(stage)) {
+                if (probe instanceof SpyReturnProbe) {
+                    return probe;
+                }
+            }
+        }
+        return null;
+    }
 
 
     /**

@@ -389,6 +389,7 @@ public class SpyClassTransformer implements ClassFileTransformer {
                 int flags = doComputeFrames ? SpyClassWriter.COMPUTE_FRAMES : 0;
                 ClassWriter cw = useCustomResolver ? new SpyClassWriter(cr, flags, cl, resolver) : new ClassWriter(cr, flags);
                 SpyClassVisitor scv = createVisitor(classLoader, clazzName, found, tracer, cw);
+                scv.setClassReader(cr);
                 cr.accept(scv, expandedFrames ? ClassReader.EXPAND_FRAMES : 0);
 
                 if(scv.wasBytecodeModified()) {

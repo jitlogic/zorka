@@ -22,8 +22,18 @@ import com.jitlogic.zorka.core.test.spy.support.TestCollector;
 import com.jitlogic.zorka.core.test.support.BytecodeInstrumentationFixture;
 
 import org.junit.Test;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Label;
+import org.objectweb.asm.MethodVisitor;
+import org.objectweb.asm.Opcodes;
+
+import java.util.HashMap;
+import java.util.Map;
 
 import static org.junit.Assert.*;
+import static org.objectweb.asm.Opcodes.*;
 
 import static com.jitlogic.zorka.core.spy.SpyLib.*;
 
@@ -468,6 +478,159 @@ public class BytecodeInstrumentationUnitTest extends BytecodeInstrumentationFixt
         assertEquals("should return one record", 1, submitter.size());
         assertEquals("should return integer value", 42, submitter.get(0).get(0));
         assertEquals("fetched value should be the same as returned", retVal, submitter.get(0).get(0));
+    }
+
+
+    @Test
+    public void testFetchReturnValKeepsLocalReadByExceptionHandler() throws Exception {
+        engine.add(spy.instance("x").onReturn(spy.fetchRetVal("R0"))
+                .include(spy.byMethod(SLOTS, "guarded")));
+
+        Object obj = defineSlotsClass(transformSlotsClass(V1_8));
+        java.lang.reflect.Method guarded = obj.getClass().getMethod("guarded", Object.class);
+
+        assertEquals("return path", "x", guarded.invoke(obj, "x"));
+        Object handled = guarded.invoke(obj, new Object[]{null});
+        assertEquals("handler path reads its own local", "tpek", handled.toString());
+
+        assertEquals("should submit once per call", 2, submitter.size());
+        assertEquals("x", submitter.get(0).get(0));
+        assertSame(handled, submitter.get(1).get(0));
+    }
+
+
+    @Test
+    public void testFetchReturnValAndArgumentFollowingWideArgument() throws Exception {
+        engine.add(spy.instance("x").onReturn(spy.fetchRetVal("R"), spy.fetchArg("L", 1), spy.fetchArg("S", 2))
+                .include(spy.byMethod(SLOTS, "wide")));
+
+        Object obj = defineSlotsClass(transformSlotsClass(V1_8));
+        obj.getClass().getMethod("wide", long.class, String.class).invoke(obj, 7L, "arg");
+
+        assertEquals("should submit one record", 1, submitter.size());
+        assertEquals("return value", "ret", submitter.get(0).get(0));
+        assertEquals("long argument", 7L, submitter.get(0).get(1));
+        assertEquals("argument after the long one", "arg", submitter.get(0).get(2));
+    }
+
+
+    @Test
+    public void testReturnValueSlotAddsOneLocalOnlyWithReturnValueProbe() throws Exception {
+        engine.add(spy.instance("g").onReturn(spy.fetchRetVal("R"))
+                .include(spy.byMethod(SLOTS, "guarded"), spy.byMethod(SLOTS, "wide")));
+        engine.add(spy.instance("n").onEnter(spy.fetchTime("E"))
+                .include(spy.byMethod(SLOTS, "none")));
+
+        // Below major 50 frames and maxs are not recomputed: the visitor's own values reach the class file.
+        for (int version : new int[]{V1_5, V1_8}) {
+            Map<String, Integer> before = maxLocals(generateSlotsClass(version));
+            Map<String, Integer> after = maxLocals(transformSlotsClass(version));
+
+            assertEquals((Integer) 3, before.get("guarded"));
+            assertEquals((Integer) 4, after.get("guarded"));
+            assertEquals((Integer) 4, before.get("wide"));
+            assertEquals((Integer) 5, after.get("wide"));
+            assertEquals((Integer) 0, before.get("none"));
+            assertEquals("no return value probe, class version " + version, (Integer) 0, after.get("none"));
+        }
+    }
+
+
+    private static final String SLOTS = "slots.Target";
+
+    /**
+     * Class slots.Target. Generated, as javac ends an exception range before the return instruction:
+     * <pre>
+     *     Object guarded(Object o) {
+     *         StringBuilder sb = new StringBuilder("kept");
+     *         try { return o.toString(); } catch (RuntimeException e) { return sb.reverse(); }  // range covers ARETURN
+     *     }
+     *     String wide(long l, String s) { return "ret"; }
+     *     static void none() { }
+     * </pre>
+     */
+    private static byte[] generateSlotsClass(int version) {
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_FRAMES);
+        cw.visit(version, ACC_PUBLIC | ACC_SUPER, SLOTS.replace('.', '/'), null, "java/lang/Object", null);
+
+        MethodVisitor mv = cw.visitMethod(ACC_PUBLIC, "<init>", "()V", null, null);
+        mv.visitCode();
+        mv.visitVarInsn(ALOAD, 0);
+        mv.visitMethodInsn(INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false);
+        mv.visitInsn(RETURN);
+        mv.visitMaxs(0, 0);
+        mv.visitEnd();
+
+        mv = cw.visitMethod(ACC_PUBLIC, "guarded", "(Ljava/lang/Object;)Ljava/lang/Object;", null, null);
+        mv.visitCode();
+        Label from = new Label(), to = new Label(), handler = new Label();
+        mv.visitTryCatchBlock(from, to, handler, "java/lang/RuntimeException");
+        mv.visitTypeInsn(NEW, "java/lang/StringBuilder");
+        mv.visitInsn(DUP);
+        mv.visitLdcInsn("kept");
+        mv.visitMethodInsn(INVOKESPECIAL, "java/lang/StringBuilder", "<init>", "(Ljava/lang/String;)V", false);
+        mv.visitVarInsn(ASTORE, 2);
+        mv.visitLabel(from);
+        mv.visitVarInsn(ALOAD, 1);
+        mv.visitMethodInsn(INVOKEVIRTUAL, "java/lang/Object", "toString", "()Ljava/lang/String;", false);
+        mv.visitInsn(ARETURN);
+        mv.visitLabel(to);
+        mv.visitLabel(handler);
+        mv.visitInsn(POP);
+        mv.visitVarInsn(ALOAD, 2);
+        mv.visitMethodInsn(INVOKEVIRTUAL, "java/lang/StringBuilder", "reverse", "()Ljava/lang/StringBuilder;", false);
+        mv.visitInsn(ARETURN);
+        mv.visitMaxs(0, 0);
+        mv.visitEnd();
+
+        mv = cw.visitMethod(ACC_PUBLIC, "wide", "(JLjava/lang/String;)Ljava/lang/String;", null, null);
+        mv.visitCode();
+        mv.visitLdcInsn("ret");
+        mv.visitInsn(ARETURN);
+        mv.visitMaxs(0, 0);
+        mv.visitEnd();
+
+        mv = cw.visitMethod(ACC_PUBLIC | ACC_STATIC, "none", "()V", null, null);
+        mv.visitCode();
+        mv.visitInsn(RETURN);
+        mv.visitMaxs(0, 0);
+        mv.visitEnd();
+
+        cw.visitEnd();
+        return cw.toByteArray();
+    }
+
+    private byte[] transformSlotsClass(int version) throws Exception {
+        byte[] transformed = engine.transform(getClass().getClassLoader(), SLOTS.replace('.', '/'), null, null,
+                generateSlotsClass(version));
+        assertNotNull("class with a matching probe should be transformed", transformed);
+        return transformed;
+    }
+
+    /** Defines the class in a loader of its own (not the boot loader, so it gets verified) and creates an instance. */
+    private Object defineSlotsClass(final byte[] bytes) throws Exception {
+        return new ClassLoader(getClass().getClassLoader()) {
+            Class<?> define() {
+                return defineClass(SLOTS, bytes, 0, bytes.length);
+            }
+        }.define().getConstructor().newInstance();
+    }
+
+    /** maxLocals of each method of a class file, by method name. */
+    private static Map<String, Integer> maxLocals(byte[] bytes) {
+        final Map<String, Integer> ret = new HashMap<String, Integer>();
+        new ClassReader(bytes).accept(new ClassVisitor(Opcodes.ASM9) {
+            @Override
+            public MethodVisitor visitMethod(int access, final String name, String desc, String sig, String[] exc) {
+                return new MethodVisitor(Opcodes.ASM9) {
+                    @Override
+                    public void visitMaxs(int maxStack, int maxLocals) {
+                        ret.put(name, maxLocals);
+                    }
+                };
+            }
+        }, 0);
+        return ret;
     }
 
 

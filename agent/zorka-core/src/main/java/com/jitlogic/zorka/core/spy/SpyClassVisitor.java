@@ -23,7 +23,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Traverses class file and instruments selected method according to supplied spy definitions.
@@ -91,6 +93,12 @@ public class SpyClassVisitor extends ClassVisitor {
     private boolean transitive;
 
     private boolean bytecodeWasModified = false;
+
+    /** Reader of the class being visited. */
+    private ClassReader classReader;
+
+    /** maxLocals of the original methods (keyed by name and descriptor), read on first need. */
+    private Map<String, Integer> maxLocals;
 
     /**
      * Creates Spy class visitor.
@@ -163,6 +171,50 @@ public class SpyClassVisitor extends ClassVisitor {
     }
 
 
+    /** Has to be set to the reader that drives this visitor before the class is visited. */
+    void setClassReader(ClassReader classReader) {
+        this.classReader = classReader;
+    }
+
+
+    private static boolean hasReturnProbe(List<SpyContext> ctxs) {
+        for (SpyContext ctx : ctxs) {
+            if (SpyMethodVisitor.findReturnProbe(ctx) != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+
+    /**
+     * Returns maxLocals of an original method. The class file has it only after the method's code, while it is needed
+     * before the code is instrumented, so it takes one more pass over the class. That pass runs once per class, and
+     * only for classes with a method that has a return probe.
+     */
+    private int originalMaxLocals(String methodName, String methodDesc) {
+        if (maxLocals == null) {
+            final Map<String, Integer> found = new HashMap<String, Integer>();
+            classReader.accept(new ClassVisitor(Opcodes.ASM9) {
+                @Override
+                public MethodVisitor visitMethod(int access, final String name, final String desc,
+                                                 String signature, String[] exceptions) {
+                    return new MethodVisitor(Opcodes.ASM9) {
+                        @Override
+                        public void visitMaxs(int maxStack, int locals) {
+                            found.put(name + desc, locals);
+                        }
+                    };
+                }
+            }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            maxLocals = found;
+        }
+        // Abstract and native methods have no code, hence no entry.
+        Integer ret = maxLocals.get(methodName + methodDesc);
+        return ret != null ? ret : 0;
+    }
+
+
     private int lastArgIndex(int access, String methodSignature) {
         return Type.getArgumentTypes(methodSignature).length + ((0 != (access & 8)) ? 0 : 1) - 1;
     }
@@ -208,7 +260,7 @@ public class SpyClassVisitor extends ClassVisitor {
             // Method annotations are not known yet: SpyMethodVisitor makes the final trace decision in its prolog.
             return new SpyMethodVisitor(m, symbolRegistry, tracerMatched, traceSpyMethods, className, superclasses,
                     allSuperclasses, classAnnotations, classInterfaces, allInterfaces, access, methodName, methodDesc,
-                    ctxs, mv);
+                    ctxs, hasReturnProbe(ctxs) ? originalMaxLocals(methodName, methodDesc) : 0, mv);
         }
 
         return mv;
