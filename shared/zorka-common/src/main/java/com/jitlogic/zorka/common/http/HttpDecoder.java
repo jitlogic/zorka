@@ -122,7 +122,6 @@ public class HttpDecoder {
     private void parseHeaders() {
         String line = reader.readLine();
         String cl = null;
-        boolean transferEncoding = false;
 
         while (line != null && !line.isEmpty()) {
             countField(line);
@@ -133,7 +132,6 @@ public class HttpDecoder {
             String k = m.group(1), v = m.group(2).trim(); // the pattern leaves the trailing whitespace in
             processHeader(k, v);
             if (H_TRANSFER_ENCODING.equalsIgnoreCase(k)) {
-                transferEncoding = true;
                 chunked |= processTransferEncoding(v);
             }
             if (H_CONTENT_LENGTH.equalsIgnoreCase(k)) {
@@ -152,7 +150,8 @@ public class HttpDecoder {
         // A response without a body may name the size of the full document (RFC 9110, 8.6).
         this.contentLength = chunked || noBody ? 0 : processContentLength(cl);
         // A response that names no length ends with the connection; a request without one has no body (RFC 9112, 6.3).
-        this.bodyToEnd = httpMessage.isResponse() && !noBody && cl == null && !transferEncoding;
+        // A Transfer-Encoding that names no coding (empty, or only commas) counts as none: only chunked is a coding here.
+        this.bodyToEnd = httpMessage.isResponse() && !noBody && cl == null && !chunked;
     }
 
     /**

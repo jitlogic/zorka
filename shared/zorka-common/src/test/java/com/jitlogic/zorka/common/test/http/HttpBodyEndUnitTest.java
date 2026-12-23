@@ -168,6 +168,34 @@ public class HttpBodyEndUnitTest {
     }
 
     @Test
+    public void responseWithAnEmptyTransferEncodingHasTheBytesUpToTheEndOfTheStreamAsItsBody() throws Exception {
+        HttpDecoder decoder = decoder("HTTP/1.1 200 OK\r\nTransfer-Encoding:\r\n\r\nbody");
+        assertEquals("body", decoder.decode(true).getBodyAsString());
+        assertTrue(decoder.isStreamEnded());
+    }
+
+    @Test
+    public void responseWithATransferEncodingThatNamesNoCodingHasTheBytesUpToTheEndOfTheStreamAsItsBody() throws Exception {
+        HttpDecoder decoder = decoder("HTTP/1.1 200 OK\r\nTransfer-Encoding: ,\r\n\r\nbody");
+        assertEquals("body", decoder.decode(true).getBodyAsString());
+        assertTrue(decoder.isStreamEnded());
+    }
+
+    @Test
+    public void emptyTransferEncodingWithContentLengthHasTheLengthAsItsBody() throws Exception {
+        assertEquals("four", decoder("POST /p HTTP/1.1\r\nTransfer-Encoding:\r\nContent-Length: 4\r\n\r\nfour")
+                .decode(false).getBodyAsString());
+        assertEquals("four", decoder("HTTP/1.1 200 OK\r\nTransfer-Encoding:\r\nContent-Length: 4\r\n\r\nfour")
+                .decode(true).getBodyAsString());
+    }
+
+    @Test
+    public void requestWithATransferEncodingThatNamesNoCodingHasNoBody() throws Exception {
+        assertNoBodyAndStreamNotEnded("POST /p HTTP/1.1\r\nTransfer-Encoding:\r\n\r\n", false);
+        assertNoBodyAndStreamNotEnded("POST /p HTTP/1.1\r\nTransfer-Encoding: ,\r\n\r\n", false);
+    }
+
+    @Test
     public void bodyUpToTheEndOfTheStreamIsLimitedToMaxBodySize() throws Exception {
         config.setMaxBodySize(10000); // more than one read of the decoder
         String head = "HTTP/1.1 200 OK\r\n\r\n";
