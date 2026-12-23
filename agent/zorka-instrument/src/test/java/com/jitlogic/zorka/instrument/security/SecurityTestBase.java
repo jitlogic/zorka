@@ -2,6 +2,7 @@ package com.jitlogic.zorka.instrument.security;
 
 import com.jitlogic.zorka.common.ZorkaSubmitter;
 import com.jitlogic.zorka.common.http.HttpMessage;
+import com.jitlogic.zorka.common.tracedata.SymbolicException;
 import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.core.ZorkaLib;
@@ -194,6 +195,34 @@ public abstract class SecurityTestBase {
             throw new AssertionError("more than one line for " + Arrays.asList(labels) + ": " + lines);
         }
         return ret;
+    }
+
+    /**
+     * The attributes and the stored exceptions (as {@code <class>: <message>}, causes included) of every submitted
+     * record and of all of its Call Tree.
+     */
+    protected List<String> recordedTexts() {
+        List<String> ret = new ArrayList<String>();
+        synchronized (out) {
+            for (TraceRecord r : out) {
+                addTexts(r, ret);
+            }
+        }
+        return ret;
+    }
+
+    private void addTexts(TraceRecord record, List<String> ret) {
+        if (record.getAttrs() != null) {
+            for (Map.Entry<Integer, Object> e : record.getAttrs().entrySet()) {
+                ret.add(name(e.getKey()) + "=" + e.getValue());
+            }
+        }
+        for (SymbolicException e = (SymbolicException) record.getException(); e != null; e = e.getCause()) {
+            ret.add(name(e.getClassId()) + ": " + e.getMessage());
+        }
+        for (int i = 0; i < record.numChildren(); i++) {
+            addTexts(record.getChild(i), ret);
+        }
     }
 
     protected String describe(List<TraceRecord> recs) {

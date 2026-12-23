@@ -34,6 +34,7 @@ import com.jitlogic.zorka.core.spy.tuner.ZtxMatcherSet;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Predicate;
 
 /**
  * Tracer setup (Module {@code tracer}): matchers, outputs and settings when {@code tracer} is on, the Zipkin output
@@ -41,9 +42,14 @@ import java.util.Map;
  */
 public class TracerModule extends AgentModule {
 
-    /** Default of {@code tracer.exception.message.exclude}: exceptions whose messages quote the prompts sent to a model. */
+    /**
+     * Default of {@code tracer.exception.message.exclude}: exceptions whose messages quote the prompts sent to a
+     * model, and the CAS client's validation errors, which quote the service ticket (those the {@code security}
+     * Probe does not see).
+     */
     private static final String[] EXCLUDED_MESSAGES = {
-        "org.springframework.ai.", "com.openai.errors.", "com.anthropic.errors.", "com.google.genai.errors."};
+        "org.springframework.ai.", "com.openai.errors.", "com.anthropic.errors.", "com.google.genai.errors.",
+        "org.apereo.cas.client.validation."};
 
     private final boolean traceEnabled;
     private final boolean dtraceEnabled;
@@ -187,8 +193,16 @@ public class TracerModule extends AgentModule {
     }
 
     /**
+     * Has the tracer also leave out the message of every exception object {@code marked} says, and of its wrappers,
+     * until the next start. It is asked when a record is submitted, on any thread; it must not throw.
+     */
+    public void hideMessagesIf(Predicate<Throwable> marked) {
+        TraceHandler.setExceptionMessageRule(TraceHandler.getExceptionMessageRule().orIf(marked));
+    }
+
+    /**
      * @return true when the message of {@code t} must not be recorded
-     *         ({@code tracer.exception.message.exclude}); never throws
+     *         ({@code tracer.exception.message.exclude}, {@link #hideMessagesIf}); never throws
      */
     public boolean hidesMessage(Throwable t) {
         return TraceHandler.getExceptionMessageRule().hides(t);

@@ -1,5 +1,8 @@
 package com.example.securityapp;
 
+import com.example.http.TestRequest;
+import com.example.http.TestResponse;
+import com.example.http.TestServlet;
 import com.example.http.Wire;
 import com.example.http.WireClient;
 import org.apereo.cas.client.validation.AbstractUrlBasedTicketValidator;
@@ -22,6 +25,7 @@ import org.springframework.security.saml2.provider.service.authentication.Saml2A
 import org.springframework.security.web.webauthn.management.RelyingPartyRegistrationRequest;
 import org.springframework.security.web.webauthn.management.WebAuthnRelyingPartyOperations;
 
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -141,8 +145,9 @@ public final class FederationScenarios {
             return "p3/serviceValidate";
         }
 
+        /** Public, unlike the CAS client's: the tracer takes public methods, so it is a frame below validate. */
         @Override
-        protected Object retrieveResponseFromServer(String validationUrl, String ticket)
+        public Object retrieveResponseFromServer(String validationUrl, String ticket)
             throws TicketValidationException {
             wire.send(new HashMap<String, String>(), validationUrl);
             return answer(failure, assertion);
@@ -175,24 +180,72 @@ public final class FederationScenarios {
         return result;
     }
 
+    static final String SERVICE = "http://localhost/fed/cas";
+
+    /**
+     * The failures of the CAS client, each with the ticket in a message: its own ones and, as
+     * {@code CommonUtils.getResponseFromServer} on an HTTP error of the server, a {@code RuntimeException} whose
+     * cause holds the whole URL.
+     */
+    private static Exception casFailure(String failure, String ticket) {
+        final String message = "Ticket '" + ticket + "' not recognized";
+        return failure == null ? null
+            : "refused".equals(failure) ? new TicketValidationException(message)
+            : "proxy".equals(failure) ? new InvalidProxyChainTicketValidationException(message)
+            : "http".equals(failure) ? new RuntimeException(new IOException("Server returned HTTP response code: 500"
+                + " for URL: http://cas.test/cas/p3/serviceValidate?ticket=" + ticket))
+            : new IllegalStateException(message);
+    }
+
+    private static TicketValidator casValidator(String prefix, Exception failure, Object assertion) {
+        return prefix == null ? new JwtTicketValidator(failure, assertion)
+            : new ServiceTicketValidator(prefix, new WireClient(new int[] {200}), failure, assertion);
+    }
+
     /**
      * One CAS ticket validation.
      *
      * @param prefix  CAS server URL prefix, or null for the validator without an HTTP call
-     * @param failure null, {@code refused}, {@code proxy} (both CAS's, their message has the ticket) or anything
-     *                else for an {@code IllegalStateException}
+     * @param failure null, {@code refused}, {@code proxy} (both CAS's), {@code http} (see {@code casFailure}) or
+     *                anything else for an {@code IllegalStateException}; their messages have the ticket
      */
     public static Map<String, Object> casValidate(String prefix, String failure, String ticket, String flags) {
-        final String message = "Ticket '" + ticket + "' not recognized";
-        final Exception thrown = failure == null ? null
-            : "refused".equals(failure) ? new TicketValidationException(message)
-            : "proxy".equals(failure) ? new InvalidProxyChainTicketValidationException(message)
-            : new IllegalStateException(message);
+        final Exception thrown = casFailure(failure, ticket);
         final Object assertion = new Object();
-        final TicketValidator validator = prefix == null ? new JwtTicketValidator(thrown, assertion)
-            : new ServiceTicketValidator(prefix, new WireClient(new int[] {200}), thrown, assertion);
+        final TicketValidator validator = casValidator(prefix, thrown, assertion);
         return SecurityScenarios.run(SecurityScenarios.flags(flags), thrown, assertion,
-            () -> validator.validate(ticket, "http://localhost/fed/cas"));
+            () -> validator.validate(ticket, SERVICE));
+    }
+
+    /**
+     * One failed CAS ticket validation inside a servlet request.
+     *
+     * @param out what leaves {@code TestServlet#service}: {@code itself} (a checked failure in a
+     *            {@code RuntimeException}), {@code wrapped} (as {@code CasAuthenticationProvider} does:
+     *            with the failure's message) or {@code unrelated} (another exception, without the failure)
+     * @return class name of what left the servlet
+     */
+    public static String casServlet(String prefix, String failure, String ticket, String out) {
+        final TicketValidator validator = casValidator(prefix, casFailure(failure, ticket), new Object());
+        final TestServlet servlet = new TestServlet(() -> {
+            try {
+                validator.validate(ticket, SERVICE);
+            } catch (TicketValidationException | RuntimeException e) {
+                if ("unrelated".equals(out)) {
+                    throw new IllegalStateException("unrelated failure");
+                }
+                if ("wrapped".equals(out)) {
+                    throw new IllegalStateException(e.getMessage(), e);
+                }
+                throw e instanceof RuntimeException ? (RuntimeException) e : new RuntimeException(e);
+            }
+        });
+        try {
+            servlet.service(new TestRequest("GET", "/fed/cas"), new TestResponse(200));
+            return null;
+        } catch (RuntimeException e) {
+            return e.getClass().getName();
+        }
     }
 
     // ---------------------------------------------------------------- Kerberos, WebAuthn

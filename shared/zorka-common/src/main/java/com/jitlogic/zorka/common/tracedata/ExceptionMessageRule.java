@@ -21,10 +21,12 @@ import com.jitlogic.zorka.common.util.ThrowableUtil;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Predicate;
 
 /**
- * Says whose message must not be recorded: an exception whose class name starts with one of the configured prefixes,
- * and any exception that has such a one among its causes, as wrappers repeat the message. Immutable.
+ * Says whose message must not be recorded: an exception whose class name starts with one of the configured prefixes
+ * or that is marked ({@link #orIf}), and any exception that has such a one among its causes, as wrappers repeat the
+ * message. Immutable.
  */
 public final class ExceptionMessageRule {
 
@@ -35,6 +37,8 @@ public final class ExceptionMessageRule {
     private static final int MAX_CAUSES = 32;
 
     private final String[] prefixes;
+    /** Says which exception objects are marked, or null. */
+    private final Predicate<Throwable> marked;
 
     /** @param prefixes class name prefixes; blank ones are skipped, as they would match every class */
     public ExceptionMessageRule(List<String> prefixes) {
@@ -45,14 +49,31 @@ public final class ExceptionMessageRule {
             }
         }
         this.prefixes = ret.toArray(new String[0]);
+        this.marked = null;
+    }
+
+    private ExceptionMessageRule(String[] prefixes, Predicate<Throwable> marked) {
+        this.prefixes = prefixes;
+        this.marked = marked;
+    }
+
+    /**
+     * @param also says which exception objects are marked, whatever their class; it must not throw
+     * @return a rule that hides what this one does, and every marked exception
+     */
+    public ExceptionMessageRule orIf(Predicate<Throwable> also) {
+        return new ExceptionMessageRule(prefixes, marked == null ? also : marked.or(also));
     }
 
     /** @return true when the message of {@code t} must not be recorded; never throws */
     public boolean hides(Throwable t) {
-        if (prefixes.length == 0) {
+        if (prefixes.length == 0 && marked == null) {
             return false;
         }
         for (int i = 0; t != null && i < MAX_CAUSES; i++, t = ThrowableUtil.cause(t)) {
+            if (marked != null && marked.test(t)) {
+                return true;
+            }
             String name = t.getClass().getName();
             for (String prefix : prefixes) {
                 if (name.startsWith(prefix)) {

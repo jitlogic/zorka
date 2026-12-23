@@ -287,6 +287,9 @@ public class SpringAiModuleUnitTest {
         }
         assertEquals(thrown[0].getClass().getName(), server.get("error.type"));
         assertFalse(server.toString(), server.containsKey("exception.message"));
+        List<String> texts = recordedTexts();
+        assertFalse(texts.toString(), texts.toString().contains("SECRET"));
+        assertTrue(texts.toString(), texts.contains(thrown[0].getClass().getName() + ": null"));
     }
 
     /** Attributes of the server Span of a request whose servlet lets the body's exception out. */

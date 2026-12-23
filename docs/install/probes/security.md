@@ -57,7 +57,7 @@ application loads Spring Security (or list it in `modules`).
 - `security.token.type` (`jwt`, `opaque`, `kerberos`, or `cas` on the client Span of the validation) and `security.token.outcome`: `valid`, `invalid` (`BadJwtException`, `JwtValidationException` such as an expired token, `BadOpaqueTokenException` such as an inactive token, `TicketValidationException` and `InvalidProxyChainTicketValidationException` of CAS, `BadCredentialsException` of Kerberos; matched by exact class name) or `error` (any other exception, such as a failed JWK set fetch).
 - The JWK set fetch of the JWT decoder and the call of the opaque token introspector are ordinary `http` client Spans (Probe Group `http.client`), children of the request's Span; Security adds nothing to them.
 - `security.webauthn.registration.outcome`: `success` or `failure` (an exception) of a WebAuthn credential registration.
-- The client Span of a failed CAS validation has `error.type` but no `exception.message`: CAS puts the ticket into its error text. The server Span leaves the message out too when that exception, or one caused by it, fails the request.
+- A failed CAS validation: CAS puts the service ticket into its error texts, so the message of the exception thrown by `TicketValidator#validate` is stored nowhere, nor are the messages of its causes. The client Span has `error.type` and no `exception.message`. The Call Trees, in the client Span and in the server Span, hold the exception's class, stack trace and cause, without a message. The server Span leaves `exception.message` out too. The same holds for a wrapper of the exception (such as the `BadCredentialsException` of `CasAuthenticationProvider`), and for a failed HTTP call to the CAS server (a `RuntimeException` around an `IOException`, whose message may hold the whole URL, ticket included).
 
 ## Metrics
 
@@ -76,6 +76,10 @@ application loads Spring Security (or list it in `modules`).
 
 - Form login and HTTP Basic both report `password`: both send the same token class, and nothing else of the token is read. Spring Security LDAP authentication reports `password` too.
 - Credentials, tokens, claims, principals, user names and method arguments are never read or recorded; the principal is not exported as `enduser.*`.
+- A failed CAS validation is where a ticket could still reach a record, through an error message (see above):
+    - With `security.instrument = no`, only the class name prefix `org.apereo.cas.client.validation.` in the default of [`tracer.exception.message.exclude`](../common/tracer.md) leaves messages out. It covers the CAS client's validation exceptions and their wrappers, but a failed HTTP call to the CAS server is a plain `RuntimeException`: it keeps its message, which for an HTTP error status holds the URL with the ticket. A value of the property without that prefix records the validation exceptions' messages too.
+    - The agent remembers a bounded number of failed validations' exceptions; when it forgets them, again only the class name prefix applies. See [ai](ai.md), section Limits, for the bound.
+    - An exception that the application makes itself with the text of the CAS error, and without the exception as its cause, keeps its message.
 - Kerberos and WebAuthn are covered by unit tests on fakes only: there is no official KDC image, and WebAuthn needs an authenticator. OAuth2, OIDC, SAML2, the Authorization Server and CAS run in the e2e stack.
 - SAML2 has no Probe of its own: `SECURITY_AUTHENTICATION` records its login (OpenSAML 4 and 5 alike). SAML2 login initiation and logout, OIDC user-info calls of the client, and WebAuthn option creation are not recorded separately.
 - A token request made while another HTTP client call is open on the thread (an interceptor of `RestClient` that fetches a token) is part of that call: it has no Span and no grant type of its own.

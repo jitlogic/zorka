@@ -253,4 +253,34 @@ public class SymbolicExceptionUnitTest {
         assertTrue(rule.hides(within));
         assertFalse(rule.hides(new RuntimeException("w", within)));
     }
+
+    @Test
+    public void markedExceptionIsRecordedWithoutItsMessage() {
+        final Throwable marked = new Sample();
+
+        SymbolicException ret = symbolic(marked, ExceptionMessageRule.NONE.orIf(t -> t == marked));
+
+        assertNull(ret.getMessage());
+        assertClass(marked.getClass(), ret);
+        assertEquals("an unmarked cause keeps its message", "inner", ret.getCause().getMessage());
+    }
+
+    @Test
+    public void wrapperOfAMarkedExceptionLosesItsMessageAndSoDoesItsCause() {
+        final Throwable marked = new IllegalStateException("ticket");
+
+        SymbolicException ret = symbolic(new RuntimeException(marked), rule.orIf(t -> t == marked));
+
+        assertNull(ret.getMessage());
+        assertClass(RuntimeException.class, ret);
+        assertNull(ret.getCause().getMessage());
+    }
+
+    @Test
+    public void prefixesStillCountWithAPredicate() {
+        ExceptionMessageRule both = rule.orIf(t -> false);
+
+        assertNull(symbolic(new Secret(), both).getMessage());
+        assertEquals("outer", symbolic(new Sample(), both).getMessage());
+    }
 }

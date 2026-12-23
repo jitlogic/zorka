@@ -1,8 +1,10 @@
 package com.jitlogic.zorka.instrument.security;
 
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
+import com.jitlogic.zorka.core.spy.SpyLib;
 import org.junit.Test;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -199,6 +201,8 @@ public class SecurityFederationUnitTest extends SecurityTestBase {
         assertEquals("cas", attr(span, "security.token.type"));
         assertEquals(outcome, attr(span, "security.token.outcome"));
         assertNull(attr(span, "exception.message"));
+        List<String> texts = recordedTexts(); // the Call Tree included
+        assertFalse(texts.toString(), texts.toString().contains(SECRET));
         return span;
     }
 
@@ -233,6 +237,96 @@ public class SecurityFederationUnitTest extends SecurityTestBase {
         assertTrue(describe(out), spans("http").isEmpty());
         assertEquals(1L, zabbix("security.token.calls[cas]"));
         assertEquals(0L, zabbix("http.client.calls[]"));
+    }
+
+    private static final String VALIDATION = "org.apereo.cas.client.validation.";
+
+    /** CAS failure kind and the stored exceptions a record of it must have, so the walk proves something. */
+    private static final String[][] CAS_FAILURES = {
+        {"refused", VALIDATION + "TicketValidationException: null"},
+        {"proxy", VALIDATION + "InvalidProxyChainTicketValidationException: null"},
+        {"http", "java.lang.RuntimeException: null", "java.io.IOException: null"},
+    };
+
+    /** A validation inside a servlet request fails: no submitted record holds the ticket. */
+    private List<String> assertNoTicketInAnyRecord(String prefix, String[] failure, String leaves) {
+        out.clear();
+        assertNotNull(app.call(FED, "casServlet", prefix, failure[0], "ST-" + SECRET, leaves));
+
+        List<String> texts = recordedTexts();
+        String what = failure[0] + " " + leaves + " " + texts;
+        assertFalse(what, texts.toString().contains(SECRET));
+        for (int i = 1; i < failure.length; i++) {
+            assertTrue(what, texts.contains(failure[i]));
+        }
+        return texts;
+    }
+
+    private void assertNoTicketWhateverFails(String prefix) {
+        for (String[] failure : CAS_FAILURES) {
+            assertNoTicketInAnyRecord(prefix, failure, "itself");
+            assertNoTicketInAnyRecord(prefix, failure, "wrapped");
+        }
+    }
+
+    @Test
+    public void noRecordHoldsTheMessageOfAFailedCasValidation() {
+        start("tracer.exception.message.exclude", "");
+        assertNoTicketWhateverFails(CAS);
+        // a frame below the hooked method threw the failure too, before the Probe could see it
+        assertTrue(methods(out), methods(out).contains(" retrieveResponseFromServer "));
+    }
+
+    /** Starts a trace at {@code casServlet}, for the cases where {@code http} begins none. */
+    private void traceCasServlet() {
+        SpyLib spy = f.agent().getSpyLib();
+        spy.add(spy.instrument("TEST_CAS_TRACE")
+            .onEnter(f.agent().getTracerLib().begin("test"))
+            .include(spy.byMethod(FED, "casServlet")));
+    }
+
+    @Test
+    public void norWhenHttpRecordsNoSpan() {
+        start("tracer.exception.message.exclude", "", "http.trace", "no");
+        traceCasServlet();
+        assertNoTicketWhateverFails(CAS);
+    }
+
+    @Test
+    public void norWithAValidatorWithoutAServerUrl() {
+        start("tracer.exception.message.exclude", "");
+        traceCasServlet();
+        assertNoTicketWhateverFails(null);
+    }
+
+    @Test
+    public void anExceptionThatHasNothingToDoWithCasKeepsItsMessage() {
+        start("tracer.exception.message.exclude", "");
+        List<String> texts = assertNoTicketInAnyRecord(CAS, CAS_FAILURES[0], "unrelated");
+
+        assertTrue(texts.toString(), texts.contains("java.lang.IllegalStateException: unrelated failure"));
+    }
+
+    @Test
+    public void withTheGroupOffTheDefaultListHidesTheCasClientsExceptions() {
+        start("security.instrument", "no");
+
+        assertNoTicketInAnyRecord(CAS, CAS_FAILURES[0], "itself");
+        assertNoTicketInAnyRecord(CAS, CAS_FAILURES[0], "wrapped");
+        // the group is off: no Probe marked the exception
+        assertFalse(recordedTexts().toString(), recordedTexts().toString().contains("security.token.type"));
+    }
+
+    /** Method names of every record and of its Call Tree. */
+    private String methods(List<TraceRecord> records) {
+        StringBuilder ret = new StringBuilder(" ");
+        for (TraceRecord r : records) {
+            ret.append(name(r.getMethodId())).append(' ');
+            for (int i = 0; i < r.numChildren(); i++) {
+                ret.append(methods(Collections.singletonList(r.getChild(i))).trim()).append(' ');
+            }
+        }
+        return ret.toString();
     }
 
     // ------------------------------------------------------------------ (d)

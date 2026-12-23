@@ -273,8 +273,9 @@ public final class SecurityProbes {
      *                 assertion
      * @param invalids exact class names of the exceptions that mean a refused ticket
      * @return Probe {@code SECURITY_CAS_VALIDATE}, an outer client begin point of {@code http} when the validator has
-     *         a server URL: the one client Span of the validation, with type {@code cas} and the outcome, but without
-     *         {@code exception.message}, which may hold the ticket; metric {@code security.token.validation.duration}
+     *         a server URL: the one client Span of the validation, with type {@code cas} and the outcome; metric
+     *         {@code security.token.validation.duration}. The message of a failure may hold the ticket, so no record
+     *         holds it ({@link HttpModule#F_HIDE_MESSAGE}).
      */
     public SpyDefinition casValidate(HttpModule http, SpyMatcher matchers, String... invalids) {
         SpyProcessor attrs = spy.subchain(http.clientAttr(null, TOKEN_TYPE, F_TYPE),

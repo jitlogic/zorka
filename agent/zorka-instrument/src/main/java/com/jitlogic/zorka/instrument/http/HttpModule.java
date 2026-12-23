@@ -111,9 +111,12 @@ public class HttpModule extends AgentModule {
     /** Record field (server, optional): {@code http.request.body.size}. */
     public static final String F_REQ_SIZE = "REQ_SIZE";
     /**
-     * Record field (client, optional): {@code TRUE} when the message of {@code EX} may hold a secret, so that
-     * {@link #clientEnd} and {@link #wireEnd} leave out {@code exception.message}, and so does every other Span of
-     * this Module the exception reaches later, as itself, as one of its causes or wrapped (the enclosing server Span).
+     * Record field (client, optional): {@code TRUE} when the message of {@code EX} may hold a secret. From
+     * {@link #clientEnd} or {@link #wireEnd} on, no record holds the message of that exception or of one of its causes,
+     * also wrapped: neither {@code exception.message} of any Span nor the exception stored in a Call Tree. It needs no
+     * client Span. Records written before that are covered only by {@code tracer.exception.message.exclude}: a trace
+     * that begins and ends below the hooked method, and with {@code tracer.type = streaming}, which writes an
+     * exception when the innermost frame throws it, every frame below the hooked method.
      */
     public static final String F_HIDE_MESSAGE = "HTTP_HIDE_MESSAGE";
 
@@ -231,7 +234,7 @@ public class HttpModule extends AgentModule {
     private final RequestRegistry<ClientSlot> clients;
     /** Exceptions of ended client requests with {@link #F_HIDE_MESSAGE}, and their causes. */
     private final RequestRegistry<HiddenError> hiddenErrors;
-    /** Says which messages the tracer does not record, see {@link #message}. */
+    /** Says which messages the tracer does not record, see {@link #message}; also asks {@link #hiddenErrors}. */
     private final TracerModule tracerModule;
     private final ThreadLocal<ServerRequest> boundServer = new ThreadLocal<ServerRequest>();
     private final ThreadLocal<ClientSlot> clientSlot = new ThreadLocal<ClientSlot>();
@@ -275,6 +278,7 @@ public class HttpModule extends AgentModule {
         hiddenErrors = new RequestRegistry<HiddenError>(
             Math.max(MIN_HIDDEN_ERRORS, cfg.intValue("tracer.async.max", 10000)), Long.MAX_VALUE,
             System::nanoTime, e -> { });
+        tm.hideMessagesIf(t -> hiddenErrors.get(t) != null); // an empty registry allocates nothing
 
         if (stats) {
             final GaugeMetric active = serverGroup.metrics().gauge("http.server.active_requests", "{request}",
@@ -1364,11 +1368,10 @@ public class HttpModule extends AgentModule {
 
     /**
      * Message of an application exception, or {@code null}: also when {@code getMessage} throws, and for an exception
-     * whose message is hidden ({@link #F_HIDE_MESSAGE}, {@code tracer.exception.message.exclude}) or that has such a
-     * one among its causes.
+     * whose message the tracer does not record ({@link #F_HIDE_MESSAGE}, {@code tracer.exception.message.exclude}).
      */
     private String message(Object err) {
-        if (!(err instanceof Throwable) || tracerModule.hidesMessage((Throwable) err) || hidden((Throwable) err)) {
+        if (!(err instanceof Throwable) || tracerModule.hidesMessage((Throwable) err)) {
             return null;
         }
         try {
@@ -1378,28 +1381,21 @@ public class HttpModule extends AgentModule {
         }
     }
 
-    /** Hides the messages of the exception and of its causes from every Span that ends later. */
-    private void hideMessage(Throwable err) {
+    /**
+     * Hides the messages of the exception of a {@link #F_HIDE_MESSAGE} record, and of its causes, from every record
+     * submitted later. Also without a client slot: a client Span is no condition for the message to be a secret.
+     */
+    private void hideMessage(Map<String, Object> rec) {
+        Object err = rec.get(F_EX);
+        if (!(err instanceof Throwable) || !Boolean.TRUE.equals(rec.get(F_HIDE_MESSAGE))) {
+            return;
+        }
         HiddenError entry = new HiddenError();
-        Throwable t = err;
+        Throwable t = (Throwable) err;
         for (int i = 0; t != null && i < MAX_CAUSES; i++) {
             hiddenErrors.put(t, entry);
             t = cause(t);
         }
-    }
-
-    private boolean hidden(Throwable err) {
-        if (hiddenErrors.size() == 0) {
-            return false;
-        }
-        Throwable t = err;
-        for (int i = 0; t != null && i < MAX_CAUSES; i++) {
-            if (hiddenErrors.get(t) != null) {
-                return true;
-            }
-            t = cause(t);
-        }
-        return false;
     }
 
     private static Throwable cause(Throwable t) {
@@ -1720,6 +1716,7 @@ public class HttpModule extends AgentModule {
     /** First ON_SUBMIT processor of an outer client begin point: ends the request it opened. */
     public SpyProcessor clientEnd() {
         return rec -> {
+            hideMessage(rec);
             Object o = rec.get(F_CLIENT_SLOT);
             if (o instanceof ClientSlot) {
                 endClient((ClientSlot) o, rec);
@@ -1782,6 +1779,7 @@ public class HttpModule extends AgentModule {
      */
     public SpyProcessor wireEnd() {
         return rec -> {
+            hideMessage(rec);
             Object o = rec.get(F_CLIENT_SLOT);
             if (o instanceof ClientSlot) {
                 endClient((ClientSlot) o, rec);
@@ -2383,11 +2381,8 @@ public class HttpModule extends AgentModule {
             }
             if (errorType != null) {
                 tracer.newAttr("error.type", errorType);
-                boolean hide = Boolean.TRUE.equals(rec.get(F_HIDE_MESSAGE));
-                if (hide && ex instanceof Throwable) {
-                    hideMessage((Throwable) ex); // for the other Spans; this one goes by the flag
-                }
-                String msg = hide ? null : message(ex);
+                // the flag too: a full registry may have forgotten the mark again
+                String msg = Boolean.TRUE.equals(rec.get(F_HIDE_MESSAGE)) ? null : message(ex);
                 if (msg != null) {
                     tracer.newAttr("exception.message", msg);
                 }

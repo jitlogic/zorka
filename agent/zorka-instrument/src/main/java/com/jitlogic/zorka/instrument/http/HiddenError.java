@@ -18,9 +18,10 @@
 package com.jitlogic.zorka.instrument.http;
 
 /**
- * An exception (with its causes) whose message no Span may hold ({@link HttpModule#F_HIDE_MESSAGE}), in a
+ * An exception (with its causes) whose message no record may hold ({@link HttpModule#F_HIDE_MESSAGE}), in a
  * {@link RequestRegistry} under each of them. It stays as long as the application holds the exception; a full
- * registry drops all of them for a new one, and their messages are recorded again.
+ * registry drops all of them for a new one, and their messages are recorded again, unless
+ * {@code tracer.exception.message.exclude} names them.
  */
 final class HiddenError extends RegistryEntry {
 
