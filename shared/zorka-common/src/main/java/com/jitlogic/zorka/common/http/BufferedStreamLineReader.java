@@ -15,6 +15,7 @@ public class BufferedStreamLineReader {
     private int maxLine;
     private byte[] buf;
     private InputStream is;
+    private boolean ended;
 
     public BufferedStreamLineReader(InputStream is, int maxLine) {
         this.is = is;
@@ -22,11 +23,16 @@ public class BufferedStreamLineReader {
         buf = new byte[128];
     }
 
+    /**
+     * Reads a line, without its CR LF. At the end of the stream it returns what is left of it, which may be an empty
+     * string: {@link #isEnded()} tells that from a line.
+     */
     public String readLine() {
         try {
             int pos = 0;
             for (int ch = is.read(); ch >= 0; ch = is.read()) {
                 if (ch == '\n') {
+                    ended = false;
                     return new String(ZorkaUtil.clipArray(buf, pos));
                 } else if (ch != '\r') {
                     if (pos >= maxLine) {
@@ -37,10 +43,16 @@ public class BufferedStreamLineReader {
                     pos++;
                 }
             }
+            ended = true;
             return new String(ZorkaUtil.clipArray(buf, pos));
         } catch (IOException e) {
             throw new HttpException("I/O error reading", 503, "", null, e);
         }
+    }
+
+    /** Tells whether the last line read ended with the stream, not with a line feed. */
+    public boolean isEnded() {
+        return ended;
     }
 
     /**

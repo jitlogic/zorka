@@ -145,6 +145,10 @@ public class HttpDecoder {
             }
             line = reader.readLine();
         }
+        // The headers end with a blank line: without it the message was cut short.
+        if (reader.isEnded()) {
+            throw new HttpException("Error decoding HTTP message", 400, MALFORMED_MSG, null, null);
+        }
         // A response without a body may name the size of the full document (RFC 9110, 8.6).
         this.contentLength = chunked || noBody ? 0 : processContentLength(cl);
         // A response that names no length ends with the connection; a request without one has no body (RFC 9112, 6.3).

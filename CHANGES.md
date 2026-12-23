@@ -116,6 +116,8 @@ Zorka 3.0.0 (unreleased)
   without its body, and the body was then read as the next message);
 * the agent's HTTP server and client accept a header with an empty value (`X-E:`): the server answered 400 to such a
   request, and the client took such a response for a failed call and sent its request again;
+* the agent's HTTP server and client refuse a message cut short inside its headers (the client took such a response for
+  a successful call);
 * the agent's HTTP client connects again after a response with `Connection: close`, or HTTP/1.0 without keep-alive (it
   sent its next request on the old connection, which failed and was retried);
 * the agent's HTTP server answers `HEAD` without a body, and sends none with a 204 or 304 either (the body stayed in front
