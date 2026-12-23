@@ -19,10 +19,12 @@ package com.jitlogic.zorka.core.test.integ;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyDispatcher;
+import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyException;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyRegistry;
 import com.jitlogic.zorka.core.test.integ.support.ZabbixKeyTestObjects;
 import com.jitlogic.zorka.core.test.integ.support.ZabbixWire;
@@ -64,6 +66,40 @@ public class ZabbixAgentUnitTest {
 		// Check if header and length field is really honoured
 		InputStream is1 = mkIS("ZBXD", 1, 0x0b, 0,0,0,0,0,0,0, "system.loadxxx");
 		assertEquals("system.load", ZabbixRequestHandler.decode(is1));
+	}
+
+
+	@Test
+	public void testDecodeRequestWithNonAsciiKey() throws Exception {
+		InputStream is = new ByteArrayInputStream(frame("t.str[czujnik-zażółć😀]"));
+		assertEquals("t.str[czujnik-zażółć😀]", ZabbixRequestHandler.decode(is));
+	}
+
+	@Test
+	public void testDecodePlainTextRequestWithNonAsciiKey() throws Exception {
+		InputStream is = new ByteArrayInputStream("t.str[czujnik-zażółć😀]\n".getBytes(StandardCharsets.UTF_8));
+		assertEquals("t.str[czujnik-zażółć😀]\n", ZabbixRequestHandler.decode(is));
+	}
+
+
+	// The reply tests call the handler directly: an echoed argument would pass even with both conversions broken.
+
+	@Test
+	public void testResultWithNonAsciiValueIsWrittenAsUtf8() throws Exception {
+		ZabbixWire.FakeSocket socket = new ZabbixWire.FakeSocket(mkIS());
+
+		new ZabbixRequestHandler(socket).handleResult("zażółć😀");
+
+		assertArrayEquals(frame("zażółć😀"), socket.out.toByteArray());
+	}
+
+	@Test
+	public void testErrorWithNonAsciiMessageIsWrittenAsUtf8() throws Exception {
+		ZabbixWire.FakeSocket socket = new ZabbixWire.FakeSocket(mkIS());
+
+		new ZabbixRequestHandler(socket).handleError(new ZabbixKeyException("błąd"));
+
+		assertArrayEquals(frame("ZBX_NOTSUPPORTED\0błąd"), socket.out.toByteArray());
 	}
 
 

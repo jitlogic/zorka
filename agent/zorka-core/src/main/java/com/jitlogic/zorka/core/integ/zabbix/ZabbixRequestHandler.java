@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.core.integ.ZorkaRequestHandler;
@@ -137,16 +138,8 @@ public class ZabbixRequestHandler implements ZorkaRequestHandler {
             } // pos == 5
         } // for
 
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < pos; i++) sb.append((char)buf[i]);
-        return sb.toString();
+        return new String(buf, 0, pos, StandardCharsets.UTF_8);
     }
-
-    /**
-     * TODO remove either this or above header constant
-     */
-    private static final byte[] zbx_hdr = {(byte) 'Z', (byte) 'B', (byte) 'X', (byte) 'D', 0x01};
-
 
     /**
      * Constructs and sends response
@@ -155,25 +148,8 @@ public class ZabbixRequestHandler implements ZorkaRequestHandler {
      * @throws IOException if I/O error occurs
      */
     private void send(String resp) throws IOException {
-        byte[] buf = new byte[resp.length() + zbx_hdr.length + 8];
-
-        for (int i = 0; i < zbx_hdr.length; i++) {
-            buf[i] = zbx_hdr[i];
-        }
-
-        long len = resp.length();
-
-        for (int i = 0; i < 8; i++) {
-            buf[i + zbx_hdr.length] = (byte) (len & 0xff);
-            len >>= 8;
-        }
-
-        for (int i = 0; i < resp.length(); i++) {
-            buf[i + zbx_hdr.length + 8] = (byte) resp.charAt(i);
-        }
-
         OutputStream out = socket.getOutputStream();
-        out.write(buf);
+        out.write(ZabbixUtils.zbx_format(resp));
         out.flush();
     } // send()
 

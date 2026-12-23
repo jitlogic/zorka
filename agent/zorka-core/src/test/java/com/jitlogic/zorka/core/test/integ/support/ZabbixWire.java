@@ -51,9 +51,9 @@ public final class ZabbixWire {
         }
     }
 
-    /** @return {@code body} in a {@code ZBXD} frame (bodies up to 255 bytes) */
+    /** @return {@code body} as UTF-8 in a {@code ZBXD} frame (bodies up to 255 bytes) */
     public static byte[] frame(String body) throws Exception {
-        byte[] b = body.getBytes("ISO-8859-1");
+        byte[] b = body.getBytes("UTF-8");
         byte[] rslt = new byte[13 + b.length];
         byte[] hdr = {'Z', 'B', 'X', 'D', 1, (byte) b.length, 0, 0, 0, 0, 0, 0, 0};
         System.arraycopy(hdr, 0, rslt, 0, hdr.length);
