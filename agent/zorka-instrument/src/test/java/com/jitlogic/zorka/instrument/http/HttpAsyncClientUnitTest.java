@@ -1,6 +1,7 @@
 package com.jitlogic.zorka.instrument.http;
 
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
+import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import org.junit.After;
 import org.junit.Test;
 
@@ -44,6 +45,10 @@ public class HttpAsyncClientUnitTest {
             }
         }
         throw new AssertionError("no server span in " + f.submitted());
+    }
+
+    private static long overflows() {
+        return AgentDiagnostics.get(AgentDiagnostics.ASYNC_OVERFLOW);
     }
 
     private static void onThread(Runnable r) throws InterruptedException {
@@ -173,6 +178,35 @@ public class HttpAsyncClientUnitTest {
 
         assertEquals("200", f.attrs(onlyClientSpan()).get("http.response.status_code"));
         assertEquals(0L, f.zabbix("http.client.calls[GET,svc,201]"));
+    }
+
+    @Test
+    public void aRequestRefusedByAFullRegistryIsOneAsyncOverflow() {
+        f = new KeyedClientFixture(true, "tracer.async.max", "1");
+        final Object a = new Object(), b = new Object();
+        f.server(() -> {
+            f.begin(a, "http://svc/a", null);
+            long before = overflows();
+            f.begin(a, "http://svc/a", null);
+            assertEquals("a repeated begin loses nothing", before, overflows());
+            f.begin(b, "http://svc/b", null);
+            assertEquals("the refused request", before + 1, overflows());
+            f.end(b, 201, null);
+            f.end(a, 200, null);
+            assertEquals("no end counts", before + 1, overflows());
+        });
+    }
+
+    @Test
+    public void aRequestRefusedWithTheTracerOffIsOneAsyncOverflow() {
+        f = new KeyedClientFixture(false, "tracer.async.max", "1");
+        final Object a = new Object(), b = new Object();
+        f.begin(a, "http://svc/a", null);
+        long before = overflows();
+        f.begin(b, "http://svc/b", null);
+
+        assertEquals("the metric call is lost", before + 1, overflows());
+        f.end(a, 200, null);
     }
 
     @Test

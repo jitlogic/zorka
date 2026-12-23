@@ -1,6 +1,7 @@
 package com.jitlogic.zorka.instrument.http;
 
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
+import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import org.junit.After;
 import org.junit.Test;
 
@@ -101,6 +102,22 @@ public class HttpClientClaimUnitTest {
         assertTrue(f.http.clientClaimed(a));
         assertFalse(f.http.clientClaimed(b));
         assertFalse("no claim outside a request", f.http.claimClientRequest(new Object()));
+    }
+
+    @Test
+    public void refusedClaimsAndAliasesAreNoAsyncOverflow() {
+        f = new KeyedClientFixture(true, "tracer.async.max", "1");
+        final Object a = new Object(), b = new Object();
+        f.server(() -> f.outer(new HashMap<String, String>(), "http://svc/a", () -> {
+            f.claim(a);
+            long before = AgentDiagnostics.get(AgentDiagnostics.ASYNC_OVERFLOW);
+            f.begin(b, "http://svc/a", null);
+            assertFalse(f.http.clientClaimed(b));
+            assertFalse(f.http.clientAlias(a, new Object()));
+            assertEquals("the open request loses no Span", before,
+                AgentDiagnostics.get(AgentDiagnostics.ASYNC_OVERFLOW));
+            return 200;
+        }));
     }
 
     @Test

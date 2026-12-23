@@ -2,6 +2,7 @@ package com.jitlogic.zorka.instrument.http;
 
 import com.jitlogic.zorka.api.CarrierAccess;
 import com.jitlogic.zorka.common.ZorkaSubmitter;
+import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.core.test.support.TestTaskScheduler;
@@ -267,6 +268,25 @@ public class HttpAsyncServerUnitTest {
         assertEquals(0.0, active(), 0.0);
         assertFalse(http.endServer(key, 200, null, "complete"));
         assertEquals(0L, calls(""));
+    }
+
+    @Test
+    public void aRequestRefusedByAFullRegistryIsOneAsyncOverflow() {
+        start("tracer.async.max", "1");
+        Map<String, String> a = begin("/a", null);
+        long before = AgentDiagnostics.get(AgentDiagnostics.ASYNC_OVERFLOW);
+        assertFalse(http.serverBeginAsync(a, MAP));
+        assertEquals("a repeated begin loses nothing", before,
+            AgentDiagnostics.get(AgentDiagnostics.ASYNC_OVERFLOW));
+
+        Map<String, String> b = begin("/b", null);
+        assertEquals("the refused request", before + 1, AgentDiagnostics.get(AgentDiagnostics.ASYNC_OVERFLOW));
+        assertFalse(http.serverOpen(b));
+        assertEquals(1L, http.activeRequests());
+
+        http.serverKey(a, new Object());
+        assertEquals("a refused further key loses nothing", before + 1,
+            AgentDiagnostics.get(AgentDiagnostics.ASYNC_OVERFLOW));
     }
 
     @Test

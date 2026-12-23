@@ -904,7 +904,8 @@ public class HttpModule extends AgentModule {
      * Direct form of {@link #serverBeginAsync(String, String, CarrierAccess)}: the key is the carrier, no server field
      * is read (add attributes with the keyed setters).
      *
-     * @return true when a request was opened under {@code key}; false for a null key or one already registered
+     * @return true when a request was opened under {@code key}; false for a null key, one already registered, or a
+     * full registry, which counts in {@code AsyncOverflow}
      */
     public boolean serverBeginAsync(Object key, CarrierAccess access) {
         return beginAsync(key, null, key, access, null);
@@ -917,6 +918,7 @@ public class HttpModule extends AgentModule {
         }
         ServerRequest r = new ServerRequest(System.nanoTime(), method, trace);
         if (!registry.put(key, r)) {
+            countRefused(registry, key);
             return false;
         }
         r.asyncKey(key);
@@ -1821,8 +1823,9 @@ public class HttpModule extends AgentModule {
      * request captured for its wire calls into the carrier, if any (never over a context the carrier holds).
      * Otherwise it opens a keyed request: with {@code http.trace}, an {@code http} Async Span under the key with the
      * client attributes, and the trace context injected into the carrier in {@code carrierField} (null: none). It
-     * ends at {@link #asyncClientEnd}, once. A begin in a registry full of open or just-ended (1 s) requests is not
-     * recorded.
+     * ends at {@link #asyncClientEnd}, once. A keyed request begun in a registry full of open or just-ended (1 s)
+     * requests is not recorded and counts in {@code AsyncOverflow}; a refused claim does not count (the open request
+     * keeps its Span).
      */
     public SpyProcessor asyncClientBegin(final String keyField, final String carrierField, final CarrierAccess access) {
         return rec -> {
@@ -1844,7 +1847,11 @@ public class HttpModule extends AgentModule {
             String method = m != null ? m.toString() : null;
             Object url = rec.get(F_URL);
             ClientSlot k = new ClientSlot(System.nanoTime(), method, host(url), false, false, trace, key);
-            if (!clients.put(key, k) || !trace) {
+            if (!clients.put(key, k)) {
+                countRefused(clients, key);
+                return rec;
+            }
+            if (!trace) {
                 return rec;
             }
             final Tracer tracer = ctx.tracer();
@@ -1863,6 +1870,16 @@ public class HttpModule extends AgentModule {
             }
             return rec;
         };
+    }
+
+    /**
+     * Counts one {@code AsyncOverflow} for a request lost because {@code requests} refused its key; nothing when the
+     * key is known (registered by another thread in between), as that loses no request.
+     */
+    private static void countRefused(RequestRegistry<?> requests, Object key) {
+        if (requests.get(key) == null) {
+            MetricsModule.countAsyncOverflow();
+        }
     }
 
     /** @return the request of the key in {@code keyField} (keyed or claimed), or of the thread for a null field */
