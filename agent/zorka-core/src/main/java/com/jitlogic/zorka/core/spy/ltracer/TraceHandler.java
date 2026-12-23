@@ -135,7 +135,8 @@ public abstract class TraceHandler {
                     tuningExchange(tstamp);
                 }
             } else if (ttime > tuningLongThreshold) {
-                tunStats.markRank(mid, -1 * (int)(ttime >>> 18));
+                // Limited to the int range: the cast would turn a call of 6.5 days or more into a bonus.
+                tunStats.markRank(mid, -1 * (int) Math.min(ttime >>> 18, Integer.MAX_VALUE));
             }
 
         }

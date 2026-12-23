@@ -167,6 +167,31 @@ public class TraceTuningStatsUnitTest {
         }
     }
 
+    /** Mid 0 marks a free slot: a rank stored under it would pass to the next mid that takes the slot. */
+    @Test
+    public void midZeroNeverHoldsARank() {
+        TraceTuningStats small = new TraceTuningStats();
+        assertMidZeroIgnored(small, 64);
+
+        TraceTuningStats grown = new TraceTuningStats();
+        for (int mid = 1; mid <= 100; mid++) grown.markRank(mid, 1);
+        assertTrue(grown.getSize() > 64);
+        assertMidZeroIgnored(grown, grown.getSize());
+    }
+
+    /** @param other a mid without a rank that probes the same slot as mid 0 first */
+    private static void assertMidZeroIgnored(TraceTuningStats s, int other) {
+        assertTrue(s.markRank(0, 1000000));
+
+        for (int slot = 0; slot < s.getSize(); slot++) {
+            long entry = s.getEntry(slot);
+            if ((entry & TraceTuningStats.MID_MASK) == 0) assertEquals("slot " + slot, 0L, entry);
+        }
+
+        s.markRank(other, 1);
+        assertEquals(1, s.getRank(other));
+    }
+
     /** Fills a table to its maximum size: sequential mids 1..2048 each sit in slot {@code mid & 2047}. */
     private static TraceTuningStats fullTable(int rank) {
         TraceTuningStats s = new TraceTuningStats();

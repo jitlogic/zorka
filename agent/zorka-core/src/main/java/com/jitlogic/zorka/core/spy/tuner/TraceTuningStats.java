@@ -111,6 +111,9 @@ public class TraceTuningStats {
     /** Runs on the return of every short traced call: each kind of table has its own loop over a local array. */
     public boolean markRank(int mid, int delta) {
 
+        // Mid 0 marks a free slot: a rank stored under it would pass to the next mid that takes the slot.
+        if (mid == 0) return true;
+
         int[] t = small;
         if (t != null) {
             int size = INITIAL_SIZE * 2;

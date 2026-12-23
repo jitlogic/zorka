@@ -18,6 +18,7 @@ import static com.jitlogic.zorka.common.util.ObjectInspector.setField;
 import static com.jitlogic.zorka.core.test.support.CoreTestUtil.getField;
 
 import static org.junit.Assert.*;
+import static org.junit.Assume.assumeTrue;
 
 @RunWith(Parameterized.class)
 public class TracerTuningUnitTest extends ZorkaFixture {
@@ -34,6 +35,7 @@ public class TracerTuningUnitTest extends ZorkaFixture {
     private int[] m ;
     private TraceHandler h;
     private TracerTuner tuner;
+    private final String tracerType;
 
 
     @Before
@@ -61,6 +63,7 @@ public class TracerTuningUnitTest extends ZorkaFixture {
 
 
     public TracerTuningUnitTest(String tracerType) {
+        this.tracerType = tracerType;
         configProperties.setProperty("tracer.tuner", "yes");
         configProperties.setProperty("tracer.tuner.qlen", "0");
         configProperties.setProperty("tracer.type", tracerType);
@@ -205,6 +208,68 @@ public class TracerTuningUnitTest extends ZorkaFixture {
     @Test
     public void detShortCallsRaiseRankAcrossFortyBitsUnitTest() throws Exception {
         shortThenLongCall((1L << 40) - 50000);
+    }
+
+    /** A call of 6.5 days or more: the penalty, {@code ttime >>> 18}, no longer fits in an int. */
+    @Test
+    public void detCallOfManyDaysGivesNoBonusUnitTest() throws Exception {
+        // The Streaming Tracer masks the call time to 40 bits, so it sees a short call here.
+        assumeTrue("local".equals(tracerType));
+
+        // Keep the handler's stats for the whole test.
+        TraceHandler.setTuningDefaultExchInterval(Long.MAX_VALUE / 4);
+        shortCalls(5000, 100);
+        TraceTuningStats ts = getField(h, "tunStats");
+
+        h.traceEnter(m[0], 300000);
+        h.traceReturn(300000 + (3L << 48));
+
+        long rank = ts.getRank(m[0]);
+        assertTrue("A long call should not raise the rank, got " + rank, rank <= 100);
+    }
+
+    /**
+     * On a host up for 6.5 to 13 days (here: 765029 s of {@code System.nanoTime()}), a method called once must not
+     * get the top rank and so keep a method with many short calls from being excluded in the first cycle.
+     */
+    @Test
+    public void detReturnOfOuterFrameGivesNoRankToAnotherMethodUnitTest() throws Exception {
+        TraceHandler.setTuningDefaultExchInterval(5000000000L);
+        setField(tuner, "interval", 10000000000L);
+        setField(tuner, "minTotalCalls", 5L);
+        setField(tuner, "minMethodRank", 1000L);
+        setField(tuner, "auto", true);
+
+        int outer = symbols.methodId("outer.Class", "outer", "()V");
+        int hot = symbols.methodId("hot.Class", "hot", "()V");
+
+        // A mid that is a multiple of 64 probes slot 0 of the stats table first.
+        int once = 0;
+        for (int i = 0; once == 0 || once % 64 != 0; i++) {
+            once = symbols.methodId("once.Class", "once" + i, "()V");
+        }
+
+        long t = 765029L * 1000000000L;
+
+        // One hand-over period each; the method called once runs in the first one only.
+        for (int period = 0; period < 10 && tuner.getLastCalls() == 0; period++) {
+            h.traceEnter(outer, t);
+            for (int i = 0; i < 1147; i++) {
+                h.traceEnter(hot, t += 2000);
+                h.traceReturn(t += 1000);
+            }
+            h.traceReturn(t += 1000);
+            if (period == 0) {
+                h.traceEnter(once, t += 1000);
+                h.traceReturn(t += 1000);
+            }
+            t += 6000000000L;
+        }
+
+        assertTrue("A tuning cycle should have run.", tuner.getLastCalls() > 0);
+        assertFalse("Method called once should stay.", spyRetransformer.getClassNames().contains("once.Class"));
+        assertTrue("Method with many short calls should be excluded.",
+                spyRetransformer.getClassNames().contains("hot.Class"));
     }
 
     // TODO debugging messages in TraceTuner class
