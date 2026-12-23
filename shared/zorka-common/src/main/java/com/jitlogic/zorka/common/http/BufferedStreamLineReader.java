@@ -28,6 +28,9 @@ public class BufferedStreamLineReader {
                 if (ch == '\n') {
                     return new String(ZorkaUtil.clipArray(buf, pos));
                 } else if (ch != '\r') {
+                    if (pos >= maxLine) {
+                        throw new HttpException("Error decoding HTTP message", 400, HttpDecoder.TOO_LARGE_MSG, null, null);
+                    }
                     if (pos >= buf.length) buf = ZorkaUtil.clipArray(buf, Math.min(buf.length + 128, maxLine));
                     buf[pos] = (byte)ch;
                     pos++;

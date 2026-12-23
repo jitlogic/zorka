@@ -270,4 +270,81 @@ public class HttpServerConnectionUnitTest {
             ZorkaLoggerFactory.getInstance().swapTrapper(oldTrapper);
         }
     }
+
+    /** A line of {@code len} bytes (CR and LF not counted): the prefix, 'a' padding, then the suffix. */
+    private static String line(String prefix, String suffix, int len) {
+        StringBuilder sb = new StringBuilder(len).append(prefix);
+        for (int i = prefix.length() + suffix.length(); i < len; i++) sb.append('a');
+        return sb.append(suffix).toString();
+    }
+
+    private static void assertNoErrorLogged(MemoryTrapper trapper) {
+        for (MemoryTrapper.TrapperMessage m : trapper.getAll()) {
+            assertFalse("logged at ERROR: " + m, m.getLogLevel() == ZorkaLogLevel.ERROR);
+        }
+    }
+
+    @Test(timeout = 15000)
+    public void requestLineOverMaxLineSizeIsAnswered400() throws Exception {
+        MemoryTrapper trapper = new MemoryTrapper();
+        ZorkaTrapper oldTrapper = ZorkaLoggerFactory.getInstance().swapTrapper(trapper);
+        trapper.drain();
+        Socket s = connect(HANDLER);
+        try {
+            send(s, line("GET /ok?x=", " HTTP/1.1", HttpConfig.MAX_LINE_SIZE + 1) + "\r\nHost: 127.0.0.1\r\n\r\n");
+            assertErrorAnswerThenEof(s, "400");
+            assertNoErrorLogged(trapper);
+        } finally {
+            s.close();
+            trapper.drain();
+            ZorkaLoggerFactory.getInstance().swapTrapper(oldTrapper);
+        }
+    }
+
+    @Test(timeout = 15000)
+    public void headerLineOverMaxLineSizeIsAnswered400() throws Exception {
+        MemoryTrapper trapper = new MemoryTrapper();
+        ZorkaTrapper oldTrapper = ZorkaLoggerFactory.getInstance().swapTrapper(trapper);
+        trapper.drain();
+        Socket s = connect(HANDLER);
+        try {
+            send(s, "GET /ok HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+                    + line("X-Long: ", "", HttpConfig.MAX_LINE_SIZE + 1) + "\r\n\r\n");
+            assertErrorAnswerThenEof(s, "400");
+            assertNoErrorLogged(trapper);
+        } finally {
+            s.close();
+            trapper.drain();
+            ZorkaLoggerFactory.getInstance().swapTrapper(oldTrapper);
+        }
+    }
+
+    @Test(timeout = 15000)
+    public void requestLineOfMaxLineSizeIsAccepted() throws Exception {
+        Socket s = connect(HANDLER);
+        try {
+            send(s, line("GET /ok?x=", " HTTP/1.1", HttpConfig.MAX_LINE_SIZE) + "\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n");
+            String resp = readResponse(s.getInputStream());
+            assertTrue(resp, resp.startsWith("HTTP/1.1 200 "));
+            assertTrue(resp, resp.endsWith("hello"));
+            assertEof(s.getInputStream(), 1000);
+        } finally {
+            s.close();
+        }
+    }
+
+    @Test(timeout = 15000)
+    public void headerLineOfMaxLineSizeIsAccepted() throws Exception {
+        Socket s = connect(HANDLER);
+        try {
+            send(s, "GET /ok HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+                    + line("X-Long: ", "", HttpConfig.MAX_LINE_SIZE) + "\r\nConnection: close\r\n\r\n");
+            String resp = readResponse(s.getInputStream());
+            assertTrue(resp, resp.startsWith("HTTP/1.1 200 "));
+            assertTrue(resp, resp.endsWith("hello"));
+            assertEof(s.getInputStream(), 1000);
+        } finally {
+            s.close();
+        }
+    }
 }

@@ -97,6 +97,8 @@ Zorka 3.0.0 (unreleased)
   every response on a connection is complete now, and a 404 has its reason phrase;
 * the agent's HTTP server answers a malformed request with 400 and a handler error with 500 (it dropped the
   connection), and it honours a client's `Connection: close` and HTTP/1.0 without keep-alive;
+* the agent's HTTP server answers a request or header line over 32 KiB with 400 (it was 500, with an error and a stack
+  trace in the agent log);
 * Modules `http`, `apache/catalina` and `apache/tomcat`: generic servlets record `STATUS`/`USER` (status, user and error
   marking work), `REDIRECT` is set, outgoing catalina headers keep their first value, `http.headers.include`/`.exclude`/
   `.maxlen` apply, `http.threads` and `tomcat.thread_util` return numbers; `http.sla` is gone;
