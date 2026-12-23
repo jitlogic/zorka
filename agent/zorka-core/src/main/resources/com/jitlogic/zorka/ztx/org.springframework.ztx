@@ -1834,3 +1834,9 @@ org.springframework.core.type.classreading|SimpleMethodMetadataReadingVisitor|vi
 org.springframework.util|ReflectionUtils|makeAccessible|(Ljava/lang/reflect/Constructor;)V
 org.springframework.web.method.annotation|ModelAttributeMethodProcessor|supportsParameter|(Lorg/springframework/core/MethodParameter;)Z
 org.springframework.core.type.classreading|AbstractMetadataReaderFactory|getMetadataReader|(Ljava/lang/String;)Lorg/springframework/core/type/classreading/MetadataReader;
+org.springframework.boot.context.properties.bind|BindHandler|onStart|(Lorg/springframework/boot/context/properties/source/ConfigurationPropertyName;Lorg/springframework/boot/context/properties/bind/Bindable;Lorg/springframework/boot/context/properties/bind/BindContext;)Lorg/springframework/boot/context/properties/bind/Bindable;
+org.springframework.boot.context.properties.source|ConfigurationPropertyName$ElementType|allowsDashIgnoringEqualityCheck|()Z
+org.springframework.boot.loader.jar|JarFileEntries$EntryIterator|next|()Lorg/springframework/boot/loader/jar/JarEntry;
+org.springframework.core.annotation|SynthesizedMergedAnnotationInvocationHandler|invoke|(Ljava/lang/Object;Ljava/lang/reflect/Method;[Ljava/lang/Object;)Ljava/lang/Object;
+org.springframework.core.io.support|SpringFactoriesLoader$Factories|byType|()Ljava/util/Map;
+org.springframework.util|ReflectionUtils|isToStringMethod|(Ljava/lang/reflect/Method;)Z

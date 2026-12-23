@@ -19,3 +19,10 @@ graphql.schema|GraphQLTypeVisitor|visitBackRef|(Lgraphql/util/TraverserContext;)
 graphql.util|DefaultTraverserContext|getVar|(Ljava/lang/Class;)Ljava/lang/Object;
 graphql.util|TraverserState|addVisited|(Ljava/lang/Object;)V
 graphql.util|TraverserState|pop|()Ljava/lang/Object;
+graphql.com.google.common.collect|ImmutableCollection|toArray|([Ljava/lang/Object;)[Ljava/lang/Object;
+graphql.com.google.common.collect|ImmutableList$Builder|add|(Ljava/lang/Object;)Lgraphql/com/google/common/collect/ImmutableList$Builder;
+graphql.com.google.common.collect|ImmutableList$Builder|addAll|(Ljava/lang/Iterable;)Lgraphql/com/google/common/collect/ImmutableList$Builder;
+graphql.org.antlr.v4.runtime.atn|ATNState|addTransition|(Lgraphql/org/antlr/v4/runtime/atn/Transition;)V
+graphql.org.antlr.v4.runtime.misc|MurmurHash|initialize|()I
+graphql.org.antlr.v4.runtime.misc|MurmurHash|update|(ILjava/lang/Object;)I
+graphql.util|DefaultTraverserContext|thisNode|()Ljava/lang/Object;

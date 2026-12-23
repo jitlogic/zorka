@@ -741,3 +741,5 @@ io.netty.buffer|WrappedCompositeByteBuf|addComponent|(ZLio/netty/buffer/ByteBuf;
 io.netty.util.internal|ObjectUtil|checkNonEmpty|(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 io.netty.bootstrap|AbstractBootstrap|handler|(Lio/netty/channel/ChannelHandler;)Lio/netty/bootstrap/AbstractBootstrap;
 io.netty.channel.unix|Socket|accept|([B)I
+io.netty.channel|AbstractChannel$AbstractUnsafe|remoteAddress|()Ljava/net/SocketAddress;
+io.netty.channel|ChannelFutureListener$2|operationComplete|(Lio/netty/channel/ChannelFuture;)V
