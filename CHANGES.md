@@ -109,6 +109,9 @@ Zorka 3.0.0 (unreleased)
   zeros);
 * they also refuse a signed `Content-Length` or chunk size and chunk data not followed by an empty line, ignore
   whitespace after a header value, and read no body of a 1xx, 204 or 304 response;
+* the agent's HTTP client reads a response body that ends with the connection (no `Content-Length` and no
+  `Transfer-Encoding`; the error text of such a server was logged as `null`), and the agent's HTTP server and client
+  refuse a message with different `Content-Length` headers (the last one won);
 * the agent's HTTP client connects again after a response with `Connection: close`, or HTTP/1.0 without keep-alive (it
   sent its next request on the old connection, which failed and was retried);
 * Modules `http`, `apache/catalina` and `apache/tomcat`: generic servlets record `STATUS`/`USER` (status, user and error

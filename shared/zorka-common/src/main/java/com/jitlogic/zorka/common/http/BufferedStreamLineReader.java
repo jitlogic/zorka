@@ -2,6 +2,7 @@ package com.jitlogic.zorka.common.http;
 
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
@@ -64,6 +65,30 @@ public class BufferedStreamLineReader {
         }
 
         return buf;
+    }
+
+    /**
+     * Reads all bytes up to the end of the stream.
+     *
+     * @throws HttpException if there are more than <code>max</code> of them
+     */
+    public byte[] readToEnd(int max) {
+        ByteArrayOutputStream data = new ByteArrayOutputStream();
+        byte[] chunk = new byte[4096];
+
+        try {
+            for (int n = is.read(chunk); n >= 0; n = is.read(chunk)) {
+                // Not data.size() + n > max: that overflows for a limit near Integer.MAX_VALUE.
+                if (n > max - data.size()) {
+                    throw new HttpException("Error decoding HTTP message", 400, HttpDecoder.TOO_LARGE_MSG, null, null);
+                }
+                data.write(chunk, 0, n);
+            }
+        } catch (IOException e) {
+            throw new HttpException("I/O error reading", 503, "", null, e);
+        }
+
+        return data.toByteArray();
     }
 
 }

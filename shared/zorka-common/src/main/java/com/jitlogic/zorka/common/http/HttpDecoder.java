@@ -34,6 +34,8 @@ public class HttpDecoder {
 
     private int contentLength = 0;
     boolean chunked = false;
+    /** The body of the message being decoded is all that is left of the stream. */
+    private boolean bodyToEnd = false;
     /** Bytes of the header and trailer lines of the message being decoded, their CR LF included. */
     private int fieldsSize = 0;
 
@@ -116,6 +118,7 @@ public class HttpDecoder {
     private void parseHeaders() {
         String line = reader.readLine();
         String cl = null;
+        boolean transferEncoding = false;
 
         while (line != null && !line.isEmpty()) {
             countField(line);
@@ -125,14 +128,24 @@ public class HttpDecoder {
             }
             String k = m.group(1), v = m.group(2).trim(); // the pattern leaves the trailing whitespace in
             processHeader(k, v);
-            chunked |= H_TRANSFER_ENCODING.equalsIgnoreCase(k) && "chunked".equalsIgnoreCase(v);
+            if (H_TRANSFER_ENCODING.equalsIgnoreCase(k)) {
+                transferEncoding = true;
+                chunked |= "chunked".equalsIgnoreCase(v);
+            }
             if (H_CONTENT_LENGTH.equalsIgnoreCase(k)) {
+                // Two lengths leave the end of the message unknown (RFC 9112, 6.3).
+                if (cl != null && !cl.equals(v)) {
+                    throw new HttpException("Error decoding HTTP message", 400, MALFORMED_MSG, "Content-Length: " + v, null);
+                }
                 cl = v;
             }
             line = reader.readLine();
         }
         // A response without a body may name the size of the full document (RFC 9110, 8.6).
-        this.contentLength = chunked || emptyBodyExpected(httpMessage.getStatus()) ? 0 : processContentLength(cl);
+        boolean noBody = emptyBodyExpected(httpMessage.getStatus());
+        this.contentLength = chunked || noBody ? 0 : processContentLength(cl);
+        // A response that names no length ends with the connection; a request without one has no body (RFC 9112, 6.3).
+        this.bodyToEnd = httpMessage.isResponse() && !noBody && cl == null && !transferEncoding;
     }
 
     /**
@@ -149,6 +162,7 @@ public class HttpDecoder {
     public HttpMessage decode(boolean isResponse) {
         chunked = false;
         contentLength = 0;
+        bodyToEnd = false;
         fieldsSize = 0;
         httpMessage = new HttpMessage(isResponse);
 
@@ -181,9 +195,20 @@ public class HttpDecoder {
             if (body.size() > 0) httpMessage.setBody(body.toByteArray());
         } else if (contentLength > 0) {
             httpMessage.setBody(reader.readData(contentLength));
+        } else if (bodyToEnd) {
+            byte[] body = reader.readToEnd(maxBody);
+            if (body.length > 0) httpMessage.setBody(body);
         }
 
         return httpMessage;
+    }
+
+    /**
+     * Tells whether the body of the last decoded message ended with the stream: its connection cannot carry another
+     * message.
+     */
+    public boolean isStreamEnded() {
+        return bodyToEnd;
     }
 
     public void reset() {

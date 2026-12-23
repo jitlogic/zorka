@@ -8,7 +8,9 @@ import org.junit.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.io.SequenceInputStream;
 import java.io.UnsupportedEncodingException;
+import java.util.Collections;
 
 import static org.junit.Assert.*;
 
@@ -136,5 +138,71 @@ public class HttpBodyEndUnitTest {
             assertNull(msg.getBody());
         }
         assertEquals("four", decoder.decode(true).getBodyAsString());
+    }
+
+    @Test
+    public void differentContentLengthsAreMalformed() throws Exception {
+        assertRefused("POST /p HTTP/1.1\r\nContent-Length: 1\r\nContent-Length: 3\r\n\r\nabc", HttpDecoder.MALFORMED_MSG);
+        assertRefused("POST /p HTTP/1.1\r\nContent-Length: 1\r\ncontent-length: 3\r\n\r\nabc", HttpDecoder.MALFORMED_MSG);
+    }
+
+    @Test
+    public void theSameContentLengthTwiceIsRead() throws Exception {
+        assertEquals("abc", decoder("POST /p HTTP/1.1\r\nContent-Length: 3\r\nContent-Length: 3\r\n\r\nabc").decode(false)
+                .getBodyAsString());
+    }
+
+    @Test
+    public void responseWithNeitherLengthNorTransferEncodingHasTheBytesUpToTheEndOfTheStreamAsItsBody() throws Exception {
+        HttpDecoder decoder = decoder("HTTP/1.1 200 OK\r\nX-A: 1\r\n\r\nhello\r\nworld");
+        assertEquals("hello\r\nworld", decoder.decode(true).getBodyAsString());
+        assertTrue(decoder.isStreamEnded());
+    }
+
+    @Test
+    public void emptyBodyUpToTheEndOfTheStreamIsNoBody() throws Exception {
+        HttpDecoder decoder = decoder("HTTP/1.1 200 OK\r\n\r\n");
+        assertNull(decoder.decode(true).getBody());
+        assertTrue(decoder.isStreamEnded());
+    }
+
+    @Test
+    public void bodyUpToTheEndOfTheStreamIsLimitedToMaxBodySize() throws Exception {
+        config.setMaxBodySize(10000); // more than one read of the decoder
+        String head = "HTTP/1.1 200 OK\r\n\r\n";
+        String body = String.join("", Collections.nCopies(1000, "0123456789"));
+        assertEquals(body, decoder(head + body).decode(true).getBodyAsString());
+        try {
+            decoder(head + body + "x").decode(true);
+            fail("body over the limit was read");
+        } catch (HttpException e) {
+            assertEquals(400, e.getStatus());
+            assertEquals(HttpDecoder.TOO_LARGE_MSG, e.getStatusLine());
+        }
+    }
+
+    /** A decoder whose stream stays open after the input: reading past it fails the test. */
+    private HttpDecoder decoderOnAnOpenStream(String input) throws UnsupportedEncodingException {
+        InputStream open = new InputStream() {
+            @Override
+            public int read() {
+                throw new AssertionError("read past the end of the message");
+            }
+        };
+        InputStream head = new ByteArrayInputStream(input.getBytes("US-ASCII"));
+        return new HttpDecoder(new SequenceInputStream(head, open), config);
+    }
+
+    private void assertNoBodyAndStreamNotEnded(String input, boolean isResponse) throws Exception {
+        HttpDecoder decoder = decoderOnAnOpenStream(input);
+        assertNull(decoder.decode(isResponse).getBody());
+        assertFalse(decoder.isStreamEnded());
+    }
+
+    @Test
+    public void messagesWithoutABodyDoNotWaitForTheEndOfTheStream() throws Exception {
+        assertNoBodyAndStreamNotEnded("POST /p HTTP/1.1\r\n\r\n", false);
+        assertNoBodyAndStreamNotEnded("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n", true);
+        assertNoBodyAndStreamNotEnded("HTTP/1.1 204 No Content\r\n\r\n", true);
     }
 }
