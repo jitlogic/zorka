@@ -18,7 +18,7 @@ package com.jitlogic.zorka.core.spy.plugins;
 
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
 import com.jitlogic.zorka.common.tracedata.TraceMarker;
-import com.jitlogic.zorka.common.util.ObjectInspector;
+import com.jitlogic.zorka.common.util.RecordTemplate;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.core.spy.Tracer;
 import com.jitlogic.zorka.core.spy.ltracer.TraceHandler;
@@ -42,7 +42,7 @@ public class TraceBeginProcessor implements SpyProcessor {
     /**
      * Trace name symbol ID.
      */
-    private String traceName;
+    private RecordTemplate traceName;
 
     private SymbolRegistry symbolRegistry;
 
@@ -72,7 +72,7 @@ public class TraceBeginProcessor implements SpyProcessor {
      */
     public TraceBeginProcessor(Tracer tracer, String traceName, long minimumTraceTime, int flags, SymbolRegistry symbolRegistry) {
         this.tracer = tracer;
-        this.traceName = traceName;
+        this.traceName = RecordTemplate.of(traceName);
         this.symbolRegistry = symbolRegistry;
         this.minimumTraceTime = minimumTraceTime;
         this.flags = flags;
@@ -84,7 +84,7 @@ public class TraceBeginProcessor implements SpyProcessor {
     @Override
     public Map<String, Object> process(Map<String, Object> record) {
         TraceHandler traceHandler = tracer.getHandler();
-        String traceType = ObjectInspector.substitute(traceName, record);
+        String traceType = traceName.render(record);
         traceHandler.traceBegin(symbolRegistry.symbolId(traceType), System.currentTimeMillis(), flags);
         traceHandler.newAttr(-1, componentAttr, traceType);
 

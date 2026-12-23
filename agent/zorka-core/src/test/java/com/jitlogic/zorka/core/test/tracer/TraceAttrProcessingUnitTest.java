@@ -55,6 +55,29 @@ public class TraceAttrProcessingUnitTest extends BytecodeInstrumentationFixture 
 
 
     @Test
+    public void testConstantAndSingleFieldAttrsAreNotCopied() {
+        String constant = "kafka", sql = "select 1";
+
+        new TraceAttrProcessor(symbols, tracerObj, TraceAttrProcessor.STRING_FORMAT_PROCESSOR, null,
+            ZorkaUtil.<String, String>constMap("messaging.system", constant))
+            .process(ZorkaUtil.<String, Object>map());
+        new TraceAttrProcessor(symbols, tracerObj, TraceAttrProcessor.STRING_FORMAT_PROCESSOR, null,
+            ZorkaUtil.<String, String>constMap("SQL", "${SQL}"))
+            .process(ZorkaUtil.<String, Object>map("SQL", sql));
+
+        assertSame(constant, traceBuilder.get(0, "attrVal"));
+        assertSame(sql, traceBuilder.get(1, "attrVal"));
+    }
+
+
+    @Test
+    public void testMalformedTemplateDoesNotFailTheConstructor() {
+        new TraceAttrProcessor(symbols, tracerObj, TraceAttrProcessor.STRING_FORMAT_PROCESSOR, null,
+            ZorkaUtil.<String, String>constMap("SQL", "${SQL~}"));
+    }
+
+
+    @Test
     public void testTraceSetErrorFlags() {
         SpyProcessor sp1 = new SpyFlagsProcessor(true), sp2 = new SpyFlagsProcessor(false);
 

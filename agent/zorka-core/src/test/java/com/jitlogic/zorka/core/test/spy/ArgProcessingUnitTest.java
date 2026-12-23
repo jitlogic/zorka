@@ -76,6 +76,28 @@ public class ArgProcessingUnitTest extends ZorkaFixture {
     }
 
     @Test
+    public void testConstantAndSingleFieldFormatsAreNotCopied() {
+        String constant = "kafka", value = "oja!";
+        record.put("E0", value);
+
+        spy.format("C", constant).process(record);
+        spy.format("F", "${E0}").process(record);
+
+        assertSame(constant, record.get("C"));
+        assertSame(value, record.get("F"));
+    }
+
+
+    @Test
+    public void testMalformedTemplateDoesNotFailTheConstructor() {
+        spy.format("E0", "${E0~}");
+        tracer.asyncBegin("${E0~}", "KEY");
+        tracer.asyncBeginFrom("${E0~}", "KEY", null, null);
+        tracer.resume("KEY", "${E0~}");
+    }
+
+
+    @Test
     public void testTrivialGetterArgProcessing() throws Exception {
         SpyProcessor proc = new GetterProcessor("E0", "E0", "length()");
         record.put("E0", "oja!");

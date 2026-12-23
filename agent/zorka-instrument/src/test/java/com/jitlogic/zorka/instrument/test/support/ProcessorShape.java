@@ -3,6 +3,7 @@ package com.jitlogic.zorka.instrument.test.support;
 import com.jitlogic.zorka.api.AttrCopy;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
+import com.jitlogic.zorka.common.util.RecordTemplate;
 import com.jitlogic.zorka.core.spy.SpyMatcher;
 
 import java.lang.reflect.Array;
@@ -142,6 +143,9 @@ public final class ProcessorShape {
         }
         if (v instanceof Long) {
             return v + "L";
+        }
+        if (v instanceof RecordTemplate) {
+            return render(v.toString(), symbols, visiting);
         }
         if (v instanceof Number || v instanceof Boolean || v instanceof Character) {
             return String.valueOf(v);

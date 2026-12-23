@@ -16,6 +16,7 @@
 
 package com.jitlogic.zorka.core.test.tracer;
 
+import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.common.tracedata.DTraceContext;
 import com.jitlogic.zorka.common.tracedata.TraceMarker;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
@@ -104,6 +105,22 @@ public class AsyncSpanBeginFromUnitTest extends AsyncSpanTestBase {
         assertEquals(1, out.size());
         assertContinues(out.get(0), T, S);
         assertEquals("SERVER", out.get(0).getAttr(sid("span.kind")));
+    }
+
+    @Test
+    public void traceTypeTemplatesAreFilledFromTheRecord() {
+        Object job = new Object(), request = new Object();
+
+        tracer.asyncBegin("job-${KIND}", "KEY")
+                .process(ZorkaUtil.<String, Object>map("KEY", job, "KIND", "mail"));
+        tracer.asyncBeginFrom("server ${PATH:/}", "KEY", "C", new MapCarrierAccess())
+                .process(ZorkaUtil.<String, Object>map("KEY", request));
+        tracer.asyncSpanEnd(job, null);
+        tracer.asyncSpanEnd(request, null);
+
+        assertEquals(2, out.size());
+        assertEquals("job-mail", name(out.get(0).getTraceId()));
+        assertEquals("server /", name(out.get(1).getTraceId()));
     }
 
     @Test

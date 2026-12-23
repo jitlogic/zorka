@@ -17,7 +17,7 @@
 package com.jitlogic.zorka.core.spy.plugins;
 
 import com.jitlogic.zorka.api.SpyProcessor;
-import com.jitlogic.zorka.common.util.ObjectInspector;
+import com.jitlogic.zorka.common.util.RecordTemplate;
 import com.jitlogic.zorka.core.spy.TracerLib;
 
 import java.util.Map;
@@ -33,19 +33,22 @@ public class ResumeProcessor implements SpyProcessor {
     private final String traceType;
     /** The Trace Type has {@code ${...}} references to record fields (substituted per call); most do not. */
     private final boolean substitute;
+    /** The compiled Trace Type when it has references, else null. */
+    private final RecordTemplate template;
 
     public ResumeProcessor(TracerLib tracerLib, String keyField, String traceType) {
         this.tracerLib = tracerLib;
         this.keyField = keyField;
         this.traceType = traceType;
         this.substitute = traceType != null && traceType.contains("${");
+        this.template = substitute ? RecordTemplate.of(traceType) : null;
     }
 
     @Override
     public Map<String, Object> process(Map<String, Object> record) {
         Object key = record.get(keyField);
         if (key != null) {
-            tracerLib.resumeContext(key, substitute ? ObjectInspector.substitute(traceType, record) : traceType);
+            tracerLib.resumeContext(key, substitute ? template.render(record) : traceType);
         }
         return record;
     }

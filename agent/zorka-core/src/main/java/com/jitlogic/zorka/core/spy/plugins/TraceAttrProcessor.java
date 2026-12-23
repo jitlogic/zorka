@@ -18,7 +18,7 @@ package com.jitlogic.zorka.core.spy.plugins;
 
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
-import com.jitlogic.zorka.common.util.ObjectInspector;
+import com.jitlogic.zorka.common.util.RecordTemplate;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.core.spy.Tracer;
@@ -64,8 +64,8 @@ public class TraceAttrProcessor implements SpyProcessor {
      */
     private int traceId;
 
-    /** Map attr id -> value/name */
-    private Map<Integer,String> attrs = new TreeMap<Integer, String>();
+    /** Map attr id -> record field name (field getting processor) or {@link RecordTemplate} */
+    private Map<Integer,Object> attrs = new TreeMap<Integer, Object>();
 
 
     /**
@@ -82,7 +82,8 @@ public class TraceAttrProcessor implements SpyProcessor {
         this.type = type;
 
         for (Map.Entry<String,String> e : attrs.entrySet()) {
-            this.attrs.put(symbolRegistry.symbolId(e.getKey()), e.getValue());
+            this.attrs.put(symbolRegistry.symbolId(e.getKey()),
+                type == FIELD_GETTING_PROCESSOR ? e.getValue() : RecordTemplate.of(e.getValue()));
         }
 
         this.traceId = traceName == null ? 0 : symbolRegistry.symbolId(traceName);
@@ -92,9 +93,9 @@ public class TraceAttrProcessor implements SpyProcessor {
     @Override
     public Map<String, Object> process(Map<String, Object> record) {
 
-        for (Map.Entry<Integer,String> e : attrs.entrySet()) {
+        for (Map.Entry<Integer,Object> e : attrs.entrySet()) {
             Object val = type == FIELD_GETTING_PROCESSOR ? record.get(e.getValue())
-                : ObjectInspector.substitute(e.getValue(), record);
+                : ((RecordTemplate) e.getValue()).render(record);
             if (val != null) {
                 if (log.isDebugEnabled()) {
                     String frame = ""; // the streaming tracer keeps no record of the current frame

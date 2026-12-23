@@ -17,7 +17,7 @@
 package com.jitlogic.zorka.core.spy.plugins;
 
 import com.jitlogic.zorka.api.SpyProcessor;
-import com.jitlogic.zorka.common.util.ObjectInspector;
+import com.jitlogic.zorka.common.util.RecordTemplate;
 import com.jitlogic.zorka.core.spy.SpyContext;
 import com.jitlogic.zorka.core.spy.TracerLib;
 
@@ -30,12 +30,12 @@ import java.util.Map;
 public class AsyncBeginProcessor implements SpyProcessor {
 
     private final TracerLib tracerLib;
-    private final String traceType;
+    private final RecordTemplate traceType;
     private final String keyField;
 
     public AsyncBeginProcessor(TracerLib tracerLib, String traceType, String keyField) {
         this.tracerLib = tracerLib;
-        this.traceType = traceType;
+        this.traceType = RecordTemplate.of(traceType);
         this.keyField = keyField;
     }
 
@@ -43,7 +43,7 @@ public class AsyncBeginProcessor implements SpyProcessor {
     public Map<String, Object> process(Map<String, Object> record) {
         Object key = record.get(keyField);
         if (key != null) {
-            tracerLib.asyncSpanBegin(ObjectInspector.substitute(traceType, record), key,
+            tracerLib.asyncSpanBegin(traceType.render(record), key,
                     (SpyContext) record.get(".CTX"));
         }
         return record;
