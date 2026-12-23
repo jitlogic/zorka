@@ -54,7 +54,7 @@ sdef GRPC_SERVER_CLOSED probe ENTER SpyArgProbe(THIS, 0)
 sdef GRPC_SERVER_CLOSED probe ENTER SpyTimeProbe(T1)
 sdef GRPC_SERVER_CLOSED probe ERROR SpyTimeProbe(T2)
 sdef GRPC_SERVER_CLOSED probe RETURN SpyTimeProbe(T2)
-sdef GRPC_SERVER_RESUME chain ENTER: GetterProcessor{attrChain=["call"], dstField="CALL", srcField="THIS"} | ResumeProcessor{keyField="CALL", substitute=false, traceType="rpc"}
+sdef GRPC_SERVER_RESUME chain ENTER: GetterProcessor{attrChain=["call"], dstField="CALL", srcField="THIS"} | ResumeProcessor{keyField="CALL", once=false, substitute=false, traceType="rpc", waitAttr=null}
 sdef GRPC_SERVER_RESUME chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef GRPC_SERVER_RESUME group grpc
 sdef GRPC_SERVER_RESUME match 500: io.grpc.internal.ServerCallImplServerStreamListenerImpl/halfClosed  (**)**, [a=0x0001,f=0x0009]

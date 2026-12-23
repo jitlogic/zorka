@@ -206,6 +206,10 @@ RabbitMQ: `messaging/rabbit`); no Module Trigger, created by `libs/spring`; opti
 * `libs/sslbundle` - days until the certificates of Spring Boot SSL bundles expire (Probe Group `tls`); Module Trigger:
 `org.springframework.boot.ssl.`; options: [tls](../probes/tls.md);
 
+* `spring/async` - Spring `@Async` calls (Spring Framework 6.0 to 7.1) as `async` child Spans of the Span that made them,
+on any executor and on virtual threads (Probe Group `async`); Module Trigger: `org.springframework.aop.interceptor`;
+options: [async](../probes/async.md);
+
 * `libs/quartz` - Quartz job tracing and statistics; Module Trigger: `org.quartz`; options: [Quartz](../libs/quartz.md);
 
 * `libs/graphql` - Spring GraphQL executions on GraphQL Java (Probe Group `graphql`); Module Trigger:

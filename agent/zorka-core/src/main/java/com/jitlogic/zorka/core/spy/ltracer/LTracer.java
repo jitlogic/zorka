@@ -436,18 +436,22 @@ public class LTracer extends Tracer {
 
         AsyncTable table = asyncTable;
         HandOff entry = new HandOff(ctx, handler.currentGroup());
-        switch (table.putIfAbsent(key, entry)) {
-            case ADDED:
-                AgentDiagnostics.inc(AgentDiagnostics.HAND_OFFS);
-                break;
-            case EXISTS:
+        for (;;) {
+            AsyncTable.Put put = table.putIfAbsent(key, entry);
+            if (put == AsyncTable.Put.OVERFLOW) {
+                return; // counted by the table
+            }
+            if (put == AsyncTable.Put.EXISTS) {
                 AsyncTable.Entry old = table.get(key);
-                if (old instanceof HandOff && table.replace(key, old, entry)) {
-                    AgentDiagnostics.inc(AgentDiagnostics.HAND_OFFS);
+                if (old != null && !(old instanceof HandOff)) {
+                    return; // the key keeps its Async Span
                 }
-                break;
-            default: // OVERFLOW: counted by the table
-                break;
+                if (old == null || !table.replace(key, old, entry)) {
+                    continue; // a one-shot resume took the old hand-off (or another thread rebound it) meanwhile
+                }
+            }
+            AgentDiagnostics.inc(AgentDiagnostics.HAND_OFFS);
+            return;
         }
     }
 
@@ -459,32 +463,55 @@ public class LTracer extends Tracer {
      * @param traceType Trace Type of the child Span
      */
     public void resume(Object key, String traceType) {
+        resume(key, traceType, null, false);
+    }
+
+
+    /**
+     * Like {@link #resume(Object, String)}, with two options for a key that holds a hand-off (an Async Span is
+     * neither timed nor removed).
+     *
+     * @param waitAttr attribute for the whole milliseconds since the latest hand-off of the key, null for none
+     * @param once     removes the hand-off, so that no other resume finds it
+     * @return true when this call began a Span
+     */
+    public boolean resume(Object key, String traceType, String waitAttr, boolean once) {
         if (key == null || !asyncEnabled) {
-            return;
+            return false;
         }
         LTraceHandler handler = getLtHandler();
         if (handler.realTop().inTrace()) {
-            return; // the work is in a Call Tree already
+            return false; // the work is in a Call Tree already
         }
 
         DTraceContext parent;
         TraceGroup group;
-        AsyncTable.Entry e = asyncTable.get(key);
+        Long wait = null;
+        AsyncTable table = asyncTable;
+        AsyncTable.Entry e = table.get(key);
+        while (once && e instanceof HandOff && !table.remove(key, e)) {
+            e = table.get(key); // resumed by another thread, or rebound meanwhile
+        }
         if (e instanceof AsyncSpan) {
             parent = ((AsyncSpan) e).getContext();
             group = ((AsyncSpan) e).getGroup();
         } else if (e instanceof HandOff) {
             parent = ((HandOff) e).getContext();
             group = ((HandOff) e).getGroup();
+            wait = waitAttr != null ? (table.now() - e.getCreated()) / 1000000 : null;
         } else {
             AgentDiagnostics.inc(AgentDiagnostics.RESUME_MISSES);
-            return;
+            return false;
         }
 
         handler.resumeSpan(symbolRegistry.symbolId(traceType), LTraceHandler.spanContext(parent), group);
         handler.newAttr(-1, componentAttr, traceType);
         handler.newAttr(-1, threadIdAttr, "" + Thread.currentThread().getId());
+        if (wait != null) {
+            handler.newAttr(-1, symbolRegistry.symbolId(waitAttr), wait);
+        }
         AgentDiagnostics.inc(AgentDiagnostics.RESUMES);
+        return true;
     }
 
 

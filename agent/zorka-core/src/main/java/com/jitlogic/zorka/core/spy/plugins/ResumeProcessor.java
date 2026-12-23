@@ -35,20 +35,30 @@ public class ResumeProcessor implements SpyProcessor {
     private final boolean substitute;
     /** The compiled Trace Type when it has references, else null. */
     private final RecordTemplate template;
+    /** Attribute for the time since the hand-off, null for none. */
+    private final String waitAttr;
+    /** A hand-off is removed when it is resumed. */
+    private final boolean once;
 
     public ResumeProcessor(TracerLib tracerLib, String keyField, String traceType) {
+        this(tracerLib, keyField, traceType, null, false);
+    }
+
+    public ResumeProcessor(TracerLib tracerLib, String keyField, String traceType, String waitAttr, boolean once) {
         this.tracerLib = tracerLib;
         this.keyField = keyField;
         this.traceType = traceType;
         this.substitute = traceType != null && traceType.contains("${");
         this.template = substitute ? RecordTemplate.of(traceType) : null;
+        this.waitAttr = waitAttr;
+        this.once = once;
     }
 
     @Override
     public Map<String, Object> process(Map<String, Object> record) {
         Object key = record.get(keyField);
         if (key != null) {
-            tracerLib.resumeContext(key, substitute ? template.render(record) : traceType);
+            tracerLib.resumeContext(key, substitute ? template.render(record) : traceType, waitAttr, once);
         }
         return record;
     }

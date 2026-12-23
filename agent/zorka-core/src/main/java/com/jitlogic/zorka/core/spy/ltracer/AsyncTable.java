@@ -226,6 +226,20 @@ public class AsyncTable {
         return e;
     }
 
+    /**
+     * Removes the key's entry only when it is still {@code expected}, so that an entry put there meanwhile stays.
+     *
+     * @return true when this call removed it (only one caller gets true)
+     */
+    public boolean remove(Object key, Entry expected) {
+        drain();
+        if (map.remove(new WeakIdentityKey(key, null), expected)) {
+            size.decrementAndGet();
+            return true;
+        }
+        return false;
+    }
+
     private boolean expired(Entry e, long now) {
         return now - e.created > limit(e);
     }

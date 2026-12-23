@@ -52,4 +52,19 @@ public class HandOffTracerOffUnitTest extends ZorkaFixture {
         assertEquals(misses, AgentDiagnostics.get(AgentDiagnostics.RESUME_MISSES));
         assertEquals(0, ((LTracer) agentInstance.getTracer()).getAsyncTable().size());
     }
+
+    @Test
+    public void resumeWithOptionsDoesNothingAndReturnsFalse() {
+        long misses = AgentDiagnostics.get(AgentDiagnostics.RESUME_MISSES);
+        Object key = new Object();
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("KEY", key);
+
+        tracer.handOffContext(key);
+        assertSame(rec, tracer.resume("KEY", "t", "wait", true).process(rec));
+        assertFalse(tracer.resumeContext(key, "t", "wait", true));
+        assertFalse(tracer.resumeContext(key, "t", null, false));
+
+        assertEquals(misses, AgentDiagnostics.get(AgentDiagnostics.RESUME_MISSES));
+    }
 }

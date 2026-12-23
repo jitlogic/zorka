@@ -55,6 +55,16 @@ public class HandOffTask implements Runnable {
         nested();
     }
 
+    /** Receiving method whose Probe resumes with a queue wait attribute. */
+    public void timed() {
+        nested();
+    }
+
+    /** Receiving method whose Probe resumes with a queue wait attribute and only once per hand-off. */
+    public void once() {
+        nested();
+    }
+
     public void nested() {
         try {
             Thread.sleep(sleepMs);

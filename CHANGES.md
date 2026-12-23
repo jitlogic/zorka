@@ -200,6 +200,10 @@ Zorka 3.0.0 (unreleased)
   `db.operation.name`, `server.address`, batch size, affected rows and SQL state; `sql.stats`, `sql.stats.mbean`,
   `sql.trace` and `sql.trace.time` are obsolete, PostgreSQL statement parameters (`sql.params`) and the JNDI name of
   WebSphere data sources are no longer recorded;
+* new Probe Group `async` (Module `spring/async`, key `async.instrument`): Spring `@Async` calls (Spring Framework 6.0 to
+  7.1) are `async` child Spans of the Span that made them, on any executor and on virtual threads, with the method, the
+  executor and the queue wait; `Tracer.resume` and `resumeContext` got options for the queue wait and for a hand-off that
+  serves one resume;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

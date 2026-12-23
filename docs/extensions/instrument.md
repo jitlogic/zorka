@@ -688,6 +688,13 @@ spy.add(spy.instrument("TASK_RUN")
   Spans begun and resumes that found nothing; `AsyncExpired`, `AsyncCollected` and `AsyncOverflow` count these
   entries too.
 
+* `resume(keyField, traceType, waitAttr, once)` and `resumeContext(key, traceType, waitAttr, once)`, also new in API
+  1.1, add two options; the direct form returns true when it began a Span. `waitAttr` names an attribute that gets the
+  queue wait: the whole milliseconds between the latest `handOff` of the key and the resume. With `once` true the
+  hand-off is removed when it is resumed: use it for a key that stands for one run, because it frees the place in the
+  table at once; a second resume counts a `ResumeMisses`. An open Async Span on the key is never removed and gives no
+  queue wait, and a thread that is already inside a trace keeps the hand-off.
+
 * A child Span is submitted or dropped together with the trace that handed off, by the same rule as an Async Span:
   it is kept when it is longer than `tracer.min.trace.time` or marked with `markError()` or `SUBMIT_TRACE`, which
   keeps the whole trace, and otherwise it follows the decision about its parent. An exception thrown from the

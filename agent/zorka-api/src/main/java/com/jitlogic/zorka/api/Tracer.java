@@ -446,4 +446,28 @@ public interface Tracer {
      * @since 1.1
      */
     void resumeContext(Object key, String traceType);
+
+    /**
+     * Like {@link #resume(String, String)}, with the time the work waited recorded and, on request, a hand-off that
+     * serves one resume only.
+     *
+     * @param waitAttr attribute (not null) of a Span resumed from a hand-off: the whole milliseconds ({@code Long})
+     *                 between the latest {@link #handOff} of the key and this resume; not set when the key holds an
+     *                 open Async Span
+     * @param once     true: the hand-off is removed when it is resumed, so its place in the table is free at once, a
+     *                 second resume of the key is a miss, and of two concurrent ones only one begins a Span. An open
+     *                 Async Span is never removed. A resume that begins no Span because the thread is already inside
+     *                 a trace keeps the hand-off
+     * @since 1.1
+     */
+    SpyProcessor resume(String keyField, String traceType, String waitAttr, boolean once);
+
+    /**
+     * Direct-call form of {@link #resume(String, String, String, boolean)}; call it only at method entry, as
+     * {@code traceBegin}.
+     *
+     * @return true when this call began a Span
+     * @since 1.1
+     */
+    boolean resumeContext(Object key, String traceType, String waitAttr, boolean once);
 }

@@ -94,6 +94,8 @@ jetty.connector.name
 undertow.worker.name
 undertow.listener.name
 tls.bundle.name
+executor.name
+async.queue.wait
 
 [values]
 messaging.destination.name=(temporary)

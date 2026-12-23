@@ -179,6 +179,10 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `tls.bundle.name`: label of `tls.certificate.expiry`: the name of the Spring Boot SSL bundle.
 
+* `executor.name`: the executor that ran an `@Async` call, on its `async` Span: the bean name, else the thread-name prefix without a trailing `-`, else the name of the thread without its number (see `async`).
+
+* `async.queue.wait`: milliseconds an `@Async` call waited between its submission and its start, on its `async` Span.
+
 * `messaging.amqp.disposition`: the outcome of an AMQP 1.0 delivery: on a settle Span the peer's outcome (`accepted`, `rejected`, `released`, `modified`, `transactional`; `settled` without one, or when the application settled first; only `rejected`, `released` and `modified` are errors), `presettled` on the publish Span of a pre-settled send; on a consumer Span the disposition the application or the listener container gave (`accepted`, `released`, `rejected`, `modified`). Probe Group `rabbit` (RabbitMQ AMQP 1.0 client) sets it on the `process` root: `accepted`, `discarded` or `requeued` (the latter two are errors).
 
 * `messaging.pulsar.message.redelivery_count`: Pulsar: how often a message was delivered before (`Message.getRedeliveryCount()`), on its `process` or `receive` Span when above 0 (OpenTelemetry has no attribute for it).

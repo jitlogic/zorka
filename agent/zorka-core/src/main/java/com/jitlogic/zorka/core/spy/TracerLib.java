@@ -857,6 +857,17 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
         }
     }
 
+    @Override
+    public SpyProcessor resume(String keyField, String traceType, String waitAttr, boolean once) {
+        return new ResumeProcessor(this, keyField, traceType, waitAttr, once);
+    }
+
+    @Override
+    public boolean resumeContext(Object key, String traceType, String waitAttr, boolean once) {
+        LTracer lt = asyncTarget();
+        return lt != null && key != null && lt.resume(key, traceType, waitAttr, once);
+    }
+
     /** @return the local tracer when Async Spans are on; null when they do nothing (tracer off, streaming tracer) */
     private LTracer asyncTarget() {
         if (tracer instanceof LTracer) {

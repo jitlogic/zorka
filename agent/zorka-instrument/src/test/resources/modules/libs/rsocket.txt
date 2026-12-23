@@ -167,7 +167,7 @@ sdef RSOCKET_RESPONDER_FNF probe ENTER SpyTimeProbe(T1)
 sdef RSOCKET_RESPONDER_FNF probe ERROR SpyReturnProbe(ERR)
 sdef RSOCKET_RESPONDER_FNF probe ERROR SpyTimeProbe(T2)
 sdef RSOCKET_RESPONDER_FNF probe RETURN SpyTimeProbe(T2)
-sdef RSOCKET_RESPONDER_RESUME chain ENTER: custom | ResumeProcessor{keyField="KEY", substitute=false, traceType="rpc"}
+sdef RSOCKET_RESPONDER_RESUME chain ENTER: custom | ResumeProcessor{keyField="KEY", once=false, substitute=false, traceType="rpc", waitAttr=null}
 sdef RSOCKET_RESPONDER_RESUME chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef RSOCKET_RESPONDER_RESUME group rsocket
 sdef RSOCKET_RESPONDER_RESUME match 500: io.rsocket.core.FireAndForgetResponderSubscriber/onSubscribe  (Lorg/reactivestreams/Subscription;**)V, [a=0x0000,f=0x0019]

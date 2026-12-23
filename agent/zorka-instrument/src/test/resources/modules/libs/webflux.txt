@@ -54,7 +54,7 @@ sdef REACTOR_HANDOFF_VT probe ENTER SpyTimeProbe(T1)
 sdef REACTOR_HANDOFF_VT probe ERROR SpyTimeProbe(T2)
 sdef REACTOR_HANDOFF_VT probe RETURN SpyArgProbe(THIS, 0)
 sdef REACTOR_HANDOFF_VT probe RETURN SpyTimeProbe(T2)
-sdef REACTOR_RESUME chain ENTER: ResumeProcessor{keyField="THIS", substitute=false, traceType="async"}
+sdef REACTOR_RESUME chain ENTER: ResumeProcessor{keyField="THIS", once=false, substitute=false, traceType="async", waitAttr=null}
 sdef REACTOR_RESUME chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef REACTOR_RESUME group http.server
 sdef REACTOR_RESUME match 500: reactor.core.scheduler.ExecutorSchedulerExecutorPlainRunnable/run  ()V, [a=0x0001,f=0x0019]
@@ -72,7 +72,7 @@ sdef REACTOR_RESUME probe ENTER SpyArgProbe(THIS, 0)
 sdef REACTOR_RESUME probe ENTER SpyTimeProbe(T1)
 sdef REACTOR_RESUME probe ERROR SpyTimeProbe(T2)
 sdef REACTOR_RESUME probe RETURN SpyTimeProbe(T2)
-sdef REACTOR_RESUME_VT chain ENTER: ResumeProcessor{keyField="THIS", substitute=false, traceType="async"}
+sdef REACTOR_RESUME_VT chain ENTER: ResumeProcessor{keyField="THIS", once=false, substitute=false, traceType="async", waitAttr=null}
 sdef REACTOR_RESUME_VT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef REACTOR_RESUME_VT group http.server
 sdef REACTOR_RESUME_VT match 500: reactor.core.scheduler.BoundedElasticThreadPerTaskSchedulerSchedulerTask/call  ()**, [a=0x0001,f=0x0019]
@@ -167,7 +167,7 @@ sdef WEBFLUX_HANDLER probe ENTER SpyArgProbe(HANDLER, 2)
 sdef WEBFLUX_HANDLER probe ENTER SpyTimeProbe(T1)
 sdef WEBFLUX_HANDLER probe ERROR SpyTimeProbe(T2)
 sdef WEBFLUX_HANDLER probe RETURN SpyTimeProbe(T2)
-sdef WEBFLUX_RESUME chain ENTER: ResumeProcessor{keyField="THIS", substitute=false, traceType="async"}
+sdef WEBFLUX_RESUME chain ENTER: ResumeProcessor{keyField="THIS", once=false, substitute=false, traceType="async", waitAttr=null}
 sdef WEBFLUX_RESUME chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef WEBFLUX_RESUME group http.server
 sdef WEBFLUX_RESUME match 500: reactor.netty.http.server.HttpServerOperations/onInboundNext  (**)**, [a=0x0004,f=0x0019]
