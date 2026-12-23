@@ -7,8 +7,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.Socket;
-import java.util.List;
-import java.util.Map;
 
 public class HttpServerConnection implements Runnable {
 
@@ -72,7 +70,7 @@ public class HttpServerConnection implements Runnable {
 
                 boolean open;
                 try {
-                    open = e.encode(mo, keepAliveRequested(mi));
+                    open = e.encode(mo, mi.keepsConnection());
                     os.flush();
                 } catch (RuntimeException ex) {
                     // The response may be half written: nothing more to say to this client.
@@ -142,24 +140,5 @@ public class HttpServerConnection implements Runnable {
         } catch (IOException e) {
             log.error("I/O error", e);
         }
-    }
-
-    /**
-     * Whether the connection may stay open after answering the request: not if it carries <code>Connection: close</code>
-     * and, for HTTP/1.0, only if it carries <code>Connection: keep-alive</code>.
-     */
-    private static boolean keepAliveRequested(HttpMessage req) {
-        boolean keepAlive = false;
-        for (Map.Entry<String, List<String>> h : req.getHeaders().entrySet()) {
-            if (!HttpProtocol.H_CONNECTION.equalsIgnoreCase(h.getKey())) continue;
-            for (String v : h.getValue()) {
-                for (String token : v.split(",")) {
-                    token = token.trim();
-                    if ("close".equalsIgnoreCase(token)) return false;
-                    if ("keep-alive".equalsIgnoreCase(token)) keepAlive = true;
-                }
-            }
-        }
-        return keepAlive || !HttpProtocol.HTTP_1_0.equals(req.getVersion());
     }
 }

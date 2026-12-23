@@ -164,6 +164,25 @@ public class HttpMessage {
         return this;
     }
 
+    /**
+     * Whether the connection may stay open after this message, a request or a response (RFC 9112, 9.3): not if it
+     * carries <code>Connection: close</code> and, for HTTP/1.0, only if it carries <code>Connection: keep-alive</code>.
+     */
+    boolean keepsConnection() {
+        boolean keepAlive = false;
+        for (Map.Entry<String, List<String>> h : headers.entrySet()) {
+            if (!HttpProtocol.H_CONNECTION.equalsIgnoreCase(h.getKey())) continue;
+            for (String v : h.getValue()) {
+                for (String token : v.split(",")) {
+                    token = token.trim();
+                    if ("close".equalsIgnoreCase(token)) return false;
+                    if ("keep-alive".equalsIgnoreCase(token)) keepAlive = true;
+                }
+            }
+        }
+        return keepAlive || !HttpProtocol.HTTP_1_0.equals(version);
+    }
+
     public byte[] getBody() {
         return body;
     }
