@@ -18,7 +18,7 @@
 package com.jitlogic.zorka.instrument.http;
 
 import java.lang.ref.WeakReference;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicLongFieldUpdater;
 import java.util.function.Predicate;
 
 /**
@@ -29,9 +29,14 @@ import java.util.function.Predicate;
  */
 final class CodecMessage extends RegistryEntry {
 
+    private static final AtomicLongFieldUpdater<CodecMessage> BYTES =
+        AtomicLongFieldUpdater.newUpdater(CodecMessage.class, "bytes");
+    private static final AtomicLongFieldUpdater<CodecMessage> NANOS =
+        AtomicLongFieldUpdater.newUpdater(CodecMessage.class, "nanos");
+
     private final WeakReference<Object> message;
-    private final AtomicLong bytes = new AtomicLong();
-    private final AtomicLong nanos = new AtomicLong();
+    private volatile long bytes;
+    private volatile long nanos;
 
     /**
      * Age at which an entry whose request was never seen open counts as done (that request is not monitored). A
@@ -61,6 +66,11 @@ final class CodecMessage extends RegistryEntry {
         return message.get();
     }
 
+    /** @return the message's native request or response, or null once collected */
+    Object nat() {
+        return nat.get();
+    }
+
     /** The request of the message is open now. */
     void seenOpen() {
         seen = true;
@@ -68,12 +78,12 @@ final class CodecMessage extends RegistryEntry {
 
     /** @return the bytes counted so far, after adding {@code n} (0: none known) */
     long addBytes(long n) {
-        return n > 0 ? bytes.addAndGet(n) : bytes.get();
+        return n > 0 ? BYTES.addAndGet(this, n) : bytes;
     }
 
     /** @return the codec time so far in nanoseconds, after adding {@code n} */
     long addNanos(long n) {
-        return n > 0 ? nanos.addAndGet(n) : nanos.get();
+        return n > 0 ? NANOS.addAndGet(this, n) : nanos;
     }
 
     @Override

@@ -12,6 +12,7 @@ import com.jitlogic.zorka.instrument.test.support.HttpDispatchFixture;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.web.method.HandlerMethod;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -104,6 +105,57 @@ public class SpringMvcModuleUnitTest extends SpringMvcTestBase {
         Map<String, Object> attrs = serve(s, false, request("/fn/{name}"));
 
         assertEquals("/fn/{name}", attrs.get("http.route"));
+        assertFalse(attrs.containsKey("code.function.name"));
+    }
+
+    /** A controller with an overloaded method and one that {@link Other} has too. */
+    public static class Overloaded {
+        public String show(String id) {
+            return id;
+        }
+
+        public String show(Integer id) {
+            return "" + id;
+        }
+
+        public String list() {
+            return "";
+        }
+    }
+
+    /** A second controller with a method of the same name. */
+    public static class Other {
+        public String list() {
+            return "";
+        }
+    }
+
+    private Object function(Object handler) {
+        Scenario s = new Scenario();
+        s.chain = new MvcChain(handler);
+        return serve(s, true, request("/items/{id}")).get("code.function.name");
+    }
+
+    @Test
+    public void springsHandlerMethodsAreNamedByBeanClassAndMethod() {
+        String prefix = SpringMvcModuleUnitTest.class.getName();
+        for (int i = 0; i < 2; i++) { // the second time from what was kept
+            assertEquals(prefix + "$Overloaded.show",
+                function(HandlerMethod.of(Overloaded.class, "show", String.class)));
+            assertEquals(prefix + "$Overloaded.show",
+                function(HandlerMethod.of(Overloaded.class, "show", Integer.class)));
+            assertEquals(prefix + "$Overloaded.list", function(HandlerMethod.of(Overloaded.class, "list")));
+            assertEquals(prefix + "$Other.list", function(HandlerMethod.of(Other.class, "list")));
+        }
+        assertNull("no method", function(new HandlerMethod(Other.class, null)));
+        assertNull("no bean type", function(new HandlerMethod(null, null)));
+    }
+
+    @Test
+    public void aRequestWithoutADispatcherTypeSetsNothing() {
+        Map<String, Object> attrs = serve(matched(), false, MvcRequest.of(null, "GET", "/items/7", "/items/{id}"));
+
+        assertFalse(attrs.containsKey("http.route"));
         assertFalse(attrs.containsKey("code.function.name"));
     }
 }

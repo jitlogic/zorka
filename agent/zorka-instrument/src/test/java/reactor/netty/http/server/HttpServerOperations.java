@@ -20,6 +20,8 @@ public class HttpServerOperations extends HttpOperations {
 
     private final HttpRequest nettyRequest;
     private final InetSocketAddress remote;
+    private static volatile String broken;
+
     private volatile HttpResponseStatus status = new HttpResponseStatus(200);
 
     HttpServerOperations(Connection c, ConnectionObserver listener, HttpRequest nettyRequest,
@@ -47,38 +49,47 @@ public class HttpServerOperations extends HttpOperations {
     }
 
     public HttpMethod method() {
+        check("method");
         return nettyRequest.method();
     }
 
     public String uri() {
+        check("uri");
         return nettyRequest.uri();
     }
 
     public String scheme() {
+        check("scheme");
         return "http";
     }
 
     public String hostName() {
+        check("hostName");
         return "localhost";
     }
 
     public int hostPort() {
+        check("hostPort");
         return 8080;
     }
 
     public InetSocketAddress remoteAddress() {
+        check("remoteAddress");
         return remote;
     }
 
     public String protocol() {
+        check("protocol");
         return "HTTP/1.1";
     }
 
     public HttpHeaders requestHeaders() {
+        check("requestHeaders");
         return nettyRequest.headers();
     }
 
     public HttpResponseStatus status() {
+        check("status");
         return status;
     }
 
@@ -107,6 +118,17 @@ public class HttpServerOperations extends HttpOperations {
     }
 
     void terminateInternal() {
+    }
+
+    /** Test helper: the getter of that name throws from now on, for every object (null: none). */
+    public static void broken(String getter) {
+        broken = getter;
+    }
+
+    private static void check(String getter) {
+        if (getter.equals(broken)) {
+            throw new IllegalStateException(getter);
+        }
     }
 
     /** Test helper: Reactor Netty's {@code terminateInternal} path. */

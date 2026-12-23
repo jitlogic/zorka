@@ -28,7 +28,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * {@code handlers} ({@code boot}: every error resolved, 500 for non-status errors; {@code status}: only status
  * errors), {@code observation} (the Framework 6.1+ {@code handleUnresolvedError}), {@code end} (the terminal callback:
  * {@code complete}, {@code error}, {@code errorInactive} (on a closed channel), {@code outboundError}, {@code close}, {@code dispose}, {@code terminate},
- * {@code terminateInternal}, {@code none}), {@code ext} (the {@link Ext} of the fixture Module).
+ * {@code terminateInternal}, {@code none}), {@code broken} and {@code brokenEnd} (the
+ * getter of the operations that throws while the request begins, or ends), {@code ext} (the {@link Ext} of the fixture Module).
  */
 public final class WebFluxScenarios {
 
@@ -50,15 +51,19 @@ public final class WebFluxScenarios {
         boolean hostile = Boolean.TRUE.equals(spec.get("hostile"));
         HttpRequest req = new HttpRequest(str(spec, "method", "GET"), str(spec, "uri", "/"),
             hostile ? new Hostile.Headers() : new HttpHeaders(headers(spec)));
+        HttpServerOperations.broken((String) spec.get("broken"));
         HttpServerOperations ops = HttpServerOperations.create(ch, observer, req,
             new InetSocketAddress("127.0.0.1", 50000));
         result.put("ops", ops);
+        HttpServerOperations.broken(null);
         try {
             new ChannelOperationsHandler(ops).channelRead(ch, req);
         } catch (RuntimeException e) {
             result.put("thrown", e);
         }
+        HttpServerOperations.broken((String) spec.get("brokenEnd"));
         end(ops, ch, str(spec, "end", "complete"));
+        HttpServerOperations.broken(null);
         result.put("status", ops.status().code());
         return result;
     }

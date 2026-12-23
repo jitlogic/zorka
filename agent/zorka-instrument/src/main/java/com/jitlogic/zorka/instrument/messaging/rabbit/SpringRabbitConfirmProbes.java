@@ -26,8 +26,8 @@ import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.AgentAttrs;
+import com.jitlogic.zorka.instrument.TypeCheck;
 import com.jitlogic.zorka.instrument.messaging.MessagingMetrics;
-import com.jitlogic.zorka.instrument.messaging.MessagingTypes;
 
 import java.util.Map;
 
@@ -63,13 +63,13 @@ final class SpringRabbitConfirmProbes {
 
     static final String CHANNEL_IMPL = "org.springframework.amqp.rabbit.connection.PublisherCallbackChannelImpl";
     static final String LISTENER = "org.springframework.amqp.rabbit.connection.PublisherCallbackChannel$Listener";
-    static final MessagingTypes.Type PENDING_CONFIRM =
-        MessagingTypes.type("org.springframework.amqp.rabbit.connection.PendingConfirm");
-    static final MessagingTypes.Type CORRELATION =
-        MessagingTypes.type("org.springframework.amqp.rabbit.connection.CorrelationData");
-    static final MessagingTypes.Type RETURNED_MESSAGE =
-        MessagingTypes.type("org.springframework.amqp.core.ReturnedMessage");
-    static final MessagingTypes.Type RETURN = MessagingTypes.type("com.rabbitmq.client.Return");
+    static final TypeCheck PENDING_CONFIRM =
+        TypeCheck.of("org.springframework.amqp.rabbit.connection.PendingConfirm");
+    static final TypeCheck CORRELATION =
+        TypeCheck.of("org.springframework.amqp.rabbit.connection.CorrelationData");
+    static final TypeCheck RETURNED_MESSAGE =
+        TypeCheck.of("org.springframework.amqp.core.ReturnedMessage");
+    static final TypeCheck RETURN = TypeCheck.of("com.rabbitmq.client.Return");
 
     /** Record fields. */
     static final String PENDING = "PENDING";

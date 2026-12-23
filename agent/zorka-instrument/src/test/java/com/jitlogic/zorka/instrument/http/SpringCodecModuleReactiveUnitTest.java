@@ -142,6 +142,63 @@ public class SpringCodecModuleReactiveUnitTest extends CodecTestBase {
         assertEquals(ONE + 2, attrs.get("http.response.body.size"));
     }
 
+    @Test
+    public void messagesThatHoldTheirDelegateInAFieldOnlyReachTheirSpan() {
+        start();
+        Map<String, Object> flow = map("server");
+        call("MessageScenarios", "messages", flow, "field");
+        decode(flow, false, "{}");
+        encode(flow, "j2", false, "abc");
+        scenario("end", flow);
+
+        Map<String, Object> attrs = only("SERVER");
+        assertEquals(2L, attrs.get("http.request.body.size"));
+        assertEquals(ONE + 2, attrs.get("http.response.body.size"));
+        assertEquals("application/json", attrs.get("http.response.body.media_type"));
+    }
+
+    @Test
+    public void messagesWithoutAReadableNativeResponseRecordNothing() {
+        for (String kind : new String[]{"opaque", "broken", "appBroken"}) {
+            out.clear();
+            start();
+            Map<String, Object> flow = map("server");
+            call("MessageScenarios", "messages", flow, kind);
+            assertNull(kind, encode(flow, "j2", false, "abc"));
+            scenario("end", flow);
+
+            assertNoBody(only("SERVER"));
+            assertNoMetrics();
+        }
+    }
+
+    @Test
+    public void aValueWrittenAfterTheRequestEndedChangesNothing() {
+        start();
+        Map<String, Object> flow = map("server");
+        Map<String, Object> hints = map("hints");
+        scenario("run", scenario("write", flow.get("response"), "j2", false, "application/json", "a", hints));
+        scenario("end", flow);
+        scenario("run", scenario("write", flow.get("response"), "j2", false, "application/json", "bcd", hints));
+
+        assertEquals(ONE, only("SERVER").get("http.response.body.size"));
+        assertEquals(1L, zabbix(RESP));
+    }
+
+    @Test
+    public void theMediaTypeIsLowerCaseAndWithoutParameters() {
+        start();
+        Map<String, Object> flow = map("server");
+        scenario("run", scenario("write", flow.get("response"), "j2", false, "Application/Vnd.API+json;charset=UTF-8",
+            Arrays.asList("a", "b"), map("hints")));
+        scenario("end", flow);
+
+        Map<String, Object> attrs = only("SERVER");
+        assertEquals("application/vnd.api+json", attrs.get("http.response.body.media_type"));
+        assertEquals(2 * ONE, attrs.get("http.response.body.size"));
+        assertDuration(attrs.get("http.response.body.codec_duration"));
+    }
+
     private void runningTotals(String encoder) {
         start();
         Map<String, Object> flow = map("server");

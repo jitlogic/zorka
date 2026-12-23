@@ -24,7 +24,6 @@ import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
 
 import java.io.IOException;
-import java.lang.reflect.Method;
 import java.util.Collection;
 
 /**
@@ -84,12 +83,14 @@ public class SpringMvcModule extends AgentModule {
 
     private final HttpModule http;
     private final Dyn dyn;
+    private final HandlerNames handlerNames;
     private final ThreadLocal<SendGroup> sendGroup = new ThreadLocal<SendGroup>();
 
     public SpringMvcModule(ModuleContext ctx) {
         super(ctx);
         http = ctx.require(HttpModule.class);
         dyn = ctx.dyn();
+        handlerNames = new HandlerNames(dyn);
         handler();
         exception();
         render();
@@ -163,21 +164,18 @@ public class SpringMvcModule extends AgentModule {
     private SpyProcessor handlerAttrs() {
         return rec -> {
             try {
-                Object req = rec.get(REQ);
                 Object chain = rec.get(CHAIN);
-                if (chain == null || !dispatch(req, "REQUEST")) {
+                DispatchRequestView view = dyn.as(DispatchRequestView.class, rec.get(REQ));
+                if (chain == null || view == null || !"REQUEST".equals(dispatcherType(view))) {
                     return rec;
                 }
-                Object pattern = dyn.call(req, "getAttribute", BEST_MATCHING_PATTERN);
+                Object pattern = view.getAttribute(BEST_MATCHING_PATTERN);
                 if (pattern != null) {
                     http.setServerRoute(pattern.toString());
                 }
-                Object handler = dyn.get(chain, "handler");
-                Object type = dyn.get(handler, "beanType");
-                Object method = dyn.get(handler, "method");
-                if (type instanceof Class && method instanceof Method) {
-                    http.setServerAttr("code.function.name",
-                        ((Class<?>) type).getName() + "." + ((Method) method).getName());
+                String function = handlerNames.functionName(dyn.as(HandlerChainView.class, chain).getHandler());
+                if (function != null) {
+                    http.setServerAttr("code.function.name", function);
                 }
             } catch (RuntimeException e) {
                 // A value that cannot be read is missing.
@@ -189,7 +187,7 @@ public class SpringMvcModule extends AgentModule {
     private SpyProcessor resolvedError() {
         return rec -> {
             try {
-                if (dispatch(rec.get(REQ), "REQUEST", "ASYNC")) {
+                if (requestOrAsync(rec.get(REQ))) {
                     Object status = dyn.call(rec.get(RESP), "getStatus");
                     if (status instanceof Number && ((Number) status).intValue() >= 500) {
                         http.setServerError(rec.get(EX));
@@ -205,7 +203,7 @@ public class SpringMvcModule extends AgentModule {
     private SpyProcessor thrownError() {
         return rec -> {
             try {
-                if (dispatch(rec.get(REQ), "REQUEST", "ASYNC")) {
+                if (requestOrAsync(rec.get(REQ))) {
                     http.setServerError(rec.get("THROWN"));
                 }
             } catch (RuntimeException e) {
@@ -402,14 +400,14 @@ public class SpringMvcModule extends AgentModule {
         return null;
     }
 
-    /** @return true when the request's dispatcher type is one of {@code types} (an unknown type is none) */
-    private boolean dispatch(Object req, String... types) {
-        String type = String.valueOf(dyn.get(req, "dispatcherType"));
-        for (String t : types) {
-            if (t.equals(type)) {
-                return true;
-            }
-        }
-        return false;
+    /** @return true for a {@code REQUEST} or an {@code ASYNC} dispatch (an unknown type is neither) */
+    private boolean requestOrAsync(Object req) {
+        DispatchRequestView view = dyn.as(DispatchRequestView.class, req);
+        String type = view != null ? dispatcherType(view) : null;
+        return "REQUEST".equals(type) || "ASYNC".equals(type);
+    }
+
+    private static String dispatcherType(DispatchRequestView req) {
+        return String.valueOf(req.getDispatcherType());
     }
 }

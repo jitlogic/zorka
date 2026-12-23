@@ -46,7 +46,7 @@ final class NettyHeaders implements CarrierAccess {
             return null;
         }
         try {
-            Object v = dyn.call(carrier, "get", name);
+            Object v = dyn.as(NettyHeadersView.class, carrier).get(name);
             return v != null ? v.toString() : null;
         } catch (RuntimeException e) {
             return null;

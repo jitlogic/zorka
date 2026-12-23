@@ -18,6 +18,24 @@ import static org.junit.Assert.*;
 public class WebClientTerminalUnitTest extends WebClientTestBase {
 
     @Test
+    public void anInterimResponseAndChunksBeforeTheHeadAreNoEnd() {
+        start();
+        final Map<String, Object> flow = webClient("GET", "http://svc/a", null);
+        attempt(flow);
+        onLoop(() -> call("respond", flow, 100, "HTTP/1.1", null));
+        onLoop(() -> call("chunk", flow));
+        assertTrue(describe(out), spans("CLIENT").isEmpty());
+
+        onLoop(() -> call("respond", flow, 503, "HTTP/2.0", null));
+        onLoop(() -> call("chunk", flow));
+
+        Map<String, Object> a = attrs(onlyClientSpan());
+        assertEquals("503", a.get("http.response.status_code"));
+        assertEquals("2", a.get("network.protocol.version"));
+        assertEquals(1L, clientCalls(""));
+    }
+
+    @Test
     public void theResponseHeadEndsTheSpanAndTheBodyChangesNothing() {
         start();
         final Map<String, Object> flow = webClient("GET", "http://svc/a", null);

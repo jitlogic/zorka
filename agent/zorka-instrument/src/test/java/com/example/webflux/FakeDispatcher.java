@@ -43,7 +43,9 @@ public final class FakeDispatcher implements WebHandler {
         } else {
             exchange.getAttributes().put(BEST_MATCHING_PATTERN, Boolean.TRUE.equals(spec.get("hostile"))
                 ? new Hostile.Pattern() : new FakePathPattern(route));
-            handler = new FakeHandlerMethod(new ItemsController(result), "item");
+            handler = Boolean.TRUE.equals(spec.get("springHandler"))
+                ? org.springframework.web.method.HandlerMethod.of(ItemsController.class, "item", ServerWebExchange.class)
+                : new FakeHandlerMethod(new ItemsController(result), "item");
         }
         Object body = adapter.handle(exchange, handler);
         result.put("body", body);

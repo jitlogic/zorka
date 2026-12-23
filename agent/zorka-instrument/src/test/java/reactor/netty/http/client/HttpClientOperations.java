@@ -75,6 +75,8 @@ public class HttpClientOperations extends HttpOperations implements HttpClientRe
                 redirecting = new RedirectClientException(location);
                 onInboundError(redirecting);
             }
+        } else {
+            is100Continue = false; // the end of the interim response
         }
     }
 

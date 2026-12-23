@@ -30,6 +30,9 @@ public final class FakeHandlerAdapter implements HandlerAdapter {
                 throw new IllegalStateException(e);
             }
         }
+        if (handler instanceof org.springframework.web.method.HandlerMethod) {
+            return "spring";
+        }
         return ((Function<ServerWebExchange, Object>) handler).apply(exchange);
     }
 }

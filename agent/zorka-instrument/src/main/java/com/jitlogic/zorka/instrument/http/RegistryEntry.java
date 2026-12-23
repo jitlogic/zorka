@@ -18,6 +18,7 @@
 package com.jitlogic.zorka.instrument.http;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -32,7 +33,9 @@ abstract class RegistryEntry {
     /** Age limit of this entry in ns, in place of the registry's timeout (an open stream's); 0: the registry's. */
     volatile long maxAge;
 
-    private final List<Object> keys = new ArrayList<Object>(2);
+    /** The registry key handles in the order they were added: the first one, and a list only for further ones. */
+    private Object key;
+    private List<Object> moreKeys;
 
     /** @return true when the entry may expire by age now */
     abstract boolean expirable();
@@ -47,23 +50,48 @@ abstract class RegistryEntry {
 
     /** Remembers a registry key handle (a weak reference), to remove it at the end. */
     synchronized void addKey(Object handle) {
-        keys.add(handle);
+        if (key == null) {
+            key = handle;
+        } else {
+            if (moreKeys == null) {
+                moreKeys = new ArrayList<Object>(2);
+            }
+            moreKeys.add(handle);
+        }
     }
 
     /** Forgets one registry key handle (its referent was collected). */
     synchronized void removeKey(Object handle) {
-        keys.remove(handle);
+        if (key != null && key.equals(handle)) {
+            key = moreKeys != null && !moreKeys.isEmpty() ? moreKeys.remove(0) : null;
+        } else if (moreKeys != null) {
+            moreKeys.remove(handle);
+        }
+    }
+
+    /** @return true while the entry holds any registry key handle */
+    synchronized boolean hasKeys() {
+        return key != null;
     }
 
     /** @return the registry key handles held now (a copy) */
     synchronized List<Object> keyHandles() {
-        return new ArrayList<Object>(keys);
+        if (key == null) {
+            return Collections.emptyList();
+        }
+        List<Object> ret = new ArrayList<Object>(moreKeys != null ? 1 + moreKeys.size() : 1);
+        ret.add(key);
+        if (moreKeys != null) {
+            ret.addAll(moreKeys);
+        }
+        return ret;
     }
 
     /** @return the registry key handles, removed from the entry */
     synchronized List<Object> takeKeys() {
-        List<Object> ret = new ArrayList<Object>(keys);
-        keys.clear();
+        List<Object> ret = keyHandles();
+        key = null;
+        moreKeys = null;
         return ret;
     }
 }

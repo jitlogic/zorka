@@ -31,11 +31,10 @@ import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.instrument.agent.MetricsModule;
+import com.jitlogic.zorka.instrument.TypeCheck;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
 
-import java.net.URI;
-import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -142,7 +141,11 @@ public class HttpModule extends AgentModule {
     static final String STREAM_CLOSE = "http.response.stream.close";
 
     /** Superclass of Spring's exchange decorators, compared by name (no class is loaded). */
-    private static final String EXCHANGE_DECORATOR = "org.springframework.web.server.ServerWebExchangeDecorator";
+    private static final TypeCheck EXCHANGE = TypeCheck.of("org.springframework.web.server.ServerWebExchange");
+    private static final TypeCheck EXCHANGE_DECORATOR =
+        TypeCheck.of("org.springframework.web.server.ServerWebExchangeDecorator");
+    /** {@link Tracer#CTX_HEADERS}, read for every server request. */
+    private static final String[] CTX_HEADERS = Tracer.CTX_HEADERS.toArray(new String[0]);
     /** Most decorators {@link #webExchange} unwraps. */
     private static final int MAX_UNWRAP = 16;
 
@@ -229,6 +232,7 @@ public class HttpModule extends AgentModule {
     private final SpyProcessor tagsChain;
     private final SpyProcessor markRecordError;
     private final CarrierAccess servletHeaders;
+    private final ReactiveMessages messages;
 
     private final RequestRegistry<ServerRequest> registry;
     /**
@@ -336,6 +340,7 @@ public class HttpModule extends AgentModule {
         agentAttrPairs = agentAttrPairs(ctx.agentAttrs());
         markRecordError = spy.markError();
         servletHeaders = new ServletHeaders(ctx.dyn());
+        messages = new ReactiveMessages(ctx.dyn());
 
         redirQualifier = cfg.has("http.redir.errors")
             ? spy.subchain(
@@ -591,25 +596,24 @@ public class HttpModule extends AgentModule {
         return rec -> {
             Object req = rec.get(F_REQ);
             if (req != null) {
-                putCall(rec, F_METHOD, dyn, req, "getMethod");
-                putCall(rec, F_URI, dyn, req, "getRequestURI");
-                putCall(rec, F_SCHEME, dyn, req, "getScheme");
-                putCall(rec, F_HOST, dyn, req, "getServerName");
-                putCall(rec, F_PORT, dyn, req, "getServerPort");
-                putCall(rec, F_PEER, dyn, req, "getRemoteAddr");
-                putCall(rec, F_PROTO, dyn, req, "getProtocol");
-                putCall(rec, F_UA, dyn, req, "getHeader", "user-agent");
-                putCall(rec, F_REQ_SIZE, dyn, req, "getContentLengthLong");
+                ServletRequestView v = dyn.as(ServletRequestView.class, req);
+                put(rec, F_METHOD, v.getMethod());
+                put(rec, F_URI, v.getRequestURI());
+                put(rec, F_SCHEME, v.getScheme());
+                put(rec, F_HOST, v.getServerName());
+                put(rec, F_PORT, v.getServerPort());
+                put(rec, F_PEER, v.getRemoteAddr());
+                put(rec, F_PROTO, v.getProtocol());
+                put(rec, F_UA, v.getHeader("user-agent"));
+                put(rec, F_REQ_SIZE, v.getContentLengthLong());
             }
             return rec;
         };
     }
 
-    private static void putCall(Map<String, Object> rec, String field, Dyn dyn, Object obj, String method,
-                                Object... args) {
-        Object v = dyn.call(obj, method, args);
-        if (v != null) {
-            rec.put(field, v);
+    private static void put(Map<String, Object> rec, String field, Object value) {
+        if (value != null) {
+            rec.put(field, value);
         }
     }
 
@@ -656,7 +660,7 @@ public class HttpModule extends AgentModule {
                 if (dtraceIn != null) {
                     Object carrier = rec.get(carrierField);
                     if (carrier != null) {
-                        for (String h : Tracer.CTX_HEADERS) {
+                        for (String h : CTX_HEADERS) {
                             String v = getHeader(access, carrier, h);
                             if (v != null) {
                                 rec.put(h, v);
@@ -1178,8 +1182,8 @@ public class HttpModule extends AgentModule {
         }
         Dyn dyn = ctx.dyn();
         Object x = exchange;
-        for (int i = 0; i < MAX_UNWRAP && isDecorator(x.getClass()); i++) {
-            Object d = dyn.call(x, "getDelegate");
+        for (int i = 0; i < MAX_UNWRAP && EXCHANGE_DECORATOR.is(x); i++) {
+            Object d = dyn.as(DecoratorView.class, x).getDelegate();
             if (d == null) {
                 break;
             }
@@ -1188,18 +1192,9 @@ public class HttpModule extends AgentModule {
         if (registry.get(x) != null) {
             return x;
         }
-        Object req = dyn.get(x, "request");
-        Object nat = req != null ? dyn.get(req, "nativeRequest") : null;
+        Object nat = messages.nativeRequest(EXCHANGE.is(x) ? dyn.as(ExchangeView.class, x).getRequest()
+            : dyn.get(x, "request"));
         return nat != null ? nat : x;
-    }
-
-    private static boolean isDecorator(Class<?> c) {
-        for (Class<?> k = c; k != null; k = k.getSuperclass()) {
-            if (EXCHANGE_DECORATOR.equals(k.getName())) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /**
@@ -1902,15 +1897,16 @@ public class HttpModule extends AgentModule {
     /** Gives an outer request without a URL the {@code METHOD} and {@code URL} of a wire call's record, once. */
     private static void adoptUrl(ClientSlot s, Map<String, Object> rec) {
         Object url = rec.get(F_URL);
-        if (url == null) {
+        if (url == null || !s.wantsUrl()) {
             return;
         }
         Object m = rec.get(F_METHOD);
-        if (s.adoptUrl(m != null ? m.toString() : null, host(url)) && s.traced) {
+        ClientUrl u = ClientUrl.of(url);
+        if (s.adoptUrl(m != null ? m.toString() : null, u.host()) && s.traced) {
             if (s.method() != null) {
                 s.setAttr("http.request.method", s.method());
             }
-            urlAttrs(url, s::setAttr);
+            u.attrs(s::setAttr);
         }
     }
 
@@ -2019,8 +2015,8 @@ public class HttpModule extends AgentModule {
             }
             Object m = rec.get(F_METHOD);
             String method = m != null ? m.toString() : null;
-            Object url = rec.get(F_URL);
-            ClientSlot k = new ClientSlot(System.nanoTime(), method, host(url), false, false, trace, key);
+            ClientUrl url = ClientUrl.of(rec.get(F_URL));
+            ClientSlot k = new ClientSlot(System.nanoTime(), method, url.host(), false, false, trace, key);
             if (!clients.put(key, k)) {
                 countRefused(clients, key);
                 return rec;
@@ -2036,7 +2032,7 @@ public class HttpModule extends AgentModule {
             if (method != null) {
                 tracer.asyncSpanAttr(key, "http.request.method", method);
             }
-            urlAttrs(url, (n, v) -> tracer.asyncSpanAttr(key, n, v));
+            url.attrs((n, v) -> tracer.asyncSpanAttr(key, n, v));
             if (dtrace && carrier != null) {
                 tracer.asyncSpanInject(key, Tracer.DFK_CLIENT, carrier, access);
             } else {
@@ -2387,10 +2383,11 @@ public class HttpModule extends AgentModule {
         void open(Map<String, Object> rec) {
             Object m = rec.get(F_METHOD);
             String method = m != null ? m.toString() : null;
-            Object url = rec.get(F_URL);
-            ClientSlot s = new ClientSlot(System.nanoTime(), method, host(url), wire, injectAtWire, trace, null,
+            Object src = rec.get(F_URL);
+            ClientUrl url = ClientUrl.of(src);
+            ClientSlot s = new ClientSlot(System.nanoTime(), method, url.host(), wire, injectAtWire, trace, null,
                 attempts);
-            if (!wire && url == null) {
+            if (!wire && src == null) {
                 s.wantUrl();
             }
             clientSlot.set(s);
@@ -2400,7 +2397,7 @@ public class HttpModule extends AgentModule {
                 begin.process(rec);
                 agentAttrs.process(rec);
                 newAttr(tracer, "http.request.method", method);
-                urlAttrs(tracer, url);
+                url.attrs(tracer::newAttr);
                 Object carrier = deferred && carrierField != null ? rec.get(carrierField) : null;
                 if (inject != null && carrier != null && hasContext(access, carrier)) {
                     // the application's context: kept and linked; the Span still gets its child context (the
@@ -2530,20 +2527,7 @@ public class HttpModule extends AgentModule {
 
     /** @return the host of a client URL, or null */
     static String host(Object url) {
-        URI u = uri(url);
-        return u != null ? u.getHost() : null;
-    }
-
-    private static URI uri(Object url) {
-        String s = fullUrl(url);
-        if (s == null) {
-            return null;
-        }
-        try {
-            return new URI(s);
-        } catch (URISyntaxException e) {
-            return null;
-        }
+        return ClientUrl.of(url).host();
     }
 
     /**
@@ -2552,29 +2536,9 @@ public class HttpModule extends AgentModule {
      */
     public SpyProcessor urlAttrs(final String srcField) {
         return rec -> {
-            urlAttrs(ctx.tracer(), rec.get(srcField));
+            ClientUrl.of(rec.get(srcField)).attrs(ctx.tracer()::newAttr);
             return rec;
         };
-    }
-
-    private static void urlAttrs(Tracer tracer, Object url) {
-        urlAttrs(url, tracer::newAttr);
-    }
-
-    private static void urlAttrs(Object url, BiConsumer<String, Object> sink) {
-        String full = fullUrl(url);
-        if (full == null) {
-            return;
-        }
-        sink.accept("url.full", full);
-        URI u = uri(url);
-        if (u != null && u.getHost() != null) {
-            sink.accept("server.address", u.getHost());
-            Integer port = u.getPort() >= 0 ? Integer.valueOf(u.getPort()) : defaultPort(u.getScheme());
-            if (port != null) {
-                sink.accept("server.port", port);
-            }
-        }
     }
 
     // Labels

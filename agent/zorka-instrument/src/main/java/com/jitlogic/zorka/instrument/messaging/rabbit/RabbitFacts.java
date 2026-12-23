@@ -18,8 +18,8 @@ package com.jitlogic.zorka.instrument.messaging.rabbit;
 
 import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.api.SpyProcessor;
+import com.jitlogic.zorka.instrument.TypeCheck;
 import com.jitlogic.zorka.instrument.messaging.MessagingMetrics;
-import com.jitlogic.zorka.instrument.messaging.MessagingTypes;
 
 import java.net.InetAddress;
 import java.nio.ByteBuffer;
@@ -74,12 +74,12 @@ final class RabbitFacts {
     static final String SERVER_PORT = "SERVER_PORT";
     static final String CLIENT_ID = "CLIENT_ID";
 
-    static final MessagingTypes.Type CHANNEL_TYPE = MessagingTypes.type("com.rabbitmq.client.Channel");
-    static final MessagingTypes.Type CONNECTION_TYPE = MessagingTypes.type("com.rabbitmq.client.Connection");
-    static final MessagingTypes.Type ENVELOPE_TYPE = MessagingTypes.type("com.rabbitmq.client.Envelope");
-    static final MessagingTypes.Type DEFAULT_CONSUMER = MessagingTypes.type("com.rabbitmq.client.DefaultConsumer");
-    static final MessagingTypes.Type TEMPLATE_TYPE =
-        MessagingTypes.type("org.springframework.amqp.rabbit.core.RabbitTemplate");
+    static final TypeCheck CHANNEL_TYPE = TypeCheck.of("com.rabbitmq.client.Channel");
+    static final TypeCheck CONNECTION_TYPE = TypeCheck.of("com.rabbitmq.client.Connection");
+    static final TypeCheck ENVELOPE_TYPE = TypeCheck.of("com.rabbitmq.client.Envelope");
+    static final TypeCheck DEFAULT_CONSUMER = TypeCheck.of("com.rabbitmq.client.DefaultConsumer");
+    static final TypeCheck TEMPLATE_TYPE =
+        TypeCheck.of("org.springframework.amqp.rabbit.core.RabbitTemplate");
     static final String AMQP1_PUBLISHER = "com.rabbitmq.client.amqp.Publisher";
 
     /**

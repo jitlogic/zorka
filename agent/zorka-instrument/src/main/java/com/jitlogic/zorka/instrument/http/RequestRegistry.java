@@ -71,10 +71,35 @@ final class RequestRegistry<R extends RegistryEntry> {
         }
     }
 
+    /**
+     * A key to look up by, never stored: equal to the stored {@link Key} of its referent. The map calls {@code equals}
+     * of the object it is asked for, so {@link Key} need not know this class. Strong, as it lives for one lookup only:
+     * a {@code WeakReference} per lookup is work for the garbage collector.
+     */
+    private static final class Lookup {
+
+        private final Object referent;
+
+        Lookup(Object referent) {
+            this.referent = referent;
+        }
+
+        @Override
+        public int hashCode() {
+            return System.identityHashCode(referent);
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Key && ((Key) o).get() == referent;
+        }
+    }
+
     /** How long a full registry refuses new keys without a scan, after a scan that made little room (50 ms). */
     static final long SCAN_PAUSE_NANOS = 50000000L;
 
-    private final ConcurrentHashMap<Key, R> map = new ConcurrentHashMap<Key, R>();
+    /** By {@link Key}; {@code Object}, so that it can be asked by a {@link Lookup}. */
+    private final ConcurrentHashMap<Object, R> map = new ConcurrentHashMap<Object, R>();
     private final ReferenceQueue<Object> queue = new ReferenceQueue<Object>();
     private final AtomicInteger size = new AtomicInteger();
     private final int max;
@@ -156,7 +181,7 @@ final class RequestRegistry<R extends RegistryEntry> {
         if (key == null || size.get() == 0) {
             return null;
         }
-        R r = map.get(new Key(key, null));
+        R r = map.get(new Lookup(key));
         if (r != null && expired(r, clock.getAsLong())) {
             expire(r);
             return null;
@@ -174,7 +199,7 @@ final class RequestRegistry<R extends RegistryEntry> {
             to.registered = from.registered;
         }
         for (Object h : from.keyHandles()) {
-            if (key != null && ((Key) h).get() == key && map.replace((Key) h, from, to)) {
+            if (key != null && ((Key) h).get() == key && map.replace(h, from, to)) {
                 from.removeKey(h);
                 to.addKey(h);
                 return true;
@@ -221,7 +246,7 @@ final class RequestRegistry<R extends RegistryEntry> {
             return;
         }
         long now = clock.getAsLong();
-        for (Iterator<Map.Entry<Key, R>> it = map.entrySet().iterator(); it.hasNext(); ) {
+        for (Iterator<Map.Entry<Object, R>> it = map.entrySet().iterator(); it.hasNext(); ) {
             R r = it.next().getValue();
             if (expired(r, now)) {
                 expire(r);
@@ -258,7 +283,7 @@ final class RequestRegistry<R extends RegistryEntry> {
         }
         boolean any = false;
         for (R r : map.values()) {
-            if (r.evictable() && !r.keyHandles().isEmpty()) {
+            if (r.evictable() && r.hasKeys()) {
                 remove(r);
                 any = true;
             }

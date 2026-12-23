@@ -20,8 +20,8 @@ import com.jitlogic.zorka.api.CarrierAccess;
 import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.api.Tracer;
-import com.jitlogic.zorka.instrument.messaging.MessagingTypes;
 
+import com.jitlogic.zorka.instrument.TypeCheck;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,10 +41,10 @@ import java.util.Map;
  */
 public final class RabbitCarrier implements CarrierAccess {
 
-    static final MessagingTypes.Type SPRING_MESSAGE = MessagingTypes.type("org.springframework.amqp.core.Message");
-    static final MessagingTypes.Type SPRING_PROPERTIES =
-        MessagingTypes.type("org.springframework.amqp.core.MessageProperties");
-    static final MessagingTypes.Type BASIC_PROPERTIES = MessagingTypes.type("com.rabbitmq.client.BasicProperties");
+    static final TypeCheck SPRING_MESSAGE = TypeCheck.of("org.springframework.amqp.core.Message");
+    static final TypeCheck SPRING_PROPERTIES =
+        TypeCheck.of("org.springframework.amqp.core.MessageProperties");
+    static final TypeCheck BASIC_PROPERTIES = TypeCheck.of("com.rabbitmq.client.BasicProperties");
 
     private final Dyn dyn;
 

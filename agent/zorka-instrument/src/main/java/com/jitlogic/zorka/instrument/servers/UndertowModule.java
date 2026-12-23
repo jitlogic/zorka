@@ -119,11 +119,17 @@ public class UndertowModule extends AgentModule {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
         final Dyn dyn = ctx.dyn();
-        AsyncProbe started = rec -> Boolean.FALSE.equals(dyn.call(rec.get(EXCH), "isComplete"));
+        AsyncProbe started = rec -> {
+            UndertowExchangeView x = dyn.as(UndertowExchangeView.class, rec.get(EXCH));
+            return x != null && Boolean.FALSE.equals(x.isComplete());
+        };
         // Null slots are skipped by the agent.
         http.serverGroup().add(spy.instrument("UNDERTOW_HTTP_2")
             .onEnter(spy.fetchArg(EXCH, 1),
-                (SpyProcessor) rec -> Boolean.TRUE.equals(dyn.call(rec.get(EXCH), "isInIoThread")) ? null : rec,
+                (SpyProcessor) rec -> {
+                    UndertowExchangeView x = dyn.as(UndertowExchangeView.class, rec.get(EXCH));
+                    return x != null && Boolean.TRUE.equals(x.isInIoThread()) ? null : rec;
+                },
                 http.serverDispatch(EXCH, null, true),
                 exchangeRequest(dyn),
                 http.serverBegin(EXCH, new ExchangeHeaders(dyn)))
@@ -182,20 +188,20 @@ public class UndertowModule extends AgentModule {
     /** The server fields of {@link HttpModule} from the exchange in {@code EXCH}. */
     private static SpyProcessor exchangeRequest(final Dyn dyn) {
         return rec -> {
-            Object x = rec.get(EXCH);
+            UndertowExchangeView x = dyn.as(UndertowExchangeView.class, rec.get(EXCH));
             if (x != null) {
-                put(rec, HttpModule.F_METHOD, dyn.get(x, "requestMethod"));
-                put(rec, HttpModule.F_URI, dyn.get(x, "requestURI"));
-                put(rec, HttpModule.F_SCHEME, dyn.get(x, "requestScheme"));
-                put(rec, HttpModule.F_HOST, dyn.get(x, "hostName"));
-                Object port = dyn.get(x, "hostPort");
+                put(rec, HttpModule.F_METHOD, x.getRequestMethod());
+                put(rec, HttpModule.F_URI, x.getRequestURI());
+                put(rec, HttpModule.F_SCHEME, x.getRequestScheme());
+                put(rec, HttpModule.F_HOST, x.getHostName());
+                Object port = x.getHostPort();
                 if (port instanceof Number) {
                     rec.put(HttpModule.F_PORT, port);
                 }
-                put(rec, HttpModule.F_PROTO, dyn.get(x, "protocol"));
-                UndertowHeaderMap hm = dyn.as(UndertowHeaderMap.class, dyn.get(x, "requestHeaders"));
+                put(rec, HttpModule.F_PROTO, x.getProtocol());
+                UndertowHeaderMap hm = dyn.as(UndertowHeaderMap.class, x.getRequestHeaders());
                 put(rec, HttpModule.F_UA, hm != null ? hm.getFirst("User-Agent") : null);
-                Object size = dyn.get(x, "requestContentLength");
+                Object size = x.getRequestContentLength();
                 if (size instanceof Number) {
                     rec.put(HttpModule.F_REQ_SIZE, size);
                 }
@@ -220,7 +226,8 @@ public class UndertowModule extends AgentModule {
 
         @Override
         public String get(Object carrier, String name) {
-            UndertowHeaderMap hm = dyn.as(UndertowHeaderMap.class, dyn.get(carrier, "requestHeaders"));
+            UndertowExchangeView x = dyn.as(UndertowExchangeView.class, carrier);
+            UndertowHeaderMap hm = x != null ? dyn.as(UndertowHeaderMap.class, x.getRequestHeaders()) : null;
             return hm != null ? hm.getFirst(name) : null;
         }
 

@@ -19,7 +19,6 @@ package com.jitlogic.zorka.instrument.http;
 
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.CallMetric;
-import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.ProbeGroup;
@@ -30,7 +29,6 @@ import com.jitlogic.zorka.instrument.agent.TracerModule;
 
 import java.util.Arrays;
 import java.util.HashSet;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -113,8 +111,19 @@ public class SpringCodecModule extends AgentModule {
     /** {@code PREV} value of a thread that had no current read message. */
     private static final Object NONE = new Object();
 
+    /** A message and its native request, while the generic reader is on the stack. */
+    private static final class Reading {
+        final Object message;
+        final Object nat;
+
+        Reading(Object message, Object nat) {
+            this.message = message;
+            this.nat = nat;
+        }
+    }
+
     private final HttpModule http;
-    private final Dyn dyn;
+    private final ReactiveMessages messages;
     private final ProbeGroup group;
     /** Codec metrics by side; null without {@code http.stats}. */
     private final CallMetric serverRequest;
@@ -122,15 +131,15 @@ public class SpringCodecModule extends AgentModule {
     private final CallMetric clientRequest;
     /** Hints maps and messages to their message's entry. */
     private final RequestRegistry<CodecMessage> relay;
-    /** The message the generic reader of the calling thread is reading (an open server request's), or none. */
-    private final ThreadLocal<Object> readMessage = new ThreadLocal<Object>();
+    /** What the generic reader of the calling thread is reading (an open server request's message), or none. */
+    private final ThreadLocal<Reading> readMessage = new ThreadLocal<Reading>();
     /** Set while the thread is in a per-value {@code decode}: its bridge or super call is not one more. */
     private final ThreadLocal<Boolean> decoding = new ThreadLocal<Boolean>();
 
     public SpringCodecModule(ModuleContext ctx) {
         super(ctx);
         http = ctx.require(HttpModule.class);
-        dyn = ctx.dyn();
+        messages = new ReactiveMessages(ctx.dyn());
         group = ctx.group("http.codec");
         boolean stats = http.stats();
         serverRequest = stats ? group.metrics().call("http.server.request.body.codec.duration", "s",
@@ -184,9 +193,17 @@ public class SpringCodecModule extends AgentModule {
             try {
                 Object msg = rec.get(MSG);
                 Object hints = rec.get(HINTS_F);
-                if (usable(hints) && msg != null && !closedResponse(msg)
-                    && !STREAMING.contains(mediaType(dyn.call(msg, "getHeaders")))) {
-                    relayTo(msg, hints);
+                if (!usable(hints) || msg == null) {
+                    return rec;
+                }
+                Object m = messages.undecorated(msg, MAX_UNWRAP);
+                Object response = messages.nativeResponse(m);
+                if (response != null && !http.serverOpen(response)) {
+                    return rec;
+                }
+                if (!STREAMING.contains(messages.mediaType(msg))) {
+                    Object request = messages.nativeRequest(m);
+                    relayTo(msg, request != null ? request : response, hints);
                 }
             } catch (RuntimeException e) {
                 // never into the application
@@ -195,22 +212,16 @@ public class SpringCodecModule extends AgentModule {
         };
     }
 
-    /** @return true for a server response whose request is not open (not monitored, or ended) */
-    private boolean closedResponse(Object message) {
-        Object nat = dyn.get(undecorated(message), "nativeResponse");
-        return nat != null && !http.serverOpen(nat);
-    }
-
     /** The generic reader begins: its message is the thread's current read message if an open server request's. */
     private SpyProcessor readEnter() {
         return rec -> {
             try {
-                Object prev = readMessage.get();
+                Reading prev = readMessage.get();
                 rec.put(PREV, prev != null ? prev : NONE);
                 Object msg = rec.get(MSG);
                 Object nat = msg != null && !part(msg) ? nativeOf(msg) : null;
                 if (nat != null && http.serverOpen(nat)) {
-                    readMessage.set(msg);
+                    readMessage.set(new Reading(msg, nat));
                 } else {
                     readMessage.remove();
                 }
@@ -231,7 +242,7 @@ public class SpringCodecModule extends AgentModule {
             if (prev == NONE) {
                 readMessage.remove();
             } else {
-                readMessage.set(prev);
+                readMessage.set((Reading) prev);
             }
             return rec;
         };
@@ -241,10 +252,10 @@ public class SpringCodecModule extends AgentModule {
     private SpyProcessor decodeRelay() {
         return rec -> {
             try {
-                Object msg = readMessage.get();
+                Reading r = readMessage.get();
                 Object hints = rec.get(HINTS_F);
-                if (msg != null && usable(hints)) {
-                    relayTo(msg, hints);
+                if (r != null && usable(hints)) {
+                    relayTo(r.message, r.nat, hints);
                 }
             } catch (RuntimeException e) {
                 // never into the application
@@ -317,7 +328,7 @@ public class SpringCodecModule extends AgentModule {
             try {
                 Object hints = rec.get(HINTS_F);
                 if (relay.size() > 0 && usable(hints) && relay.get(hints) != null) {
-                    Object size = dyn.call(rec.get(B), "readableByteCount");
+                    Object size = messages.size(rec.get(B));
                     if (size != null) {
                         rec.put(SIZE, size);
                     }
@@ -336,7 +347,8 @@ public class SpringCodecModule extends AgentModule {
             }
             decoding.remove();
             try {
-                body(rec, rec.get(HINTS_F), rec.get(SIZE), true);
+                Object hints = rec.get(HINTS_F);
+                body(rec, usable(hints) ? relay.get(hints) : null, rec.get(SIZE), true);
             } catch (RuntimeException e) {
                 // never into the application
             }
@@ -349,9 +361,9 @@ public class SpringCodecModule extends AgentModule {
             try {
                 Object a = rec.get(A);
                 Object hints = a instanceof Map ? a : rec.get(B);
-                if (relay.size() > 0 && usable(hints) && relay.get(hints) != null) {
-                    Object buffer = rec.get(RET);
-                    body(rec, hints, buffer != null ? dyn.call(buffer, "readableByteCount") : null, false);
+                CodecMessage m = relay.size() > 0 && usable(hints) ? relay.get(hints) : null;
+                if (m != null) {
+                    body(rec, m, messages.size(rec.get(RET)), false);
                 }
             } catch (RuntimeException e) {
                 // never into the application
@@ -361,14 +373,14 @@ public class SpringCodecModule extends AgentModule {
     }
 
     /**
-     * A finished per-value call with {@code hints} that read or wrote {@code size} bytes (null: unknown): the running
-     * totals of its message on the open server request, or, for an encoded body, on the open WebClient request, of the
-     * message's native request or response, and one metric observation; nothing without either.
+     * A finished per-value call for {@code m} (null: of no known message) that read or wrote {@code size} bytes (null:
+     * unknown): the running totals of its message on the open server request, or, for an encoded body, on the open
+     * WebClient request, of the message's native request or response, and one metric observation; nothing without
+     * either.
      */
-    private void body(Map<String, Object> rec, Object hints, Object size, boolean decoded) {
-        CodecMessage m = usable(hints) ? relay.get(hints) : null;
+    private void body(Map<String, Object> rec, CodecMessage m, Object size, boolean decoded) {
         Object msg = m != null ? m.message() : null;
-        Object nat = msg != null ? nativeOf(msg) : null;
+        Object nat = msg != null ? m.nat() : null;
         if (nat == null) {
             return;
         }
@@ -386,7 +398,7 @@ public class SpringCodecModule extends AgentModule {
         if (size instanceof Integer) {
             set(server, nat, request ? REQ_SIZE : RESP_SIZE, m.addBytes((Integer) size));
         }
-        set(server, nat, request ? REQ_MEDIA : RESP_MEDIA, mediaType(dyn.call(msg, "getHeaders")));
+        set(server, nat, request ? REQ_MEDIA : RESP_MEDIA, messages.mediaType(msg));
         record(decoded ? serverRequest : server ? serverResponse : clientRequest, nanos, rec.get(ERR));
     }
 
@@ -413,12 +425,11 @@ public class SpringCodecModule extends AgentModule {
 
     /**
      * Registers {@code hints} under the entry of {@code message} (made now if needed); nothing for a message without
-     * a native request or response, whose request cannot be found.
+     * a native request or response {@code nat}, whose request cannot be found.
      */
-    private void relayTo(Object message, Object hints) {
+    private void relayTo(Object message, Object nat, Object hints) {
         CodecMessage m = relay.get(message);
         if (m == null) {
-            Object nat = nativeOf(message);
             if (nat == null) {
                 return;
             }
@@ -452,23 +463,10 @@ public class SpringCodecModule extends AgentModule {
      * @return the native request or response under a message ({@code getDelegate()} unwrapped, at most
      *         {@link #MAX_UNWRAP} times, then {@code getNativeRequest()} or {@code getNativeResponse()}), or null
      */
-    Object nativeOf(Object message) {
-        Object m = undecorated(message);
-        Object n = dyn.get(m, "nativeRequest");
-        return n != null ? n : dyn.get(m, "nativeResponse");
-    }
-
-    /** @return the message under its decorators */
-    private Object undecorated(Object message) {
-        Object m = message;
-        for (int i = 0; i < MAX_UNWRAP; i++) {
-            Object d = dyn.get(m, "delegate");
-            if (d == null || d == m) {
-                break;
-            }
-            m = d;
-        }
-        return m;
+    private Object nativeOf(Object message) {
+        Object m = messages.undecorated(message, MAX_UNWRAP);
+        Object n = messages.nativeRequest(m);
+        return n != null ? n : messages.nativeResponse(m);
     }
 
     /** Spring MVC: the two converter call sites. */
@@ -505,12 +503,12 @@ public class SpringCodecModule extends AgentModule {
                 }
                 Object t = rec.get("T");
                 long nanos = t instanceof Long ? (Long) t : 0L;
-                Object headers = dyn.call(msg, "getHeaders");
-                String media = mediaType(headers);
+                HttpHeadersView headers = messages.headers(msg);
+                String media = messages.mediaType(headers);
                 if (media != null) {
                     http.setServerAttr(request ? REQ_MEDIA : RESP_MEDIA, media);
                 }
-                Object len = headers != null ? dyn.call(headers, "getContentLength") : null;
+                Object len = headers != null ? headers.getContentLength() : null;
                 if (len instanceof Long && (Long) len >= 0) {
                     http.setServerAttr(request ? REQ_SIZE : RESP_SIZE, len);
                 }
@@ -521,14 +519,6 @@ public class SpringCodecModule extends AgentModule {
             }
             return rec;
         };
-    }
-
-    /** @return {@code type/subtype} of the {@code Content-Type} of Spring's {@code HttpHeaders}, lower-cased; or null */
-    String mediaType(Object headers) {
-        Object ct = headers != null ? dyn.call(headers, "getContentType") : null;
-        Object type = ct != null ? dyn.call(ct, "getType") : null;
-        Object sub = type != null ? dyn.call(ct, "getSubtype") : null;
-        return sub != null ? (type + "/" + sub).toLowerCase(Locale.ROOT) : null;
     }
 
     /** One observation of a codec metric; a {@code Throwable} error is its class name as {@code error.type}. */

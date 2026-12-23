@@ -5,7 +5,9 @@ import org.junit.Test;
 import java.lang.ref.Reference;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -61,6 +63,143 @@ public class RequestRegistryUnitTest {
         assertTrue("same request again", r.put(key, a));
         assertFalse(r.put(key, b));
         assertSame(a, r.get(key));
+        assertEquals(1, r.size());
+    }
+
+    @Test
+    public void equalButNotIdenticalKeysNameTheirOwnRequests() {
+        RequestRegistry<ServerRequest> r = registry(10, 100);
+        ServerRequest a = req(), b = req();
+        String k1 = new String("k"), k2 = new String("k");
+        r.put(k1, a);
+        r.put(k2, b);
+
+        assertSame(a, r.get(k1));
+        assertSame(b, r.get(k2));
+        assertNull(r.get("k"));
+        r.remove(a);
+        assertNull(r.get(k1));
+        assertSame(b, r.get(k2));
+    }
+
+    /** @return two objects with one identity hash */
+    private static Object[] colliding() {
+        Map<Integer, Object> seen = new HashMap<Integer, Object>();
+        for (int i = 0; i < 5000000; i++) {
+            Object o = new Object();
+            Object other = seen.put(System.identityHashCode(o), o);
+            if (other != null) {
+                return new Object[]{other, o};
+            }
+        }
+        throw new AssertionError("no two objects with one identity hash");
+    }
+
+    @Test
+    public void keysOfOneIdentityHashAreToldApart() {
+        RequestRegistry<ServerRequest> r = registry(10, 100);
+        ServerRequest a = req(), b = req();
+        Object[] k = colliding();
+
+        r.put(k[0], a);
+        assertNull("another object of the same hash", r.get(k[1]));
+        assertTrue(r.put(k[1], b));
+        assertSame(a, r.get(k[0]));
+        assertSame(b, r.get(k[1]));
+        r.remove(a);
+        assertNull(r.get(k[0]));
+        assertSame(b, r.get(k[1]));
+    }
+
+    @Test
+    public void manyKeysAreAllFoundAndAllRemoved() {
+        RequestRegistry<ServerRequest> r = registry(200000, 100);
+        List<Object> keys = new ArrayList<Object>();
+        List<ServerRequest> reqs = new ArrayList<ServerRequest>();
+        for (int i = 0; i < 100000; i++) {
+            keys.add(new Object());
+            reqs.add(req());
+            assertTrue(r.put(keys.get(i), reqs.get(i)));
+        }
+        for (int i = 0; i < keys.size(); i++) {
+            assertSame(reqs.get(i), r.get(keys.get(i)));
+        }
+        for (ServerRequest q : reqs) {
+            r.remove(q);
+        }
+        assertEquals(0, r.size());
+        assertNull(r.get(keys.get(0)));
+    }
+
+    @Test
+    public void aKeyWhoseReferentWasCollectedIsNoLongerFound() {
+        RequestRegistry<ServerRequest> r = registry(10, 100);
+        ServerRequest a = req(), b = req();
+        Object key = new Object(), other = new Object();
+        r.put(key, a);
+        r.put(other, b);
+
+        ((Reference<?>) a.keyHandles().get(0)).clear(); // cleared, not enqueued yet
+
+        assertNull(r.get(key));
+        assertSame(b, r.get(other));
+        assertEquals("its place is freed when it is enqueued", 2, r.size());
+        collect(a, 0);
+        r.sweep();
+        assertEquals(1, r.size());
+        assertTrue(a.keyHandles().isEmpty());
+    }
+
+    @Test
+    public void theHandlesOfARequestKeepTheirOrder() {
+        RequestRegistry<ServerRequest> r = registry(10, 100);
+        ServerRequest a = req();
+        Object[] keys = {new Object(), new Object(), new Object()};
+        for (Object k : keys) {
+            r.put(k, a);
+        }
+        List<Object> handles = a.keyHandles();
+        assertEquals(3, handles.size());
+        for (int i = 0; i < 3; i++) {
+            assertSame(keys[i], ((Reference<?>) handles.get(i)).get());
+        }
+
+        collect(a, 0);
+        r.sweep();
+
+        assertEquals(handles.subList(1, 3), a.keyHandles());
+        assertEquals(handles.subList(1, 3), a.takeKeys());
+        assertTrue(a.keyHandles().isEmpty());
+    }
+
+    /** Requests of several threads on one registry: each finds its own ones, and nothing stays behind. */
+    @Test
+    public void putGetAndRemoveFromSeveralThreads() throws Exception {
+        final RequestRegistry<ServerRequest> r = registry(100000, 100);
+        final AtomicInteger wrong = new AtomicInteger();
+        final Object shared = new Object();
+        final ServerRequest held = req();
+        r.put(shared, held);
+        Thread[] threads = new Thread[4];
+        for (int t = 0; t < threads.length; t++) {
+            threads[t] = new Thread(() -> {
+                for (int i = 0; i < 20000; i++) {
+                    Object k1 = new Object(), k2 = new Object();
+                    ServerRequest a = req();
+                    boolean ok = r.put(k1, a) && r.put(k2, a) && r.get(k1) == a && r.get(k2) == a;
+                    r.remove(a);
+                    if (!ok || r.get(k1) != null || r.get(k2) != null || r.get(shared) != held) {
+                        wrong.incrementAndGet();
+                    }
+                }
+            });
+            threads[t].start();
+        }
+        for (Thread t : threads) {
+            t.join(60000);
+            assertFalse("still running", t.isAlive());
+        }
+        assertEquals(0, wrong.get());
         assertEquals(1, r.size());
     }
 

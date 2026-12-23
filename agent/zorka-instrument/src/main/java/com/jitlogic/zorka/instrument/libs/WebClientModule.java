@@ -24,8 +24,11 @@ import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.ProbeGroup;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
+import com.jitlogic.zorka.instrument.TypeCheck;
+import com.jitlogic.zorka.instrument.http.HttpMessageView;
 import com.jitlogic.zorka.instrument.http.HttpModule;
 import com.jitlogic.zorka.instrument.http.HttpPoolGauges;
+import com.jitlogic.zorka.instrument.http.NativeRequestView;
 import com.jitlogic.zorka.instrument.http.SpringClientModule;
 
 import java.net.InetSocketAddress;
@@ -81,7 +84,10 @@ public class WebClientModule extends AgentModule {
      * Spring's Reactor Netty connector: the connectors whose exchanges get a WebClient Span are this class and its
      * subclasses (told by class names, see {@link #isReactorConnector}).
      */
-    static final String REACTOR_CONNECTOR = "org.springframework.http.client.reactive.ReactorClientHttpConnector";
+    static final TypeCheck REACTOR_CONNECTOR =
+        TypeCheck.of("org.springframework.http.client.reactive.ReactorClientHttpConnector");
+    /** The only message with a status: a body chunk is none. */
+    static final TypeCheck RESPONSE = TypeCheck.of("io.netty.handler.codec.http.HttpResponse");
     /** Package of Spring's reactive connectors: a {@code send} function of a class in it is WebClient's. */
     static final String SPRING_REACTIVE = "org.springframework.http.client.reactive.";
     static final String HANDLER = "reactor.netty.http.client.HttpClientConnect$HttpClientHandler";
@@ -194,12 +200,14 @@ public class WebClientModule extends AgentModule {
                 if (http.clientActive()) {
                     return null;
                 }
-                if (!isReactorConnector(dyn.field(rec.get(THIS), "connector"))) {
+                if (!REACTOR_CONNECTOR.is(dyn.field(rec.get(THIS), "connector"))) {
                     return null;
                 }
-                Object req = rec.get(KEY);
-                put(rec, HttpModule.F_METHOD, name(dyn.call(req, "method")));
-                put(rec, HttpModule.F_URL, dyn.call(req, "url"));
+                ClientRequestView req = dyn.as(ClientRequestView.class, rec.get(KEY));
+                if (req != null) {
+                    put(rec, HttpModule.F_METHOD, name(req.method()));
+                    put(rec, HttpModule.F_URL, req.url());
+                }
             } catch (RuntimeException e) {
                 // a value that cannot be read is missing
             }
@@ -207,26 +215,15 @@ public class WebClientModule extends AgentModule {
         };
     }
 
-    /**
-     * @return true when the connector's class, or one of its superclasses, is named {@link #REACTOR_CONNECTOR} (by
-     *         names only: the superclasses of a loaded class are loaded already)
-     */
-    private static boolean isReactorConnector(Object connector) {
-        for (Class<?> c = connector != null ? connector.getClass() : null; c != null; c = c.getSuperclass()) {
-            if (REACTOR_CONNECTOR.equals(c.getName())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     /** {@code HDRS} ({@code getHeaders()}) and {@code NAT} ({@code getNativeRequest()}) of Spring's request in {@code ARG}. */
     private SpyProcessor writeFields() {
         return rec -> {
             try {
                 Object req = rec.get(ARG);
-                put(rec, HDRS, dyn.call(req, "getHeaders"));
-                put(rec, NAT, dyn.call(req, "getNativeRequest"));
+                if (req != null) {
+                    put(rec, HDRS, dyn.as(HttpMessageView.class, req).getHeaders());
+                    put(rec, NAT, dyn.as(NativeRequestView.class, req).getNativeRequest());
+                }
             } catch (RuntimeException e) {
                 // a value that cannot be read is missing
             }
@@ -293,7 +290,8 @@ public class WebClientModule extends AgentModule {
     private SpyProcessor opsHeaders() {
         return rec -> {
             try {
-                put(rec, HDRS, dyn.call(rec.get(NAT), "requestHeaders"));
+                NettyClientView ops = dyn.as(NettyClientView.class, rec.get(NAT));
+                put(rec, HDRS, ops != null ? ops.requestHeaders() : null);
             } catch (RuntimeException e) {
                 // a value that cannot be read is missing
             }
@@ -308,19 +306,23 @@ public class WebClientModule extends AgentModule {
     private SpyProcessor responseHead() {
         return rec -> {
             try {
+                Object msg = rec.get(MSG);
+                if (!RESPONSE.is(msg)) {
+                    return null;
+                }
                 Object ops = rec.get(NAT);
                 Object key = http.clientOwner(ops);
                 if (key == null || retried(ops) || Boolean.TRUE.equals(dyn.field(ops, "is100Continue"))) {
                     return null;
                 }
-                Object status = dyn.get(rec.get(MSG), "status");
-                Object code = status != null ? dyn.call(status, "code") : null;
+                Object status = dyn.as(NettyResponseView.class, msg).status();
+                Object code = status != null ? dyn.as(StatusCodeView.class, status).code() : null;
                 if (!(code instanceof Integer) || (Integer) code == 100) {
                     return null;
                 }
                 rec.put(KEY, key);
                 rec.put(HttpModule.F_STATUS, code);
-                put(rec, VER, protocolVersion(dyn.call(ops, "version")));
+                put(rec, VER, protocolVersion(dyn.as(NettyClientView.class, ops).version()));
                 return rec;
             } catch (RuntimeException e) {
                 return null;
@@ -388,7 +390,7 @@ public class WebClientModule extends AgentModule {
      *         {@code 1.1}, {@code 2} for {@code HTTP/2.0}; null for any other
      */
     String protocolVersion(Object version) {
-        Object t = version != null ? dyn.call(version, "text") : null;
+        Object t = version != null ? dyn.as(NettyVersionView.class, version).text() : null;
         String s = t != null ? t.toString() : null;
         if ("HTTP/1.1".equals(s)) {
             return "1.1";
@@ -400,7 +402,7 @@ public class WebClientModule extends AgentModule {
     }
 
     private Object name(Object method) {
-        return method != null ? dyn.call(method, "name") : null;
+        return method != null ? dyn.as(NamedView.class, method).name() : null;
     }
 
     private static void put(Map<String, Object> rec, String field, Object value) {

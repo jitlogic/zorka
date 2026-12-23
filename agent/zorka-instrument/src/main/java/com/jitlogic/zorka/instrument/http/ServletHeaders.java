@@ -34,7 +34,7 @@ final class ServletHeaders implements CarrierAccess {
 
     @Override
     public String get(Object carrier, String name) {
-        Object v = carrier != null ? dyn.call(carrier, "getHeader", name) : null;
+        Object v = carrier != null ? dyn.as(HeaderView.class, carrier).getHeader(name) : null;
         return v != null ? v.toString() : null;
     }
 

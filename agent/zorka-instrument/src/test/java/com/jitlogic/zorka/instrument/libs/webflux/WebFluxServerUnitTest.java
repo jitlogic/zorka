@@ -284,4 +284,45 @@ public class WebFluxServerUnitTest extends WebFluxTestBase {
             throw new IllegalStateException(e);
         }
     }
+
+    @Test
+    public void springsHandlerMethodIsNamedByBeanClassAndMethod() {
+        start();
+        for (int i = 0; i < 2; i++) {
+            out.clear();
+            serve("uri", "/webflux/items/1", "route", "/webflux/items/{id}", "springHandler", true);
+            Map<String, Object> a = attrs(onlyServerSpan());
+            assertEquals("com.example.webflux.ItemsController.item", a.get("code.function.name"));
+            assertEquals("/webflux/items/{id}", a.get("http.route"));
+        }
+    }
+
+    @Test
+    public void aGetterOfTheOperationsThatThrowsLeavesOnlyItsAttributesUnset() {
+        String[][] getters = {{"method", "http.request.method"}, {"uri", "url.path"}, {"scheme", "url.scheme"},
+            {"hostName", "server.address"}, {"hostPort", "server.port"}, {"remoteAddress", "client.address"},
+            {"protocol", "network.protocol.version"}, {"requestHeaders", "user_agent.original"}};
+        start();
+        java.util.Map<String, String> headers = java.util.Collections.singletonMap("User-Agent", "ua/1");
+        serve("uri", "/x/1?q", "route", "/x/{id}", "action", "ok", "headers", headers);
+        Map<String, Object> healthy = attrs(onlyServerSpan());
+        for (String[] g : getters) {
+            out.clear();
+            serve("uri", "/x/1?q", "route", "/x/{id}", "action", "ok", "headers", headers, "broken", g[0]);
+            assertTrue(g[0], healthy.containsKey(g[1]));
+            Map<String, Object> expected = new java.util.LinkedHashMap<String, Object>(healthy);
+            expected.remove(g[1]);
+            assertEquals(g[0], expected, attrs(onlyServerSpan()));
+        }
+    }
+
+    @Test
+    public void aStatusThatCannotBeReadIsMissing() {
+        start();
+        serve("uri", "/x/1", "route", "/x/{id}", "action", "ok", "brokenEnd", "status");
+        Map<String, Object> a = attrs(onlyServerSpan());
+        assertFalse(a.containsKey("http.response.status_code"));
+        assertEquals("complete", a.get(HttpModule.ASYNC_OUTCOME));
+        assertEquals(1L, calls(""));
+    }
 }

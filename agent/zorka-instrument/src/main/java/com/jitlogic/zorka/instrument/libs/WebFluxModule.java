@@ -26,10 +26,12 @@ import com.jitlogic.zorka.api.SpyMatcher;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
+import com.jitlogic.zorka.instrument.http.ExchangeView;
+import com.jitlogic.zorka.instrument.http.HandlerNames;
 import com.jitlogic.zorka.instrument.http.HttpModule;
 import com.jitlogic.zorka.instrument.http.HttpStream;
+import com.jitlogic.zorka.instrument.http.ReactiveMessages;
 
-import java.lang.reflect.Method;
 import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.List;
@@ -92,7 +94,6 @@ public class WebFluxModule extends AgentModule {
     static final String SSE_WRITER = "org.springframework.http.codec.ServerSentEventHttpMessageWriter";
     static final String ENCODER_WRITER = "org.springframework.http.codec.EncoderHttpMessageWriter";
     static final String OUTPUT_MESSAGE = "org.springframework.http.ReactiveHttpOutputMessage";
-    static final String RESPONSE_DECORATOR = "org.springframework.http.server.reactive.ServerHttpResponseDecorator";
     /** Most response decorators {@link #messageKey} unwraps. */
     private static final int MAX_UNWRAP = 16;
 
@@ -117,11 +118,15 @@ public class WebFluxModule extends AgentModule {
 
     private final HttpModule http;
     private final Dyn dyn;
+    private final ReactiveMessages messages;
+    private final HandlerNames handlerNames;
 
     public WebFluxModule(ModuleContext ctx) {
         super(ctx);
         http = ctx.require(HttpModule.class);
         dyn = ctx.dyn();
+        messages = new ReactiveMessages(dyn);
+        handlerNames = new HandlerNames(dyn);
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
         ProbeGroup group = http.serverGroup();
@@ -290,7 +295,7 @@ public class WebFluxModule extends AgentModule {
                 }
                 boolean sse = sseWriter;
                 if (!sseWriter) {
-                    String ct = contentType(msg);
+                    String ct = messages.mediaType(msg);
                     if (ct == null) {
                         return rec;
                     }
@@ -310,37 +315,9 @@ public class WebFluxModule extends AgentModule {
         };
     }
 
-    /** @return {@code type/subtype} of the message's {@code Content-Type}, lower case; null when none */
-    private String contentType(Object msg) {
-        Object mt = dyn.call(dyn.call(msg, "getHeaders"), "getContentType");
-        if (mt == null) {
-            return null;
-        }
-        Object type = dyn.call(mt, "getType");
-        Object sub = dyn.call(mt, "getSubtype");
-        return type != null && sub != null ? (type + "/" + sub).toLowerCase(java.util.Locale.ROOT) : null;
-    }
-
     /** @return the native response of a server response (through its decorators); null for other messages */
-    Object messageKey(Object msg) {
-        Object x = msg;
-        for (int i = 0; i < MAX_UNWRAP && isResponseDecorator(x.getClass()); i++) {
-            Object d = dyn.call(x, "getDelegate");
-            if (d == null) {
-                break;
-            }
-            x = d;
-        }
-        return dyn.get(x, "nativeResponse");
-    }
-
-    private static boolean isResponseDecorator(Class<?> c) {
-        for (Class<?> k = c; k != null; k = k.getSuperclass()) {
-            if (RESPONSE_DECORATOR.equals(k.getName())) {
-                return true;
-            }
-        }
-        return false;
+    private Object messageKey(Object msg) {
+        return messages.nativeResponse(messages.undecoratedResponse(msg, MAX_UNWRAP));
     }
 
     /** {@code encodeEvent}: one SSE event, with the size of {@code CharSequence} data (other data: its encode). */
@@ -373,7 +350,7 @@ public class WebFluxModule extends AgentModule {
             try {
                 HttpStream s = http.stream(rec.get(HINTS));
                 if (s != null) {
-                    Object n = dyn.call(rec.get(BUF), "readableByteCount");
+                    Object n = messages.size(rec.get(BUF));
                     long size = n instanceof Number ? ((Number) n).longValue() : 0;
                     if (s.sse()) {
                         s.bytes(size);
@@ -417,24 +394,24 @@ public class WebFluxModule extends AgentModule {
                 if (ops == null) {
                     return rec;
                 }
-                Object m = dyn.call(ops, "method");
-                put(rec, HttpModule.F_METHOD, m != null ? dyn.call(m, "name") : null);
-                put(rec, HttpModule.F_URI, path(dyn.call(ops, "uri")));
-                put(rec, HttpModule.F_SCHEME, dyn.call(ops, "scheme"));
-                put(rec, HttpModule.F_HOST, dyn.call(ops, "hostName"));
-                put(rec, HttpModule.F_PORT, dyn.call(ops, "hostPort"));
-                Object peer = dyn.call(ops, "remoteAddress");
+                NettyServerView v = dyn.as(NettyServerView.class, ops);
+                NamedView m = dyn.as(NamedView.class, v.method());
+                put(rec, HttpModule.F_METHOD, m != null ? m.name() : null);
+                put(rec, HttpModule.F_URI, path(v.uri()));
+                put(rec, HttpModule.F_SCHEME, v.scheme());
+                put(rec, HttpModule.F_HOST, v.hostName());
+                put(rec, HttpModule.F_PORT, v.hostPort());
+                Object peer = v.remoteAddress();
                 if (peer instanceof InetSocketAddress) {
                     InetSocketAddress a = (InetSocketAddress) peer;
                     put(rec, HttpModule.F_PEER, a.getAddress() != null ? a.getAddress().getHostAddress()
                         : a.getHostString());
                 }
-                put(rec, HttpModule.F_PROTO, dyn.call(ops, "protocol"));
-                Object headers = dyn.call(ops, "requestHeaders");
+                put(rec, HttpModule.F_PROTO, v.protocol());
+                Object headers = v.requestHeaders();
                 if (headers != null) {
                     rec.put(HEADERS, headers);
-                    Object ua = dyn.call(headers, "get", "user-agent");
-                    put(rec, HttpModule.F_UA, ua);
+                    put(rec, HttpModule.F_UA, dyn.as(NettyHeadersView.class, headers).get("user-agent"));
                 }
             } catch (RuntimeException e) {
                 // a value that cannot be read is missing
@@ -478,7 +455,7 @@ public class WebFluxModule extends AgentModule {
         return rec -> {
             try {
                 Object req = rec.get("REQ");
-                Object nat = req != null ? dyn.get(req, "nativeRequest") : null;
+                Object nat = messages.nativeRequest(req);
                 if (nat != null) {
                     http.serverKey(nat, rec.get(EX));
                 }
@@ -498,18 +475,15 @@ public class WebFluxModule extends AgentModule {
                     return rec;
                 }
                 Object key = http.webExchange(exchange);
-                Object pattern = dyn.call(exchange, "getAttribute", BEST_MATCHING_PATTERN);
-                Object route = pattern instanceof String ? pattern
-                    : pattern != null ? dyn.call(pattern, "getPatternString") : null;
+                Object pattern = dyn.as(ExchangeView.class, exchange).getAttribute(BEST_MATCHING_PATTERN);
+                Object route = pattern == null || pattern instanceof String ? pattern
+                    : dyn.as(PathPatternView.class, pattern).getPatternString();
                 if (route != null) {
                     http.setServerRoute(key, route.toString());
                 }
-                Object handler = rec.get("HANDLER");
-                Object type = handler != null ? dyn.get(handler, "beanType") : null;
-                Object method = type instanceof Class ? dyn.get(handler, "method") : null;
-                if (method instanceof Method) {
-                    http.setServerAttr(key, "code.function.name",
-                        ((Class<?>) type).getName() + "." + ((Method) method).getName());
+                String function = handlerNames.functionName(rec.get("HANDLER"));
+                if (function != null) {
+                    http.setServerAttr(key, "code.function.name", function);
                 }
             } catch (RuntimeException e) {
                 // a value that cannot be read is missing
@@ -548,8 +522,8 @@ public class WebFluxModule extends AgentModule {
             try {
                 Object ops = rec.get(THIS);
                 if (ops != null && http.serverOpen(ops)) {
-                    Object status = complete || Boolean.TRUE.equals(dyn.call(ops, "hasSentHeaders"))
-                        ? code(dyn.call(ops, "status"))
+                    NettyServerView v = dyn.as(NettyServerView.class, ops);
+                    Object status = complete || Boolean.TRUE.equals(v.hasSentHeaders()) ? code(v.status())
                         : error && Boolean.TRUE.equals(dyn.call(dyn.call(ops, "channel"), "isActive")) ? 500 : null;
                     http.endServer(ops, status, rec.get(ERR), outcome);
                 }
@@ -561,6 +535,6 @@ public class WebFluxModule extends AgentModule {
     }
 
     private Object code(Object status) {
-        return status != null ? dyn.call(status, "code") : null;
+        return status != null ? dyn.as(StatusCodeView.class, status).code() : null;
     }
 }

@@ -155,7 +155,7 @@ public class SpringClientModule extends AgentModule {
 
         @Override
         public String get(Object carrier, String name) {
-            Object v = dyn.call(carrier, "getFirst", name);
+            Object v = carrier != null ? dyn.as(HttpHeadersView.class, carrier).getFirst(name) : null;
             return v != null ? v.toString() : null;
         }
 

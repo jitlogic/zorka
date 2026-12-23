@@ -62,8 +62,14 @@ public class CatalinaModule extends AgentModule {
         Tracer tracer = ctx.tracer();
         final Dyn dyn = ctx.dyn();
         // a recycled connector Request: an open key is a redispatch only while the request has its async context
-        AsyncProbe redispatch = rec -> dyn.call(rec.get(F_REQ), "getAsyncContextInternal") != null;
-        AsyncProbe started = rec -> Boolean.TRUE.equals(dyn.call(rec.get(F_REQ), "isAsyncStarted"));
+        AsyncProbe redispatch = rec -> {
+            CatalinaRequestView req = dyn.as(CatalinaRequestView.class, rec.get(F_REQ));
+            return req != null && req.getAsyncContextInternal() != null;
+        };
+        AsyncProbe started = rec -> {
+            CatalinaRequestView req = dyn.as(CatalinaRequestView.class, rec.get(F_REQ));
+            return req != null && Boolean.TRUE.equals(req.isAsyncStarted());
+        };
         // Null slots are skipped by the agent.
         http.serverGroup().add(spy.instrument("CATALINA_HTTP")
             .onEnter(spy.fetchArg(F_REQ, 1), spy.fetchArg(F_RESP, 2),

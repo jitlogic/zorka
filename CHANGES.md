@@ -180,6 +180,10 @@ Zorka 3.0.0 (unreleased)
 * less agent CPU per message in the `kafka`, `rabbit` and `jms` Probes: messages, headers and connections are read through
   generated glue instead of reflective calls, and type checks by class name are answered once per class; behaviour is
   the same;
+* fewer reflective calls and allocations per request in the HTTP Probes (servlet containers, Spring MVC, WebFlux,
+  WebClient, body codecs, Undertow): requests, exchanges, messages and headers are read through generated glue, a client
+  URL is parsed once, the native request of a reactive message is looked up once, and request registries are asked
+  without a weak reference per lookup; behaviour is the same;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------
