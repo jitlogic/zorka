@@ -58,6 +58,17 @@ runs inside `commit` or `executeBatch`.
 - Attribute `db.response.affected_rows`: the update count returned by `executeUpdate` and `executeLargeUpdate`, or the sum of the known counts a batch returned.
 - Attributes `error.type` (class name of the exception) and `db.response.status_code` (the SQL state of a `java.sql.SQLException`) on a failed call.
 
+## Logical operations
+
+- A frame is one operation of an upper layer on a thread, such as a template call or a mapper statement: a Probe opens it with attributes and closes it when the operation returns or fails.
+- Every `db` Span run while a frame is open carries its attributes, commits and rollbacks included.
+- Frames are filled by the Probe Groups `spring.jdbc`, `mybatis`, `jpa` and `spring.data`; their attributes are described with those groups.
+- Frames nest: the inner frame wins on an attribute name that two frames have.
+- At most 16 frames of a thread are stored; a deeper one adds nothing.
+- A frame holds for its own thread only: nothing is carried to other threads or into reactive pipelines.
+- The attributes are on Spans only, never metric labels.
+- With `jdbc.instrument = no` or with tracing off there are no frames.
+
 ## Metrics
 
 - Metric `db.client.operation.duration` (seconds, per operation; shared with LDAP and the data stores): Prometheus `db_client_operation_duration_seconds` with labels `db_system_name`, `db_namespace` (absent when longer than 64 characters), `db_operation_name`, `server_address` and `error_type` for failed calls; `db_collection_name` is not set for SQL.

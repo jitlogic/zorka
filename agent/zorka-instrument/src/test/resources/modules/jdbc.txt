@@ -63,7 +63,7 @@ sdef JDBC_DS_CONNECT probe ENTER SpyTimeProbe(T1)
 sdef JDBC_DS_CONNECT probe ERROR SpyTimeProbe(T2)
 sdef JDBC_DS_CONNECT probe RETURN SpyReturnProbe(RESULT)
 sdef JDBC_DS_CONNECT probe RETURN SpyTimeProbe(T2)
-sdef JDBC_EXEC chain ENTER: custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | custom
+sdef JDBC_EXEC chain ENTER: custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | custom | custom
 sdef JDBC_EXEC chain ERROR: custom
 sdef JDBC_EXEC chain RETURN: custom
 sdef JDBC_EXEC chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
@@ -79,7 +79,7 @@ sdef JDBC_EXEC probe ERROR SpyReturnProbe(ERR)
 sdef JDBC_EXEC probe ERROR SpyTimeProbe(T2)
 sdef JDBC_EXEC probe RETURN SpyReturnProbe(ROWS)
 sdef JDBC_EXEC probe RETURN SpyTimeProbe(T2)
-sdef JDBC_EXEC_BATCH chain ENTER: custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | custom
+sdef JDBC_EXEC_BATCH chain ENTER: custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | custom | custom
 sdef JDBC_EXEC_BATCH chain ERROR: custom | custom
 sdef JDBC_EXEC_BATCH chain RETURN: custom | custom
 sdef JDBC_EXEC_BATCH chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
@@ -93,7 +93,7 @@ sdef JDBC_EXEC_BATCH probe ERROR SpyReturnProbe(ERR)
 sdef JDBC_EXEC_BATCH probe ERROR SpyTimeProbe(T2)
 sdef JDBC_EXEC_BATCH probe RETURN SpyReturnProbe(ROWS)
 sdef JDBC_EXEC_BATCH probe RETURN SpyTimeProbe(T2)
-sdef JDBC_EXEC_SQL chain ENTER: custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | custom
+sdef JDBC_EXEC_SQL chain ENTER: custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | custom | custom
 sdef JDBC_EXEC_SQL chain ERROR: custom
 sdef JDBC_EXEC_SQL chain RETURN: custom
 sdef JDBC_EXEC_SQL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
@@ -123,7 +123,7 @@ sdef JDBC_PREPARE probe ENTER SpyTimeProbe(T1)
 sdef JDBC_PREPARE probe ERROR SpyTimeProbe(T2)
 sdef JDBC_PREPARE probe RETURN SpyReturnProbe(RESULT)
 sdef JDBC_PREPARE probe RETURN SpyTimeProbe(T2)
-sdef JDBC_TX chain ENTER: GetterProcessor{attrChain=["methodName"], dstField="TX", srcField=".CTX"} | custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | custom
+sdef JDBC_TX chain ENTER: GetterProcessor{attrChain=["methodName"], dstField="TX", srcField=".CTX"} | custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | custom | custom
 sdef JDBC_TX chain ERROR: custom
 sdef JDBC_TX chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
 sdef JDBC_TX group jdbc
