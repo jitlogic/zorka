@@ -188,6 +188,20 @@ public class DTraceComponentsUnitTest extends ZorkaFixture {
     }
 
     @Test
+    public void testOutputOfADroppedContextInTheSingleHeaderFormWritesB3Zero() {
+        LTraceHandler th = ((LTracer) (agentInstance.getTracer())).getLtHandler();
+        th.traceEnter(42, 42L);
+        th.traceBegin(sid("HTTP_CLI"), 42L, 0);
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put(DTRACE, TraceContextHeaders.dropTrace());
+
+        tracer.dtraceOutput(0, DFM_ZIPKIN | F_B3_HDR | DFK_CLIENT).process(rec);
+
+        assertEquals("0", rec.get("b3"));
+        assertEquals("only b3: " + rec, 2, rec.size());
+    }
+
+    @Test
     public void testOutputZipkinMultiHeaders() {
         Map<String, Object> rec = outputOf(DFM_ZIPKIN, F_SAMPLE);
         DTraceContext ds = (DTraceContext) rec.get(DTRACE);

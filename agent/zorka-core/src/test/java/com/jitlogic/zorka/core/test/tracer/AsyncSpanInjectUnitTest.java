@@ -154,6 +154,22 @@ public class AsyncSpanInjectUnitTest extends AsyncSpanTestBase {
     }
 
     @Test
+    public void spanBegunInADroppedTraceWithAnAddedModeWritesNothing() {
+        LTraceHandler th = ((LTracer) agentInstance.getTracer()).getLtHandler();
+        th.traceEnter(40, 40L);
+        th.traceBegin(sid("HTTP"), 40L, 0);
+        tracer.dtraceInput(DFM_ZIPKIN, DFK_SERVER | DFM_W3C).process(new HashMap<String, Object>(carrier("b3", "0")));
+        assertTrue("inbound trace dropped", th.getDTraceState().hasFlags(F_DROP));
+        Object key = new Object();
+        tracer.asyncSpanBegin("http", key);
+        Map<String, String> c = carrier();
+
+        tracer.asyncSpanInject(key, DFK_CLIENT, c, new MapCarrierAccess());
+
+        assertTrue("wrote headers in a dropped trace: " + c, c.isEmpty());
+    }
+
+    @Test
     public void existingTraceparentIsKeptAndBecomesALinkOfTheSpanInEveryMode() {
         String[][] inbound = {
                 {"traceparent", "00-" + T + "-" + S + "-01"},

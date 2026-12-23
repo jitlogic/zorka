@@ -245,7 +245,7 @@ public class LTracer extends Tracer {
      * context becomes a link of the Async Span; a failing carrier is skipped) and sets its {@code span.kind}.
      *
      * @param spanKind     {@code DFK_*} kind of the call
-     * @param fallbackMode propagation mode ({@code DFM_*}) used when the Span's context has none, unless it is dropped
+     * @param fallbackMode propagation mode ({@code DFM_*}) used when the Span's context has none
      */
     public void asyncInject(Object key, int spanKind, final Object carrier, CarrierAccess access, int fallbackMode) {
         if (key == null || !asyncEnabled) {
@@ -265,8 +265,7 @@ public class LTracer extends Tracer {
         }
         final DTraceContext ctx = span.getContext();
         int m = ctx.getFlags() & TracerLib.DFM_MASK;
-        // a dropped context gets no fallback mode, so it writes no headers
-        final int mode = m != 0 || !TraceContextHeaders.hasTraceId(ctx) ? m : fallbackMode;
+        final int mode = m != 0 ? m : fallbackMode;
         try {
             String link = TraceContextHeaders.inject(access, carrier, h -> TraceContextHeaders.formatOwn(ctx, mode, h));
             if (link != null) {
@@ -420,8 +419,10 @@ public class LTracer extends Tracer {
 
     /**
      * Binds the key to the context of the calling thread's current Span (a hand-off). Does nothing for a null key,
-     * without a current Span, or with a dropped context. A key that holds an Async Span keeps it; one that holds an
-     * earlier hand-off is rebound to the newer context.
+     * without a current Span, or when the Span's context has no span id. A dropped context from {@code dtraceInput}
+     * (inbound {@code b3: 0}) has a span id: it is handed off, so the resumed Span stays dropped instead of starting
+     * a sampled trace. A key that holds an Async Span keeps it; one that holds an earlier hand-off is rebound to the
+     * newer context.
      */
     public void handOff(Object key) {
         if (key == null || !asyncEnabled) {

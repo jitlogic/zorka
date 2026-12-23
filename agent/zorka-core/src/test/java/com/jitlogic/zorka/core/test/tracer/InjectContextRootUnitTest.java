@@ -9,6 +9,7 @@ import com.jitlogic.zorka.core.test.support.ZorkaFixture;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -262,6 +263,68 @@ public class InjectContextRootUnitTest extends ZorkaFixture {
         inject(DFK_CLIENT);
 
         assertTrue("wrote headers in a dropped trace: " + carrier, carrier.isEmpty());
+    }
+
+    /** A receiving Span of an inbound {@code b3: 0} context to which {@code dtraceInput} added a propagation mode. */
+    private void droppedReceivingSpanWithMode(int mode) {
+        th.traceEnter(40, 40L);
+        th.traceBegin(sid("HTTP"), 40L, 0);
+        Map<String, Object> in = new HashMap<String, Object>();
+        in.put("b3", "0");
+        tracer.dtraceInput(DFM_ZIPKIN, DFK_SERVER | mode).process(in);
+        assertTrue("inbound trace dropped", th.getDTraceState().hasFlags(F_DROP));
+    }
+
+    private void nestedSpan(int mid, String marker) {
+        th.traceEnter(mid, (long) mid);
+        th.traceBegin(sid(marker), (long) mid, 0);
+    }
+
+    private void assertNestedCallInADroppedTraceWithModeWritesNothing(int mode) {
+        droppedReceivingSpanWithMode(mode);
+        nestedSpan(41, "JMS");
+
+        inject(DFK_PRODUCER);
+
+        assertTrue("wrote headers in a dropped trace: " + carrier, carrier.isEmpty());
+    }
+
+    @Test
+    public void nestedCallInADroppedTraceWithAnAddedZipkinModeWritesNothing() {
+        assertNestedCallInADroppedTraceWithModeWritesNothing(DFM_ZIPKIN);
+    }
+
+    @Test
+    public void nestedCallInADroppedTraceWithAnAddedW3cModeWritesNothing() {
+        assertNestedCallInADroppedTraceWithModeWritesNothing(DFM_W3C);
+    }
+
+    @Test
+    public void nestedCallInADroppedTraceWithAnAddedJaegerModeWritesNothing() {
+        assertNestedCallInADroppedTraceWithModeWritesNothing(DJM_JAEGER);
+    }
+
+    /** The mode that {@code dtraceOutput} adds is kept by the context of its Span, and by calls nested in it. */
+    @Test
+    public void nestedCallAfterADroppedOutputWithAnAddedModeWritesNothing() {
+        droppedReceivingSpan("zipkin");
+        nestedSpan(41, "HTTP");
+        tracer.dtraceOutput(0, DFM_W3C | DFK_CLIENT).process(new HashMap<String, Object>());
+        nestedSpan(42, "JMS");
+
+        inject(DFK_PRODUCER);
+
+        assertTrue("wrote headers in a dropped trace: " + carrier, carrier.isEmpty());
+    }
+
+    @Test
+    public void nestedCallInADroppedSingleB3TraceWritesB3Zero() {
+        droppedReceivingSpanWithMode(DFM_ZIPKIN | F_B3_HDR);
+        nestedSpan(41, "JMS");
+
+        inject(DFK_PRODUCER);
+
+        assertEquals(Collections.singletonMap("b3", "0"), carrier);
     }
 
     /** Unsampled is not dropped: a context with a trace id is passed on, as unsampled. */

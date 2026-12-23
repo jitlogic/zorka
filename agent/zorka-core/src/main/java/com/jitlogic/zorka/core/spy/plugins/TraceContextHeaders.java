@@ -66,7 +66,7 @@ public final class TraceContextHeaders {
     private TraceContextHeaders() {
     }
 
-    /** False for a context without a trace id: a dropped one ({@link #dropTrace}), which writes no headers. */
+    /** False for a context without a trace id: a dropped one ({@link #dropTrace}), which writes no header with ids. */
     public static boolean hasTraceId(DTraceContext ds) {
         return ds.getTraceId1() != 0 || ds.getTraceId2() != 0;
     }
@@ -101,12 +101,17 @@ public final class TraceContextHeaders {
 
     /**
      * Writes the headers of a Span's own context into {@code out}: its span id as the span id of the headers, its
-     * parent as their parent.
+     * parent as their parent. A context without a trace id ({@link #hasTraceId}) has no ids to pass on: nothing is
+     * written for it, except {@code b3: 0} in the single-header form.
      *
      * @param mode propagation mode ({@code DFM_*}); with {@code DFM_ZIPKIN} the context's {@code F_B3_HDR} flag
      *             chooses the single {@code b3} header
      */
     public static void formatOwn(DTraceContext ds, int mode, Map<String, Object> out) {
+        if (!hasTraceId(ds)) { // dropped: no ids to pass on, only the single b3 header can say so
+            if ((mode & DFM_MASK) == DFM_ZIPKIN && 0 != (ds.getFlags() & F_B3_HDR)) out.put(DH_B3, "0");
+            return;
+        }
         String parent = ds.getParentIdHex();
         switch (mode & DFM_MASK) {
             case DFM_ZIPKIN:

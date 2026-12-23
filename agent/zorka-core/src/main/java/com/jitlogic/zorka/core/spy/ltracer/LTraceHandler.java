@@ -308,9 +308,11 @@ public class LTraceHandler extends TraceHandler {
     /**
      * Creates the context of a new Span.
      *
-     * @param parent context of the parent Span; null, or one without a span id (a dropped context), makes a Root Span;
-     *               a child keeps the parent's trace state and a copy of its baggage ({@code childContext} shares the
-     *               baggage map instead), so both reach the outbound headers of the Span
+     * @param parent context of the parent Span; null, or one without a span id, makes a Root Span. A parent without a
+     *               trace id but with a span id (inbound {@code b3: 0} through {@code dtraceInput}) gives a child
+     *               that is dropped too. A child keeps the parent's trace state and a copy of its baggage
+     *               ({@code childContext} shares the baggage map instead), so both reach the outbound headers of the
+     *               Span
      */
     public static DTraceContext spanContext(DTraceContext parent) {
         ThreadLocalRandom rnd = ThreadLocalRandom.current();

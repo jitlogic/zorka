@@ -5,6 +5,7 @@ import com.jitlogic.zorka.core.spy.plugins.TraceContextHeaders;
 import com.jitlogic.zorka.core.test.spy.support.MapCarrierAccess;
 import org.junit.Test;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -414,5 +415,31 @@ public class TraceContextHeadersUnitTest {
         TraceContextHeaders.format(new DTraceContext(1, 0, 0, 2, 0, DJM_JAEGER | F_SAMPLE | F_DEBUG), written);
         int flags = ((DJM_JAEGER | F_SAMPLE | F_DEBUG) & 0xff) | 0x02;
         assertEquals(ONE + ":0000000000000002:0:" + String.format("%02x", flags), written.get("uber-trace-id"));
+    }
+
+    // ---- Output of a context without a trace id --------------------------------------------------------------
+
+    private static Map<String, Object> formatted(int flags) {
+        DTraceContext ds = new DTraceContext(0, 0, 0, 0x2222222222222222L, 1L, flags);
+        ds.setTraceState("k=v");
+        ds.getBaggage().put("user", "bob");
+        Map<String, Object> out = new HashMap<String, Object>();
+        TraceContextHeaders.format(ds, out);
+        return out;
+    }
+
+    @Test
+    public void contextWithoutATraceIdWritesNothing() {
+        for (int mode : new int[] { DFM_ZIPKIN, DFM_W3C, DJM_JAEGER }) {
+            assertEquals(Collections.emptyMap(), formatted(mode | F_DROP));
+            assertEquals(Collections.emptyMap(), formatted(mode | F_SAMPLE));
+        }
+    }
+
+    @Test
+    public void contextWithoutATraceIdInTheSingleHeaderFormWritesB3Zero() {
+        for (int flags : new int[] { F_DROP, F_SAMPLE, 0 }) {
+            assertEquals(Collections.singletonMap("b3", "0"), formatted(DFM_ZIPKIN | F_B3_HDR | flags));
+        }
     }
 }
