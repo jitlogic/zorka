@@ -159,10 +159,10 @@ public class SpringLdapModule extends AgentModule {
      * when a {@code String}, else its {@code encode()} (through {@code encode}).
      */
     static SpyProcessor filterArgs(final SpyProcessor encode) {
-        return LdapProbes.safe(rec -> {
+        return rec -> {
             Object base = rec.get("ARG1");
             if (base instanceof String || base instanceof Name) {
-                rec.put("BASE", base.toString());
+                rec.put("BASE", base);
             }
             Object filter = rec.get("ARG2");
             if (filter instanceof String) {
@@ -171,7 +171,7 @@ public class SpringLdapModule extends AgentModule {
                 encode.process(rec);
             }
             return rec;
-        });
+        };
     }
 
     /**
@@ -180,32 +180,44 @@ public class SpringLdapModule extends AgentModule {
      * (its {@code base()} and {@code filter().encode()}).
      */
     static SpyProcessor queryArgs(final SpyProcessor base, final SpyProcessor filter) {
-        return LdapProbes.safe(rec -> {
+        return rec -> {
             if (!SEARCH_FAMILY.contains(rec.get("DB_OP"))) {
                 return rec;
             }
             Object arg = rec.get("ARG1");
             if (arg instanceof String || arg instanceof Name) {
-                rec.put("BASE", arg.toString());
+                rec.put("BASE", arg);
             } else if (arg != null && !(arg instanceof Class)) {
                 base.process(rec);
                 filter.process(rec);
             }
             return rec;
-        });
+        };
     }
 
     /** {@code ROWS} for a search returning a {@code List}; {@code authenticate} returning false is a failed bind. */
     static SpyProcessor returned(final LdapProbes ldap) {
-        return LdapProbes.safe(rec -> {
+        return rec -> {
             Object op = rec.get("DB_OP");
             Object ret = rec.get("RET");
             if (ret instanceof List && SEARCH_FAMILY.contains(op)) {
-                rec.put("ROWS", ((List<?>) ret).size());
+                Integer rows = sizeOf((List<?>) ret);
+                if (rows != null) {
+                    rec.put("ROWS", rows);
+                }
             } else if (Boolean.FALSE.equals(ret) && "authenticate".equals(op)) {
                 ldap.failedBind(rec);
             }
             return rec;
-        });
+        };
+    }
+
+    /** @return the size of a result, or null when {@code size()} throws (a fault of the application object) */
+    static Integer sizeOf(List<?> list) {
+        try {
+            return list.size();
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 }

@@ -114,10 +114,13 @@ public final class LdapProbes {
 
     /** @return with tracing, {@code ldap.base_dn} from {@code BASE} and the sanitised {@code FILTER} */
     public SpyProcessor searchAttrs() {
-        return trace ? safe(rec -> {
-            Object base = rec.get("BASE");
+        if (!trace) {
+            return null;
+        }
+        return rec -> {
+            String base = baseText(rec.get("BASE"));
             if (base != null) {
-                tracer.newAttr("ldap.base_dn", String.valueOf(base));
+                tracer.newAttr("ldap.base_dn", base);
             }
             Object filter = rec.get("FILTER");
             String text = filter instanceof String ? LdapFilters.sanitize((String) filter) : null;
@@ -125,7 +128,19 @@ public final class LdapProbes {
                 tracer.newAttr("db.query.text", text);
             }
             return rec;
-        }) : null;
+        };
+    }
+
+    /** @return {@code toString()} of a search base, or null when it throws (a fault of the application object) */
+    static String baseText(Object base) {
+        if (base == null) {
+            return null;
+        }
+        try {
+            return String.valueOf(base);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     /**
@@ -133,7 +148,7 @@ public final class LdapProbes {
      *         {@code src} is null or its {@code toString()} throws
      */
     public static SpyProcessor text(final String dst, final String src) {
-        return safe(rec -> {
+        return rec -> {
             Object o = rec.get(src);
             if (o != null) {
                 try {
@@ -143,7 +158,7 @@ public final class LdapProbes {
                 }
             }
             return rec;
-        });
+        };
     }
 
     /** @return with tracing, {@code server.address} and {@code server.port} from {@code HOST}, {@code PORT} */
@@ -156,7 +171,7 @@ public final class LdapProbes {
      *         {@code db.response.returned_rows} from {@code ROWS}; result code 49 is a failed bind
      */
     public SpyProcessor returned() {
-        return safe(rec -> {
+        return rec -> {
             Object rc = rec.get("RC");
             if (rc instanceof Number && ((Number) rc).intValue() == RC_INVALID_CREDENTIALS) {
                 failedBind(rec);
@@ -171,7 +186,7 @@ public final class LdapProbes {
                 }
             }
             return rec;
-        });
+        };
     }
 
     /**
@@ -181,7 +196,7 @@ public final class LdapProbes {
      *         {@code db.response.status_code}
      */
     public SpyProcessor error() {
-        return safe(rec -> {
+        return rec -> {
             Object err = rec.get("ERR");
             Object rc = rec.get("RC");
             String type;
@@ -203,7 +218,7 @@ public final class LdapProbes {
                 }
             }
             return rec;
-        });
+        };
     }
 
     /**
@@ -225,27 +240,13 @@ public final class LdapProbes {
      */
     public SpyProcessor stats() {
         final SpyProcessor stats = metric.stats(spy, "T");
-        return safe(rec -> {
+        return rec -> {
             rec.put(DbMetrics.OPERATION, rec.get("DB_OP"));
             Object host = rec.get("HOST");
             if (host != null) {
                 rec.put(DbMetrics.SERVER, host);
             }
             return stats.process(rec);
-        });
-    }
-
-    /**
-     * @return the processor, which passes the record on unchanged when it throws: processors of a Probe never
-     *         change the result of the instrumented call
-     */
-    static SpyProcessor safe(final SpyProcessor p) {
-        return rec -> {
-            try {
-                return p.process(rec);
-            } catch (RuntimeException e) {
-                return rec;
-            }
         };
     }
 
@@ -278,16 +279,25 @@ public final class LdapProbes {
      * @param envField record field holding the environment ({@code Hashtable})
      */
     public static SpyProcessor jndiServer(final String envField) {
-        return safe(rec -> {
+        return rec -> {
             Object env = rec.get(envField);
             if (env instanceof Map) {
-                Object url = ((Map<?, ?>) env).get("java.naming.provider.url");
+                Object url = providerUrl((Map<?, ?>) env);
                 if (url instanceof String) {
                     serverOf((String) url, rec);
                 }
             }
             return rec;
-        });
+        };
+    }
+
+    /** @return the provider URL of a JNDI environment, or null when reading it throws (a fault of the application) */
+    static Object providerUrl(Map<?, ?> env) {
+        try {
+            return env.get("java.naming.provider.url");
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     static void serverOf(String urls, Map<String, Object> rec) {
