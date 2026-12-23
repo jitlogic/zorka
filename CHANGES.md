@@ -65,6 +65,8 @@ Zorka 3.0.0 (unreleased)
 * the Zabbix active and passive agents and the Zabbix trace output read and write UTF-8, so items with non-ASCII keys
   and values work; the Zabbix trapper and the metric outputs (InfluxDB, OpenTSDB, Graphite, the Prometheus push gateway
   and `/metrics`) send UTF-8 too, whatever the platform charset of the application;
+* trace strings (attribute values, exception messages, symbols) sent to zico and in Zipkin JSON are UTF-8 whatever the
+  platform charset of the application;
 * the InfluxDB user, password and database may hold any character (in `zorka.properties`, write a non-ASCII character
   as `\uXXXX`, because the file is read as ISO-8859-1; `ENC:` values are ASCII and not affected); an `ENC:` password with
   non-ASCII characters that was encrypted on a platform with a charset other than UTF-8 must be encrypted again;

@@ -20,6 +20,7 @@ package com.jitlogic.zorka.common.cbor;
 
 import com.jitlogic.zorka.common.util.ZorkaRuntimeException;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
@@ -167,7 +168,7 @@ public class CborDataWriter {
 
     public void writeString(String s) {
         if (s != null) {
-            byte[] b = s.getBytes();
+            byte[] b = s.getBytes(StandardCharsets.UTF_8);
             write(CBOR.STR_BASE, b.length);
             write(b);
         } else {

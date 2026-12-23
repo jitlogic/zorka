@@ -10,6 +10,7 @@ import com.jitlogic.zorka.common.util.ZorkaUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -125,7 +126,7 @@ public class DTraceFormatterZJ implements DTraceFormatter {
 
             if (tags.size() > 0) span.put("tags", tags);
 
-            return new JSONWriter().write(span).getBytes();
+            return new JSONWriter().write(span).getBytes(StandardCharsets.UTF_8);
         } catch (Exception e) {
             log.error("Cannot format trace record " + tr, e);
         }

@@ -19,6 +19,7 @@ package com.jitlogic.zorka.common.cbor;
 
 import com.jitlogic.zorka.common.util.ZorkaRuntimeException;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -140,7 +141,7 @@ public class CborDataReader {
             }
             throw new ZorkaRuntimeException("Expected string data but got type=" + type + " (v=" + peek() + ")");
         }
-        return new String(readBytes());
+        return new String(readBytes(), StandardCharsets.UTF_8);
     }
 
     public int readTag() {

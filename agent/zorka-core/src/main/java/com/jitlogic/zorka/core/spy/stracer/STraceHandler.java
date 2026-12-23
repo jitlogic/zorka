@@ -28,6 +28,7 @@ import com.jitlogic.zorka.core.spy.TracerLib;
 import com.jitlogic.zorka.core.spy.ltracer.TraceHandler;
 import com.jitlogic.zorka.core.spy.tuner.TracerTuner;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -662,7 +663,7 @@ public class STraceHandler extends TraceHandler {
     }
 
     public void writeString(String s)  {
-        byte[] b = s.getBytes();
+        byte[] b = s.getBytes(StandardCharsets.UTF_8);
         writeUInt(0x60, b.length);
         write(b);
     }
