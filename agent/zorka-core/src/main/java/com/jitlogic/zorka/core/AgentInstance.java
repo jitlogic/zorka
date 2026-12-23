@@ -36,6 +36,7 @@ import com.jitlogic.zorka.core.mbeans.MBeanServerRegistry;
 import com.jitlogic.zorka.core.spy.ltracer.AsyncTable;
 import com.jitlogic.zorka.core.spy.ltracer.LTracer;
 import com.jitlogic.zorka.core.spy.ltracer.LTracerLib;
+import com.jitlogic.zorka.core.spy.ltracer.TraceHandler;
 import com.jitlogic.zorka.core.spy.stracer.STraceBufManager;
 import com.jitlogic.zorka.core.spy.stracer.STracer;
 import com.jitlogic.zorka.core.spy.stracer.STracerLib;
@@ -367,6 +368,13 @@ public class AgentInstance implements ZorkaService {
         if (tracerTuner == null) {
             if (config.boolCfg(TRACER_TUNER_PROP, TRACER_TUNER_DEFV)) {
                 log.info("Enabling automatic tracer tuner.");
+                long interval = config.longCfg(TRACER_TUNER_HANDOVER_INTERVAL_PROP,
+                        TRACER_TUNER_HANDOVER_INTERVAL_DEFV);
+                long minCalls = config.longCfg(TRACER_TUNER_HANDOVER_MIN_CALLS_PROP,
+                        TRACER_TUNER_HANDOVER_MIN_CALLS_DEFV);
+                TraceHandler.setTuningDefaultExchInterval(interval * 1000000L);
+                TraceHandler.setTuningExchangeMinCalls(minCalls);
+                log.info("Tracer tuner hand-over: interval={}ms, min.calls={}", interval, minCalls);
                 tracerTuner = new TracerTuner(getConfig(), getSymbolRegistry(), getRetransformer(), getTracerMatcherSet());
                 tracerTuner.start();
             }

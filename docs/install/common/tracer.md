@@ -111,6 +111,8 @@ tracer.tuner.max.ratio = 80
 tracer.tuner.min.calls = 80000
 tracer.tuner.min.rank = 5000
 tracer.tuner.interval = 30000
+tracer.tuner.handover.interval = 30000
+tracer.tuner.handover.min.calls = 1024
 ```
 
 In order to explain meaning of above variables, it is necessary to know how tracer tuner works internally.
@@ -118,6 +120,18 @@ Tuner is split into two parts. First one is part or tracer itself and is respons
 frequencies, long calls and errors and translates it into ranks. Per-method ranks are periodically sent to tracer tuner
 subsystem that aggregates data from all threads, maintains rank list of most frequently called methods and possibly
 sends some top items from this list to reinstrumentation.
+
+Each thread keeps the ranks of its own calls in a table and hands them over to the tuner:
+
+* when the outermost Span on it ends (Local Tracer only; the Streaming Tracer does not hand over at the end of a Span);
+* at a traced call, when more than `tracer.tuner.handover.interval` milliseconds (default 30000) passed since its last
+  hand-over and it made more than `tracer.tuner.handover.min.calls` traced calls (default 1024) since then;
+* when its rank table is full.
+
+A thread on which no Span ever begins (client I/O, heartbeat or event loop threads, for example) depends on the last two,
+so with a low call rate its hot methods are excluded late or never. `tracer.tuner.interval`, `tracer.tuner.min.calls`
+and `tracer.tuner.min.rank` apply only to ranks that have already been handed over. Short tuning runs should lower
+both `tracer.tuner.handover.interval` and `tracer.tuner.handover.min.calls`. Both are read when the agent starts.
 
 Rank table is limited in size and controlled by `tracer.tuner.ranks` parameter. In each cycle maximum of 
 `tracer.tuner.max.items` will be excluded, representing at most `tracer.tuner.max.ratio` calls. Tracer exclusions

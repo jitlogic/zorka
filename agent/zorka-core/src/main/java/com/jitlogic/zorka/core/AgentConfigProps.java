@@ -89,6 +89,21 @@ public class AgentConfigProps {
     public static final String TRACER_TUNER_MIN_CALLS_PROP = "tracer.tuner.min.calls";
     public static final long TRACER_TUNER_MIN_CALLS_DEFV = 1000000L;
 
+    /**
+     * Time (ms) after its last hand-over before a thread may hand its method ranks over to the tuner again, at a
+     * traced call; together with {@link #TRACER_TUNER_HANDOVER_MIN_CALLS_PROP}. A thread on which no trace ever ends
+     * depends on it.
+     */
+    public static final String TRACER_TUNER_HANDOVER_INTERVAL_PROP = "tracer.tuner.handover.interval";
+    public static final long TRACER_TUNER_HANDOVER_INTERVAL_DEFV = 30000L;
+
+    /**
+     * A thread hands its method ranks over after {@link #TRACER_TUNER_HANDOVER_INTERVAL_PROP} only when it made more
+     * than this many traced calls since its last hand-over.
+     */
+    public static final String TRACER_TUNER_HANDOVER_MIN_CALLS_PROP = "tracer.tuner.handover.min.calls";
+    public static final long TRACER_TUNER_HANDOVER_MIN_CALLS_DEFV = 1024L;
+
     /** Tracer tuner queue length. */
     public static final String TRACER_TUNER_QLEN_PROP = "tracer.tuner.qlen";
     public static final int TRACER_TUNER_QLEN_DEFV = 1024;

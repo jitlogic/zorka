@@ -121,6 +121,9 @@ Zorka 3.0.0 (unreleased)
   passed no message, in the script too), and a `byte[]` value is hex of its first 64 bytes, `...` when longer (an
   `AttrCopy` rule for every Module; the script would have written the array's identity string); the filter operator `!=`
   on non-numbers (`spy.vcmp(..., "!=", ...)`) no longer behaves as `==`;
+* tracer tuner: new keys `tracer.tuner.handover.interval` (ms, default 30000) and `tracer.tuner.handover.min.calls`
+  (default 1024) say when a thread hands its method ranks over to the tuner without a Span ending; the call limit was
+  1048576, so threads on which no Span begins were tuned late or never;
 * installation docs: the audit and traps pages and the slow/error log settings of the HTTP, SQL, EJB, JMS and SOAP
   pages were removed; no agent code implements audit logs, traps or slow/error logs;
 

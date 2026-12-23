@@ -18,6 +18,7 @@ package com.jitlogic.zorka.core.spy.ltracer;
 
 import com.jitlogic.zorka.common.tracedata.DTraceContext;
 import com.jitlogic.zorka.common.tracedata.ExceptionMessageRule;
+import com.jitlogic.zorka.core.AgentConfigProps;
 import com.jitlogic.zorka.core.spy.tuner.TraceTuningStats;
 import com.jitlogic.zorka.core.spy.tuner.TracerTuner;
 import org.slf4j.Logger;
@@ -30,11 +31,12 @@ public abstract class TraceHandler {
     /** Default long call threshold for automated tracer tuning: 10ms */
     public static final long TUNING_DEFAULT_LCALL_THRESHOLD = 10000000L;
 
-    /** Default handler-tuner exchange interval. */
-    public static final long TUNING_DEFAULT_EXCH_INTERVAL = 30 * 1000000000L;
+    /** Default handler-tuner exchange interval (ns). */
+    public static final long TUNING_DEFAULT_EXCH_INTERVAL =
+            AgentConfigProps.TRACER_TUNER_HANDOVER_INTERVAL_DEFV * 1000000L;
 
-    /** */
-    public static final long TUNING_EXCHANGE_CALLS_DEFV = 1048576;
+    /** Default number of calls a handler has to exceed before an exchange after the interval. */
+    public static final long TUNING_EXCHANGE_CALLS_DEFV = AgentConfigProps.TRACER_TUNER_HANDOVER_MIN_CALLS_DEFV;
 
     protected static boolean tuningEnabled = false;
 
