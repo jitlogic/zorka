@@ -16,6 +16,7 @@
 
 package com.jitlogic.zorka.core.test.tracer;
 
+import com.jitlogic.zorka.common.cbor.CBOR;
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
 import com.jitlogic.zorka.common.util.ObjectInspector;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
@@ -24,6 +25,7 @@ import com.jitlogic.zorka.core.spy.stracer.STraceBufChunk;
 import com.jitlogic.zorka.core.spy.stracer.STraceBufManager;
 import com.jitlogic.zorka.core.test.spy.support.cbor.TestTraceBufOutput;
 import com.jitlogic.zorka.core.test.spy.support.cbor.TestSTraceHandler;
+import com.jitlogic.zorka.core.test.dyn.GlueFixtures;
 import com.jitlogic.zorka.core.test.support.ZorkaFixture;
 import com.jitlogic.zorka.core.util.ZorkaUnsafe;
 import org.junit.After;
@@ -32,6 +34,8 @@ import org.junit.Before;
 import org.junit.Ignore;
 import org.junit.Test;
 
+import java.math.BigDecimal;
+import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -182,6 +186,109 @@ public class STraceHandlerUnitTest extends ZorkaFixture {
 
         assertEquals("c3820a1a00010000" + "c3820b1a00020000" + "c682186363616263" + "c4821a0003000001ff",
             bytesOf(o.getChunks()));
+    }
+
+    /** Hex of the stream of a handler that enters one method, stores one attribute and is flushed. */
+    private String attrBytes(int traceId, Object value) {
+        TestTraceBufOutput out = new TestTraceBufOutput();
+        TestSTraceHandler handler = new TestSTraceHandler(bm, symbols, out);
+        handler.traceEnter(10, 1<<16);
+        handler.newAttr(traceId, 99, value);
+        handler.flush();
+        return ZorkaUtil.hex(chunksMerge(out.getChunks()));
+    }
+
+    /** Start of the traced method. */
+    private static final String FRAME = "c3820a1a00010000";
+
+    /** Frame and header of attribute 99 of the current trace. */
+    private static final String ATTR = FRAME + "c6821863";
+
+    @Test
+    public void testSupportedAttrValuesKeepTheirBytes() {
+        assertEquals(ATTR + "f6", attrBytes(-1, null));
+        assertEquals(ATTR + "22", attrBytes(-1, (byte) -3));
+        assertEquals(ATTR + "19012c", attrBytes(-1, (short) 300));
+        assertEquals(ATTR + "1a00011170", attrBytes(-1, 70000));
+        assertEquals(ATTR + "3a7fffffff", attrBytes(-1, Integer.MIN_VALUE));
+        assertEquals(ATTR + "1b000000012a05f200", attrBytes(-1, 5000000000L));
+        assertEquals(ATTR + "3b000000012a05f1ff", attrBytes(-1, -5000000000L));
+        assertEquals(ATTR + "f5", attrBytes(-1, true));
+        assertEquals(ATTR + "f4", attrBytes(-1, false));
+        assertEquals(ATTR + "fa3fc00000", attrBytes(-1, 1.5f));
+        assertEquals(ATTR + "fb4004000000000000", attrBytes(-1, 2.5d));
+        assertEquals(ATTR + "ff", attrBytes(-1, CBOR.BREAK));
+        assertEquals(ATTR + "f7", attrBytes(-1, CBOR.UNKNOWN));
+        assertEquals(ATTR + "63616263", attrBytes(-1, "abc"));
+        assertEquals(ATTR + "82016162", attrBytes(-1, l(1, "b")));
+        assertEquals(ATTR + "a261610102826178f6",
+            attrBytes(-1, ZorkaUtil.lmap("a", 1, 2, l("x", null))));
+    }
+
+    @Test
+    public void testAttrOfAGivenTraceKeepsItsBytes() {
+        assertEquals(FRAME + "c683071863f6", attrBytes(7, null));
+    }
+
+    @Test
+    public void testLongStringAttrSpansChunksAndIsCut() {
+        String s = mkString(300);
+        assertEquals(ATTR + "79012c" + ZorkaUtil.hex(s.getBytes()), attrBytes(-1, s));
+
+        String cut = mkString(8189) + "...";
+        assertEquals(ATTR + "792000" + ZorkaUtil.hex(cut.getBytes()), attrBytes(-1, mkString(9000)));
+    }
+
+    @Test
+    public void testUnsupportedAttrValueIsStoredAsText() {
+        assertEquals(attrBytes(-1, "<ERR: hostile>"), attrBytes(-1, new GlueFixtures.Hostile()));
+        assertEquals(attrBytes(-1, "c"), attrBytes(-1, 'c'));
+        assertEquals(attrBytes(-1, "1.5"), attrBytes(-1, new BigDecimal("1.5")));
+        assertEquals(attrBytes(-1, "null"), attrBytes(-1, printedAs(null)));
+        assertEquals(attrBytes(-1, mkString(9000)), attrBytes(-1, printedAs(mkString(9000))));
+    }
+
+    @Test
+    public void testUnsupportedElementsOfListsAndMapsAreStoredAsText() {
+        assertEquals(attrBytes(-1, l(1, "c", "<ERR: hostile>")),
+            attrBytes(-1, l(1, 'c', new GlueFixtures.Hostile())));
+        assertEquals(attrBytes(-1, m("k", "c")), attrBytes(-1, m("k", 'c')));
+    }
+
+    @Test
+    public void testListThatCannotBeReadIsStoredAsText() {
+        List<Object> lazy = new AbstractList<Object>() {
+            @Override
+            public Object get(int index) {
+                if (index == 1) throw new IllegalStateException("lazy");
+                return index;
+            }
+
+            @Override
+            public int size() {
+                return 3;
+            }
+        };
+
+        assertEquals(attrBytes(-1, "<ERR: lazy>"), attrBytes(-1, lazy));
+    }
+
+    @Test
+    public void testListThatContainsItselfIsStoredAsText() {
+        List<Object> self = new ArrayList<Object>();
+        self.add(self);
+        self.add(self);
+
+        assertEquals(attrBytes(-1, "[(this Collection), (this Collection)]"), attrBytes(-1, self));
+    }
+
+    private static Object printedAs(final String text) {
+        return new Object() {
+            @Override
+            public String toString() {
+                return text;
+            }
+        };
     }
 
     @Ignore("TBD fix streaming tracer later") @Test

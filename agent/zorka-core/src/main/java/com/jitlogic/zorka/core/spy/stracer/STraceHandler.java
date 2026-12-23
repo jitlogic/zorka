@@ -28,6 +28,8 @@ import com.jitlogic.zorka.core.spy.TracerLib;
 import com.jitlogic.zorka.core.spy.ltracer.TraceHandler;
 import com.jitlogic.zorka.core.spy.tuner.TracerTuner;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -69,6 +71,9 @@ public class STraceHandler extends TraceHandler {
     public static final long TF_SUBMIT_METHOD = ((long)TraceRecordFlags.TF_SUBMIT_METHOD) << TF_BITS;
     public static final long TF_DROP_TRACE    = ((long)TraceRecordFlags.TF_DROP_TRACE) << TF_BITS;
     public static final long TF_ERROR_MARK    = ((long)TraceRecordFlags.TF_ERROR_MARK) << TF_BITS;
+
+    /** Maximum nesting of lists and maps in an attribute value; a deeper one (or a cycle) is stored as text. */
+    private static final int MAX_ATTR_DEPTH = 64;
 
 
 
@@ -370,9 +375,8 @@ public class STraceHandler extends TraceHandler {
     public void newAttr(int traceId, int attrId, Object attrVal) {
         if (stackPos == 0) return;
 
-        if (attrVal instanceof String && ((String)attrVal).length() > maxAttrLen) {
-            attrVal = ((String)attrVal).substring(0, maxAttrLen-3) + "...";
-        }
+        // Convert before writing anything: a failure must not leave a header without a value.
+        attrVal = truncAttr(writableAttr(attrVal));
         if (traceId >= 0) {
             writeUInt(TAG_BASE, TAG_TRACE_ATTR);
             writeUInt(ARR_BASE, 3);
@@ -384,6 +388,55 @@ public class STraceHandler extends TraceHandler {
         stack[stackPos-W0_OFF] |= TF_SUBMIT_METHOD; // TODO submit force behavior is controlled by API, make this thing configurable as in LTracer
         writeUInt(UINT_BASE,attrId);
         writeObject(attrVal);
+    }
+
+    /**
+     * Returns an equivalent of an attribute value that {@link #writeObject} can write without calling application code:
+     * supported scalars as they are, lists and maps as copies, anything else as text. If a list or a map cannot be
+     * copied, the whole value becomes text. Never throws.
+     */
+    private static Object writableAttr(Object value) {
+        try {
+            return writableCopy(value, 0);
+        } catch (Throwable e) {
+            return "" + ZorkaUtil.castString(value);
+        }
+    }
+
+    /** Does the conversion of {@link #writableAttr}; may throw on a broken or too deeply nested list or map. */
+    private static Object writableCopy(Object value, int depth) {
+        if (value == null || value instanceof String || value instanceof Boolean
+                || value == CBOR.BREAK || value == CBOR.UNKNOWN) {
+            return value;
+        }
+
+        Class<?> c = value.getClass();
+        if (c == Byte.class || c == Short.class || c == Integer.class || c == Long.class
+                || c == Float.class || c == Double.class) {
+            return value;
+        }
+
+        if (!(value instanceof List || value instanceof Map)) {
+            return "" + ZorkaUtil.castString(value);
+        }
+
+        if (depth >= MAX_ATTR_DEPTH) {
+            throw new IllegalStateException("Attribute value nested too deeply");
+        }
+
+        if (value instanceof List) {
+            List<Object> list = new ArrayList<Object>();
+            for (Object item : (List<?>) value) {
+                list.add(writableCopy(item, depth + 1));
+            }
+            return list;
+        }
+
+        Map<Object, Object> map = new LinkedHashMap<Object, Object>();
+        for (Map.Entry<?, ?> e : ((Map<?, ?>) value).entrySet()) {
+            map.put(writableCopy(e.getKey(), depth + 1), writableCopy(e.getValue(), depth + 1));
+        }
+        return map;
     }
 
     @Override
@@ -700,7 +753,7 @@ public class STraceHandler extends TraceHandler {
         } else if (obj == CBOR.UNKNOWN) {
             write(CBOR.UNKNOWN_CODE);
         } else {
-            throw new RuntimeException("Unsupported data type: " + c);
+            writeString("" + ZorkaUtil.castString(obj));
         }
     }
 }
