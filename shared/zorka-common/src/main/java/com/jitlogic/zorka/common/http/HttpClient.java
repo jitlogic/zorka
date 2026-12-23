@@ -108,6 +108,11 @@ public class HttpClient implements HttpHandler, Closeable {
                 output.flush();
                 HttpDecoder decoder = new HttpDecoder(socket.getInputStream(), config);
                 HttpMessage msg = decoder.decodeResponse(req.getMethod());
+                // An interim response (1xx, RFC 9110, 15.2) is not the answer: skip it and read the final
+                // response that follows on the same connection. 101 Switching Protocols is returned as it is.
+                while (msg.getStatus() >= 100 && msg.getStatus() < 200 && msg.getStatus() != 101) {
+                    msg = decoder.decodeResponse(req.getMethod());
+                }
                 evtCalls.logCall();
                 if (decoder.isStreamEnded() || !msg.keepsConnection()) close(); // the next call connects again
                 return msg;

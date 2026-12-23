@@ -22,6 +22,8 @@ import static org.junit.Assert.*;
  * (<code>Connection: close</code>, or HTTP/1.0 without keep-alive), else used for the next call (RFC 9112, 9.3).
  * The server writes its answers by hand, as the agent's server chooses its <code>Connection</code> header itself.
  * Each client has one try per call, so a request sent on a connection the server has ended fails the call.
+ * Interim responses (1xx, RFC 9110, 15.2) before the final one are skipped: the call returns the final response,
+ * except for 101 Switching Protocols, which is returned as it is.
  */
 public class HttpClientConnectionCloseUnitTest {
 
@@ -141,5 +143,31 @@ public class HttpClientConnectionCloseUnitTest {
     @Test(timeout = 15000)
     public void keepsTheHttp10ConnectionWithKeepAlive() throws Exception {
         twoCalls("HTTP/1.0 200 OK\r\nConnection: keep-alive\r\n", false, 1);
+    }
+
+    @Test(timeout = 15000)
+    public void skipsA102ProcessingBeforeTheAnswer() throws Exception {
+        twoCalls("HTTP/1.1 102 Processing\r\n\r\nHTTP/1.1 200 OK\r\n", false, 1);
+    }
+
+    @Test(timeout = 15000)
+    public void skipsSeveralInterimResponsesWithFieldsBeforeTheAnswer() throws Exception {
+        twoCalls("HTTP/1.1 100 Continue\r\n\r\n"
+                + "HTTP/1.1 103 Early Hints\r\nLink: </style.css>; rel=preload\r\n\r\n"
+                + "HTTP/1.1 200 OK\r\n", false, 1);
+    }
+
+    @Test(timeout = 15000)
+    public void returns101SwitchingProtocolsAsItIs() throws Exception {
+        HttpConfig config = new HttpConfig();
+        config.setMaxRetries(1);
+        int port = startServer("HTTP/1.1 101 Switching Protocols\r\n", true);
+        HttpClient client = new HttpClient(config, "http://127.0.0.1:" + port + "/", new MethodCallStatistics());
+        try {
+            assertEquals(101, client.handle(HttpMessage.GET("/")).getStatus());
+        } finally {
+            client.close();
+        }
+        assertEquals("requests", 1, requests.get());
     }
 }

@@ -119,6 +119,8 @@ Zorka 3.0.0 (unreleased)
 * the agent's HTTP server answers `HEAD` without a body, and sends none with a 204 or 304 either (the body stayed in front
   of the next answer on a kept-alive connection); the agent's HTTP client does not wait for the body of an answer to
   `HEAD`;
+* the agent's HTTP client skips interim responses (`100`, `102`, `103`): it took them for the answer, and each later call on
+  the connection got the answer to the one before;
 * Modules `http`, `apache/catalina` and `apache/tomcat`: generic servlets record `STATUS`/`USER` (status, user and error
   marking work), `REDIRECT` is set, outgoing catalina headers keep their first value, `http.headers.include`/`.exclude`/
   `.maxlen` apply, `http.threads` and `tomcat.thread_util` return numbers; `http.sla` is gone;
