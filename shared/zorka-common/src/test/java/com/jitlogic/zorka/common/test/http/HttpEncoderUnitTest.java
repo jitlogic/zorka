@@ -40,6 +40,17 @@ public class HttpEncoderUnitTest {
     }
 
     @Test
+    public void noBodyIsWrittenAfterA204Or304() throws Exception {
+        for (int status : new int[] { 204, 304 }) {
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            new HttpEncoder(new HttpConfig(), "", baos).handle(HttpMessage.RESP(status, "hello"));
+            String resp = new String(baos.toByteArray(), "US-ASCII");
+            assertTrue(resp, resp.startsWith("HTTP/1.1 " + status + " "));
+            assertTrue("a body after the blank line: " + resp, resp.endsWith("\r\n\r\n"));
+        }
+    }
+
+    @Test
     public void missingReasonPhraseIsFilledFromStatus() throws Exception {
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         new HttpEncoder(new HttpConfig(), "", baos).handle(HttpMessage.RESP(404, "Page not found."));

@@ -314,6 +314,47 @@ public class HttpServerConnectionUnitTest {
         }
     }
 
+    @Test(timeout = 15000)
+    public void headAnswerHasNoBodyAndTheNextAnswerOnTheConnectionIsComplete() throws Exception {
+        Socket s = connect(HANDLER);
+        try {
+            send(s, "HEAD /ok HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+            String head = readHead(s.getInputStream());
+            assertTrue(head, head.startsWith("HTTP/1.1 200 "));
+            assertTrue(head, head.contains("\r\nContent-Length: 5\r\n"));
+
+            send(s, "GET /ok HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+            String resp = readResponse(s.getInputStream());
+            assertTrue(resp, resp.startsWith("HTTP/1.1 200 "));
+            assertTrue(resp, resp.endsWith("hello"));
+        } finally {
+            s.close();
+        }
+        assertEquals(1, executor.connections.get());
+    }
+
+    @Test(timeout = 15000)
+    public void headOfAFailingHandlerIsAnsweredWithoutBody() throws Exception {
+        MemoryTrapper trapper = new MemoryTrapper();
+        ZorkaTrapper oldTrapper = ZorkaLoggerFactory.getInstance().swapTrapper(trapper);
+        trapper.drain(); // a swap hands over what the old memory trapper held
+        Socket s = connect(HANDLER);
+        try {
+            send(s, "HEAD /boom HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+            String head = readHead(s.getInputStream());
+            assertTrue(head, head.startsWith("HTTP/1.1 500 "));
+            assertTrue(head, head.contains("\r\nConnection: close\r\n"));
+            assertTrue(head, bodyLength(head) > 0);
+            assertEof(s.getInputStream(), 1000);
+            assertTrue("the connection did not end", executor.done.await(5, TimeUnit.SECONDS));
+            assertTrue("escaped run(): " + executor.escaped, executor.escaped.isEmpty());
+        } finally {
+            s.close();
+            trapper.drain();
+            ZorkaLoggerFactory.getInstance().swapTrapper(oldTrapper);
+        }
+    }
+
     /** A line of {@code len} bytes (CR and LF not counted): the prefix, 'a' padding, then the suffix. */
     private static String line(String prefix, String suffix, int len) {
         StringBuilder sb = new StringBuilder(len).append(prefix);

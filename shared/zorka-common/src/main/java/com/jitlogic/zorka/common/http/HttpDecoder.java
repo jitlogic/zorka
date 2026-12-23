@@ -36,6 +36,8 @@ public class HttpDecoder {
     boolean chunked = false;
     /** The body of the message being decoded is all that is left of the stream. */
     private boolean bodyToEnd = false;
+    /** The message being decoded has no body: the answer to HEAD, or a 1xx, 204 or 304 response, whatever its headers say. */
+    private boolean noBody = false;
     /** Bytes of the header and trailer lines of the message being decoded, their CR LF included. */
     private int fieldsSize = 0;
 
@@ -50,7 +52,7 @@ public class HttpDecoder {
         this.maxHeaders = config.getMaxHeadersSize();
     }
 
-    private void parseResponseLine() {
+    private void parseResponseLine(HttpMethod requestMethod) {
         String line = reader.readLine();
         if (log.isDebugEnabled()) log.debug("RES: " + line);
         Matcher m = RE_RESP_LINE.matcher(line);
@@ -58,6 +60,8 @@ public class HttpDecoder {
             httpMessage.setVersion(m.group(1));
             httpMessage.setStatus(Integer.parseInt(m.group(2)));
             httpMessage.setStatusLine(m.group(3));
+            // The answer to HEAD carries the headers of the GET, not its body (RFC 9110, 9.3.2).
+            noBody = requestMethod == HttpMethod.HEAD || emptyBodyExpected(httpMessage.getStatus());
         } else {
             throw new HttpException("Error decoding HTTP message", 400, MALFORMED_MSG, line, null);
         }
@@ -142,7 +146,6 @@ public class HttpDecoder {
             line = reader.readLine();
         }
         // A response without a body may name the size of the full document (RFC 9110, 8.6).
-        boolean noBody = emptyBodyExpected(httpMessage.getStatus());
         this.contentLength = chunked || noBody ? 0 : processContentLength(cl);
         // A response that names no length ends with the connection; a request without one has no body (RFC 9112, 6.3).
         this.bodyToEnd = httpMessage.isResponse() && !noBody && cl == null && !transferEncoding;
@@ -159,22 +162,41 @@ public class HttpDecoder {
         }
     }
 
+    /**
+     * Decodes a request, or a response whose request method is not known.
+     *
+     * @param isResponse true for a response
+     */
     public HttpMessage decode(boolean isResponse) {
+        return decodeMessage(isResponse, null);
+    }
+
+    /**
+     * Decodes the response to a request.
+     *
+     * @param requestMethod the method of the request answered, null if unknown; the answer to HEAD has no body
+     */
+    public HttpMessage decodeResponse(HttpMethod requestMethod) {
+        return decodeMessage(true, requestMethod);
+    }
+
+    private HttpMessage decodeMessage(boolean isResponse, HttpMethod requestMethod) {
         chunked = false;
         contentLength = 0;
         bodyToEnd = false;
+        noBody = false;
         fieldsSize = 0;
         httpMessage = new HttpMessage(isResponse);
 
         if (!isResponse) {
             parseRequestLine();
         } else {
-            parseResponseLine();
+            parseResponseLine(requestMethod);
         }
 
         parseHeaders();
 
-        if (emptyBodyExpected(httpMessage.getStatus())) { // 1xx, 204 and 304 responses, whatever their headers say
+        if (noBody) {
             return httpMessage;
         }
 

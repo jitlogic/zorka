@@ -119,7 +119,11 @@ public class HttpEncoder implements HttpHandler {
         write(hdr + CRLF);
     }
 
-    private void body(byte[] b) {
+    /**
+     * Writes the Content-Length of the body, then the body, unless the message has none: the Content-Length still
+     * tells the size of the body that a GET would have had.
+     */
+    private void body(byte[] b, boolean noBody) {
 
         if (b == null) b = new byte[0];
 
@@ -130,7 +134,7 @@ public class HttpEncoder implements HttpHandler {
 
         finishHeaders();
 
-        if (b.length > 0) write(b);
+        if (b.length > 0 && !noBody) write(b);
 
         state |= BODY_SENT;
     }
@@ -170,15 +174,29 @@ public class HttpEncoder implements HttpHandler {
     }
 
     /**
-     * Writes a message.
+     * Writes a message, when the method of the request it answers is not known.
      *
      * @param keepAlive false forces <code>Connection: close</code> (the peer asked for it, or the message is an error answer)
      * @return true if the connection may stay open after this message: the caller must close it otherwise
      */
     public boolean encode(HttpMessage m, boolean keepAlive) {
+        return encode(m, keepAlive, null);
+    }
+
+    /**
+     * Writes a message.
+     *
+     * @param keepAlive false forces <code>Connection: close</code> (the peer asked for it, or the message is an error answer)
+     * @param requestMethod the method of the request this response answers, null if unknown; the answer to HEAD has no body
+     * @return true if the connection may stay open after this message: the caller must close it otherwise
+     */
+    public boolean encode(HttpMessage m, boolean keepAlive, HttpMethod requestMethod) {
         // Per-message state: a kept-alive connection reuses this encoder for the next message.
         state = 0;
         keepAliveWanted = keepAlive;
+
+        // A response to HEAD has no content (RFC 9110, 9.3.2), and neither has a 1xx, 204 or 304 (15.3.5, 15.4.5).
+        boolean noBody = m.isResponse() && (requestMethod == HttpMethod.HEAD || emptyBodyExpected(m.getStatus()));
 
         if (m.isResponse()) {
             responseLine(m.getVersion(), m.getStatus(), m.getStatusLine());
@@ -192,7 +210,7 @@ public class HttpEncoder implements HttpHandler {
             }
         }
 
-        body(m.getBody());
+        body(m.getBody(), noBody);
         return keepAlive && !gsf(CONNECTION_CLOSE);
     }
 

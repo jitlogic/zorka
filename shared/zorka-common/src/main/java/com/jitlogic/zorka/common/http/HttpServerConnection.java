@@ -46,14 +46,15 @@ public class HttpServerConnection implements Runnable {
                         log.debug("Malformed request", ex);
                         int status = ex.getStatus() >= 400 && ex.getStatus() <= 599 ? ex.getStatus() : 400;
                         String line = ex.getStatusLine();
-                        answerAndClose(e, os, status, line == null || line.isEmpty() ? ex.getMessage() : ex.getMessage() + ": " + line);
+                        // The method of the request is not known: the answer keeps its body.
+                        answerAndClose(e, os, null, status, line == null || line.isEmpty() ? ex.getMessage() : ex.getMessage() + ": " + line);
                     }
                     return;
                 } catch (HttpClosedException ex) {
                     return;
                 } catch (RuntimeException ex) {
                     log.error("Error decoding HTTP request", ex);
-                    answerAndClose(e, os, 500, "Internal server error");
+                    answerAndClose(e, os, null, 500, "Internal server error");
                     return;
                 }
                 if (mi == null) return;
@@ -64,13 +65,13 @@ public class HttpServerConnection implements Runnable {
                     if (mo == null) throw new IllegalStateException("No response from the HTTP handler");
                 } catch (RuntimeException ex) {
                     log.error("Error handling " + mi.getMethod() + " " + mi.getUri(), ex);
-                    answerAndClose(e, os, 500, "Internal server error");
+                    answerAndClose(e, os, mi.getMethod(), 500, "Internal server error");
                     return;
                 }
 
                 boolean open;
                 try {
-                    open = e.encode(mo, mi.keepsConnection());
+                    open = e.encode(mo, mi.keepsConnection(), mi.getMethod());
                     os.flush();
                 } catch (RuntimeException ex) {
                     // The response may be half written: nothing more to say to this client.
@@ -99,10 +100,14 @@ public class HttpServerConnection implements Runnable {
         }
     }
 
-    /** Sends a plain-text error response with <code>Connection: close</code>, then closes the connection. */
-    private void answerAndClose(HttpEncoder e, OutputStream os, int status, String message) {
+    /**
+     * Sends a plain-text error response with <code>Connection: close</code>, then closes the connection.
+     *
+     * @param requestMethod the method of the request answered, null if it could not be decoded
+     */
+    private void answerAndClose(HttpEncoder e, OutputStream os, HttpMethod requestMethod, int status, String message) {
         try {
-            e.encode(HttpMessage.RESP(status, message), false);
+            e.encode(HttpMessage.RESP(status, message), false, requestMethod);
             os.flush();
         } catch (IOException ex) {
             log.error("I/O error", ex);

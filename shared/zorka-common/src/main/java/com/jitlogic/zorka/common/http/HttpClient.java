@@ -107,7 +107,7 @@ public class HttpClient implements HttpHandler, Closeable {
                 new HttpEncoder(config, baseUri, output).handle(req);
                 output.flush();
                 HttpDecoder decoder = new HttpDecoder(socket.getInputStream(), config);
-                HttpMessage msg = decoder.decode(true);
+                HttpMessage msg = decoder.decodeResponse(req.getMethod());
                 evtCalls.logCall();
                 if (decoder.isStreamEnded() || !msg.keepsConnection()) close(); // the next call connects again
                 return msg;
