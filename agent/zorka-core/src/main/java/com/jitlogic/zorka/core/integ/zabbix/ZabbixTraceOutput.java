@@ -30,6 +30,7 @@ import java.util.concurrent.TimeUnit;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.*;
 import com.jitlogic.zorka.common.util.ZorkaAsyncThread;
+import com.jitlogic.zorka.common.util.ZorkaUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -333,7 +334,7 @@ public class ZabbixTraceOutput extends ZorkaAsyncThread<SymbolicRecord> implemen
 				String attrName = symbolRegistry.symbolName(entry.getKey());
 				
 				if (attrName.equals("URI")) {
-					keySuffix = "frontends." + String.valueOf(entry.getValue());
+					keySuffix = "frontends." + ZorkaUtil.castString(entry.getValue());
 				}
 			}
 		}
