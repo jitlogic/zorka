@@ -25,6 +25,7 @@ import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
+import com.jitlogic.zorka.instrument.db.DbParams;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +33,9 @@ import java.util.List;
 /**
  * JDBC (Module {@code jdbc}, Probe Group {@code jdbc}): one {@code db} Span and one call of
  * {@code db.client.operation.duration} per outermost execution, commit and rollback of any driver behind any pool.
+ *
+ * <p>With {@code sql.params=yes} the Spans carry the bind values of their statement ({@link JdbcParamsProbes}). The
+ * Optional Probe Group {@code jdbc.rows} counts the rows read from each result set ({@link JdbcRowsProbes}).</p>
  *
  * <p>Probes of upper layers (templates, mappers, repositories) put attributes on those Spans with the logical
  * operation of the current thread, {@link #opBegin} and {@link #opEnd}.</p>
@@ -79,6 +83,14 @@ public class JdbcModule extends AgentModule {
         operations = new JdbcOpContext(ctx.tracer(), active);
         if (active) {
             spanEnter.add(operations.span());
+        }
+        if (active && DbParams.enabled(cfg)) {
+            new JdbcParamsProbes(ctx, group, spanEnter);
+        }
+        // declared even when off, so that its switches are known
+        ProbeGroup rows = ctx.optionalGroup(JdbcRowsProbes.GROUP);
+        if (rows.enabled() && group.enabled()) {
+            new JdbcRowsProbes(ctx, rows, statements, spanEnter, executeReturn);
         }
         new JdbcProbes(ctx, group, statements, spanEnter, executeReturn, tags(cfg, group));
     }

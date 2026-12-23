@@ -1,4 +1,4 @@
-# Zorka agent templates for Zabbix 7.0: Zabbix families db.client.
+# Zorka agent templates for Zabbix 7.0: Zabbix families db.client, db.client.returned_rows.
 zabbix_export:
   version: '7.0'
   template_groups:
@@ -8,7 +8,7 @@ zabbix_export:
   - uuid: ab05b3c2c2b2436b85b00284067ef2e1
     template: Zorka db
     name: Zorka db
-    description: 'Zabbix families db.client. Passive checks: link either this template or "Zorka db active", never both.'
+    description: 'Zabbix families db.client, db.client.returned_rows. Passive checks: link either this template or "Zorka db active", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -52,6 +52,10 @@ zabbix_export:
     - uuid: 355aad7b37034d09a911f0583c3fc1be
       name: db.client peak threads
       key: db.client.threads[]
+      history: 10d
+    - uuid: 56b1e485c4404e90bbb2cddfdc9f12fc
+      name: db.client.returned_rows returned rows
+      key: db.client.returned_rows.count[]
       history: 10d
     discovery_rules:
     - uuid: 70833df0abef45778b77ccf0ed3ac736
@@ -102,10 +106,21 @@ zabbix_export:
         name: db.client peak threads {#DB_SYSTEM_NAME} {#DB_NAMESPACE} {#DB_OPERATION_NAME} {#DB_COLLECTION_NAME} {#SERVER_ADDRESS}
         key: db.client.threads[{#DB_SYSTEM_NAME},{#DB_NAMESPACE},{#DB_OPERATION_NAME},{#DB_COLLECTION_NAME},{#SERVER_ADDRESS}]
         history: 10d
+    - uuid: 4af1c0963cf54820b5bcb60c51ed34b7
+      name: db.client.returned_rows discovery
+      key: db.client.returned_rows.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of db.client.returned_rows: db.system.name, db.namespace.'
+      item_prototypes:
+      - uuid: 06b9747dfd6f47eabd847e4dedec9304
+        name: db.client.returned_rows returned rows {#NAME} {#NAMESPACE}
+        key: db.client.returned_rows.count[{#NAME},{#NAMESPACE}]
+        history: 10d
   - uuid: a9c85c08ff5642a99a8faeca53968344
     template: Zorka db active
     name: Zorka db active
-    description: 'Zabbix families db.client. Active checks: link either this template or "Zorka db", never both.'
+    description: 'Zabbix families db.client, db.client.returned_rows. Active checks: link either this template or "Zorka db", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -157,6 +172,11 @@ zabbix_export:
       name: db.client peak threads
       type: ZABBIX_ACTIVE
       key: db.client.threads[]
+      history: 10d
+    - uuid: 5dffef64902c45399c54436c95a9ce5c
+      name: db.client.returned_rows returned rows
+      type: ZABBIX_ACTIVE
+      key: db.client.returned_rows.count[]
       history: 10d
     discovery_rules:
     - uuid: a8b9019b96204f32b7e0acc12067cdfa
@@ -215,4 +235,17 @@ zabbix_export:
         name: db.client peak threads {#DB_SYSTEM_NAME} {#DB_NAMESPACE} {#DB_OPERATION_NAME} {#DB_COLLECTION_NAME} {#SERVER_ADDRESS}
         type: ZABBIX_ACTIVE
         key: db.client.threads[{#DB_SYSTEM_NAME},{#DB_NAMESPACE},{#DB_OPERATION_NAME},{#DB_COLLECTION_NAME},{#SERVER_ADDRESS}]
+        history: 10d
+    - uuid: 2d9efa3d1bd64741a25a538cf4855d1e
+      name: db.client.returned_rows discovery
+      type: ZABBIX_ACTIVE
+      key: db.client.returned_rows.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of db.client.returned_rows: db.system.name, db.namespace.'
+      item_prototypes:
+      - uuid: f2c791b60a9b4053a831c75b150d24d1
+        name: db.client.returned_rows returned rows {#NAME} {#NAMESPACE}
+        type: ZABBIX_ACTIVE
+        key: db.client.returned_rows.count[{#NAME},{#NAMESPACE}]
         history: 10d

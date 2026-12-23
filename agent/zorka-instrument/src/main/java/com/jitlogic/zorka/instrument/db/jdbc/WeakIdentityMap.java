@@ -103,6 +103,15 @@ final class WeakIdentityMap<V> {
         }
     }
 
+    /** Takes a key out. @return its value, or null when it had none: of callers that race, one gets it */
+    V remove(Object key) {
+        V ret = key != null ? map.remove(new Lookup(key)) : null;
+        if (ret != null) {
+            size.decrementAndGet();
+        }
+        return ret;
+    }
+
     private void expunge() {
         Reference<?> ref;
         while ((ref = queue.poll()) != null) {

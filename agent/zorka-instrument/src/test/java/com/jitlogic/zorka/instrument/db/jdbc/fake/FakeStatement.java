@@ -23,6 +23,7 @@ import java.sql.SQLException;
 class FakeStatement extends AbstractFakeStatement {
 
     private int batch;
+    private ResultSet current;
 
     FakeStatement(FakeConnection connection) {
         super(connection);
@@ -31,13 +32,29 @@ class FakeStatement extends AbstractFakeStatement {
     @Override
     public boolean execute(String sql) throws SQLException {
         connection.executed();
+        current = connection.result();
         return true;
     }
 
     @Override
     public ResultSet executeQuery(String sql) throws SQLException {
         connection.executed();
-        return null;
+        current = connection.result();
+        // as HSQLDB does, by its own public method
+        return getResultSet();
+    }
+
+    @Override
+    public ResultSet getResultSet() {
+        return current;
+    }
+
+    /** Closes its result set, as drivers do. */
+    @Override
+    public void close() throws SQLException {
+        if (current != null) {
+            current.close();
+        }
     }
 
     @Override

@@ -23,7 +23,8 @@ import java.util.List;
 
 /**
  * What is known about a statement: its connection, the SQL it was prepared with and the batch collected so far. Only
- * the batch changes; it is not synchronized, as one thread at a time uses a statement.
+ * the batch and the mark of the last execution change; it is not synchronized, as one thread at a time uses a
+ * statement.
  */
 public final class StatementInfo {
 
@@ -38,6 +39,8 @@ public final class StatementInfo {
     private List<String> batchTexts;
     /** Operation all texts of the batch have in common; null before the first text and once they differ. */
     private String textOperation;
+    private boolean executed;
+    private String executedSql;
 
     /** @param sql text the statement was prepared with; null for a plain or unknown one */
     StatementInfo(ConnectionInfo connection, String sql) {
@@ -58,6 +61,28 @@ public final class StatementInfo {
     /** @return {@code db.operation.name} of {@link #sql()}; {@code other} without one */
     public String operation() {
         return operation;
+    }
+
+    /** The statement's own execution has returned: a result set it hands out now is that execution's. */
+    void executed(String text) {
+        executed = true;
+        executedSql = text;
+    }
+
+    /** An execution of the statement begins: what it hands out until it returns is not the earlier one's. */
+    void executing() {
+        executed = false;
+        executedSql = null;
+    }
+
+    /** @return true when the statement's last execution, as the outermost one, has returned */
+    boolean isExecuted() {
+        return executed;
+    }
+
+    /** @return the text of that execution, which {@link #sql()} does not have for a plain statement; may be null */
+    String executedSql() {
+        return executedSql;
     }
 
     /** @return number of {@code addBatch} calls since the last execution or {@code clearBatch} */

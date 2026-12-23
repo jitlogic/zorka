@@ -135,4 +135,19 @@ public class WeakIdentityMapUnitTest {
         assertEquals(held, map.size());
         assertTrue("held " + held, held > 3990 && held <= 4000);
     }
+
+    @Test
+    public void removeGivesTheValueOnce() {
+        WeakIdentityMap<String> map = new WeakIdentityMap<String>(1);
+        Object key = new Object(), other = new Object();
+        map.put(key, "a");
+        assertNull(map.remove(other));
+        assertNull(map.remove(null));
+        assertEquals("a", map.remove(key));
+        assertNull(map.remove(key));
+        assertNull(map.get(key));
+        assertEquals(0, map.size());
+        map.put(other, "b");
+        assertEquals("the room is free again", "b", map.get(other));
+    }
 }

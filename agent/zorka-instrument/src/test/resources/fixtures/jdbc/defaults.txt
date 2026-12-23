@@ -1,0 +1,184 @@
+prop tracer = yes
+group jdbc optional=no enabled=yes
+group jdbc.rows optional=yes enabled=no
+metric call db.client.operation.duration unit=s zabbix=db.client labels=db.system.name,db.namespace,db.operation.name,db.collection.name,server.address group=jdbc
+requires tracer
+sdef JDBC_ADD_BATCH chain RETURN: custom
+sdef JDBC_ADD_BATCH chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDBC_ADD_BATCH group jdbc
+sdef JDBC_ADD_BATCH guard jdbc.batch
+sdef JDBC_ADD_BATCH match 500: java.sql.Statement/addBatch  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_ADD_BATCH probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_ADD_BATCH probe ENTER SpyTimeProbe(T1)
+sdef JDBC_ADD_BATCH probe ERROR SpyTimeProbe(T2)
+sdef JDBC_ADD_BATCH probe RETURN SpyTimeProbe(T2)
+sdef JDBC_ADD_BATCH_SQL chain RETURN: custom
+sdef JDBC_ADD_BATCH_SQL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDBC_ADD_BATCH_SQL group jdbc
+sdef JDBC_ADD_BATCH_SQL guard jdbc.batch
+sdef JDBC_ADD_BATCH_SQL match 500: java.sql.Statement/addBatch  (Ljava/lang/String;**)**, [a=0x0001,f=0x101c]
+sdef JDBC_ADD_BATCH_SQL probe ENTER SpyArgProbe(SQL, 1)
+sdef JDBC_ADD_BATCH_SQL probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_ADD_BATCH_SQL probe ENTER SpyTimeProbe(T1)
+sdef JDBC_ADD_BATCH_SQL probe ERROR SpyTimeProbe(T2)
+sdef JDBC_ADD_BATCH_SQL probe RETURN SpyTimeProbe(T2)
+sdef JDBC_CLEAR_BATCH chain RETURN: custom
+sdef JDBC_CLEAR_BATCH chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDBC_CLEAR_BATCH group jdbc
+sdef JDBC_CLEAR_BATCH guard jdbc.batch
+sdef JDBC_CLEAR_BATCH match 500: java.sql.Statement/clearBatch  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_CLEAR_BATCH probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_CLEAR_BATCH probe ENTER SpyTimeProbe(T1)
+sdef JDBC_CLEAR_BATCH probe ERROR SpyTimeProbe(T2)
+sdef JDBC_CLEAR_BATCH probe RETURN SpyTimeProbe(T2)
+sdef JDBC_CONNECT chain ENTER: custom
+sdef JDBC_CONNECT chain ERROR: custom
+sdef JDBC_CONNECT chain RETURN: custom
+sdef JDBC_CONNECT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDBC_CONNECT group jdbc
+sdef JDBC_CONNECT match 500: java.sql.Driver/connect  (Ljava/lang/String;Ljava/util/Properties;**)**, [a=0x0001,f=0x101c]
+sdef JDBC_CONNECT probe ENTER SpyArgProbe(URL, 1)
+sdef JDBC_CONNECT probe ENTER SpyTimeProbe(T1)
+sdef JDBC_CONNECT probe ERROR SpyTimeProbe(T2)
+sdef JDBC_CONNECT probe RETURN SpyReturnProbe(RESULT)
+sdef JDBC_CONNECT probe RETURN SpyTimeProbe(T2)
+sdef JDBC_CREATE_STMT chain ENTER: custom
+sdef JDBC_CREATE_STMT chain ERROR: custom
+sdef JDBC_CREATE_STMT chain RETURN: custom
+sdef JDBC_CREATE_STMT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDBC_CREATE_STMT group jdbc
+sdef JDBC_CREATE_STMT match 500: java.sql.Connection/createStatement  (**)**, [a=0x0001,f=0x101c]
+sdef JDBC_CREATE_STMT probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_CREATE_STMT probe ENTER SpyTimeProbe(T1)
+sdef JDBC_CREATE_STMT probe ERROR SpyTimeProbe(T2)
+sdef JDBC_CREATE_STMT probe RETURN SpyReturnProbe(RESULT)
+sdef JDBC_CREATE_STMT probe RETURN SpyTimeProbe(T2)
+sdef JDBC_DS_CONNECT chain ENTER: custom
+sdef JDBC_DS_CONNECT chain ERROR: custom
+sdef JDBC_DS_CONNECT chain RETURN: custom
+sdef JDBC_DS_CONNECT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDBC_DS_CONNECT group jdbc
+sdef JDBC_DS_CONNECT match 500: javax.sql.DataSource/getConnection  (**)**, [a=0x0001,f=0x101c]
+sdef JDBC_DS_CONNECT match 500: org.apache.tomcat.jdbc.pool.DataSourceProxy/getConnection  (**)**, [a=0x0001,f=0x0019]
+sdef JDBC_DS_CONNECT probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_DS_CONNECT probe ENTER SpyTimeProbe(T1)
+sdef JDBC_DS_CONNECT probe ERROR SpyTimeProbe(T2)
+sdef JDBC_DS_CONNECT probe RETURN SpyReturnProbe(RESULT)
+sdef JDBC_DS_CONNECT probe RETURN SpyTimeProbe(T2)
+sdef JDBC_EXEC chain ENTER: custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | custom | custom
+sdef JDBC_EXEC chain ERROR: custom
+sdef JDBC_EXEC chain RETURN: custom
+sdef JDBC_EXEC chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef JDBC_EXEC group jdbc
+sdef JDBC_EXEC guard jdbc
+sdef JDBC_EXEC match 500: java.sql.Statement/execute  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_EXEC match 500: java.sql.Statement/executeLargeUpdate  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_EXEC match 500: java.sql.Statement/executeQuery  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_EXEC match 500: java.sql.Statement/executeUpdate  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_EXEC probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_EXEC probe ENTER SpyTimeProbe(T1)
+sdef JDBC_EXEC probe ERROR SpyReturnProbe(ERR)
+sdef JDBC_EXEC probe ERROR SpyTimeProbe(T2)
+sdef JDBC_EXEC probe RETURN SpyReturnProbe(ROWS)
+sdef JDBC_EXEC probe RETURN SpyTimeProbe(T2)
+sdef JDBC_EXEC_BATCH chain ENTER: custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | custom | custom
+sdef JDBC_EXEC_BATCH chain ERROR: custom | custom
+sdef JDBC_EXEC_BATCH chain RETURN: custom | custom
+sdef JDBC_EXEC_BATCH chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef JDBC_EXEC_BATCH group jdbc
+sdef JDBC_EXEC_BATCH guard jdbc
+sdef JDBC_EXEC_BATCH match 500: java.sql.Statement/executeBatch  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_EXEC_BATCH match 500: java.sql.Statement/executeLargeBatch  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_EXEC_BATCH probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_EXEC_BATCH probe ENTER SpyTimeProbe(T1)
+sdef JDBC_EXEC_BATCH probe ERROR SpyReturnProbe(ERR)
+sdef JDBC_EXEC_BATCH probe ERROR SpyTimeProbe(T2)
+sdef JDBC_EXEC_BATCH probe RETURN SpyReturnProbe(ROWS)
+sdef JDBC_EXEC_BATCH probe RETURN SpyTimeProbe(T2)
+sdef JDBC_EXEC_SQL chain ENTER: custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | custom | custom
+sdef JDBC_EXEC_SQL chain ERROR: custom
+sdef JDBC_EXEC_SQL chain RETURN: custom
+sdef JDBC_EXEC_SQL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef JDBC_EXEC_SQL group jdbc
+sdef JDBC_EXEC_SQL guard jdbc
+sdef JDBC_EXEC_SQL match 500: java.sql.Statement/execute  (Ljava/lang/String;**)**, [a=0x0001,f=0x101c]
+sdef JDBC_EXEC_SQL match 500: java.sql.Statement/executeLargeUpdate  (Ljava/lang/String;**)**, [a=0x0001,f=0x101c]
+sdef JDBC_EXEC_SQL match 500: java.sql.Statement/executeQuery  (Ljava/lang/String;**)**, [a=0x0001,f=0x101c]
+sdef JDBC_EXEC_SQL match 500: java.sql.Statement/executeUpdate  (Ljava/lang/String;**)**, [a=0x0001,f=0x101c]
+sdef JDBC_EXEC_SQL probe ENTER SpyArgProbe(SQL, 1)
+sdef JDBC_EXEC_SQL probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_EXEC_SQL probe ENTER SpyTimeProbe(T1)
+sdef JDBC_EXEC_SQL probe ERROR SpyReturnProbe(ERR)
+sdef JDBC_EXEC_SQL probe ERROR SpyTimeProbe(T2)
+sdef JDBC_EXEC_SQL probe RETURN SpyReturnProbe(ROWS)
+sdef JDBC_EXEC_SQL probe RETURN SpyTimeProbe(T2)
+sdef JDBC_PREPARE chain ENTER: custom
+sdef JDBC_PREPARE chain ERROR: custom
+sdef JDBC_PREPARE chain RETURN: custom
+sdef JDBC_PREPARE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDBC_PREPARE group jdbc
+sdef JDBC_PREPARE match 500: java.sql.Connection/prepareCall  (Ljava/lang/String;**)**, [a=0x0001,f=0x101c]
+sdef JDBC_PREPARE match 500: java.sql.Connection/prepareStatement  (Ljava/lang/String;**)**, [a=0x0001,f=0x101c]
+sdef JDBC_PREPARE probe ENTER SpyArgProbe(SQL, 1)
+sdef JDBC_PREPARE probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_PREPARE probe ENTER SpyTimeProbe(T1)
+sdef JDBC_PREPARE probe ERROR SpyTimeProbe(T2)
+sdef JDBC_PREPARE probe RETURN SpyReturnProbe(RESULT)
+sdef JDBC_PREPARE probe RETURN SpyTimeProbe(T2)
+sdef JDBC_TX chain ENTER: GetterProcessor{attrChain=["methodName"], dstField="TX", srcField=".CTX"} | custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | custom | custom
+sdef JDBC_TX chain ERROR: custom
+sdef JDBC_TX chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef JDBC_TX group jdbc
+sdef JDBC_TX guard jdbc
+sdef JDBC_TX match 500: java.sql.Connection/commit  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_TX match 500: java.sql.Connection/rollback  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_TX probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_TX probe ENTER SpyTimeProbe(T1)
+sdef JDBC_TX probe ERROR SpyReturnProbe(ERR)
+sdef JDBC_TX probe ERROR SpyTimeProbe(T2)
+sdef JDBC_TX probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.ibm.db2.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.microsoft.sqlserver.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.mysql.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: net.sourceforge.jtds.jdbc.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: oracle.jdbc.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: oracle.sql.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: org.apache.derby.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: org.firebirdsql.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: org.h2.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: org.hsqldb.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: org.mariadb.jdbc.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: org.postgresql.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: org.sqlite.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger com.ibm.db2
+trigger com.ibm.ws.rsadapter.jdbc
+trigger com.microsoft.sqlserver.jdbc
+trigger com.mysql.cj
+trigger com.mysql.jdbc
+trigger com.zaxxer.hikari
+trigger java.sql.
+trigger javax.sql.
+trigger net.sourceforge.jtds
+trigger oracle.jdbc
+trigger oracle.ucp
+trigger org.apache.commons.dbcp2
+trigger org.apache.derby
+trigger org.apache.tomcat.jdbc.pool
+trigger org.firebirdsql
+trigger org.h2
+trigger org.hsqldb
+trigger org.mariadb.jdbc
+trigger org.postgresql
+trigger org.sqlite
+trigger org.vibur.dbcp

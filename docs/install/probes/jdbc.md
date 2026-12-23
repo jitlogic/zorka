@@ -26,7 +26,7 @@ runs inside `commit` or `executeBatch`.
 - Obsolete Module ids, each an alias of `jdbc` with one warning: `sql`, `jdbc/db2`, `jdbc/h2`, `jdbc/jtds`, `jdbc/mssql`, `jdbc/mysql`, `jdbc/oracle`, `jdbc/pgsql`, `jdbc/wasjdbc`.
 - Obsolete keys, ignored with one warning each: `sql.stats` and `sql.trace` (use `jdbc.instrument`), `sql.stats.mbean` (the metrics are `db.client.*`), `sql.trace.time` (`tracer.min.trace.time` applies).
 - Kept keys: `sql.tags` (default no) also counts every Span in the metric `zorka.tag.duration` by a tag of its SQL; `sql.tags.1.sql`, `sql.tags.2.sql`, … are regular expressions and `sql.tags.1`, `sql.tags.2`, … their tags (the last match wins), `sql.tags.0` is the tag of the rest (default `OTHER`; commits, rollbacks and calls of unknown SQL have it too).
-- Kept key `sql.params` (default no) is accepted without a warning and records nothing for JDBC at present: parameter values of SQL statements are not recorded. It does apply to CQL, see [cassandra](cassandra.md).
+- Kept key `sql.params` (default no): with `yes`, the Span of an execution carries the bind values of its statement as `db.query.parameter.<key>`. It needs tracing. Values are not masked: they can hold personal data and secrets, which the Spans in the collector then hold too. The key applies to CQL too, see [cassandra](cassandra.md).
 
 ## Libraries and Boot lines
 
@@ -47,12 +47,16 @@ runs inside `commit` or `executeBatch`.
 - Probe `JDBC_CREATE_STMT`: hooks `java.sql.Connection#createStatement`; remembers the connection of the returned statement.
 - Probe `JDBC_CONNECT`: hooks `java.sql.Driver#connect`; remembers the database of the returned connection, parsed from the URL.
 - Probe `JDBC_DS_CONNECT`: hooks `javax.sql.DataSource#getConnection` (and `org.apache.tomcat.jdbc.pool.DataSourceProxy#getConnection`); remembers the database of the returned connection: that of the driver's connection opened inside, else that of the JDBC URL the data source has.
+- Probe `JDBC_PARAM_SET` (only with `sql.params = yes`): hooks `setString`, `setNString`, `setInt`, `setLong`, `setShort`, `setByte`, `setBoolean`, `setDouble`, `setFloat`, `setBigDecimal`, `setDate`, `setTime`, `setTimestamp` and `setObject`, each with a parameter and a value, of `java.sql.PreparedStatement` (by index) and `java.sql.CallableStatement` (by name); remembers the value.
+- Probe `JDBC_PARAM_NULL` (only with `sql.params = yes`): hooks `setNull(parameter, sqlType)` of both interfaces; remembers a null.
+- Probe `JDBC_PARAM_CLEAR` (only with `sql.params = yes`): hooks `java.sql.PreparedStatement#clearParameters` and `#addBatch()`; forgets the values.
 
 ## Trace Types and attributes
 
 - Trace Type `db`; technology attribute `db.system.name` (from the JDBC URL, for example `postgresql`, `mysql`, `oracle.db`, `microsoft.sql_server`, `h2database`; `other_sql` when it is not known). Names are described in `install/common/names.md`.
 - Attributes `server.address`, `server.port` and `db.namespace`: host, port (when the URL has one) and database name, SID, service or file name without directory and extension (H2: with the path), parsed from the JDBC URL. The URL itself, user names, passwords and other connection properties are never recorded.
 - Attribute `db.query.text`: the SQL as executed, with its `?` placeholders; for a batch of texts, the distinct ones joined by `; `. Values that are written into the text by the application are part of it.
+- Attributes `db.query.parameter.<key>` (only with `sql.params = yes`): one per bound value, `<key>` the 0-based index of the parameter (`setString(1, …)` is `db.query.parameter.0`) or the name given to a `CallableStatement`. At most 32 values per statement, each cut to 256 characters. Strings, numbers, booleans, characters, dates and `java.time` values are recorded as their text, a null as `null`, any other object as its class name in brackets (its `toString()` is not called). Values stay with the statement until they are changed or `clearParameters()` is called; `addBatch()` forgets them, so Spans of batches, commits and rollbacks carry none.
 - Attribute `db.operation.name`: the first keyword of the SQL (`SELECT`, `INSERT`, `CALL`, …), `COMMIT`, `ROLLBACK`, `BATCH INSERT` for a batch of one operation, `BATCH` for a mixed one, `other` when it is not known.
 - Attribute `db.operation.batch.size`: the number of statements of a batch of two or more; a smaller batch is recorded as a plain execution.
 - Attribute `db.response.affected_rows`: the update count returned by `executeUpdate` and `executeLargeUpdate`, or the sum of the known counts a batch returned.
@@ -77,11 +81,12 @@ runs inside `commit` or `executeBatch`.
 
 ## Template
 
-- File `templates/zabbix7/zorka_db.yaml`; templates `Zorka db` and `Zorka db active`; items and discovery of the family `db.client` (calls, errors and times per system, namespace, operation, collection and server), shared by every database Module.
+- File `templates/zabbix7/zorka_db.yaml`; templates `Zorka db` and `Zorka db active`; items and discovery of the family `db.client` (calls, errors and times per system, namespace, operation, collection and server), shared by every database Module, and of the family `db.client.returned_rows` (Probe Group [jdbc.rows](jdbc.rows.md)).
 
 ## Limits
 
-- Not covered: connecting, preparing, fetching rows, closing and savepoints have no Span of their own; row counts of queries, parameter values and pool gauges are not recorded.
+- Not covered: connecting, preparing, closing and savepoints have no Span of their own; pool gauges are not recorded. Rows read by queries are counted by the Optional Probe Group [jdbc.rows](jdbc.rows.md) only.
+- With `sql.params = yes`, values of `setBytes`, streams, readers, `Blob`, `Clob`, `Array`, `Ref` and `SQLXML` are not recorded, nor are the other forms of setters (`setObject` with an SQL type, `setNull` with a type name, the `Calendar` forms) or the values of single entries of a batch. A parameter bound again in such a form keeps the value recorded before.
 - A pool rolls back a connection that is returned with an open transaction (HikariCP does): that `ROLLBACK` is recorded as any other. So is a statement that a driver or a pool runs by itself outside another call, such as a validity check or connection setup.
 - The WebSphere adapter is matched like any pool; the JNDI name of its data source is no longer recorded.
 - A pool whose connections are run-time proxies and that has no readable JDBC URL gets its database from the first statement on; an earlier commit has `other_sql`.

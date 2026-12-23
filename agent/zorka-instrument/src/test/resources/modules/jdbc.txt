@@ -1,5 +1,8 @@
+prop sql.params = yes
 group jdbc optional=no enabled=yes
+group jdbc.rows optional=yes enabled=yes
 metric call db.client.operation.duration unit=s zabbix=db.client labels=db.system.name,db.namespace,db.operation.name,db.collection.name,server.address group=jdbc
+metric counter db.client.response.returned_rows unit={row} zabbix=db.client.returned_rows labels=db.system.name,db.namespace group=jdbc.rows
 requires tracer
 sdef JDBC_ADD_BATCH chain RETURN: custom
 sdef JDBC_ADD_BATCH chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
@@ -63,9 +66,9 @@ sdef JDBC_DS_CONNECT probe ENTER SpyTimeProbe(T1)
 sdef JDBC_DS_CONNECT probe ERROR SpyTimeProbe(T2)
 sdef JDBC_DS_CONNECT probe RETURN SpyReturnProbe(RESULT)
 sdef JDBC_DS_CONNECT probe RETURN SpyTimeProbe(T2)
-sdef JDBC_EXEC chain ENTER: custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | custom | custom
+sdef JDBC_EXEC chain ENTER: custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | custom | custom | custom | custom
 sdef JDBC_EXEC chain ERROR: custom
-sdef JDBC_EXEC chain RETURN: custom
+sdef JDBC_EXEC chain RETURN: custom | custom
 sdef JDBC_EXEC chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
 sdef JDBC_EXEC group jdbc
 sdef JDBC_EXEC guard jdbc
@@ -77,11 +80,12 @@ sdef JDBC_EXEC probe ENTER SpyArgProbe(THIS, 0)
 sdef JDBC_EXEC probe ENTER SpyTimeProbe(T1)
 sdef JDBC_EXEC probe ERROR SpyReturnProbe(ERR)
 sdef JDBC_EXEC probe ERROR SpyTimeProbe(T2)
+sdef JDBC_EXEC probe RETURN SpyReturnProbe(RET)
 sdef JDBC_EXEC probe RETURN SpyReturnProbe(ROWS)
 sdef JDBC_EXEC probe RETURN SpyTimeProbe(T2)
-sdef JDBC_EXEC_BATCH chain ENTER: custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | custom | custom
+sdef JDBC_EXEC_BATCH chain ENTER: custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | custom | custom | custom | custom
 sdef JDBC_EXEC_BATCH chain ERROR: custom | custom
-sdef JDBC_EXEC_BATCH chain RETURN: custom | custom
+sdef JDBC_EXEC_BATCH chain RETURN: custom | custom | custom
 sdef JDBC_EXEC_BATCH chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
 sdef JDBC_EXEC_BATCH group jdbc
 sdef JDBC_EXEC_BATCH guard jdbc
@@ -91,11 +95,12 @@ sdef JDBC_EXEC_BATCH probe ENTER SpyArgProbe(THIS, 0)
 sdef JDBC_EXEC_BATCH probe ENTER SpyTimeProbe(T1)
 sdef JDBC_EXEC_BATCH probe ERROR SpyReturnProbe(ERR)
 sdef JDBC_EXEC_BATCH probe ERROR SpyTimeProbe(T2)
+sdef JDBC_EXEC_BATCH probe RETURN SpyReturnProbe(RET)
 sdef JDBC_EXEC_BATCH probe RETURN SpyReturnProbe(ROWS)
 sdef JDBC_EXEC_BATCH probe RETURN SpyTimeProbe(T2)
-sdef JDBC_EXEC_SQL chain ENTER: custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | custom | custom
+sdef JDBC_EXEC_SQL chain ENTER: custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | custom | custom | custom | custom
 sdef JDBC_EXEC_SQL chain ERROR: custom
-sdef JDBC_EXEC_SQL chain RETURN: custom
+sdef JDBC_EXEC_SQL chain RETURN: custom | custom
 sdef JDBC_EXEC_SQL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
 sdef JDBC_EXEC_SQL group jdbc
 sdef JDBC_EXEC_SQL guard jdbc
@@ -108,8 +113,68 @@ sdef JDBC_EXEC_SQL probe ENTER SpyArgProbe(THIS, 0)
 sdef JDBC_EXEC_SQL probe ENTER SpyTimeProbe(T1)
 sdef JDBC_EXEC_SQL probe ERROR SpyReturnProbe(ERR)
 sdef JDBC_EXEC_SQL probe ERROR SpyTimeProbe(T2)
+sdef JDBC_EXEC_SQL probe RETURN SpyReturnProbe(RET)
 sdef JDBC_EXEC_SQL probe RETURN SpyReturnProbe(ROWS)
 sdef JDBC_EXEC_SQL probe RETURN SpyTimeProbe(T2)
+sdef JDBC_PARAM_CLEAR chain RETURN: custom
+sdef JDBC_PARAM_CLEAR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDBC_PARAM_CLEAR group jdbc
+sdef JDBC_PARAM_CLEAR guard jdbc.params
+sdef JDBC_PARAM_CLEAR match 500: java.sql.PreparedStatement/addBatch  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_CLEAR match 500: java.sql.PreparedStatement/clearParameters  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_CLEAR probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_PARAM_CLEAR probe ENTER SpyTimeProbe(T1)
+sdef JDBC_PARAM_CLEAR probe ERROR SpyTimeProbe(T2)
+sdef JDBC_PARAM_CLEAR probe RETURN SpyTimeProbe(T2)
+sdef JDBC_PARAM_NULL chain RETURN: custom
+sdef JDBC_PARAM_NULL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDBC_PARAM_NULL group jdbc
+sdef JDBC_PARAM_NULL guard jdbc.params
+sdef JDBC_PARAM_NULL match 500: java.sql.CallableStatement/setNull  (Ljava/lang/String;I)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_NULL match 500: java.sql.PreparedStatement/setNull  (II)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_NULL probe ENTER SpyArgProbe(KEY, 1)
+sdef JDBC_PARAM_NULL probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_PARAM_NULL probe ENTER SpyTimeProbe(T1)
+sdef JDBC_PARAM_NULL probe ERROR SpyTimeProbe(T2)
+sdef JDBC_PARAM_NULL probe RETURN SpyTimeProbe(T2)
+sdef JDBC_PARAM_SET chain RETURN: custom
+sdef JDBC_PARAM_SET chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDBC_PARAM_SET group jdbc
+sdef JDBC_PARAM_SET guard jdbc.params
+sdef JDBC_PARAM_SET match 500: java.sql.CallableStatement/setBigDecimal  (Ljava/lang/String;Ljava/math/BigDecimal;)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.CallableStatement/setBoolean  (Ljava/lang/String;Z)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.CallableStatement/setByte  (Ljava/lang/String;B)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.CallableStatement/setDate  (Ljava/lang/String;Ljava/sql/Date;)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.CallableStatement/setDouble  (Ljava/lang/String;D)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.CallableStatement/setFloat  (Ljava/lang/String;F)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.CallableStatement/setInt  (Ljava/lang/String;I)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.CallableStatement/setLong  (Ljava/lang/String;J)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.CallableStatement/setNString  (Ljava/lang/String;Ljava/lang/String;)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.CallableStatement/setObject  (Ljava/lang/String;Ljava/lang/Object;)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.CallableStatement/setShort  (Ljava/lang/String;S)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.CallableStatement/setString  (Ljava/lang/String;Ljava/lang/String;)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.CallableStatement/setTime  (Ljava/lang/String;Ljava/sql/Time;)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.CallableStatement/setTimestamp  (Ljava/lang/String;Ljava/sql/Timestamp;)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.PreparedStatement/setBigDecimal  (ILjava/math/BigDecimal;)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.PreparedStatement/setBoolean  (IZ)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.PreparedStatement/setByte  (IB)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.PreparedStatement/setDate  (ILjava/sql/Date;)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.PreparedStatement/setDouble  (ID)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.PreparedStatement/setFloat  (IF)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.PreparedStatement/setInt  (II)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.PreparedStatement/setLong  (IJ)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.PreparedStatement/setNString  (ILjava/lang/String;)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.PreparedStatement/setObject  (ILjava/lang/Object;)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.PreparedStatement/setShort  (IS)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.PreparedStatement/setString  (ILjava/lang/String;)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.PreparedStatement/setTime  (ILjava/sql/Time;)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET match 500: java.sql.PreparedStatement/setTimestamp  (ILjava/sql/Timestamp;)**, [a=0x0001,f=0x101c]
+sdef JDBC_PARAM_SET probe ENTER SpyArgProbe(KEY, 1)
+sdef JDBC_PARAM_SET probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_PARAM_SET probe ENTER SpyArgProbe(VALUE, 2)
+sdef JDBC_PARAM_SET probe ENTER SpyTimeProbe(T1)
+sdef JDBC_PARAM_SET probe ERROR SpyTimeProbe(T2)
+sdef JDBC_PARAM_SET probe RETURN SpyTimeProbe(T2)
 sdef JDBC_PREPARE chain ENTER: custom
 sdef JDBC_PREPARE chain ERROR: custom
 sdef JDBC_PREPARE chain RETURN: custom
@@ -123,7 +188,36 @@ sdef JDBC_PREPARE probe ENTER SpyTimeProbe(T1)
 sdef JDBC_PREPARE probe ERROR SpyTimeProbe(T2)
 sdef JDBC_PREPARE probe RETURN SpyReturnProbe(RESULT)
 sdef JDBC_PREPARE probe RETURN SpyTimeProbe(T2)
-sdef JDBC_TX chain ENTER: GetterProcessor{attrChain=["methodName"], dstField="TX", srcField=".CTX"} | custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | custom | custom
+sdef JDBC_ROWS_CLOSE chain ENTER: custom
+sdef JDBC_ROWS_CLOSE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDBC_ROWS_CLOSE group jdbc.rows
+sdef JDBC_ROWS_CLOSE guard jdbc.rows.close
+sdef JDBC_ROWS_CLOSE match 500: java.sql.ResultSet/close  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_ROWS_CLOSE probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_ROWS_CLOSE probe ENTER SpyTimeProbe(T1)
+sdef JDBC_ROWS_CLOSE probe ERROR SpyTimeProbe(T2)
+sdef JDBC_ROWS_CLOSE probe RETURN SpyTimeProbe(T2)
+sdef JDBC_ROWS_NEXT chain RETURN: custom
+sdef JDBC_ROWS_NEXT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDBC_ROWS_NEXT group jdbc.rows
+sdef JDBC_ROWS_NEXT guard jdbc.rows.next
+sdef JDBC_ROWS_NEXT match 500: java.sql.ResultSet/next  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_ROWS_NEXT probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_ROWS_NEXT probe ENTER SpyTimeProbe(T1)
+sdef JDBC_ROWS_NEXT probe ERROR SpyTimeProbe(T2)
+sdef JDBC_ROWS_NEXT probe RETURN SpyReturnProbe(RET)
+sdef JDBC_ROWS_NEXT probe RETURN SpyTimeProbe(T2)
+sdef JDBC_ROWS_OPEN chain RETURN: custom
+sdef JDBC_ROWS_OPEN chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JDBC_ROWS_OPEN group jdbc.rows
+sdef JDBC_ROWS_OPEN guard jdbc.rows.open
+sdef JDBC_ROWS_OPEN match 500: java.sql.Statement/getResultSet  ()**, [a=0x0001,f=0x101c]
+sdef JDBC_ROWS_OPEN probe ENTER SpyArgProbe(THIS, 0)
+sdef JDBC_ROWS_OPEN probe ENTER SpyTimeProbe(T1)
+sdef JDBC_ROWS_OPEN probe ERROR SpyTimeProbe(T2)
+sdef JDBC_ROWS_OPEN probe RETURN SpyReturnProbe(RET)
+sdef JDBC_ROWS_OPEN probe RETURN SpyTimeProbe(T2)
+sdef JDBC_TX chain ENTER: GetterProcessor{attrChain=["methodName"], dstField="TX", srcField=".CTX"} | custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | custom | custom | custom | custom
 sdef JDBC_TX chain ERROR: custom
 sdef JDBC_TX chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
 sdef JDBC_TX group jdbc

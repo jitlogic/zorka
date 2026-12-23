@@ -19,6 +19,7 @@ package com.jitlogic.zorka.instrument.db.jdbc.fake;
 import java.sql.CallableStatement;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Savepoint;
 import java.sql.Statement;
@@ -37,6 +38,13 @@ class FakeConnection extends ConnectionStub implements Connection {
         if (failure != null) {
             throw failure;
         }
+    }
+
+    /** Rows of the result sets of later executions; -1: they return none. */
+    int resultRows = -1;
+
+    ResultSet result() {
+        return resultRows < 0 ? null : new FakeResultSet(this, resultRows);
     }
 
     @Override
