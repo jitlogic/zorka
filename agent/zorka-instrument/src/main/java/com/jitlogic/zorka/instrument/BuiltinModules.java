@@ -56,6 +56,7 @@ import com.jitlogic.zorka.instrument.servers.UndertowModule;
 import com.jitlogic.zorka.instrument.servers.WlsModule;
 import com.jitlogic.zorka.instrument.soap.SoapModule;
 import com.jitlogic.zorka.instrument.spring.async.AsyncModule;
+import com.jitlogic.zorka.instrument.spring.cloud.CloudModule;
 
 /**
  * Catalog of the Modules built into the agent. {@code AgentMain} passes it to {@code AgentInstance}.
@@ -126,6 +127,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("servers/wls", "com.jitlogic.zorka.instrument.servers.WlsModule", ctx -> new WlsModule(ctx), "com.bea", "weblogic"),
             ModuleCatalog.entry("soap", "com.jitlogic.zorka.instrument.soap.SoapModule", ctx -> new SoapModule(ctx)),
             ModuleCatalog.entry("spring/async", "com.jitlogic.zorka.instrument.spring.async.AsyncModule", ctx -> new AsyncModule(ctx), "org.springframework.aop.interceptor", "org.springframework.scheduling.concurrent", "org.springframework.core.task"),
+            ModuleCatalog.entry("spring/cloud", "com.jitlogic.zorka.instrument.spring.cloud.CloudModule", ctx -> new CloudModule(ctx), "feign", "org.springframework.cloud.openfeign"),
             ModuleCatalog.entry("tracer", "com.jitlogic.zorka.instrument.agent.TracerModule", ctx -> new TracerModule(ctx)),
             ModuleCatalog.entry("zabbix", "com.jitlogic.zorka.instrument.agent.ZabbixModule", ctx -> new ZabbixModule(ctx))
         )

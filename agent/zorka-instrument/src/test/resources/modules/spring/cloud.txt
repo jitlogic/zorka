@@ -1,0 +1,50 @@
+group cloud optional=no enabled=yes
+group http.client optional=no enabled=yes
+group http.server optional=no enabled=yes
+metric call http.client.request.duration unit=s zabbix=http.client labels=http.request.method,server.address,http.response.status_code group=http.client
+metric call http.server.request.duration unit=s zabbix=http.server labels=http.request.method,http.route,http.response.status_code group=http.server
+metric call http.server.stream.duration unit=s zabbix=http.server.stream labels=http.request.method,http.route,http.response.stream.close group=http.server
+metric gauge http.server.active_requests unit={request} zabbix=http.server.active_requests labels= group=http.server
+requires http
+requires tracer
+sdef FEIGN_CLIENT chain ENTER: custom | custom
+sdef FEIGN_CLIENT chain ERROR: custom
+sdef FEIGN_CLIENT chain RETURN: custom | custom
+sdef FEIGN_CLIENT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef FEIGN_CLIENT group cloud
+sdef FEIGN_CLIENT guard http.client
+sdef FEIGN_CLIENT match 500: feign.Client/execute  (Lfeign/Request;**)Lfeign/Response;, [a=0x0000,f=0x101c]
+sdef FEIGN_CLIENT probe ENTER SpyArgProbe(FEIGN_REQ, 1)
+sdef FEIGN_CLIENT probe ENTER SpyTimeProbe(T1)
+sdef FEIGN_CLIENT probe ERROR SpyReturnProbe(EX)
+sdef FEIGN_CLIENT probe ERROR SpyTimeProbe(T2)
+sdef FEIGN_CLIENT probe RETURN SpyReturnProbe(FEIGN_RSP)
+sdef FEIGN_CLIENT probe RETURN SpyTimeProbe(T2)
+sdef SERVLET_HTTP chain ENTER: custom | custom
+sdef SERVLET_HTTP chain ERROR: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
+sdef SERVLET_HTTP chain RETURN: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
+sdef SERVLET_HTTP chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | GetterProcessor{attrChain=["remoteUser"], dstField="USER", srcField="REQ"} | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"servlet.info"="${THIS.servletInfo}"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"enduser.id"="USER"}, traceId="<null>", type=1}]}
+sdef SERVLET_HTTP group http.server
+sdef SERVLET_HTTP guard http.server
+sdef SERVLET_HTTP match 500: jakarta.servlet.Servlet/service  (Ljakarta/servlet/ServletRequest;Ljakarta/servlet/ServletResponse;**)V, [a=0x0000,f=0x101c]
+sdef SERVLET_HTTP match 500: javax.servlet.Servlet/service  (Ljavax/servlet/ServletRequest;Ljavax/servlet/ServletResponse;**)V, [a=0x0000,f=0x101c]
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(REQ, 1)
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(RESP, 2)
+sdef SERVLET_HTTP probe ENTER SpyArgProbe(THIS, 0)
+sdef SERVLET_HTTP probe ENTER SpyTimeProbe(T1)
+sdef SERVLET_HTTP probe ERROR SpyReturnProbe(EX)
+sdef SERVLET_HTTP probe ERROR SpyTimeProbe(T2)
+sdef SERVLET_HTTP probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger feign
+trigger org.springframework.cloud.openfeign

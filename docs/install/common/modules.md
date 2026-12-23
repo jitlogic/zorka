@@ -211,6 +211,10 @@ on any executor and on virtual threads, gauges of Spring's thread pools and a co
 `async`); Module Triggers: `org.springframework.aop.interceptor`, `org.springframework.scheduling.concurrent`,
 `org.springframework.core.task`; options: [async](../probes/async.md);
 
+* `spring/cloud` - Spring Cloud: OpenFeign client calls as `http` client Spans that name the Feign interface method (Probe
+Group `cloud`), creates `http`; Module Triggers: `feign`, `org.springframework.cloud.openfeign`;
+options: [cloud](../probes/cloud.md);
+
 * `libs/quartz` - Quartz job tracing and statistics; Module Trigger: `org.quartz`; options: [Quartz](../libs/quartz.md);
 
 * `libs/graphql` - Spring GraphQL executions on GraphQL Java (Probe Group `graphql`); Module Trigger:

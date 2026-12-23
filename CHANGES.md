@@ -194,6 +194,8 @@ Zorka 3.0.0 (unreleased)
   exchange in a route, open until the exchange is completed (also on another thread), a sub-Span per endpoint send with
   the URI's scheme only, the redelivery count, the metric `integration.route.duration` and the Zabbix template
   `zorka_camel.yaml`; the Probe `CAMEL_PROCESSOR` is gone: processors are no Spans any more, they show in the Call Tree;
+* new Module `spring/cloud` with Probe Group `cloud` (key `cloud.instrument`, default yes): every call of an OpenFeign
+  client is one `http` client Span with the Feign interface method in `code.function.name`, over any HTTP client;
 * new Module and Probe Group `jdbc` (switch `jdbc.instrument`) in place of the Modules `sql` and `jdbc/*`, whose ids are
   aliases with one warning: any JDBC driver behind any pool gives one `db` Span and one call of
   `db.client.operation.duration` per execution, batch, commit and rollback, also through pool proxies, now with
