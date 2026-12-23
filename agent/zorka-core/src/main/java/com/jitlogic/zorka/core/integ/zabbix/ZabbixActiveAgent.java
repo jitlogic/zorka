@@ -85,7 +85,7 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 	private String defaultAddr;
 	private int activePort;
 	private int defaultPort;
-	private Socket socket;
+	private volatile Socket socket;
 
 
 	/* Scheduler Management */
@@ -239,9 +239,11 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 	}
 
 	private void close() {
-		if (socket != null) {
+		// read once: stop() and the main thread may close at the same time
+		Socket s = socket;
+		if (s != null) {
 			try {
-				socket.close();
+				s.close();
 			} catch (IOException e) {
 				log.error("Error closing zabbix.active socket", e);
 			}
@@ -279,6 +281,11 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 		return 5;
 	}
 
+	/** Milliseconds a read from the server may block (tests lower it). */
+	protected int readTimeout() {
+		return 30000;
+	}
+
 	private void runLoop() {
 		log.debug("ZabbixActive run ... ");
 
@@ -312,8 +319,11 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 			try {
 				log.debug("ZabbixActive Refreshing Active Check");
 
-				socket = new Socket(activeAddr, activePort);
-				ZabbixActiveRequest request = new ZabbixActiveRequest(socket, config);
+				// a local: stop() clears the field from another thread
+				Socket s = new Socket(activeAddr, activePort);
+				socket = s;
+				s.setSoTimeout(readTimeout());
+				ZabbixActiveRequest request = new ZabbixActiveRequest(s, config);
 
 				// send Active Check Message 
 				request.sendActiveMessage(agentHost, config.stringCfg(prefix + ".metadata", ""));
@@ -425,7 +435,8 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 		if (cleanerTask != null) {
 			cleanerTask.cancel(true);
 		}
-		ZabbixActiveSenderTask sender = new ZabbixActiveSenderTask(activeAddr, activePort, resultsQueue, maxBatchSize, config);
+		ZabbixActiveSenderTask sender = new ZabbixActiveSenderTask(activeAddr, activePort, resultsQueue, maxBatchSize,
+			readTimeout(), config);
 		senderTask = scheduler.scheduleAtFixedRate(sender, senderInterval, senderInterval, TimeUnit.SECONDS);
 		
 		ZabbixActiveCleanerTask cleaner = new ZabbixActiveCleanerTask(resultsQueue, maxCacheSize);

@@ -44,17 +44,21 @@ public class ZabbixActiveSenderTask implements Runnable {
 
 	private int maxBatchSize;
 
+	/** Milliseconds a read from the server may block. */
+	private final int readTimeout;
+
 	private final String _SUCCESS = "success";
 
 	private ZorkaConfig config;
 
 	public ZabbixActiveSenderTask(InetAddress serverAddr, int serverPort,
 								  ConcurrentLinkedQueue<ActiveCheckResult> responseQueue,
-								  int maxBatchSize, ZorkaConfig config){
+								  int maxBatchSize, int readTimeout, ZorkaConfig config){
 		this.serverAddr = serverAddr;
 		this.serverPort = serverPort;
 		this.responseQueue = responseQueue;
 		this.maxBatchSize = maxBatchSize;
+		this.readTimeout = readTimeout;
 		this.config = config;
 	}
 
@@ -66,19 +70,17 @@ public class ZabbixActiveSenderTask implements Runnable {
 			clock = (new Date()).getTime() / 1000L;
 
 			socket = new Socket(serverAddr, serverPort);
+			socket.setSoTimeout(readTimeout);
 			ZabbixActiveRequest request = new ZabbixActiveRequest(socket, config);
 
-			/* copy cache */
-			int endIndex = responseQueue.size();
-			endIndex = (endIndex > maxBatchSize)? maxBatchSize : endIndex; 
-
+			/* copy cache; the cleaner may drop results meanwhile */
 			ArrayList<ActiveCheckResult> results = new ArrayList<ActiveCheckResult>();
 			Iterator<ActiveCheckResult> iterator = responseQueue.iterator();
-			for (int i = 0; i < endIndex; i++) {
+			while (results.size() < maxBatchSize && iterator.hasNext()) {
 				results.add(iterator.next());
 			}
 
-			log.debug("ZabbixActiveSender {} items cached", endIndex);
+			log.debug("ZabbixActiveSender {} items cached", results.size());
 
 			if (results.size() > 0) {
 				/* send message */
@@ -89,12 +91,12 @@ public class ZabbixActiveSenderTask implements Runnable {
 
 				/* verify OK */
 				String response = request.getReq();
-				if (response.contains(_SUCCESS)) {
-					/* remove AgentData from cache */
-					for (int count = 0; count < endIndex; count++) {
-						responseQueue.poll();
-					}
-					log.debug("ZabbixActiveSender {} items removed from cache", endIndex);
+				if (response == null) {
+					log.warn("Incomplete reply to agent data, will send the results again");
+				} else if (response.contains(_SUCCESS)) {
+					/* remove what was sent: the cleaner may have dropped some of it already */
+					responseQueue.removeAll(results);
+					log.debug("ZabbixActiveSender {} items removed from cache", results.size());
 				}
 			}
 		} catch (IOException e) {

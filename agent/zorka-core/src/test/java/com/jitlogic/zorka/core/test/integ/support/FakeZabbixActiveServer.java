@@ -36,15 +36,21 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * A Zabbix server for active agent tests: answers an active check request with the queued replies, then with the
- * given item keys, records every {@code agent data} request and acknowledges it.
+ * given item keys, records every {@code agent data} request and acknowledges it. It can also leave a request
+ * unanswered, with its connection open until {@link #close()}.
  */
 public class FakeZabbixActiveServer implements AutoCloseable {
+
+    /** A queued reply that is never sent: the connection stays open. Recognised by identity. */
+    public static final byte[] NO_REPLY = new byte[0];
 
     private final ServerSocket server;
     private final String activeChecks;
     private final List<String> agentData = new CopyOnWriteArrayList<String>();
     private final Queue<byte[]> replies = new ConcurrentLinkedQueue<byte[]>();
     private final AtomicInteger checkRequests = new AtomicInteger();
+    private final List<Socket> unanswered = new CopyOnWriteArrayList<Socket>();
+    private final AtomicInteger withheldAgentData = new AtomicInteger();
 
     /** @param keys keys of the items it serves (none: an empty item list) */
     public FakeZabbixActiveServer(String... keys) throws IOException {
@@ -73,26 +79,46 @@ public class FakeZabbixActiveServer implements AutoCloseable {
 
     private void acceptLoop() {
         while (!server.isClosed()) {
-            try (Socket s = server.accept()) {
-                String body = ZabbixUtils.decode(s.getInputStream());
-                byte[] reply = ZabbixUtils.zbx_format(activeChecks);
-                if (body.contains("\"agent data\"")) {
-                    agentData.add(body);
-                    reply = ZabbixUtils.zbx_format("{\"response\":\"success\",\"info\":\"processed\"}");
-                } else if (body.contains("\"active checks\"")) {
-                    // count before poll: awaitReplies() relies on it
-                    checkRequests.incrementAndGet();
-                    byte[] queued = replies.poll();
-                    if (queued != null) {
-                        reply = queued;
+            try {
+                Socket s = server.accept();
+                boolean keep = false;
+                try {
+                    keep = !serve(s);
+                } finally {
+                    if (keep) {
+                        unanswered.add(s);
+                    } else {
+                        s.close();
                     }
                 }
-                s.getOutputStream().write(reply);
-                s.getOutputStream().flush();
             } catch (Exception e) {
                 // closed
             }
         }
+    }
+
+    /** @return false when the request is left unanswered */
+    private boolean serve(Socket s) throws IOException {
+        String body = ZabbixUtils.decode(s.getInputStream());
+        byte[] reply = ZabbixUtils.zbx_format(activeChecks);
+        if (body.contains("\"agent data\"")) {
+            agentData.add(body);
+            reply = withheldAgentData.getAndDecrement() > 0 ? NO_REPLY
+                : ZabbixUtils.zbx_format("{\"response\":\"success\",\"info\":\"processed\"}");
+        } else if (body.contains("\"active checks\"")) {
+            // count before poll: awaitReplies() relies on it
+            checkRequests.incrementAndGet();
+            byte[] queued = replies.poll();
+            if (queued != null) {
+                reply = queued;
+            }
+        }
+        if (reply == NO_REPLY) {
+            return false;
+        }
+        s.getOutputStream().write(reply);
+        s.getOutputStream().flush();
+        return true;
     }
 
     public int port() {
@@ -101,10 +127,15 @@ public class FakeZabbixActiveServer implements AutoCloseable {
 
     /**
      * Queues raw replies (bytes as sent, so framed or not) for the next active check requests, one each. An empty
-     * array closes the connection without a reply.
+     * array closes the connection without a reply; {@link #NO_REPLY} leaves it open and unanswered.
      */
     public void queueReplies(byte[]... raw) {
         replies.addAll(Arrays.asList(raw));
+    }
+
+    /** The next n {@code agent data} requests are recorded but never answered. */
+    public void withholdAgentDataReplies(int n) {
+        withheldAgentData.set(n);
     }
 
     /**
@@ -161,5 +192,8 @@ public class FakeZabbixActiveServer implements AutoCloseable {
     @Override
     public void close() throws IOException {
         server.close();
+        for (Socket s : unanswered) {
+            s.close();
+        }
     }
 }
