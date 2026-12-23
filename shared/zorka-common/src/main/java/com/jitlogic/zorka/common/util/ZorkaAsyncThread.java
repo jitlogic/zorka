@@ -17,8 +17,10 @@ package com.jitlogic.zorka.common.util;
 
 import com.jitlogic.zorka.common.ZorkaService;
 import com.jitlogic.zorka.common.ZorkaSubmitter;
+import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.impl.ZorkaLoggerFactory;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -155,7 +157,8 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
     }
 
     /**
-     * Processes single item from submit queue (if any).
+     * Takes the next item from the submit queue (waiting for it), together with up to {@code plen - 1} more already
+     * queued, and processes them. Items are handed to {@link #process} one at a time (see {@link #processItem}).
      */
     public void runCycle() {
         try {
@@ -169,7 +172,9 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
                     submitQueue.drainTo(lst, plen-1);
                 }
                 log.trace("runCycle: processing {} items", lst.size());
-                process(lst);
+                for (T item : lst) {
+                    processItem(item);
+                }
                 flush();
             }
         } catch (InterruptedException e) {
@@ -214,7 +219,34 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
     }
 
 
+    /**
+     * Processes items taken from the submit queue. A {@link RuntimeException} thrown from here loses only the item
+     * it was called for: the thread logs it and goes on with the next item.
+     *
+     * @param obj items to process
+     */
     protected abstract void process(List<T> obj);
+
+    /**
+     * Processes one item, guarding it against a {@link RuntimeException} from {@link #process}. The failure is logged
+     * once with the output name. When this output is the agent's own log, a line would be submitted back to this
+     * same queue and fail again: the lost item is counted in {@code TRAPS_DROPPED} instead.
+     *
+     * @param item item to process
+     */
+    private void processItem(T item) {
+        try {
+            process(Collections.singletonList(item));
+        } catch (RuntimeException e) {
+            if (ZorkaLoggerFactory.getInstance().getTrapper() == this) {
+                AgentDiagnostics.inc(AgentDiagnostics.TRAPS_DROPPED);
+            } else if (log.isDebugEnabled()) {
+                log.warn("Error processing item [" + name + "]", e);
+            } else {
+                log.warn("Error processing item [" + name + "]: " + ThrowableUtil.text(e));
+            }
+        }
+    }
 
 
     /**
