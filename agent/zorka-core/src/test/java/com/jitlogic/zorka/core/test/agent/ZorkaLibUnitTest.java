@@ -127,4 +127,11 @@ public class ZorkaLibUnitTest extends ZorkaFixture {
         assertEquals("foobar", dec);
         assertEquals("bork", util.pwddec("bork"));
     }
+
+    /** The value was made while {@code pwdenc} still took the bytes of the platform charset. */
+    @Test
+    public void testDecryptAsciiPasswordEncryptedEarlier() {
+        assertEquals("foobar", new UtilLib().pwddec(
+                "ENC:c0bab1f0a7f2575ad93ceb6280a7f5f9740571e543243dadc6b12c0abcb2c0c3"));
+    }
 }

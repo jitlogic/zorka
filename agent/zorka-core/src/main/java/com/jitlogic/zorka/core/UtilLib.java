@@ -22,6 +22,7 @@ import javax.crypto.Cipher;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
@@ -197,7 +198,7 @@ public class UtilLib {
         String kvk = System.getenv("ZORKA_KVK");
         if (kvk == null) kvk = KV;
         byte[][] kv = ZorkaUtil.parseKey(kvk);
-        byte[] sb = s.getBytes();
+        byte[] sb = s.getBytes(StandardCharsets.UTF_8);
         int len = (sb.length + 16) & 0xfff0;
         if (len > 256) throw new ZorkaRuntimeException("Password too long.");
         byte[] b = new byte[len];
@@ -215,7 +216,7 @@ public class UtilLib {
             int len = b[0] & 0xff;
             byte[] sb = new byte[len];
             System.arraycopy(b, 1, sb, 0, len);
-            return new String(sb);
+            return new String(sb, StandardCharsets.UTF_8);
         } else {
             return s;
         }

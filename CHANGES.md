@@ -65,6 +65,11 @@ Zorka 3.0.0 (unreleased)
 * the Zabbix active and passive agents and the Zabbix trace output read and write UTF-8, so items with non-ASCII keys
   and values work; the Zabbix trapper and the metric outputs (InfluxDB, OpenTSDB, Graphite, the Prometheus push gateway
   and `/metrics`) send UTF-8 too, whatever the platform charset of the application;
+* the InfluxDB user, password and database may hold any character (in `zorka.properties`, write a non-ASCII character
+  as `\uXXXX`, because the file is read as ISO-8859-1; `ENC:` values are ASCII and not affected); an `ENC:` password with
+  non-ASCII characters that was encrypted on a platform with a charset other than UTF-8 must be encrypted again;
+* at the default log level the values of the URL parameters of the HTTP metric outputs, among them the InfluxDB password,
+  no longer appear in the agent log; at `DEBUG` the agent still logs whole HTTP requests, password included;
 * the Graphite output sends its data again (its thread died on the first push);
 * bundled Zabbix templates: removed those of dropped Modules (JBoss 4-7, WildFly, WebSphere, Mule ESB, Flex, CAS) and
   items that never worked (`http.sla`, `sql.avg1`, the audit and trapper-only log templates); `http.avg15` fixed in the

@@ -87,7 +87,8 @@ public class HttpTextOutput extends ZorkaAsyncThread<PerfTextChunk> {
 
         this.uri = sb.toString();
 
-        log.info("Local URI = " + this.uri);
+        // the values are not logged: they carry credentials, such as the InfluxDB password
+        log.info("URL parameters: " + this.urlParams.keySet());
     }
 
 
@@ -105,7 +106,7 @@ public class HttpTextOutput extends ZorkaAsyncThread<PerfTextChunk> {
 
                 // TODO what about 302 ?
                 if (res.getStatus() >= 400) {
-                    log.warn(url + "  (" + uri + "): " + res.getStatus() + ": '" + res.getBodyAsString() + "'");
+                    log.warn(url + ": " + res.getStatus() + ": '" + res.getBodyAsString() + "'");
                     if (log.isDebugEnabled()) {
                         log.debug(url + ": request: '" + req.getBodyAsString() + "'");
                         log.debug(url + ": response: '" + res.getBodyAsString() + "'");

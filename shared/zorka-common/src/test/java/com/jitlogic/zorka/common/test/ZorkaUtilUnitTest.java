@@ -166,4 +166,19 @@ public class ZorkaUtilUnitTest {
             }
         };
     }
+
+    @Test
+    public void testUrlEncodePercentEncodesUtf8Bytes() {
+        Assert.assertEquals("za%C5%BC%C3%B3%20%C2%A7%E2%82%AC%09", ZorkaUtil.urlEncode("za\u017c\u00f3 \u00a7\u20ac\t"));
+        Assert.assertEquals("%F0%9F%98%80", ZorkaUtil.urlEncode("\ud83d\ude00"));
+        Assert.assertEquals("%01", ZorkaUtil.urlEncode("\u0001"));
+    }
+
+    @Test
+    public void testUrlEncodeKeepsOnlyUnreservedCharacters() {
+        Assert.assertEquals("aZ09-._~", ZorkaUtil.urlEncode("aZ09-._~"));
+        Assert.assertEquals("%2B%26%3D%25%24", ZorkaUtil.urlEncode("+&=%$"));
+        Assert.assertEquals("", ZorkaUtil.urlEncode(null));
+        Assert.assertEquals("", ZorkaUtil.urlEncode(""));
+    }
 }

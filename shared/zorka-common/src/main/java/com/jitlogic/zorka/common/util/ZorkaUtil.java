@@ -28,6 +28,7 @@ import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import java.io.*;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
@@ -1052,6 +1053,13 @@ public class ZorkaUtil {
         return bos.toByteArray();
     }
 
+    /**
+     * Percent-encodes the UTF-8 bytes of a string. Only the unreserved characters of RFC 3986 are left as they are,
+     * so the result is ASCII and a space is {@code %20}.
+     *
+     * @param s string to encode (may be null)
+     * @return encoded string, empty for null
+     */
     public static String urlEncode(String s) {
 
         if (s == null || s.length() == 0) {
@@ -1059,12 +1067,18 @@ public class ZorkaUtil {
         }
 
         StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            sb.append(Character.isJavaIdentifierPart(c) ? ""+c : "%"+Integer.toHexString((int)c));
+        for (byte b : s.getBytes(StandardCharsets.UTF_8)) {
+            char c = (char) (b & 0xff);
+            if (c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || "-._~".indexOf(c) >= 0) {
+                sb.append(c);
+            } else {
+                sb.append('%').append(HEX_DIGITS.charAt(c >> 4)).append(HEX_DIGITS.charAt(c & 0x0f));
+            }
         }
         return sb.toString();
     }
+
+    private static final String HEX_DIGITS = "0123456789ABCDEF";
 
     public static void reverseList(List lst) {
         for (int i = 0; i < lst.size()/2; i++) {
