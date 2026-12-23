@@ -18,21 +18,28 @@ package com.jitlogic.zorka.core.test.integ;
 
 import com.jitlogic.zorka.common.util.JSONReader;
 import com.jitlogic.zorka.common.util.JSONWriter;
+import com.jitlogic.zorka.common.util.ZorkaConfig;
 import com.jitlogic.zorka.core.integ.zabbix.ActiveCheckNotSupported;
 import com.jitlogic.zorka.core.integ.zabbix.ActiveCheckQueryItem;
 import com.jitlogic.zorka.core.integ.zabbix.ActiveCheckResult;
+import com.jitlogic.zorka.core.integ.zabbix.ZabbixActiveRequest;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixUtils;
 
 import com.jitlogic.zorka.core.integ.zabbix.ActiveCheckResponse;
+import com.jitlogic.zorka.core.test.integ.support.FakeZabbixActiveServer;
 import com.jitlogic.zorka.core.test.support.CoreTestUtil;
 import org.junit.Test;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Properties;
 
 import static org.junit.Assert.*;
 
@@ -175,6 +182,28 @@ public class ZabbixActiveUnitTest {
         String request = "{\"request\":\"agent data\",\"data\":[{\"key\":\"czujnik-zażółć\",\"value\":\"😀\"}]}";
 
         assertArrayEquals(frame(request), ZabbixUtils.zbx_format(request));
+    }
+
+    /** One active check exchange, on a connection of its own as the agent does it. */
+    private static ActiveCheckResponse activeChecks(int port) throws IOException {
+        try (Socket socket = new Socket("127.0.0.1", port)) {
+            ZabbixActiveRequest request = new ZabbixActiveRequest(socket, new ZorkaConfig(new Properties()));
+            request.sendActiveMessage("test", null);
+            return request.getActiveResponse();
+        }
+    }
+
+    @Test(timeout = 10000)
+    public void testTooDeeplyNestedReplyIsDroppedAndNextOneIsRead() throws Exception {
+        // brackets are closed, as a cut reply gives null anyway; over 16384 bytes it would not be parsed at all
+        String deep = String.join("", Collections.nCopies(8000, "["))
+            + String.join("", Collections.nCopies(8000, "]"));
+        try (FakeZabbixActiveServer server = new FakeZabbixActiveServer("system.uptime")) {
+            server.queueReplies(ZabbixUtils.zbx_format("{\"response\":\"success\",\"data\":[],\"x\":" + deep + "}"));
+
+            assertNull(activeChecks(server.port()));
+            assertEquals("system.uptime", activeChecks(server.port()).getData().get(0).getKey());
+        }
     }
 
 }

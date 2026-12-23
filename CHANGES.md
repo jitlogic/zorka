@@ -54,8 +54,8 @@ Zorka 3.0.0 (unreleased)
 * active Zabbix items whose key is unknown, malformed or fails (or returns nothing) are reported to the server as not
   supported, with the error message as the value (they used to get no data at all);
 * the Zabbix active agent survives a bad active check reply (connection closed early, over `zabbix.active.message.size`,
-  truncated or not JSON): the `zabbix.active` thread no longer dies, a truncated reply no longer exhausts the
-  application's heap or stack, the scheduled checks keep running and the agent asks again after
+  truncated, not JSON or nested deeper than 64 levels): the `zabbix.active` thread no longer dies, a truncated reply no
+  longer exhausts the application's heap or stack, the scheduled checks keep running and the agent asks again after
   `zabbix.active.check.interval`; an item dropped by one reply is scheduled again when a later one lists it; a server
   that accepts the connection and never answers is given up after 30 s, both for active checks and for sending results
   (they stay queued for the next run); results dropped from a full cache while the sender waits for its reply no longer

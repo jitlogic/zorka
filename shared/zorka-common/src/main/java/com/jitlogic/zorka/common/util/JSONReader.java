@@ -34,6 +34,9 @@ public class JSONReader {
     public static final int CURRENT = 1;
     public static final int NEXT = 2;
 
+    /** Arrays, objects and beans nested deeper than this are refused, as reading recurses once per level. */
+    private static final int MAX_DEPTH = 64;
+
     protected static Map<Character, Character> escapes = new HashMap<Character, Character>();
     static {
         escapes.put(Character.valueOf('"'), Character.valueOf('"'));
@@ -50,12 +53,14 @@ public class JSONReader {
     protected char c;
     protected Object token;
     protected StringBuffer buf = new StringBuffer();
+    private int depth;
     
     public void reset() {
     	it = null;
     	c = 0;
     	token = null;
     	buf.setLength(0);
+    	depth = 0;
     }
 
     protected char next() {
@@ -107,15 +112,21 @@ public class JSONReader {
         next();
         switch (ch) {
             case '"': token = string(); break;
-            case '[': token = array(clazz); break;
+            case '[':
+                enter();
+                token = array(clazz);
+                depth--;
+                break;
             case ']': token = ARRAY_END; break;
             case ',': token = COMMA; break;
             case '{':
+                enter();
                 if (clazz != Object.class) {
                     token = bean(clazz);
                 } else {
                     token = object(clazz);
                 }
+                depth--;
                 break;
             case '}': token = OBJECT_END; break;
             case ':': token = COLON; break;
@@ -140,6 +151,12 @@ public class JSONReader {
         }
         // System.out.println("token: " + token); // enable this line to see the token stream
         return token;
+    }
+
+    private void enter() {
+        if (++depth > MAX_DEPTH) {
+            throw error("JSON nested deeper than " + MAX_DEPTH);
+        }
     }
 
     private ZorkaRuntimeException error(String msg) {

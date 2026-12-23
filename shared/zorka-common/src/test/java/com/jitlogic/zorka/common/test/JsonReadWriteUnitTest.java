@@ -24,6 +24,7 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -99,6 +100,77 @@ public class JsonReadWriteUnitTest {
         assertParseFails("{\"a\":[1,");
         assertParseFails("{\"res");
         assertParseFails("\"abc\\");
+    }
+
+    private static String repeat(String s, int n) {
+        return String.join("", Collections.nCopies(n, s));
+    }
+
+    @Test(timeout = 10000)
+    public void veryDeepArrayFailsWithoutStackOverflowTest() {
+        assertThrows(ZorkaRuntimeException.class, () -> parse(repeat("[", 1000000)));
+    }
+
+    @Test(timeout = 10000)
+    public void veryDeepObjectFailsWithoutStackOverflowTest() {
+        assertThrows(ZorkaRuntimeException.class, () -> parse(repeat("{\"a\":", 1000000)));
+    }
+
+    /** A bean that nests in itself. */
+    public static class Chain {
+        public Chain next;
+        public long value;
+    }
+
+    private static void assertTooDeep(String json, Class<?> clazz) {
+        ZorkaRuntimeException e = assertThrows(ZorkaRuntimeException.class, () -> new JSONReader().read(json, clazz));
+        assertTrue(e.getMessage(), e.getMessage().contains("deeper than 64 at position "));
+    }
+
+    @Test(timeout = 10000)
+    public void arraysNestUpTo64LevelsTest() {
+        Object value = parse(repeat("[", 64) + "1" + repeat("]", 64));
+        for (int i = 0; i < 64; i++) {
+            value = ((List<?>) value).get(0);
+        }
+        assertEquals(1L, value);
+
+        assertTooDeep(repeat("[", 65) + "1" + repeat("]", 65), Object.class);
+    }
+
+    @Test(timeout = 10000)
+    public void objectsNestUpTo64LevelsTest() {
+        Object value = parse(repeat("{\"a\":", 64) + "1" + repeat("}", 64));
+        for (int i = 0; i < 64; i++) {
+            value = ((Map<?, ?>) value).get("a");
+        }
+        assertEquals(1L, value);
+
+        assertTooDeep(repeat("{\"a\":", 65) + "1" + repeat("}", 65), Object.class);
+    }
+
+    @Test(timeout = 10000)
+    public void beansNestUpTo64LevelsTest() {
+        Chain bean = new JSONReader().read(repeat("{\"next\":", 63) + "{\"value\":1}" + repeat("}", 63), Chain.class);
+        for (int i = 0; i < 63; i++) {
+            bean = bean.next;
+        }
+        assertEquals(1L, bean.value);
+
+        assertTooDeep(repeat("{\"next\":", 64) + "{\"value\":1}" + repeat("}", 64), Chain.class);
+    }
+
+    @Test(timeout = 10000)
+    public void siblingContainersDoNotAddDepthTest() {
+        List<?> list = (List<?>) parse("[" + repeat("[],{},", 100) + "[]]");
+        assertEquals(201, list.size());
+    }
+
+    @Test(timeout = 10000)
+    public void readerIsReusableAfterTooDeepInputTest() {
+        JSONReader reader = new JSONReader();
+        assertThrows(ZorkaRuntimeException.class, () -> reader.read(repeat("[", 100)));
+        assertEquals(lst(lst(1L)), reader.read(repeat("[", 2) + "1" + repeat("]", 2)));
     }
 
     // TODO typed serialization & deserialization
