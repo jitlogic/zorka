@@ -522,13 +522,16 @@ public class LTracer extends Tracer {
         List<ZorkaSubmitter<SymbolicRecord>> old = outputs.get();
         outputs.set(new ArrayList<ZorkaSubmitter<SymbolicRecord>>());
 
+        boolean stopped = false;
         for (ZorkaSubmitter<SymbolicRecord> output : old) {
             if (output instanceof ZorkaService) {
                 ((ZorkaService)output).shutdown();
+                stopped = true;
             }
         }
 
-        if (old.size() > 0) {
+        // wait for the threads of the stopped outputs to end; outputs without threads need no wait
+        if (stopped) {
             ZorkaUtil.sleep(100);
         }
     }

@@ -1,5 +1,6 @@
 package com.jitlogic.zorka.core.test.tracer;
 
+import com.jitlogic.zorka.common.ZorkaService;
 import com.jitlogic.zorka.common.ZorkaSubmitter;
 import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
 import com.jitlogic.zorka.core.spy.Tracer;
@@ -9,6 +10,7 @@ import org.junit.Test;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -77,5 +79,53 @@ public class TracerOutputsUnitTest {
         tracer.addOutput(rejecting());
         tracer.addOutput(out());
         assertFalse("an accepting output does not hide a rejecting one", tracer.submit(null));
+    }
+
+    /** An output that is a ZorkaService, with a count of its shutdowns. */
+    private static class ServiceOutput implements ZorkaSubmitter<SymbolicRecord>, ZorkaService {
+        final AtomicInteger stops = new AtomicInteger();
+
+        @Override
+        public boolean submit(SymbolicRecord item) {
+            return true;
+        }
+
+        @Override
+        public void shutdown() {
+            stops.incrementAndGet();
+        }
+    }
+
+    /** Shutdown does not wait when no output has anything to stop: plain outputs have no threads (the wait is 100 ms). */
+    @Test
+    public void shutdownDoesNotWaitForOutputsWithNothingToStop() {
+        long shortestNanos = Long.MAX_VALUE;
+        for (int i = 0; i < 20; i++) {
+            Tracer tracer = new LTracer(null, null, null);
+            tracer.addOutput(out());
+            long start = System.nanoTime();
+            tracer.shutdown();
+            shortestNanos = Math.min(shortestNanos, System.nanoTime() - start);
+            assertTrue(tracer.getOutputs().isEmpty());
+        }
+        assertTrue("shutdown of a plain output took at least " + shortestNanos / 1000000 + " ms",
+                shortestNanos < 100000000L);
+    }
+
+    /** A ZorkaService output is shut down once, and shutdown still waits for it (its threads end). */
+    @Test
+    public void shutdownStopsAServiceOutputAndWaitsForIt() {
+        ServiceOutput service = new ServiceOutput();
+        Tracer tracer = new LTracer(null, null, null);
+        tracer.addOutput(out());
+        tracer.addOutput(service);
+
+        long start = System.nanoTime();
+        tracer.shutdown();
+        long elapsedMillis = (System.nanoTime() - start) / 1000000;
+
+        assertEquals(1, service.stops.get());
+        assertTrue("a service output is waited for: took " + elapsedMillis + " ms", elapsedMillis >= 90);
+        assertTrue(tracer.getOutputs().isEmpty());
     }
 }
