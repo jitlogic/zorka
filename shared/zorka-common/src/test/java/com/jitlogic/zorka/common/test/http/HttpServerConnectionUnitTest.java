@@ -234,6 +234,30 @@ public class HttpServerConnectionUnitTest {
     }
 
     @Test(timeout = 15000)
+    public void headersOverTheTotalLimitAreAnswered400() throws Exception {
+        // Just over 64 KiB, each line far below the line limit; little enough for the server to drain.
+        StringBuilder req = new StringBuilder("GET /ok HTTP/1.1\r\n");
+        StringBuilder value = new StringBuilder();
+        for (int i = 0; i < 1000; i++) value.append('v');
+        for (int i = 0; req.length() <= 65536 + 1024; i++) {
+            req.append("X-Filler-").append(i).append(": ").append(value).append("\r\n");
+        }
+        MemoryTrapper trapper = new MemoryTrapper();
+        ZorkaTrapper oldTrapper = ZorkaLoggerFactory.getInstance().swapTrapper(trapper);
+        trapper.drain(); // a swap hands over what the old memory trapper held
+        Socket s = connect(HANDLER);
+        try {
+            send(s, req.append("\r\n").toString());
+            assertErrorAnswerThenEof(s, "400");
+            assertNoErrorLogged(trapper);
+        } finally {
+            s.close();
+            trapper.drain();
+            ZorkaLoggerFactory.getInstance().swapTrapper(oldTrapper);
+        }
+    }
+
+    @Test(timeout = 15000)
     public void handlerExceptionIsAnswered500AndLogged() throws Exception {
         MemoryTrapper trapper = new MemoryTrapper();
         ZorkaTrapper oldTrapper = ZorkaLoggerFactory.getInstance().swapTrapper(trapper);

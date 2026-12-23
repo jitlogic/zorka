@@ -25,10 +25,13 @@ public class HttpConfig {
     public static final int KEEP_ALIVE = 30;
     public static final int MAX_LINE_SIZE = 32 * 1024;
     public static final int MAX_BODY_SIZE = 8 * 1024 * 1024;
+    /** All header lines of one message together, their CR LF included. */
+    public static final int MAX_HEADERS_SIZE = 64 * 1024;
 
     private int keepAliveTimeout = KEEP_ALIVE;
     private int maxLineSize = MAX_LINE_SIZE;
     private int maxBodySize = MAX_BODY_SIZE;
+    private int maxHeadersSize = MAX_HEADERS_SIZE;
     private int maxRetries = MAX_RETRIES;
 
     private String host;
@@ -71,6 +74,14 @@ public class HttpConfig {
 
     public void setMaxBodySize(int maxBodySize) {
         this.maxBodySize = maxBodySize;
+    }
+
+    public int getMaxHeadersSize() {
+        return maxHeadersSize;
+    }
+
+    public void setMaxHeadersSize(int maxHeadersSize) {
+        this.maxHeadersSize = maxHeadersSize;
     }
 
     public String getKeepAliveString() {

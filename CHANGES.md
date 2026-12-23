@@ -102,6 +102,8 @@ Zorka 3.0.0 (unreleased)
   connection), and it honours a client's `Connection: close` and HTTP/1.0 without keep-alive;
 * the agent's HTTP server answers a request or header line over 32 KiB with 400 (it was 500, with an error and a stack
   trace in the agent log);
+* the agent's HTTP server answers a request whose header lines add up to more than 64 KiB, or whose chunked body adds up
+  to more than 8 MiB, with 400 (both were read into the heap without a limit);
 * Modules `http`, `apache/catalina` and `apache/tomcat`: generic servlets record `STATUS`/`USER` (status, user and error
   marking work), `REDIRECT` is set, outgoing catalina headers keep their first value, `http.headers.include`/`.exclude`/
   `.maxlen` apply, `http.threads` and `tomcat.thread_util` return numbers; `http.sla` is gone;

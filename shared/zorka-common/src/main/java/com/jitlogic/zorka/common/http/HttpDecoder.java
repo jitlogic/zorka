@@ -2,10 +2,10 @@
 
 package com.jitlogic.zorka.common.http;
 
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.util.regex.Matcher;
 
-import com.jitlogic.zorka.common.util.ZorkaUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -19,11 +19,11 @@ public class HttpDecoder {
     public final static String TOO_LARGE_MSG = "too large";
 
     public static final int BODY_MAX = 8 * 1024 * 1024;
-    public static final int HEADERS_MAX = 64 * 1024;
     public static final int LINE_MAX = 32 * 1024;
 
     private final int maxBody;
     private final int maxLine;
+    private final int maxHeaders;
 
     private HttpMessage httpMessage;
 
@@ -38,6 +38,7 @@ public class HttpDecoder {
         this.config = config;
         this.maxLine = config.getMaxLineSize();
         this.maxBody = config.getMaxBodySize();
+        this.maxHeaders = config.getMaxHeadersSize();
     }
 
     private void parseResponseLine() {
@@ -98,8 +99,13 @@ public class HttpDecoder {
     private void parseHeaders() {
         String line = reader.readLine();
         String cl = null;
+        int size = 0;
 
         while (line != null && !line.isEmpty()) {
+            size += line.length() + 2; // with its CR LF
+            if (size > maxHeaders) {
+                throw new HttpException("Error decoding HTTP message", 400, TOO_LARGE_MSG, null, null);
+            }
             if (log.isDebugEnabled()) log.debug("HDR: " + line);
             Matcher m = RE_HEADER.matcher(line);
             if (m.matches()) {
@@ -131,18 +137,17 @@ public class HttpDecoder {
         parseHeaders();
 
         if (chunked) {
-            int readCount = 0;
+            // Collected in a growing buffer: the body may come in very many small chunks.
+            ByteArrayOutputStream body = new ByteArrayOutputStream();
             for (int rr = getChunkSize(reader.readLine()); rr > 0; rr = getChunkSize(reader.readLine())) {
-                if (readCount + rr > maxBody) {
-                    throw new HttpException("Error decoding HTTP message", 400, "", TOO_LARGE_MSG, null);
+                // Not readCount + rr > maxBody: that overflows for a huge chunk size.
+                if (rr > maxBody - body.size()) {
+                    throw new HttpException("Error decoding HTTP message", 400, TOO_LARGE_MSG, null, null);
                 }
-                byte[] c = httpMessage.getBody() == null ? new byte[rr]
-                    : ZorkaUtil.clipArray(httpMessage.getBody(), httpMessage.getBody().length+rr);
-                byte[] x = reader.readData(rr);
-                System.arraycopy(x, 0, c, c.length-rr, rr);
-                httpMessage.setBody(c);
+                body.write(reader.readData(rr), 0, rr);
                 reader.readLine(); // Read empty line
             }
+            if (body.size() > 0) httpMessage.setBody(body.toByteArray());
         } else if (contentLength > 0 && httpMessage.getStatus() != 204) {
             // TODO handle chunked encoding
             httpMessage.setBody(reader.readData(contentLength));
@@ -168,7 +173,7 @@ public class HttpDecoder {
         try {
             return Integer.parseInt(hex, 16);
         } catch (Exception e) {
-            throw new HttpException("Error decoding HTTP message", 400, "", MALFORMED_MSG, e);
+            throw new HttpException("Error decoding HTTP message", 400, MALFORMED_MSG, hex, e);
         }
     }
 }
