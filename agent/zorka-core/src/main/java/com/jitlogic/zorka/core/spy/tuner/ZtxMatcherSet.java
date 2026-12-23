@@ -17,7 +17,7 @@
 package com.jitlogic.zorka.core.spy.tuner;
 
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
-import com.jitlogic.zorka.common.util.BitVector;
+import com.jitlogic.zorka.common.tracedata.SymbolicMethod;
 import com.jitlogic.zorka.core.spy.PatternMatcherSet;
 import com.jitlogic.zorka.core.spy.SpyMatcher;
 import com.jitlogic.zorka.core.spy.SpyMatcherSet;
@@ -32,14 +32,23 @@ public class ZtxMatcherSet implements SpyMatcherSet {
 
     private final static Logger log = LoggerFactory.getLogger(ZtxMatcherSet.class);
 
-    private volatile BitVector cids;
-    private volatile BitVector mids;
+    /**
+     * Excluded methods (class, method, signature) and the classes that have any. Kept apart from the symbol registry:
+     * most of them are never instrumented, so their names would only take memory there.
+     */
+    private final NameHashSet methods = new NameHashSet();
+    private final NameHashSet classes = new NameHashSet();
 
     private SymbolRegistry registry;
 
     private volatile PatternMatcherSet patternMatcherSet;
 
-    private CidsMidsZtxReader reader;
+    private final AbstractZtxReader reader = new AbstractZtxReader() {
+        @Override
+        public void add(String p, String c, String m, String s) {
+            exclude(p.length() > 0 ? p + "." + c : c, m, s);
+        }
+    };
 
     private Map<String,String> ztxs = new ConcurrentHashMap<String, String>();
 
@@ -64,14 +73,7 @@ public class ZtxMatcherSet implements SpyMatcherSet {
     ));
 
     public ZtxMatcherSet(File ztxDir, File ztxLog, SymbolRegistry registry, boolean initExcl, boolean scanZtx) {
-        cids = new BitVector();
-        mids = new BitVector();
-
         this.registry = registry;
-
-
-        reader = new CidsMidsZtxReader(registry, cids, mids);
-
         this.ztxDir = ztxDir;
         this.ztxLog = ztxLog;
 
@@ -99,14 +101,12 @@ public class ZtxMatcherSet implements SpyMatcherSet {
 
     @Override
     public boolean classMatch(String className) {
-        int classId = registry.symbolId(className);
-
         if (!patternMatcherSet.classMatch(className)) return false;
 
         synchronized (this) {
-            if (cids.get(classId)) return false;
+            if (classes.contains(className)) return false;
             probe(className);
-            return !cids.get(classId);
+            return !classes.contains(className);
         }
     }
 
@@ -123,14 +123,14 @@ public class ZtxMatcherSet implements SpyMatcherSet {
         if (!patternMatcherSet.methodMatch(cn, sc, asc, ca, ci, aci, acc, mn, ms, ma)) return false;
 
         synchronized (this) {
-            return !mids.get(registry.methodId(cn, mn, ms));
+            return !methods.contains(cn, mn, ms);
         }
     }
 
     @Override
     public synchronized void clear() {
-        cids.reset();
-        mids.reset();
+        methods.clear();
+        classes.clear();
         patternMatcherSet.clear();
     }
 
@@ -250,11 +250,8 @@ public class ZtxMatcherSet implements SpyMatcherSet {
 
 
     public synchronized void add(String className, String methodName, String methodSignature) {
-        int mid = registry.methodId(className, methodName, methodSignature);
-
-        if (!mids.get(mid)) {
-            mids.set(mid);
-            cids.set(registry.symbolId(className));
+        if (!methods.contains(className, methodName, methodSignature)) {
+            exclude(className, methodName, methodSignature);
 
             OutputStream os = null;
 
@@ -281,8 +278,16 @@ public class ZtxMatcherSet implements SpyMatcherSet {
         }
     }
 
+    private void exclude(String className, String methodName, String methodSignature) {
+        methods.add(className, methodName, methodSignature);
+        classes.add(className);
+    }
+
+    /** @return true when the method with this id in the symbol registry is excluded */
     public synchronized boolean isExcluded(int mid) {
-        return mids.get(mid);
+        SymbolicMethod sm = registry.methodDef(mid);
+        return sm != null && methods.contains(registry.symbolName(sm.getClassId()),
+                registry.symbolName(sm.getMethodId()), registry.symbolName(sm.getSignatureId()));
     }
 
     public List<SpyMatcher> getMatchers() {

@@ -66,6 +66,23 @@ public class HttpServerStateUnitTest {
     }
 
     @Test
+    public void openRequestKeepsNoFieldThatOnlyItsBeginReads() {
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put("THIS", new FakeServlet());
+        rec.put("REQ", new FakeServletRequest("/a/7", "GET", null));
+        rec.put("RESP", new HookResponse(200, null));
+
+        rec = fixture.run("SERVLET_HTTP", rec, SpyLib.ON_ENTER);
+
+        for (String f : new String[] { "SCHEME", "HOST", "PORT", "PEER", "PROTO", "UA", "REQ_SIZE" }) {
+            assertFalse(f, rec.containsKey(f));
+        }
+        assertEquals("GET", rec.get("METHOD"));
+        assertEquals("/a/7", rec.get("URI"));
+        assertEquals("10.1.2.3", attrs().get("client.address"));
+    }
+
+    @Test
     public void withoutRouteNoAttributeAndUnmatchedLabel() {
         call("/b", 200, null, null);
 

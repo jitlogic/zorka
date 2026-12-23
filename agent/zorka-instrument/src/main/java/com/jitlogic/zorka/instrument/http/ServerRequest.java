@@ -18,10 +18,9 @@
 package com.jitlogic.zorka.instrument.http;
 
 import java.lang.ref.WeakReference;
-import java.util.Collections;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
+import java.util.function.BiConsumer;
 
 /**
  * State of one server request, from its begin point to its terminal event and the flush of its Span attributes.
@@ -50,8 +49,12 @@ final class ServerRequest extends RegistryEntry {
     final String method;
     final boolean traced;
 
-    private final AtomicInteger state = new AtomicInteger();
-    private volatile Map<String, Object> attrs;
+    private static final AtomicIntegerFieldUpdater<ServerRequest> STATE =
+        AtomicIntegerFieldUpdater.newUpdater(ServerRequest.class, "state");
+
+    private volatile int state;
+    /** Buffered attributes, name and value alternating; null when none. Replaced under the lock, never changed. */
+    private volatile Object[] attrs;
 
     volatile Object status;
     volatile Object error;
@@ -93,11 +96,11 @@ final class ServerRequest extends RegistryEntry {
     /** @return true for the one call that claims the terminal event */
     boolean claim() {
         for (;;) {
-            int s = state.get();
+            int s = state;
             if ((s & CLAIMED) != 0) {
                 return false;
             }
-            if (state.compareAndSet(s, s | CLAIMED)) {
+            if (STATE.compareAndSet(this, s, s | CLAIMED)) {
                 return true;
             }
         }
@@ -119,21 +122,21 @@ final class ServerRequest extends RegistryEntry {
     }
 
     boolean isClaimed() {
-        return (state.get() & CLAIMED) != 0;
+        return (state & CLAIMED) != 0;
     }
 
     boolean isDispatched() {
-        return (state.get() & DISPATCHED) != 0;
+        return (state & DISPATCHED) != 0;
     }
 
     boolean isFlushed() {
-        return (state.get() & FLUSHED) != 0;
+        return (state & FLUSHED) != 0;
     }
 
     private int setBit(int bit) {
         for (;;) {
-            int s = state.get();
-            if (state.compareAndSet(s, s | bit)) {
+            int s = state;
+            if (STATE.compareAndSet(this, s, s | bit)) {
                 return s;
             }
         }
@@ -144,23 +147,37 @@ final class ServerRequest extends RegistryEntry {
         if (name == null || value == null || isFlushed()) {
             return;
         }
-        Map<String, Object> m = attrs;
-        if (m == null) {
-            synchronized (this) {
-                m = attrs;
-                if (m == null) {
-                    m = new ConcurrentHashMap<String, Object>();
-                    attrs = m;
-                }
+        synchronized (this) {
+            Object[] old = attrs;
+            int len = old != null ? old.length : 0;
+            int i = 0;
+            while (i < len && !name.equals(old[i])) {
+                i += 2;
             }
+            Object[] a = old == null ? new Object[2] : Arrays.copyOf(old, Math.max(len, i + 2));
+            a[i] = name;
+            a[i + 1] = value;
+            attrs = a;
         }
-        m.put(name, value);
     }
 
-    /** @return buffered attributes (empty when none) */
-    Map<String, Object> attrs() {
-        Map<String, Object> m = attrs;
-        return m != null ? m : Collections.<String, Object>emptyMap();
+    /** @return the value buffered now for an attribute, or null */
+    Object attr(String name) {
+        Object[] a = attrs;
+        for (int i = 0; a != null && i < a.length; i += 2) {
+            if (name.equals(a[i])) {
+                return a[i + 1];
+            }
+        }
+        return null;
+    }
+
+    /** Passes on the attributes buffered now, in the order they were first set. */
+    void forEachAttr(BiConsumer<String, Object> action) {
+        Object[] a = attrs;
+        for (int i = 0; a != null && i < a.length; i += 2) {
+            action.accept((String) a[i], a[i + 1]);
+        }
     }
 
     void asyncKey(Object key) {

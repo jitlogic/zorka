@@ -152,8 +152,10 @@ public final class TraceContextHeaders {
     private static void jaeger(DTraceContext ds, String spanId, String parentId, Map<String, Object> out) {
         out.put(DH_UBER_TID, ds.getTraceIdHex() + ":" + spanId + ":" + parentId + ":" +
                 ZorkaUtil.hexByte((ds.getFlags() & 0xff) | (0 != (ds.getFlags() & F_DEBUG) ? 0x02 : 0x00)));
-        for (Map.Entry<String, String> e : ds.getBaggage().entrySet()) {
-            out.put(DH_UBER_CTX + e.getKey(), e.getValue());
+        if (ds.hasBaggage()) {
+            for (Map.Entry<String, String> e : ds.getBaggage().entrySet()) {
+                out.put(DH_UBER_CTX + e.getKey(), e.getValue());
+            }
         }
     }
 

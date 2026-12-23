@@ -1,4 +1,7 @@
 jdk.internal.event|SocketReadEvent|enabled|()Z
+jdk.internal.misc|CarrierThread|beginBlocking|()Z
+jdk.internal.misc|CarrierThread|beginBlocking|()V
+jdk.internal.misc|CarrierThread|endBlocking|()V
 jdk.internal.misc
  VirtualThreads
   park|()V

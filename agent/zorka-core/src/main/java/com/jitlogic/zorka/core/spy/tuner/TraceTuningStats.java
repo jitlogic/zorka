@@ -20,8 +20,9 @@ import java.util.Arrays;
 
 /**
  * Per-thread method call ranks: an open-addressing table that starts at {@link #INITIAL_SIZE} slots and doubles
- * (rehashing) up to {@link #STATS_SIZE} when a mid finds no free or own slot within {@link #IMAX} probes. Only at the
- * maximum size are entries replaced and misses counted.
+ * (rehashing) up to {@link #STATS_SIZE} when a mid finds no free or own slot within {@link #IMAX} probes; the first
+ * table, which every parked request holds, takes an int per slot while mids and ranks fit, and doubles only when nearly
+ * full. Only at the maximum size are entries replaced and misses counted.
  */
 public class TraceTuningStats {
 
@@ -49,12 +50,33 @@ public class TraceTuningStats {
     private int misses1 = 0;
     private int misses2 = 0;
 
+    /** A slot of {@link #small}: the mid in the low bits, the rank above. */
+    private static final int SMALL_MID_BITS = 20;
+    private static final int SMALL_MID_MASK = (1 << SMALL_MID_BITS) - 1;
+    private static final int SMALL_RANK_MAX = (1 << (32 - SMALL_MID_BITS)) - 1;
+
+    private static final int SMALL_MASK = INITIAL_SIZE - 1;
+
+    /**
+     * Probes in {@link #small}. The distance grows by one with each probe (offsets 0, 1, 3, 6, …): the way stays short
+     * in a table 7/8 full, where the neighbouring mids of a class pile up under linear probing. So it is hardly ever
+     * given up before that; the last few slots are not worth the probes they cost.
+     */
+    private static final int SMALL_PROBES = 32;
+
+    /**
+     * The table while it has its initial size and all mids and ranks fit into an int; then null and replaced by
+     * {@link #stats}, which is probed linearly.
+     */
+    private int[] small;
+
+    /** The table, the mid in the low half of a slot and the rank in the high one; null while there is a small one. */
     private long[] stats;
 
     private int mask;
 
     public TraceTuningStats() {
-        this.stats = new long[INITIAL_SIZE];
+        this.small = new int[INITIAL_SIZE];
         this.mask = INITIAL_SIZE - 1;
     }
 
@@ -65,41 +87,75 @@ public class TraceTuningStats {
     public void clear() {
         tstamp = calls = 0;
         misses0 = misses1 = misses2 = 0;
-        Arrays.fill(stats, 0L);
+        if (small != null) {
+            Arrays.fill(small, 0);
+        } else {
+            Arrays.fill(stats, 0L);
+        }
     }
 
     /** Current table size (number of slots). */
     public int getSize() {
-        return stats.length;
+        return mask + 1;
     }
 
-    public long[] getStats() {
-        return stats;
+    /** @return content of a slot: the rank in the high half, the mid in the low one, 0 when it is free */
+    public long getEntry(int slot) {
+        if (small != null) {
+            int s = small[slot];
+            return (long) (s >>> SMALL_MID_BITS) << 32 | (s & SMALL_MID_MASK);
+        }
+        return stats[slot];
     }
 
+    /** Runs on the return of every short traced call: each kind of table has its own loop over a local array. */
     public boolean markRank(int mid, int delta) {
 
+        int[] t = small;
+        if (t != null) {
+            int size = INITIAL_SIZE * 2;
+            for (int i = 1, x = mid & SMALL_MASK; i <= SMALL_PROBES; x = (x + i++) & SMALL_MASK) {
+                int s = t[x];
+                int m = s & SMALL_MID_MASK;
+                if (m == mid || m == 0) {
+                    long v = (long) (s >>> SMALL_MID_BITS) + delta;
+                    if (v <= 0) {
+                        t[x] = 0;
+                        return true;
+                    }
+                    if (v <= SMALL_RANK_MAX && (mid & ~SMALL_MID_MASK) == 0) {
+                        t[x] = (int) v << SMALL_MID_BITS | mid;
+                        return true;
+                    }
+                    size = INITIAL_SIZE; // there is room, but not in an int
+                    break;
+                }
+            }
+            if (delta <= 0) return true; // as below
+            resize(size);
+        }
+
         for (;;) {
-            int x0 = mid & mask;
+            long[] ls = stats;
+            int m = mask;
 
             for (int i = 0; i < IMAX; i++) {
-                int x1 = (x0+i) & mask;
-                long s1 = stats[x1];
+                int x1 = (mid+i) & m;
+                long s1 = ls[x1];
                 long m1 = s1 & MID_MASK;
                 if (m1 == 0 || m1 == mid) {
                     long v1 = (s1 >>> 32) + delta;
-                    stats[x1] = v1 > 0 ? ((v1 << 32) | mid) : 0;
+                    ls[x1] = v1 > 0 ? v1 << 32 | mid : 0;
                     return true;
-
                 }
             }
 
-            if (stats.length >= STATS_SIZE) break;
+            if (m + 1 >= STATS_SIZE) break;
 
             // A penalty for a mid that has no slot would store nothing: no reason to grow for it.
             if (delta <= 0) return true;
 
-            grow();
+            resize((m + 1) * 2);
         }
 
         int x0 = mid & STATS_MASK;
@@ -136,9 +192,16 @@ public class TraceTuningStats {
 
     /** Rank of {@code mid} (found by probing), or 0 if it has none. */
     public long getRank(int mid) {
-        int x0 = mid & mask;
+        if (small != null) {
+            for (int i = 1, x = mid & SMALL_MASK; i <= SMALL_PROBES; x = (x + i++) & SMALL_MASK) {
+                if ((small[x] & SMALL_MID_MASK) == mid) {
+                    return small[x] >>> SMALL_MID_BITS;
+                }
+            }
+            return 0;
+        }
         for (int i = 0; i < IMAX; i++) {
-            long s1 = stats[(x0+i) & mask];
+            long s1 = stats[(mid+i) & mask];
             if ((s1 & MID_MASK) == mid) {
                 return s1 >>> 32;
             }
@@ -147,22 +210,25 @@ public class TraceTuningStats {
     }
 
     /**
-     * Doubles the table and reinserts every entry. An entry that finds no slot within {@link #IMAX} probes doubles
-     * the table again; at {@link #STATS_SIZE} such an entry is dropped.
+     * Reinserts every entry into a table of longs with {@code size} slots. An entry that finds no slot within
+     * {@link #IMAX} probes doubles the table again; at {@link #STATS_SIZE} such an entry is dropped.
      */
-    private void grow() {
-        long[] ns = null;
-        for (int size = stats.length * 2; ns == null; size *= 2) {
-            ns = rehash(stats, size);
+    private void resize(int size) {
+        long[] ns = rehash(size);
+        while (ns == null) {
+            size *= 2;
+            ns = rehash(size);
         }
         stats = ns;
-        mask = ns.length - 1;
+        small = null;
+        mask = size - 1;
     }
 
-    private static long[] rehash(long[] old, int size) {
+    private long[] rehash(int size) {
         long[] ns = new long[size];
         int m = size - 1;
-        for (long s : old) {
+        for (int slot = 0; slot <= mask; slot++) {
+            long s = getEntry(slot);
             if (s == 0) continue;
             int x0 = (int) (s & MID_MASK) & m;
             boolean placed = false;
@@ -185,10 +251,10 @@ public class TraceTuningStats {
     public String toString() {
         int used = 0;
 
-        for (int i = 0; i < stats.length; i++)
-            if (stats[i] != 0) used++;
+        for (int i = 0; i <= mask; i++)
+            if (getEntry(i) != 0) used++;
 
-        return "TS: " + "tid=" + threadId + " calls=" + calls + " size=" + stats.length + " used=" + used +
+        return "TS: " + "tid=" + threadId + " calls=" + calls + " size=" + getSize() + " used=" + used +
                 " misses.0=" + misses0 + " misses.1=" + misses1 + " misses.2=" + misses2 + ")";
     }
 

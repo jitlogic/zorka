@@ -18,7 +18,8 @@ package com.jitlogic.zorka.common.tracedata;
 
 import java.io.IOException;
 import java.io.Serializable;
-import java.util.*;
+import java.util.List;
+import java.util.Map;
 
 
 /**
@@ -60,20 +61,19 @@ public class TraceRecord implements SymbolicRecord, Serializable {
      */
     public static final int FORCE_TRACE = 0x0020;
 
-    /**
-     * Class ID refers to class name in symbol registry.
-     */
-    private int classId; // TODO get rid of this attribute
+    /** The flags take the low bits of {@link #flagsErrors}, the number of errors the rest. */
+    private static final int FLAGS_BITS = 8;
+
+    private static final int FLAGS_MASK = (1 << FLAGS_BITS) - 1;
+
+    /** Highest number of errors a record can hold. */
+    public static final int MAX_ERRORS = (1 << (32 - FLAGS_BITS)) - 1;
 
     /**
-     * Method ID refers to method name in symbol registry.
+     * Symbol ids of the class name, method name and signature, null until set (by {@link #fixup}). May be shared with
+     * other records: replaced, never changed.
      */
-    private int methodId;  // TODO get rid of this attribute
-
-    /**
-     * Signature ID refers to signature string in symbol registry.
-     */
-    private int signatureId;   // TODO get rid of this attribute
+    private SymbolicMethod method;
 
     /**
      * Class-method-signature ID (agent internal, transient);
@@ -81,9 +81,9 @@ public class TraceRecord implements SymbolicRecord, Serializable {
     private int mid;
 
     /**
-     * Various flags (see *_FLAG constants defined above)
+     * Various flags (see *_FLAG constants defined above) and the number of (catched) errors, up to {@link #MAX_ERRORS}.
      */
-    private int flags;
+    private int flagsErrors;
 
     /** Method start time (nanos since JVM start) */
     private long tstart;
@@ -95,11 +95,6 @@ public class TraceRecord implements SymbolicRecord, Serializable {
      * Number of instrumented method calls performed from this method (and recursively from all subsequent calls.
      */
     private long calls;
-
-    /**
-     * Number of (catched) errors found in
-     */
-    private long errors;
 
     /**
      * If not null, this reference contains trace marker (that identifies and delimits traces).
@@ -118,14 +113,10 @@ public class TraceRecord implements SymbolicRecord, Serializable {
     private TraceRecord parent;
 
     /**
-     * Attributes grabbed at this method execution (by spy instrumentation engine).
+     * Attributes grabbed at this method execution (by spy instrumentation engine) and records of the method executions
+     * called directly from this execution; null when there are none.
      */
-    private Map<Integer, Object> attrs;
-
-    /**
-     * Contains list of records describing method executions called directly from this execution.
-     */
-    private List<TraceRecord> children;
+    private TraceRecordDetails details;
 
 
     public TraceRecord() {
@@ -148,20 +139,16 @@ public class TraceRecord implements SymbolicRecord, Serializable {
      */
     public TraceRecord copy() {
         TraceRecord tr = new TraceRecord();
-        tr.classId = classId;
-        tr.methodId = methodId;
-        tr.signatureId = signatureId;
-        tr.flags = flags;
+        tr.method = method;
+        tr.flagsErrors = flagsErrors;
         tr.tstart = tstart;
         tr.tstop = tstop;
         tr.mid = mid;
         tr.calls = calls;
-        tr.errors = errors;
         tr.marker = marker;
         tr.exception = exception;
         tr.parent = parent;
-        tr.attrs = attrs;
-        tr.children = children;
+        tr.details = details;
         return tr;
     }
 
@@ -188,11 +175,7 @@ public class TraceRecord implements SymbolicRecord, Serializable {
      * @return attribute value or null if no attribute has been found
      */
     public Object getAttr(int attrId) {
-        if (attrs != null) {
-            return attrs.get(attrId);
-        } else {
-            return null;
-        }
+        return details != null ? details.attr(attrId) : null;
     }
 
 
@@ -202,18 +185,25 @@ public class TraceRecord implements SymbolicRecord, Serializable {
      * @return number of attributes
      */
     public int numAttrs() {
-        return attrs != null ? attrs.size() : 0;
+        return details != null ? details.numAttrs() : 0;
     }
 
 
+    /**
+     * @return live, read-only view of the custom attributes, in the order they were first set, or null when there are none
+     */
     public Map<Integer, Object> getAttrs() {
-        return attrs;
+        return numAttrs() > 0 ? details.attrs() : null;
     }
 
 
-    public void setAttrs(Map<Integer, Object> attrs) {
-        this.attrs = attrs;
+    private TraceRecordDetails details() {
+        if (details == null) {
+            details = new TraceRecordDetails();
+        }
+        return details;
     }
+
 
     /**
      * Sets custom attribute value.
@@ -222,10 +212,7 @@ public class TraceRecord implements SymbolicRecord, Serializable {
      * @param attrVal attribute value
      */
     public void setAttr(int attrId, Object attrVal) {
-        if (attrs == null) {
-            attrs = new LinkedHashMap<Integer, Object>();
-        }
-        attrs.put(attrId, attrVal);
+        details().setAttr(attrId, attrVal);
     }
 
 
@@ -236,10 +223,7 @@ public class TraceRecord implements SymbolicRecord, Serializable {
      * @param child child trace record
      */
     public void addChild(TraceRecord child) {
-        if (children == null) {
-            children = new ArrayList<TraceRecord>();
-        }
-        children.add(child);
+        details().addChild(child);
         child.parent = this;
     }
 
@@ -251,11 +235,7 @@ public class TraceRecord implements SymbolicRecord, Serializable {
      * @return child trace record.
      */
     public TraceRecord getChild(int i) {
-        if (children != null && i < children.size()) {
-            return children.get(i);
-        } else {
-            return null;
-        }
+        return i < numChildren() ? details.child(i) : null;
     }
 
 
@@ -265,17 +245,15 @@ public class TraceRecord implements SymbolicRecord, Serializable {
      * @return number of records
      */
     public int numChildren() {
-        return children != null ? children.size() : 0;
+        return details != null ? details.numChildren() : 0;
     }
 
 
+    /**
+     * @return live, read-only view of the child records, or null when there are none
+     */
     public List<TraceRecord> getChildren() {
-        return children;
-    }
-
-
-    public void setChildren(List<TraceRecord> children) {
-        this.children = children;
+        return numChildren() > 0 ? details.children() : null;
     }
 
 
@@ -302,7 +280,7 @@ public class TraceRecord implements SymbolicRecord, Serializable {
 
 
     public void setFlags(int flags) {
-        this.flags = flags;
+        flagsErrors = (flagsErrors & ~FLAGS_MASK) | (flags & FLAGS_MASK);
     }
 
 
@@ -313,42 +291,43 @@ public class TraceRecord implements SymbolicRecord, Serializable {
      * @return number of errors
      */
     public long getErrors() {
-        return errors;
+        return flagsErrors >>> FLAGS_BITS;
     }
 
 
+    /** @param errors number of errors; one above {@link #MAX_ERRORS} is kept as that */
     public void setErrors(long errors) {
-        this.errors = errors;
+        flagsErrors = (flagsErrors & FLAGS_MASK) | ((int) Math.min(errors, MAX_ERRORS) << FLAGS_BITS);
     }
 
 
     public int getClassId() {
-        return classId;
+        return method != null ? method.getClassId() : 0;
     }
 
 
     public void setClassId(int classId) {
-        this.classId = classId;
+        method = new SymbolicMethod(classId, getMethodId(), getSignatureId());
     }
 
 
     public int getMethodId() {
-        return methodId;
+        return method != null ? method.getMethodId() : 0;
     }
 
 
     public void setMethodId(int methodId) {
-        this.methodId = methodId;
+        method = new SymbolicMethod(getClassId(), methodId, getSignatureId());
     }
 
 
     public int getSignatureId() {
-        return signatureId;
+        return method != null ? method.getSignatureId() : 0;
     }
 
 
     public void setSignatureId(int signatureId) {
-        this.signatureId = signatureId;
+        method = new SymbolicMethod(getClassId(), getMethodId(), signatureId);
     }
 
 
@@ -399,8 +378,8 @@ public class TraceRecord implements SymbolicRecord, Serializable {
 
         if (exception instanceof SymbolicException) {
             return (SymbolicException) exception;
-        } else if (hasFlag(EXCEPTION_PASS) && children != null) {
-            return children.get(children.size() - 1).findException();
+        } else if (hasFlag(EXCEPTION_PASS) && numChildren() > 0) {
+            return getChild(numChildren() - 1).findException();
         }
 
         return null;
@@ -443,29 +422,22 @@ public class TraceRecord implements SymbolicRecord, Serializable {
 
     @Override
     public void traverse(MetadataChecker checker) throws IOException {
-        classId = checker.checkSymbol(classId, this);
-        methodId = checker.checkSymbol(methodId, this);
-        signatureId = checker.checkSymbol(signatureId, this);
+        method = new SymbolicMethod(checker.checkSymbol(getClassId(), this), checker.checkSymbol(getMethodId(), this),
+                checker.checkSymbol(getSignatureId(), this));
 
         if (exception instanceof SymbolicException) {
             ((SymbolicException) exception).traverse(checker);
         }
 
-        if (attrs != null) {
-            Map<Integer, Object> newAttrs = new LinkedHashMap<Integer, Object>();
-            for (Map.Entry<Integer, Object> e : attrs.entrySet()) {
-                newAttrs.put(checker.checkSymbol(e.getKey(), this), e.getValue());
-            }
-            attrs = newAttrs;
+        if (numAttrs() > 0) {
+            details = details.checked(checker, this);
         }
 
-        if (children != null) {
-            for (TraceRecord child : children) {
-                child.traverse(checker);
-            }
+        for (int i = 0; i < numChildren(); i++) {
+            getChild(i).traverse(checker);
         }
 
-        if (marker != null && 0 != (flags & TRACE_BEGIN)) {
+        if (marker != null && hasFlag(TRACE_BEGIN)) {
             marker.traverse(checker);
         }
     }
@@ -481,12 +453,12 @@ public class TraceRecord implements SymbolicRecord, Serializable {
      */
     public void clean() {
         tstart = tstop = 0;
-        classId = methodId = signatureId = mid = 0;
-        attrs = null;
-        children = null;
+        method = null;
+        mid = 0;
+        details = null;
         marker = parent != null ? parent.getMarker() : null;
-        calls = errors = 0;
-        flags = 0;
+        calls = 0;
+        flagsErrors = 0;
         exception = null;
     }
 
@@ -497,7 +469,7 @@ public class TraceRecord implements SymbolicRecord, Serializable {
      * @param flag flag bits to enable
      */
     public void markFlag(int flag) {
-        flags |= flag;
+        flagsErrors |= flag & FLAGS_MASK;
     }
 
 
@@ -508,12 +480,12 @@ public class TraceRecord implements SymbolicRecord, Serializable {
      * @return
      */
     public boolean hasFlag(int flag) {
-        return 0 != (flags & flag);
+        return 0 != (flagsErrors & flag & FLAGS_MASK);
     }
 
 
     public int getFlags() {
-        return flags;
+        return flagsErrors & FLAGS_MASK;
     }
 
 
@@ -552,24 +524,19 @@ public class TraceRecord implements SymbolicRecord, Serializable {
      */
     public void fixup(SymbolRegistry symbols, ExceptionMessageRule rule) {
 
-        if (classId == 0 && mid != 0) {
-            // TODO get rid of allocation here, use raw values & parse functions
+        if (getClassId() == 0 && mid != 0) {
             SymbolicMethod cms = symbols.methodDef(mid);
             if (cms != null) {
-                classId = cms.getClassId();
-                methodId = cms.getMethodId();
-                signatureId = cms.getSignatureId();
+                method = cms;
             }
         }
 
-        if (children != null) {
-            for (int i = 0; i < children.size(); i++) {
-                children.get(i).fixup(symbols, rule);
-            }
+        for (int i = 0; i < numChildren(); i++) {
+            getChild(i).fixup(symbols, rule);
         }
 
         if (exception instanceof Throwable) {
-            exception = new SymbolicException((Throwable) exception, symbols, 0 == (flags & EXCEPTION_WRAP), rule);
+            exception = new SymbolicException((Throwable) exception, symbols, !hasFlag(EXCEPTION_WRAP), rule);
         }
     }
 
@@ -582,14 +549,14 @@ public class TraceRecord implements SymbolicRecord, Serializable {
      */
     public boolean isInterimDroppable() {
         return exception == null
-                && attrs == null
-                && 0 == (flags & TRACE_BEGIN)
-                && children != null && children.size() == 1;
+                && numAttrs() == 0
+                && !hasFlag(TRACE_BEGIN)
+                && numChildren() == 1;
     }
 
     @Override
     public String toString() {
-        return "TraceRecord(classId=" + classId + ", methodId=" + methodId + ", " + marker + ")";
+        return "TraceRecord(classId=" + getClassId() + ", methodId=" + getMethodId() + ", " + marker + ")";
     }
 
     public int getMid() {

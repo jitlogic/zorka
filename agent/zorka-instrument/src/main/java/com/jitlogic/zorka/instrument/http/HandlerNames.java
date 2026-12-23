@@ -22,7 +22,7 @@ import com.jitlogic.zorka.instrument.TypeCheck;
 import java.lang.reflect.Method;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** {@code code.function.name} of the handlers of Spring MVC and WebFlux: bean class and method name. */
+/** {@code code.function.name} of the handlers of Spring MVC, WebFlux and Jersey: bean class and method name. */
 public final class HandlerNames {
 
     private static final TypeCheck HANDLER_METHOD = TypeCheck.of("org.springframework.web.method.HandlerMethod");
@@ -60,11 +60,16 @@ public final class HandlerNames {
         if (!(type instanceof Class) || !(method instanceof Method)) {
             return null;
         }
-        ConcurrentHashMap<String, String> names = NAMES.get((Class<?>) type);
-        String m = ((Method) method).getName();
+        return of((Class<?>) type, (Method) method);
+    }
+
+    /** @return {@code <class>.<method>}: one String per handler, shared by all its requests */
+    public static String of(Class<?> type, Method method) {
+        ConcurrentHashMap<String, String> names = NAMES.get(type);
+        String m = method.getName();
         String name = names.get(m);
         if (name == null) {
-            name = ((Class<?>) type).getName() + "." + m;
+            name = type.getName() + "." + m;
             names.put(m, name);
         }
         return name;

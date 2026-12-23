@@ -21,12 +21,8 @@ import com.jitlogic.zorka.common.tracedata.ExceptionMessageRule;
 import com.jitlogic.zorka.core.AgentConfigProps;
 import com.jitlogic.zorka.core.spy.tuner.TraceTuningStats;
 import com.jitlogic.zorka.core.spy.tuner.TracerTuner;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 public abstract class TraceHandler {
-
-    protected final Logger log = LoggerFactory.getLogger(this.getClass());
 
     /** Default long call threshold for automated tracer tuning: 10ms */
     public static final long TUNING_DEFAULT_LCALL_THRESHOLD = 10000000L;

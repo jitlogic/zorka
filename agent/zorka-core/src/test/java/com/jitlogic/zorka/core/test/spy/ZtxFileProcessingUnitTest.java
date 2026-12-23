@@ -61,6 +61,58 @@ public class ZtxFileProcessingUnitTest {
         assertEquals(Collections.singletonList("test.myapp|SomeClass1|someMethod|()V"), readLines(log));
     }
 
+    @Test
+    public void classesOutsideThePatternsAreNotRegistered() {
+        ZtxMatcherSet zms = new ZtxMatcherSet(new File(tmpDir, "tuner"), ztxLog, registry, true, false);
+
+        assertFalse(zms.classMatch("java.lang.Runtime"));
+        assertFalse("a symbol was registered", registry.hasSymbol(1));
+
+        assertTrue(zms.classMatch("test.myapp.SomeClass1"));
+    }
+
+    /** Thousands of excluded methods are never recorded, so their names need no place in the symbol registry. */
+    @Test
+    public void excludedMethodsAreNotRegistered() {
+        ZtxMatcherSet zms = new ZtxMatcherSet(new File("src/test/resources/tuner"), ztxLog, registry, true, true);
+
+        assertFalse(zms.classMatch("test.myapp.SomeClass"));
+        assertFalse(zms.methodMatch("test.myapp.SomeClass", null, null, null, 1, "myMethod", "()V", null));
+        assertTrue(zms.methodMatch("test.myapp.SomeClass", null, null, null, 1, "tracedMethod", "()V", null));
+
+        assertFalse("a method was registered", registry.hasMethod(1));
+        assertFalse("a symbol was registered", registry.hasSymbol(1));
+    }
+
+    @Test
+    public void exclusionIsFoundByMethodId() {
+        ZtxMatcherSet zms = new ZtxMatcherSet(new File(tmpDir, "tuner"), ztxLog, registry, true, false);
+        int mid = registry.methodId("test.myapp.SomeClass1", "someMethod", "()V");
+        int other = registry.methodId("test.myapp.SomeClass1", "otherMethod", "()V");
+
+        assertFalse(zms.isExcluded(mid));
+        zms.add("test.myapp.SomeClass1", "someMethod", "()V");
+
+        assertTrue(zms.isExcluded(mid));
+        assertFalse(zms.isExcluded(other));
+        assertFalse("unknown id", zms.isExcluded(1000));
+        assertFalse(zms.classMatch("test.myapp.SomeClass1"));
+
+        zms.clear();
+        assertFalse(zms.isExcluded(mid));
+    }
+
+    /**
+     * A carrier thread runs endBlocking (JDK 25) while its virtual thread is not yet unmounted: tracer code that waits
+     * there for a lock which that virtual thread is next to get never ends.
+     */
+    @Test
+    public void carrierThreadCodeOfTheJdkIsNotTraced() {
+        ZtxMatcherSet zms = new ZtxMatcherSet(new File(tmpDir, "tuner"), ztxLog, registry, true, true);
+
+        assertFalse(zms.classMatch("jdk.internal.misc.CarrierThread"));
+    }
+
     private static List<String> readLines(File f) throws Exception {
         return java.nio.file.Files.readAllLines(f.toPath(), java.nio.charset.StandardCharsets.UTF_8);
     }

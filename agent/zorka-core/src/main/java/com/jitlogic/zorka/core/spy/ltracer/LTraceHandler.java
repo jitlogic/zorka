@@ -23,6 +23,8 @@ import com.jitlogic.zorka.common.tracedata.*;
 import com.jitlogic.zorka.common.util.ThrowableUtil;
 import com.jitlogic.zorka.core.spy.TracerLib;
 import com.jitlogic.zorka.core.spy.tuner.TracerTuner;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,6 +37,9 @@ import java.util.concurrent.ThreadLocalRandom;
  * @author rafal.lewczuk@jitlogic.com
  */
 public class LTraceHandler extends TraceHandler {
+
+    /** One for all handlers: each thread has a handler, and getting a logger takes a lock of the logger factory. */
+    private static final Logger log = LoggerFactory.getLogger(LTraceHandler.class);
 
     /**
      * Output
@@ -326,7 +331,9 @@ public class LTraceHandler extends TraceHandler {
         DTraceContext ctx = new DTraceContext(parent.getTraceId1(), parent.getTraceId2(), parent.getSpanId(), spanId,
                 System.currentTimeMillis(), flags);
         ctx.setTraceState(parent.getTraceState());
-        ctx.getBaggage().putAll(parent.getBaggage());
+        if (parent.hasBaggage()) {
+            ctx.getBaggage().putAll(parent.getBaggage());
+        }
         return ctx;
     }
 

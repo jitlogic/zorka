@@ -125,6 +125,12 @@ public class HttpModule extends AgentModule {
      */
     public static final String F_HTTP_OPTIONAL = "HTTP_OPTIONAL";
 
+    /**
+     * Server fields read only by {@link #serverBegin}, which removes them: the record stays as long as the request is
+     * open.
+     */
+    private static final String[] BEGIN_FIELDS = {F_SCHEME, F_HOST, F_PORT, F_PEER, F_PROTO, F_UA, F_REQ_SIZE};
+
     /** Longest chain of causes looked at for {@link #F_HIDE_MESSAGE}. */
     private static final int MAX_CAUSES = 32;
 
@@ -629,7 +635,8 @@ public class HttpModule extends AgentModule {
      * {@code http.trace.include/exclude}; else opens the request state, binds the thread to it, counts it in
      * {@code http.server.active_requests} and, with {@code http.trace}, begins the {@code http} Span with the server
      * attributes; with distributed tracing it reads the trace context headers through {@code access} from the
-     * carrier in {@code carrierField}.
+     * carrier in {@code carrierField}. Removes the server fields that nothing reads later ({@code SCHEME},
+     * {@code HOST}, {@code PORT}, {@code PEER}, {@code PROTO}, {@code UA}, {@code REQ_SIZE}).
      *
      * @param carrierField record field of the request headers carrier (null: none)
      * @param access       reads the carrier
@@ -670,6 +677,9 @@ public class HttpModule extends AgentModule {
                     dtraceIn.process(rec);
                 }
             }
+            for (String f : BEGIN_FIELDS) {
+                rec.remove(f);
+            }
             return rec;
         };
     }
@@ -696,14 +706,26 @@ public class HttpModule extends AgentModule {
         strAttr(sink, "client.address", rec.get(F_PEER));
         Object proto = rec.get(F_PROTO);
         if (proto != null) {
-            String p = proto.toString();
-            int slash = p.indexOf('/');
-            strAttr(sink, "network.protocol.version", slash >= 0 ? p.substring(slash + 1) : p);
+            sink.accept("network.protocol.version", protocolVersion(proto.toString()));
         }
         strAttr(sink, "user_agent.original", rec.get(F_UA));
         Object size = rec.get(F_REQ_SIZE);
         if (size instanceof Number && ((Number) size).longValue() >= 0) {
             sink.accept("http.request.body.size", ((Number) size).longValue());
+        }
+    }
+
+    /** @return the part after the slash; for the usual protocols a constant, not a new String per request */
+    private static String protocolVersion(String protocol) {
+        switch (protocol) {
+            case "HTTP/1.1":
+                return "1.1";
+            case "HTTP/2.0":
+                return "2.0";
+            case "HTTP/1.0":
+                return "1.0";
+            default:
+                return protocol.substring(protocol.indexOf('/') + 1);
         }
     }
 
@@ -1299,7 +1321,7 @@ public class HttpModule extends AgentModule {
 
     /** The stream part of the terminal event: attributes, close reason, stream metric, stream keys removed. */
     private void endStream(ServerRequest r, HttpStream stream, String errorType, String outcome) {
-        Object o = outcome != null ? outcome : r.attrs().get(ASYNC_OUTCOME);
+        Object o = outcome != null ? outcome : r.attr(ASYNC_OUTCOME);
         String close = closeReason(o != null ? o.toString() : null, errorType, stream.failed());
         r.attr("http.response.stream.events", stream.events());
         r.attr("http.response.stream.size", stream.size());
@@ -1349,9 +1371,7 @@ public class HttpModule extends AgentModule {
             return true;
         }
         Tracer tracer = ctx.tracer();
-        for (Map.Entry<String, Object> e : r.attrs().entrySet()) {
-            tracer.newAttr(e.getKey(), e.getValue());
-        }
+        r.forEachAttr(tracer::newAttr);
         if (r.status != null) {
             tracer.newAttr("http.response.status_code", r.status.toString());
         }
@@ -1415,9 +1435,7 @@ public class HttpModule extends AgentModule {
         }
         Tracer tracer = ctx.tracer();
         if (r.traced) {
-            for (Map.Entry<String, Object> e : r.attrs().entrySet()) {
-                tracer.asyncSpanAttr(key, e.getKey(), e.getValue());
-            }
+            r.forEachAttr((name, value) -> tracer.asyncSpanAttr(key, name, value));
             if (r.status != null) {
                 tracer.asyncSpanAttr(key, "http.response.status_code", r.status.toString());
             }

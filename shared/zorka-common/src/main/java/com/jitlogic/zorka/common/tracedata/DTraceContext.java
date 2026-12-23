@@ -42,8 +42,8 @@ public class DTraceContext {
     /** Debug ID (if any) */
     private String debugId;
 
-    /** Baggage */
-    private Map<String,String> baggage = new TreeMap<String, String>();
+    /** Baggage, null until asked for by {@link #getBaggage()} */
+    private Map<String,String> baggage;
 
     /** W3C Trace State */
     private String traceState;
@@ -56,7 +56,7 @@ public class DTraceContext {
         this.tstart = orig.tstart;
         this.flags = orig.flags;
         this.debugId = orig.debugId;
-        this.baggage = orig.baggage;
+        this.baggage = orig.getBaggage();
         this.traceState = orig.traceState;
     }
 
@@ -139,8 +139,17 @@ public class DTraceContext {
         return this;
     }
 
-    public Map<String, String> getBaggage() {
+    /** @return the baggage map to read or change, created by the first call; see {@link #hasBaggage()} */
+    public synchronized Map<String, String> getBaggage() {
+        if (baggage == null) {
+            baggage = new TreeMap<String, String>();
+        }
         return baggage;
+    }
+
+    /** @return true when there is baggage: ask this before only reading it, most contexts have none */
+    public synchronized boolean hasBaggage() {
+        return baggage != null && !baggage.isEmpty();
     }
 
     public String getTraceState() {

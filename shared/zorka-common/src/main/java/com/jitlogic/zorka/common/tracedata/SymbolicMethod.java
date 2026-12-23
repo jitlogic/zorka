@@ -1,8 +1,9 @@
 package com.jitlogic.zorka.common.tracedata;
 
 import java.io.IOException;
+import java.io.Serializable;
 
-public class SymbolicMethod implements SymbolicRecord {
+public class SymbolicMethod implements SymbolicRecord, Serializable {
 
     private final static long MDEF_MASK = 0x00000000001FFFFFL;
 

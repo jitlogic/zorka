@@ -204,6 +204,8 @@ Zorka 3.0.0 (unreleased)
   7.1) are `async` child Spans of the Span that made them, on any executor and on virtual threads, with the method, the
   executor and the queue wait; `Tracer.resume` and `resumeContext` got options for the queue wait and for a hand-off that
   serves one resume;
+* less agent heap: trace records, method ranks and server request state of a request that waits (e.g. on a virtual thread)
+  and the symbol registry take about half the memory; traces are the same; fixed a deadlock of virtual threads on JDK 25;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

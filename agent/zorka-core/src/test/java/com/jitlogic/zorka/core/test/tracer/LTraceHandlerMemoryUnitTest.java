@@ -27,6 +27,7 @@ import com.jitlogic.zorka.core.test.support.ZorkaFixture;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.slf4j.impl.ZorkaLoggerFactory;
 
 import static com.jitlogic.zorka.core.test.support.CoreTestUtil.getField;
 import static org.junit.Assert.*;
@@ -145,5 +146,22 @@ public class LTraceHandlerMemoryUnitTest extends ZorkaFixture {
 
         assertSame(stats, getField(h, "tunStats"));
         assertEquals(calls0, tunerCalls());
+    }
+
+    /** Every new (virtual) thread makes a handler: threads must not queue for a lock of the whole agent there. */
+    @Test
+    public void newHandlerNeedsNoLockOfTheLoggerFactory() throws Exception {
+        final LTraceHandler[] made = new LTraceHandler[1];
+        Thread t = new Thread() {
+            @Override
+            public void run() {
+                made[0] = new LTraceHandler(null, symbols, tuner);
+            }
+        };
+        synchronized (ZorkaLoggerFactory.getInstance()) {
+            t.start();
+            t.join(5000);
+            assertNotNull("handler made while the lock is held", made[0]);
+        }
     }
 }

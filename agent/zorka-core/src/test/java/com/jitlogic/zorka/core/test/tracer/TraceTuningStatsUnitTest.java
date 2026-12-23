@@ -25,10 +25,13 @@ import com.jitlogic.zorka.core.spy.ltracer.LTraceHandler;
 import com.jitlogic.zorka.core.spy.ltracer.TraceHandler;
 import com.jitlogic.zorka.core.spy.tuner.TraceTuningStats;
 import com.jitlogic.zorka.core.spy.tuner.TracerTuner;
+import com.jitlogic.zorka.core.test.support.ObjectWalk;
 import org.junit.After;
 import org.junit.Test;
 
+import java.util.HashMap;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Properties;
 import java.util.Random;
 import java.util.Set;
@@ -68,6 +71,99 @@ public class TraceTuningStatsUnitTest {
         i = 0;
         for (int mid : mids) {
             assertEquals("rank of mid " + mid, 1 + (i++ % 5), s.getRank(mid));
+        }
+    }
+
+    /** A parked request that has called up to 56 methods holds the smallest table, also when their mids pile up. */
+    @Test
+    public void smallestTableGrowsOnlyWhenNearlyFull() {
+        TraceTuningStats s = new TraceTuningStats();
+        for (int i = 0; i < 64; i++) {
+            assertTrue(s.markRank(640 + 65 * (i / 8) + i % 8, 1 + i % 5)); // runs of neighbours that pile up
+            if (i < 56) assertEquals("after " + (i + 1) + " mids", 64, s.getSize());
+        }
+        for (int i = 0; i < 64; i++) {
+            assertEquals(1 + i % 5, s.getRank(640 + 65 * (i / 8) + i % 8));
+        }
+        assertEquals(0, s.getRank(1));
+
+        assertTrue(s.markRank(1, 7));
+        assertTrue("grown to " + s.getSize(), s.getSize() > 64);
+        assertEquals(7, s.getRank(1));
+        assertEquals(1, s.getRank(640));
+    }
+
+    /** Every parked request holds stats: a small table with small ranks takes an int per slot. */
+    @Test
+    public void smallRanksTakeFourBytesPerSlot() {
+        TraceTuningStats s = new TraceTuningStats();
+        for (int mid = 1; mid <= 64; mid++) {
+            assertTrue(s.markRank(mid * 1000, 4000));
+        }
+        assertEquals("long[] tables", 0, ObjectWalk.from(s).instancesOf(long[].class).size());
+        assertEquals(4000, s.getRank(1000));
+        s.markRank(1000, -4000);
+        assertEquals(0, s.getRank(1000));
+        assertEquals(4000, s.getRank(64000));
+    }
+
+    @Test
+    public void rankOrMidTooLargeForASmallSlotKeepsAllRanks() {
+        int[][] marks = { {7, 5000}, {0xFFFFF, 1}, {0x100000, 3}, {Integer.MAX_VALUE, 2} };
+        for (int[] mark : marks) {
+            TraceTuningStats s = new TraceTuningStats();
+            for (int mid = 1; mid <= 40; mid++) s.markRank(mid * 3, mid);
+
+            assertTrue(s.markRank(mark[0], mark[1]));
+
+            assertEquals("mid " + mark[0], mark[1], s.getRank(mark[0]));
+            assertEquals(64, s.getSize());
+            Set<Long> entries = new LinkedHashSet<Long>();
+            for (int i = 0; i < s.getSize(); i++) entries.add(s.getEntry(i));
+            for (int mid = 1; mid <= 40; mid++) {
+                assertEquals(mid, s.getRank(mid * 3));
+                assertTrue(entries.contains((long) mid << 32 | mid * 3));
+            }
+            assertTrue(entries.contains((long) mark[1] << 32 | mark[0]));
+        }
+    }
+
+    @Test
+    public void rankSumsPastTheSmallSlotLimit() {
+        TraceTuningStats s = new TraceTuningStats();
+        for (int i = 0; i < 10000; i++) s.markRank(5, 1);
+        assertEquals(10000, s.getRank(5));
+    }
+
+    /**
+     * Ranks equal the plain sums per mid, for random marks: mids near each other or far apart, some above the small
+     * slot's limit, some rank sums above it, penalties (also for mids without a slot), up to twice the initial size.
+     */
+    @Test
+    public void ranksAreTheSumsOfTheMarks() {
+        Random rnd = new Random(1);
+        int[] midLimits = {200, 200000, 3000000};
+        for (int run = 0; run < 3000; run++) {
+            TraceTuningStats s = new TraceTuningStats();
+            Map<Integer, Long> sums = new HashMap<Integer, Long>();
+            int[] mids = new int[1 + rnd.nextInt(run % 2 == 0 ? 64 : 128)];
+            for (int i = 0; i < mids.length; i++) mids[i] = 1 + rnd.nextInt(midLimits[run % 3]);
+
+            for (int k = 0; k < 400; k++) {
+                int mid = mids[rnd.nextInt(mids.length)];
+                long sum = sums.containsKey(mid) ? sums.get(mid) : 0;
+                int delta = rnd.nextInt(200) == 0 ? 5000 : 1 + rnd.nextInt(5);
+                if (rnd.nextInt(4) == 0 && (sum == 0 || sum > delta)) {
+                    delta = -delta; // never down to 0: that frees the slot and may cut off mids behind it
+                }
+                assertTrue(s.markRank(mid, delta));
+                sums.put(mid, Math.max(0, sum + delta));
+            }
+
+            for (int mid : mids) {
+                long expected = sums.containsKey(mid) ? sums.get(mid) : 0;
+                assertEquals("run " + run + " mid " + mid, expected, s.getRank(mid));
+            }
         }
     }
 

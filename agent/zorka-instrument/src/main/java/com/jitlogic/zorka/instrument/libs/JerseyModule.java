@@ -22,6 +22,7 @@ import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
+import com.jitlogic.zorka.instrument.http.HandlerNames;
 import com.jitlogic.zorka.instrument.http.HttpModule;
 import com.jitlogic.zorka.instrument.rest.RestModule;
 
@@ -84,7 +85,7 @@ public class JerseyModule extends AgentModule {
         Object cls = dyn.call(invoker, "getResourceClass");
         Object method = dyn.call(invoker, "getResourceMethod");
         if (cls instanceof Class && method instanceof Method) {
-            http.setServerAttr("code.function.name", ((Class<?>) cls).getName() + "." + ((Method) method).getName());
+            http.setServerAttr("code.function.name", HandlerNames.of((Class<?>) cls, (Method) method));
         }
     }
 

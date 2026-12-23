@@ -203,10 +203,8 @@ public class TracerTuner extends ZorkaAsyncThread<TraceTuningStats> {
             resize(detail.getSize());
         }
 
-        long[] stats = detail.getStats();
-
-        for (int i = 0; i < stats.length; i++) {
-            long l = stats[i];
+        for (int i = 0; i < detail.getSize(); i++) {
+            long l = detail.getEntry(i);
             if (l != 0) {
                 int mid = (int) (l & TraceTuningStats.MID_MASK);
                 if (mid >= ranks.length) resize(mid);

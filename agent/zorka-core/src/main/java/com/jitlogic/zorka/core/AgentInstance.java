@@ -319,7 +319,7 @@ public class AgentInstance implements ZorkaService {
 
     public synchronized SymbolRegistry getSymbolRegistry() {
         if (symbolRegistry == null) {
-            symbolRegistry = new SymbolRegistry();
+            symbolRegistry = new AgentSymbolRegistry();
         }
         return symbolRegistry;
     }

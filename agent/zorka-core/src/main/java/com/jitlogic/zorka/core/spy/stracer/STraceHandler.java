@@ -27,6 +27,8 @@ import com.jitlogic.zorka.common.util.ThrowableUtil;
 import com.jitlogic.zorka.core.spy.TracerLib;
 import com.jitlogic.zorka.core.spy.ltracer.TraceHandler;
 import com.jitlogic.zorka.core.spy.tuner.TracerTuner;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -47,6 +49,9 @@ import static com.jitlogic.zorka.common.cbor.TraceDataTags.*;
  * @author Rafal Lewczuk
  */
 public class STraceHandler extends TraceHandler {
+
+    /** One for all handlers: each thread has a handler, and getting a logger takes a lock of the logger factory. */
+    private static final Logger log = LoggerFactory.getLogger(STraceHandler.class);
 
     public static final int STACK_DEFAULT_SIZE = 384;
 

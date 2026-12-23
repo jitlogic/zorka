@@ -57,6 +57,17 @@ public class SpringMvcModuleUnitTest extends SpringMvcTestBase {
         assertEquals(SHOW, attrs.get("code.function.name"));
     }
 
+    /** A parked request holds its attributes, so equal values of all requests are one String. */
+    @Test
+    public void requestsShareTheHandlerNameAndTheProtocolVersion() {
+        Map<String, Object> a = serve(matched(), true, request("/items/{id}"));
+        Map<String, Object> b = serve(matched(), true, request("/items/{id}"));
+
+        assertSame(a.get("code.function.name"), b.get("code.function.name"));
+        assertEquals("1.1", a.get("network.protocol.version"));
+        assertSame(a.get("network.protocol.version"), b.get("network.protocol.version"));
+    }
+
     @Test
     public void noMatchingHandlerSetsNothingAndIsCountedAsUnmatched() {
         Scenario s = new Scenario();
