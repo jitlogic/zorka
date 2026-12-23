@@ -25,6 +25,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Stack;
@@ -149,6 +150,7 @@ public class DispatchingSubmitter implements SpySubmitter {
         AgentDiagnostics.inc(AgentDiagnostics.SPY_SUBMISSIONS);
 
         if (sdef.getProcessors(ON_SUBMIT).size() > 0) {
+            markStage(ON_SUBMIT, record);
             process(ON_SUBMIT, sdef, record);
         }
     }
@@ -209,8 +211,20 @@ public class DispatchingSubmitter implements SpySubmitter {
     }
 
 
+    /** A record holding only the context and no stage yet, sized for the fields the context's probes will add. */
     private static Map<String, Object> newRecord(SpyContext ctx) {
-        return ZorkaUtil.map(".CTX", ctx, ".STAGE", 0, ".STAGES", 0);
+        Map<String, Object> record = new HashMap<String, Object>(ctx.recordCapacity());
+        record.put(".CTX", ctx);
+        record.put(".STAGE", 0);
+        record.put(".STAGES", 0);
+        return record;
+    }
+
+
+    /** Notes the stage that is about to be processed: it is the current one and one of those passed. */
+    private static void markStage(int stage, Map<String, Object> record) {
+        record.put(".STAGES", (Integer) record.get(".STAGES") | (1 << stage));
+        record.put(".STAGE", stage);
     }
 
 
@@ -234,8 +248,7 @@ public class DispatchingSubmitter implements SpySubmitter {
             record.put(probe.getDstField(), vals[i]);
         }
 
-        record.put(".STAGES", (Integer) record.get(".STAGES") | (1 << stage));
-        record.put(".STAGE", stage);
+        markStage(stage, record);
 
         return record;
     }
@@ -246,20 +259,18 @@ public class DispatchingSubmitter implements SpySubmitter {
      *
      * @param stage  chain ID
      * @param sdef   spy definition with configured processing chains
-     * @param record spy record (input)
+     * @param record spy record (input), its stage already marked
      * @return spy record (output) or null if record should not be further processed
      */
     private Map<String, Object> process(int stage, SpyDefinition sdef, Map<String, Object> record) {
         List<SpyProcessor> processors = sdef.getProcessors(stage);
 
-        record.put(".STAGES", (Integer) record.get(".STAGES") | (1 << stage));
-        record.put(".STAGE", stage);
-
         if (log.isDebugEnabled()) {
             log.debug("Processing records (stage=" + stage + ")");
         }
 
-        for (SpyProcessor processor : processors) {
+        for (int i = 0; i < processors.size(); i++) {
+            SpyProcessor processor = processors.get(i);
             try {
                 if (null == (record = processor.process(record))) {
                     break;

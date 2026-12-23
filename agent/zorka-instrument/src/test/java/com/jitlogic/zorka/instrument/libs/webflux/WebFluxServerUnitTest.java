@@ -265,6 +265,7 @@ public class WebFluxServerUnitTest extends WebFluxTestBase {
         with = serve("uri", "/webflux/items/9", "route", "/webflux/items/{id}", "action", "ok");
         f.close();
         f = null;
+        out.clear(); // their symbol ids are of the closed agent's registry
         startWith(new String[]{"http"});
         without = serve("uri", "/webflux/items/9", "route", "/webflux/items/{id}", "action", "ok");
 

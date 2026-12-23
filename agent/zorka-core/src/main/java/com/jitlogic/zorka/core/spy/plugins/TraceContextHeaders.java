@@ -18,10 +18,10 @@ package com.jitlogic.zorka.core.spy.plugins;
 
 import com.jitlogic.zorka.api.CarrierAccess;
 import com.jitlogic.zorka.common.tracedata.DTraceContext;
+import com.jitlogic.zorka.common.util.ZorkaUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.math.BigInteger;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -146,14 +146,14 @@ public final class TraceContextHeaders {
 
     private static void jaeger(DTraceContext ds, String spanId, String parentId, Map<String, Object> out) {
         out.put(DH_UBER_TID, ds.getTraceIdHex() + ":" + spanId + ":" + parentId + ":" +
-                String.format("%02x", (ds.getFlags() & 0xff) | (0 != (ds.getFlags() & F_DEBUG) ? 0x02 : 0x00)));
+                ZorkaUtil.hexByte((ds.getFlags() & 0xff) | (0 != (ds.getFlags() & F_DEBUG) ? 0x02 : 0x00)));
         for (Map.Entry<String, String> e : ds.getBaggage().entrySet()) {
             out.put(DH_UBER_CTX + e.getKey(), e.getValue());
         }
     }
 
     private static void w3(DTraceContext ds, String spanId, Map<String, Object> out) {
-        String s = "00-" + ds.getTraceIdHex() + "-" + spanId + "-" + String.format("%02x", ds.getFlags() & 0xff);
+        String s = "00-" + ds.getTraceIdHex() + "-" + spanId + "-" + ZorkaUtil.hexByte(ds.getFlags());
         out.put(DH_W3_TRACEPARENT, s);
         if (ds.getTraceState() != null) out.put(DH_W3_TRACESTATE, ds.getTraceState());
     }
@@ -185,36 +185,23 @@ public final class TraceContextHeaders {
 
     // ---- Input ---------------------------------------------------------------------------------------------
 
+    /**
+     * Makes a context of ids in hex: the trace id has 16 or 32 ASCII hex digits, the span and parent ids 16. An id
+     * that is null or not such a value is 0; null when the trace id is.
+     */
     public static DTraceContext dtrace(String tidStr, String sidStr, String pidStr, int flags) {
         long traceId1 = 0, traceId2 = 0;
         if (tidStr != null) {
-            Matcher tidMatch = RE_HEX128.matcher(tidStr);
-            if (tidMatch.matches()) {
-                traceId1 = new BigInteger(tidMatch.group(1), 16).longValue(); // TODO do not use BigInteger here
-                traceId2 = new BigInteger(tidMatch.group(2), 16).longValue();
-            } else {
-                tidMatch = RE_HEX64.matcher(tidStr);
-                if (tidMatch.matches()) {
-                    traceId1 = new BigInteger(tidMatch.group(1), 16).longValue();
-                }
+            if (isHex(tidStr, 32)) {
+                traceId1 = hexValue(tidStr, 0);
+                traceId2 = hexValue(tidStr, 16);
+            } else if (isHex(tidStr, 16)) {
+                traceId1 = hexValue(tidStr, 0);
             }
         }
 
-        long spanId = 0;
-        if (sidStr != null) {
-            Matcher sidMatch = RE_HEX64.matcher(sidStr);
-            if (sidMatch.matches()) {
-                spanId = new BigInteger(sidMatch.group(1), 16).longValue();
-            }
-        }
-
-        long parentId = 0;
-        if (pidStr != null) {
-            Matcher pidMatch = RE_HEX64.matcher(pidStr);
-            if (pidMatch.matches()) {
-                parentId = new BigInteger(pidMatch.group(1), 16).longValue();
-            }
-        }
+        long spanId = sidStr != null && isHex(sidStr, 16) ? hexValue(sidStr, 0) : 0;
+        long parentId = pidStr != null && isHex(pidStr, 16) ? hexValue(pidStr, 0) : 0;
 
         // a 64-bit id padded to 128 bits has a zero upper half (traceId1) and is a valid id
         if (traceId1 == 0 && traceId2 == 0) {
@@ -223,6 +210,38 @@ public final class TraceContextHeaders {
         }
 
         return new DTraceContext(traceId1, traceId2, parentId, spanId, System.currentTimeMillis(), flags);
+    }
+
+    /** True for {@code len} ASCII hex digits ({@code Character.digit} takes other digits too). */
+    private static boolean isHex(String s, int len) {
+        if (s.length() != len) {
+            return false;
+        }
+        for (int i = 0; i < len; i++) {
+            if (hexDigit(s.charAt(i)) < 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The value of the 16 hex digits of {@code s} at {@code from}, checked by {@link #isHex}. */
+    private static long hexValue(String s, int from) {
+        long v = 0;
+        for (int i = from; i < from + 16; i++) {
+            v = v << 4 | hexDigit(s.charAt(i));
+        }
+        return v;
+    }
+
+    private static int hexDigit(char c) {
+        if (c >= '0' && c <= '9') {
+            return c - '0';
+        }
+        if (c >= 'a' && c <= 'f') {
+            return c - 'a' + 10;
+        }
+        return c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
     }
 
     public static DTraceContext dropTrace() {

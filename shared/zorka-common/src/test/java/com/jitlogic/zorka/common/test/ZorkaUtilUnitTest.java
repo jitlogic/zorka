@@ -181,4 +181,26 @@ public class ZorkaUtilUnitTest {
         Assert.assertEquals("", ZorkaUtil.urlEncode(null));
         Assert.assertEquals("", ZorkaUtil.urlEncode(""));
     }
+
+    @Test
+    public void testHexOfLongsAsFormatterWritesThem() {
+        Random random = new Random(20261223);
+        long[] values = new long[1007];
+        long[] fixed = {0L, 1L, -1L, Long.MIN_VALUE, Long.MAX_VALUE, 0xfL, 0x00000000463ac35cL};
+        System.arraycopy(fixed, 0, values, 0, fixed.length);
+        for (int i = fixed.length; i < values.length; i++) values[i] = random.nextLong();
+
+        for (int i = 0; i < values.length; i++) {
+            long a = values[i], b = values[values.length - 1 - i];
+            assertEquals(String.format("%016x", a), ZorkaUtil.hex(a));
+            assertEquals(String.format("%016x%016x", a, b), ZorkaUtil.hex(a, b));
+        }
+    }
+
+    @Test
+    public void testHexByteHasTwoDigits() {
+        for (int i = 0; i < 256; i++) {
+            assertEquals(String.format("%02x", i), ZorkaUtil.hexByte(i));
+        }
+    }
 }

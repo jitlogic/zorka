@@ -928,12 +928,30 @@ public class ZorkaUtil {
         return sb.toString();
     }
 
+    /** 16 lower-case hex digits. */
     public static String hex(long l) {
-        return String.format("%08x%08x", l >>> 32, l & 0xffffffffL);
+        char[] out = new char[16];
+        hexDigits(out, 0, l);
+        return new String(out);
     }
 
+    /** 32 lower-case hex digits: {@code l1}, then {@code l2}. */
     public static String hex(long l1, long l2) {
-        return String.format("%08x%08x%08x%08x", l1 >>> 32, l1 & 0xffffffffL, l2 >>> 32, l2 & 0xffffffffL);
+        char[] out = new char[32];
+        hexDigits(out, 0, l1);
+        hexDigits(out, 16, l2);
+        return new String(out);
+    }
+
+    /** Two lower-case hex digits of the low byte. */
+    public static String hexByte(int b) {
+        return new String(new char[]{HEX[(b >> 4) & 0x0f], HEX[b & 0x0f]});
+    }
+
+    private static void hexDigits(char[] out, int from, long l) {
+        for (int i = from + 15; i >= from; i--, l >>>= 4) {
+            out[i] = HEX[(int) l & 0x0f];
+        }
     }
 
     public static final Pattern RE_HEX64 = Pattern.compile("([0-9a-fA-F]{8})([0-9a-fA-F]{8})");

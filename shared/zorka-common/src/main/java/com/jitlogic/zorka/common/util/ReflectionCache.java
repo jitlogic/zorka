@@ -106,12 +106,46 @@ public final class ReflectionCache {
         }
     }
 
+    /**
+     * The entries of one class: a map per kind of lookup, keyed by the name as the caller passed it, so that a hit
+     * builds no String (and the hash of a name is computed once).
+     */
+    private static final class Members {
+        private final ConcurrentHashMap<String, Entry> getters = new ConcurrentHashMap<String, Entry>();
+        private final ConcurrentHashMap<String, Entry> fields = new ConcurrentHashMap<String, Entry>();
+        private final ConcurrentHashMap<String, Entry> instanceFields = new ConcurrentHashMap<String, Entry>();
+        private final ConcurrentHashMap<String, ByArity> methods = new ConcurrentHashMap<String, ByArity>();
+    }
+
+    /** The {@link #methods} entries of one name: an immutable chain with one node per arity looked up. */
+    private static final class ByArity {
+        private final int arity;
+        private final Entry entry;
+        private final ByArity next;
+
+        private ByArity(int arity, Entry entry, ByArity next) {
+            this.arity = arity;
+            this.entry = entry;
+            this.next = next;
+        }
+
+        /** The entry of {@code arity} in the chain starting at {@code node}, or null. */
+        private static Entry find(ByArity node, int arity) {
+            for (ByArity n = node; n != null; n = n.next) {
+                if (n.arity == arity) {
+                    return n.entry;
+                }
+            }
+            return null;
+        }
+    }
+
     private final Consumer<String> sink;
 
-    private final ClassValue<ConcurrentHashMap<String, Entry>> entries = new ClassValue<ConcurrentHashMap<String, Entry>>() {
+    private final ClassValue<Members> members = new ClassValue<Members>() {
         @Override
-        protected ConcurrentHashMap<String, Entry> computeValue(Class<?> type) {
-            return new ConcurrentHashMap<String, Entry>();
+        protected Members computeValue(Class<?> type) {
+            return new Members();
         }
     };
 
@@ -147,16 +181,16 @@ public final class ReflectionCache {
      * one, otherwise made accessible.
      */
     public Entry getter(Class<?> clazz, String name) {
-        String key = "g:" + name;
-        Entry e = entries.get(clazz).get(key);
-        return e != null ? e : publish(clazz, key, findGetter(clazz, name));
+        ConcurrentHashMap<String, Entry> known = members.get(clazz).getters;
+        Entry e = known.get(name);
+        return e != null ? e : publish(known, name, findGetter(clazz, name));
     }
 
     /** Field {@code name} declared by {@code clazz} or its superclasses (static ones included). */
     public Entry field(Class<?> clazz, String name) {
-        String key = "f:" + name;
-        Entry e = entries.get(clazz).get(key);
-        return e != null ? e : publish(clazz, key, findField(clazz, name, false));
+        ConcurrentHashMap<String, Entry> known = members.get(clazz).fields;
+        Entry e = known.get(name);
+        return e != null ? e : publish(known, name, findField(clazz, name, false));
     }
 
     // ---- Dyn family -------------------------------------------------------------------------------------------
@@ -167,25 +201,42 @@ public final class ReflectionCache {
      * methods up the class chain, made accessible once. A signature appears once.
      */
     public Entry methods(Class<?> clazz, String name, int arity) {
-        String key = "m:" + name + "/" + arity;
-        Entry e = entries.get(clazz).get(key);
-        return e != null ? e : publish(clazz, key, findMethods(clazz, name, arity));
+        ConcurrentHashMap<String, ByArity> known = members.get(clazz).methods;
+        Entry e = ByArity.find(known.get(name), arity);
+        return e != null ? e : publish(known, name, arity, findMethods(clazz, name, arity));
     }
 
     /** Instance field {@code name} declared by {@code clazz} or its superclasses. */
     public Entry instanceField(Class<?> clazz, String name) {
-        String key = "F:" + name;
-        Entry e = entries.get(clazz).get(key);
-        return e != null ? e : publish(clazz, key, findField(clazz, name, true));
+        ConcurrentHashMap<String, Entry> known = members.get(clazz).instanceFields;
+        Entry e = known.get(name);
+        return e != null ? e : publish(known, name, findField(clazz, name, true));
     }
 
     // ---- implementation ---------------------------------------------------------------------------------------
 
-    private Entry publish(Class<?> clazz, String key, Entry created) {
-        Entry prev = entries.get(clazz).putIfAbsent(key, created);
-        if (prev != null) {
-            return prev;
+    /** Publishes an entry created outside of any lock; a lost race returns the winner's entry, without a warning. */
+    private Entry publish(ConcurrentHashMap<String, Entry> known, String name, Entry created) {
+        Entry prev = known.putIfAbsent(name, created);
+        return prev != null ? prev : published(created);
+    }
+
+    /** {@link #publish} into the chain of a method name; retries when another arity was added meanwhile. */
+    private Entry publish(ConcurrentHashMap<String, ByArity> known, String name, int arity, Entry created) {
+        while (true) {
+            ByArity head = known.get(name);
+            Entry prev = ByArity.find(head, arity);
+            if (prev != null) {
+                return prev;
+            }
+            ByArity node = new ByArity(arity, created, head);
+            if (head == null ? known.putIfAbsent(name, node) == null : known.replace(name, head, node)) {
+                return published(created);
+            }
         }
+    }
+
+    private Entry published(Entry created) {
         if (created.reason == Reason.INACCESSIBLE || created.reason == Reason.LINKAGE) {
             warnOnce(created, created.detail);
         }

@@ -42,6 +42,11 @@ public class SpyContext {
     private volatile SpyDefinition spyDefinition;
 
     /**
+     * Initial capacity of the records of this context, a hint computed from its definition
+     */
+    private int recordCapacity;
+
+    /**
      * Full name of instrumented class
      */
     private final String className;
@@ -89,6 +94,7 @@ public class SpyContext {
     public SpyContext(SpyDefinition spyDefinition, String className,
                       String methodName, String methodSignature, int access) {
 
+        this.recordCapacity = capacityFor(spyDefinition);
         this.spyDefinition = spyDefinition;
         this.className = className;
         this.methodName = methodName;
@@ -137,7 +143,27 @@ public class SpyContext {
 
 
     public void setSpyDefinition(SpyDefinition sdef) {
+        this.recordCapacity = capacityFor(sdef);
         this.spyDefinition = sdef;
+    }
+
+
+    /** @return initial capacity of a new record of this context */
+    int recordCapacity() {
+        return recordCapacity;
+    }
+
+
+    /**
+     * Capacity (at load factor 0.75) for the three fields of a new record, one field per probe of any stage and four
+     * that processors add; never under the default of a HashMap.
+     */
+    private static int capacityFor(SpyDefinition sdef) {
+        int fields = 3 + 4;
+        for (int stage = SpyLib.ON_ENTER; sdef != null && stage <= SpyLib.ON_SUBMIT; stage++) {
+            fields += sdef.getProbes(stage).size();
+        }
+        return Math.max(16, fields * 4 / 3 + 1);
     }
 
 

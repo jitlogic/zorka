@@ -310,4 +310,109 @@ public class TraceContextHeadersUnitTest {
                 "uber-trace-id", "1111111111111111:2222222222222222:0000000000000000:01");
         assertEquals("2222222222222222", ds.getSpanIdHex());
     }
+
+    // ---- Ids as hex: what parses, and what is written back ----
+
+    private static DTraceContext multi(String tid, String sid, String pid) {
+        return TraceContextHeaders.dtrace(tid, sid, pid, DFM_ZIPKIN);
+    }
+
+    private static final String TOP = "ffffffffffffffff", ONE = "0000000000000001";
+
+    @Test
+    public void idsOfBothWidthsParseWithLeadingZerosAndTheTopBit() {
+        DTraceContext ds = inbound(null, "x-b3-traceid", TOP, "x-b3-spanid", ONE, "x-b3-parentspanid", "8000000000000000");
+        assertEquals(-1L, ds.getTraceId1());
+        assertEquals(0L, ds.getTraceId2());
+        assertEquals(1L, ds.getSpanId());
+        assertEquals(Long.MIN_VALUE, ds.getParentId());
+
+        ds = inbound(null, "x-b3-traceid", ONE + TOP, "x-b3-spanid", "000000000000000f");
+        assertEquals(1L, ds.getTraceId1());
+        assertEquals(-1L, ds.getTraceId2());
+        assertEquals(15L, ds.getSpanId());
+        assertEquals(0L, ds.getParentId());
+    }
+
+    @Test
+    public void upperAndMixedCaseIdsParse() {
+        for (String tid : new String[] { TID.toUpperCase(), "0Af7651916Cd43dD8448Eb211c80319C" }) {
+            DTraceContext ds = inbound(null, "x-b3-traceid", tid, "x-b3-spanid", SID.toUpperCase(),
+                    "x-b3-parentspanid", "00F067aa0ba902B7");
+            assertEquals(TID, ds.getTraceIdHex());
+            assertEquals(SID, ds.getSpanIdHex());
+            assertEquals("00f067aa0ba902b7", ds.getParentIdHex());
+        }
+    }
+
+    /** Values of 16 characters' width that are not 16 ASCII hex digits. */
+    private static final String[] NOT_IDS = {
+            "", "463ac35c9f6413a", "463ac35c9f6413ad0", "463ac35c9f6413ag", "g63ac35c9f6413ad",
+            "-63ac35c9f6413ad", "+63ac35c9f6413ad", "463ac35c 9f6413a", "463ac35c9f6413a ", " 463ac35c9f6413a",
+            "463ac35c9f6413a\uff11", "463ac35c9f6413a\uff41", "463ac35c9f6413a\u0661", "463ac35c9f6413a:",
+            "463ac35c9f6413a@", "463ac35c9f6413a`", "463ac35c9f6413a/", "463ac35c9f6413aG" };
+
+    @Test
+    public void invalidTraceIdsAreNoContext() {
+        for (String bad : NOT_IDS) {
+            assertNull(bad, multi(bad, SID, null));
+            if (!bad.isEmpty()) { // 16 digits next to nothing would be a 64-bit id
+                assertNull(bad, multi(bad + TOP, SID, null));
+                assertNull(bad, multi(TOP + bad, SID, null));
+            }
+        }
+        assertNull(multi(TID.substring(1), SID, null));
+        assertNull(multi(TID + "0", SID, null));
+        assertNull(multi(null, SID, null));
+    }
+
+    @Test
+    public void invalidSpanOrParentIdIsZeroAndLeavesTheOthers() {
+        for (String bad : NOT_IDS) {
+            DTraceContext ds = multi(TID, bad, ONE);
+            assertEquals(bad, TID, ds.getTraceIdHex());
+            assertEquals(bad, 0L, ds.getSpanId());
+            assertEquals(bad, 1L, ds.getParentId());
+
+            ds = multi(TID, SID, bad);
+            assertEquals(bad, SID, ds.getSpanIdHex());
+            assertEquals(bad, 0L, ds.getParentId());
+        }
+        assertEquals(0L, multi(TID, TID, null).getSpanId());
+    }
+
+    @Test
+    public void writtenHeadersParseBackToTheSameContext() {
+        int[] modes = { DFM_ZIPKIN, DFM_ZIPKIN | F_B3_HDR, DJM_JAEGER, DFM_W3C };
+        long[][] traceIds = { { 0x463ac35c9f6413adL, 0 }, { 1, -1 }, { Long.MIN_VALUE, 15 }, { 0, 1 } };
+        for (int mode : modes) {
+            for (long[] tid : traceIds) {
+                if (mode == DFM_W3C && tid[1] == 0) continue; // traceparent has 128-bit ids only
+                DTraceContext out = new DTraceContext(tid[0], tid[1], mode == DFM_W3C ? 0 : 0x0f, -2L,
+                        System.currentTimeMillis(), mode | F_SAMPLE);
+                Map<String, Object> written = new HashMap<String, Object>();
+                TraceContextHeaders.format(out, written);
+                DTraceContext in = TraceContextHeaders.parseInbound(k -> (String) written.get(k), null);
+
+                String what = mode + " " + written;
+                assertEquals(what, out.getTraceIdHex(), in.getTraceIdHex());
+                assertEquals(what, out.getSpanId(), in.getSpanId());
+                assertEquals(what, out.getParentId(), in.getParentId());
+                assertEquals(what, mode | F_SAMPLE, in.getFlags());
+            }
+        }
+    }
+
+    @Test
+    public void flagsAreWrittenWithTwoDigits() {
+        Map<String, Object> written = new HashMap<String, Object>();
+        TraceContextHeaders.format(new DTraceContext(1, 0, 0, 2, 0, DFM_W3C | F_SAMPLE), written);
+        assertEquals("00-" + ONE + "-0000000000000002-" + String.format("%02x", (DFM_W3C | F_SAMPLE) & 0xff),
+                written.get("traceparent"));
+
+        written.clear();
+        TraceContextHeaders.format(new DTraceContext(1, 0, 0, 2, 0, DJM_JAEGER | F_SAMPLE | F_DEBUG), written);
+        int flags = ((DJM_JAEGER | F_SAMPLE | F_DEBUG) & 0xff) | 0x02;
+        assertEquals(ONE + ":0000000000000002:0:" + String.format("%02x", flags), written.get("uber-trace-id"));
+    }
 }

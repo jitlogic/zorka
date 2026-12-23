@@ -35,6 +35,7 @@ import org.slf4j.impl.ZorkaLoggerFactory;
 import org.slf4j.impl.ZorkaTrapper;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -286,6 +287,109 @@ public class SubmissionDispatchUnitTest extends ZorkaFixture {
         String msg = submitToThrowingProcessor(new GlueFixtures.Hostile());
 
         assertTrue(msg, msg.startsWith("Error processing record <ERR: "));
+    }
+
+
+    /** Keeps the map each processor call was given, as it was then. */
+    private static final class Snapshots implements SpyProcessor {
+        private final List<Map<String, Object>> seen = new ArrayList<Map<String, Object>>();
+        private final List<Map<String, Object>> maps = new ArrayList<Map<String, Object>>();
+
+        @Override
+        public Map<String, Object> process(Map<String, Object> record) {
+            maps.add(record);
+            seen.add(new HashMap<String, Object>(record));
+            return record;
+        }
+    }
+
+
+    private static Map<String, Object> record(SpyContext ctx, int stage, int stages, Object... fields) {
+        Map<String, Object> record = new HashMap<String, Object>();
+        record.put(".CTX", ctx);
+        record.put(".STAGE", stage);
+        record.put(".STAGES", stages);
+        for (int i = 0; i < fields.length; i += 2) {
+            record.put((String) fields[i], fields[i + 1]);
+        }
+        return record;
+    }
+
+
+    private SpyContext context(Snapshots snapshots) {
+        SpyDefinition sdef = engine.add(spy.instance("s")
+                .onEnter(spy.fetchTime("E0"), snapshots)
+                .onReturn(spy.fetchTime("R0"), snapshots)
+                .onError(spy.fetchTime("X0"), snapshots)
+                .onSubmit(snapshots));
+        return engine.lookup(new SpyContext(sdef, "Class", "s", "()V", 1));
+    }
+
+
+    @Test
+    public void testProcessorsOfEachStageSeeContextStageStagesAndProbeFields() {
+        Snapshots s = new Snapshots();
+        SpyContext ctx = context(s);
+        int enter = 1 << ON_ENTER, ret = 1 << ON_RETURN, err = 1 << ON_ERROR, sub = 1 << ON_SUBMIT;
+
+        submitter.submit(ON_ENTER, ctx.getId(), SF_NONE, new Object[]{1L});
+        submitter.submit(ON_RETURN, ctx.getId(), SF_FLUSH, new Object[]{2L});
+        submitter.submit(ON_ENTER, ctx.getId(), SF_NONE, new Object[]{3L});
+        submitter.submit(ON_ERROR, ctx.getId(), SF_FLUSH, new Object[]{4L});
+        submitter.submit(ON_ENTER, ctx.getId(), SF_IMMEDIATE, new Object[]{5L});
+
+        List<Map<String, Object>> expected = new ArrayList<Map<String, Object>>();
+        expected.add(record(ctx, ON_ENTER, enter, "E0", 1L));
+        expected.add(record(ctx, ON_RETURN, enter | ret, "E0", 1L, "R0", 2L));
+        expected.add(record(ctx, ON_SUBMIT, enter | ret | sub, "E0", 1L, "R0", 2L));
+        expected.add(record(ctx, ON_ENTER, enter, "E0", 3L));
+        expected.add(record(ctx, ON_ERROR, enter | err, "E0", 3L, "X0", 4L));
+        expected.add(record(ctx, ON_SUBMIT, enter | err | sub, "E0", 3L, "X0", 4L));
+        expected.add(record(ctx, ON_ENTER, enter, "E0", 5L));
+        expected.add(record(ctx, ON_SUBMIT, enter | sub, "E0", 5L));
+        assertEquals(expected, s.seen);
+
+        assertSame("one map through a call", s.maps.get(0), s.maps.get(2));
+        assertNotSame("a map per call", s.maps.get(0), s.maps.get(3));
+        assertNotSame("a map per call", s.maps.get(3), s.maps.get(6));
+        assertEquals(HashMap.class, s.maps.get(0).getClass());
+    }
+
+
+    @Test
+    public void testErrorMarkOfAProcessorInStagesReachesOnSubmit() {
+        Snapshots s = new Snapshots();
+        SpyProcessor markError = record -> {
+            record.put(".STAGES", ((Integer) record.get(".STAGES") | (1 << ON_ERROR)) & ~(1 << ON_RETURN));
+            return record;
+        };
+        SpyDefinition sdef = engine.add(spy.instance("m").onReturn(markError).onSubmit(s));
+        SpyContext ctx = engine.lookup(new SpyContext(sdef, "Class", "m", "()V", 1));
+
+        submitter.submit(ON_ENTER, ctx.getId(), SF_NONE, new Object[0]);
+        submitter.submit(ON_RETURN, ctx.getId(), SF_FLUSH, new Object[0]);
+
+        assertEquals((1 << ON_ENTER) | (1 << ON_ERROR) | (1 << ON_SUBMIT), s.seen.get(0).get(".STAGES"));
+        assertEquals(ON_SUBMIT, s.seen.get(0).get(".STAGE"));
+    }
+
+
+    @Test
+    public void testRecordTakesMoreFieldsThanItsContextHasProbes() {
+        Snapshots s = new Snapshots();
+        SpyProcessor many = record -> {
+            for (int i = 0; i < 100; i++) {
+                record.put("F" + i, i);
+            }
+            return record;
+        };
+        SpyDefinition sdef = engine.add(spy.instance("big").onEnter(many).onSubmit(s));
+        SpyContext ctx = engine.lookup(new SpyContext(sdef, "Class", "big", "()V", 1));
+
+        submitter.submit(ON_ENTER, ctx.getId(), SF_IMMEDIATE, new Object[0]);
+
+        assertEquals(103, s.seen.get(0).size());
+        assertEquals(99, s.seen.get(0).get("F99"));
     }
 
 

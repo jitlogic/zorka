@@ -62,6 +62,10 @@ public class LTracer extends Tracer {
     private volatile boolean asyncEnabled = true;
 
 
+    /** Ids of the attributes the tracer itself sets. */
+    private final int componentAttr, spanKindAttr, threadIdAttr, linksAttr, linksDroppedAttr;
+
+
     /** Creates a tracer with the default Async Span bounds. */
     public LTracer(ZtxMatcherSet matcherSet, SymbolRegistry symbolRegistry, TracerTuner tuner) {
         this(matcherSet, symbolRegistry, tuner, new AsyncTable(AgentConfigProps.TRACER_ASYNC_MAX_DEFV,
@@ -72,6 +76,17 @@ public class LTracer extends Tracer {
     public LTracer(ZtxMatcherSet matcherSet, SymbolRegistry symbolRegistry, TracerTuner tuner, AsyncTable asyncTable) {
         super(matcherSet, symbolRegistry, tuner);
         this.asyncTable = asyncTable;
+        this.componentAttr = attrId(symbolRegistry, "component");
+        this.spanKindAttr = attrId(symbolRegistry, "span.kind");
+        this.threadIdAttr = attrId(symbolRegistry, "thread.id");
+        this.linksAttr = attrId(symbolRegistry, "zorka.links");
+        this.linksDroppedAttr = attrId(symbolRegistry, "zorka.links.dropped");
+    }
+
+
+    /** A tracer that only carries outputs (tests) has no registry. */
+    private static int attrId(SymbolRegistry symbolRegistry, String name) {
+        return symbolRegistry != null ? symbolRegistry.symbolId(name) : 0;
     }
 
 
@@ -172,10 +187,10 @@ public class LTracer extends Tracer {
         record.setCalls(1);
         record.markFlag(TraceRecord.TRACE_BEGIN);
         record.setMarker(marker);
-        record.setAttr(symbolRegistry.symbolId("component"), TraceHandler.truncAttr(traceType));
+        record.setAttr(componentAttr, TraceHandler.truncAttr(traceType));
         String kindName = inbound ? TracerLib.SPAN_KINDS.get(kind) : null;
         if (kindName != null) {
-            record.setAttr(symbolRegistry.symbolId("span.kind"), kindName);
+            record.setAttr(spanKindAttr, kindName);
         }
         if (link != null) {
             LTraceHandler.addLink(record, linksAttr(), linksDroppedAttr(), link);
@@ -216,12 +231,12 @@ public class LTracer extends Tracer {
 
 
     int linksAttr() {
-        return symbolRegistry.symbolId("zorka.links");
+        return linksAttr;
     }
 
 
     int linksDroppedAttr() {
-        return symbolRegistry.symbolId("zorka.links.dropped");
+        return linksDroppedAttr;
     }
 
 
@@ -243,7 +258,7 @@ public class LTracer extends Tracer {
         AsyncSpan span = (AsyncSpan) e;
         String kind = TracerLib.SPAN_KINDS.get(spanKind & TracerLib.DFK_MASK);
         if (kind != null) {
-            span.setAttr(symbolRegistry.symbolId("span.kind"), kind);
+            span.setAttr(spanKindAttr, kind);
         }
         if (carrier == null || access == null) {
             return;
@@ -466,8 +481,8 @@ public class LTracer extends Tracer {
         }
 
         handler.resumeSpan(symbolRegistry.symbolId(traceType), LTraceHandler.spanContext(parent), group);
-        handler.newAttr(-1, symbolRegistry.symbolId("component"), traceType);
-        handler.newAttr(-1, symbolRegistry.symbolId("thread.id"), "" + Thread.currentThread().getId());
+        handler.newAttr(-1, componentAttr, traceType);
+        handler.newAttr(-1, threadIdAttr, "" + Thread.currentThread().getId());
         AgentDiagnostics.inc(AgentDiagnostics.RESUMES);
     }
 

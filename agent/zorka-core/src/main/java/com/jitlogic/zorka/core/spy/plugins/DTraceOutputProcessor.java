@@ -53,7 +53,7 @@ public class DTraceOutputProcessor implements SpyProcessor {
             rec.put(DTRACE, ds);
 
             String kind = SPAN_KINDS.get(addFlags & DFK_MASK);
-            if (kind != null) tracerLib.newAttr("span.kind", kind);
+            if (kind != null) tracerLib.newAttrById(tracerLib.spanKindAttr, kind);
 
             // a dropped context writes no headers
             if (TraceContextHeaders.hasTraceId(ds)) TraceContextHeaders.format(ds, rec);

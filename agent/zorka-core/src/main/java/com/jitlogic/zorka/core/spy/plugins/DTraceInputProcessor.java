@@ -86,7 +86,7 @@ public class DTraceInputProcessor implements SpyProcessor {
         rec.put(DTRACE, ds);
 
         String kind = SPAN_KINDS.get(addFlags & DFK_MASK);
-        if (kind != null) tracerLib.newAttr("span.kind", kind);
+        if (kind != null) tracerLib.newAttrById(tracerLib.spanKindAttr, kind);
 
         // TODO tutaj submit danych do odpowiednich backendów, np. zipkin, jaeger itd. (do zico idzie normalnym tracerem)
 

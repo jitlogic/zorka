@@ -126,6 +126,9 @@ Zorka 3.0.0 (unreleased)
   1048576, so threads on which no Span begins were tuned late or never;
 * installation docs: the audit and traps pages and the slow/error log settings of the HTTP, SQL, EJB, JMS and SOAP
   pages were removed; no agent code implements audit logs, traps or slow/error logs;
+* less agent CPU per traced call: cached member lookups of `Dyn` and `${...}` build no key string, trace and span ids
+  of trace context headers are read and written without `BigInteger` and `Formatter`, a Probe's record is sized for its
+  fields, and attribute names fixed by a Probe are turned into symbol ids once; behaviour is the same;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

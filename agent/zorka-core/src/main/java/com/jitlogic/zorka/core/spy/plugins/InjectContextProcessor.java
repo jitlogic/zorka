@@ -85,7 +85,7 @@ public class InjectContextProcessor implements SpyProcessor {
         rec.put(DTRACE, ds);
 
         String kind = SPAN_KINDS.get(spanKind & DFK_MASK);
-        if (kind != null) tracerLib.newAttr("span.kind", kind);
+        if (kind != null) tracerLib.newAttrById(tracerLib.spanKindAttr, kind);
 
         Object carrier = carrierField != null ? rec.get(carrierField) : null;
         if (carrier != null && access != null) {

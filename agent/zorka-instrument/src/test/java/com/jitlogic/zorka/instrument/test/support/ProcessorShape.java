@@ -40,6 +40,18 @@ public final class ProcessorShape {
         SYMBOL_ID_FIELDS.put("TraceBeginProcessor", set("componentAttr", "threadIdAttr", "threadNameAttr"));
     }
 
+    /**
+     * Simple class name to names of the {@code int} fields that hold the symbol id of another field of the processor,
+     * resolved when it is built; left out, as the other field shows the name.
+     */
+    static final Map<String, Set<String>> DERIVED_FIELDS = new HashMap<String, Set<String>>();
+
+    static {
+        DERIVED_FIELDS.put("TraceBeginProcessor", set("traceNameId"));
+        DERIVED_FIELDS.put("AsyncAttrProcessor", set("attrId"));
+        DERIVED_FIELDS.put("AsyncGetProcessor", set("attrId"));
+    }
+
     /** Attribute names that differ between agents and runs; left out of attribute maps. */
     private static final Set<String> AGENT_ATTRS = set("process.pid", "host.name");
 
@@ -74,8 +86,10 @@ public final class ProcessorShape {
             Map<String, String> fields = new TreeMap<String, String>();
             for (Class<?> k = c; k != null && k != Object.class; k = k.getSuperclass()) {
                 Set<String> ids = SYMBOL_ID_FIELDS.get(k.getSimpleName());
+                Set<String> derived = DERIVED_FIELDS.get(k.getSimpleName());
                 for (Field f : k.getDeclaredFields()) {
-                    if (Modifier.isStatic(f.getModifiers()) || fields.containsKey(f.getName())) {
+                    if (Modifier.isStatic(f.getModifiers()) || fields.containsKey(f.getName())
+                            || derived != null && derived.contains(f.getName())) {
                         continue;
                     }
                     String v = renderField(p, f, ids, symbols, visiting);

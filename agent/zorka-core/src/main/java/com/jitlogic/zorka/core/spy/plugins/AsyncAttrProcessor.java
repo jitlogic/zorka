@@ -27,12 +27,14 @@ public class AsyncAttrProcessor implements SpyProcessor {
     private final TracerLib tracerLib;
     private final String keyField;
     private final String attrName;
+    private final int attrId;
     private final String srcField;
 
     public AsyncAttrProcessor(TracerLib tracerLib, String keyField, String attrName, String srcField) {
         this.tracerLib = tracerLib;
         this.keyField = keyField;
         this.attrName = attrName;
+        this.attrId = tracerLib.attrId(attrName);
         this.srcField = srcField;
     }
 
@@ -40,7 +42,7 @@ public class AsyncAttrProcessor implements SpyProcessor {
     public Map<String, Object> process(Map<String, Object> record) {
         Object key = record.get(keyField);
         if (key != null) {
-            tracerLib.asyncSpanAttr(key, attrName, record.get(srcField));
+            tracerLib.asyncSpanAttrById(key, attrId, record.get(srcField));
         }
         return record;
     }

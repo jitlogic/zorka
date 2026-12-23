@@ -46,6 +46,9 @@ public class TraceBeginProcessor implements SpyProcessor {
 
     private SymbolRegistry symbolRegistry;
 
+    /** Id of the Trace Type when its name is fixed, 0 when it is a template filled from each record (or null). */
+    private final int traceNameId;
+
     /**
      * Minimum trace execution time.
      */
@@ -74,6 +77,7 @@ public class TraceBeginProcessor implements SpyProcessor {
         this.tracer = tracer;
         this.traceName = RecordTemplate.of(traceName);
         this.symbolRegistry = symbolRegistry;
+        this.traceNameId = traceName != null && !traceName.contains("${") ? symbolRegistry.symbolId(traceName) : 0;
         this.minimumTraceTime = minimumTraceTime;
         this.flags = flags;
         this.componentAttr = symbolRegistry.symbolId("component");
@@ -85,7 +89,8 @@ public class TraceBeginProcessor implements SpyProcessor {
     public Map<String, Object> process(Map<String, Object> record) {
         TraceHandler traceHandler = tracer.getHandler();
         String traceType = traceName.render(record);
-        traceHandler.traceBegin(symbolRegistry.symbolId(traceType), System.currentTimeMillis(), flags);
+        int traceTypeId = traceNameId != 0 ? traceNameId : symbolRegistry.symbolId(traceType);
+        traceHandler.traceBegin(traceTypeId, System.currentTimeMillis(), flags);
         traceHandler.newAttr(-1, componentAttr, traceType);
 
         Thread t = Thread.currentThread();

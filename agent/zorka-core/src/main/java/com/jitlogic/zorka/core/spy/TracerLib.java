@@ -131,6 +131,9 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
     /** Symbol ids of the link attributes, resolved once. */
     private final int linksAttr, linksDroppedAttr;
 
+    /** Id of {@code span.kind}, which the distributed tracing processors set on every call. */
+    public final int spanKindAttr;
+
     protected Tracer tracer;
     protected ZorkaConfig config;
     protected SymbolRegistry symbolRegistry;
@@ -162,6 +165,7 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
         this.symbolRegistry = symbolRegistry;
         this.linksAttr = symbolRegistry.symbolId("zorka.links");
         this.linksDroppedAttr = symbolRegistry.symbolId("zorka.links.dropped");
+        this.spanKindAttr = symbolRegistry.symbolId("span.kind");
         this.metricsRegistry = metricsRegistry;
         this.tracer = tracer;
         this.config = config;
@@ -378,7 +382,22 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
      * @param value    attribute value
      */
     public void newAttr(String attrName, Object value) {
-        tracer.getHandler().newAttr(-1, symbolRegistry.symbolId(attrName), value);
+        newAttrById(symbolRegistry.symbolId(attrName), value);
+    }
+
+    /**
+     * Id of an attribute name, for a processor whose names are fixed when it is built: it asks once and uses the
+     * {@code ...ById} methods on every call.
+     *
+     * @return the id, 0 for a null name
+     */
+    public int attrId(String attrName) {
+        return symbolRegistry.symbolId(attrName);
+    }
+
+    /** {@link #newAttr} with the attribute given by its {@link #attrId}. */
+    public void newAttrById(int attrId, Object value) {
+        tracer.getHandler().newAttr(-1, attrId, value);
     }
 
     /**
@@ -652,6 +671,14 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
         }
     }
 
+    /** {@link #asyncSpanAttr} with the attribute given by its {@link #attrId}. */
+    public void asyncSpanAttrById(Object key, int attrId, Object value) {
+        LTracer lt = asyncTarget();
+        if (lt != null && key != null && value != null) {
+            lt.asyncAttr(key, attrId, value);
+        }
+    }
+
     @Override
     public long asyncSpanEnd(Object key, Object error) {
         LTracer lt = asyncTarget();
@@ -668,6 +695,12 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
         LTracer lt = asyncTarget();
         return lt != null && key != null && attrName != null
                 ? lt.asyncGet(key, symbolRegistry.symbolId(attrName)) : null;
+    }
+
+    /** {@link #asyncSpanGet} with the attribute given by its {@link #attrId}; nothing for 0 (no name). */
+    public Object asyncSpanGetById(Object key, int attrId) {
+        LTracer lt = asyncTarget();
+        return lt != null && key != null && attrId != 0 ? lt.asyncGet(key, attrId) : null;
     }
 
     @Override
