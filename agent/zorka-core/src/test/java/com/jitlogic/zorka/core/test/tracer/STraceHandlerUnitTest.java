@@ -35,9 +35,11 @@ import org.junit.Ignore;
 import org.junit.Test;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -65,6 +67,7 @@ public class STraceHandlerUnitTest extends ZorkaFixture {
     public void tearDown() {
         tracer.setTracerMinMethodTime(250000);
         tracer.setTracerMinTraceTime(50);
+        tracer.setTracerExceptionMessageExclude(Collections.<String>emptyList());
     }
 
     private static Object l(Object...args) {
@@ -126,6 +129,20 @@ public class STraceHandlerUnitTest extends ZorkaFixture {
         handler.traceError(e, 9<<16);
         assertNotNull(out.getChunks());
         return out.getChunks();
+    }
+
+    @Test
+    public void testTraceExceptionOfAConfiguredClassHasAnEmptyMessage() {
+        Exception e = new RuntimeException("SECRET");
+        String kept = bytesOf(traceOfFailedCall(e));
+
+        tracer.setTracerExceptionMessageExclude(Collections.singletonList("java.lang.Runtime"));
+        String hidden = bytesOf(traceOfFailedCall(e));
+
+        // same class, stack and structure; a CBOR text string of 6 bytes (0x66) became an empty one (0x60)
+        String message = "66" + ZorkaUtil.hex("SECRET".getBytes(StandardCharsets.UTF_8));
+        assertTrue(kept.contains(message));
+        assertEquals(kept.replace(message, "60"), hidden);
     }
 
     /** Hex of the stream, with the random span id of traceBegin cut out. */

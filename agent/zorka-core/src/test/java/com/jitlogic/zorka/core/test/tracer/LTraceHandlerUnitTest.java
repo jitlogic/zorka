@@ -27,7 +27,9 @@ import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import static org.junit.Assert.*;
@@ -79,6 +81,7 @@ public class LTraceHandlerUnitTest extends ZorkaFixture {
         tracer.setTracerMaxTraceRecords(4096);
         tracer.setTracerMinMethodTime(250000);
         tracer.setTracerMinTraceTime(50);
+        tracer.setTracerExceptionMessageExclude(Collections.<String>emptyList());
     }
 
     private void checkRC(int recs, int...chld) {
@@ -476,6 +479,106 @@ public class LTraceHandlerUnitTest extends ZorkaFixture {
         assertEquals(2, records.size());
         assertNull(records.get(1).getParent());
         assertEquals(t2, records.get(1).getMarker().getTraceId());
+    }
+
+
+    /** Records a one-method trace that ends with {@code e}, and gives the exception as submitted. */
+    private SymbolicException submittedException(Throwable e) {
+        tracer.setTracerMinTraceTime(0);
+        tracer.setTracerMinMethodTime(0);
+
+        b.traceEnter(mi111, 1 * MS);
+        b.traceBegin(t1, 2 * MS, TraceMarker.DROP_INTERIM);
+        b.traceError(e, 3 * MS);
+
+        assertEquals(1, records.size());
+        SymbolicException ret = (SymbolicException) records.get(0).getException();
+        assertEquals(e.getClass().getName(), symbols.symbolName(ret.getClassId()));
+        assertEquals(e.getStackTrace().length, ret.getStackTrace().length);
+        return ret;
+    }
+
+    private void excludeMessagesOf(String prefix) {
+        tracer.setTracerExceptionMessageExclude(Collections.singletonList(prefix));
+    }
+
+
+    @Test
+    public void testExceptionOfAConfiguredClassIsSubmittedWithoutItsMessage() {
+        excludeMessagesOf("java.lang.IllegalState");
+
+        SymbolicException ret = submittedException(new IllegalStateException("SECRET", new IOException("disk")));
+
+        assertNull(ret.getMessage());
+        assertEquals("java.io.IOException", symbols.symbolName(ret.getCause().getClassId()));
+        assertEquals("disk", ret.getCause().getMessage());
+    }
+
+
+    @Test
+    public void testWrapperOfAConfiguredExceptionIsSubmittedWithoutMessages() {
+        excludeMessagesOf("java.lang.IllegalState");
+
+        SymbolicException ret = submittedException(new RuntimeException(new IllegalStateException("SECRET")));
+
+        assertNull(ret.getMessage());
+        assertEquals("java.lang.IllegalStateException", symbols.symbolName(ret.getCause().getClassId()));
+        assertNull(ret.getCause().getMessage());
+    }
+
+
+    @Test
+    public void testOtherExceptionKeepsItsMessage() {
+        excludeMessagesOf("java.lang.IllegalState");
+
+        assertEquals("oja!", submittedException(new Exception("oja!")).getMessage());
+    }
+
+
+    @Test
+    public void testEmptyExcludeListKeepsEveryMessage() {
+        excludeMessagesOf("java.lang.IllegalState");
+        tracer.setTracerExceptionMessageExclude(Collections.<String>emptyList());
+
+        assertEquals("SECRET", submittedException(new IllegalStateException("SECRET")).getMessage());
+    }
+
+
+    @Test
+    public void testThrowingGetCauseKeepsTheRecordWhenMessagesAreExcluded() {
+        excludeMessagesOf("java.lang.IllegalState");
+
+        SymbolicException ret = submittedException(new RuntimeException("OJA!") {
+            @Override
+            public synchronized Throwable getCause() {
+                throw new IllegalStateException("hostile");
+            }
+        });
+
+        assertEquals("OJA!", ret.getMessage());
+        assertNull(ret.getCause());
+    }
+
+
+    @Test
+    public void testWrappedAndWrappingExceptionInChildAndParentBothLoseTheirMessages() {
+        excludeMessagesOf("java.lang.IllegalState");
+        tracer.setTracerMinTraceTime(0);
+        tracer.setTracerMinMethodTime(0);
+
+        Exception e1 = new IllegalStateException("SECRET");
+        Exception e2 = new RuntimeException("failed: SECRET", e1);
+
+        b.traceEnter(mi111, 1 * MS);
+        b.traceBegin(t1, 2 * MS, TraceMarker.DROP_INTERIM);
+        b.traceEnter(mi121, 3 * MS);
+
+        b.traceError(e1, 4 * MS);
+        b.traceError(e2, 5 * MS);
+
+        assertEquals(TraceRecord.EXCEPTION_WRAP | TraceRecord.TRACE_BEGIN, records.get(0).getFlags());
+        assertNull(((SymbolicException) records.get(0).getException()).getMessage());
+        assertNull(((SymbolicException) records.get(0).getChild(0).getException()).getMessage());
     }
 
 

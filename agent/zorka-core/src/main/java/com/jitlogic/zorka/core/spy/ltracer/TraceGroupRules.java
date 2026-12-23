@@ -85,7 +85,7 @@ public final class TraceGroupRules {
         boolean submit = group.getState() == TraceGroup.State.SUBMITTED;
 
         if (submit) {
-            record.fixup(symbols);
+            record.fixup(symbols, TraceHandler.getExceptionMessageRule());
             submit(output, record);
         } else {
             AgentDiagnostics.inc(AgentDiagnostics.TRACES_DROPPED);

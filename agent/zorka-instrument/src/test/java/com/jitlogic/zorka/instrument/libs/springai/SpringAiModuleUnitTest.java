@@ -3,6 +3,7 @@ package com.jitlogic.zorka.instrument.libs.springai;
 import com.example.http.TestRequest;
 import com.example.http.TestResponse;
 import com.example.http.Wire;
+import com.jitlogic.zorka.common.tracedata.SymbolicException;
 import com.jitlogic.zorka.common.tracedata.TraceMarker;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.instrument.http.HttpModule;
@@ -21,6 +22,7 @@ import org.springframework.ai.embedding.EmbeddingOptions;
 import org.springframework.ai.embedding.EmbeddingRequest;
 import org.springframework.ai.embedding.EmbeddingResponse;
 import org.springframework.ai.embedding.EmbeddingResponseMetadata;
+import org.springframework.ai.retry.NonTransientAiException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -301,6 +303,91 @@ public class SpringAiModuleUnitTest {
             }
         }
         throw new AssertionError("no server Span: " + f.spans());
+    }
+
+    @Test
+    public void noRecordHoldsTheMessageOfASpringAiException() {
+        start();
+        assertMessageIsInNoRecord();
+    }
+
+    @Test
+    public void noRecordHoldsTheMessageOfASpringAiExceptionWithAiOff() {
+        start("ai.instrument", "no");
+        assertMessageIsInNoRecord();
+    }
+
+    @Test
+    public void anEmptyExcludeListRecordsTheMessageOfASpringAiException() {
+        start("ai.instrument", "no", "tracer.exception.message.exclude", "");
+        NonTransientAiException boom = new NonTransientAiException("400 - SECRET prompt");
+        ChatModel model = chat(wire(400), "gpt-x", () -> {
+            throw boom;
+        });
+
+        Map<String, Object> server = serverAttrs(() -> model.call(prompt(null)));
+
+        assertEquals("400 - SECRET prompt", server.get("exception.message"));
+        assertTrue(recordedTexts().toString(),
+            recordedTexts().contains(NonTransientAiException.class.getName() + ": 400 - SECRET prompt"));
+    }
+
+    /** The exception leaves the servlet itself, wrapped, and unwrapped from a wrapper. */
+    private void assertMessageIsInNoRecord() {
+        NonTransientAiException boom = new NonTransientAiException("400 - SECRET prompt");
+        ChatModel model = chat(wire(400), "gpt-x", () -> {
+            throw boom;
+        });
+        ChatModel wrapping = chat(wire(400), "gpt-x", () -> {
+            throw new IllegalStateException("retries exhausted: SECRET prompt", boom);
+        });
+
+        assertNoSecretInAnyRecord(() -> model.call(prompt(null)));
+        assertNoSecretInAnyRecord(() -> {
+            try {
+                model.call(prompt(null));
+            } catch (RuntimeException e) {
+                throw new UnsupportedOperationException("no answer: " + e.getMessage(), new RuntimeException(e));
+            }
+        });
+        assertNoSecretInAnyRecord(() -> {
+            try {
+                wrapping.call(prompt(null));
+            } catch (IllegalStateException e) {
+                throw (RuntimeException) e.getCause();
+            }
+        });
+    }
+
+    private void assertNoSecretInAnyRecord(Runnable body) {
+        serverAttrs(body);
+
+        List<String> texts = recordedTexts();
+        assertFalse(texts.toString(), texts.toString().contains("SECRET"));
+        // else the walk proves nothing
+        assertTrue(texts.toString(), texts.contains(NonTransientAiException.class.getName() + ": null"));
+    }
+
+    /**
+     * The attributes and the stored exceptions (as {@code <class>: <message>}, causes included) of every submitted
+     * record and of all of its Call Tree.
+     */
+    private List<String> recordedTexts() {
+        List<String> ret = new ArrayList<String>();
+        for (TraceRecord s : f.spans()) {
+            addTexts(s, ret);
+        }
+        return ret;
+    }
+
+    private void addTexts(TraceRecord record, List<String> ret) {
+        ret.add(f.attrs(record).toString());
+        for (SymbolicException e = (SymbolicException) record.getException(); e != null; e = e.getCause()) {
+            ret.add(f.fixture().symbols().symbolName(e.getClassId()) + ": " + e.getMessage());
+        }
+        for (int i = 0; i < record.numChildren(); i++) {
+            addTexts(record.getChild(i), ret);
+        }
     }
 
     // embeddings

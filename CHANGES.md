@@ -70,6 +70,8 @@ Zorka 3.0.0 (unreleased)
   non-ASCII characters that was encrypted on a platform with a charset other than UTF-8 must be encrypted again;
 * at the default log level the values of the URL parameters of the HTTP metric outputs, among them the InfluxDB password,
   no longer appear in the agent log; at `DEBUG` the agent still logs whole HTTP requests, password included;
+* new key `tracer.exception.message.exclude`: exceptions of Spring AI and of its provider SDKs (the default) and their
+  wrappers are recorded without their message, which may quote the prompt;
 * the Graphite output sends its data again (its thread died on the first push);
 * bundled Zabbix templates: removed those of dropped Modules (JBoss 4-7, WildFly, WebSphere, Mule ESB, Flex, CAS) and
   items that never worked (`http.sla`, `sql.avg1`, the audit and trapper-only log templates); `http.avg15` fixed in the

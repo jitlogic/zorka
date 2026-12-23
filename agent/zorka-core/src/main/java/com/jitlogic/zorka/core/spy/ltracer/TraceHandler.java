@@ -17,6 +17,7 @@
 package com.jitlogic.zorka.core.spy.ltracer;
 
 import com.jitlogic.zorka.common.tracedata.DTraceContext;
+import com.jitlogic.zorka.common.tracedata.ExceptionMessageRule;
 import com.jitlogic.zorka.core.spy.tuner.TraceTuningStats;
 import com.jitlogic.zorka.core.spy.tuner.TracerTuner;
 import org.slf4j.Logger;
@@ -60,6 +61,10 @@ public abstract class TraceHandler {
 
     /** Number of registered trace calls that will force trace submission regardless of execution time. */
     protected static int minTraceCalls = 262144;
+
+
+    /** Says whose exception message is not recorded. */
+    private static volatile ExceptionMessageRule exceptionMessageRule = ExceptionMessageRule.NONE;
 
 
     protected boolean disabled;
@@ -246,6 +251,14 @@ public abstract class TraceHandler {
         maxTraceRecords = traceSize;
     }
 
+
+    public static ExceptionMessageRule getExceptionMessageRule() {
+        return exceptionMessageRule;
+    }
+
+    public static void setExceptionMessageRule(ExceptionMessageRule rule) {
+        exceptionMessageRule = rule;
+    }
 
     public static int getMinTraceCalls() {
         return minTraceCalls;

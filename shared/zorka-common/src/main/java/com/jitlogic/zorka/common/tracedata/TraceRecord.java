@@ -548,8 +548,9 @@ public class TraceRecord implements SymbolicRecord, Serializable {
      * This operation is performed just before submitting tracer to output (file or collector).
      *
      * @param symbols agent's symbol registry
+     * @param rule    says whose message is not recorded
      */
-    public void fixup(SymbolRegistry symbols) {
+    public void fixup(SymbolRegistry symbols, ExceptionMessageRule rule) {
 
         if (classId == 0 && mid != 0) {
             // TODO get rid of allocation here, use raw values & parse functions
@@ -563,12 +564,12 @@ public class TraceRecord implements SymbolicRecord, Serializable {
 
         if (children != null) {
             for (int i = 0; i < children.size(); i++) {
-                children.get(i).fixup(symbols);
+                children.get(i).fixup(symbols, rule);
             }
         }
 
         if (exception instanceof Throwable) {
-            exception = new SymbolicException((Throwable) exception, symbols, 0 == (flags & EXCEPTION_WRAP));
+            exception = new SymbolicException((Throwable) exception, symbols, 0 == (flags & EXCEPTION_WRAP), rule);
         }
     }
 

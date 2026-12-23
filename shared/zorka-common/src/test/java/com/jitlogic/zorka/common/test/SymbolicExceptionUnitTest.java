@@ -1,8 +1,11 @@
 package com.jitlogic.zorka.common.test;
 
+import com.jitlogic.zorka.common.tracedata.ExceptionMessageRule;
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
 import com.jitlogic.zorka.common.tracedata.SymbolicException;
 import org.junit.Test;
+
+import java.util.Collections;
 
 import static org.junit.Assert.*;
 
@@ -134,5 +137,120 @@ public class SymbolicExceptionUnitTest {
 
         assertClass(cause.getClass(), ret.getCause());
         assertNull(ret.getCause().getMessage());
+    }
+
+    /** Its message stands for a provider's response that quotes the prompt. */
+    private static class Secret extends RuntimeException {
+        Secret() {
+            super("prompt");
+            setStackTrace(new StackTraceElement[]{FRAME});
+        }
+
+        Secret(Throwable cause) {
+            super("prompt", cause);
+        }
+    }
+
+    private final ExceptionMessageRule rule =
+            new ExceptionMessageRule(Collections.singletonList(Secret.class.getName()));
+
+    private SymbolicException symbolic(Throwable t, ExceptionMessageRule r) {
+        return new SymbolicException(t, symbols, true, r);
+    }
+
+    @Test
+    public void exceptionOfAConfiguredPrefixIsRecordedWithoutItsMessage() {
+        Secret t = new Secret();
+        t.initCause(new IllegalStateException("inner"));
+
+        SymbolicException ret = symbolic(t, rule);
+
+        assertNull(ret.getMessage());
+        assertClass(Secret.class, ret);
+        assertEquals(1, ret.getStackTrace().length);
+        assertClass(IllegalStateException.class, ret.getCause());
+        assertEquals("an ordinary cause keeps its message", "inner", ret.getCause().getMessage());
+    }
+
+    @Test
+    public void wrapperOfAConfiguredExceptionLosesItsMessageAndSoDoesItsCause() {
+        SymbolicException ret = symbolic(new RuntimeException(new Secret()), rule);
+
+        assertNull(ret.getMessage());
+        assertClass(RuntimeException.class, ret);
+        assertTrue(ret.getStackTrace().length > 0);
+        assertClass(Secret.class, ret.getCause());
+        assertNull(ret.getCause().getMessage());
+    }
+
+    @Test
+    public void wrapperOfAWrapperLosesItsMessageAndSoDoesItsCause() {
+        SymbolicException ret = symbolic(new Exception("outer", new RuntimeException(new Secret())), rule);
+
+        assertNull(ret.getMessage());
+        assertClass(RuntimeException.class, ret.getCause());
+        assertNull(ret.getCause().getMessage());
+    }
+
+    @Test
+    public void exceptionWithoutAConfiguredClassKeepsItsMessages() {
+        SymbolicException ret = symbolic(new Sample(), rule);
+
+        assertEquals("outer", ret.getMessage());
+        assertEquals("inner", ret.getCause().getMessage());
+    }
+
+    @Test
+    public void ruleWithoutPrefixesHidesNothing() {
+        ExceptionMessageRule empty = new ExceptionMessageRule(Collections.singletonList(" "));
+
+        assertFalse(empty.hides(new Secret()));
+        assertFalse(ExceptionMessageRule.NONE.hides(new Secret()));
+        assertEquals("prompt", symbolic(new Secret(), ExceptionMessageRule.NONE).getMessage());
+    }
+
+    @Test
+    public void getMessageOfAHiddenExceptionIsNotCalled() {
+        SymbolicException ret = symbolic(new Secret() {
+            @Override
+            public String getMessage() {
+                throw new AssertionError("called");
+            }
+        }, new ExceptionMessageRule(Collections.singletonList(getClass().getName() + "$")));
+
+        assertNull(ret.getMessage());
+    }
+
+    @Test
+    public void throwingGetCauseCountsAsNoMatch() {
+        Throwable t = new Sample() {
+            @Override
+            public synchronized Throwable getCause() {
+                throw new IllegalStateException("hostile");
+            }
+        };
+
+        assertFalse(rule.hides(t));
+        assertEquals("outer", symbolic(t, rule).getMessage());
+    }
+
+    @Test(timeout = 10000)
+    public void walkOfCyclicCausesEnds() {
+        RuntimeException a = new RuntimeException("a");
+        a.initCause(new RuntimeException("b", a));
+
+        assertFalse(rule.hides(a));
+        assertEquals("a", symbolic(a, rule).getMessage());
+    }
+
+    @Test
+    public void walkStopsAfter32Exceptions() {
+        Throwable within = new Secret();
+        for (int i = 0; i < 31; i++) {
+            within = new RuntimeException("w", within);
+        }
+
+        assertTrue(rule.hides(within));
+        assertFalse(rule.hides(new RuntimeException("w", within)));
     }
 }

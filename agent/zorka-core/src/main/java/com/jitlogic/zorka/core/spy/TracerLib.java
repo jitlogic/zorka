@@ -569,6 +569,15 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
         return TraceHandler.getMaxTraceRecords();
     }
 
+    /**
+     * Sets whose exception messages are not recorded ({@code tracer.exception.message.exclude}).
+     *
+     * @param prefixes class name prefixes; none switches it off
+     */
+    public void setTracerExceptionMessageExclude(List<String> prefixes) {
+        TraceHandler.setExceptionMessageRule(new ExceptionMessageRule(prefixes));
+    }
+
     public void setTracerMinTraceCalls(int minCalls) {
         TraceHandler.setMinTraceCalls(minCalls);
     }

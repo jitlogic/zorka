@@ -272,6 +272,17 @@ The following tunable parameters alter global behavior for tracer:
 
  * `tracer.max.trace.records` - maximum number of method execution records to be included in a single trace;
 
+ * `tracer.exception.message.exclude = org.springframework.ai., com.openai.errors., com.anthropic.errors., com.google.genai.errors.` -
+   comma separated list of class name prefixes of exceptions whose message is not recorded. The default names the
+   exceptions of Spring AI and of the provider SDKs it uses, whose messages hold the provider's response, which may quote
+   the prompt; it applies to them also in an application that uses such an SDK without Spring AI. A value replaces the
+   default, so repeat the prefixes you want to keep; an empty value records every message. Only the class name of the
+   exception and of its causes counts (not its superclasses; up to 32 causes, the exception itself included): a wrapper
+   of such an exception loses its message too, as wrappers repeat it, and so does its recorded cause. Class, stack trace
+   and cause are still recorded, and zico shows the message as `null`, as for any exception without one. This applies
+   to the exception of every traced method, in Spans and Async Spans, and to the attribute `exception.message` of
+   `http` Spans;
+
  * `tracer.async.max = 10000` - maximum number of open Async Spans; a Span begun beyond it is not recorded;
 
  * `tracer.async.timeout = 300000` - time (in milliseconds) after which an open Async Span is forgotten and never

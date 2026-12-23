@@ -252,7 +252,7 @@ public final class AsyncSpan extends AsyncTable.Entry {
                 record.setException(error);
             }
         }
-        record.fixup(symbols);
+        record.fixup(symbols, TraceHandler.getExceptionMessageRule());
         return record;
     }
 }

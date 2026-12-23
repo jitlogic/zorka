@@ -231,6 +231,8 @@ public class HttpModule extends AgentModule {
     private final RequestRegistry<ClientSlot> clients;
     /** Exceptions of ended client requests with {@link #F_HIDE_MESSAGE}, and their causes. */
     private final RequestRegistry<HiddenError> hiddenErrors;
+    /** Says which messages the tracer does not record, see {@link #message}. */
+    private final TracerModule tracerModule;
     private final ThreadLocal<ServerRequest> boundServer = new ThreadLocal<ServerRequest>();
     private final ThreadLocal<ClientSlot> clientSlot = new ThreadLocal<ClientSlot>();
 
@@ -238,6 +240,7 @@ public class HttpModule extends AgentModule {
         super(ctx);
         ModuleConfig cfg = ctx.config();
         TracerModule tm = ctx.require(TracerModule.class);
+        tracerModule = tm;
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
 
@@ -1361,10 +1364,11 @@ public class HttpModule extends AgentModule {
 
     /**
      * Message of an application exception, or {@code null}: also when {@code getMessage} throws, and for an exception
-     * whose message is hidden ({@link #F_HIDE_MESSAGE}) or that has such a one among its causes.
+     * whose message is hidden ({@link #F_HIDE_MESSAGE}, {@code tracer.exception.message.exclude}) or that has such a
+     * one among its causes.
      */
     private String message(Object err) {
-        if (!(err instanceof Throwable) || hidden((Throwable) err)) {
+        if (!(err instanceof Throwable) || tracerModule.hidesMessage((Throwable) err) || hidden((Throwable) err)) {
             return null;
         }
         try {

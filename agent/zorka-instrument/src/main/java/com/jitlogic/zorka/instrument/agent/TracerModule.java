@@ -28,6 +28,7 @@ import com.jitlogic.zorka.common.util.ZorkaAsyncThread;
 import com.jitlogic.zorka.core.AgentInstance;
 import com.jitlogic.zorka.core.spy.TracerLib;
 import com.jitlogic.zorka.core.spy.ltracer.LTracerLib;
+import com.jitlogic.zorka.core.spy.ltracer.TraceHandler;
 import com.jitlogic.zorka.core.spy.tuner.ZtxMatcherSet;
 
 import java.util.Collections;
@@ -39,6 +40,10 @@ import java.util.Map;
  * when {@code tracer.output.zipkin} is on. Other Modules read the tracer flags through its accessors.
  */
 public class TracerModule extends AgentModule {
+
+    /** Default of {@code tracer.exception.message.exclude}: exceptions whose messages quote the prompts sent to a model. */
+    private static final String[] EXCLUDED_MESSAGES = {
+        "org.springframework.ai.", "com.openai.errors.", "com.anthropic.errors.", "com.google.genai.errors."};
 
     private final boolean traceEnabled;
     private final boolean dtraceEnabled;
@@ -55,6 +60,8 @@ public class TracerModule extends AgentModule {
         dtraceEnabled = traceEnabled && cfg.bool("tracer.distributed", false);
         dtraceInputFlags = TracerLib.propagation(cfg.string("tracer.propagation", "zipkin"));
         minTraceTime = cfg.longValue("tracer.min.trace.time", 1000);
+        // a static setting of the tracer: set on every start, before any output, also with the tracer off
+        tracer.setTracerExceptionMessageExclude(cfg.list("tracer.exception.message.exclude", EXCLUDED_MESSAGES));
 
         if (traceEnabled) {
             ctx.log().info("Enabling and configuring Zorka tracer ...");
@@ -177,6 +184,14 @@ public class TracerModule extends AgentModule {
     /** @return {@code tracer.min.trace.time} in ms (default 1000) */
     public long minTraceTime() {
         return minTraceTime;
+    }
+
+    /**
+     * @return true when the message of {@code t} must not be recorded
+     *         ({@code tracer.exception.message.exclude}); never throws
+     */
+    public boolean hidesMessage(Throwable t) {
+        return TraceHandler.getExceptionMessageRule().hides(t);
     }
 
     /** Counts one async key refused by a full table in {@code AsyncOverflow} (any thread: one atomic add). */

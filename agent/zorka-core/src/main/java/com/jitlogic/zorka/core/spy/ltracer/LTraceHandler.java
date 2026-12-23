@@ -435,7 +435,7 @@ public class LTraceHandler extends TraceHandler {
                 clean = !TraceGroupRules.ownerEnded(output, symbols, ttop, ownSubmit);
             } else if (ttop.getMarker().getGroup() != null) {
                 // a resumed Span: a member of the group of the trace that handed the work off
-                ttop.fixup(symbols);
+                ttop.fixup(symbols, TraceHandler.getExceptionMessageRule());
                 TraceGroup.Decision d = TraceGroupRules.memberEnded(output, ttop, ttop.getMarker().getGroup(), ownSubmit);
                 clean = d == TraceGroup.Decision.DROP || d == TraceGroup.Decision.OVERFLOW;
             } else if (ownSubmit) {
@@ -551,7 +551,7 @@ public class LTraceHandler extends TraceHandler {
 
 
     private void submit(TraceRecord record) {
-        record.fixup(symbols);
+        record.fixup(symbols, TraceHandler.getExceptionMessageRule());
         TraceGroupRules.submit(output, record);
     }
 

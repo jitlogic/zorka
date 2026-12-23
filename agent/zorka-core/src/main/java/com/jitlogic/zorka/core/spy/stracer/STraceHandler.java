@@ -289,7 +289,7 @@ public class STraceHandler extends TraceHandler {
             writeUInt(ARR_BASE, 5);
             writeInt(id);
             writeInt(symbols.symbolId(e.getClass().getName()));
-            String message = ThrowableUtil.message(e);
+            String message = getExceptionMessageRule().hides(e) ? null : ThrowableUtil.message(e);
             writeString(message != null ? message : "");
             writeInt(0); // TODO generate proper causeId
 

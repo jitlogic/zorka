@@ -79,18 +79,32 @@ public class SymbolicException implements SymbolicRecord, Serializable {
      * @param withCause whether to record the cause too (one level only)
      */
     public SymbolicException(Throwable exception, SymbolRegistry symbols, boolean withCause) {
-        init(exception, symbols);
+        this(exception, symbols, withCause, ExceptionMessageRule.NONE);
+    }
+
+
+    /**
+     * Like {@link #SymbolicException(Throwable, SymbolRegistry, boolean)}, but leaves the message out where the rule
+     * says so.
+     *
+     * @param rule says whose message is not recorded
+     */
+    public SymbolicException(Throwable exception, SymbolRegistry symbols, boolean withCause,
+                             ExceptionMessageRule rule) {
+        boolean hidden = rule.hides(exception);
+        init(exception, symbols, hidden);
 
         Throwable inner = withCause ? ThrowableUtil.cause(exception) : null;
 
         if (inner != null) {
-            this.cause = new SymbolicException(inner, symbols, false);
+            // Only a hidden exception can have a cause to hide, so an ordinary one costs one walk of its causes
+            this.cause = new SymbolicException(inner, symbols, false, hidden ? rule : ExceptionMessageRule.NONE);
         }
     }
 
-    private void init(Throwable exception, SymbolRegistry symbols) {
+    private void init(Throwable exception, SymbolRegistry symbols, boolean hidden) {
         this.classId = symbols.symbolId(exception.getClass().getName());
-        this.message = ThrowableUtil.message(exception);
+        this.message = hidden ? null : ThrowableUtil.message(exception);
 
         StackTraceElement[] orig = ThrowableUtil.stackTrace(exception);
 
