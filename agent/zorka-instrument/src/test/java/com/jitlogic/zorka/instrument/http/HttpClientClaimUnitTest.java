@@ -131,6 +131,25 @@ public class HttpClientClaimUnitTest {
     }
 
     @Test
+    public void aRefusedClaimStillGivesTheOuterRequestItsUrl() {
+        f = new KeyedClientFixture(true, "tracer.async.max", "0");
+        final Object conn = new Object();
+        final Map<String, String> headers = new HashMap<String, String>();
+        f.server(() -> f.optional(() -> {
+            f.begin(conn, "http://svc:81/a", headers);
+            assertFalse("the table has no place", f.http.clientClaimed(conn));
+            f.end(conn, 200, null);
+            return null;
+        }));
+
+        Map<String, Object> attrs = f.attrs(onlyClientSpan());
+        assertEquals("http://svc:81/a", attrs.get("url.full"));
+        assertEquals("svc", attrs.get("server.address"));
+        assertNull(attrs.get("http.request.resend_count"));
+        assertEquals(1L, f.zabbix("http.client.calls[GET,svc]"));
+    }
+
+    @Test
     public void claimsAreBoundedByTracerAsyncMax() {
         f = new KeyedClientFixture(true, "tracer.async.max", "1");
         final Object a = new Object(), b = new Object();

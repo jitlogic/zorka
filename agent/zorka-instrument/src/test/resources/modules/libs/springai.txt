@@ -24,7 +24,7 @@ sdef SERVLET_HTTP probe ENTER SpyTimeProbe(T1)
 sdef SERVLET_HTTP probe ERROR SpyReturnProbe(EX)
 sdef SERVLET_HTTP probe ERROR SpyTimeProbe(T2)
 sdef SERVLET_HTTP probe RETURN SpyTimeProbe(T2)
-sdef SPRING_AI_CHAT chain ENTER: ConstValProcessor{dst="AI_OP", val="chat"} | ConstValProcessor{dst="HTTP_HIDE_MESSAGE", val=true} | custom | StringFormatProcessor{dstField="AI_REQ_MODEL", expr="${AI_REQ.options.model|THIS.options.model|THIS.defaultOptions.model}", len=-1} | custom | custom | custom | custom | custom
+sdef SPRING_AI_CHAT chain ENTER: ConstValProcessor{dst="AI_OP", val="chat"} | ConstValProcessor{dst="HTTP_HIDE_MESSAGE", val=true} | ConstValProcessor{dst="HTTP_OPTIONAL", val=true} | custom | StringFormatProcessor{dstField="AI_REQ_MODEL", expr="${AI_REQ.options.model|THIS.options.model|THIS.defaultOptions.model}", len=-1} | custom | custom | custom | custom | custom
 sdef SPRING_AI_CHAT chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${EX.class.name}", len=-1}
 sdef SPRING_AI_CHAT chain RETURN: StringFormatProcessor{dstField="AI_RSP_MODEL", expr="${AI_RSP.metadata.model}", len=-1} | StringFormatProcessor{dstField="AI_INPUT", expr="${AI_RSP.metadata.usage.promptTokens}", len=-1} | StringFormatProcessor{dstField="AI_OUTPUT", expr="${AI_RSP.metadata.usage.completionTokens}", len=-1} | StringFormatProcessor{dstField="AI_FINISH", expr="${AI_RSP.result.metadata.finishReason}", len=-1} | custom | custom | custom | custom | custom | custom
 sdef SPRING_AI_CHAT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | CallStatsProcessor{labelFields=["AI_OP", "AI_PROVIDER", "AI_REQ_MODEL"], timeField="T"}
@@ -38,7 +38,7 @@ sdef SPRING_AI_CHAT probe ERROR SpyReturnProbe(EX)
 sdef SPRING_AI_CHAT probe ERROR SpyTimeProbe(T2)
 sdef SPRING_AI_CHAT probe RETURN SpyReturnProbe(AI_RSP)
 sdef SPRING_AI_CHAT probe RETURN SpyTimeProbe(T2)
-sdef SPRING_AI_EMBEDDING chain ENTER: ConstValProcessor{dst="AI_OP", val="embeddings"} | ConstValProcessor{dst="HTTP_HIDE_MESSAGE", val=true} | custom | StringFormatProcessor{dstField="AI_REQ_MODEL", expr="${AI_REQ.options.model|THIS.options.model|THIS.defaultOptions.model}", len=-1} | custom | custom | custom | custom | custom
+sdef SPRING_AI_EMBEDDING chain ENTER: ConstValProcessor{dst="AI_OP", val="embeddings"} | ConstValProcessor{dst="HTTP_HIDE_MESSAGE", val=true} | ConstValProcessor{dst="HTTP_OPTIONAL", val=true} | custom | StringFormatProcessor{dstField="AI_REQ_MODEL", expr="${AI_REQ.options.model|THIS.options.model|THIS.defaultOptions.model}", len=-1} | custom | custom | custom | custom | custom
 sdef SPRING_AI_EMBEDDING chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${EX.class.name}", len=-1}
 sdef SPRING_AI_EMBEDDING chain RETURN: StringFormatProcessor{dstField="AI_RSP_MODEL", expr="${AI_RSP.metadata.model}", len=-1} | StringFormatProcessor{dstField="AI_INPUT", expr="${AI_RSP.metadata.usage.promptTokens}", len=-1} | custom | custom | custom | custom
 sdef SPRING_AI_EMBEDDING chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | CallStatsProcessor{labelFields=["AI_OP", "AI_PROVIDER", "AI_REQ_MODEL"], timeField="T"}
@@ -52,6 +52,15 @@ sdef SPRING_AI_EMBEDDING probe ERROR SpyReturnProbe(EX)
 sdef SPRING_AI_EMBEDDING probe ERROR SpyTimeProbe(T2)
 sdef SPRING_AI_EMBEDDING probe RETURN SpyReturnProbe(AI_RSP)
 sdef SPRING_AI_EMBEDDING probe RETURN SpyTimeProbe(T2)
+sdef SPRING_AI_ERROR chain ERROR: ConstValProcessor{dst="HTTP_HIDE_MESSAGE", val=true}
+sdef SPRING_AI_ERROR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef SPRING_AI_ERROR group ai
+sdef SPRING_AI_ERROR match 500: org.springframework.ai.chat.model.ChatModel/call  (Lorg/springframework/ai/chat/prompt/Prompt;)Lorg/springframework/ai/chat/model/ChatResponse;, [a=0x0000,f=0x101c]
+sdef SPRING_AI_ERROR match 500: org.springframework.ai.embedding.EmbeddingModel/call  (Lorg/springframework/ai/embedding/EmbeddingRequest;)Lorg/springframework/ai/embedding/EmbeddingResponse;, [a=0x0000,f=0x101c]
+sdef SPRING_AI_ERROR probe ENTER SpyTimeProbe(T1)
+sdef SPRING_AI_ERROR probe ERROR SpyReturnProbe(EX)
+sdef SPRING_AI_ERROR probe ERROR SpyTimeProbe(T2)
+sdef SPRING_AI_ERROR probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]

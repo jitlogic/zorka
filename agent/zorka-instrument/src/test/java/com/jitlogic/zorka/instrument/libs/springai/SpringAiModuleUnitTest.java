@@ -8,6 +8,11 @@ import com.jitlogic.zorka.common.tracedata.TraceMarker;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.instrument.http.HttpModule;
 import com.jitlogic.zorka.instrument.test.support.HttpDispatchFixture;
+import okhttp3.Call;
+import okhttp3.Interceptor;
+import okhttp3.Protocol;
+import okhttp3.Request;
+import okhttp3.Response;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -23,6 +28,11 @@ import org.springframework.ai.embedding.EmbeddingRequest;
 import org.springframework.ai.embedding.EmbeddingResponse;
 import org.springframework.ai.embedding.EmbeddingResponseMetadata;
 import org.springframework.ai.retry.NonTransientAiException;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.client.ClientHttpRequest;
+
+import java.io.IOException;
+import java.net.URI;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -308,6 +318,88 @@ public class SpringAiModuleUnitTest {
         throw new AssertionError("no server Span: " + f.spans());
     }
 
+    /** A model call inside an OkHttp interceptor: the wire client's request is around it. */
+    @Test
+    public void aModelCallInAnOkHttpInterceptorHidesItsMessage() {
+        f = HttpDispatchFixture.start(new String[]{"http", "libs/springai", "http/okhttp"});
+        IllegalStateException boom = new IllegalStateException("400 - SECRET prompt");
+        ChatModel model = chat(wire(400), "gpt-x", () -> {
+            throw boom;
+        });
+        Request req = new Request("GET", "http://svc:8080/a");
+        Interceptor asking = chain -> {
+            model.call(prompt(null));
+            return chain.proceed(chain.request());
+        };
+        Call call = (Call) f.instantiate("okhttp3.internal.connection.RealCall", req,
+            new Response(req, 200, Protocol.HTTP_1_1), null, asking);
+
+        assertHiddenInTheRequestAround(boom, () -> {
+            try {
+                call.execute();
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+    }
+
+    /** A model call inside a {@code RestTemplate} interceptor: an outer request of the model's own guard. */
+    @Test
+    public void aModelCallInARestTemplateInterceptorHidesItsMessage() {
+        f = HttpDispatchFixture.start(new String[]{"http", "libs/springai", "http/spring-client"});
+        IllegalStateException boom = new IllegalStateException("400 - SECRET prompt");
+        ChatModel model = chat(wire(400), "gpt-x", () -> {
+            throw boom;
+        });
+        ClientHttpRequest asking = new ClientHttpRequest() {
+            private final HttpHeaders headers = new HttpHeaders();
+
+            @Override
+            public Object execute() {
+                return model.call(prompt(null));
+            }
+
+            @Override
+            public Object getHeaders() {
+                return headers;
+            }
+
+            @Override
+            public Object getMethod() {
+                return "GET";
+            }
+
+            @Override
+            public Object getURI() {
+                return URI.create("http://svc:8080/a");
+            }
+        };
+        ClientHttpRequest req = (ClientHttpRequest) f.instantiate(
+            "org.springframework.http.client.InterceptingClientHttpRequest", asking, "http://svc:8080/a", "GET");
+
+        assertHiddenInTheRequestAround(boom, () -> {
+            try {
+                req.execute();
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+    }
+
+    /**
+     * The exception leaves the servlet: the Spans are the server's and the one of the request around the call. No
+     * attribute and no stored exception of them holds its message.
+     */
+    private void assertHiddenInTheRequestAround(RuntimeException boom, Runnable body) {
+        assertNoSecretWhenThrown(boom, body);
+        for (TraceRecord s : f.spans()) {
+            assertEquals(f.attrs(s).toString(), boom.getClass().getName(), f.attrs(s).get("error.type"));
+        }
+        List<String> texts = recordedTexts();
+        assertFalse(texts.toString(), texts.toString().contains("SECRET"));
+        assertTrue(texts.toString(), texts.contains(boom.getClass().getName() + ": null"));
+    }
+
     @Test
     public void noRecordHoldsTheMessageOfASpringAiException() {
         start();
@@ -445,6 +537,7 @@ public class SpringAiModuleUnitTest {
 
         assertFalse(f.fixture().sdefs().containsKey("SPRING_AI_CHAT"));
         assertFalse(f.fixture().sdefs().containsKey("SPRING_AI_EMBEDDING"));
+        assertFalse(f.fixture().sdefs().containsKey("SPRING_AI_ERROR"));
         assertNull(f.fixture().agent().getMetricStore().find("gen_ai.client.operation.duration"));
         assertNull(f.fixture().agent().getMetricStore().find("gen_ai.client.token.usage"));
         assertEquals("the wire client's own Span", "http://svc:81/v1/chat/completions", attrs.get("url.full"));

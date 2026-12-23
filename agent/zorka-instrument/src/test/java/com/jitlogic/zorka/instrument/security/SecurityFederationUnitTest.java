@@ -176,6 +176,18 @@ public class SecurityFederationUnitTest extends SecurityTestBase {
     }
 
     @Test
+    public void aSuccessfulTokenRequestOverAnUnobservedHttpClientIsCounted() {
+        start();
+        fed("tokenRequest", TOKEN_URI, 0, null, null, SECRET, "");
+
+        assertEquals(1L, zabbix("http.client.calls[]"));
+        assertEquals(1L, zabbix("http.client.calls[POST,idp.test]"));
+        fed("tokenRequest", null, 0, null, null, SECRET, "");
+        assertEquals("also when the token URI cannot be read", 2L, zabbix("http.client.calls[]"));
+        assertEquals(0L, zabbix("http.client.errors[]"));
+    }
+
+    @Test
     public void withoutHttpTracesATokenRequestIsOnlyCounted() {
         start("http.trace", "no");
         fed("tokenRequest", TOKEN_URI, 200, null, null, SECRET, "");

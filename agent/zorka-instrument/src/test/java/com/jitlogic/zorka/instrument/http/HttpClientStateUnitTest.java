@@ -131,14 +131,41 @@ public class HttpClientStateUnitTest {
     }
 
     @Test
-    public void anOuterRequestWithoutAWireCallIsACallOnlyWhenItFails() {
-        fixture.run("HTTP_EXT_OUTER_BARE", new HashMap<String, Object>(), SpyLib.ON_ENTER, SpyLib.ON_RETURN,
-            SpyLib.ON_SUBMIT);
+    public void aCallThatOwnsNoRequestStillHidesItsMessageFromTheOneAroundIt() {
+        Exception secret = new IllegalStateException("SECRET");
+        Map<String, Object> wire = fixture.run("HTTP_EXT_WIRE", rec("http://h/x", null, secret), SpyLib.ON_ENTER);
+        Map<String, Object> inner = new HashMap<String, Object>();
+        inner.put("EX", secret);
+        inner.put(HttpModule.F_HIDE_MESSAGE, true);
+        fixture.run("HTTP_EXT_OUTER_BARE", inner, SpyLib.ON_ENTER, SpyLib.ON_ERROR, SpyLib.ON_SUBMIT);
+        fixture.run("HTTP_EXT_WIRE", wire, SpyLib.ON_ERROR, SpyLib.ON_SUBMIT);
+
+        assertEquals("java.lang.IllegalStateException", fixture.traceAttrs().get("error.type"));
+        assertNull(fixture.traceAttrs().get("exception.message"));
+    }
+
+    private void outerWithoutWire(String sdef, Exception ex) {
+        Map<String, Object> rec = new HashMap<String, Object>();
+        if (ex != null) {
+            rec.put("EX", ex);
+        }
+        fixture.run(sdef, rec, SpyLib.ON_ENTER, ex != null ? SpyLib.ON_ERROR : SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
+    }
+
+    @Test
+    public void anOuterRequestWithoutAWireCallIsACall() {
+        outerWithoutWire("HTTP_EXT_OUTER_BARE", null); // its HTTP client may be one the agent does not see
+
+        assertEquals(1L, fixture.zabbix("http.client.calls[]"));
+        assertEquals(0L, fixture.zabbix("http.client.errors[]"));
+    }
+
+    @Test
+    public void anOuterRequestThatMaySendNoHttpIsACallWithoutAWireCallOnlyWhenItFails() {
+        outerWithoutWire("HTTP_EXT_OUTER_OPTIONAL", null);
         assertEquals(0L, fixture.zabbix("http.client.calls[]"));
 
-        Map<String, Object> rec = new HashMap<String, Object>();
-        rec.put("EX", new java.net.ConnectException("refused"));
-        fixture.run("HTTP_EXT_OUTER_BARE", rec, SpyLib.ON_ENTER, SpyLib.ON_ERROR, SpyLib.ON_SUBMIT);
+        outerWithoutWire("HTTP_EXT_OUTER_OPTIONAL", new java.net.ConnectException("refused"));
         assertEquals(1L, fixture.zabbix("http.client.errors[]"));
         assertEquals("java.net.ConnectException", fixture.traceAttrs().get("error.type"));
     }

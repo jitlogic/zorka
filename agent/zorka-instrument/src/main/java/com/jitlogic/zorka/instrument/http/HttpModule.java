@@ -119,6 +119,12 @@ public class HttpModule extends AgentModule {
      * exception when the innermost frame throws it, every frame below the hooked method.
      */
     public static final String F_HIDE_MESSAGE = "HTTP_HIDE_MESSAGE";
+    /**
+     * Record field (client, optional): {@code TRUE} when the call may send no HTTP request at all (a model in the JVM,
+     * an answer from a cache). Such an outer request that returns without a wire call is no call in
+     * {@code http.client.request.duration}; every other one is.
+     */
+    public static final String F_HTTP_OPTIONAL = "HTTP_OPTIONAL";
 
     /** Longest chain of causes looked at for {@link #F_HIDE_MESSAGE}. */
     private static final int MAX_CAUSES = 32;
@@ -1713,7 +1719,10 @@ public class HttpModule extends AgentModule {
         };
     }
 
-    /** First ON_SUBMIT processor of an outer client begin point: ends the request it opened. */
+    /**
+     * First ON_SUBMIT processor of an outer client begin point: ends the request it opened. A record that opened none
+     * only has its message hidden ({@link #F_HIDE_MESSAGE}).
+     */
     public SpyProcessor clientEnd() {
         return rec -> {
             hideMessage(rec);
@@ -1933,7 +1942,7 @@ public class HttpModule extends AgentModule {
      * client attributes, and the trace context injected into the carrier in {@code carrierField} (null: none). It
      * ends at {@link #asyncClientEnd}, once. A keyed request begun in a registry full of open or just-ended (1 s)
      * requests is not recorded and counts in {@code AsyncOverflow}; a refused claim does not count (the open request
-     * keeps its Span).
+     * keeps its Span, and takes method and URL from this call if it has none).
      */
     public SpyProcessor asyncClientBegin(final String keyField, final String carrierField, final CarrierAccess access) {
         return rec -> {
@@ -1944,11 +1953,11 @@ public class HttpModule extends AgentModule {
             Object carrier = carrierField != null ? rec.get(carrierField) : null;
             ClientSlot s = clientSlot.get();
             if (s != null) {
+                adoptUrl(s, rec); // needs no place in the registry, so before the claim: a full one refuses that
                 if (!claimClientRequest(key)) {
                     return rec;
                 }
                 s.addClaim();
-                adoptUrl(s, rec);
                 Map<String, String> captured = s.ctxHeaders;
                 if (carrier != null && captured != null && !hasContext(access, carrier)) {
                     writeCtx(access, carrier, captured);
@@ -2391,9 +2400,12 @@ public class HttpModule extends AgentModule {
                 tracer.newFlags(Tracer.SUBMIT_TRACE | Tracer.ERROR_MARK);
             }
         }
-        // an outer request that no HTTP client served (a model in the JVM, an answer from a cache) is no HTTP request;
-        // a failed one counts: HttpClient 5 connects before its attempt Probe, so a refused connection shows no attempt
-        if (clientDuration != null && (!s.withoutWire() || ex instanceof Throwable)) {
+        // a call that may send no HTTP (F_HTTP_OPTIONAL: a model in the JVM, an answer from a cache) and saw no wire
+        // call is no HTTP request; a failed one counts: HttpClient 5 connects before its attempt Probe, so a refused
+        // connection shows no attempt. Any other request counts, also over an HTTP client the agent does not see.
+        boolean noHttp = Boolean.TRUE.equals(rec.get(F_HTTP_OPTIONAL)) && s.withoutWire()
+            && !(ex instanceof Throwable);
+        if (clientDuration != null && !noHttp) {
             clientDuration.record(System.nanoTime() - s.start, errorType, normMethod(s.method()), s.address(), st);
         }
     }

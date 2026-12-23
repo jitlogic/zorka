@@ -98,8 +98,10 @@ public final class FederationScenarios {
 
         @Override
         public Object getTokenResponse(OAuth2ClientCredentialsGrantRequest request) {
-            wire.send(new HashMap<String, String>(),
-                request.getClientRegistration().getProviderDetails().getTokenUri());
+            if (wire != null) {
+                wire.send(new HashMap<String, String>(),
+                    request.getClientRegistration().getProviderDetails().getTokenUri());
+            }
             if (failure != null) {
                 throw failure;
             }
@@ -110,13 +112,14 @@ public final class FederationScenarios {
     /**
      * One token request over the wire client, called through the interface (so through the bridge).
      *
+     * @param status  status of the response; 0: the client's HTTP client is not observed (no wire call)
      * @param failure {@code null} or a kind of {@link #authenticate}, thrown after the wire call
      * @param secret  client secret, also the message of the failure
      */
     public static Map<String, Object> tokenRequest(String tokenUri, int status, String failure, String code,
                                                    String secret, String flags) {
         final RuntimeException thrown = failure(failure, code, secret);
-        final TokenClient client = new TokenClient(new WireClient(new int[] {status}), thrown);
+        final TokenClient client = new TokenClient(status != 0 ? new WireClient(new int[] {status}) : null, thrown);
         final OAuth2AccessTokenResponseClient<OAuth2ClientCredentialsGrantRequest> api = client;
         final OAuth2ClientCredentialsGrantRequest request =
             new OAuth2ClientCredentialsGrantRequest(new ClientRegistration(tokenUri, secret));

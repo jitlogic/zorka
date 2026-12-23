@@ -23,6 +23,7 @@ import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.ProbeGroup;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyDefinition;
+import com.jitlogic.zorka.api.SpyMatcher;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.instrument.http.HttpModule;
 
@@ -36,6 +37,10 @@ import java.util.Map;
  * outer client begin points (guard {@code http.client}) without a carrier. The outermost call is the one {@code http}
  * client Span with the {@code gen_ai.*} attributes; the HTTP client beneath gives it URL and status, injects the trace
  * context and counts re-sends.
+ *
+ * <p>A model call made inside another client request (an OkHttp or {@code RestTemplate} interceptor) is no request of
+ * its own, and under an outer one (guard {@code http.client}) neither Probe runs. {@code SPRING_AI_ERROR} hooks the
+ * same methods without a guard and on a throw only: it keeps the message out of every record.</p>
  *
  * <p><b>Privacy.</b> A Spring AI object is reached only through the getter paths of the {@code format} processors
  * below. Prompts, replies, embeddings, tool definitions and the provider's native usage are never read, and the
@@ -97,9 +102,12 @@ public class SpringAiModule extends AgentModule {
         tokens = group.metrics().counter("gen_ai.client.token.usage", "{token}", "gen_ai.client.token",
             OPERATION, PROVIDER, REQUEST_MODEL, TOKEN_TYPE);
 
+        SpyMatcher chat = call(CHAT + "model.ChatModel", CHAT + "prompt.Prompt", CHAT + "model.ChatResponse");
+        SpyMatcher embedding = call(EMBEDDING + "EmbeddingModel", EMBEDDING + "EmbeddingRequest",
+            EMBEDDING + "EmbeddingResponse");
+
         group.add(
-            modelCall("SPRING_AI_CHAT", "chat", CHAT + "model.ChatModel", CHAT + "prompt.Prompt",
-                CHAT + "model.ChatResponse")
+            modelCall("SPRING_AI_CHAT", "chat", chat)
                 .onReturn(spy.fetchRetVal(F_AI_RSP),
                     spy.format(F_RSP_MODEL, "${AI_RSP.metadata.model}"),
                     spy.format(F_INPUT, "${AI_RSP.metadata.usage.promptTokens}"),
@@ -111,24 +119,33 @@ public class SpringAiModule extends AgentModule {
                     http.clientAttr(null, OUTPUT_TOKENS, F_OUTPUT),
                     http.clientAttr(null, FINISH_REASONS, F_FINISH),
                     countTokens()),
-            modelCall("SPRING_AI_EMBEDDING", "embeddings", EMBEDDING + "EmbeddingModel",
-                EMBEDDING + "EmbeddingRequest", EMBEDDING + "EmbeddingResponse")
+            modelCall("SPRING_AI_EMBEDDING", "embeddings", embedding)
                 .onReturn(spy.fetchRetVal(F_AI_RSP),
                     spy.format(F_RSP_MODEL, "${AI_RSP.metadata.model}"),
                     spy.format(F_INPUT, "${AI_RSP.metadata.usage.promptTokens}"),
                     clean(),
                     http.clientAttr(null, RESPONSE_MODEL, F_RSP_MODEL),
                     http.clientAttr(null, INPUT_TOKENS, F_INPUT),
-                    countTokens()));
+                    countTokens()),
+            spy.instrument("SPRING_AI_ERROR")
+                .include(chat, embedding)
+                .onError(spy.fetchError(HttpModule.F_EX), spy.put(HttpModule.F_HIDE_MESSAGE, true))
+                .onSubmit(http.clientEnd()));
+    }
+
+    /** {@code call(request)} of every implementation of a model interface. */
+    private SpyMatcher call(String iface, String request, String response) {
+        return spy.byAnyInterfaceAndMethod(0, iface, "call", response, request, Spy.SM_NOARGS);
     }
 
     /** What both Probes share: the hook, the request attributes, the error, the end of the request and its metric. */
-    private SpyDefinition modelCall(String name, String operation, String iface, String request, String response) {
+    private SpyDefinition modelCall(String name, String operation, SpyMatcher call) {
         return spy.instrument(name)
-            .include(spy.byAnyInterfaceAndMethod(0, iface, "call", response, request, Spy.SM_NOARGS))
+            .include(call)
             .guard(HttpModule.CLIENT_GUARD)
             .onEnter(spy.fetchArg(F_THIS, 0), spy.fetchArg(F_AI_REQ, 1),
-                spy.put(F_OP, operation), spy.put(HttpModule.F_HIDE_MESSAGE, true), provider(),
+                spy.put(F_OP, operation), spy.put(HttpModule.F_HIDE_MESSAGE, true),
+                spy.put(HttpModule.F_HTTP_OPTIONAL, true), provider(),
                 spy.format(F_REQ_MODEL,
                     "${AI_REQ.options.model|THIS.options.model|THIS.defaultOptions.model}"),
                 clean(),
