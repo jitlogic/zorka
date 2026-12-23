@@ -7,9 +7,11 @@ import com.jitlogic.zorka.core.spy.TracerLib;
 import com.jitlogic.zorka.core.spy.output.DTraceFormatterZJ;
 import com.jitlogic.zorka.core.spy.output.DTraceOutput;
 import com.jitlogic.zorka.core.test.dyn.GlueFixtures;
+import com.jitlogic.zorka.core.test.metrics.MetricLogCapture;
 import com.jitlogic.zorka.core.test.support.ZorkaFixture;
 
 import org.junit.Test;
+import org.slf4j.impl.ZorkaLogLevel;
 
 import static com.jitlogic.zorka.core.spy.TracerLib.DFK_SERVER;
 import static com.jitlogic.zorka.core.spy.TracerLib.DFM_ZIPKIN;
@@ -19,6 +21,7 @@ import static com.jitlogic.zorka.common.util.ObjectInspector.get;
 import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedList;
 import java.util.List;
 
 /**
@@ -216,6 +219,115 @@ public class DTraceOutputsUnitTest extends ZorkaFixture {
                 get(sentSpan("network.peer.port", "8080", TracerLib.OPENTRACING_TAGS), "0", "remoteEndpoint", "port"));
         assertEquals((Object) 8080L,
                 get(sentSpan("local.port", "8080", TracerLib.OPENTRACING_TAGS), "0", "localEndpoint", "port"));
+    }
+
+
+    private static final int LARGE = 1024 * 1024;
+
+
+    private TraceRecord withPath(String path) {
+        TraceRecord tr = tr1();
+        tr.setAttr(sid("url.path"), path);
+        return tr;
+    }
+
+
+    private DTraceFormatterZJ formatter() {
+        return new DTraceFormatterZJ(config, symbols, TracerLib.OPENTRACING_TAGS);
+    }
+
+
+    /** @return the span of {@link #withPath} as sent alone, without the brackets of its array */
+    private String spanText(String path) {
+        String s = new String(formatter().format(records(withPath(path)), LARGE, LARGE));
+        return s.substring(1, s.length() - 1);
+    }
+
+
+    private static List<TraceRecord> records(TraceRecord... trs) {
+        return new LinkedList<TraceRecord>(Arrays.asList(trs));
+    }
+
+
+    @Test
+    public void severalSpansAreSentAsOneJsonArray() throws Exception {
+        List<TraceRecord> acc = records(withPath("/a.jsp"), withPath("/b.jsp"), withPath("/c.jsp"));
+
+        String sent = new String(formatter().format(acc, LARGE, LARGE));
+
+        assertEquals("[" + spanText("/a.jsp") + "," + spanText("/b.jsp") + "," + spanText("/c.jsp") + "]", sent);
+        Object json = new JSONReader().read(sent);
+        assertEquals("/a.jsp", get(json, "0", "tags", "url.path"));
+        assertEquals("/b.jsp", get(json, "1", "tags", "url.path"));
+        assertEquals("/c.jsp", get(json, "2", "tags", "url.path"));
+        assertTrue(acc.isEmpty());
+    }
+
+
+    /** Formats until the list is empty. */
+    private List<String> formatAll(List<TraceRecord> acc, int hardLimit) {
+        DTraceFormatterZJ formatter = formatter();
+        List<String> res = new ArrayList<String>();
+        while (!acc.isEmpty()) {
+            byte[] buf = formatter.format(acc, 64 * 1024, hardLimit);
+            if (buf != null) {
+                assertTrue("length " + buf.length + " above " + hardLimit, buf.length <= hardLimit);
+                res.add(new String(buf));
+            }
+        }
+        return res;
+    }
+
+
+    @Test(timeout = 10000)
+    public void spansAboveHardLimitTogetherAreSentOverSuccessiveCalls() {
+        String a = spanText("/a.jsp"), b = spanText("/b.jsp"), c = spanText("/c.jsp");
+        int n = a.getBytes().length;
+
+        // exactly two spans: two brackets and one comma
+        assertEquals(Arrays.asList("[" + a + "," + b + "]", "[" + c + "]"),
+                formatAll(records(withPath("/a.jsp"), withPath("/b.jsp"), withPath("/c.jsp")), 2 * n + 3));
+
+        // one byte short of two spans
+        assertEquals(Arrays.asList("[" + a + "]", "[" + b + "]", "[" + c + "]"),
+                formatAll(records(withPath("/a.jsp"), withPath("/b.jsp"), withPath("/c.jsp")), 2 * n + 2));
+    }
+
+
+    @Test(timeout = 10000)
+    public void spanAboveHardLimitAloneIsDroppedWithAWarning() {
+        String a = spanText("/a.jsp"), b = spanText("/b.jsp");
+        String longPath = "/" + new String(new char[2000]).replace('\0', 'x');
+        int size = spanText(longPath).getBytes().length + 2;
+        int limit = 2 * a.getBytes().length + 3;
+
+        try (MetricLogCapture log = new MetricLogCapture()) {
+            assertEquals(Arrays.asList("[" + a + "," + b + "]"),
+                    formatAll(records(withPath(longPath), withPath("/a.jsp"), withPath("/b.jsp")), limit));
+            List<String> warnings = log.lines(ZorkaLogLevel.WARN, "");
+            assertEquals(warnings.toString(), 1, warnings.size());
+            assertTrue(warnings.get(0), warnings.get(0).contains(String.valueOf(size)));
+            assertTrue(warnings.get(0), warnings.get(0).contains(String.valueOf(limit)));
+        }
+
+        try (MetricLogCapture log = new MetricLogCapture()) {
+            assertEquals(Arrays.asList("[" + a + "]", "[" + b + "]"),
+                    formatAll(records(withPath("/a.jsp"), withPath(longPath), withPath("/b.jsp")), limit));
+            assertEquals(1, log.lines(ZorkaLogLevel.WARN, "").size());
+        }
+    }
+
+
+    @Test(timeout = 10000)
+    public void outputDropsOversizedSpanWithAWarningAndReturns() {
+        String longPath = "/" + new String(new char[49999]).replace('\0', 'x');
+
+        try (MetricLogCapture log = new MetricLogCapture()) {
+            new DTraceOutput(formatter(), rawOutput).submit(withPath(longPath));
+
+            assertEquals(0, results.size());
+            assertEquals(1, log.lines(ZorkaLogLevel.WARN, "").size());
+        }
     }
 
 

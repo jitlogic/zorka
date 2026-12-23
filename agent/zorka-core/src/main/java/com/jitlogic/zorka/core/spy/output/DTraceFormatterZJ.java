@@ -141,9 +141,15 @@ public class DTraceFormatterZJ implements DTraceFormatter {
 
         while (size < softLimit && acc.size() > 0) {
             byte[] b = format(acc.get(0));
+            if (b != null && size + b.length + 1 > hardLimit) {
+                if (fragments.size() > 0) break;   // stays in acc for the next call
+                DTraceContext ds = acc.get(0).getDTraceState();
+                log.warn("Dropping span {} of trace {}: {} bytes is above the limit of {} bytes",
+                        ds.getSpanIdHex(), ds.getTraceIdHex(), b.length + 2, hardLimit);
+                b = null;
+            }
             acc.remove(0);
             if (b == null) continue;
-            if (size + b.length + 1 > hardLimit) break;
             fragments.add(b);
             size += b.length + 1;
         }
@@ -157,7 +163,7 @@ public class DTraceFormatterZJ implements DTraceFormatter {
             byte[] b = fragments.get(i);
             System.arraycopy(b, 0, buf, pos, b.length);
             pos += b.length;
-            buf[pos] = i < fragments.size()-1 ? (byte)',' : (byte)']';
+            buf[pos++] = i < fragments.size()-1 ? (byte)',' : (byte)']';
         }
 
         return buf;
