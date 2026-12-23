@@ -45,6 +45,8 @@ Group pages name this file as code (`docs/UNSUPPORTED_BACKENDS.md`) and do not l
 | Apache Pulsar | `apachepulsar/pulsar:4.0.14`, `apachepulsar/pulsar@sha256:d404b4db9b809cd4e8b65fc2120a97dbc024c222fc2d53041d900c7d5a5f1f2d` | 2026-12-21, `DOCKER_CONFIG=$(mktemp -d) docker pull apachepulsar/pulsar:4.0.14` (exit 0; already local, "up to date") | none |
 | Keycloak | `quay.io/keycloak/keycloak:26.8.4`, `quay.io/keycloak/keycloak@sha256:2fb894a2f22d48cecaf538fa7c552e6cbd8958dbd4f39f5c2718fbdf37778b17` | 2026-12-22, `DOCKER_CONFIG=$(mktemp -d) docker pull quay.io/keycloak/keycloak:26.8.4` (exit 0) | none |
 | Apereo CAS server | `apereo/cas:7.3.10`, `apereo/cas@sha256:a6a0c673670c6b1ce1ebc62b2b76adfd7a7462e121afb329e1456cdd04d24dd4` | 2026-12-22, `DOCKER_CONFIG=$(mktemp -d) docker pull apereo/cas:7.3.10` (exit 0) | none |
+| Redis | `redis:8.12.2`, `redis@sha256:1a83f8503a70bf0197c8a1dbf96a12ade5954714e9170955cc6e9159431b7a71` | 2026-12-23, `DOCKER_CONFIG=$(mktemp -d) docker pull redis:8.12.2` (exit 0) | none |
+| MongoDB | `mongo:9.0.9`, `mongo@sha256:798193aa1672bb8afd04afd2d1cca5db88e9f2f4a269215e984fbb9ecebcdee5` | 2026-12-23, `DOCKER_CONFIG=$(mktemp -d) docker pull mongo:9.0.9` (exit 0) | none |
 
 Notes:
 
