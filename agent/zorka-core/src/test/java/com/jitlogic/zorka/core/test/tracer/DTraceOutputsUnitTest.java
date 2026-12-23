@@ -189,4 +189,34 @@ public class DTraceOutputsUnitTest extends ZorkaFixture {
     }
 
 
+    @Test
+    public void remotePortOutsideIntRangeIsLeftOutAndSpanIsKept() throws Exception {
+        Object span = sentSpan("network.peer.port", "9999999999", TracerLib.OPENTRACING_TAGS);
+
+        assertEquals("1.2.3.4", get(span, "0", "remoteEndpoint", "ipv4"));
+        assertNull(get(span, "0", "remoteEndpoint", "port"));
+        assertEquals((Object) 8080L, get(span, "0", "localEndpoint", "port"));
+        assertEquals("9999999999", get(span, "0", "tags", "network.peer.port"));
+    }
+
+
+    @Test
+    public void localPortOutsideIntRangeIsLeftOutAndSpanIsKept() throws Exception {
+        Object span = sentSpan("local.port", "9999999999", TracerLib.OPENTRACING_TAGS);
+
+        assertEquals("5.6.7.8", get(span, "0", "localEndpoint", "ipv4"));
+        assertNull(get(span, "0", "localEndpoint", "port"));
+        assertEquals((Object) 80L, get(span, "0", "remoteEndpoint", "port"));
+    }
+
+
+    @Test
+    public void portStringInIntRangeIsSentAsNumber() throws Exception {
+        assertEquals((Object) 8080L,
+                get(sentSpan("network.peer.port", "8080", TracerLib.OPENTRACING_TAGS), "0", "remoteEndpoint", "port"));
+        assertEquals((Object) 8080L,
+                get(sentSpan("local.port", "8080", TracerLib.OPENTRACING_TAGS), "0", "localEndpoint", "port"));
+    }
+
+
 }

@@ -161,10 +161,22 @@ public class ZorkaUtil {
 
     private static Pattern RE_INTEGER = Pattern.compile("-?\\d{1,10}");
 
-    /** Lenient cast */
+    /**
+     * Lenient cast to int. A Number gives its intValue(). A String gives its value when it is an integer within the
+     * int range. Any other value gives null: text that is not an integer, and a String of integer form outside
+     * the int range.
+     *
+     * @param val value to be converted
+     * @return converted value, or null if it cannot be converted to int
+     */
     public static Integer lcastInt(Object val) {
         if (val instanceof Number) return ((Number)val).intValue();
-        if (val instanceof String && RE_INTEGER.matcher((String)val).matches()) return Integer.parseInt((String)val);
+        if (val instanceof String && RE_INTEGER.matcher((String)val).matches()) {
+            // RE_INTEGER allows at most 10 digits, so parseLong cannot overflow
+            long l = Long.parseLong((String)val);
+            if (l < Integer.MIN_VALUE || l > Integer.MAX_VALUE) return null;
+            return (int) l;
+        }
         return null;
     }
 

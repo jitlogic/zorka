@@ -168,6 +168,31 @@ public class ZorkaUtilUnitTest {
     }
 
     @Test
+    public void testLcastIntKeepsStringsInIntRange() {
+        assertEquals(Integer.valueOf(Integer.MAX_VALUE), ZorkaUtil.lcastInt("2147483647"));
+        assertEquals(Integer.valueOf(Integer.MIN_VALUE), ZorkaUtil.lcastInt("-2147483648"));
+        assertEquals(Integer.valueOf(8080), ZorkaUtil.lcastInt("8080"));
+        assertEquals(Integer.valueOf(-1), ZorkaUtil.lcastInt("-1"));
+        assertEquals(Integer.valueOf(8080), ZorkaUtil.lcastInt(8080));
+    }
+
+    @Test
+    public void testLcastIntGivesNullForStringOutsideIntRange() {
+        assertNull(ZorkaUtil.lcastInt("2147483648"));
+        assertNull(ZorkaUtil.lcastInt("-2147483649"));
+        assertNull(ZorkaUtil.lcastInt("9999999999"));
+        assertNull(ZorkaUtil.lcastInt("-9999999999"));
+    }
+
+    @Test
+    public void testLcastIntGivesNullForOtherText() {
+        assertNull(ZorkaUtil.lcastInt("12345678901"));
+        assertNull(ZorkaUtil.lcastInt("abc"));
+        assertNull(ZorkaUtil.lcastInt(""));
+        assertNull(ZorkaUtil.lcastInt(null));
+    }
+
+    @Test
     public void testUrlEncodePercentEncodesUtf8Bytes() {
         Assert.assertEquals("za%C5%BC%C3%B3%20%C2%A7%E2%82%AC%09", ZorkaUtil.urlEncode("za\u017c\u00f3 \u00a7\u20ac\t"));
         Assert.assertEquals("%F0%9F%98%80", ZorkaUtil.urlEncode("\ud83d\ude00"));
