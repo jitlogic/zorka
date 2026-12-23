@@ -4,6 +4,7 @@ import com.jitlogic.zorka.common.http.HttpConfig;
 import com.jitlogic.zorka.common.http.HttpDecoder;
 import com.jitlogic.zorka.common.http.HttpException;
 import com.jitlogic.zorka.common.http.HttpMessage;
+import com.jitlogic.zorka.common.http.HttpMethod;
 import org.junit.Test;
 
 import java.io.ByteArrayInputStream;
@@ -204,5 +205,62 @@ public class HttpBodyEndUnitTest {
         assertNoBodyAndStreamNotEnded("POST /p HTTP/1.1\r\n\r\n", false);
         assertNoBodyAndStreamNotEnded("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n", true);
         assertNoBodyAndStreamNotEnded("HTTP/1.1 204 No Content\r\n\r\n", true);
+    }
+
+    private void assertResponseRefused(String input, String statusLine) throws Exception {
+        try {
+            decoder(input).decode(true);
+            fail("accepted: " + input);
+        } catch (HttpException e) {
+            assertEquals(400, e.getStatus());
+            assertEquals(statusLine, e.getStatusLine());
+        }
+    }
+
+    @Test
+    public void transferCodingBeforeChunkedIsRefused() throws Exception {
+        assertRefused("POST /p HTTP/1.1\r\nTransfer-Encoding: gzip, chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n",
+                HttpDecoder.MALFORMED_MSG);
+    }
+
+    @Test
+    public void transferCodingAloneIsRefused() throws Exception {
+        assertRefused("POST /p HTTP/1.1\r\nTransfer-Encoding: gzip\r\n\r\nhello", HttpDecoder.MALFORMED_MSG);
+    }
+
+    @Test
+    public void transferCodingsOverSeveralHeaderLinesAreRefused() throws Exception {
+        assertRefused("POST /p HTTP/1.1\r\nTransfer-Encoding: gzip\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n",
+                HttpDecoder.MALFORMED_MSG);
+        assertRefused("POST /p HTTP/1.1\r\nTransfer-Encoding: chunked\r\nTransfer-Encoding: gzip\r\n\r\n5\r\nhello\r\n0\r\n\r\n",
+                HttpDecoder.MALFORMED_MSG);
+    }
+
+    @Test
+    public void transferCodingInAResponseIsRefused() throws Exception {
+        assertResponseRefused("HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip, chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n",
+                HttpDecoder.MALFORMED_MSG);
+        assertResponseRefused("HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip\r\n\r\nhello", HttpDecoder.MALFORMED_MSG);
+    }
+
+    @Test
+    public void chunkedInAnyCaseAndAfterAnEmptyListElementIsRead() throws Exception {
+        assertEquals("hello", decoder("POST /p HTTP/1.1\r\nTransfer-Encoding: Chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n")
+                .decode(false).getBodyAsString());
+        assertEquals("hello", decoder("POST /p HTTP/1.1\r\nTransfer-Encoding: , chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n")
+                .decode(false).getBodyAsString());
+    }
+
+    @Test
+    public void answersWithoutABodyAreReadWhateverTheirTransferCoding() throws Exception {
+        HttpDecoder notModified = decoder("HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: gzip, chunked\r\n\r\n"
+                + "HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nfour");
+        assertNull(notModified.decode(true).getBody());
+        assertEquals("four", notModified.decode(true).getBodyAsString());
+
+        HttpDecoder head = decoder("HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip, chunked\r\n\r\n"
+                + "HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nfour");
+        assertNull(head.decodeResponse(HttpMethod.HEAD).getBody());
+        assertEquals("four", head.decode(true).getBodyAsString());
     }
 }

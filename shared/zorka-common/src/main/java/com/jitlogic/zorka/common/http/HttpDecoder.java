@@ -134,7 +134,7 @@ public class HttpDecoder {
             processHeader(k, v);
             if (H_TRANSFER_ENCODING.equalsIgnoreCase(k)) {
                 transferEncoding = true;
-                chunked |= "chunked".equalsIgnoreCase(v);
+                chunked |= processTransferEncoding(v);
             }
             if (H_CONTENT_LENGTH.equalsIgnoreCase(k)) {
                 // Two lengths leave the end of the message unknown (RFC 9112, 6.3).
@@ -149,6 +149,25 @@ public class HttpDecoder {
         this.contentLength = chunked || noBody ? 0 : processContentLength(cl);
         // A response that names no length ends with the connection; a request without one has no body (RFC 9112, 6.3).
         this.bodyToEnd = httpMessage.isResponse() && !noBody && cl == null && !transferEncoding;
+    }
+
+    /**
+     * Checks the codings of one Transfer-Encoding line. Only chunked is decoded: any other coding, alone or in a list,
+     * refuses the message, unless it has no body. Empty list elements are skipped (RFC 9110, 5.6.1).
+     *
+     * @return true if the line names chunked
+     */
+    private boolean processTransferEncoding(String v) {
+        boolean named = false;
+        for (String coding : v.split(",")) {
+            String c = coding.trim();
+            if ("chunked".equalsIgnoreCase(c)) {
+                named = true;
+            } else if (!c.isEmpty() && !noBody) {
+                throw new HttpException("Error decoding HTTP message", 400, MALFORMED_MSG, "Transfer-Encoding: " + v, null);
+            }
+        }
+        return named;
     }
 
     /**
