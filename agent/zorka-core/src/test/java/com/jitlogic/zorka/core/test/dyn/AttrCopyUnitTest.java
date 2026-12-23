@@ -20,7 +20,9 @@ package com.jitlogic.zorka.core.test.dyn;
 import com.jitlogic.zorka.api.AttrCopy;
 import com.jitlogic.zorka.core.dyn.DynImpl;
 import com.jitlogic.zorka.core.spy.plugins.AttrCopyProcessor;
+import com.jitlogic.zorka.core.test.metrics.MetricLogCapture;
 import org.junit.Test;
+import org.slf4j.impl.ZorkaLogLevel;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -589,6 +591,64 @@ public class AttrCopyUnitTest {
         run(AttrCopy.map("SRC"), mapOf("a", "ok"));
 
         assertEquals(list("a=ok"), attrs);
+    }
+
+    /** A {@code toString} that calls itself: printing it overflows the stack. */
+    private static Object recursive() {
+        return new Object() {
+            @Override
+            public String toString() {
+                return String.valueOf(this);
+            }
+        };
+    }
+
+    @Test
+    public void testRecursiveToStringIsSkippedWithOneWarning() {
+        AttrCopyProcessor p = new AttrCopyProcessor(AttrCopy.map("SRC"), new DynImpl(warnings::add),
+                (name, value) -> attrs.add(name + "=" + value));
+        try (MetricLogCapture log = new MetricLogCapture()) {
+            rec.put("SRC", mapOf("ok", "1", "a", recursive()));
+            assertSame(rec, p.process(rec));
+            rec.put("SRC", mapOf("ok", "1", "a", recursive()));
+            assertSame(rec, p.process(rec));
+
+            assertEquals(new ArrayList<String>(), attrs);
+            assertEquals(1, log.lines(ZorkaLogLevel.WARN, "Cannot copy attributes of SRC").size());
+
+            rec.put("SRC", mapOf("b", "2"));
+            assertSame(rec, p.process(rec));
+            assertEquals(list("b=2"), attrs);
+        }
+    }
+
+    @Test
+    public void testRecursiveToStringOfMapKeyIsSkipped() {
+        try (MetricLogCapture log = new MetricLogCapture()) {
+            run(AttrCopy.map("SRC"), Collections.singletonMap(recursive(), "1"));
+            assertEquals(1, log.lines(ZorkaLogLevel.WARN, "Cannot copy attributes of SRC").size());
+        }
+        assertEquals(new ArrayList<String>(), attrs);
+
+        run(AttrCopy.map("SRC"), mapOf("c", "3"));
+        assertEquals(list("c=3"), attrs);
+    }
+
+    @Test
+    public void testOutOfMemoryErrorPropagates() {
+        OutOfMemoryError oom = new OutOfMemoryError("prepared");
+        Object bomb = new Object() {
+            @Override
+            public String toString() {
+                throw oom;
+            }
+        };
+        try {
+            run(AttrCopy.map("SRC"), mapOf("a", bomb));
+            fail("OutOfMemoryError was swallowed");
+        } catch (OutOfMemoryError e) {
+            assertSame(oom, e);
+        }
     }
 
     @Test

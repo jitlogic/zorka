@@ -41,7 +41,9 @@ import java.util.function.BiConsumer;
  * encounter order (repeated names append), then emitted by the value mode.
  *
  * <p>Never throws: when anything fails while reading the object, nothing is emitted for that record and one
- * warning per processor is logged.</p>
+ * warning per processor is logged. A {@link StackOverflowError} raised by application code (a recursive
+ * {@code toString()} of a name or value, for example) counts as such a failure. Other {@link Error}s, such as
+ * {@link OutOfMemoryError}, propagate.</p>
  */
 public class AttrCopyProcessor implements SpyProcessor {
 
@@ -79,7 +81,7 @@ public class AttrCopyProcessor implements SpyProcessor {
             if (obj != null) {
                 emit(rec, collect(obj));
             }
-        } catch (Exception | LinkageError e) {
+        } catch (Exception | LinkageError | StackOverflowError e) {
             if (!warned) {
                 warned = true;
                 log.warn("Cannot copy attributes of " + spec.getSrc() + ": " + ThrowableUtil.text(e));
