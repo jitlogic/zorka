@@ -1,0 +1,116 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix families executor, executor.rejected (Probe Group async).
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: 62e45381f556444692ef807684ae4184
+    template: Zorka async
+    name: Zorka async
+    description: 'Thread pools of Spring executors and schedulers, and rejected tasks: Zabbix families executor, executor.rejected. Passive checks: link either this template or "Zorka async active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 7a56da482aa64c0b99a3f1cd120631fd
+      name: executor.rejected tasks
+      key: executor.rejected.count[]
+      history: 10d
+    discovery_rules:
+    - uuid: b2e1b8d7a6864fd1b1b308a974cc149a
+      name: executor discovery
+      key: executor.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of executor: executor.name.'
+      item_prototypes:
+      - uuid: 0f7da25691be426dbe93b35cbb8ff858
+        name: executor active threads {#NAME}
+        key: executor.active[{#NAME}]
+        history: 10d
+      - uuid: bea7770fe0724bcba132eaec2b38ffeb
+        name: executor threads {#NAME}
+        key: executor.size[{#NAME}]
+        history: 10d
+      - uuid: a2df0e241866459186db4b5e62bda467
+        name: executor max threads {#NAME}
+        key: executor.max[{#NAME}]
+        history: 10d
+      - uuid: 2ee7683d0eaa4b468e2c99acb6e304ba
+        name: executor queued tasks {#NAME}
+        key: executor.queue[{#NAME}]
+        history: 10d
+      - uuid: dcde4da53bd747b4aeea7716a5feb465
+        name: executor completed tasks {#NAME}
+        key: executor.completed[{#NAME}]
+        history: 10d
+    - uuid: 86eb10c13f004efba8ac58437081db72
+      name: executor.rejected discovery
+      key: executor.rejected.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of executor.rejected: executor.name.'
+      item_prototypes:
+      - uuid: 107d0f5a69b546ecb61e93d19dbda0e8
+        name: executor.rejected tasks {#NAME}
+        key: executor.rejected.count[{#NAME}]
+        history: 10d
+  - uuid: de69b3b8c31f4fa58c062a30dcfff0e1
+    template: Zorka async active
+    name: Zorka async active
+    description: 'Thread pools of Spring executors and schedulers, and rejected tasks: Zabbix families executor, executor.rejected. Active checks: link either this template or "Zorka async", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 53264ae6c2b1466d8c17ec5c2f11b82e
+      name: executor.rejected tasks
+      type: ZABBIX_ACTIVE
+      key: executor.rejected.count[]
+      history: 10d
+    discovery_rules:
+    - uuid: 10596f9deb384a9aae0f4532412888d3
+      name: executor discovery
+      type: ZABBIX_ACTIVE
+      key: executor.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of executor: executor.name.'
+      item_prototypes:
+      - uuid: 038bc57f6a084099a3336e707fa8cc8b
+        name: executor active threads {#NAME}
+        type: ZABBIX_ACTIVE
+        key: executor.active[{#NAME}]
+        history: 10d
+      - uuid: 7cfb03d02ec84074bfcf72b5c8b24da7
+        name: executor threads {#NAME}
+        type: ZABBIX_ACTIVE
+        key: executor.size[{#NAME}]
+        history: 10d
+      - uuid: 8cdf560e5a4a4efc9d02d790b4815d4d
+        name: executor max threads {#NAME}
+        type: ZABBIX_ACTIVE
+        key: executor.max[{#NAME}]
+        history: 10d
+      - uuid: 5281289dceb2473fbdb5f251547f7d22
+        name: executor queued tasks {#NAME}
+        type: ZABBIX_ACTIVE
+        key: executor.queue[{#NAME}]
+        history: 10d
+      - uuid: 1bfc66efb3a24086acad4d4ccf2e6c97
+        name: executor completed tasks {#NAME}
+        type: ZABBIX_ACTIVE
+        key: executor.completed[{#NAME}]
+        history: 10d
+    - uuid: fb97c33e85884652bc4cbdb4f61f7930
+      name: executor.rejected discovery
+      type: ZABBIX_ACTIVE
+      key: executor.rejected.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of executor.rejected: executor.name.'
+      item_prototypes:
+      - uuid: 1ca5a8a343cb4a89b7d45c9a8bae5eea
+        name: executor.rejected tasks {#NAME}
+        type: ZABBIX_ACTIVE
+        key: executor.rejected.count[{#NAME}]
+        history: 10d

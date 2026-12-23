@@ -179,7 +179,7 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `tls.bundle.name`: label of `tls.certificate.expiry`: the name of the Spring Boot SSL bundle.
 
-* `executor.name`: the executor that ran an `@Async` call, on its `async` Span: the bean name, else the thread-name prefix without a trailing `-`, else the name of the thread without its number (see `async`).
+* `executor.name`: the executor that ran an `@Async` call, on its `async` Span: the bean name, else the thread-name prefix without a trailing `-`, else the name of the thread without its number (see `async`); also the label of the `executor.*` metrics.
 
 * `async.queue.wait`: milliseconds an `@Async` call waited between its submission and its start, on its `async` Span.
 
@@ -346,6 +346,18 @@ RSocket.
 
 * `zorka.tag.duration`: the duration in seconds of calls, by `zorka.tag.group` and `zorka.tag` (Zabbix family `zorka.tag`), e.g. per tag of a classifier (`http.tags`).
 
+* `executor.active`: the threads of a Spring thread pool that run a task (`{thread}`), per `executor.name` (a gauge; Zabbix family `executor`).
+
+* `executor.pool.size`: the threads the pool holds (`{thread}`), per `executor.name` (a gauge; Zabbix family `executor`, statistic `size`).
+
+* `executor.pool.max`: the most threads the pool may hold (`{thread}`), per `executor.name` (a gauge; Zabbix family `executor`, statistic `max`); 2147483647 for a `ThreadPoolTaskScheduler`.
+
+* `executor.queue`: the tasks waiting in the pool's queue (`{task}`), per `executor.name` (a gauge; Zabbix family `executor`).
+
+* `executor.completed`: the tasks the pool has completed since it was made (`{task}`), per `executor.name` (a gauge; Zabbix family `executor`).
+
+* `executor.rejected`: the tasks a Spring executor refused with a `TaskRejectedException` (`{task}`), per `executor.name` (a counter; Zabbix family `executor.rejected`).
+
 ## Zabbix key families
 
 * `messaging.process`: keys of `messaging.process.duration`, labels `messaging.system`, `messaging.operation.name`, `messaging.destination.name`, `messaging.consumer.group.name`: `messaging.process.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<operation>,<destination>,<group>]`, `messaging.process.discovery` with macros `{#MESSAGING_SYSTEM}`, `{#MESSAGING_OPERATION_NAME}`, `{#MESSAGING_DESTINATION_NAME}`, `{#MESSAGING_CONSUMER_GROUP_NAME}`; empty or missing arguments mean any; template `zorka_messaging.yaml`.
@@ -453,6 +465,10 @@ RSocket.
 * `undertow.connections`: `undertow.connections.count|limit[<listener>]` (metrics `undertow.connection.*`) and `undertow.connections.discovery` (macro `{#NAME}`); template `zorka_http_server.yaml`.
 
 * `tls.expiry`: `tls.expiry.value[<bundle>]` (metric `tls.certificate.expiry`) and `tls.expiry.discovery` (macro `{#NAME}`); template `zorka_tls.yaml`.
+
+* `executor`: `executor.<stat>[<executor>]` with the statistics `active`, `size`, `max`, `queue` and `completed` (metrics `executor.active`, `executor.pool.size`, `executor.pool.max`, `executor.queue`, `executor.completed`) and `executor.discovery` (macro `{#NAME}`); template `zorka_async.yaml`.
+
+* `executor.rejected`: `executor.rejected.count[<executor>]` (metric `executor.rejected`) and `executor.rejected.discovery` (macro `{#NAME}`); template `zorka_async.yaml`.
 
 ## Trace Types
 

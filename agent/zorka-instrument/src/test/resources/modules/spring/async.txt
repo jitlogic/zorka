@@ -1,4 +1,11 @@
+gaugeset executor instance=executor.name group=async
 group async optional=no enabled=yes
+metric counter executor.rejected unit={task} zabbix=executor.rejected labels=executor.name group=async
+metric gauge executor.active unit={thread} zabbix=- labels=executor.name group=async
+metric gauge executor.completed unit={task} zabbix=- labels=executor.name group=async
+metric gauge executor.pool.max unit={thread} zabbix=- labels=executor.name group=async
+metric gauge executor.pool.size unit={thread} zabbix=- labels=executor.name group=async
+metric gauge executor.queue unit={task} zabbix=- labels=executor.name group=async
 sdef ASYNC_ERROR chain ENTER: custom
 sdef ASYNC_ERROR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef ASYNC_ERROR group async
@@ -26,4 +33,26 @@ sdef ASYNC_SUBMIT probe ENTER SpyArgProbe(INVOCATION, 1)
 sdef ASYNC_SUBMIT probe ENTER SpyTimeProbe(T1)
 sdef ASYNC_SUBMIT probe ERROR SpyTimeProbe(T2)
 sdef ASYNC_SUBMIT probe RETURN SpyTimeProbe(T2)
+sdef EXECUTOR_REJECTED chain ERROR: custom
+sdef EXECUTOR_REJECTED chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef EXECUTOR_REJECTED group async
+sdef EXECUTOR_REJECTED guard executor.rejected
+sdef EXECUTOR_REJECTED match 500: org.springframework.core.task.SimpleAsyncTaskExecutor/(execute|submit|submitListenable|submitCompletable|schedule|scheduleAtFixedRate|scheduleWithFixedDelay)  (**)**, [a=0x0001,f=0x0009]
+sdef EXECUTOR_REJECTED match 500: org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor/(execute|submit|submitListenable|submitCompletable|schedule|scheduleAtFixedRate|scheduleWithFixedDelay)  (**)**, [a=0x0001,f=0x0009]
+sdef EXECUTOR_REJECTED match 500: org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler/(execute|submit|submitListenable|submitCompletable|schedule|scheduleAtFixedRate|scheduleWithFixedDelay)  (**)**, [a=0x0001,f=0x0009]
+sdef EXECUTOR_REJECTED probe ENTER SpyTimeProbe(T1)
+sdef EXECUTOR_REJECTED probe ERROR SpyArgProbe(THIS, 0)
+sdef EXECUTOR_REJECTED probe ERROR SpyReturnProbe(EX)
+sdef EXECUTOR_REJECTED probe ERROR SpyTimeProbe(T2)
+sdef EXECUTOR_REJECTED probe RETURN SpyTimeProbe(T2)
+sdef EXECUTOR_TRACK chain RETURN: custom | TrackStateProcessor{instanceField="NAME", objField="POOL"}
+sdef EXECUTOR_TRACK chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef EXECUTOR_TRACK group async
+sdef EXECUTOR_TRACK match 500: org.springframework.scheduling.concurrent.ExecutorConfigurationSupport/initialize  ()V, [a=0x0001,f=0x0019]
+sdef EXECUTOR_TRACK probe ENTER SpyTimeProbe(T1)
+sdef EXECUTOR_TRACK probe ERROR SpyTimeProbe(T2)
+sdef EXECUTOR_TRACK probe RETURN SpyArgProbe(THIS, 0)
+sdef EXECUTOR_TRACK probe RETURN SpyTimeProbe(T2)
 trigger org.springframework.aop.interceptor
+trigger org.springframework.core.task
+trigger org.springframework.scheduling.concurrent

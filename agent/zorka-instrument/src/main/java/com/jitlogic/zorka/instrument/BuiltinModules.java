@@ -125,7 +125,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("servers/undertow", "com.jitlogic.zorka.instrument.servers.UndertowModule", ctx -> new UndertowModule(ctx), "io.undertow"),
             ModuleCatalog.entry("servers/wls", "com.jitlogic.zorka.instrument.servers.WlsModule", ctx -> new WlsModule(ctx), "com.bea", "weblogic"),
             ModuleCatalog.entry("soap", "com.jitlogic.zorka.instrument.soap.SoapModule", ctx -> new SoapModule(ctx)),
-            ModuleCatalog.entry("spring/async", "com.jitlogic.zorka.instrument.spring.async.AsyncModule", ctx -> new AsyncModule(ctx), "org.springframework.aop.interceptor"),
+            ModuleCatalog.entry("spring/async", "com.jitlogic.zorka.instrument.spring.async.AsyncModule", ctx -> new AsyncModule(ctx), "org.springframework.aop.interceptor", "org.springframework.scheduling.concurrent", "org.springframework.core.task"),
             ModuleCatalog.entry("tracer", "com.jitlogic.zorka.instrument.agent.TracerModule", ctx -> new TracerModule(ctx)),
             ModuleCatalog.entry("zabbix", "com.jitlogic.zorka.instrument.agent.ZabbixModule", ctx -> new ZabbixModule(ctx))
         )

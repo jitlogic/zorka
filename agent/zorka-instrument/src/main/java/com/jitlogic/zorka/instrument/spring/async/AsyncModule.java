@@ -18,10 +18,12 @@ package com.jitlogic.zorka.instrument.spring.async;
 
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.ModuleContext;
+import com.jitlogic.zorka.api.ProbeGroup;
 
 /**
- * Spring {@code @Async} (Module {@code spring/async}, Probe Group {@code async}): every {@code @Async} call made
- * inside a Span continues as an {@code async} child Span on the thread that runs it ({@link AsyncProbes}).
+ * Spring {@code @Async} and Spring's executors (Module {@code spring/async}, Probe Group {@code async}): every
+ * {@code @Async} call made inside a Span continues as an {@code async} child Span on the thread that runs it
+ * ({@link AsyncProbes}); every thread pool has gauges and every rejected task is counted ({@link ExecutorProbes}).
  */
 public class AsyncModule extends AgentModule {
 
@@ -30,6 +32,8 @@ public class AsyncModule extends AgentModule {
     public AsyncModule(ModuleContext ctx) {
         super(ctx);
         probes = new AsyncProbes(ctx);
-        probes.register(ctx.group("async"));
+        ProbeGroup group = ctx.group("async");
+        probes.register(group);
+        new ExecutorProbes(ctx, group).register();
     }
 }

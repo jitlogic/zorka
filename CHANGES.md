@@ -206,6 +206,9 @@ Zorka 3.0.0 (unreleased)
   serves one resume;
 * less agent heap: trace records, method ranks and server request state of a request that waits (e.g. on a virtual thread)
   and the symbol registry take about half the memory; traces are the same; fixed a deadlock of virtual threads on JDK 25;
+* Probe Group `async` also exports the state of Spring's thread pools (`executor.active`, `executor.pool.size`,
+  `executor.pool.max`, `executor.queue`, `executor.completed`; Zabbix family `executor`) and counts rejected tasks
+  (`executor.rejected`), by `executor.name`; new Zabbix template `zorka_async.yaml`;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

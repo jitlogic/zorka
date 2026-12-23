@@ -167,6 +167,12 @@ undertow.thread.queued
 undertow.connection.count
 undertow.connection.limit
 tls.certificate.expiry
+executor.active
+executor.pool.size
+executor.pool.max
+executor.queue
+executor.completed
+executor.rejected
 
 [zabbix]
 messaging.process
@@ -222,3 +228,5 @@ undertow.connections
 tls.expiry
 gen_ai.client.operation
 gen_ai.client.token
+executor
+executor.rejected
