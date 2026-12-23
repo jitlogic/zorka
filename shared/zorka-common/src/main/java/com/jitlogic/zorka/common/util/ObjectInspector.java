@@ -459,7 +459,7 @@ public final class ObjectInspector {
         while (m.find()) {
             String expr = m.group(1), def = null;
             if (expr.contains(":")) {
-                String[] s = expr.split(":");
+                String[] s = expr.split(":", 2);
                 expr = s[0];
                 def = s[1];
             }
@@ -506,7 +506,7 @@ public final class ObjectInspector {
         while (m.find()) {
             String key = m.group(1), def = null;
             if (key.contains(":")) {
-                String[] s = key.split(":");
+                String[] s = key.split(":", 2);
                 key = s[0];
                 def = s[1];
             }
@@ -553,7 +553,7 @@ public final class ObjectInspector {
         while (m.find()) {
             String expr = m.group(1), def = null;
             if (expr.contains(":")) {
-                String[] s = expr.split(":");
+                String[] s = expr.split(":", 2);
                 expr = s[0];
                 def = s[1];
             }

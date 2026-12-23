@@ -525,6 +525,31 @@ public class ObjectInspectorUnitTest extends CommonFixture {
 
 
     @Test
+    public void testSubstituteDefaultWithColons() {
+        assertEquals("http://h:8080/x", ObjectInspector.substitute("${X:http://h:8080/x}", new HashMap<String, Object>()));
+        assertEquals("http://h:8080/x", ObjectInspector.substitute("${0:http://h:8080/x}", new Object[]{null}));
+        assertEquals("ABC", ObjectInspector.substitute("${X:http://h:8080/x}", ZorkaUtil.<String, Object>map("X", "ABC")));
+        assertEquals("ABC", ObjectInspector.substitute("${0:http://h:8080/x}", new Object[]{"ABC"}));
+    }
+
+
+    @Test
+    public void testSubstituteEmptyDefault() {
+        assertEquals("ab", ObjectInspector.substitute("a${X:}b", new HashMap<String, Object>()));
+        assertEquals("ab", ObjectInspector.substitute("a${0:}b", new Object[]{null}));
+        assertEquals("ABC", ObjectInspector.substitute("${X:}", ZorkaUtil.<String, Object>map("X", "ABC")));
+        assertEquals("ABC", ObjectInspector.substitute("${0:}", new Object[]{"ABC"}));
+    }
+
+
+    @Test
+    public void testSubstituteColonDefaultWithLimit() {
+        assertEquals("a:b", ObjectInspector.substitute("${X~3:a:b}", new HashMap<String, Object>()));
+        assertEquals("a:b", ObjectInspector.substitute("${0~3:a:b}", new Object[]{null}));
+    }
+
+
+    @Test
     public void testSubstituteWithLimit() {
         assertEquals("ABC", ObjectInspector.substitute("${X~3}", ZorkaUtil.<String, Object>map("X", "ABCDEF")));
         assertEquals("ABC", ObjectInspector.substitute("${0~3}", new Object[]{"ABCDEF"}));

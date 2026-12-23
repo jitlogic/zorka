@@ -24,7 +24,8 @@ import static org.junit.Assert.assertEquals;
 
 /**
  * Substitution of ${...} references in configuration values: a '$' or a backslash in the
- * substituted value or default is taken literally.
+ * substituted value or default is taken literally, and the default is everything after
+ * the first colon (it may contain colons and may be empty).
  */
 public class ZorkaConfigUnitTest {
 
@@ -93,5 +94,35 @@ public class ZorkaConfigUnitTest {
     @Test
     public void testTrailingBackslashDefault() {
         assertDefault("dir\\");
+    }
+
+    /** Property {@code p} is set to the given text; home is "H" and "none" is not set. */
+    private static void assertGet(String text, String expected) {
+        Properties props = new Properties();
+        props.setProperty("home", "H");
+        props.setProperty("p", text);
+        ZorkaConfig cfg = new ZorkaConfig(props);
+        assertEquals("get(p) with text=" + text, expected, cfg.get("p"));
+        assertEquals("formatCfg with text=" + text, expected, cfg.formatCfg(text));
+    }
+
+    @Test
+    public void testDefaultWithColonAndBackslash() {
+        assertGet("${&none:C:\\zorka}/log", "C:\\zorka/log");
+    }
+
+    @Test
+    public void testDefaultUrlWithPort() {
+        assertGet("${&none:http://h:8080/x}", "http://h:8080/x");
+    }
+
+    @Test
+    public void testEmptyDefaultOfUnsetProperty() {
+        assertGet("${&none:}/log", "/log");
+    }
+
+    @Test
+    public void testEmptyDefaultOfSetProperty() {
+        assertGet("${&home:}/log", "H/log");
     }
 }

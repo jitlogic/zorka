@@ -152,10 +152,13 @@ as `property` field from `some` object from system properties.
 As in standard substitutions, it is possible to set alternative references or default values using `|` and `:`
 characters. For example: `${$SOME_VAR|$OTHER_VAR|@other.property|&zorka.setting:defval}` will try `SOME_VAR`
 variable, `OTHER_VAR` variable if first is null, `other.property` variable if `OTHER_VAR` is null or `zorka.setting`
-if `other.property` is not existent. Finally, `defval` value will be used if all previous are null. 
+if `other.property` is not existent. Finally, `defval` value will be used if all previous are null. The default is
+everything after the first `:`, so it may contain colons (`${&my.url:http://host:8080/}`) and may be empty
+(`${&my.setting:}`).
 
-Note that standard substitutions (that is, not starting with `$`, `@` or `&` characters) will be left unmodified
-in order to be usable from spy or tracer components. 
+A reference that starts with none of `$`, `@` and `&` is resolved as a setting of `zorka.properties`, the same as
+with `&` (e.g. `${zorka.log.dir}/trace.trc`), or replaced by its default. A reference stays in the text as it is only
+when nothing it names is set and it has no default.
 
 
 ### Online reconfiguration

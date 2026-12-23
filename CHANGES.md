@@ -22,6 +22,8 @@ Zorka 3.0.0 (unreleased)
   (default 100, 0 = never) configure Extensions;
 * a `$` or a backslash in a substituted configuration value or default (`${&prop}`, `${@sysprop}`, `${$ENV}`) is taken
   as it is (it was lost or raised an error); a backslash doubled to work around this now stays doubled;
+* the default in `${name:default}` is everything after the first colon, so a URL, a `host:port` or a Windows path
+  can be a default (it was cut at its second colon), and it may be empty (this raised an error);
 * agent Modules replace the BSH scripts: `init`, `jvm`, `zabbix`, `tracer`, `metrics`, `http`, `sql`, `jdbc/*`, `libs/*`,
   `apache/*`, `servers/*` and the rest of the built-in catalog, created by Module Triggers (class name prefixes) or by
   `modules`; the default configuration is `modules = init` and `modules.auto = yes`; `docs/install/common/modules.md`
