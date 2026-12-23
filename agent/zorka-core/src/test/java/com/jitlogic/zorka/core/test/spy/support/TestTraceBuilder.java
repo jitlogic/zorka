@@ -54,7 +54,7 @@ public class TestTraceBuilder extends LTraceHandler {
 
     @Override
     public void newAttr(int traceId, int attrId, Object attrVal) {
-        data.add(ZorkaUtil.map("action", "newAttr", "attrId", attrId, "attrVal", attrVal));
+        data.add(ZorkaUtil.map("action", "newAttr", "traceId", traceId, "attrId", attrId, "attrVal", attrVal));
     }
 
     public List<Map<Object, Object>> getData() {

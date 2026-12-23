@@ -23,6 +23,7 @@ import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.core.spy.Tracer;
 import com.jitlogic.zorka.core.spy.ltracer.LTraceHandler;
+import com.jitlogic.zorka.core.spy.ltracer.TraceHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -67,6 +68,10 @@ public class TraceAttrProcessor implements SpyProcessor {
     /** Map attr id -> record field name (field getting processor) or {@link RecordTemplate} */
     private Map<Integer,Object> attrs = new TreeMap<Integer, Object>();
 
+    /** The keys and values of {@link #attrs} in its order, so that a call walks no tree. */
+    private final int[] attrIds;
+    private final Object[] attrSources;
+
 
     /**
      * @param symbolRegistry agent's symbol registry
@@ -86,6 +91,14 @@ public class TraceAttrProcessor implements SpyProcessor {
                 type == FIELD_GETTING_PROCESSOR ? e.getValue() : RecordTemplate.of(e.getValue()));
         }
 
+        this.attrIds = new int[this.attrs.size()];
+        this.attrSources = new Object[this.attrs.size()];
+        int i = 0;
+        for (Map.Entry<Integer,Object> e : this.attrs.entrySet()) {
+            attrIds[i] = e.getKey();
+            attrSources[i++] = e.getValue();
+        }
+
         this.traceId = traceName == null ? 0 : symbolRegistry.symbolId(traceName);
     }
 
@@ -93,21 +106,26 @@ public class TraceAttrProcessor implements SpyProcessor {
     @Override
     public Map<String, Object> process(Map<String, Object> record) {
 
-        for (Map.Entry<Integer,Object> e : attrs.entrySet()) {
-            Object val = type == FIELD_GETTING_PROCESSOR ? record.get(e.getValue())
-                : ((RecordTemplate) e.getValue()).render(record);
+        TraceHandler handler = null; // the calling thread's, read at the first value
+
+        for (int i = 0; i < attrIds.length; i++) {
+            Object val = type == FIELD_GETTING_PROCESSOR ? record.get(attrSources[i])
+                : ((RecordTemplate) attrSources[i]).render(record);
             if (val != null) {
+                if (handler == null) {
+                    handler = tracer.getHandler();
+                }
                 if (log.isDebugEnabled()) {
                     String frame = ""; // the streaming tracer keeps no record of the current frame
-                    if (tracer.getHandler() instanceof LTraceHandler) {
-                        TraceRecord top = ((LTraceHandler) (tracer.getHandler())).realTop();
+                    if (handler instanceof LTraceHandler) {
+                        TraceRecord top = ((LTraceHandler) handler).realTop();
                         frame = " (classId= " + top.getClassId() + " methodId=" + top.getMethodId()
                             + " signatureId=" + top.getSignatureId() + ")";
                     }
                     log.debug("Value: '" + ZorkaUtil.castString(val) + "' stored as trace attribute "
-                        + symbolRegistry.symbolName(e.getKey()) + frame);
+                        + symbolRegistry.symbolName(attrIds[i]) + frame);
                 }
-                tracer.getHandler().newAttr(traceId, e.getKey(), val);
+                handler.newAttr(traceId, attrIds[i], val);
             } else {
                 if (log.isDebugEnabled()) {
                     log.debug("Null value received. ");

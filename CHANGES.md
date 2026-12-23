@@ -149,6 +149,10 @@ Zorka 3.0.0 (unreleased)
 * less agent CPU per traced call: cached member lookups of `Dyn` and `${...}` build no key string, trace and span ids
   of trace context headers are read and written without `BigInteger` and `Formatter`, a Probe's record is sized for its
   fields, and attribute names fixed by a Probe are turned into symbol ids once; behaviour is the same;
+* less agent CPU per Probe call: a submission reads its thread-local state twice instead of five times, the processor
+  chains, the frame stack, logical filters and trace attributes are plain arrays, and property getters of `${...}` and
+  `Dyn`, the method of an Async Span and the attribute names of map keys (up to 1024 per Probe) are looked up once;
+  behaviour is the same, except that a submission made while no tracer is set no longer throws into the application;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

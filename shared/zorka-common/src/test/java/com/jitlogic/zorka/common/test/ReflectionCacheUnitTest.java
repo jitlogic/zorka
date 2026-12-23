@@ -273,6 +273,54 @@ public class ReflectionCacheUnitTest {
         }
     }
 
+    public static class AllThree {
+        public String getValue() { return "get"; }
+        public String isValue() { return "is"; }
+        public String value() { return "plain"; }
+    }
+
+    public static class IsAndPlain {
+        public String isValue() { return "is"; }
+        public String value() { return "plain"; }
+    }
+
+    @Test
+    public void testPropertyIsTheFirstOfGetIsAndPlainName() {
+        Entry get = cache.property(AllThree.class, "value");
+        assertEquals("getValue", get.method().getName());
+        assertSame(get, cache.getter(AllThree.class, "getValue"));
+        assertSame(get, cache.property(AllThree.class, "value"));
+        assertEquals("isValue", cache.property(IsAndPlain.class, "value").method().getName());
+        assertEquals("value", cache.property(SameName.class, "value").method().getName());
+        assertTrue(warnings.isEmpty());
+    }
+
+    @Test
+    public void testMissingPropertyIsCachedAndSilent() {
+        Entry e = cache.property(TestInspectorClass.class, "noSuchProperty");
+
+        assertFalse(e.usable());
+        assertNull(e.method());
+        assertEquals(Reason.MISSING, e.reason());
+        assertSame(e, cache.property(TestInspectorClass.class, "noSuchProperty"));
+        assertTrue(warnings.isEmpty());
+    }
+
+    @Test
+    public void testInaccessiblePropertyGetterIsSkippedWithOneWarning() throws Exception {
+        Assume.assumeTrue(Double.parseDouble(System.getProperty("java.specification.version")) >= 16);
+        // a JDK enum of a package that is not exported: getName() cannot be called, name() of Enum can
+        Class<?> c = Class.forName("sun.security.util.TlsChannelBinding$TlsChannelBindingType");
+
+        for (int i = 0; i < 3; i++) {
+            Entry e = cache.property(c, "name");
+            assertTrue(e.usable());
+            assertEquals("name", e.method().getName());
+        }
+
+        assertEquals(warnings.toString(), 1, warnings.size());
+    }
+
     @Test
     public void testCacheHitsAllocateNothing() {
         java.lang.management.ThreadMXBean bean = ManagementFactory.getThreadMXBean();
@@ -285,8 +333,8 @@ public class ReflectionCacheUnitTest {
 
         final int hits = 10000;
         Entry sink = null;
-        for (int i = 0; i < 2 * hits; i++) sink = hit(name, i & 3);
-        for (int kind = 0; kind < 4; kind++) {
+        for (int i = 0; i < 2 * hits; i++) sink = hit(name, i % 5);
+        for (int kind = 0; kind < 5; kind++) {
             long before = threads.getThreadAllocatedBytes(id);
             for (int i = 0; i < hits; i++) sink = hit(name, kind);
             long allocated = threads.getThreadAllocatedBytes(id) - before;
@@ -303,6 +351,8 @@ public class ReflectionCacheUnitTest {
                 return cache.field(SameName.class, name);
             case 2:
                 return cache.instanceField(SameName.class, name);
+            case 3:
+                return cache.property(SameName.class, name);
             default:
                 return cache.methods(SameName.class, name, 2);
         }

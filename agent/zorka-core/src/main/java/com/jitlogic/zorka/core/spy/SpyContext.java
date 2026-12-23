@@ -77,6 +77,12 @@ public class SpyContext {
     private final int access;
 
     /**
+     * Id of the instrumented method in the agent's symbol registry, kept by the tracer library once it has looked it
+     * up; 0 = not looked up yet. A benign race: every thread finds the same id.
+     */
+    int methodId;
+
+    /**
      * Stack entry pushed in place of a record that is not processed at exit (inner call of a re-entry guard,
      * entry chain that dropped the record). Holds only the context.
      */

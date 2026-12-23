@@ -41,8 +41,8 @@ public final class ProcessorShape {
     }
 
     /**
-     * Simple class name to names of the {@code int} fields that hold the symbol id of another field of the processor,
-     * resolved when it is built; left out, as the other field shows the name.
+     * Simple class name to names of the fields that hold what another field of the processor already shows, resolved when
+     * it is built (a symbol id of a name, a map's entries as arrays) or kept from its calls; left out.
      */
     static final Map<String, Set<String>> DERIVED_FIELDS = new HashMap<String, Set<String>>();
 
@@ -50,6 +50,8 @@ public final class ProcessorShape {
         DERIVED_FIELDS.put("TraceBeginProcessor", set("traceNameId"));
         DERIVED_FIELDS.put("AsyncAttrProcessor", set("attrId"));
         DERIVED_FIELDS.put("AsyncGetProcessor", set("attrId"));
+        DERIVED_FIELDS.put("TraceAttrProcessor", set("attrIds", "attrSources"));
+        DERIVED_FIELDS.put("ProcAttrProcessor", set("keyAttrIds"));
     }
 
     /** Attribute names that differ between agents and runs; left out of attribute maps. */

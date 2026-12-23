@@ -26,6 +26,10 @@ import com.jitlogic.zorka.core.test.support.BytecodeInstrumentationFixture;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 
@@ -74,6 +78,86 @@ public class TraceAttrProcessingUnitTest extends BytecodeInstrumentationFixture 
     public void testMalformedTemplateDoesNotFailTheConstructor() {
         new TraceAttrProcessor(symbols, tracerObj, TraceAttrProcessor.STRING_FORMAT_PROCESSOR, null,
             ZorkaUtil.<String, String>constMap("SQL", "${SQL~}"));
+    }
+
+
+    /** Attribute names a, b, c, registered so that their ids are in the order c, a, b. */
+    private TraceAttrProcessor threeAttrs(String traceName) {
+        symbols.symbolId("c");
+        symbols.symbolId("a");
+        symbols.symbolId("b");
+        return new TraceAttrProcessor(symbols, tracerObj, TraceAttrProcessor.FIELD_GETTING_PROCESSOR, traceName,
+            ZorkaUtil.<String, String>constMap("a", "A", "b", "B", "c", "C"));
+    }
+
+
+    private List<Object> recordedAttrs() {
+        List<Object> attrs = new ArrayList<Object>();
+        for (Map<Object, Object> m : traceBuilder.getData()) {
+            attrs.add(symbols.symbolName((Integer) m.get("attrId")) + "=" + m.get("attrVal"));
+        }
+        return attrs;
+    }
+
+
+    @Test
+    public void testSeveralAttrsAreSetInTheOrderOfTheirIds() {
+        Map<String, Object> record = ZorkaUtil.<String, Object>map("A", 1, "B", 2, "C", 3);
+
+        assertSame(record, threeAttrs(null).process(record));
+
+        assertEquals(Arrays.<Object>asList("c=3", "a=1", "b=2"), recordedAttrs());
+    }
+
+
+    @Test
+    public void testNullValuesAreSkipped() {
+        threeAttrs(null).process(ZorkaUtil.<String, Object>map("B", 2));
+
+        assertEquals(Arrays.<Object>asList("b=2"), recordedAttrs());
+    }
+
+
+    @Test
+    public void testNothingIsSetWhenAllValuesAreNull() {
+        threeAttrs(null).process(ZorkaUtil.<String, Object>map());
+
+        assertEquals(0, traceBuilder.size());
+    }
+
+
+    @Test
+    public void testFailingValueLeavesTheEarlierAttrsInPlace() {
+        Map<String, Object> record = new HashMap<String, Object>() {
+            @Override
+            public Object get(Object key) {
+                if ("A".equals(key)) {
+                    throw new IllegalStateException("boom");
+                }
+                return super.get(key);
+            }
+        };
+        record.put("B", 2);
+        record.put("C", 3);
+
+        try {
+            threeAttrs(null).process(record);
+            fail("the exception is not caught by the processor");
+        } catch (IllegalStateException e) {
+            assertEquals("boom", e.getMessage());
+        }
+
+        assertEquals(Arrays.<Object>asList("c=3"), recordedAttrs());
+    }
+
+
+    @Test
+    public void testAttrsGoToTheNamedTrace() {
+        threeAttrs("HTTP").process(ZorkaUtil.<String, Object>map("A", 1));
+        threeAttrs(null).process(ZorkaUtil.<String, Object>map("A", 1));
+
+        assertEquals(symbols.symbolId("HTTP"), (int) traceBuilder.<Integer>get(0, "traceId"));
+        assertEquals(0, (int) traceBuilder.<Integer>get(1, "traceId"));
     }
 
 

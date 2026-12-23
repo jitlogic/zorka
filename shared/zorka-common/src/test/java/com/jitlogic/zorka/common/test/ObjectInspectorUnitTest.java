@@ -291,6 +291,66 @@ public class ObjectInspectorUnitTest extends CommonFixture {
     }
 
 
+    public static class AllThree {
+        public String getValue() { return "get"; }
+        public String isValue() { return "is"; }
+        public String value() { return "plain"; }
+        public static String getTotal() { return "static"; }
+    }
+
+
+    public static class IsAndPlain {
+        public String isValue() { return "is"; }
+        public String value() { return "plain"; }
+    }
+
+
+    @Test
+    public void testGetterNamesAreTriedInOrder() {
+        for (int i = 0; i < 2; i++) {
+            assertEquals("get", ObjectInspector.getAttr(new AllThree(), "value"));
+            assertEquals("is", ObjectInspector.getAttr(new IsAndPlain(), "value"));
+            assertNull(ObjectInspector.getAttr(new IsAndPlain(), "noSuchAttribute"));
+        }
+    }
+
+
+    @Test
+    public void testClassReceiverGivesAttributesOfTheClassObjectAndItsStatics() {
+        for (int i = 0; i < 2; i++) {
+            assertEquals(AllThree.class.getName(), ObjectInspector.getAttr(AllThree.class, "name"));
+            assertEquals("static", ObjectInspector.getAttr(AllThree.class, "total"));
+        }
+    }
+
+
+    @Test
+    public void testInaccessibleGetterGivesWayToAnotherNameWithOneWarning() throws Exception {
+        assumeStrongEncapsulation();
+        // a JDK enum of a package that is not exported: getName() cannot be called, name() of Enum can
+        Object constant = Class.forName("sun.security.util.TlsChannelBinding$TlsChannelBindingType")
+                .getEnumConstants()[0];
+        List<String> warnings = new ArrayList<String>();
+        ReflectionCache cache = new ReflectionCache(warnings::add);
+
+        for (int i = 0; i < 3; i++) {
+            assertEquals(constant.toString(), ObjectInspector.getAttr(cache, constant, "name"));
+        }
+
+        assertEquals(warnings.toString(), 1, warnings.size());
+        assertTrue(warnings.get(0), warnings.get(0).contains("getName"));
+    }
+
+
+    @Test
+    public void testJ2eeStatsAreReadOnEveryCall() {
+        for (int i = 0; i < 2; i++) {
+            TimeStatistic ts = (TimeStatistic) ObjectInspector.getAttr(new TestStats(), "bbb");
+            assertEquals("bbb", ts.getName());
+        }
+    }
+
+
     public static class Typed {
         public byte b = 1;
         public int n = 5;

@@ -112,6 +112,9 @@ public final class ReflectionCache {
      */
     private static final class Members {
         private final ConcurrentHashMap<String, Entry> getters = new ConcurrentHashMap<String, Entry>();
+        private final ConcurrentHashMap<String, Entry> properties = new ConcurrentHashMap<String, Entry>();
+        /** Whether the class is a J2EE {@code Stats}; null until asked. A benign race: every thread finds the same. */
+        private volatile Boolean j2eeStats;
         private final ConcurrentHashMap<String, Entry> fields = new ConcurrentHashMap<String, Entry>();
         private final ConcurrentHashMap<String, Entry> instanceFields = new ConcurrentHashMap<String, Entry>();
         private final ConcurrentHashMap<String, ByArity> methods = new ConcurrentHashMap<String, ByArity>();
@@ -184,6 +187,27 @@ public final class ReflectionCache {
         ConcurrentHashMap<String, Entry> known = members.get(clazz).getters;
         Entry e = known.get(name);
         return e != null ? e : publish(known, name, findGetter(clazz, name));
+    }
+
+    /**
+     * The getter of property {@code name}: the first usable of {@code getName}, {@code isName} and {@code name}, each
+     * found (and warned about) as by {@link #getter}. A miss when none is usable.
+     */
+    public Entry property(Class<?> clazz, String name) {
+        ConcurrentHashMap<String, Entry> known = members.get(clazz).properties;
+        Entry e = known.get(name);
+        return e != null ? e : publish(known, name, findProperty(clazz, name));
+    }
+
+    /** True when the class implements {@code javax.management.j2ee.statistics.Stats}. */
+    boolean isJ2eeStats(Class<?> clazz) {
+        Members m = members.get(clazz);
+        Boolean known = m.j2eeStats;
+        if (known == null) {
+            known = ZorkaUtil.instanceOf(clazz, "javax.management.j2ee.statistics.Stats");
+            m.j2eeStats = known;
+        }
+        return known;
     }
 
     /** Field {@code name} declared by {@code clazz} or its superclasses (static ones included). */
@@ -310,6 +334,18 @@ public final class ReflectionCache {
             }
         }
         return out;
+    }
+
+    private Entry findProperty(Class<?> clazz, String name) {
+        String cap = name.substring(0, 1).toUpperCase() + name.substring(1);
+        Entry e = getter(clazz, "get" + cap);
+        if (!e.usable()) {
+            e = getter(clazz, "is" + cap);
+        }
+        if (!e.usable()) {
+            e = getter(clazz, name);
+        }
+        return e.usable() ? e : miss();
     }
 
     private Entry findGetter(Class<?> clazz, String name) {

@@ -168,7 +168,7 @@ public final class ObjectInspector {
             obj = ((TabularData) obj).get(keys);
         } else if (obj instanceof ZorkaStats) {
             return ((ZorkaStats) obj).getStatistic(key.toString());
-        } else if (ZorkaUtil.instanceOf(obj.getClass(), "javax.management.j2ee.statistics.Stats")) {
+        } else if (cache.isJ2eeStats(obj.getClass())) {
             try {
                 Method m = obj.getClass().getMethod("getStatistic", String.class);
                 if (m != null) {
@@ -188,16 +188,24 @@ public final class ObjectInspector {
                 return null;
             }
 
-            String cap = name.substring(0, 1).toUpperCase() + name.substring(1);
+            Method method;
 
-            Method method = findGetter(cache, obj, "get" + cap);
+            if (obj instanceof Class) {
+                // each name is looked up on java.lang.Class and then on the class itself
+                String cap = name.substring(0, 1).toUpperCase() + name.substring(1);
 
-            if (method == null) {
-                method = findGetter(cache, obj, "is" + cap);
-            }
+                method = findGetter(cache, obj, "get" + cap);
 
-            if (method == null) {
-                method = findGetter(cache, obj, name);
+                if (method == null) {
+                    method = findGetter(cache, obj, "is" + cap);
+                }
+
+                if (method == null) {
+                    method = findGetter(cache, obj, name);
+                }
+            } else {
+                ReflectionCache.Entry e = cache.property(obj.getClass(), name);
+                method = e.usable() ? e.method() : null;
             }
 
             if (method != null) {

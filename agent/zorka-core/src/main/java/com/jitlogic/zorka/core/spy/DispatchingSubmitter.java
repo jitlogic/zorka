@@ -26,9 +26,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.Arrays;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
-import java.util.Stack;
 
 import static com.jitlogic.zorka.core.spy.SpyLib.*;
 
@@ -56,7 +54,10 @@ public class DispatchingSubmitter implements SpySubmitter {
      * none), so an exit releases exactly what its entry raised; the guard depths count active calls by guard id.
      */
     private static final class ThreadState {
-        final Stack<Map<String, Object>> stack = new Stack<Map<String, Object>>();
+        @SuppressWarnings("unchecked")
+        Map<String, Object>[] records = new Map[16];
+        /** Number of stacked entries in {@link #records} and {@link #guardStack}. */
+        int size;
         int[] guardStack = new int[16];
         int[] guardDepth = new int[8];
 
@@ -70,18 +71,25 @@ public class DispatchingSubmitter implements SpySubmitter {
 
         /** Stacks an entry's record with the guard id the entry raised (0 for none). */
         void push(Map<String, Object> record, int guardId) {
-            int top = stack.size();
-            if (top >= guardStack.length) {
-                guardStack = Arrays.copyOf(guardStack, guardStack.length * 2);
+            if (size >= records.length) {
+                records = Arrays.copyOf(records, size * 2);
+                guardStack = Arrays.copyOf(guardStack, size * 2);
             }
-            guardStack[top] = guardId;
-            stack.push(record);
+            records[size] = record;
+            guardStack[size] = guardId;
+            size++;
         }
 
-        /** Unstacks the top record and releases the guard its entry raised. */
+        /** @return the top record; the stack must not be empty */
+        Map<String, Object> peek() {
+            return records[size - 1];
+        }
+
+        /** Unstacks the top record and releases the guard its entry raised; the stack must not be empty. */
         Map<String, Object> pop() {
-            Map<String, Object> record = stack.pop();
-            int guardId = guardStack[stack.size()];
+            Map<String, Object> record = records[--size];
+            records[size] = null; // a record must not stay reachable after its call
+            int guardId = guardStack[size];
             if (guardId != 0) {
                 guardDepth[guardId]--;
             }
@@ -135,11 +143,11 @@ public class DispatchingSubmitter implements SpySubmitter {
                 record = popFrame(stage, ctx, vals);
                 break;
             case SF_IMMEDIATE:
-                record = fill(stage, newRecord(ctx), vals);
+                record = newRecord(stage, ctx, vals);
                 break;
             default:
                 log.error("Illegal submission flag: " + submitFlags + ". Creating empty records.");
-                record = fill(stage, newRecord(ctx), vals);
+                record = newRecord(stage, ctx, vals);
                 break;
         }
 
@@ -149,7 +157,7 @@ public class DispatchingSubmitter implements SpySubmitter {
 
         AgentDiagnostics.inc(AgentDiagnostics.SPY_SUBMISSIONS);
 
-        if (sdef.getProcessors(ON_SUBMIT).size() > 0) {
+        if (sdef.processorArray(ON_SUBMIT).length > 0) {
             markStage(ON_SUBMIT, record);
             process(ON_SUBMIT, sdef, record);
         }
@@ -170,7 +178,7 @@ public class DispatchingSubmitter implements SpySubmitter {
             return;
         }
 
-        Map<String, Object> record = process(stage, sdef, fill(stage, newRecord(ctx), vals));
+        Map<String, Object> record = process(stage, sdef, newRecord(stage, ctx, vals));
         ts.push(record != null ? record : ctx.skipMarker(), guardId);
     }
 
@@ -183,9 +191,9 @@ public class DispatchingSubmitter implements SpySubmitter {
     private Map<String, Object> popFrame(int stage, SpyContext ctx, Object[] vals) {
         ThreadState ts = threadState.get();
 
-        if (ts.stack.isEmpty()) {
+        if (ts.size == 0) {
             log.error("Submission thread local stack mismatch (ctx=" + ctx + ", stage=" + stage + ", submitFlags=" + SF_FLUSH + ")");
-            return fill(stage, newRecord(ctx), vals);
+            return newRecord(stage, ctx, vals);
         }
 
         // TODO check if record belongs to proper frame, warn if not
@@ -202,8 +210,8 @@ public class DispatchingSubmitter implements SpySubmitter {
      */
     private void dropOrphanedFrame(int id) {
         ThreadState ts = threadState.get();
-        if (!ts.stack.isEmpty()) {
-            SpyContext frameCtx = (SpyContext) ts.stack.peek().get(".CTX");
+        if (ts.size > 0) {
+            SpyContext frameCtx = (SpyContext) ts.peek().get(".CTX");
             if (frameCtx.getId() == id) {
                 ts.pop();
             }
@@ -211,12 +219,16 @@ public class DispatchingSubmitter implements SpySubmitter {
     }
 
 
-    /** A record holding only the context and no stage yet, sized for the fields the context's probes will add. */
-    private static Map<String, Object> newRecord(SpyContext ctx) {
+    /**
+     * The record of a new call, sized for the fields the context's probes will add: the context, the values fetched by
+     * the probes of the given stage and that stage as the current and only one passed, each written once.
+     */
+    private static Map<String, Object> newRecord(int stage, SpyContext ctx, Object[] vals) {
         Map<String, Object> record = new HashMap<String, Object>(ctx.recordCapacity());
         record.put(".CTX", ctx);
-        record.put(".STAGE", 0);
-        record.put(".STAGES", 0);
+        putValues(stage, ctx, record, vals);
+        record.put(".STAGE", stage);
+        record.put(".STAGES", 1 << stage);
         return record;
     }
 
@@ -229,28 +241,31 @@ public class DispatchingSubmitter implements SpySubmitter {
 
 
     /**
-     * Stores values fetched by the probes of the given stage in the record.
+     * Adds a later stage to the record of a call: the values fetched by its probes and the stage itself.
      *
-     * @param stage  method bytecode point where probe has been installed (entry, return, error)
+     * @param stage  method bytecode point where probe has been installed (return, error)
      * @param record spy record of the call
      * @param vals   submitted values
      * @return the record
      */
-    private Map<String, Object> fill(int stage, Map<String, Object> record, Object[] vals) {
+    private static Map<String, Object> fill(int stage, Map<String, Object> record, Object[] vals) {
 
-        SpyContext context = ((SpyContext) record.get(".CTX"));
-        List<SpyProbe> probes = context.getSpyDefinition().getProbes(stage);
-
-        // TODO check if vals.length == probes.size() and log something here ...
-
-        for (int i = 0; i < probes.size(); i++) {
-            SpyProbe probe = probes.get(i);
-            record.put(probe.getDstField(), vals[i]);
-        }
-
+        putValues(stage, (SpyContext) record.get(".CTX"), record, vals);
         markStage(stage, record);
 
         return record;
+    }
+
+
+    /** Stores values fetched by the probes of the given stage of the context's definition in the record. */
+    private static void putValues(int stage, SpyContext ctx, Map<String, Object> record, Object[] vals) {
+        SpyProbe[] probes = ctx.getSpyDefinition().probeArray(stage);
+
+        // TODO check if vals.length == probes.length and log something here ...
+
+        for (int i = 0; i < probes.length; i++) {
+            record.put(probes[i].getDstField(), vals[i]);
+        }
     }
 
 
@@ -263,14 +278,13 @@ public class DispatchingSubmitter implements SpySubmitter {
      * @return spy record (output) or null if record should not be further processed
      */
     private Map<String, Object> process(int stage, SpyDefinition sdef, Map<String, Object> record) {
-        List<SpyProcessor> processors = sdef.getProcessors(stage);
+        SpyProcessor[] processors = sdef.processorArray(stage);
 
         if (log.isDebugEnabled()) {
             log.debug("Processing records (stage=" + stage + ")");
         }
 
-        for (int i = 0; i < processors.size(); i++) {
-            SpyProcessor processor = processors.get(i);
+        for (SpyProcessor processor : processors) {
             try {
                 if (null == (record = processor.process(record))) {
                     break;

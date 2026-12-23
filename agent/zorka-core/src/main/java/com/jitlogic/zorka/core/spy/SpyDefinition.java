@@ -57,6 +57,13 @@ public class SpyDefinition implements com.jitlogic.zorka.api.SpyDefinition {
     private List<SpyProcessor>[] processors;
 
     /**
+     * The same probes and processors as arrays, for the submitter. Built together with the lists and never changed
+     * afterwards: definitions may share the array of a stage.
+     */
+    private SpyProbe[][] probeArrays;
+    private SpyProcessor[][] processorArrays;
+
+    /**
      * List of matchers defining that classes/methods this sdef looks for
      */
     private PatternMatcherSet matcherSet = new PatternMatcherSet();
@@ -109,6 +116,9 @@ public class SpyDefinition implements com.jitlogic.zorka.api.SpyDefinition {
         for (int i = 0; i < processors.length; i++) {
             processors[i] = EMPTY_XF;
         }
+
+        probeArrays = new SpyProbe[4][0];
+        processorArrays = new SpyProcessor[4][0];
     }
 
 
@@ -116,6 +126,8 @@ public class SpyDefinition implements com.jitlogic.zorka.api.SpyDefinition {
         this.name = orig.name;
         this.probes = ZorkaUtil.copyArray(orig.probes);
         this.processors = ZorkaUtil.copyArray(orig.processors);
+        this.probeArrays = orig.probeArrays.clone();
+        this.processorArrays = orig.processorArrays.clone();
         this.matcherSet = new PatternMatcherSet(orig.matcherSet);
         this.faults = orig.faults;
         this.guard = orig.guard;
@@ -144,6 +156,18 @@ public class SpyDefinition implements com.jitlogic.zorka.api.SpyDefinition {
      */
     public List<SpyProcessor> getProcessors(int stage) {
         return processors[stage];
+    }
+
+
+    /** @return the probes of a stage as an array, not to be changed */
+    SpyProbe[] probeArray(int stage) {
+        return probeArrays[stage];
+    }
+
+
+    /** @return the processors of a stage as an array, not to be changed */
+    SpyProcessor[] processorArray(int stage) {
+        return processorArrays[stage];
     }
 
 
@@ -315,6 +339,9 @@ public class SpyDefinition implements com.jitlogic.zorka.api.SpyDefinition {
         sdef.processors = ZorkaUtil.copyArray(processors);
         sdef.processors[curStage] = Collections.unmodifiableList(newProcessors);
 
+        sdef.probeArrays[curStage] = newProbes.toArray(new SpyProbe[0]);
+        sdef.processorArrays[curStage] = newProcessors.toArray(new SpyProcessor[0]);
+
         return sdef;
     }
 
@@ -332,6 +359,7 @@ public class SpyDefinition implements com.jitlogic.zorka.api.SpyDefinition {
                 lst.add(f.apply(p));
             }
             sdef.processors[i] = Collections.unmodifiableList(lst);
+            sdef.processorArrays[i] = lst.toArray(new SpyProcessor[0]);
         }
         return sdef;
     }

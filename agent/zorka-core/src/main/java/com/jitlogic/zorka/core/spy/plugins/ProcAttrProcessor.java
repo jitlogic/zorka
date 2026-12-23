@@ -11,16 +11,23 @@ import static com.jitlogic.zorka.core.spy.TracerLib.*;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class ProcAttrProcessor implements SpyProcessor {
 
     private static Logger log = LoggerFactory.getLogger(ProcAttrProcessor.class);
+
+    /** Most map keys whose attribute ids are kept: keys (header names) come from outside. */
+    private static final int MAX_KEPT_IDS = 1024;
 
     private TracerLib tracerLib;
     private int flags;
     private String prefix;
     private String src;
     private String[] path;
+
+    /** Ids of the attributes {@code prefix + key} for text keys of maps seen so far. */
+    private final Map<String, Integer> keyAttrIds = new ConcurrentHashMap<String, Integer>();
 
     public ProcAttrProcessor(TracerLib tracerLib, int flags, String prefix, String src, String...path) {
         this.tracerLib = tracerLib;
@@ -64,7 +71,7 @@ public class ProcAttrProcessor implements SpyProcessor {
         switch (flags & PA_MAP) {
             case PA_MAP_OF_ANY:
                 for (Map.Entry<?, ?> e : m.entrySet()) {
-                    tracerLib.newAttr(prefix + e.getKey(), cast(e.getValue()));
+                    newKeyAttr(e.getKey(), cast(e.getValue()));
                 }
                 break;
             case PA_MAP_OF_LISTS_1:
@@ -72,7 +79,7 @@ public class ProcAttrProcessor implements SpyProcessor {
                     if (e.getValue() instanceof List) {
                         List l = (List) e.getValue();
                         if (!l.isEmpty()) {
-                            tracerLib.newAttr(prefix + e.getKey(), cast(l.get(0)));
+                            newKeyAttr(e.getKey(), cast(l.get(0)));
                         }
                     }
                 }
@@ -91,6 +98,22 @@ public class ProcAttrProcessor implements SpyProcessor {
                 log.warn(String.format("Illegal map type flag: 0x%04x", (flags & PA_MAP)));
         }
         return rec;
+    }
+
+    /** Sets the attribute {@code prefix + key}, looking its id up once for each of the first text keys. */
+    private void newKeyAttr(Object key, Object value) {
+        if (key instanceof String) {
+            Integer id = keyAttrIds.get(key);
+            if (id == null && keyAttrIds.size() < MAX_KEPT_IDS) {
+                id = tracerLib.attrId(prefix + key);
+                keyAttrIds.put((String) key, id);
+            }
+            if (id != null) {
+                tracerLib.newAttrById(id, value);
+                return;
+            }
+        }
+        tracerLib.newAttr(prefix + key, value);
     }
 
     private Map<String,Object> processList(Map<String,Object> rec, List<?> l) {

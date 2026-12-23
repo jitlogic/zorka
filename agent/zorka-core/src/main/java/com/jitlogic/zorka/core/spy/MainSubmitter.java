@@ -20,6 +20,7 @@ package com.jitlogic.zorka.core.spy;
 import com.jitlogic.zorka.common.util.AgentThread;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.util.ThrowableUtil;
+import com.jitlogic.zorka.core.spy.ltracer.TraceHandler;
 import com.jitlogic.zorka.core.spy.stracer.STracer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,13 +46,15 @@ public class MainSubmitter {
     private static volatile Tracer t;
 
 
-    /**
-     * Thread local
-     */
-    private static ThreadLocal<Boolean> inSubmit = new ThreadLocal<Boolean>() {
+    /** Raised while a thread is inside {@link #submit}; kept per thread and changed in place. */
+    private static final class InSubmit {
+        boolean active;
+    }
+
+    private static final ThreadLocal<InSubmit> inSubmit = new ThreadLocal<InSubmit>() {
         @Override
-        public Boolean initialValue() {
-            return false;
+        public InSubmit initialValue() {
+            return new InSubmit();
         }
     };
 
@@ -78,14 +81,17 @@ public class MainSubmitter {
             }
         }
 
-        if (inSubmit.get()) {
+        InSubmit flag = inSubmit.get();
+        if (flag.active) {
             return;
         }
 
+        TraceHandler handler = null;
         try {
-            t.getHandler().disable();
+            flag.active = true; // before getHandler(): a thread's first call creates the handler
+            handler = t.getHandler();
+            handler.disable();
             if (submitter != null) {
-                inSubmit.set(true);
                 submitter.submit(stage, id, submitFlags, vals);
             } else if (log.isDebugEnabled()) {
                 log.debug("Skipping submit because submitter is not set.");
@@ -95,8 +101,10 @@ public class MainSubmitter {
             log.debug("Error submitting value from instrumented code: ", e);
             AgentDiagnostics.inc(AgentDiagnostics.SPY_ERRORS);
         } finally {
-            inSubmit.set(false);
-            t.getHandler().enable();
+            flag.active = false;
+            if (handler != null) {
+                handler.enable(); // the one disabled above, even if the tracer has been replaced meanwhile
+            }
         }
     }
 

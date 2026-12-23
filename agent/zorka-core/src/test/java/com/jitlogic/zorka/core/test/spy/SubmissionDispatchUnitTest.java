@@ -18,6 +18,7 @@
 package com.jitlogic.zorka.core.test.spy;
 
 import com.jitlogic.zorka.api.SpyProcessor;
+import com.jitlogic.zorka.core.ext.ModuleFaults;
 import com.jitlogic.zorka.core.test.dyn.GlueFixtures;
 import com.jitlogic.zorka.core.test.spy.support.TestCollector;
 import com.jitlogic.zorka.core.test.spy.support.TestSpyTransformer;
@@ -390,6 +391,77 @@ public class SubmissionDispatchUnitTest extends ZorkaFixture {
 
         assertEquals(103, s.seen.get(0).size());
         assertEquals(99, s.seen.get(0).get("F99"));
+    }
+
+
+    @Test
+    public void testManyNestedCallsWithGuardsAndDroppedRecordsUnwindInOrder() {
+        SpyProcessor dropOdd = record -> ((Integer) record.get("N")) % 2 == 0 ? record : null;
+        SpyDefinition plain = engine.add(spy.instance("plain").onEnter(spy.fetchArg("N", 0))
+                .onReturn(spy.fetchArg("R", 0)).onSubmit(collector));
+        SpyDefinition dropping = engine.add(spy.instance("dropping").onEnter(spy.fetchArg("N", 0), dropOdd)
+                .onReturn(spy.fetchArg("R", 0)).onSubmit(collector));
+        SpyDefinition guarded = engine.add(spy.instance("guarded").onEnter(spy.fetchArg("N", 0))
+                .onReturn(spy.fetchArg("R", 0)).onSubmit(collector).guard("g-deep"));
+        SpyContext[] ctxs = {
+                engine.lookup(new SpyContext(plain, "Class", "plain", "()V", 1)),
+                engine.lookup(new SpyContext(dropping, "Class", "dropping", "()V", 1)),
+                engine.lookup(new SpyContext(guarded, "Class", "guarded", "()V", 1))};
+
+        for (int round = 0; round < 2; round++) {
+            int before = collector.size();
+            for (int i = 0; i < 40; i++) {
+                submitter.submit(ON_ENTER, ctxs[i % 3].getId(), SF_NONE, new Object[]{i});
+            }
+            for (int i = 39; i >= 0; i--) {
+                submitter.submit(ON_RETURN, ctxs[i % 3].getId(), SF_FLUSH, new Object[]{100 + i});
+            }
+
+            // Kept: every plain call (i = 0, 3, ...), even dropping calls, and only the outermost guarded call (i = 2)
+            List<Integer> expected = new ArrayList<Integer>();
+            for (int i = 39; i >= 0; i--) {
+                if (i % 3 == 0 || (i % 3 == 1 && i % 2 == 0) || i == 2) {
+                    expected.add(i);
+                }
+            }
+            List<Object> actual = new ArrayList<Object>();
+            for (int k = before; k < collector.size(); k++) {
+                Map<String, Object> r = collector.get(k);
+                assertEquals(100 + (Integer) r.get("N"), r.get("R"));
+                actual.add(r.get("N"));
+            }
+            assertEquals(expected, actual);
+        }
+    }
+
+
+    @Test
+    public void testCopiesOfADefinitionRunTheRightChain() {
+        List<String> runs = new ArrayList<String>();
+        SpyDefinition base = spy.instance("c").onEnter(named(runs, "enter")).onSubmit(named(runs, "submit"));
+        SpyDefinition mapped = base.mapProcessors(p -> record -> {
+            runs.add("mapped");
+            return p.process(record);
+        });
+        SpyDefinition[] copies = {base, mapped, base.withFaults(new ModuleFaults("test", null)),
+                base.withGroup("group", true), base.guard("g-copy")};
+        String[] expected = {"enter,submit", "mapped,enter,mapped,submit", "enter,submit", "enter,submit",
+                "enter,submit"};
+
+        for (int i = 0; i < copies.length; i++) {
+            SpyContext ctx = engine.lookup(new SpyContext(copies[i], "Class" + i, "c", "()V", 1));
+            runs.clear();
+            submitter.submit(ON_ENTER, ctx.getId(), SF_IMMEDIATE, new Object[0]);
+            assertEquals("copy " + i, expected[i], String.join(",", runs));
+        }
+    }
+
+
+    private static SpyProcessor named(List<String> runs, String name) {
+        return record -> {
+            runs.add(name);
+            return record;
+        };
     }
 
 

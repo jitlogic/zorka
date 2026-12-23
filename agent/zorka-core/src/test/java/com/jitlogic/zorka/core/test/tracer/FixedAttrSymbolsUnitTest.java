@@ -1,5 +1,10 @@
 package com.jitlogic.zorka.core.test.tracer;
 
+import java.util.LinkedHashMap;
+import com.jitlogic.zorka.core.spy.SpyDefinition;
+import com.jitlogic.zorka.core.spy.SpyContext;
+import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
+import com.jitlogic.zorka.common.ZorkaSubmitter;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
 import com.jitlogic.zorka.common.tracedata.TraceMarker;
@@ -194,5 +199,84 @@ public class FixedAttrSymbolsUnitTest extends ZorkaFixture {
         assertEquals(Arrays.asList("resumed"), registry.names);
         assertEquals("resumed", attrs[0]);
         assertEquals("" + t.getId(), attrs[1]);
+    }
+
+    @Test
+    public void asyncSpanBeginLooksTheMethodOfItsContextUpOnce() {
+        final List<TraceRecord> out = new ArrayList<TraceRecord>();
+        ltracer.addOutput(new ZorkaSubmitter<SymbolicRecord>() {
+            @Override
+            public boolean submit(SymbolicRecord item) {
+                return out.add((TraceRecord) item);
+            }
+        });
+        long minTraceTime = TraceMarker.getMinTraceTime();
+        TraceMarker.setMinTraceTime(0);
+        try {
+            SpyContext ctx = new SpyContext(SpyDefinition.instance("s"), "com.acme.Client", "send", "()V", 1);
+            Object first = new Object(), second = new Object();
+            lib.asyncSpanBegin("t", first, ctx);
+            registry.names.clear();
+
+            lib.asyncSpanBegin("t", second, ctx);
+
+            assertEquals("only the Trace Type is looked up", Arrays.asList("t"), registry.names);
+            lib.asyncSpanEnd(first, null);
+            lib.asyncSpanEnd(second, null);
+            assertEquals(2, out.size());
+            for (TraceRecord span : out) {
+                assertEquals("com.acme.Client", registry.symbolName(span.getClassId()));
+                assertEquals("send", registry.symbolName(span.getMethodId()));
+                assertEquals("()V", registry.symbolName(span.getSignatureId()));
+            }
+        } finally {
+            TraceMarker.setMinTraceTime(minTraceTime);
+        }
+    }
+
+    /** Runs the processor in a new frame and returns the names it looked up. */
+    private List<String> lookupsInNewFrame(SpyProcessor p, Map<String, Object> rec) {
+        handler.traceEnter(1, 1L);
+        registry.names.clear();
+        p.process(rec);
+        return new ArrayList<String>(registry.names);
+    }
+
+    @Test
+    public void procAttrLooksTheAttributeOfAMapKeyUpOnce() {
+        Map<Object, Object> headers = new LinkedHashMap<Object, Object>();
+        headers.put("a", Collections.singletonList("1"));
+        headers.put("b", Collections.singletonList("2"));
+        SpyProcessor any = lib.procAttr(TracerLib.PA_MAP_OF_ANY | TracerLib.PA_TO_STRING, "any.", "M");
+        SpyProcessor first = lib.procAttr(TracerLib.PA_MAP_OF_LISTS_1, "first.", "M");
+
+        lookupsInNewFrame(any, rec("M", headers));
+        assertEquals(Collections.emptyList(), lookupsInNewFrame(any, rec("M", headers)));
+        assertEquals("[1]", attr("any.a"));
+        assertEquals("[2]", attr("any.b"));
+
+        lookupsInNewFrame(first, rec("M", headers));
+        assertEquals(Collections.emptyList(), lookupsInNewFrame(first, rec("M", headers)));
+        assertEquals("1", attr("first.a"));
+        assertEquals("2", attr("first.b"));
+    }
+
+    @Test
+    public void procAttrKeepsABoundedNumberOfMapKeyAttributes() {
+        Map<Object, Object> headers = new LinkedHashMap<Object, Object>();
+        for (int i = 0; i < 1500; i++) {
+            headers.put("k" + i, i);
+        }
+        headers.put(7, "not a text key");
+        SpyProcessor p = lib.procAttr(TracerLib.PA_MAP_OF_ANY, "h.", "M");
+
+        assertEquals(1501, lookupsInNewFrame(p, rec("M", headers)).size());
+        List<String> again = lookupsInNewFrame(p, rec("M", headers));
+
+        assertEquals("the keys past 1024 and the key that is no text", 1500 - 1024 + 1, again.size());
+        assertEquals("h.k1024", again.get(0));
+        assertEquals(0, attr("h.k0"));
+        assertEquals(1499, attr("h.k1499"));
+        assertEquals("not a text key", attr("h.7"));
     }
 }

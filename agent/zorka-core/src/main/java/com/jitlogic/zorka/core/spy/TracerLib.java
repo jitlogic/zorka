@@ -871,7 +871,12 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
 
     private int asyncMid(LTracer lt, SpyContext ctx, Object key) {
         if (ctx != null) {
-            return symbolRegistry.methodId(ctx.getClassName(), ctx.getMethodName(), ctx.getMethodSignature());
+            int mid = ctx.methodId;
+            if (mid == 0) {
+                mid = symbolRegistry.methodId(ctx.getClassName(), ctx.getMethodName(), ctx.getMethodSignature());
+                ctx.methodId = mid;
+            }
+            return mid;
         }
         int mid = lt.getLtHandler().currentMid();
         return mid != 0 ? mid : symbolRegistry.methodId(key.getClass().getName(), "async", "()V");

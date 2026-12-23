@@ -29,8 +29,8 @@ public class LogicalFilterProcessor implements SpyProcessor {
     public static final int FILTER_OR = 1;
     public static final int FILTER_AND = 2;
 
-    private int mode;
-    private List<SpyProcessor> processors;
+    private final int mode;
+    private final SpyProcessor[] processors;
 
 
     public LogicalFilterProcessor(int mode, SpyProcessor...processors) {
@@ -40,17 +40,19 @@ public class LogicalFilterProcessor implements SpyProcessor {
 
     public LogicalFilterProcessor(LogicalFilterProcessor orig, int mode, SpyProcessor...processors) {
         this.mode = mode;
-        this.processors = new ArrayList<SpyProcessor>();
+        List<SpyProcessor> members = new ArrayList<SpyProcessor>();
 
         if (orig != null) {
-            this.processors.addAll(orig.processors);
+            members.addAll(Arrays.asList(orig.processors));
         }
 
         for (SpyProcessor p : processors) {
             if (p != null) {
-                this.processors.add(p);
+                members.add(p);
             }
         }
+
+        this.processors = members.toArray(new SpyProcessor[0]);
     }
 
 
