@@ -11,6 +11,7 @@ import com.jitlogic.zorka.core.AgentInstance;
 import com.jitlogic.zorka.core.ZorkaCallback;
 import com.jitlogic.zorka.core.mod.ModuleRegistry;
 import com.jitlogic.zorka.core.mod.ModuleSlot;
+import com.jitlogic.zorka.core.spy.RealSpyRetransformer;
 import com.jitlogic.zorka.core.spy.SpyClassLookup;
 import com.jitlogic.zorka.core.spy.SpyContext;
 import com.jitlogic.zorka.core.spy.SpyDefinition;
@@ -25,6 +26,7 @@ import javax.management.MalformedObjectNameException;
 import javax.management.ObjectName;
 import java.io.File;
 import java.io.IOException;
+import java.lang.instrument.Instrumentation;
 import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -63,6 +65,7 @@ public final class InstrumentFixture implements AutoCloseable {
         private final Properties extra = new Properties();
         private boolean tracer;
         private boolean dtrace;
+        private Instrumentation instrumentation;
         private String modules = "";
         private final List<String> unset = new ArrayList<String>();
         private final Map<String, ModuleCatalog> extensions = new LinkedHashMap<String, ModuleCatalog>();
@@ -94,6 +97,12 @@ public final class InstrumentFixture implements AutoCloseable {
         /** Sets {@code tracer.distributed} (default off). */
         public Builder dtrace(boolean on) {
             this.dtrace = on;
+            return this;
+        }
+
+        /** Gives the agent a real retransformer on this; without, one that does nothing. */
+        public Builder instrumentation(Instrumentation instrumentation) {
+            this.instrumentation = instrumentation;
             return this;
         }
 
@@ -152,7 +161,7 @@ public final class InstrumentFixture implements AutoCloseable {
                     props.remove(k);
                 }
             }
-            return new InstrumentFixture(home, props, cs, extensions);
+            return new InstrumentFixture(home, props, cs, extensions, instrumentation);
         }
     }
 
@@ -185,13 +194,15 @@ public final class InstrumentFixture implements AutoCloseable {
     private String traceType;
 
     private InstrumentFixture(File home, Properties props, List<ModuleCatalog> catalogs,
-                              Map<String, ModuleCatalog> extensions) {
+                              Map<String, ModuleCatalog> extensions, Instrumentation instrumentation) {
         this.home = home;
         AgentConfig.persistent = false;
         SpyClassLookup.INSTANCE = new SpyClassLookup();
         this.configErrorsBefore = AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS);
         this.zorkaMBeansBefore = platformZorkaMBeans();
-        this.agent = new AgentInstance(new AgentConfig(props), new TestSpyRetransformer(), catalogs);
+        AgentConfig config = new AgentConfig(props);
+        this.agent = new AgentInstance(config, instrumentation != null
+            ? new RealSpyRetransformer(instrumentation, config) : new TestSpyRetransformer(), catalogs);
         try {
             for (Map.Entry<String, ModuleCatalog> e : extensions.entrySet()) {
                 agent.getExtensionManager().attach(e.getKey(), "classpath", e.getValue());

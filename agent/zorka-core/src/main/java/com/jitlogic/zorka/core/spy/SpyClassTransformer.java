@@ -98,6 +98,12 @@ public class SpyClassTransformer implements ClassFileTransformer {
 
     private volatile ModuleManager moduleManager;
 
+    /** Names of the classes being defined that were transformed during a Module start; null between starts. */
+    private volatile Set<String> recorded;
+
+    /** {@link #sdefs} at the begin of the Module start: copy-on-write makes it a snapshot. */
+    private Map<String, SpyDefinition> startSdefs;
+
     /**
      * Reference to tracer instance.
      */
@@ -345,6 +351,30 @@ public class SpyClassTransformer implements ClassFileTransformer {
         this.moduleManager = moduleManager;
     }
 
+    /**
+     * Starts recording the classes transformed while a Module starts: one that another thread defines gets the
+     * definitions of that moment only, and the retransforms of {@link #add} miss it until its define has ended.
+     * Called, as {@link #endModuleStart()}, under the Module Registry lock.
+     */
+    public void beginModuleStart() {
+        if (retransformer.isEnabled()) {
+            startSdefs = sdefs;
+            recorded = ConcurrentHashMap.newKeySet();
+        }
+    }
+
+    /** Retransforms the recorded classes that a definition new since {@link #beginModuleStart()} matches. */
+    public void endModuleStart() {
+        Set<String> names = recorded;
+        Map<String, SpyDefinition> before = startSdefs;
+        recorded = null;
+        startSdefs = null;
+        if (names != null && !names.isEmpty() && sdefs != before) {
+            retransformer.retransformWhenLoaded(names, clazz -> sdefs.values().stream().anyMatch(sdef ->
+                    before.get(sdef.getName()) != sdef && sdef.getMatcherSet().classMatch(clazz, false)));
+        }
+    }
+
     @Override
     public byte[] transform(ClassLoader classLoader, String className, Class<?> classBeingRedefined,
                             ProtectionDomain protectionDomain, byte[] cbf) throws IllegalClassFormatException {
@@ -356,14 +386,14 @@ public class SpyClassTransformer implements ClassFileTransformer {
             return null;
         }
         try {
-            return doTransform(classLoader, className, cbf);
+            return doTransform(classLoader, className, classBeingRedefined, cbf);
         } catch (Throwable e) {
             log.error("Error transforming class: " + className, e);
             return null;
         }
     }
 
-    private byte[] doTransform(ClassLoader classLoader, String className, byte[] cbf) {
+    private byte[] doTransform(ClassLoader classLoader, String className, Class<?> classBeingRedefined, byte[] cbf) {
         if (Boolean.TRUE.equals(transformLock.get())) {
             return null;
         }
@@ -379,6 +409,12 @@ public class SpyClassTransformer implements ClassFileTransformer {
         ModuleManager mm = moduleManager;
         if (mm != null) {
             mm.probe(clazzName);
+        }
+
+        // Before sdefs is read: a transform that misses the recording reads the definitions of a finished start.
+        Set<String> names = recorded;
+        if (names != null && classBeingRedefined == null) {
+            names.add(clazzName);
         }
 
         Set<String> currentTransforms = currentTransformsTL.get();

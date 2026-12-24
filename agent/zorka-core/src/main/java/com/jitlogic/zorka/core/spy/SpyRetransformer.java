@@ -18,6 +18,7 @@ package com.jitlogic.zorka.core.spy;
 
 
 import java.util.Set;
+import java.util.function.Predicate;
 
 public interface SpyRetransformer {
 
@@ -28,4 +29,13 @@ public interface SpyRetransformer {
     boolean isEnabled();
 
     Class[] getAllLoadedClasses();
+
+    /**
+     * Retransforms, in the background, the loaded classes of the given names that the filter accepts; names not yet
+     * loaded are waited for, for a limited time.
+     *
+     * @param names concurrent set, which the retransformer takes over
+     */
+    default void retransformWhenLoaded(Set<String> names, Predicate<Class<?>> filter) {
+    }
 }

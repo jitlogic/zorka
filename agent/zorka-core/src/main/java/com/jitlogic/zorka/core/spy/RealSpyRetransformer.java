@@ -23,10 +23,13 @@ import org.slf4j.LoggerFactory;
 
 import java.lang.instrument.Instrumentation;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 
 public class RealSpyRetransformer implements SpyRetransformer {
 
@@ -35,6 +38,11 @@ public class RealSpyRetransformer implements SpyRetransformer {
     private Instrumentation instrumentation;
 
     private boolean matchMethods;
+
+    private final Executor executor = Executors.newSingleThreadExecutor(new DaemonThreadFactory("ZORKA-retransform"));
+
+    /** How long a transformed class may take to be listed as loaded, that is for its define to end. */
+    private static final long DEFINE_WAIT_NANOS = TimeUnit.SECONDS.toNanos(10);
 
     public RealSpyRetransformer(Instrumentation instrumentation, AgentConfig config) {
         this.instrumentation = instrumentation;
@@ -77,10 +85,6 @@ public class RealSpyRetransformer implements SpyRetransformer {
                     classes.add(clazz);
                 }
             }
-        }
-
-        if (executor == null) {
-            executor = Executors.newSingleThreadExecutor(new DaemonThreadFactory("ZORKA-retransform"));
         }
 
         if (classes.size() > 0) {
@@ -137,7 +141,38 @@ public class RealSpyRetransformer implements SpyRetransformer {
         return false;
     }
 
-    private Executor executor;
+    @Override
+    public void retransformWhenLoaded(Set<String> names, Predicate<Class<?>> filter) {
+        retransformWhenLoaded(names, filter, System.nanoTime() + DEFINE_WAIT_NANOS);
+    }
+
+    /** One scan; while names are left, submits itself again, so that other retransforms get the thread. */
+    private void retransformWhenLoaded(Set<String> names, Predicate<Class<?>> filter, long deadline) {
+        executor.execute(() -> {
+            Set<String> loaded = new HashSet<String>();
+            List<Class<?>> classes = new ArrayList<Class<?>>();
+            for (Class<?> clazz : instrumentation.getAllLoadedClasses()) {
+                if (names.contains(clazz.getName())) {
+                    loaded.add(clazz.getName());
+                    if (!clazz.isInterface() && instrumentation.isModifiableClass(clazz) && filter.test(clazz)) {
+                        classes.add(clazz);
+                    }
+                }
+            }
+            if (!classes.isEmpty()) {
+                retransform(classes);
+            }
+            names.removeAll(loaded);
+            if (!names.isEmpty() && System.nanoTime() - deadline < 0) {
+                try {
+                    Thread.sleep(100);
+                    retransformWhenLoaded(names, filter, deadline);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        });
+    }
 
     @Override
     public boolean isEnabled() {

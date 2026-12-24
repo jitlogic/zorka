@@ -31,6 +31,7 @@ import com.jitlogic.zorka.core.ext.ExtensionCatalog;
 import com.jitlogic.zorka.core.ext.ModuleFaults;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyRegistry;
 import com.jitlogic.zorka.core.metrics.MetricStore;
+import com.jitlogic.zorka.core.spy.SpyClassTransformer;
 import com.jitlogic.zorka.core.spy.SpyLib;
 
 import static com.jitlogic.zorka.core.AgentConfigProps.MODULES_AUTO_DVAL;
@@ -66,7 +67,9 @@ import java.util.regex.Pattern;
  * run when the outermost creation returns, still under the lock, so that only a real {@code require} cycle is
  * reported as a cycle. The class whose load fired a queued Trigger is transformed before the queued Module exists:
  * Module constructors never load application classes, so that class is an agent or JDK class, not an
- * instrumentation target.</p>
+ * instrumentation target. That holds for the constructor's own loads; classes that other threads define meanwhile
+ * are recorded by the class transformer from the begin to the end of the outermost creation, and retransformed once
+ * loaded when a definition registered in it matches them.</p>
  */
 public class ModuleRegistry {
 
@@ -119,6 +122,7 @@ public class ModuleRegistry {
     private final ModuleConfig configView;
     private final Map<String, String> agentAttrs;
     private final SpyLib spyLib;
+    private final SpyClassTransformer transformer;
     private final Tracer tracerLib;
     private final Jmx jmxLib;
     private final MetricStore metricStore;
@@ -141,6 +145,7 @@ public class ModuleRegistry {
 
         // Spy lib first: the tracer lib type depends on the tracer created via the class transformer.
         this.spyLib = instance.getSpyLib();
+        this.transformer = instance.getClassTransformer();
         this.tracerLib = instance.getTracerLib();
         this.jmxLib = instance.getJmxLib();
         this.metricStore = instance.getMetricStore();
@@ -405,6 +410,9 @@ public class ModuleRegistry {
         slot.setFaults(new ModuleFaults(id, extension));
         slot.setContext(newContext(slot));
         AgentModule module;
+        if (creating.isEmpty()) {
+            transformer.beginModuleStart();
+        }
         creating.add(id);
         try {
             module = entry.factory().create(slot.context());
@@ -426,6 +434,9 @@ public class ModuleRegistry {
             throw new ModuleException("Cannot create module " + id + ": " + e.getMessage(), e);
         } finally {
             creating.remove(creating.size() - 1);
+            if (creating.isEmpty()) {
+                transformer.endModuleStart();
+            }
         }
 
         slot.setModule(module);
