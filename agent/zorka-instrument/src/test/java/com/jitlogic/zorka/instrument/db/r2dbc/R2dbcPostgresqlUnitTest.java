@@ -197,6 +197,20 @@ public class R2dbcPostgresqlUnitTest extends R2dbcTestBase {
         assertEquals("the first is still known", 2, spans().size());
     }
 
+    /** Here the outer publisher of the statement is refused: its cancel would not be seen. */
+    @Test
+    public void aStatementRefusedInPartHasNoSpan() {
+        restartLimited(2);
+        Object s = open("pg-1.1");
+        long before = overflow();
+
+        steps(s, "sql:" + SELECT, "execute", "subscribe", "row", "cancel", "ready");
+
+        assertEquals(0, spans().size());
+        assertEquals(0, calls());
+        assertTrue(overflow() > before);
+    }
+
     /** Each connection and statement refused counts, not only what costs a Span. */
     @Test
     public void aRefusedConnectionIsCountedToo() {
@@ -228,6 +242,79 @@ public class R2dbcPostgresqlUnitTest extends R2dbcTestBase {
         spans.driver(madeUpDriver());
         spans.created(new Object(), statement, SELECT);
         spans.execute(rec, statement);
+    }
+
+    /** Step by step, since room cannot be made in the middle of one {@code execute()}. */
+    @Test
+    public void aRefusedFactoryCostsTheSpanThoughALaterObjectFindsRoom() {
+        R2dbcSpans spans = restartLimited(2);
+        Object statement = new Object(), factory = new Object(), flux = new Object(), subscriber = new Object();
+        List<Object> fillers = new ArrayList<Object>(Arrays.asList(new Object(), new Object()));
+        Map<String, Object> rec = new HashMap<String, Object>();
+        startExecution(spans, rec, statement);
+        spans.assembled(fillers.get(0));
+        spans.assembled(fillers.get(1));
+        long before = overflow();
+        spans.owned(factory, SELECT);
+        assertEquals("the factory", 1, overflow() - before);
+
+        fillers.remove(0);
+        collect();
+        spans.assembled(flux);
+        assertNotNull(spans.execution(flux));
+        spans.leave(R2dbcSpans.EXECUTION).process(rec);
+        spans.subscribe(rec, flux, subscriber);
+
+        assertFalse(spans.request(new HashMap<String, Object>(), new Object()));
+        assertEquals(1, fillers.size());
+    }
+
+    @Test
+    public void aRefusedSubscriberCostsTheSpanThoughItsRequestFindsRoom() {
+        R2dbcSpans spans = restartLimited(2);
+        Object statement = new Object(), flux = new Object(), subscriber = new Object();
+        List<Object> earlier = new ArrayList<Object>(Arrays.asList(new Object(), new Object()));
+        Map<String, Object> rec = new HashMap<String, Object>();
+        startExecution(spans, rec, statement);
+        spans.assembled(flux);
+        spans.leave(R2dbcSpans.EXECUTION).process(rec);
+        for (Object s : earlier) {
+            spans.subscribe(rec, flux, s);
+            spans.leave(R2dbcSpans.LINK).process(rec);
+        }
+        long before = overflow();
+        spans.subscribe(rec, flux, subscriber);
+        assertEquals("the subscriber", 1, overflow() - before);
+
+        earlier.clear();
+        collect();
+
+        assertFalse(spans.request(new HashMap<String, Object>(), new Object()));
+    }
+
+    /** A Span that began with the second request would wait for the first one too. */
+    @Test
+    public void aRefusedRequestCostsTheSpanOfTheBindingsAfterIt() {
+        R2dbcSpans spans = restartLimited(2);
+        Object statement = new Object(), flux = new Object(), subscriber = new Object();
+        List<Object> earlier = new ArrayList<Object>(Arrays.asList(new Object()));
+        Map<String, Object> rec = new HashMap<String, Object>();
+        startExecution(spans, rec, statement);
+        spans.frame().execution.bindings(2);
+        spans.frame().execution.requestPerBinding();
+        spans.assembled(flux);
+        spans.leave(R2dbcSpans.EXECUTION).process(rec);
+        spans.subscribe(rec, flux, earlier.get(0));
+        spans.leave(R2dbcSpans.LINK).process(rec);
+        spans.subscribe(rec, flux, subscriber);
+        long before = overflow();
+        assertFalse(spans.request(new HashMap<String, Object>(), new Object()));
+        assertEquals("the first request", 1, overflow() - before);
+
+        earlier.clear();
+        collect();
+
+        assertFalse(spans.request(new HashMap<String, Object>(), new Object()));
     }
 
     /** Step by step, since the time between the two halves of a begin is too short to hit. */

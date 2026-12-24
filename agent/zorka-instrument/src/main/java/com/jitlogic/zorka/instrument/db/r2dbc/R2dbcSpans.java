@@ -88,10 +88,12 @@ final class R2dbcSpans {
     private static final String SAVED = "R2DBC_SAVED";
 
     /**
-     * Most entries of each map. Whatever does not fit counts in {@code AsyncOverflow}. A refused statement, driver
-     * object or H2 client costs the Span; a refused {@code ResultFunction} only the entity of its Span, whose
-     * {@link #API} is then {@code database_client}; a refused connection nothing, its attributes are read again for
-     * each statement.
+     * Most entries of each map. Whatever does not fit counts in {@code AsyncOverflow}. A refused statement or H2 client
+     * costs the Span, and so does any one refused object of an execution: with only some of them known, its error or
+     * cancel could be missed, so no Span begins. When that happens to a later binding while the Span is open, the Span
+     * still ends with an error of the server, else it may expire or miss a cancel. A refused {@code ResultFunction}
+     * costs only the entity of its Span, whose {@link #API} is then {@code database_client}; a refused connection
+     * nothing, its attributes are read again for each statement.
      */
     static final int MAX = 100000;
 
@@ -141,6 +143,8 @@ final class R2dbcSpans {
         private volatile WeakReference<Object> owner;
         /** The latest subscription. */
         private volatile Link last;
+        /** An object of it found no place: an error or a cancel could be missed, so no Span begins. */
+        private volatile boolean refused;
 
         /** Requests the driver makes for it, one after the other: one Span over all of them. */
         private volatile int requests = 1;
@@ -457,7 +461,7 @@ final class R2dbcSpans {
 
     /** Remembers the thread's current execution under an object the driver made for it. */
     void assembled(Object obj) {
-        keep(executions, obj, frame().execution);
+        remember(obj, frame().execution);
     }
 
     /** As {@link #assembled}, for the one object that lives as long as the execution; {@code sql} is what it sends. */
@@ -466,7 +470,13 @@ final class R2dbcSpans {
         if (execution != null && owner != null) {
             execution.text = sql;
             execution.owner = new WeakReference<Object>(owner);
-            keep(executions, owner, execution);
+            remember(owner, execution);
+        }
+    }
+
+    private void remember(Object obj, Execution execution) {
+        if (!keep(executions, obj, execution)) {
+            execution.refused = true;
         }
     }
 
@@ -497,6 +507,8 @@ final class R2dbcSpans {
             }
             if (keep(links, subscriber, link)) {
                 link.transients.add(new WeakReference<Object>(subscriber));
+            } else {
+                execution.refused = true;
             }
             if (execution.deferred) {
                 link.transients.add(new WeakReference<Object>(publisher));
@@ -519,10 +531,13 @@ final class R2dbcSpans {
      */
     boolean request(Map<String, Object> rec, Object request) {
         Link link = frame().link;
-        if (link == null || request == null || !keep(links, request, link)) {
-            return false; // a Span whose request is not known would never end
+        if (link == null || request == null) {
+            return false;
         }
-        if (!link.begun.compareAndSet(false, true)) {
+        if (!keep(links, request, link)) {
+            link.execution.refused = true; // a Span whose request is not known would never end
+        }
+        if (link.execution.refused || !link.begun.compareAndSet(false, true)) {
             return false;
         }
         Execution execution = link.execution;
