@@ -17,6 +17,7 @@
 
 package com.jitlogic.zorka.core.dyn;
 
+import com.jitlogic.zorka.api.DynView;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Label;
 import org.objectweb.asm.MethodVisitor;
@@ -365,7 +366,13 @@ final class GlueBuilder {
         objectMethods(cw);
 
         Method[] ms = methods.toArray(new Method[0]);
-        GlueContext ctx = new GlueContext(dyn, iface, ms, receiver.getName());
+        DynView<?>[] results = new DynView<?>[ms.length];
+        for (int i = 0; i < ms.length; i++) {
+            if (bindings[i] != null && bindings[i].ret == Conv.NESTED) {
+                results[i] = dyn.view(ms[i].getReturnType());
+            }
+        }
+        GlueContext ctx = new GlueContext(dyn, iface, ms, results, receiver.getName(), dyn.warned(iface, receiver));
         for (int i = 0; i < ms.length; i++) {
             method(cw, ms[i], i, bindings[i]);
             if (bindings[i] == null) {
@@ -501,7 +508,7 @@ final class GlueBuilder {
         mv.visitTryCatchBlock(start, end, onLinkage, "java/lang/LinkageError");
         mv.visitLabel(start);
         if (b != null) {
-            direct(mv, args, ret, b);
+            direct(mv, idx, args, ret, b);
         } else {
             reflective(mv, idx, args, ret);
         }
@@ -561,7 +568,7 @@ final class GlueBuilder {
         return t.getSort() == Type.ARRAY ? t.getDescriptor() : t.getInternalName();
     }
 
-    private void direct(MethodVisitor mv, Type[] args, Type ret, Binding b) {
+    private void direct(MethodVisitor mv, int idx, Type[] args, Type ret, Binding b) {
         MethodTable.Entry e = b.target;
         loadReceiver(mv);
         mv.visitTypeInsn(Opcodes.CHECKCAST, e.owner);
@@ -574,7 +581,7 @@ final class GlueBuilder {
         }
         mv.visitMethodInsn(e.ownerIsInterface ? Opcodes.INVOKEINTERFACE : Opcodes.INVOKEVIRTUAL, e.owner, e.name, e.desc,
                 e.ownerIsInterface);
-        convertReturn(mv, b.ret, ret, Type.getReturnType(e.desc));
+        convertReturn(mv, idx, b.ret, ret, Type.getReturnType(e.desc));
     }
 
     /** A parameter of the interface ({@code p}) on the stack becomes one of the target's ({@code q}). */
@@ -593,8 +600,8 @@ final class GlueBuilder {
         }
     }
 
-    /** A value returned by the target ({@code r}) on the stack becomes the interface's ({@code j}). */
-    private void convertReturn(MethodVisitor mv, Conv c, Type j, Type r) {
+    /** A value returned by the target ({@code r}) of method {@code idx} on the stack becomes the interface's ({@code j}). */
+    private void convertReturn(MethodVisitor mv, int idx, Conv c, Type j, Type r) {
         switch (c) {
             case BOX:
                 box(mv, r);
@@ -611,9 +618,9 @@ final class GlueBuilder {
             case NESTED:
                 mv.visitVarInsn(Opcodes.ALOAD, 0);
                 mv.visitFieldInsn(Opcodes.GETFIELD, self, "ctx", CTX_DESC);
-                mv.visitLdcInsn(j);
+                pushInt(mv, idx);
                 mv.visitMethodInsn(Opcodes.INVOKESTATIC, SUPPORT, "as",
-                        "(Ljava/lang/Object;" + CTX_DESC + "Ljava/lang/Class;)Ljava/lang/Object;", false);
+                        "(Ljava/lang/Object;" + CTX_DESC + "I)Ljava/lang/Object;", false);
                 mv.visitTypeInsn(Opcodes.CHECKCAST, castName(j));
                 break;
             default:
@@ -663,6 +670,6 @@ final class GlueBuilder {
         } else {
             c = isPrimitive(ret) ? Conv.UNBOX : Conv.CHECKCAST;
         }
-        convertReturn(mv, c, ret, T_OBJECT);
+        convertReturn(mv, idx, c, ret, T_OBJECT);
     }
 }

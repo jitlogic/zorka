@@ -17,8 +17,10 @@
 
 package com.jitlogic.zorka.core.dyn;
 
+import com.jitlogic.zorka.api.DynView;
+
 import java.lang.reflect.Method;
-import java.util.concurrent.atomic.AtomicIntegerArray;
+import java.util.Set;
 
 /**
  * State shared by all instances of one glue class: where to report, which interface methods it implements and
@@ -32,16 +34,21 @@ public final class GlueContext {
 
     private final Method[] methods;
 
+    /** Views of the results of methods that return a local interface; null for the others. */
+    private final DynView<?>[] results;
+
     private final String receiver;
 
-    private final AtomicIntegerArray warned;
+    /** Indexes of the methods that have warned; shared with other builds of the same glue (see {@link DynImpl#warned}). */
+    private final Set<Integer> warned;
 
-    GlueContext(DynImpl dyn, Class<?> iface, Method[] methods, String receiver) {
+    GlueContext(DynImpl dyn, Class<?> iface, Method[] methods, DynView<?>[] results, String receiver, Set<Integer> warned) {
         this.dyn = dyn;
         this.iface = iface;
         this.methods = methods;
+        this.results = results;
         this.receiver = receiver;
-        this.warned = new AtomicIntegerArray(methods.length);
+        this.warned = warned;
     }
 
     DynImpl dyn() {
@@ -56,13 +63,17 @@ public final class GlueContext {
         return methods[idx];
     }
 
+    DynView<?> result(int idx) {
+        return results[idx];
+    }
+
     String receiver() {
         return receiver;
     }
 
     /** Warns about method {@code idx} the first time only. */
     void warnOnce(int idx, String msg) {
-        if (warned.compareAndSet(idx, 0, 1)) {
+        if (warned.add(idx)) {
             dyn.warn(msg);
         }
     }

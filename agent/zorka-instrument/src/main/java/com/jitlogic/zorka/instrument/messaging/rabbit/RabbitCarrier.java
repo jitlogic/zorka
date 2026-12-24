@@ -18,6 +18,7 @@ package com.jitlogic.zorka.instrument.messaging.rabbit;
 
 import com.jitlogic.zorka.api.CarrierAccess;
 import com.jitlogic.zorka.api.Dyn;
+import com.jitlogic.zorka.api.DynView;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.api.Tracer;
 
@@ -47,15 +48,19 @@ public final class RabbitCarrier implements CarrierAccess {
     static final TypeCheck BASIC_PROPERTIES = TypeCheck.of("com.rabbitmq.client.BasicProperties");
 
     private final Dyn dyn;
+    private final DynView<RabbitMessageView> messageView;
+    private final DynView<RabbitHeadersView> headersView;
 
     public RabbitCarrier(Dyn dyn) {
         this.dyn = dyn;
+        this.messageView = dyn.view(RabbitMessageView.class);
+        this.headersView = dyn.view(RabbitHeadersView.class);
     }
 
     @Override
     public String get(Object carrier, String name) {
         try {
-            Map<?, ?> h = headers(dyn, carrier);
+            Map<?, ?> h = headers(carrier);
             return h != null ? text(h.get(name)) : null;
         } catch (Throwable e) {
             return null;
@@ -83,7 +88,7 @@ public final class RabbitCarrier implements CarrierAccess {
      * @return the headers map of a carrier (a Spring message, its properties, a map, {@code BasicProperties}), or
      *         null; a getter that throws gives null
      */
-    static Map<?, ?> headers(Dyn dyn, Object carrier) {
+    Map<?, ?> headers(Object carrier) {
         if (carrier == null) {
             return null;
         }
@@ -92,10 +97,10 @@ public final class RabbitCarrier implements CarrierAccess {
         }
         Object props = carrier;
         if (SPRING_MESSAGE.is(carrier)) {
-            props = dyn.as(RabbitMessageView.class, carrier).getMessageProperties();
+            props = messageView.of(carrier).getMessageProperties();
         }
         if (SPRING_PROPERTIES.is(props) || BASIC_PROPERTIES.is(props)) {
-            Object h = dyn.as(RabbitHeadersView.class, props).getHeaders();
+            Object h = headersView.of(props).getHeaders();
             return h instanceof Map ? (Map<?, ?>) h : null;
         }
         return null;
@@ -120,7 +125,7 @@ public final class RabbitCarrier implements CarrierAccess {
     static SpyProcessor headersInto(final RabbitCarrier carrier, final String field) {
         return rec -> {
             try {
-                Map<?, ?> h = headers(carrier.dyn, rec.get(field));
+                Map<?, ?> h = carrier.headers(rec.get(field));
                 if (h == null || h.isEmpty()) {
                     return rec;
                 }

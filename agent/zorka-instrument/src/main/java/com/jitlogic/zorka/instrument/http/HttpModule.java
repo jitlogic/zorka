@@ -22,6 +22,7 @@ import com.jitlogic.zorka.api.AttrCopy;
 import com.jitlogic.zorka.api.CallMetric;
 import com.jitlogic.zorka.api.CarrierAccess;
 import com.jitlogic.zorka.api.Dyn;
+import com.jitlogic.zorka.api.DynView;
 import com.jitlogic.zorka.api.GaugeMetric;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
@@ -241,6 +242,8 @@ public class HttpModule extends AgentModule {
     private final SpyProcessor markRecordError;
     private final CarrierAccess servletHeaders;
     private final ReactiveMessages messages;
+    private final DynView<DecoratorView> decoratorView;
+    private final DynView<ExchangeView> exchangeView;
 
     private final RequestRegistry<ServerRequest> registry;
     /**
@@ -349,6 +352,8 @@ public class HttpModule extends AgentModule {
         markRecordError = spy.markError();
         servletHeaders = new ServletHeaders(ctx.dyn());
         messages = new ReactiveMessages(ctx.dyn());
+        decoratorView = ctx.dyn().view(DecoratorView.class);
+        exchangeView = ctx.dyn().view(ExchangeView.class);
 
         redirQualifier = cfg.has("http.redir.errors")
             ? spy.subchain(
@@ -600,11 +605,10 @@ public class HttpModule extends AgentModule {
      *         {@code PEER}, {@code PROTO}, {@code UA}, {@code REQ_SIZE}; absent values are not put
      */
     public SpyProcessor servletRequest() {
-        final Dyn dyn = ctx.dyn();
+        final DynView<ServletRequestView> view = ctx.dyn().view(ServletRequestView.class);
         return rec -> {
-            Object req = rec.get(F_REQ);
-            if (req != null) {
-                ServletRequestView v = dyn.as(ServletRequestView.class, req);
+            ServletRequestView v = view.of(rec.get(F_REQ));
+            if (v != null) {
                 put(rec, F_METHOD, v.getMethod());
                 put(rec, F_URI, v.getRequestURI());
                 put(rec, F_SCHEME, v.getScheme());
@@ -1225,10 +1229,9 @@ public class HttpModule extends AgentModule {
         if (exchange == null) {
             return null;
         }
-        Dyn dyn = ctx.dyn();
         Object x = exchange;
         for (int i = 0; i < MAX_UNWRAP && EXCHANGE_DECORATOR.is(x); i++) {
-            Object d = dyn.as(DecoratorView.class, x).getDelegate();
+            Object d = decoratorView.of(x).getDelegate();
             if (d == null) {
                 break;
             }
@@ -1237,8 +1240,8 @@ public class HttpModule extends AgentModule {
         if (registry.get(x) != null) {
             return x;
         }
-        Object nat = messages.nativeRequest(EXCHANGE.is(x) ? dyn.as(ExchangeView.class, x).getRequest()
-            : dyn.get(x, "request"));
+        Object nat = messages.nativeRequest(EXCHANGE.is(x) ? exchangeView.of(x).getRequest()
+            : ctx.dyn().get(x, "request"));
         return nat != null ? nat : x;
     }
 

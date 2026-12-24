@@ -17,6 +17,7 @@
 package com.jitlogic.zorka.instrument.messaging.kafka;
 
 import com.jitlogic.zorka.api.Dyn;
+import com.jitlogic.zorka.api.DynView;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.ProbeGroup;
 import com.jitlogic.zorka.api.Spy;
@@ -101,6 +102,10 @@ final class KafkaClientProbes {
     private final Spy spy;
     private final Tracer tracer;
     private final Dyn dyn;
+    private final DynView<Object> recordsField;
+    private final DynView<Object> topicField;
+    private final DynView<Object> headersField;
+    private final DynView<KafkaMetadataView> metadataView;
 
     /** The publish Span key {@code KAFKA_SEND_BEGIN} made on this thread inside the current outermost {@code send}. */
     private final ThreadLocal<Object> slot = new ThreadLocal<Object>();
@@ -113,6 +118,10 @@ final class KafkaClientProbes {
         this.spy = ctx.spy();
         this.tracer = ctx.tracer();
         this.dyn = ctx.dyn();
+        this.recordsField = dyn.fieldView("records");
+        this.topicField = dyn.fieldView("topic");
+        this.headersField = dyn.fieldView("headers");
+        this.metadataView = dyn.view(KafkaMetadataView.class);
     }
 
     /** The value of the send slot of the calling thread (tests). */
@@ -211,8 +220,7 @@ final class KafkaClientProbes {
             labels.process(rec);
             rec.put(COUNT, 0);
             try {
-                Object ret = rec.get("RET");
-                Object records = ret != null ? dyn.field(ret, "records") : null;
+                Object records = recordsField.of(rec.get("RET"));
                 if (!(records instanceof Map) || ((Map<?, ?>) records).isEmpty()) {
                     return rec;
                 }
@@ -221,7 +229,7 @@ final class KafkaClientProbes {
                 for (Map.Entry<?, ?> e : ((Map<?, ?>) records).entrySet()) {
                     Object recs = e.getValue();
                     int n = recs instanceof Collection ? ((Collection<?>) recs).size() : 0;
-                    Object topic = n > 0 ? dyn.field(e.getKey(), "topic") : null;
+                    Object topic = n > 0 ? topicField.of(e.getKey()) : null;
                     if (topic instanceof String) {
                         String label = MessagingDestinations.label((String) topic, replies.isReply((String) topic), false);
                         mm.consumed().add(n, SYSTEM, "poll", label, (String) group);
@@ -246,13 +254,12 @@ final class KafkaClientProbes {
         return rec -> {
             List<Object> headers = new ArrayList<Object>();
             try {
-                Object ret = rec.get("RET");
-                Object records = ret != null ? dyn.field(ret, "records") : null;
+                Object records = recordsField.of(rec.get("RET"));
                 if (records instanceof Map) {
                     for (Object recs : ((Map<?, ?>) records).values()) {
                         if (recs instanceof Collection) {
                             for (Object r : (Collection<?>) recs) {
-                                Object h = dyn.field(r, "headers");
+                                Object h = headersField.of(r);
                                 if (h != null) {
                                     headers.add(h);
                                 }
@@ -449,7 +456,7 @@ final class KafkaClientProbes {
                 return rec;
             }
             try {
-                KafkaMetadataView m = dyn.as(KafkaMetadataView.class, meta);
+                KafkaMetadataView m = metadataView.of(meta);
                 Object offset = m.offset();
                 if (offset instanceof Long && (Long) offset >= 0) {
                     tracer.asyncSpanAttr(key, ATTR_OFFSET, offset);

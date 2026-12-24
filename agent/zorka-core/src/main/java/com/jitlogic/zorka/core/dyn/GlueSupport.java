@@ -56,9 +56,9 @@ public final class GlueSupport {
         }
     }
 
-    /** A local-interface return value: glue again, or the object itself when it implements the interface. */
-    public static Object as(Object obj, GlueContext ctx, Class<?> iface) {
-        return ctx.dyn().as(iface, obj);
+    /** The local-interface return value of method {@code idx}: glue again, or the object itself when it implements the interface. */
+    public static Object as(Object obj, GlueContext ctx, int idx) {
+        return ctx.result(idx).of(obj);
     }
 
     public static boolean unboxBoolean(Object o) {

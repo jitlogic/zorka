@@ -18,6 +18,7 @@ package com.jitlogic.zorka.instrument.messaging.kafka;
 
 import com.jitlogic.zorka.api.CarrierAccess;
 import com.jitlogic.zorka.api.Dyn;
+import com.jitlogic.zorka.api.DynView;
 
 import java.nio.charset.StandardCharsets;
 
@@ -32,15 +33,19 @@ import java.nio.charset.StandardCharsets;
 public final class KafkaHeadersCarrier implements CarrierAccess {
 
     private final Dyn dyn;
+    private final DynView<KafkaHeadersView> headersView;
+    private final DynView<KafkaHeaderView> headerView;
 
     public KafkaHeadersCarrier(Dyn dyn) {
         this.dyn = dyn;
+        this.headersView = dyn.view(KafkaHeadersView.class);
+        this.headerView = dyn.view(KafkaHeaderView.class);
     }
 
     @Override
     public String get(Object carrier, String name) {
-        KafkaHeadersView headers = dyn.as(KafkaHeadersView.class, carrier);
-        KafkaHeaderView header = headers != null ? dyn.as(KafkaHeaderView.class, headers.lastHeader(name)) : null;
+        KafkaHeadersView headers = headersView.of(carrier);
+        KafkaHeaderView header = headers != null ? headerView.of(headers.lastHeader(name)) : null;
         byte[] value = header != null ? header.value() : null;
         return value != null ? new String(value, StandardCharsets.UTF_8) : null;
     }

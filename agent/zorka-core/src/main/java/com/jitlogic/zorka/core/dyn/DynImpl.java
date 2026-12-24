@@ -17,6 +17,7 @@
 package com.jitlogic.zorka.core.dyn;
 
 import com.jitlogic.zorka.api.Dyn;
+import com.jitlogic.zorka.api.DynView;
 import com.jitlogic.zorka.common.util.ObjectInspector;
 import com.jitlogic.zorka.common.util.ReflectionCache;
 import com.jitlogic.zorka.common.util.ThrowableUtil;
@@ -89,9 +90,8 @@ public final class DynImpl implements Dyn {
     /** Null: no glue, the Proxy only. */
     private final GlueMaker glueMaker;
 
-    /** Glue factories per interface, each a {@link ClassValue} of the receiver class. */
-    private final ConcurrentMap<Class<?>, ClassValue<GlueFactory>> glues =
-            new ConcurrentHashMap<Class<?>, ClassValue<GlueFactory>>();
+    /** Glue factories per interface and receiver class, shared by {@link #as} and the handles of {@link #view}. */
+    private final ConcurrentMap<Class<?>, GlueFactories> glues = new ConcurrentHashMap<Class<?>, GlueFactories>();
 
     /**
      * @param warnings receives each warning (see {@link Dyn})
@@ -243,16 +243,63 @@ public final class DynImpl implements Dyn {
         ReflectionCache.Entry e = null;
         try {
             e = cache.instanceField(obj.getClass(), name);
-            if (e.usable()) {
-                return e.field().get(obj);
-            }
-            if (e.reason() == ReflectionCache.Reason.MISSING) {
-                cache.warnOnce(e, "No field " + name + " in " + obj.getClass().getName());
-            }
+            return read(e, obj, name);
         } catch (Exception | LinkageError ex) {
-            warnOnce(e, "Cannot read field " + name + " of " + obj.getClass().getName() + ": " + ex);
+            return unreadable(e, obj, name, ex);
+        }
+    }
+
+    /** The value of the field looked up as {@code e}; a missing one gives null with one warning. */
+    private Object read(ReflectionCache.Entry e, Object obj, String name) throws IllegalAccessException {
+        if (e.usable()) {
+            return e.field().get(obj);
+        }
+        if (e.reason() == ReflectionCache.Reason.MISSING) {
+            cache.warnOnce(e, "No field " + name + " in " + obj.getClass().getName());
         }
         return null;
+    }
+
+    private Object unreadable(ReflectionCache.Entry e, Object obj, String name, Throwable ex) {
+        warnOnce(e, "Cannot read field " + name + " of " + obj.getClass().getName() + ": " + ex);
+        return null;
+    }
+
+    @Override
+    public DynView<Object> fieldView(String name) {
+        return new FieldView(name);
+    }
+
+    /** Handle of {@link #field}. */
+    private final class FieldView extends PerClass.Cached<ReflectionCache.Entry> implements DynView<Object> {
+
+        private final String name;
+
+        FieldView(final String name) {
+            super(new PerClass.Table<ReflectionCache.Entry>() {
+                @Override
+                ReflectionCache.Entry find(Class<?> receiver) {
+                    return cache.instanceField(receiver, name);
+                }
+            });
+            this.name = name;
+        }
+
+        @Override
+        public Object of(Object obj) {
+            if (obj == null || name == null) {
+                return null;
+            }
+            ReflectionCache.Entry e = null;
+            try {
+                Class<?> c = obj.getClass();
+                PerClass<ReflectionCache.Entry> p = cached(c);
+                e = (p != null ? p : lookup(c)).value;
+                return read(e, obj, name);
+            } catch (Exception | LinkageError ex) {
+                return unreadable(e, obj, name, ex);
+            }
+        }
     }
 
     @Override
@@ -316,51 +363,107 @@ public final class DynImpl implements Dyn {
         if (iface.isInstance(obj)) {
             return (T) obj;
         }
+        check(iface);
+        return (T) glues(iface).get(obj.getClass()).value.wrap(obj);
+    }
+
+    private void check(Class<?> iface) {
         String msg = interfaceChecks.get(iface);
         if (!msg.isEmpty()) {
             throw new IllegalArgumentException(msg);
         }
-        return (T) glue(iface, obj);
+    }
+
+    @Override
+    public <T> DynView<T> view(Class<T> iface) {
+        check(iface);
+        return new View<T>(iface);
+    }
+
+    /** Handle of {@link #as}. */
+    private final class View<T> extends PerClass.Cached<GlueFactory> implements DynView<T> {
+
+        private final Class<T> iface;
+
+        View(Class<T> iface) {
+            super(glues(iface));
+            this.iface = iface;
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public T of(Object obj) {
+            if (obj == null) {
+                return null;
+            }
+            Class<?> c = obj.getClass();
+            PerClass<GlueFactory> p = cached(c); // never a class that implements iface: those do not get to lookup
+            if (p == null) {
+                if (iface.isInstance(obj)) {
+                    return (T) obj;
+                }
+                p = lookup(c);
+            }
+            return (T) p.value.wrap(obj);
+        }
     }
 
     /**
-     * Last step of {@link #as}: an object of {@code iface} that forwards to {@code obj}. The interface has passed
-     * the check: generated glue, or the {@link Proxy} when glue is off or cannot be built.
+     * The interface methods (by index) that have warned for one receiver class. Threads that meet a class at the same
+     * time may each build its glue; one is kept, but all of them report here.
      */
-    Object glue(Class<?> iface, Object obj) {
-        if (glueMaker == null) {
-            return proxy(iface, obj);
-        }
-        ClassValue<GlueFactory> factories = glues.get(iface);
+    Set<Integer> warned(Class<?> iface, Class<?> receiver) {
+        return glues(iface).warned.get(receiver);
+    }
+
+    private GlueFactories glues(Class<?> iface) {
+        GlueFactories factories = glues.get(iface);
         if (factories == null) {
             glues.putIfAbsent(iface, new GlueFactories(iface));
             factories = glues.get(iface);
         }
-        return factories.get(obj.getClass()).wrap(obj);
+        return factories;
     }
 
-    /** Builds the factory of one (interface, receiver class), once; a Proxy factory when no glue can be built. */
-    private final class GlueFactories extends ClassValue<GlueFactory> {
+    /**
+     * Makes the objects of {@code iface}, which has passed the check, that forward to one receiver class: generated
+     * glue, or the {@link Proxy} when glue is off or cannot be built.
+     */
+    private final class GlueFactories extends PerClass.Table<GlueFactory> {
+
+        /** In {@link #warned}: the glue itself could not be built. */
+        private static final int BUILD = -1;
 
         private final Class<?> iface;
+
+        private final ClassValue<Set<Integer>> warned = new ClassValue<Set<Integer>>() {
+            @Override
+            protected Set<Integer> computeValue(Class<?> receiver) {
+                return ConcurrentHashMap.newKeySet(4);
+            }
+        };
 
         GlueFactories(Class<?> iface) {
             this.iface = iface;
         }
 
         @Override
-        protected GlueFactory computeValue(Class<?> receiver) {
-            try {
-                return glueMaker.build(DynImpl.this, iface, receiver);
-            } catch (Exception | LinkageError e) {
-                warn("Cannot generate glue of " + iface.getName() + " for " + receiver.getName() + ", using a proxy: " + e);
-                return new GlueFactory() {
-                    @Override
-                    public Object wrap(Object o) {
-                        return proxy(iface, o);
+        GlueFactory find(Class<?> receiver) {
+            if (glueMaker != null) {
+                try {
+                    return glueMaker.build(DynImpl.this, iface, receiver);
+                } catch (Exception | LinkageError e) {
+                    if (warned.get(receiver).add(BUILD)) {
+                        warn("Cannot generate glue of " + iface.getName() + " for " + receiver.getName() + ", using a proxy: " + e);
                     }
-                };
+                }
             }
+            return new GlueFactory() {
+                @Override
+                public Object wrap(Object o) {
+                    return proxy(iface, o);
+                }
+            };
         }
     }
 

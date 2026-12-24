@@ -20,6 +20,7 @@ package com.jitlogic.zorka.instrument.apache;
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.AttrCopy;
 import com.jitlogic.zorka.api.Dyn;
+import com.jitlogic.zorka.api.DynView;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
@@ -60,14 +61,14 @@ public class CatalinaModule extends AgentModule {
     private void instrument(HttpModule http) {
         Spy spy = ctx.spy();
         Tracer tracer = ctx.tracer();
-        final Dyn dyn = ctx.dyn();
+        final DynView<CatalinaRequestView> request = ctx.dyn().view(CatalinaRequestView.class);
         // a recycled connector Request: an open key is a redispatch only while the request has its async context
         AsyncProbe redispatch = rec -> {
-            CatalinaRequestView req = dyn.as(CatalinaRequestView.class, rec.get(F_REQ));
+            CatalinaRequestView req = request.of(rec.get(F_REQ));
             return req != null && req.getAsyncContextInternal() != null;
         };
         AsyncProbe started = rec -> {
-            CatalinaRequestView req = dyn.as(CatalinaRequestView.class, rec.get(F_REQ));
+            CatalinaRequestView req = request.of(rec.get(F_REQ));
             return req != null && Boolean.TRUE.equals(req.isAsyncStarted());
         };
         // Null slots are skipped by the agent.
@@ -120,8 +121,9 @@ public class CatalinaModule extends AgentModule {
 
     /** {@code REDIRECT} from the Location of the coyote response's {@code MimeHeaders}. */
     private static SpyProcessor redirect(final Dyn dyn, final HttpModule http) {
+        final DynView<MimeHeadersView> mimeHeaders = dyn.view(MimeHeadersView.class);
         return rec -> {
-            MimeHeadersView mh = dyn.as(MimeHeadersView.class,
+            MimeHeadersView mh = mimeHeaders.of(
                 dyn.get(rec.get(F_RESP), "coyoteResponse", "mimeHeaders"));
             http.location(rec, mh != null ? mh.getHeader("Location") : null);
             return rec;

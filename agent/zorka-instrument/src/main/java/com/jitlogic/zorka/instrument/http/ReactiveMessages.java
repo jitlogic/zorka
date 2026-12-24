@@ -17,6 +17,7 @@
 package com.jitlogic.zorka.instrument.http;
 
 import com.jitlogic.zorka.api.Dyn;
+import com.jitlogic.zorka.api.DynView;
 import com.jitlogic.zorka.instrument.TypeCheck;
 
 import java.util.Locale;
@@ -58,9 +59,23 @@ public final class ReactiveMessages {
     };
 
     private final Dyn dyn;
+    private final DynView<DecoratorView> decoratorView;
+    private final DynView<NativeRequestView> requestView;
+    private final DynView<NativeResponseView> responseView;
+    private final DynView<HttpMessageView> messageView;
+    private final DynView<HttpHeadersView> headersView;
+    private final DynView<MediaTypeView> mediaTypeView;
+    private final DynView<DataBufferView> bufferView;
 
     public ReactiveMessages(Dyn dyn) {
         this.dyn = dyn;
+        this.decoratorView = dyn.view(DecoratorView.class);
+        this.requestView = dyn.view(NativeRequestView.class);
+        this.responseView = dyn.view(NativeResponseView.class);
+        this.messageView = dyn.view(HttpMessageView.class);
+        this.headersView = dyn.view(HttpHeadersView.class);
+        this.mediaTypeView = dyn.view(MediaTypeView.class);
+        this.bufferView = dyn.view(DataBufferView.class);
     }
 
     /** @return the message under at most {@code max} decorators ({@code getDelegate()}, or any {@code delegate}) */
@@ -71,7 +86,7 @@ public final class ReactiveMessages {
             if (k == Kind.REQUEST || k == Kind.RESPONSE) {
                 break;
             }
-            Object d = k == Kind.DECORATOR ? dyn.as(DecoratorView.class, m).getDelegate() : dyn.get(m, "delegate");
+            Object d = k == Kind.DECORATOR ? decoratorView.of(m).getDelegate() : dyn.get(m, "delegate");
             if (d == null || d == m) {
                 break;
             }
@@ -84,7 +99,7 @@ public final class ReactiveMessages {
     public Object undecoratedResponse(Object message, int max) {
         Object m = message;
         for (int i = 0; i < max && RESPONSE_DECORATOR.is(m); i++) {
-            Object d = dyn.as(DecoratorView.class, m).getDelegate();
+            Object d = decoratorView.of(m).getDelegate();
             if (d == null) {
                 break;
             }
@@ -100,7 +115,7 @@ public final class ReactiveMessages {
         }
         switch (KINDS.get(message.getClass())) {
             case REQUEST:
-                return dyn.as(NativeRequestView.class, message).getNativeRequest();
+                return requestView.of(message).getNativeRequest();
             case RESPONSE:
                 return null;
             default:
@@ -115,7 +130,7 @@ public final class ReactiveMessages {
         }
         switch (KINDS.get(message.getClass())) {
             case RESPONSE:
-                return dyn.as(NativeResponseView.class, message).getNativeResponse();
+                return responseView.of(message).getNativeResponse();
             case REQUEST:
                 return null;
             default:
@@ -125,8 +140,8 @@ public final class ReactiveMessages {
 
     /** @return the {@code HttpHeaders} of an {@code HttpMessage}, or null */
     HttpHeadersView headers(Object message) {
-        HttpMessageView m = dyn.as(HttpMessageView.class, message);
-        return m != null ? dyn.as(HttpHeadersView.class, m.getHeaders()) : null;
+        HttpMessageView m = messageView.of(message);
+        return m != null ? headersView.of(m.getHeaders()) : null;
     }
 
     /** @return {@code type/subtype} of the {@code Content-Type} of an {@code HttpMessage}, lower-cased; or null */
@@ -136,7 +151,7 @@ public final class ReactiveMessages {
 
     /** @return {@code type/subtype} of the {@code Content-Type}, lower-cased; or null */
     String mediaType(HttpHeadersView headers) {
-        MediaTypeView ct = headers != null ? dyn.as(MediaTypeView.class, headers.getContentType()) : null;
+        MediaTypeView ct = headers != null ? mediaTypeView.of(headers.getContentType()) : null;
         Object type = ct != null ? ct.getType() : null;
         Object sub = type != null ? ct.getSubtype() : null;
         if ("json".equals(sub) && "application".equals(type)) {
@@ -147,6 +162,6 @@ public final class ReactiveMessages {
 
     /** @return {@code readableByteCount()} of a {@code DataBuffer}, or null */
     public Object size(Object buffer) {
-        return buffer != null ? dyn.as(DataBufferView.class, buffer).readableByteCount() : null;
+        return buffer != null ? bufferView.of(buffer).readableByteCount() : null;
     }
 }

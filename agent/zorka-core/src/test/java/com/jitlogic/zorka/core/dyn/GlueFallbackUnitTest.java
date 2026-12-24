@@ -21,7 +21,10 @@ import org.junit.Test;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.*;
 
@@ -48,7 +51,7 @@ public class GlueFallbackUnitTest {
         }
     }
 
-    private final List<String> warnings = new ArrayList<String>();
+    private final List<String> warnings = Collections.synchronizedList(new ArrayList<String>());
 
     private void assertFallsBackOnce(DynImpl dyn, String cause) {
         Receiver first = new Receiver("first");
@@ -78,5 +81,38 @@ public class GlueFallbackUnitTest {
         assertFallsBackOnce(new DynImpl(warnings::add, (dyn, iface, receiver) -> {
             throw new ClassFormatError("forced");
         }), "forced");
+    }
+
+    // ---- two threads build the glue of one class at the same time ----
+
+    public interface Lacking {
+        String missing();
+    }
+
+    private void assertOneWarningOfTwoBuilds(DynImpl.GlueMaker maker, String cause) throws Exception {
+        final CyclicBarrier both = new CyclicBarrier(2);
+        final DynImpl dyn = new DynImpl(warnings::add, (d, iface, receiver) -> {
+            both.await(10, TimeUnit.SECONDS);
+            return maker.build(d, iface, receiver);
+        });
+        Thread other = new Thread(() -> dyn.as(Lacking.class, new Receiver("other")));
+        other.start();
+        dyn.as(Lacking.class, new Receiver("this"));
+        other.join();
+        assertEquals(warnings.toString(), 1, warnings.size());
+        // a barrier that timed out leaves one warning too, with another cause
+        assertTrue(warnings.get(0), warnings.get(0).contains(cause));
+    }
+
+    @Test
+    public void testMissingMethodIsReportedOnceByRacingBuilds() throws Exception {
+        assertOneWarningOfTwoBuilds(GlueBuilder::build, "missing");
+    }
+
+    @Test
+    public void testFailingBuildIsReportedOnceByRacingBuilds() throws Exception {
+        assertOneWarningOfTwoBuilds((dyn, iface, receiver) -> {
+            throw new IllegalStateException("forced");
+        }, "forced");
     }
 }

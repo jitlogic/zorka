@@ -17,6 +17,7 @@
 package com.jitlogic.zorka.instrument.http;
 
 import com.jitlogic.zorka.api.Dyn;
+import com.jitlogic.zorka.api.DynView;
 import com.jitlogic.zorka.instrument.TypeCheck;
 
 import java.lang.reflect.Method;
@@ -37,9 +38,11 @@ public final class HandlerNames {
         };
 
     private final Dyn dyn;
+    private final DynView<HandlerMethodView> handlerMethod;
 
     public HandlerNames(Dyn dyn) {
         this.dyn = dyn;
+        this.handlerMethod = dyn.view(HandlerMethodView.class);
     }
 
     /**
@@ -50,7 +53,7 @@ public final class HandlerNames {
         Object type;
         Object method;
         if (HANDLER_METHOD.is(handler)) {
-            HandlerMethodView v = dyn.as(HandlerMethodView.class, handler);
+            HandlerMethodView v = handlerMethod.of(handler);
             type = v.getBeanType();
             method = v.getMethod();
         } else {

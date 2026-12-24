@@ -19,6 +19,7 @@ package com.jitlogic.zorka.instrument.http;
 
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.Dyn;
+import com.jitlogic.zorka.api.DynView;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
@@ -83,6 +84,8 @@ public class SpringMvcModule extends AgentModule {
 
     private final HttpModule http;
     private final Dyn dyn;
+    private final DynView<DispatchRequestView> requestView;
+    private final DynView<HandlerChainView> chainView;
     private final HandlerNames handlerNames;
     private final ThreadLocal<SendGroup> sendGroup = new ThreadLocal<SendGroup>();
 
@@ -90,6 +93,8 @@ public class SpringMvcModule extends AgentModule {
         super(ctx);
         http = ctx.require(HttpModule.class);
         dyn = ctx.dyn();
+        requestView = dyn.view(DispatchRequestView.class);
+        chainView = dyn.view(HandlerChainView.class);
         handlerNames = new HandlerNames(dyn);
         handler();
         exception();
@@ -165,7 +170,7 @@ public class SpringMvcModule extends AgentModule {
         return rec -> {
             try {
                 Object chain = rec.get(CHAIN);
-                DispatchRequestView view = dyn.as(DispatchRequestView.class, rec.get(REQ));
+                DispatchRequestView view = requestView.of(rec.get(REQ));
                 if (chain == null || view == null || !"REQUEST".equals(dispatcherType(view))) {
                     return rec;
                 }
@@ -173,7 +178,7 @@ public class SpringMvcModule extends AgentModule {
                 if (pattern != null) {
                     http.setServerRoute(pattern.toString());
                 }
-                String function = handlerNames.functionName(dyn.as(HandlerChainView.class, chain).getHandler());
+                String function = handlerNames.functionName(chainView.of(chain).getHandler());
                 if (function != null) {
                     http.setServerAttr("code.function.name", function);
                 }
@@ -402,7 +407,7 @@ public class SpringMvcModule extends AgentModule {
 
     /** @return true for a {@code REQUEST} or an {@code ASYNC} dispatch (an unknown type is neither) */
     private boolean requestOrAsync(Object req) {
-        DispatchRequestView view = dyn.as(DispatchRequestView.class, req);
+        DispatchRequestView view = requestView.of(req);
         String type = view != null ? dispatcherType(view) : null;
         return "REQUEST".equals(type) || "ASYNC".equals(type);
     }

@@ -16,6 +16,7 @@
 
 package com.jitlogic.zorka.core.test.dyn;
 
+import com.jitlogic.zorka.api.DynView;
 import com.jitlogic.zorka.common.util.ReflectionCache;
 import com.jitlogic.zorka.core.dyn.DynImpl;
 import com.jitlogic.zorka.core.spy.plugins.AttrCopyProcessor;
@@ -202,6 +203,40 @@ public class DynClassLoadingUnitTest {
 
         assertNull("the receiver's loader is still reachable from Dyn", ref.get());
         assertTrue(warnings.toString(), warnings.isEmpty());
+    }
+
+    /** Handles live as long as the agent: caching the last receiver class must not keep an undeployed application. */
+    @Test
+    public void testLoaderIsCollectableWhileHandlesThatCachedItAreHeld() throws Exception {
+        DynView<Barred> view = dyn.view(Barred.class);
+        DynView<Object> field = dyn.fieldView("absent");
+        WeakReference<ClassLoader> ref = readInThrowawayLoader(view, field);
+
+        for (int i = 0; i < 20 && ref.get() != null; i++) {
+            System.gc();
+            Thread.sleep(50);
+        }
+
+        assertNull("the receiver's loader is still reachable from a handle", ref.get());
+        // the handles still work
+        assertEquals("fine", view.of(new FineToo()).bar());
+        assertNull(field.of(new FineToo()));
+    }
+
+    public static class FineToo {
+        public String bar() {
+            return "fine";
+        }
+    }
+
+    private WeakReference<ClassLoader> readInThrowawayLoader(DynView<Barred> view, DynView<Object> field) throws Exception {
+        RecordingClassLoader loader = new RecordingClassLoader(getClass().getClassLoader());
+        Object target = loader.define("fake.Fine", fineBytes()).getDeclaredConstructor().newInstance();
+        for (int i = 0; i < 2; i++) {
+            assertEquals("fine", view.of(target).bar());
+            assertNull(field.of(target));
+        }
+        return new WeakReference<ClassLoader>(loader);
     }
 
     // ---- LinkageError -----------------------------------------------------------------------------------------

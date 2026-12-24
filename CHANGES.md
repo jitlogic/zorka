@@ -198,6 +198,9 @@ Zorka 3.0.0 (unreleased)
   WebClient, body codecs, Undertow): requests, exchanges, messages and headers are read through generated glue, a client
   URL is parsed once, the native request of a reactive message is looked up once, and request registries are asked
   without a weak reference per lookup; behaviour is the same;
+* less agent CPU per message and request in the `kafka` and `rabbit` Probes and in the HTTP server Probes: the generated
+  glue of an application object is found through a handle that each Probe holds, not looked up on every call; behaviour
+  is the same, except that a problem of an application class is reported once also when several threads meet it first;
 * Module `apache/camel` for Camel 4 (Probe Group `camel`, key `camel.instrument`, default yes): one `integration` trace per
   exchange in a route, open until the exchange is completed (also on another thread), a sub-Span per endpoint send with
   the URI's scheme only, the redelivery count, the metric `integration.route.duration` and the Zabbix template
@@ -347,8 +350,9 @@ Zorka 3.0.0 (unreleased)
   those of spring-retry are;
 * Hystrix (`libs/hystrix`) belongs to Probe Group `resilience` and obeys `resilience.instrument`; its `breaker` Spans get
   `breaker.state` and `breaker.outcome`, and its commands are counted in `breaker.calls`;
-* Extension API 1.2: `Spy.onAnnotations` passes the annotations of one package, with their values, and the parameter names
-  of each method to a handler that returns spy definitions for it; `Spy.instance` creates a definition without probes;
+* Extension API 1.2: `Dyn.view` and `Dyn.fieldView` make handles for `Dyn.as` and `Dyn.field` on hot paths;
+  `Spy.onAnnotations` passes the annotations of one package, with their values, and the parameter names of each method
+  to a handler that returns spy definitions for it; `Spy.instance` creates a definition without probes;
   `Tracer.traceBeginIfNone` begins a Span unless the method has one; `Tracer.traceErrorExpected` keeps an expected
   exception from marking the method's Span as an error, in the agent and in zico (`TRACE_END` flag 0x4000; an older
   zico still shows such a Span as failed);

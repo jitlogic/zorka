@@ -18,6 +18,7 @@ package com.jitlogic.zorka.instrument.messaging.kafka;
 
 import com.jitlogic.zorka.api.CounterMetric;
 import com.jitlogic.zorka.api.Dyn;
+import com.jitlogic.zorka.api.DynView;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.ProbeGroup;
 import com.jitlogic.zorka.api.Spy;
@@ -105,6 +106,9 @@ final class SpringKafkaProbes {
     private final Spy spy;
     private final Tracer tracer;
     private final Dyn dyn;
+    private final DynView<KafkaRecordView> recordView;
+    private final DynView<KafkaHeadersView> headersView;
+    private final DynView<Object> groupField;
     private final KafkaHeadersCarrier carrier;
     private final KafkaAttempts attempts = new KafkaAttempts();
     private final CounterMetric failedAttempts;
@@ -131,6 +135,9 @@ final class SpringKafkaProbes {
         this.spy = ctx.spy();
         this.tracer = ctx.tracer();
         this.dyn = ctx.dyn();
+        this.recordView = dyn.view(KafkaRecordView.class);
+        this.headersView = dyn.view(KafkaHeadersView.class);
+        this.groupField = dyn.fieldView("consumerGroupId");
         this.carrier = new KafkaHeadersCarrier(dyn);
         this.failedAttempts = group.metrics().counter("messaging.kafka.listener.failed_attempts", "{attempt}",
             "messaging.kafka.failed_attempts", MessagingMetrics.DESTINATION, MessagingMetrics.GROUP, ERROR_TYPE_ATTR);
@@ -282,7 +289,7 @@ final class SpringKafkaProbes {
 
     /** The consumer group of the container's {@code ListenerConsumer} in {@code THIS}. */
     private String groupOf(Object listenerConsumer) {
-        return string(dyn.field(listenerConsumer, "consumerGroupId"));
+        return string(groupField.of(listenerConsumer));
     }
 
     /** Reads the reply topic header of a record's headers (or a view of them) into the registry. */
@@ -307,13 +314,12 @@ final class SpringKafkaProbes {
             }
             String key = null;
             try {
-                Object r = rec.get(RECORD);
-                KafkaRecordView v = r != null ? dyn.as(KafkaRecordView.class, r) : null;
+                KafkaRecordView v = recordView.of(rec.get(RECORD));
                 if (v != null) {
                     String topic = v.topic();
                     long offset = v.offset();
                     int partition = v.partition();
-                    KafkaHeadersView headers = dyn.as(KafkaHeadersView.class, v.headers());
+                    KafkaHeadersView headers = headersView.of(v.headers());
                     registerReplyTopic(headers);
                     if (dtrace && headers != null) {
                         contextHeaders(rec, headers);
@@ -364,7 +370,7 @@ final class SpringKafkaProbes {
                         }
                         KafkaRecordView v;
                         try {
-                            v = dyn.as(KafkaRecordView.class, o);
+                            v = recordView.of(o);
                             String t = v.topic();
                             if (count == 0) {
                                 topic = t;
@@ -498,8 +504,7 @@ final class SpringKafkaProbes {
 
     /** The label of the topic of the record in {@code RECORD}. */
     private String topicLabel(Map<String, Object> rec) {
-        Object r = rec.get(RECORD);
-        KafkaRecordView v = r != null ? dyn.as(KafkaRecordView.class, r) : null;
+        KafkaRecordView v = recordView.of(rec.get(RECORD));
         return v != null ? label(v.topic()) : null;
     }
 

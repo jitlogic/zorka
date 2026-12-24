@@ -171,6 +171,20 @@ class, with no reflection on the call path). The rules:
 
 * An interface presents methods only. A private field is read with `Dyn.field`, which uses cached reflection.
 
+On a hot path, do not call `as` for every request: make a handle once with `Dyn.view(Iface.class)`, keep it in a final
+field (or in a final local variable that the processor captures), and call its `of(obj)`:
+
+```java
+private final DynView<SampleRequest> request = ctx.dyn().view(SampleRequest.class);
+// in the processor:
+SampleRequest req = request.of(rec.get("REQ"));
+```
+
+`of(obj)` answers as `as(Iface.class, obj)` does. The handle checks the interface when it is made, so a bad interface
+fails there, and it remembers the class of the last object, so it is fastest when the objects are mostly of one class.
+It is safe for use by several threads and does not keep an undeployed application in memory. `Dyn.fieldView(name)` is
+the same for `Dyn.field`. Handles exist since Extension API 1.2.
+
 Fallback: when no glue can be generated for a receiver class, `as` logs one warning ("Cannot generate glue ...,
 using a proxy") and returns a `java.lang.reflect.Proxy` that forwards each call through `Dyn.call`. The Module works,
 more slowly. The interface stays the same.
@@ -182,7 +196,9 @@ more slowly. The interface stays the same.
 
 * One or two reads, private fields, a rarely run processor: `Dyn.call`, `Dyn.field`, `Dyn.each`.
 
-* Several calls on the same object, or code that runs for every request: `Dyn.as`.
+* Several calls on the same object: `Dyn.as`.
+
+* Code that runs for every request: a handle made once with `Dyn.view` (or `Dyn.fieldView` for a private field).
 
 Whatever you choose, application objects are reached only through `Dyn`, paths and `AttrCopy`; a Module never casts
 to an application type, never uses `Class.forName` and never calls reflection of its own. See

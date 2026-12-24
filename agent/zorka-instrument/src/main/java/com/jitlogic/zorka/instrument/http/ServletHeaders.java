@@ -19,6 +19,7 @@ package com.jitlogic.zorka.instrument.http;
 
 import com.jitlogic.zorka.api.CarrierAccess;
 import com.jitlogic.zorka.api.Dyn;
+import com.jitlogic.zorka.api.DynView;
 
 /**
  * Read-only carrier over a javax or jakarta servlet request or response (or any object with
@@ -26,15 +27,16 @@ import com.jitlogic.zorka.api.Dyn;
  */
 final class ServletHeaders implements CarrierAccess {
 
-    private final Dyn dyn;
+    private final DynView<HeaderView> view;
 
     ServletHeaders(Dyn dyn) {
-        this.dyn = dyn;
+        this.view = dyn.view(HeaderView.class);
     }
 
     @Override
     public String get(Object carrier, String name) {
-        Object v = carrier != null ? dyn.as(HeaderView.class, carrier).getHeader(name) : null;
+        HeaderView headers = view.of(carrier);
+        Object v = headers != null ? headers.getHeader(name) : null;
         return v != null ? v.toString() : null;
     }
 

@@ -1,6 +1,7 @@
 package com.jitlogic.zorka.instrument.libs;
 
 import com.jitlogic.zorka.api.Dyn;
+import com.jitlogic.zorka.api.DynView;
 import com.jitlogic.zorka.api.ModuleLog;
 import org.junit.Test;
 
@@ -71,6 +72,16 @@ public class WebSocketSessionsUnitTest {
         public <T> T as(Class<T> iface, Object obj) {
             return null;
         }
+
+        @Override
+        public <T> DynView<T> view(Class<T> iface) {
+            return obj -> null;
+        }
+
+        @Override
+        public DynView<Object> fieldView(String name) {
+            return obj -> null;
+        }
     };
 
     @Test
@@ -121,6 +132,16 @@ public class WebSocketSessionsUnitTest {
             @Override
             public <T> T as(Class<T> iface, Object obj) {
                 return null;
+            }
+
+            @Override
+            public <T> DynView<T> view(Class<T> iface) {
+                return obj -> null;
+            }
+
+            @Override
+            public DynView<Object> fieldView(String name) {
+                return obj -> null;
             }
         };
         WebSocketSessions s = new WebSocketSessions(hostile, log);

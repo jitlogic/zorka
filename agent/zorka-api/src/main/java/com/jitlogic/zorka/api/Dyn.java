@@ -99,4 +99,24 @@ public interface Dyn {
      *                                  unsupported type (a programming error)
      */
     <T> T as(Class<T> iface, Object obj);
+
+    /**
+     * A handle for {@link #as} with one interface: {@code view(iface).of(obj)} answers as {@code as(iface, obj)} does,
+     * with the same warnings, but looks up neither the interface nor (for objects of one class) the class of
+     * {@code obj} on each call. For hot paths: make it once and keep it in a final field.
+     *
+     * @param iface interface to implement, as for {@link #as}
+     * @throws IllegalArgumentException if {@code iface} is not fit for {@link #as}: here, not in {@link DynView#of}
+     * @since 1.2
+     */
+    <T> DynView<T> view(Class<T> iface);
+
+    /**
+     * A handle for {@link #field} with one name: {@code fieldView(name).of(obj)} answers as {@code field(obj, name)}
+     * does, with the same warnings.
+     *
+     * @param name field name
+     * @since 1.2
+     */
+    DynView<Object> fieldView(String name);
 }
