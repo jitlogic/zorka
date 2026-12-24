@@ -61,4 +61,4 @@ The Module is created by its Module Triggers `jakarta.persistence`, `javax.persi
 - Auto-flushes (the partial flushes before a query) are neither counted nor timed.
 - Lock failures have no persistence unit label: no session is known where the exception is built.
 - Hibernate `Statistics` is never enabled: there are no entity, query or second-level cache metrics.
-- Hibernate 5 and older get the `EntityManager` and lock failure Probes only.
+- The Hibernate Probes are tested on Hibernate 6.1 to 7.4 only. On Hibernate 5 their hooks partly match, without a guarantee: early 5.x and older versions have no session counts.

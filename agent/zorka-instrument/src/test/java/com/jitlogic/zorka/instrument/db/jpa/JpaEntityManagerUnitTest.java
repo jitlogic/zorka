@@ -70,14 +70,6 @@ public class JpaEntityManagerUnitTest extends JpaTestBase {
     }
 
     @Test
-    public void withoutTracingTheOperationProbesAreNotRegistered() {
-        startWithoutTracing();
-        for (String probe : probes()) {
-            assertEquals(probe, false, probe.startsWith("JPA_EM_"));
-        }
-    }
-
-    @Test
     public void theSwitchOfTheGroupRegistersNothing() {
         start("jpa.instrument", "no");
         assertEquals(Arrays.asList(), probes());

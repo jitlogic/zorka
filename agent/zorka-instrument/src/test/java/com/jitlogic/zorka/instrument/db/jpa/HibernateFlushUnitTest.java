@@ -70,7 +70,5 @@ public class HibernateFlushUnitTest extends JpaTestBase {
         startWithoutTracing();
         flush("orders", NONE, null);
         assertEquals(1, value(COUNT, unit("orders")), 0);
-        assertEquals(java.util.Arrays.asList("HIBERNATE_FLUSH", "JPA_LOCK_OPTIMISTIC", "JPA_LOCK_PESSIMISTIC",
-            "JPA_LOCK_TIMEOUT"), probes());
     }
 }

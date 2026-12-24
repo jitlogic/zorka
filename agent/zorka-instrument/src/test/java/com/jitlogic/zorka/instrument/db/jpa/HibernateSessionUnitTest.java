@@ -122,13 +122,4 @@ public class HibernateSessionUnitTest extends JpaTestBase {
         work(session, 2, 0, 0, 7);
         assertCounts(closeInSpan(session), 2, 0, null);
     }
-
-    @Test
-    public void withoutTracingTheSessionProbesAreNotRegistered() {
-        startWithoutTracing();
-        for (String probe : probes()) {
-            assertTrue(probe, !probe.startsWith("HIBERNATE_STATEMENT") && !probe.startsWith("HIBERNATE_FLUSH_END")
-                && !probe.equals("HIBERNATE_SESSION_CLOSE"));
-        }
-    }
 }

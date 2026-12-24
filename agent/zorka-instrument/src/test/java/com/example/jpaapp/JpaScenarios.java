@@ -34,9 +34,31 @@ public final class JpaScenarios {
      * Builds a lock exception of the API. {@code kind} is {@code optimistic}, {@code pessimistic} or {@code timeout};
      * {@code constructor} is 0 to 5, one for each of the six constructors.
      */
-    public static Object lockException(String ns, String kind, int constructor, Throwable cause) {
-        return "jakarta".equals(ns) ? JakartaEntities.lockException(kind, constructor, cause)
-            : JavaxEntities.lockException(kind, constructor, cause);
+    public static Object lockException(String ns, String kind, int constructor, Throwable cause)
+        throws ReflectiveOperationException {
+        // looked up with the loader of this class: the exception is instrumented
+        Class<?> type = Class.forName(ns + ".persistence." + lockExceptionName(kind));
+        // by the declared types: the cause may be null
+        Class<?>[][] parameters = {
+            {}, {String.class}, {String.class, Throwable.class}, {Throwable.class},
+            {String.class, Throwable.class, Object.class}, {Object.class}};
+        Object[][] arguments = {
+            {}, {"m"}, {"m", cause}, {cause},
+            {"m", cause, "entity"}, {"entity"}};
+        return type.getConstructor(parameters[constructor]).newInstance(arguments[constructor]);
+    }
+
+    private static String lockExceptionName(String kind) {
+        switch (kind) {
+            case "optimistic":
+                return "OptimisticLockException";
+            case "pessimistic":
+                return "PessimisticLockException";
+            case "timeout":
+                return "LockTimeoutException";
+            default:
+                throw new IllegalArgumentException(kind);
+        }
     }
 
     /** An exception of an application class that extends JPA's; with {@code hostile} its {@code getCause} throws. */
