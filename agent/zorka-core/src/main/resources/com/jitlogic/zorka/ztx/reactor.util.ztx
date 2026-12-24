@@ -22,3 +22,11 @@ reactor.util.retry|RetrySpec|filter|(Ljava/util/function/Predicate;)Lreactor/uti
 reactor.util.retry|RetrySpec|generateCompanion|(Lreactor/core/publisher/Flux;)Lorg/reactivestreams/Publisher;
 reactor.util.retry|RetrySpec|generateCompanion|(Lreactor/core/publisher/Flux;)Lreactor/core/publisher/Flux;
 reactor.util.context|Context3|get|(Ljava/lang/Object;)Ljava/lang/Object;
+reactor.util.concurrent|Queues|ceilingNextPowerOfTwo|(I)I
+reactor.util.concurrent|Queues|get|(I)Ljava/util/function/Supplier;
+reactor.util.concurrent|Queues|unbounded|(I)Ljava/util/function/Supplier;
+reactor.util.concurrent|SpscArrayQueue|offer|(Ljava/lang/Object;)Z
+reactor.util.concurrent|SpscArrayQueue|poll|()Ljava/lang/Object;
+reactor.util.concurrent|SpscLinkedArrayQueue|poll|()Ljava/lang/Object;
+reactor.util.context|Context3|hasKey|(Ljava/lang/Object;)Z
+reactor.util.context|Context3|putAllInto|(Lreactor/util/context/Context;)Lreactor/util/context/Context;

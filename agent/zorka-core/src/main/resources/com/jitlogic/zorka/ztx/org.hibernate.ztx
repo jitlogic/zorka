@@ -1413,3 +1413,12 @@ org.hibernate.validator.internal.util
  Contracts
   assertNotNull|(Ljava/lang/Object;Ljava/lang/String;)V
 org.hibernate.validator.internal.util.logging|Messages_$bundle|beanTypeCannotBeNull|()Ljava/lang/String;
+org.hibernate.validator.internal.metadata.aggregated|ExecutableMetaData$Builder|accepts|(Lorg/hibernate/validator/internal/metadata/raw/ConstrainedElement;)Z
+org.hibernate.validator.internal.util|CollectionHelper|newArrayList|()Ljava/util/ArrayList;
+org.hibernate.validator.internal.util|CollectionHelper|newHashSet|()Ljava/util/HashSet;
+org.hibernate.validator.internal.util|CollectionHelper|toImmutableList|(Ljava/util/List;)Ljava/util/List;
+org.hibernate.validator.internal.util|CollectionHelper|toImmutableMap|(Ljava/util/Map;)Ljava/util/Map;
+org.hibernate.validator.internal.util|CollectionHelper|toImmutableSet|(Ljava/util/Set;)Ljava/util/Set;
+org.hibernate.validator.internal.util|Contracts|assertValueNotNull|(Ljava/lang/Object;Ljava/lang/String;)V
+org.hibernate.validator.internal.util|ExecutableHelper$SimpleMethodFilter|include|(Lcom/fasterxml/classmate/members/RawMethod;)Z
+org.hibernate.validator.internal.util|TypeVariables|isAnnotatedObject|(Ljava/lang/reflect/TypeVariable;)Z

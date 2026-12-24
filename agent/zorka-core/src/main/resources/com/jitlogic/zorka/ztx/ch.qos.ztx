@@ -77,3 +77,11 @@ ch.qos.logback.classic.util|LoggerNameUtil|getSeparatorIndexOf|(Ljava/lang/Strin
 ch.qos.logback.classic|LoggerContext|getLogger|(Ljava/lang/String;)Lch/qos/logback/classic/Logger;
 ch.qos.logback.core.util|ReentryGuardFactory|makeGuard|(Lch/qos/logback/core/util/ReentryGuardFactory$GuardType;)Lch/qos/logback/core/util/ReentryGuard;
 ch.qos.logback.core.util|OptionHelper|getSystemProperty|(Ljava/lang/String;)Ljava/lang/String;
+ch.qos.logback.classic|Level|fromLocationAwareLoggerInteger|(I)Lch/qos/logback/classic/Level;
+ch.qos.logback.classic|Logger|debug|(Ljava/lang/String;Ljava/lang/Object;)V
+ch.qos.logback.classic|Logger|debug|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V
+ch.qos.logback.classic|Logger|isErrorEnabled|(Lorg/slf4j/Marker;)Z
+ch.qos.logback.classic|Logger|log|(Lorg/slf4j/Marker;Ljava/lang/String;ILjava/lang/String;[Ljava/lang/Object;Ljava/lang/Throwable;)V
+ch.qos.logback.classic|Logger|trace|(Ljava/lang/String;Ljava/lang/Object;)V
+ch.qos.logback.classic|Logger|trace|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V
+ch.qos.logback.classic|LoggerContext|getLogger|(Ljava/lang/String;)Lorg/slf4j/Logger;
