@@ -2,6 +2,7 @@ package com.jitlogic.zorka.instrument.libs.resilience4j;
 
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.instrument.test.support.GaugeScrape;
+import com.jitlogic.zorka.instrument.test.support.SpanContexts;
 import org.junit.Test;
 
 import java.util.List;
@@ -136,8 +137,8 @@ public class Resilience4jBreakerUnitTest extends BreakerTestBase {
         assertBreaker(first, "inner", "closed", "success", null);
         assertBreaker(second, "outer", "closed", "error", "java.lang.IllegalStateException");
         // an Async Span is never current: both are children of the request
-        assertChildOf(request, first);
-        assertChildOf(request, second);
+        SpanContexts.assertChild(request, first);
+        SpanContexts.assertChild(request, second);
         assertCounted("inner", 1, 0, 0);
         assertCounted("outer", 0, 1, 0);
         assertIdle();

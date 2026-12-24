@@ -50,7 +50,6 @@ import java.util.concurrent.Callable;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 
@@ -231,13 +230,6 @@ public abstract class R2dbcTestBase {
 
     protected static boolean isError(TraceRecord r) {
         return r.getMarker().hasFlag(TraceMarker.ERROR_MARK);
-    }
-
-    protected static void assertChildOf(TraceRecord parent, TraceRecord child) {
-        assertEquals(parent.getMarker().getDstate().getTraceId1(), child.getMarker().getDstate().getTraceId1());
-        assertEquals(parent.getMarker().getDstate().getTraceId2(), child.getMarker().getDstate().getTraceId2());
-        assertEquals(parent.getMarker().getDstate().getSpanId(), child.getMarker().getDstate().getParentId());
-        assertNotEquals(parent.getMarker().getDstate().getSpanId(), child.getMarker().getDstate().getSpanId());
     }
 
     /** {@code db.client.operation.duration}: label values (and the error type) to the number of calls. */

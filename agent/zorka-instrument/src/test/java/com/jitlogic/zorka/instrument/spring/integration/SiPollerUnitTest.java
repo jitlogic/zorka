@@ -1,5 +1,7 @@
 package com.jitlogic.zorka.instrument.spring.integration;
 
+import com.jitlogic.zorka.instrument.test.support.SpanContexts;
+
 import org.junit.Test;
 import org.springframework.messaging.Message;
 
@@ -23,7 +25,7 @@ public class SiPollerUnitTest extends SiTestBase {
         assertEquals(2, spans().size());
         assertEquals("inbound-channel-adapter", attr(span("files"), TYPE));
         assertNull(ctx(span("files")).getParentIdHex());
-        assertChildOf(span("files"), span("upper"));
+        SpanContexts.assertChild(span("files"), span("upper"));
         assertEquals(1, metric(MESSAGES));
         assertEquals(0, metric(EMPTY));
     }

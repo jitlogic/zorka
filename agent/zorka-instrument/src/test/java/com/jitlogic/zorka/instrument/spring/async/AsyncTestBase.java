@@ -38,7 +38,6 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 
 /**
  * Base of the {@code spring/async} tests that drive real instrumented calls through the fakes of Spring's classes:
@@ -159,12 +158,5 @@ public abstract class AsyncTestBase {
 
     protected static boolean error(TraceRecord r) {
         return r.getMarker().hasFlag(TraceMarker.ERROR_MARK);
-    }
-
-    protected static void assertChild(TraceRecord parent, TraceRecord child) {
-        assertEquals(parent.getMarker().getDstate().getTraceId1(), child.getMarker().getDstate().getTraceId1());
-        assertEquals(parent.getMarker().getDstate().getTraceId2(), child.getMarker().getDstate().getTraceId2());
-        assertEquals(parent.getMarker().getDstate().getSpanId(), child.getMarker().getDstate().getParentId());
-        assertTrue(child.getMarker().getDstate().getSpanId() != 0);
     }
 }

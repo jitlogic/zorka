@@ -237,11 +237,6 @@ public abstract class SiTestBase {
         return r.getMarker().hasFlag(TraceMarker.ERROR_MARK);
     }
 
-    protected static void assertChildOf(TraceRecord parent, TraceRecord child) {
-        assertEquals(ctx(parent).getTraceIdHex(), ctx(child).getTraceIdHex());
-        assertEquals(ctx(parent).getSpanIdHex(), ctx(child).getParentIdHex());
-    }
-
     /** Value of a Zabbix key; 0 when the series is not there. */
     protected long metric(String key) {
         Object v = f.zabbix(key);

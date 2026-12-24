@@ -1,5 +1,7 @@
 package com.jitlogic.zorka.instrument.spring.integration;
 
+import com.jitlogic.zorka.instrument.test.support.SpanContexts;
+
 import org.junit.Test;
 import org.springframework.integration.MessageTimeoutException;
 import org.springframework.messaging.Message;
@@ -55,7 +57,7 @@ public class SiInboundUnitTest extends SiTestBase {
         assertEquals(2, spans().size());
         assertEquals("message-producer", attr(span("in"), TYPE));
         assertNull(ctx(span("in")).getParentIdHex());
-        assertChildOf(span("in"), span("record"));
+        SpanContexts.assertChild(span("in"), span("record"));
     }
 
     @Test
@@ -89,8 +91,8 @@ public class SiInboundUnitTest extends SiTestBase {
         }));
 
         assertEquals(2, spans().size());
-        assertChildOf(spans("http").get(0), span("record"));
-        assertChildOf(spans("http").get(1), span("reply"));
+        SpanContexts.assertChild(spans("http").get(0), span("record"));
+        SpanContexts.assertChild(spans("http").get(1), span("reply"));
     }
 
     @Test

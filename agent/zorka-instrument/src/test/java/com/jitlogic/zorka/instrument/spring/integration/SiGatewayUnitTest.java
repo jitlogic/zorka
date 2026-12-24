@@ -1,5 +1,7 @@
 package com.jitlogic.zorka.instrument.spring.integration;
 
+import com.jitlogic.zorka.instrument.test.support.SpanContexts;
+
 import org.junit.Test;
 import org.springframework.integration.MessageTimeoutException;
 
@@ -26,7 +28,7 @@ public class SiGatewayUnitTest extends SiTestBase {
         assertEquals("gateway", attr(span("orderGateway"), TYPE));
         assertEquals("com.example.siapp.OrderGateway.process", attr(span("orderGateway"), FUNCTION));
         assertFalse(isError(span("orderGateway")));
-        assertChildOf(span("orderGateway"), span("upper"));
+        SpanContexts.assertChild(span("orderGateway"), span("upper"));
         assertEquals(0, metric(TIMEOUTS));
     }
 

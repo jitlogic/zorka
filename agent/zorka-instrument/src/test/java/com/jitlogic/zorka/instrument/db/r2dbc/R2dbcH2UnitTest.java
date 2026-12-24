@@ -17,6 +17,7 @@
 package com.jitlogic.zorka.instrument.db.r2dbc;
 
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
+import com.jitlogic.zorka.instrument.test.support.SpanContexts;
 import org.junit.Test;
 
 import java.util.ArrayList;
@@ -97,7 +98,7 @@ public class R2dbcH2UnitTest extends R2dbcTestBase {
 
         TraceRecord span = failed("BAD SQL", "io.r2dbc.spi.R2dbcBadGrammarException");
         assertEquals("other", attr(span, "db.operation.name"));
-        assertChildOf(request, span);
+        SpanContexts.assertChild(request, span);
     }
 
     @Test

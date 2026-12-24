@@ -17,6 +17,7 @@
 package com.jitlogic.zorka.instrument.spring.async;
 
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
+import com.jitlogic.zorka.instrument.test.support.SpanContexts;
 import org.junit.Assume;
 import org.junit.Test;
 
@@ -98,7 +99,7 @@ public class AsyncModuleUnitTest extends AsyncTestBase {
         assertEquals("adhoc-3", result.get(10, TimeUnit.SECONDS));
         awaitWorker();
         TraceRecord span = onlySpan("async");
-        assertChild(onlySpan("outer"), span);
+        SpanContexts.assertChild(onlySpan("outer"), span);
         assertEquals("Worker.work", attr(span, "code.function.name"));
         assertEquals("workPool", attr(span, "executor.name"));
         Object wait = attr(span, "async.queue.wait");
@@ -132,7 +133,7 @@ public class AsyncModuleUnitTest extends AsyncTestBase {
         assertEquals("done", result.get(10, TimeUnit.SECONDS));
         threads.get(0).join(10000);
         TraceRecord span = onlySpan("async");
-        assertChild(onlySpan("outer"), span);
+        SpanContexts.assertChild(onlySpan("outer"), span);
         assertEquals("Worker.work", attr(span, "code.function.name"));
         assertEquals("workPool", attr(span, "executor.name"));
         assertTrue(attr(span, "async.queue.wait") instanceof Long);
@@ -246,7 +247,7 @@ public class AsyncModuleUnitTest extends AsyncTestBase {
         assertEquals(2, spans.size());
         for (TraceRecord span : spans) {
             assertTrue("" + attr(span, "code.function.name"), error(span));
-            assertChild(onlySpan("outer"), span);
+            SpanContexts.assertChild(onlySpan("outer"), span);
         }
         assertFalse(error(onlySpan("outer")));
     }

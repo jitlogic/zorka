@@ -1,5 +1,7 @@
 package com.jitlogic.zorka.instrument.spring.integration;
 
+import com.jitlogic.zorka.instrument.test.support.SpanContexts;
+
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
@@ -32,8 +34,8 @@ public class SiHandlerUnitTest extends SiTestBase {
         });
 
         assertEquals(3, spans().size());
-        assertChildOf(span("a"), span("b"));
-        assertChildOf(span("a"), span("c"));
+        SpanContexts.assertChild(span("a"), span("b"));
+        SpanContexts.assertChild(span("a"), span("c"));
     }
 
     @Test

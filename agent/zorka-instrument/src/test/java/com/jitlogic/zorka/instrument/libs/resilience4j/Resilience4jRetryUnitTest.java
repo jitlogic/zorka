@@ -2,6 +2,7 @@ package com.jitlogic.zorka.instrument.libs.resilience4j;
 
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.instrument.test.support.GaugeScrape;
+import com.jitlogic.zorka.instrument.test.support.SpanContexts;
 import org.junit.Test;
 
 import java.util.concurrent.Callable;
@@ -140,7 +141,7 @@ public class Resilience4jRetryUnitTest extends BreakerTestBase {
         assertRetry(request, "r", 2, "success");
         assertEquals(describe(), 2, breakers().size());
         for (TraceRecord span : breakers()) {
-            assertChildOf(request, span);
+            SpanContexts.assertChild(request, span);
             assertEquals(null, attr(span, "retry.system"));
         }
         assertCounted("b", 1, 1, 0);

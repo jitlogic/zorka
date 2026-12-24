@@ -17,6 +17,7 @@
 package com.jitlogic.zorka.instrument.db.r2dbc;
 
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
+import com.jitlogic.zorka.instrument.test.support.SpanContexts;
 import org.junit.Test;
 
 import java.util.ArrayList;
@@ -55,7 +56,7 @@ public class R2dbcSpringUnitTest extends R2dbcTestBase {
                 ready(kind, s);
 
                 TraceRecord span = onlySpan();
-                assertChildOf(caller, span);
+                SpanContexts.assertChild(caller, span);
                 assertEquals("database_client", attr(span, "spring.r2dbc.api"));
                 assertNull(attr(span, "spring.data.entity.name"));
             }
@@ -72,7 +73,7 @@ public class R2dbcSpringUnitTest extends R2dbcTestBase {
             io(s, "apply", "subscribe");
             ready(kind, s);
 
-            assertChildOf(caller, onlySpan());
+            SpanContexts.assertChild(caller, onlySpan());
         }
     }
 
@@ -86,7 +87,7 @@ public class R2dbcSpringUnitTest extends R2dbcTestBase {
             TraceRecord subscriber = request(() -> steps(s, "subscribe"));
             ready(kind, s);
 
-            assertChildOf(subscriber, onlySpan());
+            SpanContexts.assertChild(subscriber, onlySpan());
             assertNull(attr(onlySpan(), "spring.r2dbc.api"));
         }
     }

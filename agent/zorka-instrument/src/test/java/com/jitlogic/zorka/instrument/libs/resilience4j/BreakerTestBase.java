@@ -9,6 +9,7 @@ import com.jitlogic.zorka.instrument.BuiltinModules;
 import com.jitlogic.zorka.instrument.db.jdbc.JdbcDispatchBase;
 import com.jitlogic.zorka.instrument.test.support.GaugeScrape;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
+import com.jitlogic.zorka.instrument.test.support.SpanContexts;
 import org.junit.After;
 
 import java.util.ArrayList;
@@ -16,7 +17,6 @@ import java.util.List;
 import java.util.concurrent.Callable;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -94,14 +94,8 @@ public abstract class BreakerTestBase extends JdbcDispatchBase {
     protected TraceRecord onlyBreaker(TraceRecord request) {
         List<TraceRecord> spans = breakers();
         assertEquals(describe(), 1, spans.size());
-        assertChildOf(request, spans.get(0));
+        SpanContexts.assertChild(request, spans.get(0));
         return spans.get(0);
-    }
-
-    protected static void assertChildOf(TraceRecord parent, TraceRecord child) {
-        assertEquals(parent.getMarker().getDstate().getTraceId1(), child.getMarker().getDstate().getTraceId1());
-        assertEquals(parent.getMarker().getDstate().getSpanId(), child.getMarker().getDstate().getParentId());
-        assertNotEquals(parent.getMarker().getDstate().getSpanId(), child.getMarker().getDstate().getSpanId());
     }
 
     /** Attributes and error mark of a {@code breaker} Span; {@code errorType} null for one without an error. */
