@@ -150,7 +150,7 @@ public class ZabbixActiveAgentScheduleUnitTest {
         server.queueReplies(
             new byte[0],
             ZabbixUtils.zbx_format("garbage"),
-            "{\"response\":\"success\",\"data\":[]}".getBytes("ISO-8859-1"),
+            "{\"response\":\"success\",\"data\":[".getBytes("ISO-8859-1"),
             ZabbixUtils.zbx_format("{\"response\":\"success\",\"data\":["),
             ZabbixUtils.zbx_format("[1,2]"));
 

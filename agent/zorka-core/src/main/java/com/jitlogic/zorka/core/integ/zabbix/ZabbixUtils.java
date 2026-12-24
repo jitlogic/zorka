@@ -126,7 +126,9 @@ public final class ZabbixUtils {
 	
 
 	/**
-	 * Receives and decodes zabbix request
+	 * Receives and decodes zabbix request. A framed message is read to its declared length. A message without the
+	 * "ZBXD\x01" header is read to the end of the stream. Returns null when the message is cut or longer than the
+	 * maximum request length.
 	 *
 	 * @param in input stream (from connection socket)
 	 * @return query string
@@ -178,6 +180,15 @@ public final class ZabbixUtils {
             while (pos < len + (_HDR_LEN + _LEN_LEN)) {
                 int b = in.read();
                 if (b == -1) {
+                    return null;
+                }
+                buf[pos++] = (byte) b;
+            }
+        } else {
+            /* no header: the reply ends where the stream ends, up to the maximum length */
+            int b;
+            while ((b = in.read()) != -1) {
+                if (pos >= MAX_REQUEST_LENGTH) {
                     return null;
                 }
                 buf[pos++] = (byte) b;

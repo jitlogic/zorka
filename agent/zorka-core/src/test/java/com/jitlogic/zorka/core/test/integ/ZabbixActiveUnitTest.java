@@ -196,6 +196,22 @@ public class ZabbixActiveUnitTest {
         assertEquals("czujnik-zażółć", resp.getData().get(0).getKey());
     }
 
+    private static final String TWO_LINE_BODY =
+        "{\"response\":\"success\",\"data\":[\n{\"key\":\"czujnik-zażółć\",\"delay\":30}]}";
+
+    @Test
+    public void testDecodeFramedReplyIsReadInFull() throws Exception {
+        // control: a framed reply is read to its declared length
+        assertEquals(TWO_LINE_BODY, ZabbixUtils.decode(new ByteArrayInputStream(frame(TWO_LINE_BODY))));
+    }
+
+    @Test
+    public void testDecodeReplyWithoutHeaderIsReadInFull() throws Exception {
+        byte[] reply = TWO_LINE_BODY.getBytes(StandardCharsets.UTF_8);
+
+        assertEquals(TWO_LINE_BODY, ZabbixUtils.decode(new ByteArrayInputStream(reply)));
+    }
+
     @Test
     public void testRequestWithNonAsciiKeyIsWrittenAsUtf8() {
         // the emoji takes 4 bytes in UTF-8 and 2 chars in Java
@@ -222,6 +238,25 @@ public class ZabbixActiveUnitTest {
             server.queueReplies(ZabbixUtils.zbx_format("{\"response\":\"success\",\"data\":[],\"x\":" + deep + "}"));
 
             assertNull(activeChecks(server.port()));
+            assertEquals("system.uptime", activeChecks(server.port()).getData().get(0).getKey());
+        }
+    }
+
+    @Test
+    public void testHeaderlessReplyIsReadUpToMaxRequestLength() throws Exception {
+        ZabbixUtils.setMaxRequestLength(16384);
+        String atLimit = String.join("", Collections.nCopies(16384, "x"));
+
+        assertEquals(atLimit, ZabbixUtils.decode(new ByteArrayInputStream(atLimit.getBytes(StandardCharsets.UTF_8))));
+        assertNull(ZabbixUtils.decode(new ByteArrayInputStream((atLimit + "x").getBytes(StandardCharsets.UTF_8))));
+    }
+
+    @Test(timeout = 10000)
+    public void testHeaderlessReplyIsReadOverSocket() throws Exception {
+        String reply = "{\"response\":\"success\",\"data\":[{\"key\":\"system.uptime\",\"delay\":30}]}";
+        try (FakeZabbixActiveServer server = new FakeZabbixActiveServer("system.uptime")) {
+            server.queueReplies(reply.getBytes(StandardCharsets.UTF_8));
+
             assertEquals("system.uptime", activeChecks(server.port()).getData().get(0).getKey());
         }
     }
