@@ -32,8 +32,9 @@ import java.util.Arrays;
  * The Probes of {@code spring/lifecycle}. The run listeners are one object per run of {@code SpringApplication},
  * called once per stage whatever listeners the application has; of several runs in one JVM the last call wins.
  * {@code ready} is read where it returns: Boot fails a run whose ready listeners throw, and calls {@code failed} with
- * no listeners then. It is left out for a context that no longer runs: Boot 3 does not call it then, Boot 4 calls it
- * and tells no listener.
+ * no listeners then. It is left out when the context no longer runs by then: a runner closed it before (Boot 3 does not
+ * call {@code ready} then, Boot 4 calls it and tells no listener), or a ready listener closed it, although Boot
+ * published the event.
  *
  * <p>{@code SPRING_HEALTH} hooks the indicators themselves, so it sees the checks the application asks for and never
  * asks for one. Its guard makes an adapter and the indicator it calls one check, under the outer one.</p>

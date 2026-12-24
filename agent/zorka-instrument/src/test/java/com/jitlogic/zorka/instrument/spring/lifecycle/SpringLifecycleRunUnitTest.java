@@ -102,6 +102,15 @@ public class SpringLifecycleRunUnitTest extends SpringLifecycleTestBase {
         assertGauges(null, null, 0.0);
     }
 
+    /** Boot publishes {@code ApplicationReadyEvent}, then the context is closed and {@code ready} returns. */
+    @Test
+    public void aRunWhoseReadyListenerClosesTheContextIsNotRecorded() {
+        start();
+        call("runClosedByReadyListener", Duration.ofSeconds(3));
+
+        assertGauges(null, null, 0.0);
+    }
+
     /** Boot calls {@code failed} without listeners then, so the flag may not be set before they return. */
     @Test
     public void aRunWhoseReadyListenerThrowsIsNotReady() {

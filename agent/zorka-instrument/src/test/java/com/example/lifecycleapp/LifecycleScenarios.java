@@ -26,6 +26,7 @@ import org.springframework.boot.availability.ReadinessState;
 import org.springframework.boot.health.contributor.ReactiveHealthIndicatorAdapter;
 
 import java.time.Duration;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** What an application and Boot do in the tests of {@code spring/lifecycle}. */
 public final class LifecycleScenarios {
@@ -60,6 +61,14 @@ public final class LifecycleScenarios {
     /** {@code ready} of a run whose context a runner has closed. */
     public static void readyClosed(Object listeners, Duration timeTaken) {
         RunListenersDriver.ready(listeners, timeTaken, false);
+    }
+
+    /** A run whose ready listener closes the context, as a job that does its work there and ends. */
+    public static void runClosedByReadyListener(Duration timeTaken) {
+        AtomicBoolean running = new AtomicBoolean(true);
+        Object listeners = RunListenersDriver.listeners(() -> running.set(false));
+        RunListenersDriver.starting(listeners);
+        RunListenersDriver.ready(listeners, timeTaken, running::get);
     }
 
     public static void failed(Object listeners) {

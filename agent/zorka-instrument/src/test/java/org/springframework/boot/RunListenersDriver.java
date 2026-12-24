@@ -17,6 +17,7 @@
 package org.springframework.boot;
 
 import java.time.Duration;
+import java.util.function.BooleanSupplier;
 
 /** Calls the package private run listeners, as {@code SpringApplication} does. */
 public final class RunListenersDriver {
@@ -38,7 +39,12 @@ public final class RunListenersDriver {
 
     /** @param running false for a context that was closed during the run, as by an {@code ApplicationRunner} */
     public static void ready(Object listeners, Duration timeTaken, boolean running) {
-        ((SpringApplicationRunListeners) listeners).ready(() -> running, timeTaken);
+        ready(listeners, timeTaken, () -> running);
+    }
+
+    /** @param running asked by the context each time it is asked whether it runs, as Boot's context is */
+    public static void ready(Object listeners, Duration timeTaken, BooleanSupplier running) {
+        ((SpringApplicationRunListeners) listeners).ready(() -> running.getAsBoolean(), timeTaken);
     }
 
     public static void failed(Object listeners) {
