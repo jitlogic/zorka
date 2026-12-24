@@ -229,6 +229,8 @@ Zorka 3.0.0 (unreleased)
 * Probe Group `async` also exports the state of Spring's thread pools (`executor.active`, `executor.pool.size`,
   `executor.pool.max`, `executor.queue`, `executor.completed`; Zabbix family `executor`) and counts rejected tasks
   (`executor.rejected`), by `executor.name`; new Zabbix template `zorka_async.yaml`;
+* new Probe Group `logging` (Module `logging`, key `logging.instrument`, default yes): the counter `logging.events` of the
+  log events Logback and Log4j2 dispatch, by level, each event once; new Zabbix template `zorka_logging.yaml`;
 * new Probe Group `cache` (Module `db/cache`, key `cache.instrument`, default yes): requests by result (`cache.requests`:
   `hit`, `miss`) and writes by operation (`cache.operations`: `put`, `evict`, `clear`) of every Spring `Cache`
   (`@Cacheable` and direct calls), per cache, with `cache.name` and `cache.result` on the current Span; keys and values

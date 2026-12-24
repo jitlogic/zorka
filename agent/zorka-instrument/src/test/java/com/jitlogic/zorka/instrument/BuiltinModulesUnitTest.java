@@ -49,6 +49,23 @@ public class BuiltinModulesUnitTest {
         assertTrue(fires(glassfish, "com.sun.enterprise.glassfish.bootstrap.ASMain"));
     }
 
+    @Test
+    public void loggingTriggersFireOnTheHookedClassesOfBothBackends() {
+        ModuleCatalog.Entry logging = null;
+        for (ModuleCatalog.Entry e : BuiltinModules.catalog().entries()) {
+            if ("logging".equals(e.id())) {
+                logging = e;
+            }
+        }
+        assertNotNull("logging must be in the built-in catalog", logging);
+
+        assertTrue(fires(logging, "ch.qos.logback.classic.Logger"));
+        assertTrue(fires(logging, "org.apache.logging.log4j.core.config.LoggerConfig"));
+        // the APIs alone dispatch nothing
+        assertFalse(fires(logging, "org.apache.logging.log4j.LogManager"));
+        assertFalse(fires(logging, "org.slf4j.LoggerFactory"));
+    }
+
     // Same test as ModuleRegistry.probe: a class matches an entry when one of its triggers is a prefix of the class name.
     private static boolean fires(ModuleCatalog.Entry entry, String className) {
         for (String prefix : entry.triggers()) {

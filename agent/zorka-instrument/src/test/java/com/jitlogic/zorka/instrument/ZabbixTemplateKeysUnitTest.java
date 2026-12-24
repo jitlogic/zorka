@@ -67,6 +67,16 @@ public class ZabbixTemplateKeysUnitTest {
         }
     }
 
+    /**
+     * Families whose one label has a fixed, small value set: a template lists one item per value instead of a discovery
+     * rule with prototypes.
+     */
+    static final Map<String, String[]> STATIC_FAMILIES = new TreeMap<String, String[]>();
+
+    static {
+        STATIC_FAMILIES.put("logging.events", new String[]{"fatal", "error", "warn", "info", "debug", "trace"});
+    }
+
     /** Every key of the bundled templates resolves with all built-in Modules (and optional Probe Groups) created. */
     @Test
     public void bundledTemplatesResolve() {
@@ -82,7 +92,9 @@ public class ZabbixTemplateKeysUnitTest {
 
     /**
      * Each Zabbix family of the golden files has, in both templates of its owner's file, its totals items and, when
-     * it has labels, its discovery rule with one prototype per stat (a prototype key needs a macro); every file but those of {@code NO_KEYS} holds a family or Module key.
+     * it has labels, its discovery rule with one prototype per stat (a prototype key needs a macro), or for a family of
+     * {@code STATIC_FAMILIES} one item per stat and value instead of the rule; every file but those of {@code NO_KEYS}
+     * holds a family or Module key.
      */
     @Test
     public void everyZabbixFamilyHasItsFile() throws Exception {
@@ -124,6 +136,16 @@ public class ZabbixTemplateKeysUnitTest {
         for (Map<?, ?> item : list(template.get("items"))) {
             items.add(String.valueOf(item.get("key")));
         }
+        String[] values = STATIC_FAMILIES.get(fam.name);
+        if (values != null) {
+            for (String stat : fam.stats()) {
+                checkItem(where, items, fam.name + "." + stat + "[]", problems);
+                for (String value : values) {
+                    checkItem(where, items, fam.name + "." + stat + "[" + value + "]", problems);
+                }
+            }
+            return;
+        }
         Map<?, ?> rule = null;
         for (Map<?, ?> r : list(template.get("discovery_rules"))) {
             if ((fam.name + ".discovery[]").equals(r.get("key"))) {
@@ -142,14 +164,17 @@ public class ZabbixTemplateKeysUnitTest {
         }
         String args = join(FamilyKeys.macros(fam.labels), ",");
         for (String stat : fam.stats()) {
-            String total = fam.name + "." + stat + "[]";
-            if (!items.contains(total)) {
-                problems.add(where + total + ": no such item");
-            }
+            checkItem(where, items, fam.name + "." + stat + "[]", problems);
             String proto = fam.name + "." + stat + "[" + args + "]";
             if (fam.labels.length > 0 && rule != null && !prototypes.contains(proto)) {
                 problems.add(where + proto + ": no such item prototype");
             }
+        }
+    }
+
+    private static void checkItem(String where, Set<String> items, String key, List<String> problems) {
+        if (!items.contains(key)) {
+            problems.add(where + key + ": no such item");
         }
     }
 

@@ -1,0 +1,84 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix family logging.events (Probe Group logging).
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: bf687519a1f04bd09edf49414e232408
+    template: Zorka logging
+    name: Zorka logging
+    description: 'Log events of Logback and Log4j2 by level: Zabbix family logging.events, one item per level. Passive checks: link either this template or "Zorka logging active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: b3865ea0598d45829176a5bcc877664f
+      name: logging.events all events
+      key: logging.events.count[]
+      history: 10d
+    - uuid: 22a3d5fea79e44a3b24d78e27b8f0e09
+      name: logging.events fatal events
+      key: logging.events.count[fatal]
+      history: 10d
+    - uuid: 0a26d1b7b6494080982b94d18c84db58
+      name: logging.events error events
+      key: logging.events.count[error]
+      history: 10d
+    - uuid: b14c992389ca40af80f4329c1e42d876
+      name: logging.events warn events
+      key: logging.events.count[warn]
+      history: 10d
+    - uuid: c211f114ea8a4bf4b858044f039e097b
+      name: logging.events info events
+      key: logging.events.count[info]
+      history: 10d
+    - uuid: b019f5e3bb8c43fabd82b47187ebc5f1
+      name: logging.events debug events
+      key: logging.events.count[debug]
+      history: 10d
+    - uuid: 45c62880cd7b4bcab1ae6fa5ab15cbbe
+      name: logging.events trace events
+      key: logging.events.count[trace]
+      history: 10d
+  - uuid: e12b4e99efd54ae58d8d5686125401b5
+    template: Zorka logging active
+    name: Zorka logging active
+    description: 'Log events of Logback and Log4j2 by level: Zabbix family logging.events, one item per level. Active checks: link either this template or "Zorka logging", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: b2ee983ed1b94adfaa6a30d2e8de8249
+      name: logging.events all events
+      type: ZABBIX_ACTIVE
+      key: logging.events.count[]
+      history: 10d
+    - uuid: 79299cff2241458c86d3f52e13900c3c
+      name: logging.events fatal events
+      type: ZABBIX_ACTIVE
+      key: logging.events.count[fatal]
+      history: 10d
+    - uuid: 818aaa97c4e84670852570815e21884e
+      name: logging.events error events
+      type: ZABBIX_ACTIVE
+      key: logging.events.count[error]
+      history: 10d
+    - uuid: 924e770f725c4498b4f2df6f4e40f1b0
+      name: logging.events warn events
+      type: ZABBIX_ACTIVE
+      key: logging.events.count[warn]
+      history: 10d
+    - uuid: 55767385f78f404eb0360439af3cf826
+      name: logging.events info events
+      type: ZABBIX_ACTIVE
+      key: logging.events.count[info]
+      history: 10d
+    - uuid: bb9c6020807c4dc48a78b5d72438bfc4
+      name: logging.events debug events
+      type: ZABBIX_ACTIVE
+      key: logging.events.count[debug]
+      history: 10d
+    - uuid: cdbd3733103b42e6bb566992a7478a6a
+      name: logging.events trace events
+      type: ZABBIX_ACTIVE
+      key: logging.events.count[trace]
+      history: 10d

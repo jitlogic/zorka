@@ -238,6 +238,8 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `security.webauthn.registration.outcome`: the outcome of a WebAuthn credential registration, on the current Span: `success` or `failure` (an exception).
 
+* `logging.level`: the level of a log event, a label of `logging.events` only, not a Span attribute: `fatal`, `error`, `warn`, `info`, `debug` or `trace`.
+
 ## Attribute values
 
 * `rpc.system=ejb`: `rpc.system` of an Enterprise JavaBeans call.
@@ -403,6 +405,8 @@ RSocket.
 
 * `spring.tx.completion.duration`: duration of the physical commits and rollbacks of Spring's transaction managers (seconds), per `spring.tx.outcome` (a call metric with `error.type`; Zabbix family `spring.tx.completion`).
 
+* `logging.events`: the log events Logback and Log4j2 dispatched to their appenders (`{event}`), per `logging.level` (a counter; Zabbix family `logging.events`; see `logging`). OpenTelemetry has no convention for it.
+
 ## Zabbix key families
 
 * `messaging.process`: keys of `messaging.process.duration`, labels `messaging.system`, `messaging.operation.name`, `messaging.destination.name`, `messaging.consumer.group.name`: `messaging.process.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<operation>,<destination>,<group>]`, `messaging.process.discovery` with macros `{#MESSAGING_SYSTEM}`, `{#MESSAGING_OPERATION_NAME}`, `{#MESSAGING_DESTINATION_NAME}`, `{#MESSAGING_CONSUMER_GROUP_NAME}`; empty or missing arguments mean any; template `zorka_messaging.yaml`.
@@ -528,6 +532,8 @@ RSocket.
 * `mybatis.statement`: keys of `mybatis.statement.duration`, label `mybatis.statement.id`: `mybatis.statement.calls|errors|time|max|avg1|avg5|avg15|threads[<id>]`, `mybatis.statement.discovery` with macro `{#ID}`; empty or missing arguments mean any; template `zorka_mybatis.yaml`.
 
 * `spring.tx.completion`: keys of `spring.tx.completion.duration`: `spring.tx.completion.calls|errors|time|max|avg1|avg5|avg15|threads[<outcome>]` and `spring.tx.completion.discovery` (macro `{#OUTCOME}`); template `zorka_spring_tx.yaml`.
+
+* `logging.events`: `logging.events.count[<level>]` (metric `logging.events`; `logging.events.count[]` counts all levels) and `logging.events.discovery` (macro `{#LEVEL}`, not used by the template); template `zorka_logging.yaml`, with one static item per level.
 
 ## Trace Types
 

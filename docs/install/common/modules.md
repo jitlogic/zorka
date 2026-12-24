@@ -298,3 +298,6 @@ no options page;
 
 * `lang/groovy` - Groovy support (Zabbix metadata tag); Module Triggers: `groovy`, `org.codehaus.groovy`;
 no options page;
+
+* `logging` - counters of the log events Logback and Log4j2 dispatch, by level (Probe Group `logging`); Module Triggers:
+`ch.qos.logback.classic.`, `org.apache.logging.log4j.core.`; options: [logging](../probes/logging.md);
