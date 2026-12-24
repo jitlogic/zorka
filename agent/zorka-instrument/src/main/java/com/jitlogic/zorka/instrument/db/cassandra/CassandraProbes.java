@@ -28,6 +28,7 @@ import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.db.DbMetrics;
 import com.jitlogic.zorka.instrument.db.DbParams;
 import com.jitlogic.zorka.instrument.db.DbSystems;
+import com.jitlogic.zorka.instrument.db.TemplateSlot;
 
 import java.net.InetSocketAddress;
 
@@ -58,8 +59,6 @@ final class CassandraProbes {
     private static final String CALLBACK = HANDLER + "$NodeResponseCallback";
 
     private static final String SPRING = "org.springframework.data.cassandra.core.";
-    /** Every template method but getters; the first letter keeps constructors out. */
-    private static final String TEMPLATE_METHODS = "~(?!get|is)[a-zA-Z].*";
 
     private static final String TEMPLATE_OPERATION = "spring.data.operation";
     private static final String PORT = "server.port";
@@ -80,7 +79,7 @@ final class CassandraProbes {
     private final boolean params;
 
     /** The outermost template method running on this thread. */
-    private final ThreadLocal<String> template = new ThreadLocal<String>();
+    private final TemplateSlot template = new TemplateSlot();
 
     CassandraProbes(ModuleContext ctx, ProbeGroup group) {
         this.ctx = ctx;
@@ -127,31 +126,14 @@ final class CassandraProbes {
                     attr(ERROR_TYPE), end()),
 
             spy.instrument("CASSANDRA_TEMPLATE")
-                .include(spy.byAnyInterfaceAndMethod(SPRING + "CassandraOperations", TEMPLATE_METHODS),
-                    spy.byAnyInterfaceAndMethod(SPRING + "AsyncCassandraOperations", TEMPLATE_METHODS),
-                    spy.byAnyInterfaceAndMethod(SPRING + "cql.CqlOperations", TEMPLATE_METHODS),
-                    spy.byAnyInterfaceAndMethod(SPRING + "cql.AsyncCqlOperations", TEMPLATE_METHODS))
+                .include(TemplateSlot.methods(spy, SPRING + "CassandraOperations"),
+                    TemplateSlot.methods(spy, SPRING + "AsyncCassandraOperations"),
+                    TemplateSlot.methods(spy, SPRING + "cql.CqlOperations"),
+                    TemplateSlot.methods(spy, SPRING + "cql.AsyncCqlOperations"))
                 .guard(GUARD_TEMPLATE)
-                .onEnter(spy.get(TEMPLATE_OPERATION, ".CTX", "methodName"), enterTemplate())
-                .onReturn(leaveTemplate())
-                .onError(leaveTemplate()));
-    }
-
-    private SpyProcessor enterTemplate() {
-        return rec -> {
-            Object method = rec.get(TEMPLATE_OPERATION);
-            if (method instanceof String) {
-                template.set((String) method);
-            }
-            return rec;
-        };
-    }
-
-    private SpyProcessor leaveTemplate() {
-        return rec -> {
-            template.remove();
-            return rec;
-        };
+                .onEnter(spy.get(TEMPLATE_OPERATION, ".CTX", "methodName"), template.enter(TEMPLATE_OPERATION))
+                .onReturn(template.leave())
+                .onError(template.leave()));
     }
 
     /** Copies the record field named as an attribute onto the request's Span. */

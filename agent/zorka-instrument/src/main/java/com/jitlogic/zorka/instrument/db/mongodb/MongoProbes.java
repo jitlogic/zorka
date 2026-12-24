@@ -31,6 +31,7 @@ import com.jitlogic.zorka.instrument.TypeCheck;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.db.DbMetrics;
 import com.jitlogic.zorka.instrument.db.DbSystems;
+import com.jitlogic.zorka.instrument.db.TemplateSlot;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -85,8 +86,6 @@ final class MongoProbes {
     private static final String POOLED_CONNECTION = POOL + "$PooledConnection";
 
     private static final String SPRING = "org.springframework.data.mongodb.core.";
-    /** Every template method but getters; the first letter keeps constructors out. */
-    private static final String TEMPLATE_METHODS = "~(?!get|is)[a-zA-Z].*";
 
     private static final String TEMPLATE_OPERATION = "spring.data.operation";
     private static final String PORT = "server.port";
@@ -120,7 +119,7 @@ final class MongoProbes {
     private final ThreadLocal<MongoCommands.Command> sending = new ThreadLocal<MongoCommands.Command>();
 
     /** The outermost template method running on this thread. */
-    private final ThreadLocal<String> template = new ThreadLocal<String>();
+    private final TemplateSlot template = new TemplateSlot();
 
     MongoProbes(ModuleContext ctx, ProbeGroup group) {
         this.ctx = ctx;
@@ -215,32 +214,15 @@ final class MongoProbes {
         }
         group.add(
             spy.instrument("MONGO_TEMPLATE")
-                .include(spy.byAnyInterfaceAndMethod(SPRING + "MongoOperations", TEMPLATE_METHODS))
+                .include(TemplateSlot.methods(spy, SPRING + "MongoOperations"))
                 .guard(GUARD_TEMPLATE)
-                .onEnter(spy.get(TEMPLATE_OPERATION, ".CTX", "methodName"), enterTemplate())
-                .onReturn(leaveTemplate())
-                .onError(leaveTemplate()),
+                .onEnter(spy.get(TEMPLATE_OPERATION, ".CTX", "methodName"), template.enter(TEMPLATE_OPERATION))
+                .onReturn(template.leave())
+                .onError(template.leave()),
 
             spy.instrument("MONGO_CHANGE_EVENT")
                 .include(spy.byMethod(0, SPRING + "messaging.CursorReadingTask", "emitMessage", "void"))
                 .onEnter(event.toArray(new SpyDefArg[0])));
-    }
-
-    private SpyProcessor enterTemplate() {
-        return rec -> {
-            Object method = rec.get(TEMPLATE_OPERATION);
-            if (method instanceof String) {
-                template.set((String) method);
-            }
-            return rec;
-        };
-    }
-
-    private SpyProcessor leaveTemplate() {
-        return rec -> {
-            template.remove();
-            return rec;
-        };
     }
 
     /** Operation by the task in {@code THIS}, database and collection by the properties of its message. */

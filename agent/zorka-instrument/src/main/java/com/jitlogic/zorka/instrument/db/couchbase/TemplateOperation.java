@@ -17,14 +17,15 @@
 package com.jitlogic.zorka.instrument.db.couchbase;
 
 import com.jitlogic.zorka.api.SpyProcessor;
+import com.jitlogic.zorka.instrument.db.TemplateSlot;
 
 import java.util.Map;
 
 import static com.jitlogic.zorka.instrument.db.couchbase.CouchbaseRequests.THIS;
 
 /**
- * The Spring Data Couchbase template operation the current thread is in. The re-entry guard of {@code CB_SPRING_DATA}
- * runs it for the outermost call only, so a nested call keeps the outer operation and the end empties the slot.
+ * The operation of Spring Data Couchbase: the name of the {@code Executable<Op>Support} class of the outermost call,
+ * kept in a {@link TemplateSlot} while the thread is inside it.
  */
 final class TemplateOperation {
 
@@ -34,7 +35,7 @@ final class TemplateOperation {
     private static final String PREFIX = "Executable";
     private static final String SUFFIX = "Support";
 
-    private final ThreadLocal<String> current = new ThreadLocal<String>();
+    private final TemplateSlot current = new TemplateSlot();
 
     /** Operation by class of the call's object, computed once per class. */
     private final ClassValue<String> names = new ClassValue<String>() {
@@ -55,21 +56,15 @@ final class TemplateOperation {
     }
 
     final SpyProcessor enter = this::enter;
-    final SpyProcessor exit = this::exit;
+    final SpyProcessor exit = current.leave();
     /** {@code CB_SEND}: the operation into {@link #FIELD}. */
     final SpyProcessor read = this::read;
 
     private Map<String, Object> enter(Map<String, Object> rec) {
         Object support = rec.get(THIS);
-        String operation = support != null ? names.get(support.getClass()) : null;
-        if (operation != null) {
-            current.set(operation);
+        if (support != null) {
+            current.set(names.get(support.getClass()));
         }
-        return rec;
-    }
-
-    private Map<String, Object> exit(Map<String, Object> rec) {
-        current.remove();
         return rec;
     }
 
