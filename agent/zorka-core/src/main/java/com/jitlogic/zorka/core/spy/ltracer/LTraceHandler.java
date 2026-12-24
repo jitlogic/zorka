@@ -94,6 +94,17 @@ public class LTraceHandler extends TraceHandler {
     }
 
 
+    @Override
+    public boolean traceBeginIfNone(int traceId, long clock, int flags) {
+        // an empty record on top is no frame: at method entry the frame itself is on top
+        if (ttop.isEmpty() || ttop.hasFlag(TraceRecord.TRACE_BEGIN)) {
+            return false;
+        }
+        traceBegin(traceId, clock, flags);
+        return true;
+    }
+
+
     /**
      * Begins a Span on the current frame that continues a context handed off from another thread: a Span with the
      * context {@code ctx}, a member of {@code group}. The caller ({@link LTracer#resume}) checks that the frame is in
@@ -591,6 +602,15 @@ public class LTraceHandler extends TraceHandler {
         TraceRecord tr = realTop();
         if (tr != null) {
             tr.markFlag(flag);
+        }
+    }
+
+    @Override
+    public void markErrorExpected() {
+        // a frame without a Span shares the marker of the enclosing Span, which this call is not about
+        TraceRecord tr = realTop();
+        if (tr.hasFlag(TraceRecord.TRACE_BEGIN)) {
+            tr.getMarker().markFlags(TraceMarker.EXPECTED_ERROR);
         }
     }
 

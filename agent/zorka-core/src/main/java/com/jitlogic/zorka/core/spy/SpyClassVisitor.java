@@ -23,6 +23,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,6 +54,9 @@ public class SpyClassVisitor extends ClassVisitor {
      * List of spy definitions to be applied (visitor will only check for method matches, not class matches!)
      */
     private List<SpyDefinition> sdefs;
+
+    /** Definitions for single methods, by name and descriptor; applied after {@link #sdefs}. */
+    private List<Map<String, List<SpyDefinition>>> annotationDefinitions = Collections.emptyList();
 
     /**
      * List of matchers used by tracer generation code.
@@ -177,6 +181,12 @@ public class SpyClassVisitor extends ClassVisitor {
     }
 
 
+    /** Has to be called before the class is visited, when there are any. */
+    void setAnnotationDefinitions(List<Map<String, List<SpyDefinition>>> annotationDefinitions) {
+        this.annotationDefinitions = annotationDefinitions;
+    }
+
+
     private static boolean hasReturnProbe(List<SpyContext> ctxs) {
         for (SpyContext ctx : ctxs) {
             if (SpyMethodVisitor.findReturnProbe(ctx) != null) {
@@ -236,18 +246,17 @@ public class SpyClassVisitor extends ClassVisitor {
         for (SpyDefinition sdef : sdefs) {
             if (sdef.getMatcherSet().methodMatch(className, superclasses, allSuperclasses, classAnnotations,
                     classInterfaces, allInterfaces, access, methodName, methodDesc, null)) {
-                if (sdef.getLastArgIndex() > lastArgIndex(access, methodDesc)) {
-                    log.error("Cannot instrument method " + className + "." + methodName
-                        + "(). SpyDef " + sdef.getName() + " refers to argument(s) beyond method argument list.");
-                } else {
-                    log.info("Instrumenting method for " + sdef.getName() + ": " + className + "." + methodName + " " + methodDesc);
-                    ctxs.add(transformer.lookup(
-                        new SpyContext(sdef, className, methodName, methodDesc, access)));
-                }
+                addContext(ctxs, sdef, access, methodName, methodDesc);
             }
 
             if (sdef.getMatcherSet().hasMethodAnnotations()) {
                 m = false;
+            }
+        }
+
+        for (Map<String, List<SpyDefinition>> defs : annotationDefinitions) {
+            for (SpyDefinition sdef : defs.getOrDefault(methodName + methodDesc, Collections.<SpyDefinition>emptyList())) {
+                addContext(ctxs, sdef, access, methodName, methodDesc);
             }
         }
 
@@ -264,6 +273,17 @@ public class SpyClassVisitor extends ClassVisitor {
         }
 
         return mv;
+    }
+
+    private void addContext(List<SpyContext> ctxs, SpyDefinition sdef, int access, String methodName, String methodDesc) {
+        if (sdef.getLastArgIndex() > lastArgIndex(access, methodDesc)) {
+            log.error("Cannot instrument method " + className + "." + methodName
+                + "(). SpyDef " + sdef.getName() + " refers to argument(s) beyond method argument list.");
+        } else {
+            log.info("Instrumenting method for " + sdef.getName() + ": " + className + "." + methodName + " " + methodDesc);
+            ctxs.add(transformer.lookup(
+                new SpyContext(sdef, className, methodName, methodDesc, access)));
+        }
     }
 
     /**

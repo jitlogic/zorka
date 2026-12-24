@@ -176,6 +176,24 @@ public class SpyDefinition implements com.jitlogic.zorka.api.SpyDefinition {
         return faults;
     }
 
+    /**
+     * Checks a definition that applies to one method given with it, not to those its matchers select.
+     *
+     * @return a copy, as contexts are kept by definition: the same one returned for two methods or two class loaders
+     * must not be shared between them
+     * @throws IllegalArgumentException if it is null, not made by {@link SpyLib}, or has matchers
+     */
+    public static SpyDefinition forOneMethod(com.jitlogic.zorka.api.SpyDefinition sdef) {
+        if (!(sdef instanceof SpyDefinition)) {
+            throw new IllegalArgumentException("Not a spy definition of this agent: " + sdef);
+        }
+        SpyDefinition orig = (SpyDefinition) sdef;
+        if (!orig.matcherSet.getMatchers().isEmpty()) {
+            throw new IllegalArgumentException("Spy definition " + orig.name + " must have no matchers.");
+        }
+        return new SpyDefinition(orig);
+    }
+
     /** @return a copy of this definition whose processor errors count in the given Module's faults */
     public SpyDefinition withFaults(ModuleFaults faults) {
         SpyDefinition sdef = new SpyDefinition(this);

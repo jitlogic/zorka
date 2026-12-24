@@ -24,6 +24,13 @@
             <artifactId>zico-testkit</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- The agent's tracer, for tests on chunks it produced (ExpectedErrorTest). -->
+        <dependency>
+            <groupId>com.jitlogic.zorka</groupId>
+            <artifactId>zorka-core</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.openjdk.jol</groupId>
             <artifactId>jol-core</artifactId>

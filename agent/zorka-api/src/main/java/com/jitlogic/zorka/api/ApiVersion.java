@@ -29,13 +29,13 @@ public final class ApiVersion {
     public static final int MAJOR = 1;
 
     /** Minor version: changes when the API is extended compatibly. */
-    public static final int MINOR = 1;
+    public static final int MINOR = 2;
 
     private ApiVersion() {
     }
 
     /**
-     * @return the version as {@code "MAJOR.MINOR"}, for example {@code "1.1"}.
+     * @return the version as {@code "MAJOR.MINOR"}, for example {@code "1.2"}.
      */
     public static String string() {
         return MAJOR + "." + MINOR;

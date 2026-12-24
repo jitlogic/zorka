@@ -74,7 +74,7 @@ public class ModuleContextImpl implements ModuleContext {
     protected Spy spyFacade() {
         Spy s = spy;
         if (s == null) {
-            s = slot.faults().guard(registry.spyLib());
+            s = slot.faults().guard(registry.spyLib(), slot::onStop);
             spy = s;
         }
         return s;

@@ -279,6 +279,23 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
         traceBuilder.setMinimumTraceTime(minimumTraceTime);
     }
 
+    @Override
+    public boolean traceBeginIfNone(String name, long minimumTraceTime) {
+        TraceHandler traceBuilder = tracer.getHandler();
+        if (!traceBuilder.traceBeginIfNone(symbolRegistry.symbolId(name), System.currentTimeMillis(), defaultTraceFlags)) {
+            return false;
+        }
+        if (minimumTraceTime >= 0) {
+            traceBuilder.setMinimumTraceTime(minimumTraceTime);
+        }
+        return true;
+    }
+
+    @Override
+    public void traceErrorExpected() {
+        tracer.getHandler().markErrorExpected();
+    }
+
     public SpyProcessor inTrace(String traceName) {
         return new TraceCheckerProcessor(tracer, symbolRegistry.symbolId(traceName));
     }

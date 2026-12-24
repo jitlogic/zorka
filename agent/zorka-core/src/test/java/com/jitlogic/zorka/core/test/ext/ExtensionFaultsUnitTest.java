@@ -25,6 +25,8 @@ import com.jitlogic.zorka.api.ModuleException;
 import com.jitlogic.zorka.core.mod.ModuleRegistry;
 import com.jitlogic.zorka.core.test.ext.support.BuiltinTestModules;
 import com.jitlogic.zorka.core.test.ext.support.TestExtJar;
+import com.jitlogic.zorka.core.test.spy.support.AnnotatedFixture;
+import com.jitlogic.zorka.core.test.spy.support.ann.Mark;
 import com.jitlogic.zorka.core.test.support.ZorkaFixture;
 import org.junit.After;
 import org.junit.Before;
@@ -42,10 +44,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static com.jitlogic.zorka.core.test.support.CoreTestUtil.instantiate;
 import static com.jitlogic.zorka.core.test.support.CoreTestUtil.invoke;
+import static com.jitlogic.zorka.core.test.support.CoreTestUtil.invokeStatic;
+import static com.jitlogic.zorka.core.test.support.CoreTestUtil.readResource;
 import static org.junit.Assert.*;
 
 /**
@@ -214,6 +219,39 @@ public class ExtensionFaultsUnitTest extends ZorkaFixture {
         assertEquals("first error at WARN, later ones at DEBUG", 1,
                 logs(ZorkaLogLevel.WARN, "Error in module okext/main").size());
         assertTrue(logs(ZorkaLogLevel.WARN, "Error in module okext/main").get(0).contains("okext boom"));
+    }
+
+    @Test
+    public void annotationHandlerAndItsProcessorsAreGuardedAndStopWithTheTrip() throws Exception {
+        String fixture = AnnotatedFixture.class.getName();
+        List<String> asked = new ArrayList<String>();
+        AtomicInteger runs = new AtomicInteger();
+        SpyProcessor failing = rec -> {
+            runs.incrementAndGet();
+            throw new IllegalStateException("annotation boom");
+        };
+        // The stop action is not run: the trip alone, before the asynchronous stop, has to silence the handler.
+        Spy guarded = faults("okext/main").guard(spy, registration -> { });
+        guarded.onAnnotations(Mark.class.getPackage().getName(), m -> {
+            asked.add(m.methodName());
+            return Collections.singletonList(guarded.instance("ann").onEnter(failing));
+        });
+
+        for (int i = 0; i < 5; i++) {
+            assertEquals("the application is not affected", "t21.5",
+                    invokeStatic(spyTransformer, fixture, "staticParams", 1.5, 2L, "t"));
+        }
+
+        Extension ext = extensions().extension("okext");
+        assertEquals(3, ext.errors());
+        assertEquals(ExtensionStatus.TRIPPED, ext.status());
+        assertEquals("no runs after the trip", 3, runs.get());
+
+        assertFalse(asked.isEmpty());
+        asked.clear();
+        assertNull("not instrumented in another loader", spyTransformer.transform(new ClassLoader() { },
+                fixture.replace('.', '/'), null, null, readResource(fixture.replace('.', '/') + ".class")));
+        assertEquals("handler calls after the trip", Collections.emptyList(), asked);
     }
 
     @Test

@@ -17,6 +17,7 @@
 
 package com.jitlogic.zorka.core.spy;
 
+import com.jitlogic.zorka.api.AnnotationHandler;
 import com.jitlogic.zorka.common.stats.MethodCallStatistic;
 import com.jitlogic.zorka.common.stats.MethodCallStatistics;
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
@@ -55,6 +56,10 @@ public class SpyClassTransformer implements ClassFileTransformer {
      * remove() replace it while holding this, so class loading threads iterate it without a lock.
      */
     private volatile Map<String, SpyDefinition> sdefs = new LinkedHashMap<String, SpyDefinition>();
+
+
+    /** Handlers of annotated classes, in registration order. Copy-on-write, as {@link #sdefs}. */
+    private volatile List<AnnotationDefinitions> annotationDefs = Collections.emptyList();
 
 
     /**
@@ -283,6 +288,45 @@ public class SpyClassTransformer implements ClassFileTransformer {
     }
 
 
+    /**
+     * Registers a handler that gives definitions for the methods of classes with annotations of a package. Classes
+     * loaded already are not retransformed.
+     *
+     * @return the registration, to be closed when it ends
+     */
+    AnnotationDefinitions addAnnotationHandler(String annotationPackage, AnnotationHandler handler) {
+        AnnotationDefinitions defs = new AnnotationDefinitions(this, annotationPackage, handler);
+        synchronized (this) {
+            List<AnnotationDefinitions> changed = new ArrayList<AnnotationDefinitions>(annotationDefs);
+            changed.add(defs);
+            annotationDefs = changed;
+        }
+        return defs;
+    }
+
+
+    /** For {@link AnnotationDefinitions#close()}. */
+    synchronized void removeAnnotationDefinitions(AnnotationDefinitions defs) {
+        List<AnnotationDefinitions> changed = new ArrayList<AnnotationDefinitions>(annotationDefs);
+        changed.remove(defs);
+        annotationDefs = changed;
+    }
+
+
+    /**
+     * Removes the contexts of the given definitions.
+     *
+     * @param removed set that compares by identity
+     */
+    synchronized void removeContexts(Set<SpyDefinition> removed) {
+        if (!removed.isEmpty()) {
+            // Iterator removal, as in remove(SpyDefinition)
+            ctxById.values().removeIf(ctx -> removed.contains(ctx.getSpyDefinition()));
+            ctxInstances.values().removeIf(ctx -> removed.contains(ctx.getSpyDefinition()));
+        }
+    }
+
+
     public SpyDefinition getSdef(String name) {
         return sdefs.get(name);
     }
@@ -347,6 +391,9 @@ public class SpyClassTransformer implements ClassFileTransformer {
         long pt1 = System.nanoTime();
         byte[] buf = cbf;
 
+        List<AnnotationDefinitions> handlers = annotationDefs;
+        List<Map<String, List<SpyDefinition>>> annotated = Collections.emptyList();
+
         try {
             List<SpyDefinition> found = new ArrayList<SpyDefinition>();
 
@@ -368,13 +415,17 @@ public class SpyClassTransformer implements ClassFileTransformer {
 
             spyLookups.logCall(st2 - st1);
 
+            if (!handlers.isEmpty()) {
+                annotated = annotationDefinitions(handlers, classLoader, clazzName, cbf);
+            }
+
             long lt1 = System.nanoTime();
             boolean tracerMatch = tracer.getMatcherSet().classMatch(clazzName);
             long lt2 = System.nanoTime();
 
             tracerLookups.logCall(lt2 - lt1);
 
-            if (found.size() > 0 || tracerMatch) {
+            if (found.size() > 0 || tracerMatch || !annotated.isEmpty()) {
 
                 long tt1 = System.nanoTime();
 
@@ -390,6 +441,7 @@ public class SpyClassTransformer implements ClassFileTransformer {
                 ClassWriter cw = useCustomResolver ? new SpyClassWriter(cr, flags, cl, resolver) : new ClassWriter(cr, flags);
                 SpyClassVisitor scv = createVisitor(classLoader, clazzName, found, tracer, cw);
                 scv.setClassReader(cr);
+                scv.setAnnotationDefinitions(annotated);
                 cr.accept(scv, expandedFrames ? ClassReader.EXPAND_FRAMES : 0);
 
                 if(scv.wasBytecodeModified()) {
@@ -401,6 +453,9 @@ public class SpyClassTransformer implements ClassFileTransformer {
             }
         } finally {
             currentTransforms.remove(clazzName);
+            for (int i = 0; i < annotated.size(); i++) {
+                handlers.get(i).transformed(annotated.get(i));
+            }
         }
 
         long pt2 = System.nanoTime();
@@ -428,6 +483,20 @@ public class SpyClassTransformer implements ClassFileTransformer {
         }
 
         return buf == cbf ? null : buf;
+    }
+
+    /** @return what each handler gives for the class, in the order of the handlers; empty when none gives anything */
+    private static List<Map<String, List<SpyDefinition>>> annotationDefinitions(List<AnnotationDefinitions> handlers,
+            ClassLoader classLoader, String className, byte[] classBytes) {
+        List<Map<String, List<SpyDefinition>>> ret = new ArrayList<Map<String, List<SpyDefinition>>>(handlers.size());
+        boolean any = false;
+        for (AnnotationDefinitions handler : handlers) {
+            handler.removeCollected();
+            Map<String, List<SpyDefinition>> defs = handler.definitions(classLoader, className, classBytes);
+            any |= !defs.isEmpty();
+            ret.add(defs);
+        }
+        return any ? ret : Collections.<Map<String, List<SpyDefinition>>>emptyList();
     }
 
     private void dump(String className, String prefix, byte[] buf) {

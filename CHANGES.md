@@ -319,6 +319,11 @@ Zorka 3.0.0 (unreleased)
   those of spring-retry are;
 * Hystrix (`libs/hystrix`) belongs to Probe Group `resilience` and obeys `resilience.instrument`; its `breaker` Spans get
   `breaker.state` and `breaker.outcome`, and its commands are counted in `breaker.calls`;
+* Extension API 1.2: `Spy.onAnnotations` passes the annotations of one package, with their values, and the parameter names
+  of each method to a handler that returns spy definitions for it; `Spy.instance` creates a definition without probes;
+  `Tracer.traceBeginIfNone` begins a Span unless the method has one; `Tracer.traceErrorExpected` keeps an expected
+  exception from marking the method's Span as an error, in the agent and in zico (`TRACE_END` flag 0x4000; an older
+  zico still shows such a Span as failed);
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

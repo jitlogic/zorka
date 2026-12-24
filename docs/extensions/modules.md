@@ -202,7 +202,7 @@ logging can be turned on per Module; that logger does not filter `info`, `warn` 
 message-and-cause constructor.
 
 `ApiVersion` holds the version of the Extension API of the running agent: the constants `MAJOR` and `MINOR` and
-`string()`, which gives `"MAJOR.MINOR"`, for example `1.1`. The manifest entry `Zorka-Api-Version` of an Extension
+`string()`, which gives `"MAJOR.MINOR"`, for example `1.2`. The manifest entry `Zorka-Api-Version` of an Extension
 says which version it was built against. The major version changes when the API changes incompatibly, the minor
 version grows when types or members are added. The agent loads an Extension whose major version equals its own and
 whose minor version is not higher than its own.

@@ -17,10 +17,10 @@
 package com.jitlogic.zorka.core.spy.ltracer;
 
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
+import com.jitlogic.zorka.core.util.WeakIdentityKey;
 
 import java.lang.ref.Reference;
 import java.lang.ref.ReferenceQueue;
-import java.lang.ref.WeakReference;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -48,34 +48,6 @@ public class AsyncTable {
         /** @return table clock reading at which the table accepted this entry */
         public long getCreated() {
             return created;
-        }
-    }
-
-    /** Weak key equal to another key of the same referent (by {@code ==}); a cleared key equals only itself. */
-    static final class WeakIdentityKey extends WeakReference<Object> {
-
-        private final int hash;
-
-        WeakIdentityKey(Object referent, ReferenceQueue<Object> queue) {
-            super(referent, queue);
-            this.hash = System.identityHashCode(referent);
-        }
-
-        @Override
-        public int hashCode() {
-            return hash;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (o == this) {
-                return true;
-            }
-            if (!(o instanceof WeakIdentityKey)) {
-                return false;
-            }
-            Object referent = get();
-            return referent != null && referent == ((WeakIdentityKey) o).get();
         }
     }
 

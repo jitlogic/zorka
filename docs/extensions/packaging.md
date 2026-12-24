@@ -31,7 +31,7 @@ jar with a missing or malformed entry is refused, and the agent logs the reason.
 * `Zorka-Api-Version`: the version of the Extension API the Extension was built against, `MAJOR.MINOR`, for example
   `1.0`. The agent loads an Extension whose major version equals the agent's and whose minor version is not higher
   than the agent's (`ApiVersion.MAJOR`, `ApiVersion.MINOR`). Otherwise it refuses the jar with a reason such as
-  `incompatible Zorka-Api-Version 2.0 (agent API 1.1)`. An Extension that uses only types of an older minor version
+  `incompatible Zorka-Api-Version 2.0 (agent API 1.2)`. An Extension that uses only types of an older minor version
   therefore keeps working on newer agents of the same major version.
 
 Only one jar in the directory may carry a given id; with two, the Extension is refused (`duplicate Zorka-Extension-Id`).

@@ -17,6 +17,7 @@
 
 package com.jitlogic.zorka.core.spy;
 
+import com.jitlogic.zorka.api.AnnotationHandler;
 import com.jitlogic.zorka.api.CallMetric;
 import com.jitlogic.zorka.api.CounterMetric;
 import com.jitlogic.zorka.api.GaugeSet;
@@ -217,6 +218,20 @@ public class SpyLib implements com.jitlogic.zorka.api.Spy {
         }
     }
 
+    @Override
+    public void onAnnotations(String annotationPackage, AnnotationHandler handler) {
+        registerAnnotations(annotationPackage, handler);
+    }
+
+    /**
+     * As {@link #onAnnotations}.
+     *
+     * @return ends the registration when closed, and removes the definitions the handler gave
+     */
+    public AutoCloseable registerAnnotations(String annotationPackage, AnnotationHandler handler) {
+        return classTransformer.addAnnotationHandler(annotationPackage, handler);
+    }
+
     private AtomicInteger anonymousSdef = new AtomicInteger(0);
 
     /**
@@ -225,6 +240,7 @@ public class SpyLib implements com.jitlogic.zorka.api.Spy {
      *
      * @return new spy definition
      */
+    @Override
     public SpyDefinition instance(String name) {
         return SpyDefinition.instance(name);
     }

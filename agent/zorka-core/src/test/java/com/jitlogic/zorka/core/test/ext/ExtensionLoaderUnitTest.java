@@ -235,13 +235,15 @@ public class ExtensionLoaderUnitTest {
     @Test
     public void incompatibleApiVersionsAreRefused() throws Exception {
         okJar("major.jar", "major", "1", OK_CATALOG, "2.0");
-        okJar("minor.jar", "minor", "1", OK_CATALOG, "1.2");
-        okJar("same.jar", "same", "1", OK_CATALOG, "1.1");
+        okJar("minor.jar", "minor", "1", OK_CATALOG, "1.3");
+        okJar("same.jar", "same", "1", OK_CATALOG, "1.2");
+        okJar("previous.jar", "previous", "1", OK_CATALOG, "1.1");
         okJar("older.jar", "older", "1", OK_CATALOG, "1.0");
-        ExtensionManager m = start("major, minor, same, older");
+        ExtensionManager m = start("major, minor, same, previous, older");
         assertRefused(m, "major", "incompatible Zorka-Api-Version 2.0");
-        assertRefused(m, "minor", "incompatible Zorka-Api-Version 1.2");
+        assertRefused(m, "minor", "incompatible Zorka-Api-Version 1.3");
         assertEquals(ExtensionStatus.LOADED, m.extension("same").status());
+        assertEquals(ExtensionStatus.LOADED, m.extension("previous").status());
         assertEquals(ExtensionStatus.LOADED, m.extension("older").status());
     }
 

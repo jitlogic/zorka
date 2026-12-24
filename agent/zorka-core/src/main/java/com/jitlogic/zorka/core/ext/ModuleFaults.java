@@ -1,10 +1,12 @@
 package com.jitlogic.zorka.core.ext;
 
 import com.jitlogic.zorka.api.Spy;
+import com.jitlogic.zorka.core.spy.SpyLib;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 
 /**
  * Error accounting of one created Module: its error count and, for an Extension Module, the owning Extension (which
@@ -65,9 +67,11 @@ public final class ModuleFaults {
     /**
      * @return the {@link Spy} a Module with these faults registers its spy definitions through: for an Extension
      * Module every processor is guarded
+     *
+     * @param onStop takes the actions to run when the Module stops
      */
-    public Spy guard(Spy spy) {
-        return new GuardedSpy(spy, this);
+    public Spy guard(SpyLib spy, Consumer<AutoCloseable> onStop) {
+        return new GuardedSpy(spy, this, onStop);
     }
 
     /** @return the task guarded for an Extension Module, the task itself for a built-in one */

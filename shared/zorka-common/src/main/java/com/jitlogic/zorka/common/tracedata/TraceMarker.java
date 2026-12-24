@@ -76,6 +76,12 @@ public class TraceMarker implements SymbolicRecord, Serializable {
     public static final int SENT_MARK = 0x2000;
 
     /**
+     * The exception that leaves the method that began this Span is expected: by itself it does not make the Span an
+     * error. Sent to zico, which judges exceptions itself. Nested Spans don't inherit it.
+     */
+    public static final int EXPECTED_ERROR = 0x4000;
+
+    /**
      * Trace ID (refers to symbol containing trace name)
      */
     private int traceId;
@@ -126,7 +132,7 @@ public class TraceMarker implements SymbolicRecord, Serializable {
         TraceMarker parent = root.getMarker();
         if (parent != null) {
             this.minimumTime = parent.getMinimumTime();
-            this.flags = parent.getFlags();
+            this.flags = parent.getFlags() & ~EXPECTED_ERROR;
         } else {
             this.minimumTime = getMinTraceTime();
             this.flags = 0;

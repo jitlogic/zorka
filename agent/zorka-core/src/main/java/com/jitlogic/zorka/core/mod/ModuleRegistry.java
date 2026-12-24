@@ -21,7 +21,6 @@ import com.jitlogic.zorka.api.Jmx;
 import com.jitlogic.zorka.api.ModuleCatalog;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleException;
-import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.core.AgentConfig;
@@ -32,6 +31,7 @@ import com.jitlogic.zorka.core.ext.ExtensionCatalog;
 import com.jitlogic.zorka.core.ext.ModuleFaults;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyRegistry;
 import com.jitlogic.zorka.core.metrics.MetricStore;
+import com.jitlogic.zorka.core.spy.SpyLib;
 
 import static com.jitlogic.zorka.core.AgentConfigProps.MODULES_AUTO_DVAL;
 import static com.jitlogic.zorka.core.AgentConfigProps.MODULES_AUTO_PROP;
@@ -118,7 +118,7 @@ public class ModuleRegistry {
 
     private final ModuleConfig configView;
     private final Map<String, String> agentAttrs;
-    private final Spy spyLib;
+    private final SpyLib spyLib;
     private final Tracer tracerLib;
     private final Jmx jmxLib;
     private final MetricStore metricStore;
@@ -649,7 +649,7 @@ public class ModuleRegistry {
         return agentAttrs;
     }
 
-    Spy spyLib() {
+    SpyLib spyLib() {
         return spyLib;
     }
 

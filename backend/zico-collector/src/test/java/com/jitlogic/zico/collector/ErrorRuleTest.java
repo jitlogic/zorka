@@ -40,4 +40,29 @@ class ErrorRuleTest {
     void noFlagsAndNoExceptionIsNotAnError() {
         assertThat(ErrorRule.inError(0, false, true)).isFalse();
     }
+
+    @Test
+    void expectedExceptionOfTheMethodCallThatBeginsASentSpanIsNotAnError() {
+        assertThat(ErrorRule.inError(0x6108, true, true)).isFalse();
+    }
+
+    @Test
+    void expectedExceptionOfAShortNestedSpanIsNotAnError() {
+        // never sent on its own: no SENT_MARK, and 0x08 is DROP_INTERIM of the Local Tracer
+        assertThat(ErrorRule.inError(0x4108, true, true)).isFalse();
+    }
+
+    @Test
+    void otherMethodCallsOfASpanWithAnExpectedExceptionAreJudgedByTheirOwn() {
+        assertThat(ErrorRule.inError(0x6108, true, false)).isTrue();
+        assertThat(ErrorRule.inError(0x4108, true, false)).isTrue();
+        assertThat(ErrorRule.inError(0x4108, false, false)).isFalse();
+    }
+
+    @Test
+    void errorMarkCountsNextToAnExpectedException() {
+        assertThat(ErrorRule.inError(0x7108, true, true)).isTrue();
+        assertThat(ErrorRule.inError(0x5108, true, true)).isTrue();
+        assertThat(ErrorRule.inError(0x5108, false, false)).isFalse();
+    }
 }

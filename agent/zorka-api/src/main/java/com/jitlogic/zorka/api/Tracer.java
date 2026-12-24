@@ -333,6 +333,27 @@ public interface Tracer {
     void traceBegin(String name, long minimumTraceTime);
 
     /**
+     * Like {@link #traceBegin}, but only when the current method has no Span yet (another Module may have begun one),
+     * and silently otherwise. Call it at method entry, in a traced method.
+     *
+     * @param minimumTraceTime minimum time of the Span in nanoseconds; a negative value leaves the limit as it is
+     *                         configured, or inherited from the enclosing Span
+     * @return true when this call began a Span
+     * @since 1.2
+     */
+    boolean traceBeginIfNone(String name, long minimumTraceTime);
+
+    /**
+     * Marks the exception that leaves the current method as expected: the Span begun on this method is not in error
+     * because of it, in the agent and in zico, and still shows it. {@link #ERROR_MARK} set in another way still
+     * counts. An enclosing Span that the exception escapes from is judged on its own. Call it on the error path of a
+     * traced method; it does nothing when that method has no Span of its own, and with the streaming tracer.
+     *
+     * @since 1.2
+     */
+    void traceErrorExpected();
+
+    /**
      * Handles one request or response header: attaches it as trace attribute (for the first value) and, when
      * it carries trace context ({@link #CTX_HEADERS}, {@link #DH_UBER_CTX}), copies it to the record.
      *

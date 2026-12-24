@@ -80,6 +80,21 @@ public abstract class TraceHandler {
     public abstract void traceBegin(int traceId, long clock, int flags);
 
     /**
+     * As {@link #traceBegin}, when the current method's frame has no Span yet.
+     *
+     * @return true when this call began a Span; false when the frame has one, or when no method is being traced
+     */
+    public abstract boolean traceBeginIfNone(int traceId, long clock, int flags);
+
+    /**
+     * Marks the exception that leaves the current method as expected: the Span begun on its frame is not an error
+     * because of it. Does nothing on a frame without a Span, and nothing by default: the streaming tracer has no
+     * Span-level error mark.
+     */
+    public void markErrorExpected() {
+    }
+
+    /**
      * Attaches attribute to current trace record (or any other record up the call stack).
      *
      * @param traceId positive number (trace id) if attribute has to be attached to a top record of specific

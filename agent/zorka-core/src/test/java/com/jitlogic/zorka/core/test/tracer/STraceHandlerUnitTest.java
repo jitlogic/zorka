@@ -91,6 +91,21 @@ public class STraceHandlerUnitTest extends ZorkaFixture {
     }
 
     @Test
+    public void traceBeginIfNoneBeginsOnlyOnAFrameWithoutASpan() {
+        assertFalse("no frame", r.traceBeginIfNone(1, 11, 0));
+
+        r.traceEnter(10, 1<<16);
+        assertTrue(r.traceBeginIfNone(1, 11, 0));
+        assertFalse("has one", r.traceBeginIfNone(2, 12, 0));
+        assertTrue(r.isInTrace(1));
+        assertFalse(r.isInTrace(2));
+
+        r.traceEnter(11, 2<<16);
+        assertTrue("nested frame", r.traceBeginIfNone(2, 12, 0));
+        assertTrue(r.isInTrace(2));
+    }
+
+    @Test
     public void testStrayLongTraceFragment(){
         r.traceEnter(10, 1<<16);
         r.traceReturn(9<<16);

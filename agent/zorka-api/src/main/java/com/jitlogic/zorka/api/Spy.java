@@ -78,6 +78,32 @@ public interface Spy {
      */
     SpyDefinition instrument(String name);
 
+    /**
+     * Creates a definition without probes and processors, while {@link #instrument(String)} measures the time of each
+     * call. As it is, it makes a method traced and does nothing else.
+     *
+     * @param name name of the definition, shown in diagnostics
+     * @return new definition
+     * @since 1.2
+     */
+    SpyDefinition instance(String name);
+
+    /**
+     * Instruments methods by the annotations of one package: the handler gets every method of a loaded class that has
+     * such annotations (on the class, a method or a parameter), with their values, and returns the definitions for it.
+     * They apply after those registered with {@link #add} and are not registered themselves. Other classes are not
+     * touched. The registration ends when the Module stops.
+     * <p>
+     * Nothing is retransformed: a class loaded before the registration gets no definitions until something else
+     * retransforms it. The definitions of a class are kept while its class loader exists, so the handler is not called
+     * again when the class is retransformed, nor when it is redefined with other annotations (hot swap).
+     *
+     * @param annotationPackage package of the annotation types, for example {@code com.example.annotations}; packages
+     *                          below it count too
+     * @since 1.2
+     */
+    void onAnnotations(String annotationPackage, AnnotationHandler handler);
+
     // Matchers
 
     /**

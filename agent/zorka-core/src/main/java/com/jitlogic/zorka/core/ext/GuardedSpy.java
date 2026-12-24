@@ -1,5 +1,7 @@
 package com.jitlogic.zorka.core.ext;
 
+import com.jitlogic.zorka.api.AnnotatedMethod;
+import com.jitlogic.zorka.api.AnnotationHandler;
 import com.jitlogic.zorka.api.CallMetric;
 import com.jitlogic.zorka.api.CounterMetric;
 import com.jitlogic.zorka.api.GaugeSet;
@@ -8,25 +10,32 @@ import com.jitlogic.zorka.api.SpyDefinition;
 import com.jitlogic.zorka.api.SpyMatcher;
 import com.jitlogic.zorka.api.SpyProbe;
 import com.jitlogic.zorka.api.SpyProcessor;
+import com.jitlogic.zorka.core.spy.SpyLib;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * The {@link Spy} of one Module: delegates everything, and on {@link #add} registers copies of the spy definitions:
  * for an Extension Module with every processor (top level of every stage; a {@code subchain} is covered by its outer
  * guard) wrapped in {@link GuardedProcessor}, for a built-in Module tagged with its {@link ModuleFaults} (the
- * submitter counts processor errors there, chain shapes stay unchanged).
+ * submitter counts processor errors there, chain shapes stay unchanged). Definitions of an {@link AnnotationHandler} are
+ * treated the same way, and its registration ends with the Module.
  */
 final class GuardedSpy implements Spy {
 
-    private final Spy spy;
+    private final SpyLib spy;
     private final ModuleFaults faults;
+    private final Consumer<AutoCloseable> onStop;
 
-    GuardedSpy(Spy spy, ModuleFaults faults) {
+    GuardedSpy(SpyLib spy, ModuleFaults faults, Consumer<AutoCloseable> onStop) {
         this.spy = spy;
         this.faults = faults;
+        this.onStop = onStop;
     }
 
     @Override
@@ -47,6 +56,39 @@ final class GuardedSpy implements Spy {
             return core.withFaults(faults);
         }
         return core.mapProcessors(p -> new GuardedProcessor(p, faults));
+    }
+
+    @Override
+    public void onAnnotations(String annotationPackage, AnnotationHandler handler) {
+        if (handler == null) {
+            throw new NullPointerException("handler");
+        }
+        onStop.accept(spy.registerAnnotations(annotationPackage, method -> instrument(handler, method)));
+    }
+
+    private List<SpyDefinition> instrument(AnnotationHandler handler, AnnotatedMethod method) {
+        if (faults.isTripped()) {
+            return Collections.emptyList();
+        }
+        try {
+            List<SpyDefinition> sdefs = handler.instrument(method);
+            if (sdefs == null || sdefs.isEmpty()) {
+                return Collections.emptyList();
+            }
+            List<SpyDefinition> guarded = new ArrayList<SpyDefinition>(sdefs.size());
+            for (SpyDefinition sdef : sdefs) {
+                guarded.add(guard(com.jitlogic.zorka.core.spy.SpyDefinition.forOneMethod(sdef)));
+            }
+            return guarded;
+        } catch (Throwable e) {
+            faults.error(e, "annotation handler, " + method);
+            throw e;
+        }
+    }
+
+    @Override
+    public SpyDefinition instance(String name) {
+        return spy.instance(name);
     }
 
     @Override

@@ -381,6 +381,15 @@ public class STraceHandler extends TraceHandler {
     }
 
     @Override
+    public boolean traceBeginIfNone(int traceId, long clock, int flags) {
+        if (stackPos == 0 || (stack[stackPos-W0_OFF] & TRACEID_MASK) != 0) {
+            return false;
+        }
+        traceBegin(traceId, clock, flags);
+        return true;
+    }
+
+    @Override
     public void newAttr(int traceId, int attrId, Object attrVal) {
         if (stackPos == 0) return;
 
