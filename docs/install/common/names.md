@@ -184,7 +184,7 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `executor.name`: the executor that ran an `@Async` call, on its `async` Span: the bean name, else the thread-name prefix without a trailing `-`, else the name of the thread without its number (see `async`); also the label of the `executor.*` metrics.
 
-* `async.queue.wait`: milliseconds an `@Async` call waited between its submission and its start, on its `async` Span.
+* `async.queue.wait`: milliseconds an `@Async` call waited between its submission and its start, on its `async` Span; on that of a reactive MongoDB command, the wait for its connection (see `mongodb`).
 
 * `cache.name`: the name of a Spring cache (`Cache.getName()`), on the current Span of a counted cache call, the last call of the Span winning; also a label of `cache.requests` and `cache.operations` (see `cache`). OpenTelemetry has no cache convention.
 

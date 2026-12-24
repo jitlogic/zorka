@@ -1,0 +1,134 @@
+gaugeset db.client.connection instance=db.client.connection.pool.name group=mongodb
+group mongodb optional=no enabled=yes
+metric call db.client.operation.duration unit=s zabbix=db.client labels=db.system.name,db.namespace,db.operation.name,db.collection.name,server.address group=mongodb
+metric counter db.client.connection.timeouts unit={timeout} zabbix=db.client.connection.timeouts labels=db.client.connection.pool.name group=mongodb
+metric gauge db.client.connection.count unit={connection} zabbix=- labels=db.client.connection.pool.name,db.client.connection.state group=mongodb
+metric gauge db.client.connection.max unit={connection} zabbix=- labels=db.client.connection.pool.name group=mongodb
+requires tracer
+sdef MONGO_CHANGE_EVENT chain ENTER: custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | TraceAttrProcessor{attrs={"db.system.name"="db.system.name"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"db.operation.name"="db.operation.name"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"db.namespace"="db.namespace"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"db.collection.name"="db.collection.name"}, traceId="<null>", type=1}
+sdef MONGO_CHANGE_EVENT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef MONGO_CHANGE_EVENT group mongodb
+sdef MONGO_CHANGE_EVENT match 500: org.springframework.data.mongodb.core.messaging.CursorReadingTask/emitMessage  (**)V, [a=0x0000,f=0x0019]
+sdef MONGO_CHANGE_EVENT probe ENTER SpyArgProbe(MSG, 1)
+sdef MONGO_CHANGE_EVENT probe ENTER SpyArgProbe(THIS, 0)
+sdef MONGO_CHANGE_EVENT probe ENTER SpyTimeProbe(T1)
+sdef MONGO_CHANGE_EVENT probe ERROR SpyTimeProbe(T2)
+sdef MONGO_CHANGE_EVENT probe RETURN SpyTimeProbe(T2)
+sdef MONGO_CMD chain ENTER: custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | TraceAttrProcessor{attrs={"db.system.name"="db.system.name"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"db.operation.name"="db.operation.name"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"db.collection.name"="db.collection.name"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"db.namespace"="db.namespace"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"server.address"="server.address"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"server.port"="server.port"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"spring.data.operation"="spring.data.operation"}, traceId="<null>", type=1}
+sdef MONGO_CMD chain ERROR: custom | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"} | TraceAttrProcessor{attrs={"error.type"="error.type"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"db.response.status_code"="db.response.status_code"}, traceId="<null>", type=1}
+sdef MONGO_CMD chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef MONGO_CMD group mongodb
+sdef MONGO_CMD guard mongodb.command
+sdef MONGO_CMD match 500: com.mongodb.internal.connection.InternalStreamConnection/sendAndReceive  (**)**, [a=0x0001,f=0x0019]
+sdef MONGO_CMD probe ENTER SpyArgProbe(MSG, 1)
+sdef MONGO_CMD probe ENTER SpyArgProbe(THIS, 0)
+sdef MONGO_CMD probe ENTER SpyTimeProbe(T1)
+sdef MONGO_CMD probe ERROR SpyReturnProbe(ERR)
+sdef MONGO_CMD probe ERROR SpyTimeProbe(T2)
+sdef MONGO_CMD probe RETURN SpyTimeProbe(T2)
+sdef MONGO_CMD_ASYNC chain ENTER: custom
+sdef MONGO_CMD_ASYNC chain ERROR: custom
+sdef MONGO_CMD_ASYNC chain RETURN: custom
+sdef MONGO_CMD_ASYNC chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef MONGO_CMD_ASYNC group mongodb
+sdef MONGO_CMD_ASYNC match 500: com.mongodb.internal.connection.InternalStreamConnection/sendAndReceiveAsync  (**)**, [a=0x0001,f=0x0019]
+sdef MONGO_CMD_ASYNC probe ENTER SpyArgProbe(MSG, 1)
+sdef MONGO_CMD_ASYNC probe ENTER SpyArgProbe(THIS, 0)
+sdef MONGO_CMD_ASYNC probe ENTER SpyTimeProbe(T1)
+sdef MONGO_CMD_ASYNC probe ERROR SpyTimeProbe(T2)
+sdef MONGO_CMD_ASYNC probe RETURN SpyTimeProbe(T2)
+sdef MONGO_CMD_ASYNC_BEGIN chain RETURN: custom | AsyncBeginProcessor{keyField="THIS", traceType="db"} | custom | AsyncAttrProcessor{attrName="db.system.name", keyField="THIS", srcField="db.system.name"} | AsyncAttrProcessor{attrName="db.operation.name", keyField="THIS", srcField="db.operation.name"} | AsyncAttrProcessor{attrName="db.collection.name", keyField="THIS", srcField="db.collection.name"} | AsyncAttrProcessor{attrName="db.namespace", keyField="THIS", srcField="db.namespace"} | AsyncAttrProcessor{attrName="server.address", keyField="THIS", srcField="server.address"} | AsyncAttrProcessor{attrName="server.port", keyField="THIS", srcField="server.port"} | AsyncAttrProcessor{attrName="spring.data.operation", keyField="THIS", srcField="spring.data.operation"} | AsyncInjectProcessor{carrierField=null, keyField="THIS", spanKind=1048576}
+sdef MONGO_CMD_ASYNC_BEGIN chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef MONGO_CMD_ASYNC_BEGIN group mongodb
+sdef MONGO_CMD_ASYNC_BEGIN match 500: com.mongodb.internal.connection.LoggingCommandEventSender/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef MONGO_CMD_ASYNC_BEGIN match 500: com.mongodb.internal.connection.NoOpCommandEventSender/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef MONGO_CMD_ASYNC_BEGIN probe ENTER SpyTimeProbe(T1)
+sdef MONGO_CMD_ASYNC_BEGIN probe ERROR SpyTimeProbe(T2)
+sdef MONGO_CMD_ASYNC_BEGIN probe RETURN SpyArgProbe(THIS, 0)
+sdef MONGO_CMD_ASYNC_BEGIN probe RETURN SpyTimeProbe(T2)
+sdef MONGO_CMD_ASYNC_END chain ENTER: LogicalFilterProcessor{mode=0, processors=[AsyncGetProcessor{attrName="db.system.name", dstField="db.system.name", keyField="THIS"}, AsyncGetProcessor{attrName="db.namespace", dstField="db.namespace", keyField="THIS"}, AsyncGetProcessor{attrName="db.operation.name", dstField="db.operation.name", keyField="THIS"}, AsyncGetProcessor{attrName="db.collection.name", dstField="db.collection.name", keyField="THIS"}, AsyncGetProcessor{attrName="server.address", dstField="server.address", keyField="THIS"}, AsyncEndProcessor{errorField="ERR", keyField="THIS"}, custom]}
+sdef MONGO_CMD_ASYNC_END chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef MONGO_CMD_ASYNC_END group mongodb
+sdef MONGO_CMD_ASYNC_END match 500: com.mongodb.internal.connection.LoggingCommandEventSender/sendSucceededEvent  (**)V, [a=0x0001,f=0x0019]
+sdef MONGO_CMD_ASYNC_END match 500: com.mongodb.internal.connection.LoggingCommandEventSender/sendSucceededEventForOneWayCommand  (**)V, [a=0x0001,f=0x0019]
+sdef MONGO_CMD_ASYNC_END match 500: com.mongodb.internal.connection.NoOpCommandEventSender/sendSucceededEvent  (**)V, [a=0x0001,f=0x0019]
+sdef MONGO_CMD_ASYNC_END match 500: com.mongodb.internal.connection.NoOpCommandEventSender/sendSucceededEventForOneWayCommand  (**)V, [a=0x0001,f=0x0019]
+sdef MONGO_CMD_ASYNC_END probe ENTER SpyArgProbe(THIS, 0)
+sdef MONGO_CMD_ASYNC_END probe ENTER SpyTimeProbe(T1)
+sdef MONGO_CMD_ASYNC_END probe ERROR SpyTimeProbe(T2)
+sdef MONGO_CMD_ASYNC_END probe RETURN SpyTimeProbe(T2)
+sdef MONGO_CMD_ASYNC_ERROR chain ENTER: custom | AsyncAttrProcessor{attrName="error.type", keyField="THIS", srcField="error.type"} | AsyncAttrProcessor{attrName="db.response.status_code", keyField="THIS", srcField="db.response.status_code"} | LogicalFilterProcessor{mode=0, processors=[AsyncGetProcessor{attrName="db.system.name", dstField="db.system.name", keyField="THIS"}, AsyncGetProcessor{attrName="db.namespace", dstField="db.namespace", keyField="THIS"}, AsyncGetProcessor{attrName="db.operation.name", dstField="db.operation.name", keyField="THIS"}, AsyncGetProcessor{attrName="db.collection.name", dstField="db.collection.name", keyField="THIS"}, AsyncGetProcessor{attrName="server.address", dstField="server.address", keyField="THIS"}, AsyncEndProcessor{errorField="ERR", keyField="THIS"}, custom]}
+sdef MONGO_CMD_ASYNC_ERROR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef MONGO_CMD_ASYNC_ERROR group mongodb
+sdef MONGO_CMD_ASYNC_ERROR match 500: com.mongodb.internal.connection.LoggingCommandEventSender/sendFailedEvent  (**)V, [a=0x0001,f=0x0019]
+sdef MONGO_CMD_ASYNC_ERROR match 500: com.mongodb.internal.connection.NoOpCommandEventSender/sendFailedEvent  (**)V, [a=0x0001,f=0x0019]
+sdef MONGO_CMD_ASYNC_ERROR probe ENTER SpyArgProbe(ERR, 1)
+sdef MONGO_CMD_ASYNC_ERROR probe ENTER SpyArgProbe(THIS, 0)
+sdef MONGO_CMD_ASYNC_ERROR probe ENTER SpyTimeProbe(T1)
+sdef MONGO_CMD_ASYNC_ERROR probe ERROR SpyTimeProbe(T2)
+sdef MONGO_CMD_ASYNC_ERROR probe RETURN SpyTimeProbe(T2)
+sdef MONGO_POOL chain RETURN: custom | custom
+sdef MONGO_POOL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef MONGO_POOL group mongodb
+sdef MONGO_POOL match 500: com.mongodb.internal.connection.DefaultConnectionPool/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef MONGO_POOL probe ENTER SpyTimeProbe(T1)
+sdef MONGO_POOL probe ERROR SpyTimeProbe(T2)
+sdef MONGO_POOL probe RETURN SpyArgProbe(THIS, 0)
+sdef MONGO_POOL probe RETURN SpyTimeProbe(T2)
+sdef MONGO_POOL_HANDOFF chain RETURN: HandOffProcessor{keyField="THIS"}
+sdef MONGO_POOL_HANDOFF chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef MONGO_POOL_HANDOFF group mongodb
+sdef MONGO_POOL_HANDOFF match 500: com.mongodb.internal.connection.DefaultConnectionPoolTask/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef MONGO_POOL_HANDOFF probe ENTER SpyTimeProbe(T1)
+sdef MONGO_POOL_HANDOFF probe ERROR SpyTimeProbe(T2)
+sdef MONGO_POOL_HANDOFF probe RETURN SpyArgProbe(THIS, 0)
+sdef MONGO_POOL_HANDOFF probe RETURN SpyTimeProbe(T2)
+sdef MONGO_POOL_HANDOFF_OPEN chain ENTER: HandOffProcessor{keyField="THIS"}
+sdef MONGO_POOL_HANDOFF_OPEN chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef MONGO_POOL_HANDOFF_OPEN group mongodb
+sdef MONGO_POOL_HANDOFF_OPEN match 500: com.mongodb.internal.connection.DefaultConnectionPoolPooledConnection/openAsync  (**)V, [a=0x0001,f=0x0019]
+sdef MONGO_POOL_HANDOFF_OPEN probe ENTER SpyArgProbe(THIS, 0)
+sdef MONGO_POOL_HANDOFF_OPEN probe ENTER SpyTimeProbe(T1)
+sdef MONGO_POOL_HANDOFF_OPEN probe ERROR SpyTimeProbe(T2)
+sdef MONGO_POOL_HANDOFF_OPEN probe RETURN SpyTimeProbe(T2)
+sdef MONGO_POOL_RESUME chain ENTER: ResumeProcessor{keyField="THIS", once=true, substitute=false, traceType="async", waitAttr="async.queue.wait"}
+sdef MONGO_POOL_RESUME chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef MONGO_POOL_RESUME group mongodb
+sdef MONGO_POOL_RESUME match 500: com.mongodb.internal.connection.DefaultConnectionPoolPooledConnection/sendAndReceiveAsync  (**)V, [a=0x0001,f=0x0019]
+sdef MONGO_POOL_RESUME match 500: com.mongodb.internal.connection.DefaultConnectionPoolTask/execute  ()V, [a=0x0000,f=0x0019]
+sdef MONGO_POOL_RESUME probe ENTER SpyArgProbe(THIS, 0)
+sdef MONGO_POOL_RESUME probe ENTER SpyTimeProbe(T1)
+sdef MONGO_POOL_RESUME probe ERROR SpyTimeProbe(T2)
+sdef MONGO_POOL_RESUME probe RETURN SpyTimeProbe(T2)
+sdef MONGO_POOL_TIMEOUT chain RETURN: custom | CountProcessor{labelFields=["db.client.connection.pool.name"]}
+sdef MONGO_POOL_TIMEOUT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef MONGO_POOL_TIMEOUT group mongodb
+sdef MONGO_POOL_TIMEOUT match 500: com.mongodb.internal.connection.DefaultConnectionPool/createTimeoutException  (**)**, [a=0x0000,f=0x0019]
+sdef MONGO_POOL_TIMEOUT probe ENTER SpyTimeProbe(T1)
+sdef MONGO_POOL_TIMEOUT probe ERROR SpyTimeProbe(T2)
+sdef MONGO_POOL_TIMEOUT probe RETURN SpyArgProbe(THIS, 0)
+sdef MONGO_POOL_TIMEOUT probe RETURN SpyTimeProbe(T2)
+sdef MONGO_TEMPLATE chain ENTER: GetterProcessor{attrChain=["methodName"], dstField="spring.data.operation", srcField=".CTX"} | custom
+sdef MONGO_TEMPLATE chain ERROR: custom
+sdef MONGO_TEMPLATE chain RETURN: custom
+sdef MONGO_TEMPLATE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef MONGO_TEMPLATE group mongodb
+sdef MONGO_TEMPLATE guard mongodb.template
+sdef MONGO_TEMPLATE match 500: org.springframework.data.mongodb.core.MongoOperations/(?!get|is)[a-zA-Z]**  (**)**, [a=0x0001,f=0x100c]
+sdef MONGO_TEMPLATE probe ENTER SpyTimeProbe(T1)
+sdef MONGO_TEMPLATE probe ERROR SpyTimeProbe(T2)
+sdef MONGO_TEMPLATE probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.misc.CarrierThread/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger com.mongodb
+trigger org.springframework.data.mongodb

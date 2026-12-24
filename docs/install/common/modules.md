@@ -238,6 +238,11 @@ on any executor and on virtual threads, gauges of Spring's thread pools and a co
 Cassandra template method they were made in (Probe Group `cassandra`); Module Triggers: `com.datastax.oss.driver`,
 `org.springframework.data.cassandra`; options: [cassandra](../probes/cassandra.md);
 
+* `db/mongodb` - MongoDB: commands of the sync and the reactive driver as `db` Spans and `db.client.*` metrics, with the
+Spring Data MongoDB template method they were sent in, gauges of the driver's connection pools, a trace per change-stream
+event (Probe Group `mongodb`); Module Triggers: `com.mongodb`, `org.springframework.data.mongodb`; options:
+[mongodb](../probes/mongodb.md);
+
 * `db/redis` - Redis: commands of Lettuce and Jedis and pipelines of Spring Data Redis as `db` Spans and `db.client.*`
 metrics, with gauges of Jedis pools (Probe Group `redis`); Module Triggers: `io.lettuce.core`, `redis.clients.jedis`,
 `org.springframework.data.redis`; options: [redis](../probes/redis.md);

@@ -21,6 +21,7 @@ import com.jitlogic.zorka.instrument.db.hazelcast.HazelcastModule;
 import com.jitlogic.zorka.instrument.db.infinispan.InfinispanModule;
 import com.jitlogic.zorka.instrument.db.jdbc.JdbcModule;
 import com.jitlogic.zorka.instrument.db.jpa.JpaModule;
+import com.jitlogic.zorka.instrument.db.mongodb.MongoModule;
 import com.jitlogic.zorka.instrument.db.redis.RedisModule;
 import com.jitlogic.zorka.instrument.ejb.EjbModule;
 import com.jitlogic.zorka.instrument.http.HttpModule;
@@ -96,6 +97,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("db/hazelcast", "com.jitlogic.zorka.instrument.db.hazelcast.HazelcastModule", ctx -> new HazelcastModule(ctx), "com.hazelcast.client"),
             ModuleCatalog.entry("db/infinispan", "com.jitlogic.zorka.instrument.db.infinispan.InfinispanModule", ctx -> new InfinispanModule(ctx), "org.infinispan.client.hotrod"),
             ModuleCatalog.entry("db/jpa", "com.jitlogic.zorka.instrument.db.jpa.JpaModule", ctx -> new JpaModule(ctx), "jakarta.persistence", "javax.persistence", "org.hibernate"),
+            ModuleCatalog.entry("db/mongodb", "com.jitlogic.zorka.instrument.db.mongodb.MongoModule", ctx -> new MongoModule(ctx), "com.mongodb", "org.springframework.data.mongodb"),
             ModuleCatalog.entry("db/redis", "com.jitlogic.zorka.instrument.db.redis.RedisModule", ctx -> new RedisModule(ctx), "io.lettuce.core.", "redis.clients.jedis.", "org.springframework.data.redis."),
             ModuleCatalog.entry("ejb", "com.jitlogic.zorka.instrument.ejb.EjbModule", ctx -> new EjbModule(ctx)),
             ModuleCatalog.entry("http", "com.jitlogic.zorka.instrument.http.HttpModule", ctx -> new HttpModule(ctx), "javax.servlet", "jakarta.servlet"),
