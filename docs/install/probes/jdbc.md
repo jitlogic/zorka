@@ -89,7 +89,7 @@ runs inside `commit` or `executeBatch`.
 ## Limits
 
 - Not covered: connecting, preparing, closing and savepoints have no Span of their own; connection pools are monitored by the Probe Group [jdbc.pool](jdbc.pool.md). Rows read by queries are counted by the Optional Probe Group [jdbc.rows](jdbc.rows.md) only.
-- With `sql.params = yes`, values of `setBytes`, streams, readers, `Blob`, `Clob`, `Array`, `Ref` and `SQLXML` are not recorded, nor are the other forms of setters (`setObject` with an SQL type, `setNull` with a type name, the `Calendar` forms) or the values of single entries of a batch. A parameter bound again in such a form keeps the value recorded before.
+- With `sql.params = yes`, values of `setBytes`, streams, readers, `Blob`, `Clob`, `Array`, `Ref`, `URL`, `RowId` and `SQLXML` are not recorded, nor are the other forms of setters (`setObject` with an SQL type, `setNull` with a type name, the `Calendar` forms) or the values of single entries of a batch. A parameter bound again in such a form keeps the value recorded before.
 - A pool rolls back a connection that is returned with an open transaction (HikariCP does): that `ROLLBACK` is recorded as any other. So is a statement that a driver or a pool runs by itself outside another call, such as a validity check or connection setup; the setup statements of sqlite-jdbc are left out, see `JDBC_SQLITE_SETUP`.
 - The WebSphere adapter is matched like any pool; the JNDI name of its data source is no longer recorded.
 - A pool whose connections are run-time proxies and that has no readable JDBC URL gets its database from the first statement on; an earlier commit has `other_sql`.

@@ -192,7 +192,7 @@ public class JdbcParamsUnitTest extends JdbcDispatchBase {
     }
 
     @Test
-    public void batchAndCommitSpansCarryNoValues() {
+    public void batchAndTransactionSpansCarryNoValues() {
         startWithParams();
         Object statement = params("prepare", connection, SQL);
         set(statement, "setString", 1, String.class, "a");
@@ -209,6 +209,9 @@ public class JdbcParamsUnitTest extends JdbcDispatchBase {
         assertEquals("addBatch cleared what was bound before it", "{0=c, 1=d}", values());
 
         params("commit", connection);
+        assertEquals("{}", values());
+        params("rollback", connection);
+        assertEquals("ROLLBACK", attr("db.operation.name"));
         assertEquals("{}", values());
         assertNoSpyErrors();
     }

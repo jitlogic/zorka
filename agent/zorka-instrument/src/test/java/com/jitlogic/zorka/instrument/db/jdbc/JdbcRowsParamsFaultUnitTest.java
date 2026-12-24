@@ -52,15 +52,18 @@ public class JdbcRowsParamsFaultUnitTest extends JdbcDispatchBase {
     /** Whether the faulty processors return null after their work; else they throw instead of it. */
     private static volatile boolean returnNull;
 
-    /** Whether the ENTER extensions work: a record one of them drops never reaches the RETURN extension. */
-    private static volatile boolean soundEnter;
+    /**
+     * The one ENTER extension that is faulted ({@code enter0}, {@code enter1}), the others work: a record one of them
+     * drops never reaches the RETURN extension. Empty for none, null for all.
+     */
+    private static volatile String faultyEnter;
 
     /** What was faulted: the Probes' names, and the extension processors by list and position. */
     private static final Set<String> FAULTED = Collections.synchronizedSet(new LinkedHashSet<String>());
 
     private static SpyProcessor faulty(String what, SpyProcessor p) {
         return rec -> {
-            if (soundEnter && what.startsWith("enter")) {
+            if (what.startsWith("enter") && faultyEnter != null && !faultyEnter.equals(what)) {
                 return p.process(rec);
             }
             FAULTED.add(what);
@@ -150,9 +153,19 @@ public class JdbcRowsParamsFaultUnitTest extends JdbcDispatchBase {
 
     @Test
     public void aReturnExtensionReturningNullChangesNoCall() {
-        soundEnter = true;
+        faultyEnter = "";
         assertCallsUnchanged(true);
         assertFaulted("return0");
+    }
+
+    @Test
+    public void theSecondEnterExtensionReturningNullChangesNoCall() {
+        faultyEnter = "enter1";
+        assertCallsUnchanged(true);
+        assertFaulted("enter1");
+        assertTrue("only enter1 is faulted, and a record it drops has no RETURN: " + FAULTED,
+            !FAULTED.contains("enter0") && !FAULTED.contains("return0"));
+        assertNoSpyErrors();
     }
 
     private Object params(String method, Object... args) {
@@ -165,7 +178,7 @@ public class JdbcRowsParamsFaultUnitTest extends JdbcDispatchBase {
 
     @Before
     public void reset() {
-        soundEnter = false;
+        faultyEnter = null;
         FAULTED.clear();
     }
 

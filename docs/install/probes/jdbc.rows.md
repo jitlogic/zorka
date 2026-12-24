@@ -10,15 +10,16 @@ doc-idx-3: 43
 ---
 
 The Optional Probe Group `jdbc.rows` (Module `jdbc`) counts the rows the application reads from each result set of a
-query: one fetch `db` Span per result set, next to the Span of the execution, and the counter
-`db.client.response.returned_rows`. It adds to the Probe Group [jdbc](jdbc.md), whose statement data it uses.
+query: one fetch `db` Span per result set, a child of the execution's Span (with `getResultSet()`, of the Span around
+it), and the counter `db.client.response.returned_rows`. It adds to the Probe Group [jdbc](jdbc.md), whose statement
+data it uses.
 
 ## Key and default
 
 - Key `jdbc.rows.instrument`, default false; optional: yes, so `instrument.optional` applies: yes. `instrument.optional = yes` turns the group on unless `jdbc.rows.instrument = no` is set. The group has no options.
 - With `jdbc.instrument = no` it registers nothing, even when switched on.
 - While it is off, no method of a result set is instrumented.
-- Cost when on: every `ResultSet.next()` call adds one lookup and one increment (no allocation), and every result set one Async Span. Enable it when you need to know how many rows queries return to the application, for example to find queries that read far more than they show; leave it off where result sets are large and the numbers are not used.
+- Cost when on: every outermost `ResultSet.next()` call runs a Probe: two submissions (ENTER and RETURN), which allocate a record and a lookup key, one lookup and one increment; and every result set has one Async Span. Enable it when you need to know how many rows queries return to the application, for example to find queries that read far more than they show; leave it off where result sets are large and the numbers are not used.
 
 ## Libraries and Boot lines
 
@@ -35,7 +36,7 @@ query: one fetch `db` Span per result set, next to the Span of the execution, an
 
 ## Trace Types and attributes
 
-- Trace Type `db`; technology attribute `db.system.name`. The fetch is an Async Span: it starts when the result set is returned and ends at the last `next()` or at `close()`.
+- Trace Type `db`; technology attribute `db.system.name`. The fetch is an Async Span: it starts when the result set is returned and ends at the last `next()` or at `close()`. So it can end after its parent.
 - Attributes `db.system.name`, `db.namespace`, `server.address` and `db.query.text` of the statement (as on its execution Span, see [jdbc](jdbc.md)), and `db.response.returned_rows`, the number of rows read. Names are described in `install/common/names.md`.
 
 ## Metrics
@@ -52,7 +53,7 @@ query: one fetch `db` Span per result set, next to the Span of the execution, an
 
 - Only rows read by `next()` count: not those reached by `absolute`, `relative`, `previous`, `first` or `last`. There is no time to the first row and no Span per row.
 - A result set that is neither read to its end nor closed gives no Span and no rows: it is dropped after `tracer.async.timeout`, or when it is garbage collected. Closing its statement or connection does not end it.
-- Result sets of `getGeneratedKeys` and OUT cursors of a `CallableStatement` are not counted. Those of `DatabaseMetaData` are counted only where the driver gets them by an ordinary `executeQuery` of its own.
+- Result sets of `getGeneratedKeys` and OUT cursors of a `CallableStatement` are not counted. Those of `DatabaseMetaData` are counted only without a pool that wraps result sets (HikariCP wraps them), and there only where the driver gets them by an ordinary `executeQuery` of its own.
 - A driver that returns the same result set object for the next execution while the earlier one was not ended continues its count.
 - `getResultSet()` called again after the rows were read starts another fetch, with no rows.
 - At most 100,000 open result sets are remembered; rows of those beyond it are not counted.

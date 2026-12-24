@@ -39,7 +39,8 @@ import java.util.Map;
  * {@code executeQuery}, or the one the same statement's {@code getResultSet()} hands out afterwards. It ends once,
  * when {@code next()} returns false or the result set is closed. So the result set counted is the one the application
  * holds, a pool's proxy where there is one. One that is neither exhausted nor closed is left to expire: no Span and
- * no rows. {@code next()} costs one lookup and one increment.</p>
+ * no rows. Each outermost {@code next()} runs a Probe: two submissions, which allocate a record and a lookup key,
+ * one lookup and one increment.</p>
  */
 final class JdbcRowsProbes {
 

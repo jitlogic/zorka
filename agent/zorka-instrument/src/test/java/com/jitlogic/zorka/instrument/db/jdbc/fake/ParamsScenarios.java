@@ -93,6 +93,10 @@ public final class ParamsScenarios {
         ((Connection) connection).commit();
     }
 
+    public static void rollback(Object connection) throws SQLException {
+        ((Connection) connection).rollback();
+    }
+
     /** @return the driver's statement behind a pool's one */
     public static Object driverOf(Object statement) {
         return ((ProxyStatement) statement).delegate;
