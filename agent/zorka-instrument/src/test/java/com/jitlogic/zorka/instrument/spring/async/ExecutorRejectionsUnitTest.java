@@ -26,26 +26,11 @@ import java.util.concurrent.CountDownLatch;
 import static com.jitlogic.zorka.instrument.test.support.GaugeScrape.sample;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 /** The counter of rejected tasks: one per call of the application, whichever entry point it takes. */
 public class ExecutorRejectionsUnitTest extends ExecutorTestBase {
-
-    private static final Runnable NOTHING = () -> { };
-
-    /** Runs a call that must be rejected; the caller gets the very exception Spring threw. */
-    private void assertRejected(Runnable call) {
-        try {
-            call.run();
-        } catch (RuntimeException e) {
-            assertEquals("org.springframework.core.task.TaskRejectedException", e.getClass().getName());
-            assertSame(app.call(APP, "lastRejection"), e);
-            return;
-        }
-        fail("not rejected");
-    }
 
     /** The Prometheus text after a collection cycle. */
     private List<String> collected() {

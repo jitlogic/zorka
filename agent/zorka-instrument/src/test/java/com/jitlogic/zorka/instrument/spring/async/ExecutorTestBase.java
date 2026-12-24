@@ -27,7 +27,10 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 /**
  * Base of the executor tests of {@code spring/async}: the agent with the Module and the Prometheus output, the fakes
@@ -36,6 +39,8 @@ import static org.junit.Assert.assertTrue;
 public abstract class ExecutorTestBase {
 
     static final String APP = "com.example.executorapp.ExecutorScenarios";
+
+    protected static final Runnable NOTHING = () -> { };
 
     private static final String[] PREFIXES = {"org.springframework.scheduling.concurrent.",
         "org.springframework.core.task.", "com.example.executorapp."};
@@ -103,6 +108,18 @@ public abstract class ExecutorTestBase {
             });
         }
         assertTrue(started.await(10, TimeUnit.SECONDS));
+    }
+
+    /** Runs a call that must be rejected; the caller gets the very exception Spring threw. */
+    protected void assertRejected(Runnable call) {
+        try {
+            call.run();
+        } catch (RuntimeException e) {
+            assertEquals("org.springframework.core.task.TaskRejectedException", e.getClass().getName());
+            assertSame(app.call(APP, "lastRejection"), e);
+            return;
+        }
+        fail("not rejected");
     }
 
     protected static String name(String executor) {

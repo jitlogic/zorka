@@ -16,80 +16,100 @@
  */
 package com.jitlogic.zorka.instrument.spring.async;
 
-import com.jitlogic.zorka.api.SpyProcessor;
+import com.jitlogic.zorka.api.Dyn;
+import com.jitlogic.zorka.api.ModuleContext;
+import com.jitlogic.zorka.core.mod.ModuleSlot;
 import com.jitlogic.zorka.core.spy.SpyLib;
 import com.jitlogic.zorka.instrument.test.support.GaugeScrape;
 import org.junit.Test;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 
 /**
- * Faults in the Probes of Spring's executors: processors that throw or return null, and values of unexpected types.
- * Every call keeps its result or its exception.
+ * Faults in the Probes of Spring's executors: processors that throw, and values of unexpected types. Every call keeps
+ * its result or its exception.
  */
 public class ExecutorProbesFaultUnitTest extends ExecutorTestBase {
 
-    /** Runs of the faulty processors: the calls did reach them. */
-    private final AtomicInteger faults = new AtomicInteger();
-    private final SpyProcessor throwing = rec -> {
-        faults.incrementAndGet();
-        throw new IllegalStateException("injected fault");
-    };
-    private final SpyProcessor returningNull = rec -> {
-        faults.incrementAndGet();
-        return null;
-    };
-
-    /** Registers both Probes in place of the Module's, with these processors. */
-    private void startWithProcessors(SpyProcessor track, SpyProcessor reject) {
+    /**
+     * The engine guards every processor, so a processor of a Probe that throws is counted in the faults of its
+     * Module and the call stays unchanged. The Probes here are built on a context whose {@code Dyn} throws, in a
+     * Module of the agent other than {@code spring/async}, because the processors never throw on real objects.
+     */
+    @Test
+    public void processorsThatThrowAreCountedAndLeaveTheCallsUnchanged() throws Exception {
         startWith("zabbix");
-        SpyLib spy = f.agent().getSpyLib();
-        spy.add(
-            spy.instance("TRACK").onReturn(spy.fetchArg(ExecutorProbes.THIS, 0), track)
-                .include(spy.byMethod(ExecutorProbes.SUPPORT, "initialize")),
-            spy.instance("REJECTED").onError(spy.fetchError(ExecutorProbes.EX), reject)
-                .include(spy.byMethod(ExecutorProbes.POOL_EXECUTOR, ExecutorProbes.ENTRY_POINTS)));
-    }
+        ModuleSlot host = slot("zabbix");
+        ModuleContext ctx = withThrowingDyn(host.context());
+        new ExecutorProbes(ctx, ctx.group("async")).register();
+        long before = host.faults().errors();
 
-    private void assertCallsUnchanged() throws Exception {
         Object pool = pool("testPool", null, 1, 1);
+        assertEquals("fault of the pool's initialize", before + 1, host.faults().errors());
+        Object sched = scheduler("sched");
+        assertEquals("fault of the scheduler's initialize", before + 2, host.faults().errors());
         Future<?> result = (Future<?>) app.call(APP, "submit", pool, (Callable<?>) () -> "result");
         assertEquals("result", result.get(10, TimeUnit.SECONDS));
+        assertEquals("no fault of an accepted task", before + 2, host.faults().errors());
 
         CountDownLatch release = new CountDownLatch(1);
         fill(pool, 1, 1, release);
-        app.call(APP, "execute", pool, (Runnable) () -> { });
-        try {
-            app.call(APP, "execute", pool, (Runnable) () -> { });
-            fail("not rejected");
-        } catch (RuntimeException e) {
-            assertSame(app.call(APP, "lastRejection"), e);
-        }
+        app.call(APP, "execute", pool, NOTHING);
+        assertRejected(() -> app.call(APP, "execute", pool, NOTHING));
+        assertEquals("fault of the full pool's rejection", before + 3, host.faults().errors());
         release.countDown();
-        assertEquals("one initialize, one rejection", 2, faults.get());
+
+        app.call(APP, "shutdown", sched);
+        assertRejected(() -> app.call(APP, "schedule", sched, NOTHING));
+        assertEquals("fault of the scheduler's rejection", before + 4, host.faults().errors());
+
+        Object simple = app.call(APP, "simple", "job-");
+        app.call(APP, "shutdown", simple);
+        assertRejected(() -> app.call(APP, "submit", simple, (Callable<?>) () -> null));
+        assertEquals("one fault, though submit calls execute", before + 5, host.faults().errors());
+        assertRejected(() -> app.call(APP, "submit", simple, (Callable<?>) () -> null));
+        assertEquals("the guard was released after the fault", before + 6, host.faults().errors());
+
+        scrape.cycle();
+        assertTrue(GaugeScrape.containing(scrape.scrape(), "executor_").isEmpty());
     }
 
-    @Test
-    public void processorsThatThrowLeaveTheCallsUnchanged() throws Exception {
-        startWithProcessors(throwing, throwing);
-        assertCallsUnchanged();
+    private ModuleSlot slot(String id) {
+        for (ModuleSlot s : f.slots()) {
+            if (id.equals(s.id())) {
+                return s;
+            }
+        }
+        throw new AssertionError("no Module " + id + " in " + f.createdModules());
     }
 
-    @Test
-    public void processorsThatReturnNullLeaveTheCallsUnchanged() throws Exception {
-        startWithProcessors(returningNull, returningNull);
-        assertCallsUnchanged();
+    /** @return the context, but for a {@code Dyn} whose every call throws */
+    private static ModuleContext withThrowingDyn(final ModuleContext real) {
+        final Dyn dyn = (Dyn) Proxy.newProxyInstance(Dyn.class.getClassLoader(), new Class<?>[] {Dyn.class},
+            (proxy, m, args) -> {
+                throw new IllegalStateException("injected fault: Dyn." + m.getName());
+            });
+        return (ModuleContext) Proxy.newProxyInstance(ModuleContext.class.getClassLoader(),
+            new Class<?>[] {ModuleContext.class}, (proxy, m, args) -> {
+                if ("dyn".equals(m.getName())) {
+                    return dyn;
+                }
+                try {
+                    return m.invoke(real, args);
+                } catch (InvocationTargetException e) {
+                    throw e.getCause();
+                }
+            });
     }
 
     /** An executor whose {@code executor} is no executor and whose names are no strings. */

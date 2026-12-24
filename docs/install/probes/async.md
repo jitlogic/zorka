@@ -31,7 +31,7 @@ application (or list it in `modules`).
 
 ## Libraries and Boot lines
 
-- Library Spring Framework 6.0 to 7.1 (`spring-aop`, `spring-context`, `spring-core`), managed on every Boot line from 3.0 to 4.2. The hooked classes have the same names and methods in every version, and no `javax` or `jakarta` type, so one set of Probes serves all of them.
+- Library Spring Framework 6.0 to 7.1 (`spring-aop`, `spring-context`, `spring-core`), managed on every Boot line from 3.0 to 4.2. The hooked classes have the same names in every version, and no `javax` or `jakarta` type, so one set of Probes serves all of them; `submitListenable` exists in 6.x only (removed in 7.0).
 - Virtual threads: from Boot 3.2 with `spring.threads.virtual.enabled = true` on JDK 21 and later. The e2e suite `runtime` runs `@Async` calls on Boot 3.0, 3.5, 4.0 and 4.2, and on virtual threads on 3.5, 4.0 and 4.2.
 
 ## Probes
@@ -52,7 +52,7 @@ application (or list it in `modules`).
 ## Metrics
 
 The label `executor.name` (Prometheus `executor_name`, LLD macro `{#NAME}`) is the bean name (`applicationTaskExecutor`,
-`taskScheduler`), else the thread-name prefix without one trailing `-`. A second live pool of the same name gets `#2`.
+`taskScheduler`), else the thread-name prefix without one trailing `-`. In the gauges, a second live pool of the same name gets `#2`; `executor.rejected` has no such suffix, pools of one name share one series.
 
 - Metric `executor.active` (threads that run a task, a gauge): Prometheus `executor_active`; Zabbix key `executor.active[{#NAME}]`.
 - Metric `executor.pool.size` (threads the pool holds, a gauge): Prometheus `executor_pool_size`; Zabbix key `executor.size[{#NAME}]`.
@@ -74,8 +74,8 @@ The label `executor.name` (Prometheus `executor_name`, LLD macro `{#NAME}`) is t
 - A call that runs on the calling thread (a caller-runs policy, `SyncTaskExecutor`) has no Span of its own: its work is in the Call Tree of the caller's Span, and its exception does not mark that Span as an error.
 - An `@Async` call made outside any Span makes no Span; it counts one `ResumeMisses` in the agent diagnostics MBean.
 - At most `tracer.async.max` (default 10000) calls can wait for their start at one time, and none longer than `tracer.async.timeout`; calls beyond that run without a Span (`AsyncOverflow`, `AsyncExpired`).
-- `SimpleAsyncTaskExecutor` has no pool, so it has rejections only, no gauges. It rejects tasks from Spring 6.1 on, once it is closed.
+- `SimpleAsyncTaskExecutor` has no pool, so it has rejections only, no gauges. It rejects: once closed (from Spring 6.1); at its concurrency limit with `setRejectTasksWhenLimitReached(true)` (from 6.2.6), or after the wait set with `setConcurrencyAccessTimeout` (from 7.1.1); with a concurrency limit, when the thread of a task cannot start (from 6.2.13). All are counted.
 - `executor.pool.max` of a `ThreadPoolTaskScheduler` is 2147483647: the JDK's scheduled pool has no maximum, and never grows past its configured size.
 - JDK pools that no Spring bean made (`Executors.newFixedThreadPool`, `ForkJoinPool`, an executor inside a `ConcurrentTaskExecutor`) have neither gauges nor rejections.
 - A task that the application's own `RejectedExecutionHandler` handles (caller runs, discard) is not rejected here. With a caller-runs policy, a rejection inside a task that the submitting thread runs, and which the task catches, is not counted.
-- When a pool is stopped and started again (Spring 6.1 and later), the new one is a new instance: the series of the old one go when it is garbage collected, and a new one tracked before that keeps `#2` at the end of its name.
+- A pool stopped and started again (Spring 6.1 and later) stays the same instance and keeps its series. A second `initialize()` makes a new pool, e.g. a `@Bean` method that calls `executor.initialize()`, after which Spring calls it again (`afterPropertiesSet()`). The first pool then shows as an idle series under its thread-name prefix (`ThreadPoolTaskExecutor` when none is set) until it is garbage collected; when both have the same name (prefix `mail-`, bean `mail`), the live one has `#2`.
