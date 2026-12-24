@@ -102,6 +102,8 @@ public class HttpClient implements HttpHandler, Closeable {
      * request, so it is not sent again. Neither is it after a read timeout ({@link HttpConfig#getReadTimeout()}): a
      * request that was written may have been handled although nothing was answered. A failed connect ends the call at
      * once.
+     * <p/>
+     * {@link HttpMessage#getSends()} of the request tells how many attempts wrote it, or began to.
      *
      * @throws HttpException if the server cannot be connected to, or if the call ends without a complete response
      */
@@ -117,6 +119,7 @@ public class HttpClient implements HttpHandler, Closeable {
             }
             ResponseStream input = null;
             try {
+                req.countSend();
                 new HttpEncoder(config, baseUri, output).handle(req);
                 output.flush();
                 input = new ResponseStream(socket.getInputStream());

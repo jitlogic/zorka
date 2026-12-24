@@ -27,6 +27,25 @@ import java.util.*;
 
 /**
  * Tracer output sending data to remote ZICO collector using ZICO2+CBOR protocol.
+ * <p/>
+ * A nested Span sent on its own is also in the chunk of every Span around it, there with {@code SENT_MARK}, so that zico
+ * stores it once. When its own chunk is lost (the queue was full, or the last retry failed), it goes without the mark
+ * and zico stores it from the chunk around it. The mark stays, and zico shows the Span only in the Call Trees of the
+ * Spans around it, when
+ * <ul>
+ * <li>an attempt to send its chunk ended without a clear answer (a read timeout, a proxy's 502 or 504, or a connection
+ * cut, even when the HTTP client then sent the request again by itself and that was refused): zico may have stored it,
+ * and would not recognise it in another chunk, so it is not risked to store it twice;</li>
+ * <li>zico answered 202 but dropped the chunk (malformed or too large);</li>
+ * <li>the output was replaced (agent reload) while the chunk was in its queue or being sent, and the new output sent the
+ * Span around it first.</li>
+ * </ul>
+ * With one output the Span around a lost one is never ahead of it: it ends, and so is queued, later, and one thread
+ * sends the queue in order.
+ * <p/>
+ * One order across an agent reload can still store the Span around twice: the new output sends it with the mark on the
+ * nested Span, zico stores it but the reply is lost; then the old output gives up on the nested Span's chunk; the new
+ * output's retry goes without the mark, so it holds more Spans and zico does not recognise it as the same chunk.
  *
  * @author rafal.lewczuk@jitlogic.com
  */
@@ -147,7 +166,8 @@ public class LTraceHttpOutput extends ZicoHttpOutput {
      * The TRACE_END flags of a record: the flags of its marker without {@code DROP_INTERIM} (it only steers the tracer
      * and is the Streaming Tracer's error bit on the wire), with the Span's marks only on the record that begins the
      * Span. That record gets {@code ERROR_MARK} here too, as a Span too short to be sent on its own has none from
-     * {@code TraceGroupRules.submit}. The marker is not changed: other outputs and a resend read it again.
+     * {@code TraceGroupRules.submit}, and loses {@code SENT_MARK} when this output lost the Span's own chunk. The
+     * marker's flags are not changed: other outputs and a resend read them again.
      */
     private static int wireFlags(TraceRecord tr) {
         TraceMarker tm = tr.getMarker();
@@ -157,6 +177,9 @@ public class LTraceHttpOutput extends ZicoHttpOutput {
         int flags = tm.getFlags() & ~TraceMarker.DROP_INTERIM;
         if (!tr.hasFlag(TraceRecord.TRACE_BEGIN)) {
             return flags & ~SPAN_MARKS;
+        }
+        if (tm.isUnsent()) {
+            flags &= ~TraceMarker.SENT_MARK;
         }
         return tr.hasUnexpectedException() ? flags | TraceMarker.ERROR_MARK : flags;
     }
@@ -170,64 +193,103 @@ public class LTraceHttpOutput extends ZicoHttpOutput {
     }
 
 
+    /** Runs on the application's thread. */
+    @Override
+    public boolean submit(SymbolicRecord record) {
+        boolean taken = super.submit(record);
+        // without a queue process() has run here and decided itself
+        if (!taken && qlen > 0) {
+            markUnsent(record);
+        }
+        return taken;
+    }
+
+
+    private static void markUnsent(SymbolicRecord record) {
+        if (record instanceof TraceRecord) {
+            TraceMarker tm = ((TraceRecord) record).getMarker();
+            if (tm != null) {
+                tm.markUnsent();
+            }
+        }
+    }
+
+
     @Override
     protected void process(List<SymbolicRecord> obj) {
         for (SymbolicRecord sr : obj) {
-            long rt = retryTime;
-            for (int i = 0; i < retries+1; i++) {
-                try {
-                    adw.reset();
-                    tdw.reset();
-                    nExceptions = 0;
-
-                    if (sr instanceof TraceRecord) {
-                        TraceRecord tr = (TraceRecord) sr;
-                        processTraceRecord(tr);
-                    }
-
-                    if (adw.position() > 0) {
-                        byte[] data = ZorkaUtil.clipArray(adw.getBuf(), adw.position()); // TODO get rid of this allocation
-                        send(data, data.length, submitAgentUrl, 0, 0, isClean);
-                        isClean = false;
-                    }
-
-                    if (tdw.position() > 0) {
-                        long traceId1 = 0, traceId2 = 0;
-                        if (sr instanceof TraceRecord) {
-                            TraceMarker tm = ((TraceRecord)sr).getMarker();
-                            if (tm.getDstate() != null) {
-                                traceId1 = tm.getDstate().getTraceId1();
-                                traceId2 = tm.getDstate().getTraceId2();
-                            } else {
-                                traceId1 = rand.nextLong();
-                                traceId2 = rand.nextLong();
-                            }
-                        }
-                        byte[] data = ZorkaUtil.clipArray(tdw.getBuf(), tdw.position()); // TODO get rid of this allocation
-                        send(data, data.length, submitTraceUrl, traceId1, traceId2, false);
-                    }
-
-                    break;
-
-                } catch (CborResendException e) {
-                    log.info("Session expired. Reauthenticating ...");
-                    resetState();
-                } catch (Exception e) {
-                    log.error("Error sending trace record: " + e + ". Resetting connection.", e);
-                    resetState();
-                }
-
-                try {
-                    log.debug("Will retry (wait=" + rt + ")");
-                    Thread.sleep(rt);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    log.debug("Interrupted while waiting to retry; dropping trace record.");
-                    return;
-                }
-
-                rt *= retryTimeExp;
-            } // for
+            if (!sendRecord(sr)) {
+                markUnsent(sr);
+            }
         }
+    }
+
+
+    /**
+     * Sends one record, with retries.
+     *
+     * @return false when it was given up and no attempt can have stored it in zico
+     */
+    private boolean sendRecord(SymbolicRecord sr) {
+        boolean maybeStored = false;
+        long rt = retryTime;
+        for (int i = 0; i < retries+1; i++) {
+            boolean sendingTrace = false;
+            try {
+                adw.reset();
+                tdw.reset();
+                nExceptions = 0;
+
+                if (sr instanceof TraceRecord) {
+                    TraceRecord tr = (TraceRecord) sr;
+                    processTraceRecord(tr);
+                }
+
+                if (adw.position() > 0) {
+                    byte[] data = ZorkaUtil.clipArray(adw.getBuf(), adw.position()); // TODO get rid of this allocation
+                    send(data, data.length, submitAgentUrl, 0, 0, isClean);
+                    isClean = false;
+                }
+
+                if (tdw.position() > 0) {
+                    long traceId1 = 0, traceId2 = 0;
+                    if (sr instanceof TraceRecord) {
+                        TraceMarker tm = ((TraceRecord)sr).getMarker();
+                        if (tm.getDstate() != null) {
+                            traceId1 = tm.getDstate().getTraceId1();
+                            traceId2 = tm.getDstate().getTraceId2();
+                        } else {
+                            traceId1 = rand.nextLong();
+                            traceId2 = rand.nextLong();
+                        }
+                    }
+                    byte[] data = ZorkaUtil.clipArray(tdw.getBuf(), tdw.position()); // TODO get rid of this allocation
+                    sendingTrace = true;
+                    send(data, data.length, submitTraceUrl, traceId1, traceId2, false);
+                }
+
+                return true;
+
+            } catch (CborResendException e) {
+                log.info("Session expired. Reauthenticating ...");
+                resetState();
+            } catch (Exception e) {
+                maybeStored |= sendingTrace && !(e instanceof RefusedException);
+                log.error("Error sending trace record: " + e + ". Resetting connection.", e);
+                resetState();
+            }
+
+            try {
+                log.debug("Will retry (wait=" + rt + ")");
+                Thread.sleep(rt);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                log.debug("Interrupted while waiting to retry; dropping trace record.");
+                return maybeStored;
+            }
+
+            rt *= retryTimeExp;
+        } // for
+        return maybeStored;
     }
 }

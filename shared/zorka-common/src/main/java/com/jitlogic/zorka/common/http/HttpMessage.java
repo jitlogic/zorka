@@ -70,6 +70,8 @@ public class HttpMessage {
 
     private byte[] body;
 
+    private int sends;
+
     public HttpMessage(boolean isResponse) {
         this.isResponse = isResponse;
     }
@@ -181,6 +183,19 @@ public class HttpMessage {
             }
         }
         return keepAlive || !HttpProtocol.HTTP_1_0.equals(version);
+    }
+
+    /**
+     * How many times {@link HttpClient} has written this request, or begun to: 0 when it could not connect. With more
+     * than one, the server may have handled it before the attempt that got the reply.
+     */
+    public int getSends() {
+        return sends;
+    }
+
+    /** Called by a handler that sends requests to a server, before it writes one. */
+    public void countSend() {
+        sends++;
     }
 
     public byte[] getBody() {

@@ -376,6 +376,10 @@ Zorka 3.0.0 (unreleased)
   failed, nor a call that returned before its method began a Span; this needs the 3.0 agent, data of older agents is
   shown as before;
 * zico no longer stores a nested Span too short to be sent on its own once more for each sent Span around it;
+* a nested Span whose own trace record the agent lost (the queue of `tracer.net.http.qlen` records was full, or zico could
+  not be reached or refused it up to the last retry) is stored by zico from the record of a Span around it that gets
+  through, together with the short Spans inside it; it showed only in the Call Tree there, and still does when a try
+  ended without a clear answer (e.g. a read timeout), as zico may have stored the Span already;
 * the Call Tree shows an exception that passed through several calls as an error of the call that threw it (and of the calls
   that begin a Span it left), no longer of every other call on its way, and the number of errors of a Span no longer counts
   those other calls; a Span an exception left shows that exception, not one it caught before; this needs the 3.0 agent;

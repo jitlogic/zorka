@@ -16,6 +16,7 @@
 
 package com.jitlogic.zorka.core.spy.output;
 
+import com.jitlogic.zorka.common.http.HttpException;
 import com.jitlogic.zorka.common.http.HttpHandler;
 import com.jitlogic.zorka.common.http.HttpMessage;
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
@@ -98,6 +99,21 @@ public abstract class ZicoHttpOutput extends ZorkaAsyncThread<SymbolicRecord> {
         return qlen;
     }
 
+    /** zico has surely not stored what the request held. */
+    protected static class RefusedException extends ZorkaRuntimeException {
+        RefusedException(String msg, Throwable cause) {
+            super(msg, cause);
+        }
+    }
+
+    /**
+     * Sends one request.
+     *
+     * @throws RefusedException when nothing was sent (no connection), or when the request was sent once and the reply is
+     * one that zico gives only when it stored nothing: 4xx, and 500 (the store failed, and it stores all Spans of a
+     * chunk or none). Any other 5xx is that of a proxy, which may have lost zico's own reply. After a request that the
+     * HTTP client sent again by itself, the reply says nothing about the first one.
+     */
     protected void send(byte[] body, int bodyLength, String uri, long traceId1, long traceId2, boolean reset) {
         HttpMessage req = HttpMessage.POST(uri, ZorkaUtil.clipArray(body, 0, bodyLength),  // TODO this is inefficient
                 HDR_ZORKA_SESSION_ID, sessionID,
@@ -108,17 +124,22 @@ public abstract class ZicoHttpOutput extends ZorkaAsyncThread<SymbolicRecord> {
             req.header(HDR_ZORKA_TRACE_ID,
                     traceId2 != 0 ? ZorkaUtil.hex(traceId1, traceId2) : ZorkaUtil.hex(traceId1));
         }
-        HttpMessage res = httpClient.handle(req);
+        HttpMessage res;
+        try {
+            res = httpClient.handle(req);
+        } catch (HttpException e) {
+            throw req.getSends() == 0 ? new RefusedException(e.getMessage(), e) : e;
+        }
         if (res.getStatus() < 300) {
             if (log.isTraceEnabled()) log.trace("Submitted: " + uri + " : " + ZorkaUtil.hex(traceId1, traceId2));
-        } else if (res.getStatus() == 412) {
-            throw new ZorkaRuntimeException("Resend.");
         } else {
             if (log.isTraceEnabled()) {
                 log.trace("ERROR at send(): uri=" + uri + ", status=" + res.getStatus() + ", data=" + ZorkaUtil.hex(body, bodyLength)
                     + ": " + new String(body, 0, bodyLength, Charset.defaultCharset()));
             }
-            throw new ZorkaRuntimeException("Server error: " + res.getStatus() + " " + uri);
+            String msg = res.getStatus() == 412 ? "Resend." : "Server error: " + res.getStatus() + " " + uri;
+            boolean refused = res.getStatus() >= 400 && res.getStatus() <= 500 && req.getSends() <= 1;
+            throw refused ? new RefusedException(msg, null) : new ZorkaRuntimeException(msg);
         }
     }
 

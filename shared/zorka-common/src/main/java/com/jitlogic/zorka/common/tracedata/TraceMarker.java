@@ -71,7 +71,7 @@ public class TraceMarker implements SymbolicRecord, Serializable {
     public static final int ERROR_MARK = 0x1000;
 
     /**
-     * Sent record mark. This flag is marked when trace is sent.
+     * Sent record mark. This flag is marked when trace is sent, before the outputs get it; see {@link #isUnsent}.
      */
     public static final int SENT_MARK = 0x2000;
 
@@ -109,6 +109,12 @@ public class TraceMarker implements SymbolicRecord, Serializable {
 
     /** True when this marker owns {@link #group}, that is decides about it when its trace ends. */
     private transient boolean groupOwner;
+
+    /**
+     * See {@link #isUnsent}. Not one of {@link #flags}: the output's thread sets it, and must not write a field that
+     * other threads change.
+     */
+    private transient boolean unsent;
 
     public static long getMinTraceTime() {
         return minTraceTime;
@@ -193,6 +199,22 @@ public class TraceMarker implements SymbolicRecord, Serializable {
     public void setGroup(TraceGroup group, boolean owner) {
         this.group = group;
         this.groupOwner = owner;
+    }
+
+    /**
+     * True when the output to zico lost the chunk of this Span and zico has surely not stored it: the Span's data
+     * reaches zico only in the chunk of a Span around it, which must not have {@link #SENT_MARK} for this Span.
+     */
+    public boolean isUnsent() {
+        return unsent;
+    }
+
+    /**
+     * Called by the output to zico only. Needs no lock: a Span around this one is queued after it, so the output's
+     * thread, which reads the mark, comes after both the application's thread (full queue) and itself (given up).
+     */
+    public void markUnsent() {
+        unsent = true;
     }
 
     public int getFlags() {

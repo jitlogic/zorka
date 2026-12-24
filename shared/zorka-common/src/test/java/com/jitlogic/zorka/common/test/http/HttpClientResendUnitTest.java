@@ -11,6 +11,7 @@ import org.junit.Test;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -174,5 +175,25 @@ public class HttpClientResendUnitTest {
         assertEquals("requests", 1, requests.get());
         assertEquals("connects", 2, connects());
         assertEquals("failed connects", 1, stats.getMethodCallStatistic("HttpClientConnects").getErrors());
+    }
+
+    /** The request tells its sender whether the server can have seen it, and more than once. */
+    @Test(timeout = 15000)
+    public void countsOnTheRequestHowOftenItWasSent() throws Exception {
+        HttpMessage resent = HttpMessage.GET("/");
+        startServer(NOTHING, OK).handle(resent);
+        assertEquals(2, resent.getSends());
+
+        // Bound, but not listening: connects are refused, and nobody else can get the port.
+        try (Socket refusing = new Socket()) {
+            refusing.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0));
+            HttpMessage unsent = HttpMessage.GET("/");
+            try {
+                new HttpClient(new HttpConfig(), "http://127.0.0.1:" + refusing.getLocalPort() + "/", stats).handle(unsent);
+                fail("connected to a port nobody listens on");
+            } catch (HttpException e) {
+                assertEquals(0, unsent.getSends());
+            }
+        }
     }
 }

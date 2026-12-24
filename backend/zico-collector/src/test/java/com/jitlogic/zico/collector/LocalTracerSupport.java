@@ -3,7 +3,6 @@ package com.jitlogic.zico.collector;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jitlogic.zico.testkit.TraceFlags;
-import com.jitlogic.zorka.common.http.HttpHandler;
 import com.jitlogic.zorka.common.http.HttpMessage;
 import com.jitlogic.zorka.common.tracedata.HttpConstants;
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
@@ -28,21 +27,28 @@ abstract class LocalTracerSupport {
     private final AgentSessions sessions =
             new AgentSessions(store, new AgentSessionsConfig(Duration.ofMinutes(15)), Clock.systemUTC());
 
-    private final SymbolRegistry symbols = new SymbolRegistry();
-    final LTraceHandler tracer = new LTraceHandler(output(), symbols, null);
+    final SymbolRegistry symbols = new SymbolRegistry();
+    final LTraceHttpOutput output;
+    LTraceHandler tracer;
 
-    /** The agent's HTTP output, sending straight into {@link #sessions}. */
-    private LTraceHttpOutput output() {
-        HttpHandler zico = request -> {
-            String session = request.getHeader(HttpConstants.HDR_ZORKA_SESSION_ID);
-            IngestResult result = request.getUri().endsWith("/submit/agd")
-                    ? sessions.submitAgd(session, "true".equals(request.getHeader(HttpConstants.HDR_ZORKA_SESSION_RESET)), request.getBody())
-                    : sessions.submitTrc(session, request.getHeader(HttpConstants.HDR_ZORKA_TRACE_ID), request.getBody());
-            assertThat(result.status()).isEqualTo(IngestResult.Status.ACCEPTED);
-            return HttpMessage.RESP(202, "");
-        };
-        return new LTraceHttpOutput(new ZorkaConfig(new Properties()),
-                Map.of("http.qlen", "0", "http.retries", "0"), symbols, zico);
+    LocalTracerSupport() {
+        this(Map.of("http.qlen", "0", "http.retries", "0"));
+    }
+
+    /** @param conf configuration of the agent's HTTP output; with {@code http.qlen} 0 it sends on the caller's thread */
+    LocalTracerSupport(Map<String, String> conf) {
+        output = new LTraceHttpOutput(new ZorkaConfig(new Properties()), conf, symbols, this::exchange);
+        tracer = new LTraceHandler(output, symbols, null);
+    }
+
+    /** One request of the agent's HTTP output: straight into {@link #sessions}. A test may lose requests or replies. */
+    HttpMessage exchange(HttpMessage request) {
+        String session = request.getHeader(HttpConstants.HDR_ZORKA_SESSION_ID);
+        IngestResult result = request.getUri().endsWith("/submit/agd")
+                ? sessions.submitAgd(session, "true".equals(request.getHeader(HttpConstants.HDR_ZORKA_SESSION_RESET)), request.getBody())
+                : sessions.submitTrc(session, request.getHeader(HttpConstants.HDR_ZORKA_TRACE_ID), request.getBody());
+        assertThat(result.status()).isEqualTo(IngestResult.Status.ACCEPTED);
+        return HttpMessage.RESP(202, "");
     }
 
     void enter(String method, long tstamp) {
