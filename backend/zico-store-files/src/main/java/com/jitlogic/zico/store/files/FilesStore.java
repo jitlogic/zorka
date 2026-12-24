@@ -9,6 +9,7 @@ import com.jitlogic.zico.store.files.Segments.Segment;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -30,6 +31,7 @@ import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 import java.util.zip.GZIPOutputStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,10 +39,19 @@ import org.slf4j.LoggerFactory;
 /**
  * {@link TraceStore} on JSON Lines segment files ({@code docs/dev/files-format.md}).
  *
- * <p>{@link #add} is synchronized and writes and flushes one line per Span. Reads take no lock: each call lists the
- * segments and scans them, newest first, tolerating an incomplete tail. A search parses only the metadata of each
- * line; {@code tree} is parsed for the Spans of the page when the query asks for the payload, and by {@link #get}.
- * Retention runs at {@link #open}, after each new segment and at most once a minute from {@code add}.
+ * <p>{@link #addAll} ({@link #add}: one Span) writes one line per Span, all of them under one lock with one flush, and
+ * stores all its Spans or none: after a failed write the segment is closed and cut back to its length before the call.
+ * Limits:
+ * <ul>
+ * <li>a crash of the JVM in the middle of a write can leave the first Spans;</li>
+ * <li>if cutting the segment back fails too, Spans may stay (WARN);</li>
+ * <li>a search running meanwhile may see Spans of a call that then fails;</li>
+ * <li>duplicates already stored are not removed.</li>
+ * </ul>
+ * Reads take no lock: each call lists the segments and scans them, newest first, tolerating an incomplete tail. A
+ * search parses only the metadata of each line; {@code tree} is parsed for the Spans of the page when the query asks
+ * for the payload, and by {@link #get}. Retention runs at {@link #open}, after each new segment, at most once a
+ * minute from {@code add} and {@code addAll}, and after a failed write.
  */
 public final class FilesStore implements TraceStore {
 
@@ -50,6 +61,7 @@ public final class FilesStore implements TraceStore {
     private final Path dir;
     private final FilesStoreConfig config; // null = read-only
     private final Clock clock;
+    private final UnaryOperator<OutputStream> segmentOut; // wraps the file stream of each new segment
     /** Complete lines per segment, taken at open and kept up to date by add and retention. */
     private final Map<Path, Long> lineCounts = new ConcurrentHashMap<>();
     /** Segments already reported for unparsable lines. */
@@ -62,10 +74,11 @@ public final class FilesStore implements TraceStore {
     private long lastSeq;
     private long lastRetentionMs;
 
-    private FilesStore(Path dir, FilesStoreConfig config, Clock clock) {
+    private FilesStore(Path dir, FilesStoreConfig config, Clock clock, UnaryOperator<OutputStream> segmentOut) {
         this.dir = dir;
         this.config = config;
         this.clock = clock;
+        this.segmentOut = segmentOut;
         for (Segment s : Segments.list(dir)) {
             lineCounts.put(s.path(), Segments.countLines(s));
             lastSeq = Math.max(lastSeq, s.seq());
@@ -79,6 +92,11 @@ public final class FilesStore implements TraceStore {
      * @throws UncheckedIOException if the directory cannot be created or listed
      */
     public static FilesStore open(FilesStoreConfig config, Clock clock) {
+        return open(config, clock, UnaryOperator.identity());
+    }
+
+    /** {@code segmentOut} wraps the file stream of each new segment, below gzip: tests make writes fail with it. */
+    static FilesStore open(FilesStoreConfig config, Clock clock, UnaryOperator<OutputStream> segmentOut) {
         Objects.requireNonNull(config, "config");
         Objects.requireNonNull(clock, "clock");
         try {
@@ -86,7 +104,7 @@ public final class FilesStore implements TraceStore {
         } catch (IOException e) {
             throw new UncheckedIOException("cannot create " + config.dir(), e);
         }
-        FilesStore store = new FilesStore(config.dir(), config, clock);
+        FilesStore store = new FilesStore(config.dir(), config, clock, segmentOut);
         synchronized (store) {
             store.retention();
         }
@@ -104,31 +122,48 @@ public final class FilesStore implements TraceStore {
         if (!Files.isDirectory(dir)) {
             throw new IllegalArgumentException("not a directory: " + dir);
         }
-        return new FilesStore(dir, null, Clock.systemUTC());
+        return new FilesStore(dir, null, Clock.systemUTC(), UnaryOperator.identity());
     }
 
     @Override
     public void add(Span span) {
-        Objects.requireNonNull(span, "span");
+        addAll(List.of(span));
+    }
+
+    @Override
+    public void addAll(Collection<Span> spans) {
         if (config == null) {
             throw new UnsupportedOperationException("read-only files Store");
         }
-        byte[] line = (SpanJson.write(SpanJson.spanNode(span, true)) + "\n").getBytes(StandardCharsets.UTF_8);
+        // All lines before the first byte is written: a Span that cannot be written as a line touches no file.
+        List<byte[]> lines = new ArrayList<>(spans.size());
+        for (Span span : spans) {
+            lines.add((SpanJson.write(SpanJson.spanNode(span, true)) + "\n").getBytes(StandardCharsets.UTF_8));
+        }
+        if (lines.isEmpty()) {
+            return;
+        }
         synchronized (this) {
             boolean newSegment = out == null;
             try {
                 if (newSegment) {
                     startSegment();
                 }
-                out.write(line);
-                out.flush();
+                write(lines);
             } catch (IOException e) {
-                finishSegmentQuietly();
+                // Retention here too: on a full disk no write succeeds, so nothing else would free space.
+                try {
+                    retention();
+                } catch (RuntimeException housekeeping) {
+                    e.addSuppressed(housekeeping);
+                }
                 throw new UncheckedIOException("cannot write segment in " + dir, e);
             }
-            currentBytes += line.length;
-            lineCounts.merge(current.path(), 1L, Long::sum);
-            // The Span is stored: a failure from here on is logged, so the caller does not see a failed add (and resend).
+            for (byte[] line : lines) {
+                currentBytes += line.length;
+            }
+            lineCounts.merge(current.path(), (long) lines.size(), Long::sum);
+            // Stored: a failure from here on is logged, so the caller does not see a failed add (and resend).
             try {
                 if (currentBytes >= config.segmentSizeBytes()) {
                     finishSegment();
@@ -322,8 +357,8 @@ public final class FilesStore implements TraceStore {
         }
         long seq = lastSeq + 1;
         Path path = dir.resolve(Segments.name(clock.instant(), seq, config.compress()));
-        OutputStream file = Files.newOutputStream(path, StandardOpenOption.CREATE_NEW,
-                StandardOpenOption.APPEND);
+        OutputStream file = segmentOut.apply(Files.newOutputStream(path, StandardOpenOption.CREATE_NEW,
+                StandardOpenOption.APPEND));
         try {
             out = config.compress() == Compression.GZIP ? new GZIPOutputStream(file, 8192, true) : file;
         } catch (IOException e) {
@@ -334,6 +369,35 @@ public final class FilesStore implements TraceStore {
         current = new Segment(path, seq, config.compress() == Compression.GZIP);
         currentBytes = 0;
         lineCounts.put(path, 0L);
+    }
+
+    /** Writes and flushes {@code lines} to the current segment; if that fails, none of them stays in it. */
+    private void write(List<byte[]> lines) throws IOException {
+        Path segment = current.path();
+        long length = Segments.size(current);
+        try {
+            for (byte[] line : lines) {
+                out.write(line);
+            }
+            out.flush();
+        } catch (IOException | RuntimeException | Error e) { // e.g. no direct memory for a large write
+            // Close first: closing a gzip segment writes what it still holds, which has to be cut off too.
+            try {
+                finishSegmentQuietly();
+            } finally {
+                cutBack(segment, length, e);
+            }
+            throw e;
+        }
+    }
+
+    private static void cutBack(Path segment, long length, Throwable failure) {
+        try (FileChannel file = FileChannel.open(segment, StandardOpenOption.WRITE)) {
+            file.truncate(length);
+        } catch (IOException e) {
+            failure.addSuppressed(e);
+            LOG.warn("cannot cut segment {} back to {} bytes after a failed write: {}", segment, length, e.toString());
+        }
     }
 
     private void finishSegment() {

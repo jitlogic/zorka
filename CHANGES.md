@@ -138,6 +138,8 @@ Zorka 3.0.0 (unreleased)
   no effect;
 * zico no longer stores a trace twice when the agent sends it again after a lost reply (the same trace id and Span ids
   as the last trace stored for that agent session);
+* zico's files Store no longer keeps part of a trace whose write failed (e.g. disk full), which was stored again when the
+  agent sent the trace again, and it runs retention after a failed write too, so that a full disk can clear;
 * Modules `http`, `apache/catalina` and `apache/tomcat`: generic servlets record `STATUS`/`USER` (status, user and error
   marking work), `REDIRECT` is set, outgoing catalina headers keep their first value, `http.headers.include`/`.maxlen`
   apply; `http.sla` is gone;
