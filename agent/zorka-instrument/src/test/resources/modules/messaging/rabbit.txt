@@ -11,7 +11,7 @@ sdef RABBIT_AMQP1_HANDLER chain ERROR: StringFormatProcessor{dstField="ERROR_TYP
 sdef RABBIT_AMQP1_HANDLER chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom
 sdef RABBIT_AMQP1_HANDLER group rabbit
 sdef RABBIT_AMQP1_HANDLER guard rabbit.amqp1.consumer
-sdef RABBIT_AMQP1_HANDLER match 500: com.rabbitmq.client.amqp.ConsumerMessageHandler/handle  (Lcom/rabbitmq/client/amqp/ConsumerContext;Lcom/rabbitmq/client/amqp/Message;)V, [a=0x0001,f=0x101c]
+sdef RABBIT_AMQP1_HANDLER match 500: com.rabbitmq.client.amqp.Consumer$MessageHandler/handle  (Lcom/rabbitmq/client/amqp/Consumer$Context;Lcom/rabbitmq/client/amqp/Message;)V, [a=0x0001,f=0x101c]
 sdef RABBIT_AMQP1_HANDLER probe ENTER SpyArgProbe(CTX, 1)
 sdef RABBIT_AMQP1_HANDLER probe ENTER SpyArgProbe(MSG, 2)
 sdef RABBIT_AMQP1_HANDLER probe ENTER SpyTimeProbe(T1)
@@ -21,7 +21,7 @@ sdef RABBIT_AMQP1_HANDLER probe RETURN SpyTimeProbe(T2)
 sdef RABBIT_AMQP1_OUTCOME chain RETURN: custom | LogicalFilterProcessor{mode=0, processors=[AsyncAttrProcessor{attrName="error.type", keyField="MSG", srcField="ERROR_TYPE"}, AsyncGetProcessor{attrName="messaging.system", dstField="messaging.system", keyField="MSG"}, AsyncGetProcessor{attrName="messaging.operation.name", dstField="messaging.operation.name", keyField="MSG"}, AsyncGetProcessor{attrName="messaging.destination.name", dstField="DEST_NAME", keyField="MSG"}, AsyncGetProcessor{attrName="messaging.destination.temporary", dstField="DEST_TEMP", keyField="MSG"}, AsyncGetProcessor{attrName="messaging.destination.anonymous", dstField="DEST_ANON", keyField="MSG"}, custom, AsyncEndProcessor{errorField="ERR", keyField="MSG"}, ComparatorProcessor{a="ASYNC_DURATION", b=null, op=5, v=null}, custom, custom]}
 sdef RABBIT_AMQP1_OUTCOME chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef RABBIT_AMQP1_OUTCOME group rabbit
-sdef RABBIT_AMQP1_OUTCOME match 500: com.rabbitmq.client.amqp.impl.AmqpPublisherDefaultContext/<init>  (Lcom/rabbitmq/client/amqp/Message;Lcom/rabbitmq/client/amqp/PublisherStatus;Ljava/lang/Throwable;)**, [a=0x0000,f=0x0019]
+sdef RABBIT_AMQP1_OUTCOME match 500: com.rabbitmq.client.amqp.impl.AmqpPublisher$DefaultContext/<init>  (Lcom/rabbitmq/client/amqp/Message;Lcom/rabbitmq/client/amqp/Publisher$Status;Ljava/lang/Throwable;)**, [a=0x0000,f=0x0019]
 sdef RABBIT_AMQP1_OUTCOME probe ENTER SpyTimeProbe(T1)
 sdef RABBIT_AMQP1_OUTCOME probe ERROR SpyTimeProbe(T2)
 sdef RABBIT_AMQP1_OUTCOME probe RETURN SpyArgProbe(CAUSE, 3)
@@ -33,7 +33,7 @@ sdef RABBIT_AMQP1_PUBLISH chain ERROR: StringFormatProcessor{dstField="ERROR_TYP
 sdef RABBIT_AMQP1_PUBLISH chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef RABBIT_AMQP1_PUBLISH group rabbit
 sdef RABBIT_AMQP1_PUBLISH guard rabbit.amqp1.publish
-sdef RABBIT_AMQP1_PUBLISH match 500: com.rabbitmq.client.amqp.Publisher/publish  (Lcom/rabbitmq/client/amqp/Message;Lcom/rabbitmq/client/amqp/PublisherCallback;)V, [a=0x0001,f=0x101c]
+sdef RABBIT_AMQP1_PUBLISH match 500: com.rabbitmq.client.amqp.Publisher/publish  (Lcom/rabbitmq/client/amqp/Message;Lcom/rabbitmq/client/amqp/Publisher$Callback;)V, [a=0x0001,f=0x101c]
 sdef RABBIT_AMQP1_PUBLISH probe ENTER SpyArgProbe(MSG, 1)
 sdef RABBIT_AMQP1_PUBLISH probe ENTER SpyArgProbe(THIS, 0)
 sdef RABBIT_AMQP1_PUBLISH probe ENTER SpyTimeProbe(T1)
@@ -43,7 +43,7 @@ sdef RABBIT_AMQP1_PUBLISH probe RETURN SpyTimeProbe(T2)
 sdef RABBIT_AMQP1_SETTLE chain ENTER: TraceCheckerProcessor{any=true, traceId="<null>"} | custom | TraceAttrProcessor{attrs={"messaging.amqp.disposition"="DISPOSITION"}, traceId="<null>", type=1} | LogicalFilterProcessor{mode=0, processors=[ComparatorProcessor{a="ERROR_TYPE", b=null, op=5, v=null}, TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1}, TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}]}
 sdef RABBIT_AMQP1_SETTLE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef RABBIT_AMQP1_SETTLE group rabbit
-sdef RABBIT_AMQP1_SETTLE match 500: com.rabbitmq.client.amqp.impl.AmqpConsumerDeliveryContext/settle  (Lcom/rabbitmq/qpid/protonj2/client/DeliveryState;Lcom/rabbitmq/client/amqp/metrics/MetricsCollectorConsumeDisposition;Ljava/lang/String;)V, [a=0x0000,f=0x0019]
+sdef RABBIT_AMQP1_SETTLE match 500: com.rabbitmq.client.amqp.impl.AmqpConsumer$DeliveryContext/settle  (Lcom/rabbitmq/qpid/protonj2/client/DeliveryState;Lcom/rabbitmq/client/amqp/metrics/MetricsCollector$ConsumeDisposition;Ljava/lang/String;)V, [a=0x0000,f=0x0019]
 sdef RABBIT_AMQP1_SETTLE probe ENTER SpyArgProbe(DISP, 2)
 sdef RABBIT_AMQP1_SETTLE probe ENTER SpyArgProbe(THIS, 0)
 sdef RABBIT_AMQP1_SETTLE probe ENTER SpyTimeProbe(T1)
@@ -54,7 +54,7 @@ sdef RABBIT_CLIENT_CONSUMER chain ERROR: StringFormatProcessor{dstField="ERROR_T
 sdef RABBIT_CLIENT_CONSUMER chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom
 sdef RABBIT_CLIENT_CONSUMER group rabbit
 sdef RABBIT_CLIENT_CONSUMER guard rabbit.consumer
-sdef RABBIT_CLIENT_CONSUMER match 500: com.rabbitmq.client.Consumer/handleDelivery  (Ljava/lang/String;Lcom/rabbitmq/client/Envelope;Lcom/rabbitmq/client/AMQPBasicProperties;[B**)V, [a=0x0001,f=0x101c]
+sdef RABBIT_CLIENT_CONSUMER match 500: com.rabbitmq.client.Consumer/handleDelivery  (Ljava/lang/String;Lcom/rabbitmq/client/Envelope;Lcom/rabbitmq/client/AMQP$BasicProperties;[B**)V, [a=0x0001,f=0x101c]
 sdef RABBIT_CLIENT_CONSUMER probe ENTER SpyArgProbe(BODY, 4)
 sdef RABBIT_CLIENT_CONSUMER probe ENTER SpyArgProbe(ENV, 2)
 sdef RABBIT_CLIENT_CONSUMER probe ENTER SpyArgProbe(PROPS, 3)
@@ -68,8 +68,8 @@ sdef RABBIT_CLIENT_PUBLISH chain ERROR: StringFormatProcessor{dstField="ERROR_TY
 sdef RABBIT_CLIENT_PUBLISH chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom
 sdef RABBIT_CLIENT_PUBLISH group rabbit
 sdef RABBIT_CLIENT_PUBLISH guard rabbit.publish
-sdef RABBIT_CLIENT_PUBLISH match 500: com.rabbitmq.client.impl.ChannelN/basicPublish  (Ljava/lang/String;Ljava/lang/String;ZZLcom/rabbitmq/client/AMQPBasicProperties;Ljava/nio/ByteBuffer;Lcom/rabbitmq/client/WriteListener;**)V, [a=0x0001,f=0x0019]
-sdef RABBIT_CLIENT_PUBLISH match 500: com.rabbitmq.client.impl.ChannelN/basicPublish  (Ljava/lang/String;Ljava/lang/String;ZZLcom/rabbitmq/client/AMQPBasicProperties;[B**)V, [a=0x0001,f=0x0019]
+sdef RABBIT_CLIENT_PUBLISH match 500: com.rabbitmq.client.impl.ChannelN/basicPublish  (Ljava/lang/String;Ljava/lang/String;ZZLcom/rabbitmq/client/AMQP$BasicProperties;Ljava/nio/ByteBuffer;Lcom/rabbitmq/client/WriteListener;**)V, [a=0x0001,f=0x0019]
+sdef RABBIT_CLIENT_PUBLISH match 500: com.rabbitmq.client.impl.ChannelN/basicPublish  (Ljava/lang/String;Ljava/lang/String;ZZLcom/rabbitmq/client/AMQP$BasicProperties;[B**)V, [a=0x0001,f=0x0019]
 sdef RABBIT_CLIENT_PUBLISH probe ENTER SpyArgProbe(BODY, 6)
 sdef RABBIT_CLIENT_PUBLISH probe ENTER SpyArgProbe(CHANNEL, 0)
 sdef RABBIT_CLIENT_PUBLISH probe ENTER SpyArgProbe(EXCH, 1)
@@ -94,9 +94,9 @@ sdef RABBIT_STREAM_DELIVER chain ERROR: StringFormatProcessor{dstField="ERROR_TY
 sdef RABBIT_STREAM_DELIVER chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom
 sdef RABBIT_STREAM_DELIVER group rabbit
 sdef RABBIT_STREAM_DELIVER guard rabbit.stream.consumer
-sdef RABBIT_STREAM_DELIVER match 500: com.rabbitmq.stream.impl.ConsumersCoordinatorClientSubscriptionsManager/lambdamessageListener2  (BJJJLjava/lang/Object;Lcom/rabbitmq/stream/Message;)V, [a=0x0000,f=0x0019]
-sdef RABBIT_STREAM_DELIVER match 500: com.rabbitmq.stream.impl.ConsumersCoordinatorClientSubscriptionsManager/lambdanew2  (BJJJLjava/lang/Object;Lcom/rabbitmq/stream/Message;)V, [a=0x0000,f=0x0019]
-sdef RABBIT_STREAM_DELIVER match 500: com.rabbitmq.stream.impl.ConsumersCoordinatorClientSubscriptionsManager/lambdanew3  (BJJJLjava/lang/Object;Lcom/rabbitmq/stream/Message;)V, [a=0x0000,f=0x0019]
+sdef RABBIT_STREAM_DELIVER match 500: com.rabbitmq.stream.impl.ConsumersCoordinator$ClientSubscriptionsManager/lambda$messageListener$2  (BJJJLjava/lang/Object;Lcom/rabbitmq/stream/Message;)V, [a=0x0000,f=0x0019]
+sdef RABBIT_STREAM_DELIVER match 500: com.rabbitmq.stream.impl.ConsumersCoordinator$ClientSubscriptionsManager/lambda$new$2  (BJJJLjava/lang/Object;Lcom/rabbitmq/stream/Message;)V, [a=0x0000,f=0x0019]
+sdef RABBIT_STREAM_DELIVER match 500: com.rabbitmq.stream.impl.ConsumersCoordinator$ClientSubscriptionsManager/lambda$new$3  (BJJJLjava/lang/Object;Lcom/rabbitmq/stream/Message;)V, [a=0x0000,f=0x0019]
 sdef RABBIT_STREAM_DELIVER probe ENTER SpyArgProbe(MSG, 6)
 sdef RABBIT_STREAM_DELIVER probe ENTER SpyArgProbe(SUB, 1)
 sdef RABBIT_STREAM_DELIVER probe ENTER SpyArgProbe(THIS, 0)
@@ -109,7 +109,7 @@ sdef RABBIT_STREAM_DELIVER_0_23 chain ERROR: StringFormatProcessor{dstField="ERR
 sdef RABBIT_STREAM_DELIVER_0_23 chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom
 sdef RABBIT_STREAM_DELIVER_0_23 group rabbit
 sdef RABBIT_STREAM_DELIVER_0_23 guard rabbit.stream.consumer
-sdef RABBIT_STREAM_DELIVER_0_23 match 500: com.rabbitmq.stream.impl.ConsumersCoordinatorClientSubscriptionsManager/lambdanew2  (Ljava/util/concurrent/atomic/AtomicReference;BJJJLjava/lang/Object;Lcom/rabbitmq/stream/Message;)V, [a=0x0000,f=0x0019]
+sdef RABBIT_STREAM_DELIVER_0_23 match 500: com.rabbitmq.stream.impl.ConsumersCoordinator$ClientSubscriptionsManager/lambda$new$2  (Ljava/util/concurrent/atomic/AtomicReference;BJJJLjava/lang/Object;Lcom/rabbitmq/stream/Message;)V, [a=0x0000,f=0x0019]
 sdef RABBIT_STREAM_DELIVER_0_23 probe ENTER SpyArgProbe(MSG, 7)
 sdef RABBIT_STREAM_DELIVER_0_23 probe ENTER SpyArgProbe(SUB, 2)
 sdef RABBIT_STREAM_DELIVER_0_23 probe ENTER SpyArgProbe(THIS, 0)
@@ -122,7 +122,7 @@ sdef RABBIT_STREAM_DELIVER_0_8 chain ERROR: StringFormatProcessor{dstField="ERRO
 sdef RABBIT_STREAM_DELIVER_0_8 chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom | custom
 sdef RABBIT_STREAM_DELIVER_0_8 group rabbit
 sdef RABBIT_STREAM_DELIVER_0_8 guard rabbit.stream.consumer
-sdef RABBIT_STREAM_DELIVER_0_8 match 500: com.rabbitmq.stream.impl.ConsumersCoordinatorClientSubscriptionsManager/lambdanew3  (BJJJLcom/rabbitmq/stream/Message;)V, [a=0x0000,f=0x0019]
+sdef RABBIT_STREAM_DELIVER_0_8 match 500: com.rabbitmq.stream.impl.ConsumersCoordinator$ClientSubscriptionsManager/lambda$new$3  (BJJJLcom/rabbitmq/stream/Message;)V, [a=0x0000,f=0x0019]
 sdef RABBIT_STREAM_DELIVER_0_8 probe ENTER SpyArgProbe(MSG, 5)
 sdef RABBIT_STREAM_DELIVER_0_8 probe ENTER SpyArgProbe(SUB, 1)
 sdef RABBIT_STREAM_DELIVER_0_8 probe ENTER SpyArgProbe(THIS, 0)
@@ -168,7 +168,7 @@ sdef RABBIT_STREAM_TEMPLATE_SEND probe RETURN SpyTimeProbe(T2)
 sdef SPRING_RABBIT_CONFIRM chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[AsyncAttrProcessor{attrName="messaging.operation.name", keyField="PENDING", srcField="messaging.operation.name"}, AsyncAttrProcessor{attrName="messaging.rabbitmq.message.returned", keyField="PENDING", srcField="RETURNED"}, AsyncAttrProcessor{attrName="messaging.rabbitmq.message.return_code", keyField="PENDING", srcField="RETURN_CODE"}, AsyncAttrProcessor{attrName="messaging.rabbitmq.confirm.cause", keyField="PENDING", srcField="CAUSE"}, AsyncAttrProcessor{attrName="error.type", keyField="PENDING", srcField="ERROR_TYPE"}, AsyncEndProcessor{errorField="ERR", keyField="PENDING"}]} | CountProcessor{labelFields=["messaging.operation.name"]}
 sdef SPRING_RABBIT_CONFIRM chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef SPRING_RABBIT_CONFIRM group rabbit
-sdef SPRING_RABBIT_CONFIRM match 500: org.springframework.amqp.rabbit.connection.PublisherCallbackChannelImpl/doHandleConfirm  (ZLorg/springframework/amqp/rabbit/connection/PublisherCallbackChannelListener;Lorg/springframework/amqp/rabbit/connection/PendingConfirm;**)V, [a=0x0000,f=0x0019]
+sdef SPRING_RABBIT_CONFIRM match 500: org.springframework.amqp.rabbit.connection.PublisherCallbackChannelImpl/doHandleConfirm  (ZLorg/springframework/amqp/rabbit/connection/PublisherCallbackChannel$Listener;Lorg/springframework/amqp/rabbit/connection/PendingConfirm;**)V, [a=0x0000,f=0x0019]
 sdef SPRING_RABBIT_CONFIRM probe ENTER SpyArgProbe(ACK, 1)
 sdef SPRING_RABBIT_CONFIRM probe ENTER SpyArgProbe(PENDING, 3)
 sdef SPRING_RABBIT_CONFIRM probe ENTER SpyTimeProbe(T1)
@@ -177,7 +177,7 @@ sdef SPRING_RABBIT_CONFIRM probe RETURN SpyTimeProbe(T2)
 sdef SPRING_RABBIT_CONFIRM_PENDING chain RETURN: custom | ConstValProcessor{dst="messaging.system", val="rabbitmq"} | ConstValProcessor{dst="SETTLE", val="settle"} | ConstValProcessor{dst="PROTOCOL", val="amqp"} | ConstValProcessor{dst="PROTOCOL_VERSION", val="0.9.1"} | AsyncBeginProcessor{keyField="PENDING", traceType="messaging"} | AsyncAttrProcessor{attrName="messaging.system", keyField="PENDING", srcField="messaging.system"} | AsyncAttrProcessor{attrName="messaging.operation.type", keyField="PENDING", srcField="SETTLE"} | AsyncAttrProcessor{attrName="network.protocol.name", keyField="PENDING", srcField="PROTOCOL"} | AsyncAttrProcessor{attrName="network.protocol.version", keyField="PENDING", srcField="PROTOCOL_VERSION"} | AsyncAttrProcessor{attrName="messaging.destination.name", keyField="PENDING", srcField="DEST_NAME"} | AsyncAttrProcessor{attrName="messaging.destination.temporary", keyField="PENDING", srcField="DEST_TEMP"} | AsyncAttrProcessor{attrName="messaging.destination.anonymous", keyField="PENDING", srcField="DEST_ANON"} | custom
 sdef SPRING_RABBIT_CONFIRM_PENDING chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef SPRING_RABBIT_CONFIRM_PENDING group rabbit
-sdef SPRING_RABBIT_CONFIRM_PENDING match 500: org.springframework.amqp.rabbit.connection.PublisherCallbackChannelImpl/addPendingConfirm  (Lorg/springframework/amqp/rabbit/connection/PublisherCallbackChannelListener;JLorg/springframework/amqp/rabbit/connection/PendingConfirm;**)V, [a=0x0001,f=0x0019]
+sdef SPRING_RABBIT_CONFIRM_PENDING match 500: org.springframework.amqp.rabbit.connection.PublisherCallbackChannelImpl/addPendingConfirm  (Lorg/springframework/amqp/rabbit/connection/PublisherCallbackChannel$Listener;JLorg/springframework/amqp/rabbit/connection/PendingConfirm;**)V, [a=0x0001,f=0x0019]
 sdef SPRING_RABBIT_CONFIRM_PENDING probe ENTER SpyTimeProbe(T1)
 sdef SPRING_RABBIT_CONFIRM_PENDING probe ERROR SpyTimeProbe(T2)
 sdef SPRING_RABBIT_CONFIRM_PENDING probe RETURN SpyArgProbe(PENDING, 3)
@@ -242,13 +242,13 @@ sdef SPRING_RABBIT_TO_RABBIT probe ENTER SpyTimeProbe(T1)
 sdef SPRING_RABBIT_TO_RABBIT probe ERROR SpyTimeProbe(T2)
 sdef SPRING_RABBIT_TO_RABBIT probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: $Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *$$Lambda$*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.$Proxy*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: jdk.internal.misc.CarrierThread/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]

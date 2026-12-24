@@ -54,7 +54,7 @@ sdef R4J_CB_FLOW chain ERROR: custom
 sdef R4J_CB_FLOW chain RETURN: custom
 sdef R4J_CB_FLOW chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef R4J_CB_FLOW group resilience
-sdef R4J_CB_FLOW match 500: io.github.resilience4j.kotlin.circuitbreaker.FlowCircuitBreakerKtcircuitBreaker1/invokeSuspend  (Ljava/lang/Object;**)Ljava/lang/Object;, [a=0x0001,f=0x0019]
+sdef R4J_CB_FLOW match 500: io.github.resilience4j.kotlin.circuitbreaker.FlowCircuitBreakerKt$circuitBreaker$1/invokeSuspend  (Ljava/lang/Object;**)Ljava/lang/Object;, [a=0x0001,f=0x0019]
 sdef R4J_CB_FLOW probe ENTER SpyTimeProbe(T1)
 sdef R4J_CB_FLOW probe ERROR SpyTimeProbe(T2)
 sdef R4J_CB_FLOW probe RETURN SpyTimeProbe(T2)
@@ -63,7 +63,7 @@ sdef R4J_CB_FLOW_END chain ERROR: custom
 sdef R4J_CB_FLOW_END chain RETURN: custom
 sdef R4J_CB_FLOW_END chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef R4J_CB_FLOW_END group resilience
-sdef R4J_CB_FLOW_END match 500: io.github.resilience4j.kotlin.circuitbreaker.FlowCircuitBreakerKtcircuitBreaker1source1/invokeSuspend  (Ljava/lang/Object;**)Ljava/lang/Object;, [a=0x0001,f=0x0019]
+sdef R4J_CB_FLOW_END match 500: io.github.resilience4j.kotlin.circuitbreaker.FlowCircuitBreakerKt$circuitBreaker$1$source$1/invokeSuspend  (Ljava/lang/Object;**)Ljava/lang/Object;, [a=0x0001,f=0x0019]
 sdef R4J_CB_FLOW_END probe ENTER SpyTimeProbe(T1)
 sdef R4J_CB_FLOW_END probe ERROR SpyTimeProbe(T2)
 sdef R4J_CB_FLOW_END probe RETURN SpyTimeProbe(T2)
@@ -126,7 +126,7 @@ sdef R4J_RETRY_COMPLETE chain ERROR: custom | LogicalFilterProcessor{mode=0, pro
 sdef R4J_RETRY_COMPLETE chain RETURN: custom | LogicalFilterProcessor{mode=0, processors=[custom, custom, TraceAttrProcessor{attrs={"retry.system"="RETRY_SYSTEM"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"retry.name"="RETRY_NAME"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"retry.attempts"="RETRY_ATTEMPTS"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"retry.outcome"="RETRY_OUTCOME"}, traceId="<null>", type=1}]}
 sdef R4J_RETRY_COMPLETE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef R4J_RETRY_COMPLETE group resilience
-sdef R4J_RETRY_COMPLETE match 500: io.github.resilience4j.retry.internal.RetryImplContextImpl/onComplete  ()V, [a=0x0001,f=0x0019]
+sdef R4J_RETRY_COMPLETE match 500: io.github.resilience4j.retry.internal.RetryImpl$ContextImpl/onComplete  ()V, [a=0x0001,f=0x0019]
 sdef R4J_RETRY_COMPLETE probe ENTER SpyArgProbe(R4J_CONTEXT, 0)
 sdef R4J_RETRY_COMPLETE probe ENTER SpyTimeProbe(T1)
 sdef R4J_RETRY_COMPLETE probe ERROR SpyTimeProbe(T2)
@@ -135,8 +135,8 @@ sdef R4J_RETRY_ERROR chain ENTER: custom
 sdef R4J_RETRY_ERROR chain ERROR: custom | LogicalFilterProcessor{mode=0, processors=[custom, custom, TraceAttrProcessor{attrs={"retry.system"="RETRY_SYSTEM"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"retry.name"="RETRY_NAME"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"retry.attempts"="RETRY_ATTEMPTS"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"retry.outcome"="RETRY_OUTCOME"}, traceId="<null>", type=1}]}
 sdef R4J_RETRY_ERROR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef R4J_RETRY_ERROR group resilience
-sdef R4J_RETRY_ERROR match 500: io.github.resilience4j.retry.internal.RetryImplContextImpl/onError  (Ljava/lang/Exception;**)V, [a=0x0001,f=0x0019]
-sdef R4J_RETRY_ERROR match 500: io.github.resilience4j.retry.internal.RetryImplContextImpl/onRuntimeError  (Ljava/lang/RuntimeException;**)V, [a=0x0001,f=0x0019]
+sdef R4J_RETRY_ERROR match 500: io.github.resilience4j.retry.internal.RetryImpl$ContextImpl/onError  (Ljava/lang/Exception;**)V, [a=0x0001,f=0x0019]
+sdef R4J_RETRY_ERROR match 500: io.github.resilience4j.retry.internal.RetryImpl$ContextImpl/onRuntimeError  (Ljava/lang/RuntimeException;**)V, [a=0x0001,f=0x0019]
 sdef R4J_RETRY_ERROR probe ENTER SpyArgProbe(R4J_CONTEXT, 0)
 sdef R4J_RETRY_ERROR probe ENTER SpyTimeProbe(T1)
 sdef R4J_RETRY_ERROR probe ERROR SpyTimeProbe(T2)
@@ -162,9 +162,9 @@ sdef R4J_RL_INIT probe ERROR SpyTimeProbe(T2)
 sdef R4J_RL_INIT probe RETURN SpyArgProbe(THIS, 0)
 sdef R4J_RL_INIT probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: $Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *$$Lambda$*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.$Proxy*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: jdk.internal.misc.CarrierThread/*  (**)**, [a=0x0001,f=0x2009]

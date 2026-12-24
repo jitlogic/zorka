@@ -6,7 +6,7 @@ sdef SPRING_TX_CAUSE chain ERROR: custom
 sdef SPRING_TX_CAUSE chain RETURN: custom
 sdef SPRING_TX_CAUSE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef SPRING_TX_CAUSE group spring.tx
-sdef SPRING_TX_CAUSE match 500: org.springframework.transaction.interceptor.TransactionAspectSupport/completeTransactionAfterThrowing  (Lorg/springframework/transaction/interceptor/TransactionAspectSupportTransactionInfo;Ljava/lang/Throwable;)**, [a=0x0000,f=0x0019]
+sdef SPRING_TX_CAUSE match 500: org.springframework.transaction.interceptor.TransactionAspectSupport/completeTransactionAfterThrowing  (Lorg/springframework/transaction/interceptor/TransactionAspectSupport$TransactionInfo;Ljava/lang/Throwable;)**, [a=0x0000,f=0x0019]
 sdef SPRING_TX_CAUSE match 500: org.springframework.transaction.support.AbstractPlatformTransactionManager/doRollbackOnCommitException  (Lorg/springframework/transaction/support/DefaultTransactionStatus;Ljava/lang/Throwable;)**, [a=0x0000,f=0x0019]
 sdef SPRING_TX_CAUSE match 500: org.springframework.transaction.support.TransactionTemplate/rollbackOnException  (Lorg/springframework/transaction/TransactionStatus;Ljava/lang/Throwable;)**, [a=0x0000,f=0x0019]
 sdef SPRING_TX_CAUSE probe ENTER SpyArgProbe(TX_THROWN, 2)
@@ -18,7 +18,7 @@ sdef SPRING_TX_CAUSE_ARG3 chain ERROR: custom
 sdef SPRING_TX_CAUSE_ARG3 chain RETURN: custom
 sdef SPRING_TX_CAUSE_ARG3 chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef SPRING_TX_CAUSE_ARG3 group spring.tx
-sdef SPRING_TX_CAUSE_ARG3 match 500: org.springframework.transaction.interceptor.TransactionAspectSupport/completeTransactionAfterThrowing  (Lorg/springframework/transaction/interceptor/TransactionAspectSupportTransactionInfo;Lorg/springframework/transaction/interceptor/TransactionAspectSupportInvocationCallback;Ljava/lang/Throwable;)**, [a=0x0000,f=0x0019]
+sdef SPRING_TX_CAUSE_ARG3 match 500: org.springframework.transaction.interceptor.TransactionAspectSupport/completeTransactionAfterThrowing  (Lorg/springframework/transaction/interceptor/TransactionAspectSupport$TransactionInfo;Lorg/springframework/transaction/interceptor/TransactionAspectSupport$InvocationCallback;Ljava/lang/Throwable;)**, [a=0x0000,f=0x0019]
 sdef SPRING_TX_CAUSE_ARG3 probe ENTER SpyArgProbe(TX_THROWN, 3)
 sdef SPRING_TX_CAUSE_ARG3 probe ENTER SpyTimeProbe(T1)
 sdef SPRING_TX_CAUSE_ARG3 probe ERROR SpyTimeProbe(T2)
@@ -46,9 +46,9 @@ sdef SPRING_TX_ROLLBACK probe ERROR SpyReturnProbe(ERR)
 sdef SPRING_TX_ROLLBACK probe ERROR SpyTimeProbe(T2)
 sdef SPRING_TX_ROLLBACK probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: $Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *$$Lambda$*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.$Proxy*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: jdk.internal.misc.CarrierThread/*  (**)**, [a=0x0001,f=0x2009]

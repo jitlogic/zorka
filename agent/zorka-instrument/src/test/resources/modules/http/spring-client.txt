@@ -26,9 +26,9 @@ sdef SPRING_WEB_HTTP_CHAIN_END chain ERROR: custom
 sdef SPRING_WEB_HTTP_CHAIN_END chain RETURN: custom
 sdef SPRING_WEB_HTTP_CHAIN_END chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
 sdef SPRING_WEB_HTTP_CHAIN_END group http.client
-sdef SPRING_WEB_HTTP_CHAIN_END match 500: org.springframework.http.client.InterceptingClientHttpRequestEndOfChainRequestExecution/execute  (**)**, [a=0x0000,f=0x0019]
-sdef SPRING_WEB_HTTP_CHAIN_END match 500: org.springframework.http.client.InterceptingClientHttpRequestInterceptingRequestExecution/execute  (**)**, [a=0x0000,f=0x0019]
-sdef SPRING_WEB_HTTP_CHAIN_END match 500: org.springframework.http.client.InterceptingClientHttpRequestRequestExecution/execute  (**)**, [a=0x0000,f=0x0019]
+sdef SPRING_WEB_HTTP_CHAIN_END match 500: org.springframework.http.client.InterceptingClientHttpRequest$EndOfChainRequestExecution/execute  (**)**, [a=0x0000,f=0x0019]
+sdef SPRING_WEB_HTTP_CHAIN_END match 500: org.springframework.http.client.InterceptingClientHttpRequest$InterceptingRequestExecution/execute  (**)**, [a=0x0000,f=0x0019]
+sdef SPRING_WEB_HTTP_CHAIN_END match 500: org.springframework.http.client.InterceptingClientHttpRequest$RequestExecution/execute  (**)**, [a=0x0000,f=0x0019]
 sdef SPRING_WEB_HTTP_CHAIN_END probe ENTER SpyArgProbe(THIS, 0)
 sdef SPRING_WEB_HTTP_CHAIN_END probe ENTER SpyTimeProbe(T1)
 sdef SPRING_WEB_HTTP_CHAIN_END probe ERROR SpyTimeProbe(T2)
@@ -55,13 +55,13 @@ sdef SPRING_WEB_HTTP_INTERCEPT probe ENTER SpyTimeProbe(T1)
 sdef SPRING_WEB_HTTP_INTERCEPT probe ERROR SpyTimeProbe(T2)
 sdef SPRING_WEB_HTTP_INTERCEPT probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: $Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *$$Lambda$*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.$Proxy*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: jdk.internal.misc.CarrierThread/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]

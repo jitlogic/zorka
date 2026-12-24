@@ -387,9 +387,9 @@ sdef VIBUR_POOL probe RETURN SpyArgProbe(POOL_ARG, 1)
 sdef VIBUR_POOL probe RETURN SpyArgProbe(THIS, 0)
 sdef VIBUR_POOL probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: $Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *$$Lambda$*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.$Proxy*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: com.ibm.db2.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: com.microsoft.sqlserver.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: com.mysql.*/*  (**)**, [a=0x0001,f=0x2009]

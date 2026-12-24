@@ -173,12 +173,14 @@ public class SpyMatcher implements com.jitlogic.zorka.api.SpyMatcher {
 
     private String unstr(Pattern pattern) {
         String s = pattern.toString();
+        if (s.endsWith("$") && !s.endsWith("\\$")) {   // the end anchor, not an escaped `$` of a name
+            s = s.substring(0, s.length() - 1);
+        }
         s = s.replace(".*", "**")
                 .replace("[a-zA-Z0-9_]+", "*")
                 .replace(".+", "*")
                 .replace("\\", "")
-                .replace("^", "")
-                .replace("$", "");
+                .replace("^", "");
 
         return s;
     }

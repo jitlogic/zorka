@@ -80,7 +80,7 @@ sdef R2DBC_H2_PREPARE probe RETURN SpyTimeProbe(T2)
 sdef R2DBC_PG_BEGIN chain RETURN: custom | LogicalFilterProcessor{mode=0, processors=[AsyncBeginInProcessor{contextKeyField="R2DBC_PARENT", keyField="R2DBC_KEY", traceType="db"}, AsyncAttrProcessor{attrName="db.system.name", keyField="R2DBC_KEY", srcField="db.system.name"}, AsyncAttrProcessor{attrName="db.operation.name", keyField="R2DBC_KEY", srcField="db.operation.name"}, AsyncAttrProcessor{attrName="db.namespace", keyField="R2DBC_KEY", srcField="db.namespace"}, AsyncAttrProcessor{attrName="server.address", keyField="R2DBC_KEY", srcField="server.address"}, AsyncAttrProcessor{attrName="server.port", keyField="R2DBC_KEY", srcField="server.port"}, AsyncAttrProcessor{attrName="db.query.text", keyField="R2DBC_KEY", srcField="db.query.text"}, AsyncAttrProcessor{attrName="db.operation.batch.size", keyField="R2DBC_KEY", srcField="db.operation.batch.size"}, AsyncAttrProcessor{attrName="spring.r2dbc.api", keyField="R2DBC_KEY", srcField="spring.r2dbc.api"}, AsyncAttrProcessor{attrName="spring.data.entity.name", keyField="R2DBC_KEY", srcField="spring.data.entity.name"}, custom, AsyncInjectProcessor{carrierField=null, keyField="R2DBC_KEY", spanKind=1048576}]} | custom
 sdef R2DBC_PG_BEGIN chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef R2DBC_PG_BEGIN group r2dbc
-sdef R2DBC_PG_BEGIN match 500: io.r2dbc.postgresql.client.ReactorNettyClientConversation/<init>  (Ljava/util/function/Predicate;Lreactor/core/publisher/FluxSink;)**, [a=0x0000,f=0x0019]
+sdef R2DBC_PG_BEGIN match 500: io.r2dbc.postgresql.client.ReactorNettyClient$Conversation/<init>  (Ljava/util/function/Predicate;Lreactor/core/publisher/FluxSink;)**, [a=0x0000,f=0x0019]
 sdef R2DBC_PG_BEGIN probe ENTER SpyTimeProbe(T1)
 sdef R2DBC_PG_BEGIN probe ERROR SpyTimeProbe(T2)
 sdef R2DBC_PG_BEGIN probe RETURN SpyArgProbe(THIS, 0)
@@ -88,7 +88,7 @@ sdef R2DBC_PG_BEGIN probe RETURN SpyTimeProbe(T2)
 sdef R2DBC_PG_CANCEL chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[AsyncAttrProcessor{attrName="zorka.db.async.outcome", keyField="R2DBC_KEY", srcField="zorka.db.async.outcome"}, AsyncAttrProcessor{attrName="db.response.status_code", keyField="R2DBC_KEY", srcField="db.response.status_code"}, AsyncAttrProcessor{attrName="error.type", keyField="R2DBC_KEY", srcField="error.type"}, AsyncGetProcessor{attrName="db.system.name", dstField="db.system.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.namespace", dstField="db.namespace", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.operation.name", dstField="db.operation.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="server.address", dstField="server.address", keyField="R2DBC_KEY"}, AsyncEndProcessor{errorField="R2DBC_ERR", keyField="R2DBC_KEY"}, custom]}
 sdef R2DBC_PG_CANCEL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef R2DBC_PG_CANCEL group r2dbc
-sdef R2DBC_PG_CANCEL match 500: io.r2dbc.postgresql.util.FluxDiscardOnCancelFluxDiscardOnCancelSubscriber/cancel  ()V, [a=0x0000,f=0x0019]
+sdef R2DBC_PG_CANCEL match 500: io.r2dbc.postgresql.util.FluxDiscardOnCancel$FluxDiscardOnCancelSubscriber/cancel  ()V, [a=0x0000,f=0x0019]
 sdef R2DBC_PG_CANCEL probe ENTER SpyArgProbe(THIS, 0)
 sdef R2DBC_PG_CANCEL probe ENTER SpyTimeProbe(T1)
 sdef R2DBC_PG_CANCEL probe ERROR SpyTimeProbe(T2)
@@ -96,7 +96,7 @@ sdef R2DBC_PG_CANCEL probe RETURN SpyTimeProbe(T2)
 sdef R2DBC_PG_COMPLETE chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[AsyncAttrProcessor{attrName="zorka.db.async.outcome", keyField="R2DBC_KEY", srcField="zorka.db.async.outcome"}, AsyncAttrProcessor{attrName="db.response.status_code", keyField="R2DBC_KEY", srcField="db.response.status_code"}, AsyncAttrProcessor{attrName="error.type", keyField="R2DBC_KEY", srcField="error.type"}, AsyncGetProcessor{attrName="db.system.name", dstField="db.system.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.namespace", dstField="db.namespace", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.operation.name", dstField="db.operation.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="server.address", dstField="server.address", keyField="R2DBC_KEY"}, AsyncEndProcessor{errorField="R2DBC_ERR", keyField="R2DBC_KEY"}, custom]}
 sdef R2DBC_PG_COMPLETE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef R2DBC_PG_COMPLETE group r2dbc
-sdef R2DBC_PG_COMPLETE match 500: io.r2dbc.postgresql.client.ReactorNettyClientConversation/complete  (**)V, [a=0x0000,f=0x0019]
+sdef R2DBC_PG_COMPLETE match 500: io.r2dbc.postgresql.client.ReactorNettyClient$Conversation/complete  (**)V, [a=0x0000,f=0x0019]
 sdef R2DBC_PG_COMPLETE probe ENTER SpyArgProbe(THIS, 0)
 sdef R2DBC_PG_COMPLETE probe ENTER SpyTimeProbe(T1)
 sdef R2DBC_PG_COMPLETE probe ERROR SpyTimeProbe(T2)
@@ -150,7 +150,7 @@ sdef R2DBC_PG_INTERNAL probe RETURN SpyTimeProbe(T2)
 sdef R2DBC_PG_IO_ERROR chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[AsyncAttrProcessor{attrName="zorka.db.async.outcome", keyField="R2DBC_KEY", srcField="zorka.db.async.outcome"}, AsyncAttrProcessor{attrName="db.response.status_code", keyField="R2DBC_KEY", srcField="db.response.status_code"}, AsyncAttrProcessor{attrName="error.type", keyField="R2DBC_KEY", srcField="error.type"}, AsyncGetProcessor{attrName="db.system.name", dstField="db.system.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.namespace", dstField="db.namespace", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.operation.name", dstField="db.operation.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="server.address", dstField="server.address", keyField="R2DBC_KEY"}, AsyncEndProcessor{errorField="R2DBC_ERR", keyField="R2DBC_KEY"}, custom]}
 sdef R2DBC_PG_IO_ERROR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef R2DBC_PG_IO_ERROR group r2dbc
-sdef R2DBC_PG_IO_ERROR match 500: io.r2dbc.postgresql.client.ReactorNettyClientConversation/onError  (Ljava/lang/Throwable;)V, [a=0x0000,f=0x0019]
+sdef R2DBC_PG_IO_ERROR match 500: io.r2dbc.postgresql.client.ReactorNettyClient$Conversation/onError  (Ljava/lang/Throwable;)V, [a=0x0000,f=0x0019]
 sdef R2DBC_PG_IO_ERROR probe ENTER SpyArgProbe(CAUSE, 1)
 sdef R2DBC_PG_IO_ERROR probe ENTER SpyArgProbe(THIS, 0)
 sdef R2DBC_PG_IO_ERROR probe ENTER SpyTimeProbe(T1)
@@ -237,9 +237,9 @@ sdef R2DBC_TEMPLATE_UPDATE probe ENTER SpyTimeProbe(T1)
 sdef R2DBC_TEMPLATE_UPDATE probe ERROR SpyTimeProbe(T2)
 sdef R2DBC_TEMPLATE_UPDATE probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: $Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *$$Lambda$*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.$Proxy*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: jdk.internal.misc.CarrierThread/*  (**)**, [a=0x0001,f=0x2009]

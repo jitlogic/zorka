@@ -5,7 +5,7 @@ requires tracer
 sdef GRPC_CLIENT_CLOSE chain ENTER: custom | AsyncAttrProcessor{attrName="rpc.grpc.status_code", keyField="LISTENER", srcField="CODE"} | AsyncAttrProcessor{attrName="error.type", keyField="LISTENER", srcField="ERROR_TYPE"} | AsyncGetProcessor{attrName="rpc.system", dstField="RPC_SYSTEM", keyField="LISTENER"} | AsyncGetProcessor{attrName="rpc.service", dstField="RPC_SERVICE", keyField="LISTENER"} | AsyncGetProcessor{attrName="rpc.method", dstField="RPC_METHOD", keyField="LISTENER"} | AsyncEndProcessor{errorField="ERR", keyField="LISTENER"} | CallStatsProcessor{labelFields=["RPC_SYSTEM", "RPC_SERVICE", "RPC_METHOD"], timeField="ASYNC_DURATION"}
 sdef GRPC_CLIENT_CLOSE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef GRPC_CLIENT_CLOSE group grpc
-sdef GRPC_CLIENT_CLOSE match 500: io.grpc.ClientCallListener/onClose  (Lio/grpc/Status;Lio/grpc/Metadata;**)V, [a=0x0001,f=0x1058]
+sdef GRPC_CLIENT_CLOSE match 500: io.grpc.ClientCall$Listener/onClose  (Lio/grpc/Status;Lio/grpc/Metadata;**)V, [a=0x0001,f=0x1058]
 sdef GRPC_CLIENT_CLOSE probe ENTER SpyArgProbe(LISTENER, 0)
 sdef GRPC_CLIENT_CLOSE probe ENTER SpyArgProbe(STATUS, 1)
 sdef GRPC_CLIENT_CLOSE probe ENTER SpyTimeProbe(T1)
@@ -16,7 +16,7 @@ sdef GRPC_CLIENT_START chain ERROR: custom | AsyncAttrProcessor{attrName="rpc.gr
 sdef GRPC_CLIENT_START chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef GRPC_CLIENT_START group grpc
 sdef GRPC_CLIENT_START guard grpc.client
-sdef GRPC_CLIENT_START match 500: io.grpc.ClientCall/start  (Lio/grpc/ClientCallListener;Lio/grpc/Metadata;**)V, [a=0x0001,f=0x1058]
+sdef GRPC_CLIENT_START match 500: io.grpc.ClientCall/start  (Lio/grpc/ClientCall$Listener;Lio/grpc/Metadata;**)V, [a=0x0001,f=0x1058]
 sdef GRPC_CLIENT_START probe ENTER SpyArgProbe(HEADERS, 2)
 sdef GRPC_CLIENT_START probe ENTER SpyArgProbe(LISTENER, 1)
 sdef GRPC_CLIENT_START probe ENTER SpyArgProbe(THIS, 0)
@@ -48,7 +48,7 @@ sdef GRPC_SERVER_CLOSE probe RETURN SpyTimeProbe(T2)
 sdef GRPC_SERVER_CLOSED chain ENTER: GetterProcessor{attrChain=["call"], dstField="CALL", srcField="THIS"} | custom | AsyncAttrProcessor{attrName="rpc.grpc.status_code", keyField="CALL", srcField="CODE"} | AsyncAttrProcessor{attrName="error.type", keyField="CALL", srcField="ERROR_TYPE"} | AsyncGetProcessor{attrName="rpc.system", dstField="RPC_SYSTEM", keyField="CALL"} | AsyncGetProcessor{attrName="rpc.service", dstField="RPC_SERVICE", keyField="CALL"} | AsyncGetProcessor{attrName="rpc.method", dstField="RPC_METHOD", keyField="CALL"} | AsyncEndProcessor{errorField="ERR", keyField="CALL"} | CallStatsProcessor{labelFields=["RPC_SYSTEM", "RPC_SERVICE", "RPC_METHOD"], timeField="ASYNC_DURATION"}
 sdef GRPC_SERVER_CLOSED chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef GRPC_SERVER_CLOSED group grpc
-sdef GRPC_SERVER_CLOSED match 500: io.grpc.internal.ServerCallImplServerStreamListenerImpl/closed  (Lio/grpc/Status;**)V, [a=0x0000,f=0x0019]
+sdef GRPC_SERVER_CLOSED match 500: io.grpc.internal.ServerCallImpl$ServerStreamListenerImpl/closed  (Lio/grpc/Status;**)V, [a=0x0000,f=0x0019]
 sdef GRPC_SERVER_CLOSED probe ENTER SpyArgProbe(STATUS, 1)
 sdef GRPC_SERVER_CLOSED probe ENTER SpyArgProbe(THIS, 0)
 sdef GRPC_SERVER_CLOSED probe ENTER SpyTimeProbe(T1)
@@ -57,21 +57,21 @@ sdef GRPC_SERVER_CLOSED probe RETURN SpyTimeProbe(T2)
 sdef GRPC_SERVER_RESUME chain ENTER: GetterProcessor{attrChain=["call"], dstField="CALL", srcField="THIS"} | ResumeProcessor{keyField="CALL", once=false, substitute=false, traceType="rpc", waitAttr=null}
 sdef GRPC_SERVER_RESUME chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef GRPC_SERVER_RESUME group grpc
-sdef GRPC_SERVER_RESUME match 500: io.grpc.internal.ServerCallImplServerStreamListenerImpl/halfClosed  (**)**, [a=0x0001,f=0x0009]
-sdef GRPC_SERVER_RESUME match 500: io.grpc.internal.ServerCallImplServerStreamListenerImpl/messagesAvailable  (**)**, [a=0x0001,f=0x0009]
-sdef GRPC_SERVER_RESUME match 500: io.grpc.internal.ServerCallImplServerStreamListenerImpl/onReady  (**)**, [a=0x0001,f=0x0009]
+sdef GRPC_SERVER_RESUME match 500: io.grpc.internal.ServerCallImpl$ServerStreamListenerImpl/halfClosed  (**)**, [a=0x0001,f=0x0009]
+sdef GRPC_SERVER_RESUME match 500: io.grpc.internal.ServerCallImpl$ServerStreamListenerImpl/messagesAvailable  (**)**, [a=0x0001,f=0x0009]
+sdef GRPC_SERVER_RESUME match 500: io.grpc.internal.ServerCallImpl$ServerStreamListenerImpl/onReady  (**)**, [a=0x0001,f=0x0009]
 sdef GRPC_SERVER_RESUME probe ENTER SpyArgProbe(THIS, 0)
 sdef GRPC_SERVER_RESUME probe ENTER SpyTimeProbe(T1)
 sdef GRPC_SERVER_RESUME probe ERROR SpyTimeProbe(T2)
 sdef GRPC_SERVER_RESUME probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: $Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *$$Lambda$*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.$Proxy*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: jdk.internal.misc.CarrierThread/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]

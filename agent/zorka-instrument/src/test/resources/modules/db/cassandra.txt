@@ -23,7 +23,7 @@ sdef CASSANDRA_REQUEST probe RETURN SpyTimeProbe(T2)
 sdef CASSANDRA_RESULT chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[custom, AsyncAttrProcessor{attrName="server.address", keyField="THIS", srcField="server.address"}, AsyncAttrProcessor{attrName="server.port", keyField="THIS", srcField="server.port"}, AsyncGetProcessor{attrName="db.system.name", dstField="db.system.name", keyField="THIS"}, AsyncGetProcessor{attrName="db.namespace", dstField="db.namespace", keyField="THIS"}, AsyncGetProcessor{attrName="db.operation.name", dstField="db.operation.name", keyField="THIS"}, AsyncGetProcessor{attrName="db.collection.name", dstField="db.collection.name", keyField="THIS"}, AsyncEndProcessor{errorField="ERR", keyField="THIS"}, custom]}
 sdef CASSANDRA_RESULT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef CASSANDRA_RESULT group cassandra
-sdef CASSANDRA_RESULT match 500: com.datastax.oss.driver.internal.core.cql.CqlRequestHandler/setFinalResult  (Lcom/datastax/oss/protocol/internal/response/Result;Lcom/datastax/oss/protocol/internal/Frame;ZLcom/datastax/oss/driver/internal/core/cql/CqlRequestHandlerNodeResponseCallback;)V, [a=0x0000,f=0x0019]
+sdef CASSANDRA_RESULT match 500: com.datastax.oss.driver.internal.core.cql.CqlRequestHandler/setFinalResult  (Lcom/datastax/oss/protocol/internal/response/Result;Lcom/datastax/oss/protocol/internal/Frame;ZLcom/datastax/oss/driver/internal/core/cql/CqlRequestHandler$NodeResponseCallback;)V, [a=0x0000,f=0x0019]
 sdef CASSANDRA_RESULT probe ENTER SpyArgProbe(CALL, 4)
 sdef CASSANDRA_RESULT probe ENTER SpyArgProbe(THIS, 0)
 sdef CASSANDRA_RESULT probe ENTER SpyTimeProbe(T1)
@@ -43,13 +43,13 @@ sdef CASSANDRA_TEMPLATE probe ENTER SpyTimeProbe(T1)
 sdef CASSANDRA_TEMPLATE probe ERROR SpyTimeProbe(T2)
 sdef CASSANDRA_TEMPLATE probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: $Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *$$Lambda$*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.$Proxy*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: jdk.internal.misc.CarrierThread/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]

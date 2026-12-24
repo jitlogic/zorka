@@ -64,7 +64,7 @@ sdef SPRING_MVC_STREAM_JSON chain ERROR: custom
 sdef SPRING_MVC_STREAM_JSON chain RETURN: custom
 sdef SPRING_MVC_STREAM_JSON chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef SPRING_MVC_STREAM_JSON group http.server
-sdef SPRING_MVC_STREAM_JSON match 500: org.springframework.web.servlet.mvc.method.annotation.ReactiveTypeHandlerJsonEmitterSubscriber/send  (Ljava/lang/Object;**)**, [a=0x0000,f=0x0019]
+sdef SPRING_MVC_STREAM_JSON match 500: org.springframework.web.servlet.mvc.method.annotation.ReactiveTypeHandler$JsonEmitterSubscriber/send  (Ljava/lang/Object;**)**, [a=0x0000,f=0x0019]
 sdef SPRING_MVC_STREAM_JSON probe ENTER SpyTimeProbe(T1)
 sdef SPRING_MVC_STREAM_JSON probe ERROR SpyTimeProbe(T2)
 sdef SPRING_MVC_STREAM_JSON probe RETURN SpyTimeProbe(T2)
@@ -95,18 +95,18 @@ sdef SPRING_MVC_STREAM_SSE chain ERROR: custom
 sdef SPRING_MVC_STREAM_SSE chain RETURN: custom
 sdef SPRING_MVC_STREAM_SSE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef SPRING_MVC_STREAM_SSE group http.server
-sdef SPRING_MVC_STREAM_SSE match 500: org.springframework.web.servlet.mvc.method.annotation.SseEmitter/send  (Lorg/springframework/web/servlet/mvc/method/annotation/SseEmitterSseEventBuilder;**)**, [a=0x0000,f=0x0019]
+sdef SPRING_MVC_STREAM_SSE match 500: org.springframework.web.servlet.mvc.method.annotation.SseEmitter/send  (Lorg/springframework/web/servlet/mvc/method/annotation/SseEmitter$SseEventBuilder;**)**, [a=0x0000,f=0x0019]
 sdef SPRING_MVC_STREAM_SSE probe ENTER SpyTimeProbe(T1)
 sdef SPRING_MVC_STREAM_SSE probe ERROR SpyTimeProbe(T2)
 sdef SPRING_MVC_STREAM_SSE probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: $Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *$$Lambda$*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.$Proxy*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: jdk.internal.misc.CarrierThread/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]

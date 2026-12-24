@@ -18,7 +18,7 @@ sdef ASYNC_RUN chain ERROR: custom
 sdef ASYNC_RUN chain RETURN: custom
 sdef ASYNC_RUN chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef ASYNC_RUN group async
-sdef ASYNC_RUN match 500: org.springframework.aop.interceptor.AsyncExecutionInterceptor/lambdainvoke*  (Lorg/aopalliance/intercept/MethodInvocation;Ljava/lang/reflect/Method;)**, [a=0x0000,f=0x0019]
+sdef ASYNC_RUN match 500: org.springframework.aop.interceptor.AsyncExecutionInterceptor/lambda$invoke$*  (Lorg/aopalliance/intercept/MethodInvocation;Ljava/lang/reflect/Method;)**, [a=0x0000,f=0x0019]
 sdef ASYNC_RUN probe ENTER SpyArgProbe(INVOCATION, 1)
 sdef ASYNC_RUN probe ENTER SpyArgProbe(METHOD, 2)
 sdef ASYNC_RUN probe ENTER SpyArgProbe(THIS, 0)

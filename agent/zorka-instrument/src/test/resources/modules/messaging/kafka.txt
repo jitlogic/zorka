@@ -57,7 +57,7 @@ sdef KAFKA_SEND probe RETURN SpyTimeProbe(T2)
 sdef KAFKA_SEND_ACK chain ENTER: custom | custom | AsyncAttrProcessor{attrName="error.type", keyField="THIS", srcField="ERROR_TYPE"} | AsyncGetProcessor{attrName="messaging.system", dstField="messaging.system", keyField="THIS"} | AsyncGetProcessor{attrName="messaging.operation.name", dstField="messaging.operation.name", keyField="THIS"} | AsyncGetProcessor{attrName="messaging.destination.name", dstField="messaging.destination.name", keyField="THIS"} | AsyncGetProcessor{attrName="messaging.destination.temporary", dstField="DEST_TEMP", keyField="THIS"} | custom | AsyncEndProcessor{errorField="ERR", keyField="THIS"} | custom | custom | custom
 sdef KAFKA_SEND_ACK chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef KAFKA_SEND_ACK group kafka
-sdef KAFKA_SEND_ACK match 500: org.apache.kafka.clients.producer.KafkaProducerAppendCallbacks/onCompletion  (Lorg/apache/kafka/clients/producer/RecordMetadata;Ljava/lang/Exception;)V, [a=0x0000,f=0x0019]
+sdef KAFKA_SEND_ACK match 500: org.apache.kafka.clients.producer.KafkaProducer$AppendCallbacks/onCompletion  (Lorg/apache/kafka/clients/producer/RecordMetadata;Ljava/lang/Exception;)V, [a=0x0000,f=0x0019]
 sdef KAFKA_SEND_ACK probe ENTER SpyArgProbe(ERR, 2)
 sdef KAFKA_SEND_ACK probe ENTER SpyArgProbe(META, 1)
 sdef KAFKA_SEND_ACK probe ENTER SpyArgProbe(THIS, 0)
@@ -67,7 +67,7 @@ sdef KAFKA_SEND_ACK probe RETURN SpyTimeProbe(T2)
 sdef KAFKA_SEND_BEGIN chain RETURN: AsyncBeginProcessor{keyField="THIS", traceType="messaging"} | GetterProcessor{attrChain=["topic"], dstField="TOPIC", srcField="RECORD"} | GetterProcessor{attrChain=["partition"], dstField="PARTITION", srcField="RECORD"} | GetterProcessor{attrChain=["headers"], dstField="HEADERS", srcField="RECORD"} | GetterProcessor{attrChain=["clientId"], dstField="CLIENT_ID", srcField="PRODUCER"} | custom | ConstValProcessor{dst="SYSTEM", val="kafka"} | ConstValProcessor{dst="OPERATION", val="send"} | AsyncAttrProcessor{attrName="messaging.system", keyField="THIS", srcField="SYSTEM"} | AsyncAttrProcessor{attrName="messaging.operation.type", keyField="THIS", srcField="OPERATION"} | AsyncAttrProcessor{attrName="messaging.operation.name", keyField="THIS", srcField="OPERATION"} | AsyncAttrProcessor{attrName="messaging.destination.name", keyField="THIS", srcField="TOPIC"} | custom | AsyncAttrProcessor{attrName="messaging.destination.temporary", keyField="THIS", srcField="DEST_TEMP"} | AsyncAttrProcessor{attrName="messaging.destination.partition.id", keyField="THIS", srcField="PARTITION"} | AsyncAttrProcessor{attrName="messaging.client.id", keyField="THIS", srcField="CLIENT_ID"} | custom | AsyncInjectProcessor{carrierField="HEADERS", keyField="THIS", spanKind=3145728} | custom
 sdef KAFKA_SEND_BEGIN chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef KAFKA_SEND_BEGIN group kafka
-sdef KAFKA_SEND_BEGIN match 500: org.apache.kafka.clients.producer.KafkaProducerAppendCallbacks/<init>  (Lorg/apache/kafka/clients/producer/KafkaProducer;Lorg/apache/kafka/clients/producer/Callback;Lorg/apache/kafka/clients/producer/internals/ProducerInterceptors;Lorg/apache/kafka/clients/producer/ProducerRecord;)**, [a=0x0000,f=0x0019]
+sdef KAFKA_SEND_BEGIN match 500: org.apache.kafka.clients.producer.KafkaProducer$AppendCallbacks/<init>  (Lorg/apache/kafka/clients/producer/KafkaProducer;Lorg/apache/kafka/clients/producer/Callback;Lorg/apache/kafka/clients/producer/internals/ProducerInterceptors;Lorg/apache/kafka/clients/producer/ProducerRecord;)**, [a=0x0000,f=0x0019]
 sdef KAFKA_SEND_BEGIN probe ENTER SpyTimeProbe(T1)
 sdef KAFKA_SEND_BEGIN probe ERROR SpyTimeProbe(T2)
 sdef KAFKA_SEND_BEGIN probe RETURN SpyArgProbe(PRODUCER, 1)
@@ -98,7 +98,7 @@ sdef SPRING_KAFKA_BATCH chain RETURN: custom
 sdef SPRING_KAFKA_BATCH chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
 sdef SPRING_KAFKA_BATCH group kafka
 sdef SPRING_KAFKA_BATCH guard kafka.process
-sdef SPRING_KAFKA_BATCH match 500: org.springframework.kafka.listener.KafkaMessageListenerContainerListenerConsumer/doInvokeBatchListener  (Lorg/apache/kafka/clients/consumer/ConsumerRecords;Ljava/util/List;)**, [a=0x0000,f=0x0019]
+sdef SPRING_KAFKA_BATCH match 500: org.springframework.kafka.listener.KafkaMessageListenerContainer$ListenerConsumer/doInvokeBatchListener  (Lorg/apache/kafka/clients/consumer/ConsumerRecords;Ljava/util/List;)**, [a=0x0000,f=0x0019]
 sdef SPRING_KAFKA_BATCH probe ENTER SpyArgProbe(LIST, 2)
 sdef SPRING_KAFKA_BATCH probe ENTER SpyArgProbe(RECORDS, 1)
 sdef SPRING_KAFKA_BATCH probe ENTER SpyArgProbe(THIS, 0)
@@ -109,7 +109,7 @@ sdef SPRING_KAFKA_BATCH probe RETURN SpyTimeProbe(T2)
 sdef SPRING_KAFKA_BATCH_FAIL chain ERROR: custom | TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
 sdef SPRING_KAFKA_BATCH_FAIL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef SPRING_KAFKA_BATCH_FAIL group kafka
-sdef SPRING_KAFKA_BATCH_FAIL match 500: org.springframework.kafka.listener.KafkaMessageListenerContainerListenerConsumer/invokeBatchOnMessage  (Lorg/apache/kafka/clients/consumer/ConsumerRecords;Ljava/util/List;)**, [a=0x0000,f=0x0019]
+sdef SPRING_KAFKA_BATCH_FAIL match 500: org.springframework.kafka.listener.KafkaMessageListenerContainer$ListenerConsumer/invokeBatchOnMessage  (Lorg/apache/kafka/clients/consumer/ConsumerRecords;Ljava/util/List;)**, [a=0x0000,f=0x0019]
 sdef SPRING_KAFKA_BATCH_FAIL probe ENTER SpyTimeProbe(T1)
 sdef SPRING_KAFKA_BATCH_FAIL probe ERROR SpyReturnProbe(ERR)
 sdef SPRING_KAFKA_BATCH_FAIL probe ERROR SpyTimeProbe(T2)
@@ -130,7 +130,7 @@ sdef SPRING_KAFKA_RECORD chain RETURN: custom
 sdef SPRING_KAFKA_RECORD chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
 sdef SPRING_KAFKA_RECORD group kafka
 sdef SPRING_KAFKA_RECORD guard kafka.process
-sdef SPRING_KAFKA_RECORD match 500: org.springframework.kafka.listener.KafkaMessageListenerContainerListenerConsumer/doInvokeRecordListener  (Lorg/apache/kafka/clients/consumer/ConsumerRecord;Ljava/util/Iterator;)**, [a=0x0000,f=0x0019]
+sdef SPRING_KAFKA_RECORD match 500: org.springframework.kafka.listener.KafkaMessageListenerContainer$ListenerConsumer/doInvokeRecordListener  (Lorg/apache/kafka/clients/consumer/ConsumerRecord;Ljava/util/Iterator;)**, [a=0x0000,f=0x0019]
 sdef SPRING_KAFKA_RECORD probe ENTER SpyArgProbe(RECORD, 1)
 sdef SPRING_KAFKA_RECORD probe ENTER SpyArgProbe(THIS, 0)
 sdef SPRING_KAFKA_RECORD probe ENTER SpyTimeProbe(T1)
@@ -140,7 +140,7 @@ sdef SPRING_KAFKA_RECORD probe RETURN SpyTimeProbe(T2)
 sdef SPRING_KAFKA_RECORD_FAIL chain ERROR: custom | TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
 sdef SPRING_KAFKA_RECORD_FAIL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef SPRING_KAFKA_RECORD_FAIL group kafka
-sdef SPRING_KAFKA_RECORD_FAIL match 500: org.springframework.kafka.listener.KafkaMessageListenerContainerListenerConsumer/invokeOnMessage  (Lorg/apache/kafka/clients/consumer/ConsumerRecord;)**, [a=0x0000,f=0x0019]
+sdef SPRING_KAFKA_RECORD_FAIL match 500: org.springframework.kafka.listener.KafkaMessageListenerContainer$ListenerConsumer/invokeOnMessage  (Lorg/apache/kafka/clients/consumer/ConsumerRecord;)**, [a=0x0000,f=0x0019]
 sdef SPRING_KAFKA_RECORD_FAIL probe ENTER SpyTimeProbe(T1)
 sdef SPRING_KAFKA_RECORD_FAIL probe ERROR SpyReturnProbe(ERR)
 sdef SPRING_KAFKA_RECORD_FAIL probe ERROR SpyTimeProbe(T2)
@@ -154,13 +154,13 @@ sdef SPRING_KAFKA_REQUEST probe ENTER SpyTimeProbe(T1)
 sdef SPRING_KAFKA_REQUEST probe ERROR SpyTimeProbe(T2)
 sdef SPRING_KAFKA_REQUEST probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: $Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *$$Lambda$*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.$Proxy*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: jdk.internal.misc.CarrierThread/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]

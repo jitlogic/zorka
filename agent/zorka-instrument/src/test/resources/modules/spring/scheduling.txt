@@ -5,7 +5,7 @@ requires tracer
 sdef SCHEDULED_REACTIVE_BEGIN chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[AsyncBeginProcessor{keyField="SUBSCRIBER", traceType="job"}, custom, AsyncAttrProcessor{attrName="job.system", keyField="SUBSCRIBER", srcField="JOB_SYSTEM"}, AsyncAttrProcessor{attrName="job.name", keyField="SUBSCRIBER", srcField="JOB_NAME"}]}
 sdef SCHEDULED_REACTIVE_BEGIN chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef SCHEDULED_REACTIVE_BEGIN group jobs
-sdef SCHEDULED_REACTIVE_BEGIN match 500: org.springframework.scheduling.annotation.ScheduledAnnotationReactiveSupportSubscribingRunnable/subscribe  (Lorg/springframework/scheduling/annotation/ScheduledAnnotationReactiveSupportTrackingSubscriber;Lio/micrometer/observation/Observation;)V, [a=0x0000,f=0x0019]
+sdef SCHEDULED_REACTIVE_BEGIN match 500: org.springframework.scheduling.annotation.ScheduledAnnotationReactiveSupport$SubscribingRunnable/subscribe  (Lorg/springframework/scheduling/annotation/ScheduledAnnotationReactiveSupport$TrackingSubscriber;Lio/micrometer/observation/Observation;)V, [a=0x0000,f=0x0019]
 sdef SCHEDULED_REACTIVE_BEGIN probe ENTER SpyArgProbe(SUBSCRIBER, 1)
 sdef SCHEDULED_REACTIVE_BEGIN probe ENTER SpyArgProbe(THIS, 0)
 sdef SCHEDULED_REACTIVE_BEGIN probe ENTER SpyTimeProbe(T1)
@@ -14,9 +14,9 @@ sdef SCHEDULED_REACTIVE_BEGIN probe RETURN SpyTimeProbe(T2)
 sdef SCHEDULED_REACTIVE_END chain ENTER: GetterProcessor{attrChain=["methodName"], dstField="SIGNAL", srcField=".CTX"} | custom
 sdef SCHEDULED_REACTIVE_END chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef SCHEDULED_REACTIVE_END group jobs
-sdef SCHEDULED_REACTIVE_END match 500: org.springframework.scheduling.annotation.ScheduledAnnotationReactiveSupportTrackingSubscriber/onComplete  ()V, [a=0x0000,f=0x0019]
-sdef SCHEDULED_REACTIVE_END match 500: org.springframework.scheduling.annotation.ScheduledAnnotationReactiveSupportTrackingSubscriber/onError  (Ljava/lang/Throwable;)V, [a=0x0000,f=0x0019]
-sdef SCHEDULED_REACTIVE_END match 500: org.springframework.scheduling.annotation.ScheduledAnnotationReactiveSupportTrackingSubscriber/run  ()V, [a=0x0000,f=0x0019]
+sdef SCHEDULED_REACTIVE_END match 500: org.springframework.scheduling.annotation.ScheduledAnnotationReactiveSupport$TrackingSubscriber/onComplete  ()V, [a=0x0000,f=0x0019]
+sdef SCHEDULED_REACTIVE_END match 500: org.springframework.scheduling.annotation.ScheduledAnnotationReactiveSupport$TrackingSubscriber/onError  (Ljava/lang/Throwable;)V, [a=0x0000,f=0x0019]
+sdef SCHEDULED_REACTIVE_END match 500: org.springframework.scheduling.annotation.ScheduledAnnotationReactiveSupport$TrackingSubscriber/run  ()V, [a=0x0000,f=0x0019]
 sdef SCHEDULED_REACTIVE_END probe ENTER SpyArgProbe(ERR, 1, optional)
 sdef SCHEDULED_REACTIVE_END probe ENTER SpyArgProbe(THIS, 0)
 sdef SCHEDULED_REACTIVE_END probe ENTER SpyTimeProbe(T1)
@@ -44,9 +44,9 @@ sdef SCHEDULED_RUN probe ERROR SpyReturnProbe(ERR)
 sdef SCHEDULED_RUN probe ERROR SpyTimeProbe(T2)
 sdef SCHEDULED_RUN probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: $Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *$$Lambda$*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.$Proxy*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: jdk.internal.misc.CarrierThread/*  (**)**, [a=0x0001,f=0x2009]

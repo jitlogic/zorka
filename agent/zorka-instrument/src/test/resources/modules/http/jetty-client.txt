@@ -13,7 +13,7 @@ requires tracer
 sdef JETTY_CLIENT_11_COMPLETE chain ENTER: custom | custom | custom | custom | custom
 sdef JETTY_CLIENT_11_COMPLETE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef JETTY_CLIENT_11_COMPLETE group http.client
-sdef JETTY_CLIENT_11_COMPLETE match 500: org.eclipse.jetty.client.ResponseNotifier/notifyComplete  (Lorg/eclipse/jetty/client/api/ResponseCompleteListener;Lorg/eclipse/jetty/client/api/Result;**)V, [a=0x0000,f=0x0019]
+sdef JETTY_CLIENT_11_COMPLETE match 500: org.eclipse.jetty.client.ResponseNotifier/notifyComplete  (Lorg/eclipse/jetty/client/api/Response$CompleteListener;Lorg/eclipse/jetty/client/api/Result;**)V, [a=0x0000,f=0x0019]
 sdef JETTY_CLIENT_11_COMPLETE probe ENTER SpyArgProbe(KEY, 1)
 sdef JETTY_CLIENT_11_COMPLETE probe ENTER SpyArgProbe(RESULT, 2)
 sdef JETTY_CLIENT_11_COMPLETE probe ENTER SpyTimeProbe(T1)
@@ -22,7 +22,7 @@ sdef JETTY_CLIENT_11_COMPLETE probe RETURN SpyTimeProbe(T2)
 sdef JETTY_CLIENT_12_COMPLETE chain ENTER: custom | custom | custom | custom | custom
 sdef JETTY_CLIENT_12_COMPLETE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef JETTY_CLIENT_12_COMPLETE group http.client
-sdef JETTY_CLIENT_12_COMPLETE match 500: org.eclipse.jetty.client.transport.ResponseListeners/notifyComplete  (Lorg/eclipse/jetty/client/ResponseCompleteListener;Lorg/eclipse/jetty/client/Result;**)V, [a=0x0000,f=0x0019]
+sdef JETTY_CLIENT_12_COMPLETE match 500: org.eclipse.jetty.client.transport.ResponseListeners/notifyComplete  (Lorg/eclipse/jetty/client/Response$CompleteListener;Lorg/eclipse/jetty/client/Result;**)V, [a=0x0000,f=0x0019]
 sdef JETTY_CLIENT_12_COMPLETE probe ENTER SpyArgProbe(KEY, 0)
 sdef JETTY_CLIENT_12_COMPLETE probe ENTER SpyArgProbe(RESULT, 1)
 sdef JETTY_CLIENT_12_COMPLETE probe ENTER SpyTimeProbe(T1)
@@ -53,8 +53,8 @@ sdef JETTY_CLIENT_SEND probe RETURN SpyTimeProbe(T2)
 sdef JETTY_CLIENT_SEND_ASYNC chain ENTER: custom | custom | custom
 sdef JETTY_CLIENT_SEND_ASYNC chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef JETTY_CLIENT_SEND_ASYNC group http.client
-sdef JETTY_CLIENT_SEND_ASYNC match 500: org.eclipse.jetty.client.Request/send  (Lorg/eclipse/jetty/client/ResponseCompleteListener;**)**, [a=0x0000,f=0x101c]
-sdef JETTY_CLIENT_SEND_ASYNC match 500: org.eclipse.jetty.client.api.Request/send  (Lorg/eclipse/jetty/client/api/ResponseCompleteListener;**)**, [a=0x0000,f=0x101c]
+sdef JETTY_CLIENT_SEND_ASYNC match 500: org.eclipse.jetty.client.Request/send  (Lorg/eclipse/jetty/client/Response$CompleteListener;**)**, [a=0x0000,f=0x101c]
+sdef JETTY_CLIENT_SEND_ASYNC match 500: org.eclipse.jetty.client.api.Request/send  (Lorg/eclipse/jetty/client/api/Response$CompleteListener;**)**, [a=0x0000,f=0x101c]
 sdef JETTY_CLIENT_SEND_ASYNC probe ENTER SpyArgProbe(KEY, 1)
 sdef JETTY_CLIENT_SEND_ASYNC probe ENTER SpyArgProbe(THIS, 0)
 sdef JETTY_CLIENT_SEND_ASYNC probe ENTER SpyTimeProbe(T1)
@@ -76,13 +76,13 @@ sdef SERVLET_HTTP probe ERROR SpyReturnProbe(EX)
 sdef SERVLET_HTTP probe ERROR SpyTimeProbe(T2)
 sdef SERVLET_HTTP probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: $Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *$$Lambda$*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.$Proxy*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: jdk.internal.misc.CarrierThread/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]

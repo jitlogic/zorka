@@ -5,12 +5,12 @@ requires tracer
 sdef NEO4J_DONE chain ENTER: GetterProcessor{attrChain=["methodName"], dstField="METHOD", srcField=".CTX"} | custom | custom | LogicalFilterProcessor{mode=0, processors=[AsyncAttrProcessor{attrName="error.type", keyField="THIS", srcField="ERROR_TYPE"}, AsyncAttrProcessor{attrName="db.response.status_code", keyField="THIS", srcField="db.response.status_code"}, AsyncGetProcessor{attrName="db.system.name", dstField="db.system.name", keyField="THIS"}, AsyncGetProcessor{attrName="db.operation.name", dstField="db.operation.name", keyField="THIS"}, AsyncGetProcessor{attrName="server.address", dstField="server.address", keyField="THIS"}, AsyncEndProcessor{errorField="ERR", keyField="THIS"}, ComparatorProcessor{a="ASYNC_DURATION", b=null, op=5, v=null}, custom]}
 sdef NEO4J_DONE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef NEO4J_DONE group neo4j
-sdef NEO4J_DONE match 500: org.neo4j.driver.internal.async.NetworkSessionRunRxResponseHandler/onError  (Ljava/lang/Throwable;**)V, [a=0x0000,f=0x0019]
-sdef NEO4J_DONE match 500: org.neo4j.driver.internal.async.NetworkSessionRunRxResponseHandler/onIgnored  ()V, [a=0x0000,f=0x0019]
-sdef NEO4J_DONE match 500: org.neo4j.driver.internal.async.NetworkSessionRunRxResponseHandler/onRunSummary  (**)V, [a=0x0000,f=0x0019]
-sdef NEO4J_DONE match 500: org.neo4j.driver.internal.async.UnmanagedTransactionRunRxResponseHandler/onError  (Ljava/lang/Throwable;**)V, [a=0x0000,f=0x0019]
-sdef NEO4J_DONE match 500: org.neo4j.driver.internal.async.UnmanagedTransactionRunRxResponseHandler/onIgnored  ()V, [a=0x0000,f=0x0019]
-sdef NEO4J_DONE match 500: org.neo4j.driver.internal.async.UnmanagedTransactionRunRxResponseHandler/onRunSummary  (**)V, [a=0x0000,f=0x0019]
+sdef NEO4J_DONE match 500: org.neo4j.driver.internal.async.NetworkSession$RunRxResponseHandler/onError  (Ljava/lang/Throwable;**)V, [a=0x0000,f=0x0019]
+sdef NEO4J_DONE match 500: org.neo4j.driver.internal.async.NetworkSession$RunRxResponseHandler/onIgnored  ()V, [a=0x0000,f=0x0019]
+sdef NEO4J_DONE match 500: org.neo4j.driver.internal.async.NetworkSession$RunRxResponseHandler/onRunSummary  (**)V, [a=0x0000,f=0x0019]
+sdef NEO4J_DONE match 500: org.neo4j.driver.internal.async.UnmanagedTransaction$RunRxResponseHandler/onError  (Ljava/lang/Throwable;**)V, [a=0x0000,f=0x0019]
+sdef NEO4J_DONE match 500: org.neo4j.driver.internal.async.UnmanagedTransaction$RunRxResponseHandler/onIgnored  ()V, [a=0x0000,f=0x0019]
+sdef NEO4J_DONE match 500: org.neo4j.driver.internal.async.UnmanagedTransaction$RunRxResponseHandler/onRunSummary  (**)V, [a=0x0000,f=0x0019]
 sdef NEO4J_DONE match 500: org.neo4j.driver.internal.cursor.ResultCursorImpl/onError  (Ljava/lang/Throwable;**)V, [a=0x0000,f=0x0019]
 sdef NEO4J_DONE match 500: org.neo4j.driver.internal.cursor.ResultCursorImpl/onIgnored  ()V, [a=0x0000,f=0x0019]
 sdef NEO4J_DONE match 500: org.neo4j.driver.internal.cursor.ResultCursorImpl/onRunSummary  (**)V, [a=0x0000,f=0x0019]
@@ -32,8 +32,8 @@ sdef NEO4J_HANDLER_A probe RETURN SpyTimeProbe(T2)
 sdef NEO4J_HANDLER_B chain RETURN: LogicalFilterProcessor{mode=0, processors=[custom, AsyncRekeyProcessor{newKeyField="THIS", oldKeyField="QUERY"}, custom, AsyncAttrProcessor{attrName="server.address", keyField="THIS", srcField="server.address"}, AsyncAttrProcessor{attrName="server.port", keyField="THIS", srcField="server.port"}]}
 sdef NEO4J_HANDLER_B chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef NEO4J_HANDLER_B group neo4j
-sdef NEO4J_HANDLER_B match 500: org.neo4j.driver.internal.async.NetworkSessionRunRxResponseHandler/<init>  (**)**, [a=0x0000,f=0x0019]
-sdef NEO4J_HANDLER_B match 500: org.neo4j.driver.internal.async.UnmanagedTransactionRunRxResponseHandler/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef NEO4J_HANDLER_B match 500: org.neo4j.driver.internal.async.NetworkSession$RunRxResponseHandler/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef NEO4J_HANDLER_B match 500: org.neo4j.driver.internal.async.UnmanagedTransaction$RunRxResponseHandler/<init>  (**)**, [a=0x0000,f=0x0019]
 sdef NEO4J_HANDLER_B match 500: org.neo4j.driver.internal.cursor.ResultCursorImpl/<init>  (**)**, [a=0x0000,f=0x0019]
 sdef NEO4J_HANDLER_B probe ENTER SpyTimeProbe(T1)
 sdef NEO4J_HANDLER_B probe ERROR SpyTimeProbe(T2)
@@ -73,9 +73,9 @@ sdef NEO4J_SPRING_DATA probe ENTER SpyTimeProbe(T1)
 sdef NEO4J_SPRING_DATA probe ERROR SpyTimeProbe(T2)
 sdef NEO4J_SPRING_DATA probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: $Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *$$Lambda$*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.$Proxy*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: jdk.internal.misc.CarrierThread/*  (**)**, [a=0x0001,f=0x2009]

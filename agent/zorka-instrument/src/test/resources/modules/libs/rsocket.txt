@@ -39,7 +39,7 @@ sdef RSOCKET_REQUEST_BLOCK probe RETURN SpyTimeProbe(T2)
 sdef RSOCKET_REQUEST_CONNECT chain ENTER: custom | custom | AsyncAttrProcessor{attrName="error.type", keyField="ENC", srcField="ERROR_TYPE"} | AsyncGetProcessor{attrName="rpc.system", dstField="RPC_SYSTEM", keyField="ENC"} | AsyncGetProcessor{attrName="rpc.service", dstField="RPC_SERVICE", keyField="ENC"} | AsyncGetProcessor{attrName="rpc.method", dstField="RPC_METHOD", keyField="ENC"} | AsyncEndProcessor{errorField="ERR", keyField="ENC"} | CallStatsProcessor{labelFields=["RPC_SYSTEM", "RPC_SERVICE", "RPC_METHOD"], timeField="ASYNC_DURATION"}
 sdef RSOCKET_REQUEST_CONNECT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef RSOCKET_REQUEST_CONNECT group rsocket
-sdef RSOCKET_REQUEST_CONNECT match 500: io.rsocket.core.DefaultRSocketClientFlattingInner/accept  (Lio/rsocket/RSocket;Ljava/lang/Throwable;**)V, [a=0x0000,f=0x0019]
+sdef RSOCKET_REQUEST_CONNECT match 500: io.rsocket.core.DefaultRSocketClient$FlattingInner/accept  (Lio/rsocket/RSocket;Ljava/lang/Throwable;**)V, [a=0x0000,f=0x0019]
 sdef RSOCKET_REQUEST_CONNECT probe ENTER SpyArgProbe(ERR, 2)
 sdef RSOCKET_REQUEST_CONNECT probe ENTER SpyArgProbe(THIS, 0)
 sdef RSOCKET_REQUEST_CONNECT probe ENTER SpyTimeProbe(T1)
@@ -48,7 +48,7 @@ sdef RSOCKET_REQUEST_CONNECT probe RETURN SpyTimeProbe(T2)
 sdef RSOCKET_REQUEST_CONNECT_CANCEL chain ENTER: custom | custom | AsyncAttrProcessor{attrName="error.type", keyField="ENC", srcField="ERROR_TYPE"} | AsyncGetProcessor{attrName="rpc.system", dstField="RPC_SYSTEM", keyField="ENC"} | AsyncGetProcessor{attrName="rpc.service", dstField="RPC_SERVICE", keyField="ENC"} | AsyncGetProcessor{attrName="rpc.method", dstField="RPC_METHOD", keyField="ENC"} | AsyncEndProcessor{errorField="ERR", keyField="ENC"} | CallStatsProcessor{labelFields=["RPC_SYSTEM", "RPC_SERVICE", "RPC_METHOD"], timeField="ASYNC_DURATION"}
 sdef RSOCKET_REQUEST_CONNECT_CANCEL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef RSOCKET_REQUEST_CONNECT_CANCEL group rsocket
-sdef RSOCKET_REQUEST_CONNECT_CANCEL match 500: io.rsocket.core.DefaultRSocketClientFlattingInner/cancel  ()V, [a=0x0000,f=0x0019]
+sdef RSOCKET_REQUEST_CONNECT_CANCEL match 500: io.rsocket.core.DefaultRSocketClient$FlattingInner/cancel  ()V, [a=0x0000,f=0x0019]
 sdef RSOCKET_REQUEST_CONNECT_CANCEL probe ENTER SpyArgProbe(THIS, 0)
 sdef RSOCKET_REQUEST_CONNECT_CANCEL probe ENTER SpyTimeProbe(T1)
 sdef RSOCKET_REQUEST_CONNECT_CANCEL probe ERROR SpyTimeProbe(T2)
@@ -187,13 +187,13 @@ sdef RSOCKET_RESPONDER_SUBSCRIBER probe ERROR SpyTimeProbe(T2)
 sdef RSOCKET_RESPONDER_SUBSCRIBER probe RETURN SpyArgProbe(THIS, 0)
 sdef RSOCKET_RESPONDER_SUBSCRIBER probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: $Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *$$Lambda$*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.$Proxy*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: jdk.internal.misc.CarrierThread/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]

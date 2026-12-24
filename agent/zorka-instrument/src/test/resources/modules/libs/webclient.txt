@@ -12,7 +12,7 @@ requires tracer
 sdef RN_ATTEMPT chain RETURN: custom | custom | custom | custom | custom
 sdef RN_ATTEMPT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef RN_ATTEMPT group http.client
-sdef RN_ATTEMPT match 500: reactor.netty.http.client.HttpClientConnectHttpClientHandler/requestWithBody  (Lreactor/netty/http/client/HttpClientOperations;**)**, [a=0x0000,f=0x0019]
+sdef RN_ATTEMPT match 500: reactor.netty.http.client.HttpClientConnect$HttpClientHandler/requestWithBody  (Lreactor/netty/http/client/HttpClientOperations;**)**, [a=0x0000,f=0x0019]
 sdef RN_ATTEMPT probe ENTER SpyTimeProbe(T1)
 sdef RN_ATTEMPT probe ERROR SpyTimeProbe(T2)
 sdef RN_ATTEMPT probe RETURN SpyArgProbe(KEY, 0)
@@ -21,7 +21,7 @@ sdef RN_ATTEMPT probe RETURN SpyTimeProbe(T2)
 sdef RN_BEGIN chain RETURN: custom | custom
 sdef RN_BEGIN chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef RN_BEGIN group http.client
-sdef RN_BEGIN match 500: reactor.netty.http.client.HttpClientConnectHttpClientHandler/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef RN_BEGIN match 500: reactor.netty.http.client.HttpClientConnect$HttpClientHandler/<init>  (**)**, [a=0x0000,f=0x0019]
 sdef RN_BEGIN probe ENTER SpyTimeProbe(T1)
 sdef RN_BEGIN probe ERROR SpyTimeProbe(T2)
 sdef RN_BEGIN probe RETURN SpyArgProbe(KEY, 0)
@@ -38,7 +38,7 @@ sdef RN_CANCEL probe RETURN SpyTimeProbe(T2)
 sdef RN_ERROR chain RETURN: custom | custom
 sdef RN_ERROR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef RN_ERROR group http.client
-sdef RN_ERROR match 500: reactor.netty.http.client.HttpClientConnectHttpClientHandler/test  (Ljava/lang/Throwable;**)Z, [a=0x0001,f=0x0019]
+sdef RN_ERROR match 500: reactor.netty.http.client.HttpClientConnect$HttpClientHandler/test  (Ljava/lang/Throwable;**)Z, [a=0x0001,f=0x0019]
 sdef RN_ERROR probe ENTER SpyTimeProbe(T1)
 sdef RN_ERROR probe ERROR SpyTimeProbe(T2)
 sdef RN_ERROR probe RETURN SpyArgProbe(EX, 1)
@@ -94,7 +94,7 @@ sdef SERVLET_HTTP probe RETURN SpyTimeProbe(T2)
 sdef WEBCLIENT_BEGIN chain ENTER: custom | custom
 sdef WEBCLIENT_BEGIN chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef WEBCLIENT_BEGIN group http.client
-sdef WEBCLIENT_BEGIN match 500: org.springframework.web.reactive.function.client.ExchangeFunctionsDefaultExchangeFunction/exchange  (Lorg/springframework/web/reactive/function/client/ClientRequest;**)**, [a=0x0001,f=0x0019]
+sdef WEBCLIENT_BEGIN match 500: org.springframework.web.reactive.function.client.ExchangeFunctions$DefaultExchangeFunction/exchange  (Lorg/springframework/web/reactive/function/client/ClientRequest;**)**, [a=0x0001,f=0x0019]
 sdef WEBCLIENT_BEGIN probe ENTER SpyArgProbe(KEY, 1)
 sdef WEBCLIENT_BEGIN probe ENTER SpyArgProbe(THIS, 0)
 sdef WEBCLIENT_BEGIN probe ENTER SpyTimeProbe(T1)
@@ -103,7 +103,7 @@ sdef WEBCLIENT_BEGIN probe RETURN SpyTimeProbe(T2)
 sdef WEBCLIENT_ERROR chain ENTER: custom | custom
 sdef WEBCLIENT_ERROR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef WEBCLIENT_ERROR group http.client
-sdef WEBCLIENT_ERROR match 500: org.springframework.web.reactive.function.client.ExchangeFunctionsDefaultExchangeFunction/wrapException  (Ljava/lang/Throwable;Lorg/springframework/web/reactive/function/client/ClientRequest;**)**, [a=0x0000,f=0x0019]
+sdef WEBCLIENT_ERROR match 500: org.springframework.web.reactive.function.client.ExchangeFunctions$DefaultExchangeFunction/wrapException  (Ljava/lang/Throwable;Lorg/springframework/web/reactive/function/client/ClientRequest;**)**, [a=0x0000,f=0x0019]
 sdef WEBCLIENT_ERROR probe ENTER SpyArgProbe(EX, 1)
 sdef WEBCLIENT_ERROR probe ENTER SpyArgProbe(KEY, 2)
 sdef WEBCLIENT_ERROR probe ENTER SpyTimeProbe(T1)
@@ -112,20 +112,20 @@ sdef WEBCLIENT_ERROR probe RETURN SpyTimeProbe(T2)
 sdef WEBCLIENT_WRITE chain RETURN: custom | custom | custom | custom | custom
 sdef WEBCLIENT_WRITE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef WEBCLIENT_WRITE group http.client
-sdef WEBCLIENT_WRITE match 500: org.springframework.web.reactive.function.client.DefaultClientRequestBuilderBodyInserterRequest/writeTo  (Lorg/springframework/http/client/reactive/ClientHttpRequest;Lorg/springframework/web/reactive/function/client/ExchangeStrategies;**)**, [a=0x0001,f=0x0019]
+sdef WEBCLIENT_WRITE match 500: org.springframework.web.reactive.function.client.DefaultClientRequestBuilder$BodyInserterRequest/writeTo  (Lorg/springframework/http/client/reactive/ClientHttpRequest;Lorg/springframework/web/reactive/function/client/ExchangeStrategies;**)**, [a=0x0001,f=0x0019]
 sdef WEBCLIENT_WRITE probe ENTER SpyTimeProbe(T1)
 sdef WEBCLIENT_WRITE probe ERROR SpyTimeProbe(T2)
 sdef WEBCLIENT_WRITE probe RETURN SpyArgProbe(ARG, 1)
 sdef WEBCLIENT_WRITE probe RETURN SpyArgProbe(KEY, 0)
 sdef WEBCLIENT_WRITE probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: $Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *$$Lambda$*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.$Proxy*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: jdk.internal.misc.CarrierThread/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]

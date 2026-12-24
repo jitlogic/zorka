@@ -259,7 +259,7 @@ sdef SPRING_JDBC_CLIENT_BATCH chain RETURN: custom
 sdef SPRING_JDBC_CLIENT_BATCH chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef SPRING_JDBC_CLIENT_BATCH group spring.jdbc
 sdef SPRING_JDBC_CLIENT_BATCH guard spring.jdbc
-sdef SPRING_JDBC_CLIENT_BATCH match 500: org.springframework.jdbc.core.simple.JdbcClientBatchSpec/update  (**)**, [a=0x0001,f=0x100c]
+sdef SPRING_JDBC_CLIENT_BATCH match 500: org.springframework.jdbc.core.simple.JdbcClient$BatchSpec/update  (**)**, [a=0x0001,f=0x100c]
 sdef SPRING_JDBC_CLIENT_BATCH probe ENTER SpyTimeProbe(T1)
 sdef SPRING_JDBC_CLIENT_BATCH probe ERROR SpyTimeProbe(T2)
 sdef SPRING_JDBC_CLIENT_BATCH probe RETURN SpyTimeProbe(T2)
@@ -269,7 +269,7 @@ sdef SPRING_JDBC_CLIENT_LIST chain RETURN: custom
 sdef SPRING_JDBC_CLIENT_LIST chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef SPRING_JDBC_CLIENT_LIST group spring.jdbc
 sdef SPRING_JDBC_CLIENT_LIST guard spring.jdbc
-sdef SPRING_JDBC_CLIENT_LIST match 500: org.springframework.jdbc.core.simple.JdbcClientMappedQuerySpec/list  (**)**, [a=0x0001,f=0x100c]
+sdef SPRING_JDBC_CLIENT_LIST match 500: org.springframework.jdbc.core.simple.JdbcClient$MappedQuerySpec/list  (**)**, [a=0x0001,f=0x100c]
 sdef SPRING_JDBC_CLIENT_LIST probe ENTER SpyTimeProbe(T1)
 sdef SPRING_JDBC_CLIENT_LIST probe ERROR SpyTimeProbe(T2)
 sdef SPRING_JDBC_CLIENT_LIST probe RETURN SpyTimeProbe(T2)
@@ -279,7 +279,7 @@ sdef SPRING_JDBC_CLIENT_LIST_OF_ROWS chain RETURN: custom
 sdef SPRING_JDBC_CLIENT_LIST_OF_ROWS chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef SPRING_JDBC_CLIENT_LIST_OF_ROWS group spring.jdbc
 sdef SPRING_JDBC_CLIENT_LIST_OF_ROWS guard spring.jdbc
-sdef SPRING_JDBC_CLIENT_LIST_OF_ROWS match 500: org.springframework.jdbc.core.simple.JdbcClientResultQuerySpec/listOfRows  (**)**, [a=0x0001,f=0x100c]
+sdef SPRING_JDBC_CLIENT_LIST_OF_ROWS match 500: org.springframework.jdbc.core.simple.JdbcClient$ResultQuerySpec/listOfRows  (**)**, [a=0x0001,f=0x100c]
 sdef SPRING_JDBC_CLIENT_LIST_OF_ROWS probe ENTER SpyTimeProbe(T1)
 sdef SPRING_JDBC_CLIENT_LIST_OF_ROWS probe ERROR SpyTimeProbe(T2)
 sdef SPRING_JDBC_CLIENT_LIST_OF_ROWS probe RETURN SpyTimeProbe(T2)
@@ -289,7 +289,7 @@ sdef SPRING_JDBC_CLIENT_QUERY chain RETURN: custom
 sdef SPRING_JDBC_CLIENT_QUERY chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef SPRING_JDBC_CLIENT_QUERY group spring.jdbc
 sdef SPRING_JDBC_CLIENT_QUERY guard spring.jdbc
-sdef SPRING_JDBC_CLIENT_QUERY match 500: org.springframework.jdbc.core.simple.JdbcClientStatementSpec/query  (**)**, [a=0x0001,f=0x100c]
+sdef SPRING_JDBC_CLIENT_QUERY match 500: org.springframework.jdbc.core.simple.JdbcClient$StatementSpec/query  (**)**, [a=0x0001,f=0x100c]
 sdef SPRING_JDBC_CLIENT_QUERY probe ENTER SpyTimeProbe(T1)
 sdef SPRING_JDBC_CLIENT_QUERY probe ERROR SpyTimeProbe(T2)
 sdef SPRING_JDBC_CLIENT_QUERY probe RETURN SpyTimeProbe(T2)
@@ -299,7 +299,7 @@ sdef SPRING_JDBC_CLIENT_ROW_SET chain RETURN: custom
 sdef SPRING_JDBC_CLIENT_ROW_SET chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef SPRING_JDBC_CLIENT_ROW_SET group spring.jdbc
 sdef SPRING_JDBC_CLIENT_ROW_SET guard spring.jdbc
-sdef SPRING_JDBC_CLIENT_ROW_SET match 500: org.springframework.jdbc.core.simple.JdbcClientResultQuerySpec/rowSet  (**)**, [a=0x0001,f=0x100c]
+sdef SPRING_JDBC_CLIENT_ROW_SET match 500: org.springframework.jdbc.core.simple.JdbcClient$ResultQuerySpec/rowSet  (**)**, [a=0x0001,f=0x100c]
 sdef SPRING_JDBC_CLIENT_ROW_SET probe ENTER SpyTimeProbe(T1)
 sdef SPRING_JDBC_CLIENT_ROW_SET probe ERROR SpyTimeProbe(T2)
 sdef SPRING_JDBC_CLIENT_ROW_SET probe RETURN SpyTimeProbe(T2)
@@ -309,7 +309,7 @@ sdef SPRING_JDBC_CLIENT_SINGLE_COLUMN chain RETURN: custom
 sdef SPRING_JDBC_CLIENT_SINGLE_COLUMN chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef SPRING_JDBC_CLIENT_SINGLE_COLUMN group spring.jdbc
 sdef SPRING_JDBC_CLIENT_SINGLE_COLUMN guard spring.jdbc
-sdef SPRING_JDBC_CLIENT_SINGLE_COLUMN match 500: org.springframework.jdbc.core.simple.JdbcClientResultQuerySpec/singleColumn  (**)**, [a=0x0001,f=0x100c]
+sdef SPRING_JDBC_CLIENT_SINGLE_COLUMN match 500: org.springframework.jdbc.core.simple.JdbcClient$ResultQuerySpec/singleColumn  (**)**, [a=0x0001,f=0x100c]
 sdef SPRING_JDBC_CLIENT_SINGLE_COLUMN probe ENTER SpyTimeProbe(T1)
 sdef SPRING_JDBC_CLIENT_SINGLE_COLUMN probe ERROR SpyTimeProbe(T2)
 sdef SPRING_JDBC_CLIENT_SINGLE_COLUMN probe RETURN SpyTimeProbe(T2)
@@ -319,7 +319,7 @@ sdef SPRING_JDBC_CLIENT_SINGLE_ROW chain RETURN: custom
 sdef SPRING_JDBC_CLIENT_SINGLE_ROW chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef SPRING_JDBC_CLIENT_SINGLE_ROW group spring.jdbc
 sdef SPRING_JDBC_CLIENT_SINGLE_ROW guard spring.jdbc
-sdef SPRING_JDBC_CLIENT_SINGLE_ROW match 500: org.springframework.jdbc.core.simple.JdbcClientResultQuerySpec/singleRow  (**)**, [a=0x0001,f=0x100c]
+sdef SPRING_JDBC_CLIENT_SINGLE_ROW match 500: org.springframework.jdbc.core.simple.JdbcClient$ResultQuerySpec/singleRow  (**)**, [a=0x0001,f=0x100c]
 sdef SPRING_JDBC_CLIENT_SINGLE_ROW probe ENTER SpyTimeProbe(T1)
 sdef SPRING_JDBC_CLIENT_SINGLE_ROW probe ERROR SpyTimeProbe(T2)
 sdef SPRING_JDBC_CLIENT_SINGLE_ROW probe RETURN SpyTimeProbe(T2)
@@ -329,7 +329,7 @@ sdef SPRING_JDBC_CLIENT_STREAM chain RETURN: custom
 sdef SPRING_JDBC_CLIENT_STREAM chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef SPRING_JDBC_CLIENT_STREAM group spring.jdbc
 sdef SPRING_JDBC_CLIENT_STREAM guard spring.jdbc
-sdef SPRING_JDBC_CLIENT_STREAM match 500: org.springframework.jdbc.core.simple.JdbcClientMappedQuerySpec/stream  (**)**, [a=0x0001,f=0x100c]
+sdef SPRING_JDBC_CLIENT_STREAM match 500: org.springframework.jdbc.core.simple.JdbcClient$MappedQuerySpec/stream  (**)**, [a=0x0001,f=0x100c]
 sdef SPRING_JDBC_CLIENT_STREAM probe ENTER SpyTimeProbe(T1)
 sdef SPRING_JDBC_CLIENT_STREAM probe ERROR SpyTimeProbe(T2)
 sdef SPRING_JDBC_CLIENT_STREAM probe RETURN SpyTimeProbe(T2)
@@ -339,7 +339,7 @@ sdef SPRING_JDBC_CLIENT_UPDATE chain RETURN: custom
 sdef SPRING_JDBC_CLIENT_UPDATE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef SPRING_JDBC_CLIENT_UPDATE group spring.jdbc
 sdef SPRING_JDBC_CLIENT_UPDATE guard spring.jdbc
-sdef SPRING_JDBC_CLIENT_UPDATE match 500: org.springframework.jdbc.core.simple.JdbcClientStatementSpec/update  (**)**, [a=0x0001,f=0x100c]
+sdef SPRING_JDBC_CLIENT_UPDATE match 500: org.springframework.jdbc.core.simple.JdbcClient$StatementSpec/update  (**)**, [a=0x0001,f=0x100c]
 sdef SPRING_JDBC_CLIENT_UPDATE probe ENTER SpyTimeProbe(T1)
 sdef SPRING_JDBC_CLIENT_UPDATE probe ERROR SpyTimeProbe(T2)
 sdef SPRING_JDBC_CLIENT_UPDATE probe RETURN SpyTimeProbe(T2)
@@ -581,9 +581,9 @@ sdef VIBUR_POOL probe RETURN SpyArgProbe(POOL_ARG, 1)
 sdef VIBUR_POOL probe RETURN SpyArgProbe(THIS, 0)
 sdef VIBUR_POOL probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: $Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *$$Lambda$*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.$Proxy*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: com.ibm.db2.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: com.microsoft.sqlserver.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: com.mysql.*/*  (**)**, [a=0x0001,f=0x2009]

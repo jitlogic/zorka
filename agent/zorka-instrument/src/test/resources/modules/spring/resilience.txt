@@ -19,7 +19,7 @@ sdef FW_LIMIT_ACQUIRE probe RETURN SpyTimeProbe(T2)
 sdef FW_LIMIT_INIT chain RETURN: custom | TrackStateProcessor{instanceField="concurrency_limit.name", objField="THIS"}
 sdef FW_LIMIT_INIT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef FW_LIMIT_INIT group resilience
-sdef FW_LIMIT_INIT match 500: org.springframework.resilience.annotation.ConcurrencyLimitBeanPostProcessorResilienceConcurrencyThrottleInterceptor/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef FW_LIMIT_INIT match 500: org.springframework.resilience.annotation.ConcurrencyLimitBeanPostProcessor$ResilienceConcurrencyThrottleInterceptor/<init>  (**)**, [a=0x0000,f=0x0019]
 sdef FW_LIMIT_INIT probe ENTER SpyTimeProbe(T1)
 sdef FW_LIMIT_INIT probe ERROR SpyTimeProbe(T2)
 sdef FW_LIMIT_INIT probe RETURN SpyArgProbe(THIS, 0)
@@ -27,7 +27,7 @@ sdef FW_LIMIT_INIT probe RETURN SpyTimeProbe(T2)
 sdef FW_RETRY_COUNT chain ENTER: custom
 sdef FW_RETRY_COUNT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef FW_RETRY_COUNT group resilience
-sdef FW_RETRY_COUNT match 500: org.springframework.core.retry.RetryTemplateMutableRetryState/increaseRetryCount  ()V, [a=0x0000,f=0x0019]
+sdef FW_RETRY_COUNT match 500: org.springframework.core.retry.RetryTemplate$MutableRetryState/increaseRetryCount  ()V, [a=0x0000,f=0x0019]
 sdef FW_RETRY_COUNT probe ENTER SpyTimeProbe(T1)
 sdef FW_RETRY_COUNT probe ERROR SpyTimeProbe(T2)
 sdef FW_RETRY_COUNT probe RETURN SpyTimeProbe(T2)
