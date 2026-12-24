@@ -58,11 +58,10 @@ public class LTraceHandler extends TraceHandler {
     private AsyncSpan detaching;
 
     /**
-     * The exception that left the last child of the record on top, when that child does not hold it as an object: it
-     * passed it on, or was submitted and holds it in symbolic form. Null when there is none. Weak, as a submitted
+     * The exception that left the last child of the record on top, null when that child returned. Weak, as a submitted
      * trace keeps no reference to the exception.
      */
-    private WeakReference<Object> passed;
+    private WeakReference<Object> childException;
 
     /**
      * Number of records collected so far
@@ -449,7 +448,7 @@ public class LTraceHandler extends TraceHandler {
             AsyncSpan span = detaching;
             detaching = null;
             if (span.getRecord() == ttop) {
-                passed = null;
+                childException = null; // the parent has no record of the call the exception left
                 popDetached(span, parent);
                 return traceEnd;
             }
@@ -492,7 +491,6 @@ public class LTraceHandler extends TraceHandler {
                     childLeft(exception);
                 } else {
                     parent.getMarker().markFlags(TraceMarker.OVERFLOW_FLAG);
-                    passed = null;
                 }
                 clean = false;
             }
@@ -557,39 +555,35 @@ public class LTraceHandler extends TraceHandler {
      * the first exception of its calls, which may be one caught earlier.
      */
     private void popException() {
-        if (ttop.getException() != null && ttop.numChildren() > 0) {
-            Object tex = ttop.getException();
-            Object cex = ttop.getChild(ttop.numChildren() - 1).getException();
-            Object pex = passed != null ? passed.get() : null;
-            boolean pass = ttop.hasFlag(TraceRecord.TRACE_BEGIN)
-                    ? cex == tex && ttop.getErrors() == 2 // its own and that of the child
-                    : cex == tex || pex == tex;
-            if (pass) {
+        Object tex = ttop.getException();
+        if (tex == null || childException == null || ttop.numChildren() == 0) {
+            return;
+        }
+        Object cex = childException.get();
+        if (cex == tex) {
+            // two errors: its own and that of the child
+            if (!ttop.hasFlag(TraceRecord.TRACE_BEGIN) || ttop.getErrors() == 2) {
                 ttop.setException(null);
                 ttop.markFlag(TraceRecord.EXCEPTION_PASS);
-            } else {
-                Object cause = ThrowableUtil.cause((Throwable) tex);
-                if (cause != null && (cex == cause || pex == cause)) {
-                    ttop.markFlag(TraceRecord.EXCEPTION_WRAP);
-                }
             }
+        } else if (cex != null && cex == ThrowableUtil.cause((Throwable) tex)) {
+            ttop.markFlag(TraceRecord.EXCEPTION_WRAP);
         }
     }
 
 
     /**
-     * The record on top became the last child of its parent: remembers the exception that left it, if it does not hold
-     * it as an object.
+     * The record on top became the last child of its parent.
      *
      * @param exception the exception that left it, null when it returned
      */
     private void childLeft(Object exception) {
-        if (exception == null || ttop.getException() == exception) {
-            if (passed != null) {
-                passed = null;
+        if (exception == null) {
+            if (childException != null) {
+                childException = null;
             }
-        } else if (passed == null || passed.get() != exception) {
-            passed = new WeakReference<Object>(exception);
+        } else if (childException == null || childException.get() != exception) {
+            childException = new WeakReference<Object>(exception);
         }
     }
 

@@ -118,6 +118,28 @@ public class PassedExceptionUnitTest extends ZorkaFixture {
         assertEquals("boom", ((SymbolicException) caller.getException()).getMessage());
     }
 
+    /** The trace has no record of the detached Span, so its caller is the first one that holds the exception. */
+    @Test
+    public void callerOfADetachedSpanHoldsItsException() {
+        enterSpan(1);
+        enter(2, 3);
+        ret();
+        enterSpan(4);
+        enter(5, 6);
+        Exception e = new IllegalStateException("boom");
+        fail(e, 2);
+        tracer.asyncSpanDetach(new Object());
+        assertTrue(th.isDetaching());
+        fail(e, 2);
+        ret();
+
+        TraceRecord caller = out.get(0).getChild(0);
+        assertEquals("only the call that returned", 1, caller.numChildren());
+        assertEquals(3, caller.getChild(0).getMid());
+        assertFalse(caller.hasFlag(TraceRecord.EXCEPTION_PASS));
+        assertNotNull("holds the exception", caller.getException());
+    }
+
     @Test
     public void exceptionOfASubmittedSpanIsNotKeptAlive() throws Exception {
         enterSpan(1);
