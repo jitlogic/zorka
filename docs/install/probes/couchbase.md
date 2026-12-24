@@ -64,10 +64,12 @@ Document ids, document contents and results are never recorded, and query parame
 - The Span of a query ends when the header of the query service's answer arrives; reading the rows is not part of it.
 - Not covered: Protostellar connections (`couchbase2://`), the analytics, search, eventing and management services, and range scans.
 - `spring.data.operation` is set only for the blocking `CouchbaseTemplate`; requests of reactive templates have Spans without it.
+- Requests that a template call sends from another thread, as `all(...)` does after its first 256 documents, have Spans without `spring.data.operation`.
 - The first run of a prepared query (`adhoc(false)`) is sent as a `PREPARE` statement: its Span has the operation `PREPARE` and no parameters.
+- Calls of the query index managers (`queryIndexes()` of the cluster and of a collection) are sent as SQL++ statements, so they are recorded as query Spans and metric calls, with operations such as `CREATE` or `SELECT`; they are the exception to the management services above.
 - Key-value operations of Couchbase transactions are recorded as plain key-value Spans.
 - The SDK's own tracer, meter and slow-operation reports are never read or touched; retries have no attribute.
-- When an answer and a timeout of the same request coincide, it is still counted once, but its Span may carry the `error.type` or status of the one that came second.
+- When an answer and a timeout of the same request coincide, it is still counted once, but its Span and its call of the metric may carry an outcome the SDK dropped.
 - With `couchbase.instrument = no` the messages of the SDK's exceptions are recorded like any other: exclude them with `tracer.exception.message.exclude` if they appear in other Spans.
 - Unsupported backends: see `docs/UNSUPPORTED_BACKENDS.md`.
 
