@@ -830,7 +830,8 @@ never overwrites a context the application put there itself. What it reads and w
   writes nothing. Probes of calls that carry no headers, such as SQL and LDAP, use it so that the Span has a context.
   Every Span that can be begun inside another one needs a context, from `dtraceInput` or `injectContext`: without one
   it is sent with new trace ids and no parent, outside the Trace of the Span around it. Give an internal Span, which
-  is neither a request nor a client call, the kind `DFK_COMPONENT`.
+  is neither a request nor a client call, the kind `DFK_COMPONENT`, and a server Span that reads no context from its
+  request the kind `DFK_SERVER`.
 
 * `linkFrom(carrierField, access)` is for receivers of messages that were sent by other Spans, for example a batch
   listener. It reads the context of the carrier in the field and adds its trace and span ids as a link of the

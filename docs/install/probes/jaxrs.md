@@ -29,7 +29,7 @@ created by the Modules of the frameworks.
 
 ## Probes
 
-- Probe `CXF_REST_SERVICE` (Module `apache/cxf`): hooks `org.apache.cxf.transport.ChainInitiationObserver#onMessage`; records the server messages that are not SOAP messages and carry an HTTP method (`org.apache.cxf.request.method`). Any other message is left to the Probe `CXF_SOAP_SERVICE` of the group `soap`, or ignored.
+- Probe `CXF_REST_SERVICE` (Module `apache/cxf`): hooks `org.apache.cxf.transport.ChainInitiationObserver#onMessage`; records the server messages that are not SOAP messages and carry an HTTP method (`org.apache.cxf.request.method`). Any other message is left to the Probe `CXF_SOAP_SERVICE` of the group `soap`, or ignored. CXF reads no trace headers: with `tracer.distributed = yes` the CXF server Span stays in the Trace of the Span around it, on a servlet container the servlet's Span, which continues the request's trace context.
 - Probe `JERSEY_RESOURCE` (Module `libs/jersey`): hooks `org.glassfish.jersey.server.model.ResourceMethodInvoker#apply(RequestProcessingContext)`, once for every request that matched a resource method; sets `code.function.name` (resource class and method, for example `com.example.Items.item`) and `http.route` (the Jersey base path, which is the servlet mapping such as `/jersey/`, and the matched path templates, for example `/jersey/items/{id}`) on the `http` server Span of the servlet container. It begins no Span of its own and counts nothing itself. A request that Jersey does not match (404) has no route and is counted under `(unmatched)`; an exception mapped to a response is not an error of its own, the status of the response decides.
 
 ## Trace Types and attributes

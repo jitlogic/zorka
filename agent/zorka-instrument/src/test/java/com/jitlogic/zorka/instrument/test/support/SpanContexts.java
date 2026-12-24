@@ -15,8 +15,11 @@ public final class SpanContexts {
 
     /** {@code child} stays in the Trace of {@code parent}, with {@code parent} as its parent. */
     public static void assertChild(TraceRecord parent, TraceRecord child) {
-        DTraceContext p = parent.getMarker().getDstate();
-        DTraceContext c = child.getMarker().getDstate();
+        assertChild(parent.getMarker().getDstate(), child.getMarker().getDstate());
+    }
+
+    /** As {@link #assertChild(TraceRecord, TraceRecord)}, for the contexts of the two Spans. */
+    public static void assertChild(DTraceContext p, DTraceContext c) {
         assertNotNull("context of the enclosing Span", p);
         assertNotNull("context of the Span", c);
         assertEquals("trace id", p.getTraceIdHex(), c.getTraceIdHex());

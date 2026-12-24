@@ -72,8 +72,11 @@ public class CxfModule extends AgentModule {
         CallMetric restDuration = stats ? rest.group().metrics().call("jaxrs.server.request.duration", "s",
             "jaxrs.server", "http.request.method") : null;
 
+        // the context of a server Span: CXF reads no headers, so it is that of a child of the Span around it
+        SpyProcessor context = tm.dtraceEnabled() ? tracer.injectContext(Tracer.DFK_SERVER, null, null) : null;
+
         soap.group().add(spy.instrument("CXF_SOAP_SERVICE")
-            .onEnter(spy.fetchArg("MSG", 1), svcBegin(tracer, SOAP, soap.trace(), soap.traceTime()))
+            .onEnter(spy.fetchArg("MSG", 1), svcBegin(tracer, SOAP, soap.trace(), soap.traceTime(), context))
             .onError(spy.fetchError("EX"), spy.format(Spy.ERROR_TYPE, "${EX.class.name}"), tracer.markError())
             .onSubmit(
                 svcSubmit(tracer, ctx.dyn(), soap.trace()),
@@ -81,7 +84,7 @@ public class CxfModule extends AgentModule {
             .include(spy.byMethod("org.apache.cxf.transport.ChainInitiationObserver", "onMessage")));
 
         rest.group().add(spy.instrument("CXF_REST_SERVICE")
-            .onEnter(spy.fetchArg("MSG", 1), svcBegin(tracer, REST, soap.trace(), rest.traceTime()))
+            .onEnter(spy.fetchArg("MSG", 1), svcBegin(tracer, REST, soap.trace(), rest.traceTime(), context))
             .onError(spy.fetchError("EX"), spy.format(Spy.ERROR_TYPE, "${EX.class.name}"), tracer.markError())
             .onSubmit(
                 svcSubmit(tracer, ctx.dyn(), soap.trace()),
@@ -134,10 +137,12 @@ public class CxfModule extends AgentModule {
      * @param trace       begin the trace
      * @param traceTimeMs minimum trace time of the traces, milliseconds ({@code soap.trace.time} or
      *                    {@code rest.trace.time})
+     * @param context     gives the trace begun here its trace context; null for none
      * @return the processor; it returns null (the Probe skips the call) for a message of another kind and for
      *         anything that is not a {@link Map}
      */
-    static SpyProcessor svcBegin(final Tracer tracer, final String kind, final boolean trace, long traceTimeMs) {
+    static SpyProcessor svcBegin(final Tracer tracer, final String kind, final boolean trace, long traceTimeMs,
+                                 final SpyProcessor context) {
         // Tracer.traceBegin takes nanoseconds; the configuration keys are milliseconds
         final long traceTime = TimeUnit.MILLISECONDS.toNanos(traceTimeMs);
         return rec -> {
@@ -154,15 +159,19 @@ public class CxfModule extends AgentModule {
                 rec.put("CONTENT_IN", contentType(get(msg, "Content-Type"), "_IN"));
                 rec.put("CONTENT_OUT", contentType(get(msg, "Accept"), "_OUT"));
             }
-            begin(tracer, trace, traceTime);
+            if (trace) {
+                begin(tracer, traceTime, context, rec);
+            }
             return rec;
         };
     }
 
-    private static void begin(Tracer tracer, boolean trace, long traceTime) {
-        if (trace) {
-            tracer.traceBegin(TraceTypes.HTTP, traceTime);
-            tracer.newAttr("span.kind", "SERVER");
+    private static void begin(Tracer tracer, long traceTime, SpyProcessor context, Map<String, Object> rec) {
+        tracer.traceBegin(TraceTypes.HTTP, traceTime);
+        tracer.newAttr("span.kind", "SERVER");
+        // only after the Span is begun: without one it would work on the Span around the call
+        if (context != null) {
+            context.process(rec);
         }
     }
 

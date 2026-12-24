@@ -73,11 +73,11 @@ public class CxfModuleUnitTest {
     }
 
     private static SpyProcessor soapBegin(Tracer tracer, boolean trace) {
-        return CxfModule.svcBegin(tracer, "SOAP", trace, 250);
+        return CxfModule.svcBegin(tracer, "SOAP", trace, 250, null);
     }
 
     private static SpyProcessor restBegin(Tracer tracer, boolean trace) {
-        return CxfModule.svcBegin(tracer, "REST", trace, 40);
+        return CxfModule.svcBegin(tracer, "REST", trace, 40, null);
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.jitlogic.zorka.instrument.test.support;
 
 import com.jitlogic.zorka.api.Spy;
+import com.jitlogic.zorka.common.tracedata.DTraceContext;
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
 import com.jitlogic.zorka.common.tracedata.TraceMarker;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
@@ -39,18 +40,21 @@ import java.util.Map;
  */
 public final class NestedCalls {
 
-    /** A frame that began a trace: the definition, the Trace Type, its attributes and flags. */
+    /** A frame that began a trace: the definition, the Trace Type, its attributes, flags and trace context. */
     public static final class Span {
         public final String sdef;
         public final String type;
         public final Map<String, Object> attrs;
         public final boolean error;
+        /** The Span's trace context; null when it has none. */
+        public final DTraceContext context;
 
-        Span(String sdef, String type, Map<String, Object> attrs, boolean error) {
+        Span(String sdef, String type, Map<String, Object> attrs, boolean error, DTraceContext context) {
             this.sdef = sdef;
             this.type = type;
             this.attrs = Collections.unmodifiableMap(attrs);
             this.error = error;
+            this.context = context;
         }
 
         @Override
@@ -114,7 +118,7 @@ public final class NestedCalls {
                 }
             }
             spans.add(new Span(sdef, symbols.symbolName(top.getMarker().getTraceId()), attrs,
-                top.getMarker().hasFlag(TraceMarker.ERROR_MARK)));
+                top.getMarker().hasFlag(TraceMarker.ERROR_MARK), top.getMarker().getDstate()));
         }
         if (err != null) {
             h.traceError(err, System.nanoTime());

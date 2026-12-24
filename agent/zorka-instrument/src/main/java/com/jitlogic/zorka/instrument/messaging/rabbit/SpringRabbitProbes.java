@@ -49,7 +49,9 @@ import static com.jitlogic.zorka.instrument.messaging.rabbit.RabbitFacts.THIS;
  *       {@code SPRING_RABBIT_DO_SEND}: {@code doSend}, reached by the request/reply paths without {@code send}
  *       (guard {@code rabbit.publish}): one {@code send} Span per message, its destination from the arguments
  *       (the template's {@code exchange}/{@code routingKey} for null); with the tracer they keep that destination
- *       in the publish holder of {@link SpringRabbitConfirmProbes} while they run.</li>
+ *       in the publish holder of {@link SpringRabbitConfirmProbes} while they run. A publish that fails before
+ *       {@code sendToRabbit} (no connection, a before-publish post-processor that throws) gets its trace context on
+ *       the error path, so that the error Span stays in the Trace of the Span around it.</li>
  *   <li>{@code SPRING_RABBIT_TO_RABBIT}: {@code sendToRabbit}, the last Spring frame before
  *       {@code Channel.basicPublish}, no Span: on the current publish Span the message facts, {@code server.*}, and
  *       the trace context written into the message's headers after post-processors and the application's own
@@ -132,7 +134,11 @@ final class SpringRabbitProbes {
                 RabbitDestinations.into(RabbitDestinations.Kind.PUBLISH),
                 c.traced(c.begin("send", true), c.destinationAttrs(), SpringRabbitConfirmProbes.hold()))
             .onReturn(c.traced(SpringRabbitConfirmProbes.release(), headerAttrs(c, dyn)))
-            .onError(c.error(SpringRabbitConfirmProbes.release(), headerAttrs(c, dyn)))
+            // a context only when sendToRabbit was not reached and so gave none: not at begin, where it would be
+            // that Span's own, and injectContext writes no header for a dropped own context (b3: 0)
+            .onError(c.error(SpringRabbitConfirmProbes.release(),
+                c.dtrace ? c.tracer.injectContext(Tracer.DFK_PRODUCER, null, null) : null,
+                headerAttrs(c, dyn)))
             .onSubmit(mm.operationStats(spy, "T"), mm.countSent(spy));
     }
 

@@ -28,7 +28,7 @@ is listed in `modules`, for example `modules = init, ejb, servers/jbossejb`.
 ## Probes
 
 - Probe `JBOSS_EJB` (Module `servers/jbossejb`): hooks `org.jboss.ejb.Container#invoke`; records the call of the invocation, its class, method, arguments and result.
-- Probe `JBOSS_EJB3` (Module `servers/jbossejb`): hooks `org.jboss.ejb3.proxy.impl.handler.session.SessionProxyInvocationHandlerBase#invoke`; records the call of the bean method, with no trace context input.
+- Probe `JBOSS_EJB3` (Module `servers/jbossejb`): hooks `org.jboss.ejb3.proxy.impl.handler.session.SessionProxyInvocationHandlerBase#invoke`; records the call of the bean method. It reads no trace context from the call; with `tracer.distributed = yes` its Span stays in the Trace of the Span around it, with `span.kind` `COMPONENT`.
 - Probe `WLS_EJB` (Module `servers/wls`): hooks `weblogic.ejb.container.internal.SessionLocalMethodInvoker#invoke` and `weblogic.ejb.container.internal.SessionRemoteMethodInvoker#invoke`; records the call of the session bean method.
 - Probe `GLASSFISH_EJB` (Module `servers/glassfish`): hooks `com.sun.ejb.containers.EJBObjectInvocationHandler#invoke` and `com.sun.ejb.containers.EJBHomeInvocationHandler#invoke`; records the call of the bean method.
 

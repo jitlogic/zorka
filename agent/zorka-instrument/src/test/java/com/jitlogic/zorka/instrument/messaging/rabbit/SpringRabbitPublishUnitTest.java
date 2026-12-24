@@ -1,13 +1,21 @@
 package com.jitlogic.zorka.instrument.messaging.rabbit;
 
+import com.jitlogic.zorka.common.tracedata.DTraceContext;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
+import com.jitlogic.zorka.core.spy.TracerLib;
+import com.jitlogic.zorka.core.spy.ltracer.LTraceHandler;
+import com.jitlogic.zorka.core.spy.ltracer.LTracer;
+import com.jitlogic.zorka.instrument.test.support.SpanContexts;
 import org.junit.Test;
 
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -124,5 +132,130 @@ public class SpringRabbitPublishUnitTest extends RabbitTestBase {
         TraceRecord s = onlySpan("send");
         assertEquals(preset, wire(r).get("traceparent"));
         assertEquals(T + "-" + S, attr(s, "zorka.links"));
+    }
+
+    /**
+     * Runs {@code publish} inside an {@code HTTP} Span whose context the input processor makes from the header given,
+     * as a server Span continuing a request.
+     *
+     * @param addFlags flags of the input processor
+     * @return the context of the enclosing Span
+     */
+    private DTraceContext belowARequest(String header, String value, int addFlags, Runnable publish) {
+        LTraceHandler th = ((LTracer) f.agent().getTracer()).getLtHandler();
+        th.traceEnter(1, 1L);
+        th.traceBegin(f.symbols().symbolId("HTTP"), 1L, 0);
+        Map<String, Object> rec = new HashMap<String, Object>();
+        rec.put(header, value);
+        f.agent().getTracerLib().dtraceInput(TracerLib.DFM_W3C, addFlags).process(rec);
+        try {
+            publish.run();
+        } finally {
+            th.traceReturn(2L);
+        }
+        return (DTraceContext) rec.get("DTRACE");
+    }
+
+    /** @return the trace context headers of the message the broker got after a send below a {@code b3} request */
+    private Map<String, Object> contextHeadersBelowB3(String b3, int addFlags) {
+        final Map<String, Object> ret = new LinkedHashMap<String, Object>();
+        belowARequest("b3", b3, addFlags, () -> {
+            Map<String, Object> r = run("templateSend", opts("exchange", "ex", "routingKey", "rk"));
+            assertEquals(1, r.get("published"));
+            for (Map.Entry<String, Object> e : wire(r).entrySet()) {
+                String k = e.getKey();
+                if (k.equals("b3") || k.startsWith("x-b3-") || k.startsWith("uber") || k.startsWith("trace")) {
+                    ret.put(k, String.valueOf(e.getValue()));
+                }
+            }
+        });
+        return ret;
+    }
+
+    @Test
+    public void belowADroppedRequestOfTheSingleB3HeaderTheMessageSaysDropToo() {
+        assertEquals(Collections.singletonMap("b3", "0"), contextHeadersBelowB3("0",
+            TracerLib.DFK_SERVER | TracerLib.DFM_ZIPKIN | TracerLib.F_B3_HDR));
+    }
+
+    @Test
+    public void belowABareB3DropReadWithoutAModeNoContextIsWritten() {
+        assertEquals(Collections.emptyMap(), contextHeadersBelowB3("0", TracerLib.DFK_SERVER));
+    }
+
+    @Test
+    public void belowADroppedB3RequestWithIdsTheMessageSaysDrop() {
+        assertEquals(Collections.singletonMap("b3", "0"),
+            contextHeadersBelowB3(T + "-" + S + "-0", TracerLib.DFK_SERVER));
+    }
+
+    /** Runs a send that must fail with the exception given. */
+    private void failingSend(String exception, Object... options) {
+        try {
+            run("templateSend", opts(options));
+            fail("the exception must reach the application");
+        } catch (RuntimeException e) {
+            assertEquals(exception, e.getClass().getName());
+        }
+    }
+
+    /** As {@link #failingSend}, inside a request that came with a {@code traceparent}. */
+    private DTraceContext failingSendBelowARequest(String exception, Object... options) {
+        return belowARequest("traceparent", "00-" + T + "-" + S + "-01", TracerLib.DFK_SERVER,
+            () -> failingSend(exception, options));
+    }
+
+    private void assertFailedProducerChild(DTraceContext request, String exception) {
+        TraceRecord s = onlySpan("send");
+        SpanContexts.assertChild(request, ctx(s));
+        assertEquals(TracerLib.DFK_PRODUCER, ctx(s).getFlags() & TracerLib.DFK_MASK);
+        assertEquals("PRODUCER", attr(s, "span.kind"));
+        assertTrue(isError(s));
+        assertEquals(exception, attr(s, "error.type"));
+    }
+
+    @Test
+    public void aSendFailingForABrokerDownStaysInTheTraceOfTheRequest() {
+        String exception = "org.springframework.amqp.AmqpConnectException";
+
+        DTraceContext request = failingSendBelowARequest(exception,
+            "exchange", "ex", "routingKey", "rk", "brokerDown", true);
+
+        assertFailedProducerChild(request, exception);
+    }
+
+    /** Both publish Probes: {@code send}, and {@code doSend} of the request/reply path. */
+    @Test
+    public void aPublishFailingBeforeSendToRabbitStaysInTheTraceOfTheRequest() {
+        for (String via : new String[]{"send", "sendAndReceive"}) {
+            out.clear();
+
+            DTraceContext request = failingSendBelowARequest("java.lang.IllegalStateException",
+                "exchange", "ex", "routingKey", "rk", "via", via, "beforePublishFails", true);
+
+            assertFailedProducerChild(request, "java.lang.IllegalStateException");
+        }
+    }
+
+    @Test
+    public void aFailedSendOutsideAnySpanIsARootWithAContext() {
+        failingSend("org.springframework.amqp.AmqpConnectException",
+            "exchange", "ex", "routingKey", "rk", "brokerDown", true);
+
+        DTraceContext c = ctx(onlySpan("send"));
+        assertNotNull(c);
+        assertEquals(0, c.getParentId());
+    }
+
+    @Test
+    public void withoutDistributedTracingAFailedSendHasNoContext() {
+        restartWith("tracer.distributed", "no");
+
+        failingSend("org.springframework.amqp.AmqpConnectException",
+            "exchange", "ex", "routingKey", "rk", "brokerDown", true);
+
+        TraceRecord s = onlySpan("send");
+        assertNull(ctx(s));
+        assertEquals("PRODUCER", attr(s, "span.kind"));
     }
 }

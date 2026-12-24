@@ -211,13 +211,29 @@ public class EjbModule extends AgentModule {
      *         {@code METHOD} are formatted; null when {@code ejb.trace} is off
      */
     public SpyProcessor rpcBegin(boolean dtrace, int dtraceInputFlags) {
+        return rpcBegin(dtrace ? ctx.tracer().dtraceInput(dtraceInputFlags, Tracer.DFK_COMPONENT) : null);
+    }
+
+    /**
+     * As {@link #rpcBegin(boolean, int)}, for a container whose Probe reads no trace context from the call: the Span
+     * gets a context of its own, so that it stays in the Trace of the Span around it.
+     *
+     * @param dtrace whether the Span gets a trace context ({@code DFK_COMPONENT})
+     * @return the chain; null when {@code ejb.trace} is off
+     */
+    public SpyProcessor rpcBeginOwnContext(boolean dtrace) {
+        return rpcBegin(dtrace ? ctx.tracer().injectContext(Tracer.DFK_COMPONENT, null, null) : null);
+    }
+
+    /** @param context gives the Span its trace context, right after it is begun; null for none */
+    private SpyProcessor rpcBegin(SpyProcessor context) {
         if (!trace) {
             return null;
         }
         Tracer tracer = ctx.tracer();
         return ctx.spy().subchain(
             tracer.begin(TraceTypes.RPC, traceTime),
-            dtrace ? tracer.dtraceInput(dtraceInputFlags, Tracer.DFK_COMPONENT) : null,
+            context,
             tracer.formatAttrs(ctx.agentAttrs(),
                 "rpc.system", SYSTEM, "rpc.service", "${CLASS}", "rpc.method", "${METHOD}"));
     }

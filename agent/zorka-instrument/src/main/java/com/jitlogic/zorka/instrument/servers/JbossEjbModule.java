@@ -35,7 +35,7 @@ public class JbossEjbModule extends AgentModule {
         TracerModule tm = ctx.require(TracerModule.class);
 
         jbossEjb(ejb, tm.dtraceEnabled(), tm.dtraceInputFlags());
-        jbossEjb3(ejb);
+        jbossEjb3(ejb, tm.dtraceEnabled());
     }
 
     private void jbossEjb(EjbModule ejb, boolean dtrace, int dtraceInputFlags) {
@@ -57,16 +57,17 @@ public class JbossEjbModule extends AgentModule {
             .include(spy.byMethod("org.jboss.ejb.Container", "invoke")));
     }
 
-    private void jbossEjb3(EjbModule ejb) {
+    private void jbossEjb3(EjbModule ejb, boolean dtrace) {
         Spy spy = ctx.spy();
         // As the jbossejb script, which never set METHOD and CLASS here (Fix: formats added, as JBOSS_EJB has them);
-        // the container chains of EjbModule are the same as for JBOSS_EJB, without trace context input.
+        // the container chains of EjbModule are the same as for JBOSS_EJB, but no trace context is read from the call:
+        // the Span gets one of its own.
         ejb.group().add(spy.instrument("JBOSS_EJB3")
             .onEnter(
                 spy.fetchArg("MDESC", 2), spy.fetchArg("ARGS", 3),
                 spy.format("METHOD", "${MDESC.name}"),
                 spy.format("CLASS", "${MDESC.declaringClass.name}"),
-                ejb.rpcBegin(false, 0))
+                ejb.rpcBeginOwnContext(dtrace))
             .onError(spy.fetchError("ERR"), ejb.errorChain())
             .onReturn(
                 ejb.params() ? spy.fetchRetVal("RET") : spy.put("RET", ""))

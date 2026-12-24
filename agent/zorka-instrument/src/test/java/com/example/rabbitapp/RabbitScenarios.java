@@ -78,7 +78,8 @@ public final class RabbitScenarios {
      *   <li>{@code brokerDown}: the template cannot get a channel; {@code messageId}, {@code correlationId},
      *       {@code traceparent} (set by the application); {@code observation}: a header written before
      *       {@code sendToRabbit}; {@code observationTraceparent}: a {@code traceparent} written there;
-     *       {@code modern}: the channel is amqp-client 5.37</li>
+     *       {@code modern}: the channel is amqp-client 5.37; {@code beforePublishFails}: the code that runs before
+     *       {@code sendToRabbit} throws an {@code IllegalStateException}</li>
      * </ul>
      *
      * @return {@code published} (count) and {@code wire} (the headers as the broker got them)
@@ -101,6 +102,11 @@ public final class RabbitScenarios {
         if (opts.containsKey("observationTraceparent")) {
             final Object tp = opts.get("observationTraceparent");
             t.beforePublish = m -> m.getMessageProperties().setHeader("traceparent", tp);
+        }
+        if (on(opts, "beforePublishFails")) {
+            t.beforePublish = m -> {
+                throw new IllegalStateException("post-processor failed");
+            };
         }
         Message m = message(opts);
         String ex = (String) opts.get("exchange");

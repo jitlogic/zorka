@@ -44,10 +44,25 @@ public abstract class RabbitTestBase {
     protected TransformingLoader app;
     protected final List<TraceRecord> out = Collections.synchronizedList(new ArrayList<TraceRecord>());
 
+    /** Properties of a test that restarts the agent ({@link #restartWith}); applied last. */
+    private final Map<String, String> extraProps = new TreeMap<String, String>();
+
     protected InstrumentFixture.Builder fixture() {
-        return InstrumentFixture.builder().modules("messaging/rabbit").tracer(true).dtrace(true)
+        InstrumentFixture.Builder b = InstrumentFixture.builder().modules("messaging/rabbit").tracer(true).dtrace(true)
             .prop("tracer.propagation", "w3c")
             .prop("tracer.min.trace.time", "0");
+        for (Map.Entry<String, String> e : extraProps.entrySet()) {
+            b.prop(e.getKey(), e.getValue());
+        }
+        return b;
+    }
+
+    /** Restarts the agent with one more property, for the properties the fixture default does not allow. */
+    protected void restartWith(String key, String value) {
+        stopAgent();
+        out.clear();
+        extraProps.put(key, value);
+        startAgent();
     }
 
     @Before
