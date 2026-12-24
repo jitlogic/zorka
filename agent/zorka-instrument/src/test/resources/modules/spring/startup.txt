@@ -1,0 +1,29 @@
+prop spring.startup.instrument = yes
+group spring.startup optional=yes enabled=yes
+requires tracer
+sdef SPRING_STARTUP chain ENTER: TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=0L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="startup"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2}
+sdef SPRING_STARTUP chain ERROR: custom | StringFormatProcessor{dstField="ERR_CLASS", expr="${ERR.class.name}", len=-1} | TraceFilterProcessor{defaultVal=null, maybe=[], no=["org.springframework.boot.SpringApplication$AbandonedRunException"], srcField="ERR_CLASS", yes=[]}
+sdef SPRING_STARTUP chain RETURN: custom
+sdef SPRING_STARTUP chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef SPRING_STARTUP group spring.startup
+sdef SPRING_STARTUP guard spring.startup
+sdef SPRING_STARTUP match 500: org.springframework.boot.SpringApplication/run  ([Ljava/lang/String;)Lorg/springframework/context/ConfigurableApplicationContext;, [a=0x0000,f=0x0019]
+sdef SPRING_STARTUP probe ENTER SpyArgProbe(APP, 0)
+sdef SPRING_STARTUP probe ENTER SpyTimeProbe(T1)
+sdef SPRING_STARTUP probe ERROR SpyReturnProbe(ERR)
+sdef SPRING_STARTUP probe ERROR SpyTimeProbe(T2)
+sdef SPRING_STARTUP probe RETURN SpyReturnProbe(CTX)
+sdef SPRING_STARTUP probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.misc.CarrierThread/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger org.springframework.boot

@@ -240,6 +240,9 @@ Zorka 3.0.0 (unreleased)
 * Probe Group `jobs` also covers Spring Batch 5.0 to 6.1 (new Module `spring/batch`): one `job` Span per job run with a
   child Span per step, with status, exit status and the read, write, filter, skip, commit and rollback counts, and the
   new metrics `job.step.duration` and `job.step.items`; zico shows such a Span by `job.step.name`, else `job.name`;
+* new Optional Probe Group `spring.startup` (Module `spring/startup`, key `spring.startup.instrument`, default no): each
+  `SpringApplication.run` is one `startup` Span with the Call Tree of the startup, named by `service.name`, with the error
+  mark when the startup fails;
 * new Probe Group `cache` (Module `db/cache`, key `cache.instrument`, default yes): requests by result (`cache.requests`:
   `hit`, `miss`) and writes by operation (`cache.operations`: `put`, `evict`, `clear`) of every Spring `Cache`
   (`@Cacheable` and direct calls), per cache, with `cache.name` and `cache.result` on the current Span; keys and values

@@ -304,6 +304,10 @@ gateway interfaces as `integration` Spans, with metrics of handlers, polls and r
 `resilience`); Module Triggers: `org.springframework.retry`, `org.springframework.core.retry`,
 `org.springframework.resilience`; options: [resilience](../probes/resilience.md);
 
+* `spring/startup` - the startup of a Spring Boot application: each `SpringApplication.run` as one `startup` Span with its
+Call Tree (Optional Probe Group `spring.startup`, off by default); Module Trigger: `org.springframework.boot`;
+options: [spring.startup](../probes/spring.startup.md);
+
 * `libs/quartz` - Quartz job tracing and statistics; Module Trigger: `org.quartz`; options: [Quartz](../libs/quartz.md);
 
 * `libs/graphql` - Spring GraphQL executions on GraphQL Java (Probe Group `graphql`); Module Trigger:
