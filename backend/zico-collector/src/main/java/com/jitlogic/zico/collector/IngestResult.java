@@ -3,7 +3,7 @@ package com.jitlogic.zico.collector;
 /**
  * Outcome of one agent request.
  *
- * @param spans  Spans stored (ACCEPTED only)
+ * @param spans  Spans stored (ACCEPTED only); 0 for a trace that was already stored
  * @param reason why the request was rejected (REJECTED only)
  */
 public record IngestResult(Status status, int spans, String reason) {

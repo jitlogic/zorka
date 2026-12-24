@@ -136,6 +136,8 @@ Zorka 3.0.0 (unreleased)
 * the agent's HTTP client gives up a server that accepts the connection and never answers (it waited forever, and the
   output sent nothing more): after 30 s, for the trace output after `tracer.net.http.timeout` (default 60 s), which had
   no effect;
+* zico no longer stores a trace twice when the agent sends it again after a lost reply (the same trace id and Span ids
+  as the last trace stored for that agent session);
 * Modules `http`, `apache/catalina` and `apache/tomcat`: generic servlets record `STATUS`/`USER` (status, user and error
   marking work), `REDIRECT` is set, outgoing catalina headers keep their first value, `http.headers.include`/`.maxlen`
   apply; `http.sla` is gone;

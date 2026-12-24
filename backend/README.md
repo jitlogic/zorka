@@ -118,6 +118,9 @@ Sends every entry of a Raw Dump (`zico.dump.path`) to `--url`, in file order, an
 reply or a connection error as `failed`. Exit `0` when every entry was accepted, `1` when the file has no entries, `2`
 otherwise.
 
+A trace equal to the last one stored for its Agent Session (same trace id and Span ids) is accepted but not stored again,
+so a second replay of a dump holding a single trace, within the session timeout, adds nothing.
+
 ### `passwd`
 
 ```sh

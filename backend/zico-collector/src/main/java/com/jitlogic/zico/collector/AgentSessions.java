@@ -9,6 +9,8 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Agent Sessions of all connected agents: turns {@code agd}/{@code trc} bodies into Spans and hands them to the
@@ -19,6 +21,8 @@ import java.util.regex.Pattern;
 public final class AgentSessions {
 
     static final long SWEEP_INTERVAL_MS = 60_000;
+
+    private static final Logger LOG = LoggerFactory.getLogger(AgentSessions.class);
 
     private static final Pattern SESSION_ID = Pattern.compile("[0-9a-fA-F]{1,32}");
     private static final Pattern TRACE_ID = Pattern.compile("[0-9a-fA-F]{16}|[0-9a-fA-F]{32}");
@@ -50,7 +54,7 @@ public final class AgentSessions {
         sweepIfDue(now);
         AgentSession s;
         if (reset) {
-            s = new AgentSession(now);
+            s = new AgentSession(now, live(key, now));
         } else {
             s = live(key, now);
             if (s == null) {
@@ -80,6 +84,16 @@ public final class AgentSessions {
     /**
      * Trace data of one trace; all its Spans are stored or none.
      *
+     * <p>An agent sends a trace again when the reply was lost, so a trace with the trace id and the same Span ids, in
+     * the same order, as the last one stored for this Session is accepted with 0 Spans and not stored. The bytes are
+     * not compared (after a reset the agent numbers its methods anew). The memory survives {@link #submitAgd} with
+     * reset and is lost with the Session (expiry, a rejected agd, a restart of zico). Not recognised:
+     * <ul>
+     * <li>a resend that arrives while the first request is still being stored;</li>
+     * <li>resends of an agent without {@code tracer.distributed}, whose Local Tracer draws new ids for each
+     * attempt.</li>
+     * </ul>
+     *
      * @param traceId 16 or 32 hex digits ({@code X-Zorka-Trace-ID})
      * @throws RuntimeException whatever {@link TraceStore#addAll} throws
      */
@@ -98,16 +112,24 @@ public final class AgentSessions {
         if (traceId == null || !TRACE_ID.matcher(traceId).matches()) {
             return IngestResult.rejected("invalid trace id");
         }
+        String trace = traceId.toLowerCase(Locale.ROOT);
         List<Span> spans;
         s.lock().lock();
         try {
-            spans = s.index(traceId.toLowerCase(Locale.ROOT), body);
+            spans = s.index(trace, body);
         } catch (RuntimeException e) {
             return IngestResult.rejected(reason(e));
         } finally {
             s.lock().unlock();
         }
+        if (!spans.isEmpty() && s.isLastStored(trace, spans)) {
+            LOG.debug("Agent Session {}: trace {} sent again, {} Spans not stored", key, trace, spans.size());
+            return IngestResult.accepted(0);
+        }
         store.addAll(spans);
+        if (!spans.isEmpty()) {
+            s.stored(trace, spans);
+        }
         return IngestResult.accepted(spans.size());
     }
 
