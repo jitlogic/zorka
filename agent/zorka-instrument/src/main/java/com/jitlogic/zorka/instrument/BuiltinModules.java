@@ -24,6 +24,7 @@ import com.jitlogic.zorka.instrument.db.jpa.JpaModule;
 import com.jitlogic.zorka.instrument.db.mongodb.MongoModule;
 import com.jitlogic.zorka.instrument.db.mybatis.MybatisModule;
 import com.jitlogic.zorka.instrument.db.neo4j.Neo4jModule;
+import com.jitlogic.zorka.instrument.db.r2dbc.R2dbcModule;
 import com.jitlogic.zorka.instrument.db.redis.RedisModule;
 import com.jitlogic.zorka.instrument.db.springjdbc.SpringJdbcModule;
 import com.jitlogic.zorka.instrument.db.springtx.SpringTxModule;
@@ -107,6 +108,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("db/mongodb", "com.jitlogic.zorka.instrument.db.mongodb.MongoModule", ctx -> new MongoModule(ctx), "com.mongodb", "org.springframework.data.mongodb"),
             ModuleCatalog.entry("db/mybatis", "com.jitlogic.zorka.instrument.db.mybatis.MybatisModule", ctx -> new MybatisModule(ctx), "org.apache.ibatis"),
             ModuleCatalog.entry("db/neo4j", "com.jitlogic.zorka.instrument.db.neo4j.Neo4jModule", ctx -> new Neo4jModule(ctx), "org.neo4j.driver", "org.springframework.data.neo4j"),
+            ModuleCatalog.entry("db/r2dbc", "com.jitlogic.zorka.instrument.db.r2dbc.R2dbcModule", ctx -> new R2dbcModule(ctx), "io.r2dbc.", "io.asyncer.r2dbc.", "org.mariadb.r2dbc.", "oracle.r2dbc.", "org.springframework.r2dbc."),
             ModuleCatalog.entry("db/redis", "com.jitlogic.zorka.instrument.db.redis.RedisModule", ctx -> new RedisModule(ctx), "io.lettuce.core.", "redis.clients.jedis.", "org.springframework.data.redis."),
             ModuleCatalog.entry("db/springjdbc", "com.jitlogic.zorka.instrument.db.springjdbc.SpringJdbcModule", ctx -> new SpringJdbcModule(ctx), "org.springframework.jdbc"),
             ModuleCatalog.entry("db/springtx", "com.jitlogic.zorka.instrument.db.springtx.SpringTxModule", ctx -> new SpringTxModule(ctx), "org.springframework.transaction", "org.springframework.jdbc.datasource", "org.springframework.orm", "org.springframework.jms.connection", "org.springframework.kafka.transaction", "org.springframework.amqp.rabbit.transaction"),

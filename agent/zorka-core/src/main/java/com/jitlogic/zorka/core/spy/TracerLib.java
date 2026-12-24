@@ -637,6 +637,11 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
     }
 
     @Override
+    public SpyProcessor asyncBeginIn(String traceType, String keyField, String contextKeyField) {
+        return new AsyncBeginInProcessor(this, traceType, keyField, contextKeyField);
+    }
+
+    @Override
     public SpyProcessor asyncAttr(String keyField, String attrName, String srcField) {
         return new AsyncAttrProcessor(this, keyField, attrName, srcField);
     }
@@ -660,6 +665,24 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
         LTracer lt = asyncTarget();
         if (lt != null && key != null) {
             lt.asyncBegin(traceType, key, asyncMid(lt, ctx, key));
+        }
+    }
+
+    @Override
+    public void asyncSpanBeginIn(String traceType, Object key, Object contextKey) {
+        asyncSpanBeginIn(traceType, key, contextKey, null);
+    }
+
+    /**
+     * Begins an Async Span in the context bound to {@code contextKey} for a Probe: the method shown is the one of the
+     * Probe's context.
+     *
+     * @param ctx context of the Probe ({@code .CTX} of the record), null for the rule of the direct form
+     */
+    public void asyncSpanBeginIn(String traceType, Object key, Object contextKey, SpyContext ctx) {
+        LTracer lt = asyncTarget();
+        if (lt != null && key != null) {
+            lt.asyncBeginIn(traceType, key, asyncMid(lt, ctx, key), contextKey);
         }
     }
 

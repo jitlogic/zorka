@@ -528,7 +528,7 @@ spy.add(spy.instrument("LISTENER_END")
     .onEnter(spy.fetchArg("THIS", 0), spy.fetchArg("ERR", 1), tracer.asyncEnd("THIS", "ERR")));
 ```
 
-Five more calls, all new in API 1.1, each with a processor and a direct form. They follow the rules above (key,
+Six more calls, all new in API 1.1, each with a processor and a direct form. They follow the rules above (key,
 bounds, expiry, trace group, `tracer = yes` and the local tracer); with `tracer = no` or `tracer.type = streaming` they
 do nothing, and a carrier or key of the application that fails never makes them throw.
 
@@ -573,6 +573,15 @@ do nothing, and a carrier or key of the application that fails never makes them 
   `span.kind` and the kind in the context, for a Span that continues the carrier's context and for one begun inside
   another Span. A received message uses `Tracer.DFK_CONSUMER`. The direct form is `asyncSpanBeginFrom(traceType, key,
   carrier, access, spanKind)`.
+
+**Begin in a context** gives an Async Span a parent that is not the Span of the calling thread:
+
+* `asyncBeginIn(traceType, keyField, contextKeyField)` is `asyncBegin`, but the new Span is a child of the context
+  bound to the object in `contextKeyField` and belongs to that trace, whatever trace the thread is in: a hand-off
+  (`handOff`, see Context hand-off) or an open Async Span. Use it when the work begins on a thread that serves another
+  request, as when a connection pool passes a released connection on. The binding stays, so several Spans can begin in
+  one context. With a context key that is null, not bound or expired it is `asyncBegin`. The direct form is
+  `asyncSpanBeginIn(traceType, key, contextKey)`.
 
 **Inject** writes an Async Span's own context into an outbound call (async HTTP clients, gRPC and RSocket clients):
 

@@ -120,7 +120,17 @@ public class LTracer extends Tracer {
      * @param mid       method id shown as the method of the Span
      */
     public void asyncBegin(String traceType, Object key, int mid) {
-        begin(traceType, key, mid, false, null, null);
+        begin(traceType, key, mid, null, false, null, null, 0);
+    }
+
+
+    /**
+     * Begins an Async Span keyed by an object, as a child of the context bound to {@code contextKey} (a hand-off or an
+     * open Async Span) and a member of its trace group, whatever Span the calling thread is in. Like
+     * {@link #asyncBegin} when the context key is null or has no live entry.
+     */
+    public void asyncBeginIn(String traceType, Object key, int mid, Object contextKey) {
+        begin(traceType, key, mid, contextKey, false, null, null, 0);
     }
 
 
@@ -143,26 +153,34 @@ public class LTracer extends Tracer {
      */
     public void asyncBeginFrom(String traceType, Object key, int mid, Object carrier, CarrierAccess access,
                                int spanKind) {
-        begin(traceType, key, mid, true, carrier, access, spanKind & TracerLib.DFK_MASK);
+        begin(traceType, key, mid, null, true, carrier, access, spanKind & TracerLib.DFK_MASK);
     }
 
 
-    private void begin(String traceType, Object key, int mid, boolean inbound, Object carrier, CarrierAccess access) {
-        begin(traceType, key, mid, inbound, carrier, access, 0);
-    }
-
-
-    private void begin(String traceType, Object key, int mid, boolean inbound, Object carrier, CarrierAccess access,
-                       int kind) {
+    private void begin(String traceType, Object key, int mid, Object contextKey, boolean inbound, Object carrier,
+                       CarrierAccess access, int kind) {
         AsyncTable table = asyncTable;
         if (key == null || !asyncEnabled || table.get(key) != null) {
             return;
         }
 
-        LTraceHandler handler = getLtHandler();
-        DTraceContext parent = handler.currentSpanContext();
-        boolean root = parent == null || parent.getSpanId() == 0;
-        TraceGroup group = root ? new TraceGroup() : handler.currentGroup();
+        DTraceContext parent = null;
+        TraceGroup group = null;
+        AsyncTable.Entry in = contextKey != null ? table.get(contextKey) : null;
+        if (in instanceof AsyncSpan) {
+            parent = ((AsyncSpan) in).getContext();
+            group = ((AsyncSpan) in).getGroup();
+        } else if (in instanceof HandOff) {
+            parent = ((HandOff) in).getContext();
+            group = ((HandOff) in).getGroup();
+        }
+        boolean root = false;
+        if (parent == null) {
+            LTraceHandler handler = getLtHandler();
+            parent = handler.currentSpanContext();
+            root = parent == null || parent.getSpanId() == 0;
+            group = root ? new TraceGroup() : handler.currentGroup();
+        }
 
         DTraceContext ctx;
         String link = null;

@@ -153,6 +153,12 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `spring.data.operation`: the Spring Data template or repository operation on whose thread a store Span begins.
 
+* `spring.data.entity.name`: the simple class name of the entity a Spring Data R2DBC template operation was called with.
+
+* `spring.r2dbc.api`: the Spring API an R2DBC statement was made through: `entity_template` (`R2dbcEntityTemplate`) or `database_client` (`DatabaseClient`, and template operations that make their statement later).
+
+* `zorka.db.async.outcome`: how an asynchronous database statement ended, on its `db` Span: `complete`, `error`, or `cancel` when the application stopped reading before the end (`Flux.next()`, `take(n)`).
+
 * `rpc.rsocket.interaction`: the RSocket interaction of an `rpc` Span of the `rsocket` Probe Group:
 `request_response`, `fire_and_forget` or `request_stream`.
 

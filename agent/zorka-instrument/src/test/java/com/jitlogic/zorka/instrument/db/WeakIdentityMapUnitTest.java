@@ -86,12 +86,12 @@ public class WeakIdentityMapUnitTest {
         Object[] keys = new Object[5];
         for (int i = 0; i < keys.length; i++) {
             keys[i] = new Object();
-            map.put(keys[i], i);
+            assertEquals("key " + i, i < 3, map.put(keys[i], i));
         }
         assertEquals(3, map.size());
         assertNull(map.get(keys[3]));
         assertNull(map.get(keys[4]));
-        map.put(keys[0], 7);
+        assertTrue(map.put(keys[0], 7));
         assertEquals(Integer.valueOf(7), map.get(keys[0]));
     }
 

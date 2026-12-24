@@ -92,15 +92,24 @@ public final class WeakIdentityMap<V> {
         return key != null ? map.get(new Lookup(key)) : null;
     }
 
-    /** Sets the value of a key; does nothing for a null key or value, and for a new key when the map is full. */
-    public void put(Object key, V value) {
+    /**
+     * Sets the value of a key; does nothing for a null key or value, and for a new key when the map is full.
+     *
+     * @return false when the map was full
+     */
+    public boolean put(Object key, V value) {
         expunge();
         if (key == null || value == null || map.replace(new Lookup(key), value) != null) {
-            return;
+            return true;
         }
-        if (size.incrementAndGet() > max || map.put(new Key(key, queue), value) != null) {
+        if (size.incrementAndGet() > max) {
+            size.decrementAndGet();
+            return false;
+        }
+        if (map.put(new Key(key, queue), value) != null) {
             size.decrementAndGet();
         }
+        return true;
     }
 
     /** Takes a key out. @return its value, or null when it had none: of callers that race, one gets it */

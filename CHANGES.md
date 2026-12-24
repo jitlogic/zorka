@@ -283,6 +283,11 @@ Zorka 3.0.0 (unreleased)
   interfaces are `integration` Spans, reply timeouts of gateways are errors, empty polls are only counted; metrics
   `integration.handler.duration`, `integration.poll.count` and `integration.gateway.timeouts`; new Zabbix template
   `zorka_integration.yaml`;
+* new Module `db/r2dbc` with Probe Group `r2dbc` (key `r2dbc.instrument`, default yes): every statement of r2dbc-postgresql
+  1.0 and 1.1 and r2dbc-h2 1.0 and 1.1 is one `db` Span in the trace of the `DatabaseClient` caller and one call of
+  `db.client.operation.duration`; `zorka.db.async.outcome` tells a cancelled result from a complete one; r2dbc-pool
+  connections used, idle, maximum and pending are `db.client.connection.*`;
+* new `Tracer.asyncBeginIn`: begins an Async Span whose parent is the context bound to a hand-off key;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

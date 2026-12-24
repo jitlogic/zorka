@@ -226,6 +226,11 @@ per statement (Probe Group `mybatis`); creates `jdbc`; Module Trigger: `org.apac
 Neo4j template method they were made in (Probe Group `neo4j`); Module Triggers: `org.neo4j.driver`,
 `org.springframework.data.neo4j`; options: [neo4j](../probes/neo4j.md);
 
+* `db/r2dbc` - R2DBC: statements of the PostgreSQL and H2 drivers as `db` Spans in the caller's trace and `db.client.*`
+metrics, also through Spring's `DatabaseClient` and Spring Data R2DBC, and gauges of r2dbc-pool (Probe Group `r2dbc`);
+Module Triggers: `io.r2dbc`, `io.asyncer.r2dbc`, `org.mariadb.r2dbc`, `oracle.r2dbc`, `org.springframework.r2dbc`;
+options: [r2dbc](../probes/r2dbc.md);
+
 * `db/redis` - Redis: commands of Lettuce and Jedis and pipelines of Spring Data Redis as `db` Spans and `db.client.*`
 metrics, with gauges of Jedis pools (Probe Group `redis`); Module Triggers: `io.lettuce.core`, `redis.clients.jedis`,
 `org.springframework.data.redis`; options: [redis](../probes/redis.md);

@@ -199,6 +199,16 @@ public interface Tracer {
     SpyProcessor asyncBegin(String traceType, String keyField);
 
     /**
+     * Like {@link #asyncBegin}, with the parent taken from the object in record field {@code contextKeyField}: when it
+     * is bound by {@link #handOff} or holds an open Async Span, the new Span is a child of that context and belongs to
+     * its trace, whatever trace the Probe's thread is in. For work that a pool runs on a thread of another request.
+     * When the context key is null, not bound or expired, it is {@link #asyncBegin}. The binding stays.
+     *
+     * @since 1.1
+     */
+    SpyProcessor asyncBeginIn(String traceType, String keyField, String contextKeyField);
+
+    /**
      * Sets attribute {@code attrName} of the open Async Span of the object in {@code keyField} to the value of
      * record field {@code srcField}; works on any thread, and does nothing for a null key or value or without an
      * open Async Span.
@@ -341,6 +351,13 @@ public interface Tracer {
      * @since 1.1
      */
     void asyncSpanBegin(String traceType, Object key);
+
+    /**
+     * Direct-call form of {@link #asyncBeginIn}; the method shown is chosen as in {@link #asyncSpanBegin}.
+     *
+     * @since 1.1
+     */
+    void asyncSpanBeginIn(String traceType, Object key, Object contextKey);
 
     /**
      * Sets an attribute of the open Async Span of {@code key}; same rules as {@link #asyncAttr}.

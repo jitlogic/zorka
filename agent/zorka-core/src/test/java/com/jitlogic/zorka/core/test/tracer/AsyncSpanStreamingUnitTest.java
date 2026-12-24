@@ -63,6 +63,8 @@ public class AsyncSpanStreamingUnitTest extends ZorkaFixture {
             tracer.asyncAttr("KEY", "a", "V").process(rec);
             tracer.asyncEnd("KEY", "ERR").process(rec);
             tracer.asyncSpanBegin("t", key);
+            tracer.asyncBeginIn("t", "KEY", "V").process(rec);
+            tracer.asyncSpanBeginIn("t", key, rec);
             tracer.asyncSpanAttr(key, "a", "v");
             tracer.asyncSpanEnd(key, null);
 

@@ -54,6 +54,7 @@ public class AsyncSpanAdditionsOffUnitTest extends ZorkaFixture {
         Map<String, Object> before = new HashMap<String, Object>(rec);
 
         SpyProcessor[] processors = {
+                tracer.asyncBeginIn("t", "KEY", "KEY2"),
                 tracer.asyncBeginFrom("t", "KEY", "C", access),
                 tracer.asyncInject("KEY", DFK_CLIENT, "E", access),
                 tracer.asyncGet("KEY", "component", "M"),
@@ -65,6 +66,7 @@ public class AsyncSpanAdditionsOffUnitTest extends ZorkaFixture {
             assertSame(rec, p.process(rec));
         }
         tracer.asyncSpanBeginFrom("t", key, carrier, access);
+        tracer.asyncSpanBeginIn("t", key, key2);
         tracer.asyncSpanInject(key, DFK_CLIENT, empty, access);
         assertNull(tracer.asyncSpanGet(key, "component"));
         tracer.asyncSpanRekey(key, key2);

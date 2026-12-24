@@ -69,6 +69,9 @@ messaging.rabbitmq.message.returned
 messaging.rabbitmq.message.return_code
 messaging.rabbitmq.confirm.cause
 spring.data.operation
+spring.data.entity.name
+spring.r2dbc.api
+zorka.db.async.outcome
 rpc.rsocket.interaction
 spring.mvc.view.name
 spring.mvc.view.render_duration
