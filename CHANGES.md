@@ -356,6 +356,9 @@ Zorka 3.0.0 (unreleased)
   failed, nor a call that returned before its method began a Span; this needs the 3.0 agent, data of older agents is
   shown as before;
 * zico no longer stores a nested Span too short to be sent on its own once more for each sent Span around it;
+* the Call Tree shows an exception that passed through several calls as an error of the call that threw it (and of the calls
+  that begin a Span it left), no longer of every other call on its way; a Span an exception left shows that exception,
+  not one it caught before; this needs the 3.0 agent;
 * limiters in Probe Group `resilience`, metrics only: `@ConcurrencyLimit` of Spring Framework 7.0.4 and later
   (`concurrency_limit.in_progress`, `.wait.duration`, `.calls`), and the semaphore `Bulkhead` and the `RateLimiter` of
   Resilience4j (`bulkhead.available_permits` and `.calls`, `ratelimiter.available_permits` and `.calls`);
