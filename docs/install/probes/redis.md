@@ -100,5 +100,6 @@ and send no command.
 - A listener Span does not tell a pattern subscription from a channel subscription.
 - A listener Span has no link to the publisher: Redis messages carry no headers.
 - An error of an `@RedisListener` method (Boot 4.1 and later) does not mark its Span: Spring logs it in place.
+- An error does not mark the Span when a subclass of the container (`RedisMessageListenerContainer`) or of `MessageListenerAdapter` overrides `handleListenerException` without calling `super`.
 - Only Jedis pools have pool metrics, not the commons-pool2 pool of Lettuce connections.
 - Unsupported backends: none; see `docs/UNSUPPORTED_BACKENDS.md`.

@@ -71,7 +71,7 @@ final class RedisListenerProbes {
      * TRUE while a pub/sub listener Span is open on the thread, else unset. An adapter that the application calls by
      * itself must not mark the Span around it.
      */
-    final ThreadLocal<Boolean> open = new ThreadLocal<Boolean>();
+    private final ThreadLocal<Boolean> open = new ThreadLocal<Boolean>();
 
     private final ModuleContext ctx;
     private final TracerModule tm;

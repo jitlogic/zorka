@@ -26,7 +26,6 @@ import java.util.function.Consumer;
 public final class ListenerScenarios {
 
     public static final String CHANNEL = "secret-channel";
-    public static final String PATTERN = "secret-pattern.*";
     public static final String BODY = "secret-body";
 
     private static final List<Object> RECEIVED = Collections.synchronizedList(new ArrayList<Object>());
@@ -272,7 +271,7 @@ public final class ListenerScenarios {
         return ((MessageListenerAdapter) adapter).logged;
     }
 
-    /** One message to one listener; a null handler ignores the errors. */
+    /** One message to one listener; {@code errors} gets what the listener throws and must not be null then. */
     public static void deliver(Object listener, Object message, byte[] pattern, Consumer<Throwable> errors) {
         new RedisMessageListenerContainer(errors).deliver((MessageListener) listener, (Message) message, pattern);
     }
