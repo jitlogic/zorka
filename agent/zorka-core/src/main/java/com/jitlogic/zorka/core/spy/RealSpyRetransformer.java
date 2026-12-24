@@ -149,27 +149,27 @@ public class RealSpyRetransformer implements SpyRetransformer {
     /** One scan; while names are left, submits itself again, so that other retransforms get the thread. */
     private void retransformWhenLoaded(Set<String> names, Predicate<Class<?>> filter, long deadline) {
         executor.execute(() -> {
-            Set<String> loaded = new HashSet<String>();
-            List<Class<?>> classes = new ArrayList<Class<?>>();
-            for (Class<?> clazz : instrumentation.getAllLoadedClasses()) {
-                if (names.contains(clazz.getName())) {
-                    loaded.add(clazz.getName());
-                    if (!clazz.isInterface() && instrumentation.isModifiableClass(clazz) && filter.test(clazz)) {
-                        classes.add(clazz);
+            try {
+                Set<String> loaded = new HashSet<String>();
+                List<Class<?>> classes = new ArrayList<Class<?>>();
+                for (Class<?> clazz : instrumentation.getAllLoadedClasses()) {
+                    if (names.contains(clazz.getName())) {
+                        loaded.add(clazz.getName());
+                        if (!clazz.isInterface() && instrumentation.isModifiableClass(clazz) && filter.test(clazz)) {
+                            classes.add(clazz);
+                        }
                     }
                 }
-            }
-            if (!classes.isEmpty()) {
-                retransform(classes);
-            }
-            names.removeAll(loaded);
-            if (!names.isEmpty() && System.nanoTime() - deadline < 0) {
-                try {
+                if (!classes.isEmpty()) {
+                    retransform(classes);
+                }
+                names.removeAll(loaded);
+                if (!names.isEmpty() && System.nanoTime() - deadline < 0) {
                     Thread.sleep(100);
                     retransformWhenLoaded(names, filter, deadline);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
                 }
+            } catch (Throwable e) {
+                log.error("Error when looking for classes to retransform.", e);
             }
         });
     }

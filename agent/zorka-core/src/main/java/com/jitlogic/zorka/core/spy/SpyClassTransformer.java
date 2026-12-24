@@ -411,7 +411,8 @@ public class SpyClassTransformer implements ClassFileTransformer {
             mm.probe(clazzName);
         }
 
-        // Before sdefs is read: a transform that misses the recording reads the definitions of a finished start.
+        // Before sdefs is read: a transform that comes too late for the recording reads the definitions of a finished start.
+        // One that reads recorded just before a start may still see definitions from the middle of that start.
         Set<String> names = recorded;
         if (names != null && classBeingRedefined == null) {
             names.add(clazzName);
