@@ -38,8 +38,9 @@ import com.jitlogic.zorka.api.Tracer;
  * <p>Two Probes look the object up for each message and set the attribute on the current Span:
  * {@code STREAM_CONSUME} where an inbound adapter sends into a bound input channel (the listener Span of the messaging
  * client), {@code STREAM_PRODUCE} where the outbound handler runs (Spring Integration's Span of that handler). The
- * producer side is only there with Spring Integration's Spans: without them the attribute would land on whatever Span
- * encloses the send.</p>
+ * producer side is registered when the group {@code integration} is on. That its Spans exist is not checked: without
+ * the Module {@code spring/integration} the attribute lands on the Span that encloses the send
+ * (docs/install/probes/cloud.md, Limits).</p>
  */
 final class StreamProbes {
 
@@ -74,7 +75,10 @@ final class StreamProbes {
         this.bindings = new StreamBindings(ctx.log());
     }
 
-    /** @param producers whether outbound handlers have Spans of their own */
+    /**
+     * @param producers whether to register the producer side: the group {@code integration} is on (see
+     *                  docs/install/probes/cloud.md, Limits)
+     */
     void register(ProbeGroup group, boolean producers) {
         // the argument types leave out the bridge methods javac adds to the binder
         group.add(spy.instrument("STREAM_BIND_CONSUMER")
