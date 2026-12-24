@@ -237,6 +237,9 @@ Zorka 3.0.0 (unreleased)
 * new Probe Group `jobs` (Module `spring/scheduling`, key `jobs.instrument`, default yes): every run of a Spring
   `@Scheduled` method, reactive ones included, is one `job` Span and one call of `job.duration`, and sets the new gauge
   `job.last_success.time`; the Zabbix template `zorka_libs-quartz.yaml` is now `zorka_jobs.yaml` and has both families;
+* Probe Group `jobs` also covers Spring Batch 5.0 to 6.1 (new Module `spring/batch`): one `job` Span per job run with a
+  child Span per step, with status, exit status and the read, write, filter, skip, commit and rollback counts, and the
+  new metrics `job.step.duration` and `job.step.items`; zico shows such a Span by `job.step.name`, else `job.name`;
 * new Probe Group `cache` (Module `db/cache`, key `cache.instrument`, default yes): requests by result (`cache.requests`:
   `hit`, `miss`) and writes by operation (`cache.operations`: `put`, `evict`, `clear`) of every Spring `Cache`
   (`@Cacheable` and direct calls), per cache, with `cache.name` and `cache.result` on the current Span; keys and values

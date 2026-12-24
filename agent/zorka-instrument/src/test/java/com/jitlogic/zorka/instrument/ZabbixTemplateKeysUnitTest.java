@@ -77,6 +77,17 @@ public class ZabbixTemplateKeysUnitTest {
         STATIC_FAMILIES.put("logging.events", new String[]{"fatal", "error", "warn", "info", "debug", "trace"});
     }
 
+    /**
+     * Families whose last label has a fixed, small value set and whose other labels are those of another family: their
+     * prototypes, one per value, are in the discovery rule of that family (the first element).
+     */
+    static final Map<String, String[]> JOINED_FAMILIES = new TreeMap<String, String[]>();
+
+    static {
+        JOINED_FAMILIES.put("job.step.items",
+            new String[]{"job.step.duration", "read", "written", "filtered", "skipped"});
+    }
+
     /** Every key of the bundled templates resolves with all built-in Modules (and optional Probe Groups) created. */
     @Test
     public void bundledTemplatesResolve() {
@@ -93,7 +104,8 @@ public class ZabbixTemplateKeysUnitTest {
     /**
      * Each Zabbix family of the golden files has, in both templates of its owner's file, its totals items and, when
      * it has labels, its discovery rule with one prototype per stat (a prototype key needs a macro), or for a family of
-     * {@code STATIC_FAMILIES} one item per stat and value instead of the rule; every file but those of {@code NO_KEYS}
+     * {@code STATIC_FAMILIES} one item per stat and value instead of the rule, or for a family of {@code JOINED_FAMILIES} one prototype per stat
+     * and value in the rule of the other family; every file but those of {@code NO_KEYS}
      * holds a family or Module key.
      */
     @Test
@@ -146,28 +158,41 @@ public class ZabbixTemplateKeysUnitTest {
             }
             return;
         }
+        String[] joined = JOINED_FAMILIES.get(fam.name);
+        String ruleKey = (joined != null ? joined[0] : fam.name) + ".discovery[]";
         Map<?, ?> rule = null;
         for (Map<?, ?> r : list(template.get("discovery_rules"))) {
-            if ((fam.name + ".discovery[]").equals(r.get("key"))) {
+            if (ruleKey.equals(r.get("key"))) {
                 rule = r;
             }
         }
         Set<String> prototypes = new HashSet<String>();
         if (rule == null) {
             if (fam.labels.length > 0) {
-                problems.add(where + fam.name + ".discovery[]: no such discovery rule");
+                problems.add(where + ruleKey + ": no such discovery rule");
             }
         } else {
             for (Map<?, ?> p : list(rule.get("item_prototypes"))) {
                 prototypes.add(String.valueOf(p.get("key")));
             }
         }
-        String args = join(FamilyKeys.macros(fam.labels), ",");
+        String[] macros = FamilyKeys.macros(fam.labels);
+        List<String> args = new ArrayList<String>();
+        if (joined == null) {
+            args.add(join(macros, ","));
+        } else {
+            for (String value : Arrays.copyOfRange(joined, 1, joined.length)) {
+                macros[macros.length - 1] = value;
+                args.add(join(macros, ","));
+            }
+        }
         for (String stat : fam.stats()) {
             checkItem(where, items, fam.name + "." + stat + "[]", problems);
-            String proto = fam.name + "." + stat + "[" + args + "]";
-            if (fam.labels.length > 0 && rule != null && !prototypes.contains(proto)) {
-                problems.add(where + proto + ": no such item prototype");
+            for (String a : args) {
+                String proto = fam.name + "." + stat + "[" + a + "]";
+                if (fam.labels.length > 0 && rule != null && !prototypes.contains(proto)) {
+                    problems.add(where + proto + ": no such item prototype");
+                }
             }
         }
     }

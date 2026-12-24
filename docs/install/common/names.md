@@ -25,7 +25,7 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `job.system`: the scheduler or batch framework that runs a job, the technology attribute of Trace Type `job`.
 
-* `job.name`: the name of the job, shown by zico for Trace Type `job`.
+* `job.name`: the name of the job, shown by zico for Trace Type `job` when there is no `job.step.name`.
 
 * `integration.endpoint`: the endpoint of an integration flow, shown by zico for Trace Type `integration`.
 
@@ -71,6 +71,28 @@ Attributes of a Span that are not OpenTelemetry names.
 * `job.quartz.concurrency_disallowed`: Quartz: whether concurrent executions of the job are disallowed.
 
 * `job.quartz.stateful`: Quartz: whether the job is stateful (Quartz 1.x).
+
+* `job.execution.id`: the id of the execution of a Spring Batch job, as in its job repository.
+
+* `job.status`: the final status of a Spring Batch job or step: `COMPLETED`, `FAILED`, `STOPPED` and the other values of `BatchStatus`.
+
+* `job.exit_status`: the exit code of a Spring Batch job or step, which the application can set.
+
+* `job.step.name`: the name of a step of a job, on the Span of the step, shown by zico for Trace Type `job`; also a label of the `job.step.*` metrics.
+
+* `job.step.read_count`: the items a Spring Batch step read.
+
+* `job.step.write_count`: the items the step wrote.
+
+* `job.step.filter_count`: the items the processor of the step filtered out.
+
+* `job.step.skip_count`: the items the step skipped after an error in reading, processing or writing.
+
+* `job.step.commit_count`: the transactions the step committed.
+
+* `job.step.rollback_count`: the transactions the step rolled back.
+
+* `job.step.item.outcome`: what became of the items of a step, a label of `job.step.items`: `read`, `written`, `filtered` or `skipped`.
 
 * `ldap.base_dn`: search base of an LDAP search (the distinguished name the search starts from), set on `db` Spans of LDAP searches only.
 
@@ -292,6 +314,8 @@ RSocket.
 
 * `job.system=spring.scheduling`: `job.system` of a run of a Spring `@Scheduled` method.
 
+* `job.system=spring.batch`: `job.system` of a run of a Spring Batch job or step.
+
 * `breaker.system=hystrix`: `breaker.system` of a Hystrix command.
 
 * `db.system.name=ldap`: the value of `db.system.name` on `db` Spans and metrics of LDAP calls (OpenTelemetry has no name for LDAP).
@@ -341,6 +365,10 @@ RSocket.
 * `job.duration`: the duration in seconds of jobs, by `job.system` and `job.name` (Zabbix family `job`).
 
 * `job.last_success.time`: when the last run of a job without an error ended, in seconds since 1970-01-01 UTC, by `job.system` and `job.name` (a gauge; Zabbix family `job.last_success.time`).
+
+* `job.step.duration`: the duration in seconds of the steps of jobs, by `job.name` and `job.step.name` (Zabbix family `job.step.duration`).
+
+* `job.step.items`: the items the steps of jobs handled (`{item}`), by `job.name`, `job.step.name` and `job.step.item.outcome` (a counter; Zabbix family `job.step.items`).
 
 * `jaxrs.server.request.duration`: the duration of a JAX-RS (Jersey, CXF REST) server request in seconds, per HTTP method; a histogram with an error count.
 
@@ -516,6 +544,10 @@ RSocket.
 
 * `job.last_success.time`: `job.last_success.time.value[<system>,<job>]` (metric `job.last_success.time`) and `job.last_success.time.discovery` (macros `{#SYSTEM}`, `{#NAME}`); template `zorka_jobs.yaml`.
 
+* `job.step.duration`: keys of `job.step.duration`: `job.step.duration.calls|errors|time|max|avg1|avg5|avg15|threads[<job>,<step>]`, `job.step.duration.discovery` (macros `{#JOB_NAME}`, `{#JOB_STEP_NAME}`); template `zorka_jobs.yaml`.
+
+* `job.step.items`: `job.step.items.count[<job>,<step>,<outcome>]` (metric `job.step.items`) and `job.step.items.discovery` (macros `{#JOB_NAME}`, `{#JOB_STEP_NAME}`, `{#JOB_STEP_ITEM_OUTCOME}`); template `zorka_jobs.yaml`.
+
 * `db.client`: keys of the metric `db.client.operation.duration`, labels `db.system.name`, `db.namespace`, `db.operation.name`, `db.collection.name`, `server.address` (`db.client.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<namespace>,<operation>,<collection>,<server>]`, `db.client.discovery` with macros `{#DB_SYSTEM_NAME}`, `{#DB_NAMESPACE}`, `{#DB_OPERATION_NAME}`, `{#DB_COLLECTION_NAME}`, `{#SERVER_ADDRESS}`); empty or missing arguments mean any; template `zorka_db.yaml`.
 
 * `db.client.returned_rows`: keys of `db.client.response.returned_rows` (a counter of rows): `db.client.returned_rows.count[<system>,<namespace>]`, `db.client.returned_rows.discovery`.
@@ -674,7 +706,7 @@ attributes its type is shown by, as listed below, is shown by its `app.operation
 
 * `websocket`: an inbound WebSocket message or STOMP dispatch; shown by `url.path`, else `messaging.destination.name`.
 
-* `job`: a scheduled or batch job; shown by `job.name`.
+* `job`: a scheduled or batch job, or a step of one; shown by `job.step.name`, else `job.name`.
 
 * `async`: work that finishes on another thread; shown by `code.function.name`.
 

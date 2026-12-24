@@ -188,7 +188,7 @@ zico:
       rpc:         { component: rpc,         render: [rpc.method, rpc.service, app.operation],                               icon: rpc }
       graphql:     { component: graphql,     render: [graphql.operation.name, graphql.operation.type, app.operation],        icon: graphql }
       websocket:   { component: websocket,   render: [url.path, messaging.destination.name, app.operation],                  icon: websocket }
-      job:         { component: job,         render: [job.name, app.operation],                                              icon: job }
+      job:         { component: job,         render: [job.step.name, job.name, app.operation],                               icon: job }
       async:       { component: async,       render: [code.function.name, app.operation],                                    icon: async }
       integration: { component: integration, render: [integration.endpoint, integration.route, app.operation],               icon: integration }
       mail:        { component: mail,        render: [mail.operation, app.operation],                                        icon: mail }

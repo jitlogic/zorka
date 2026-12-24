@@ -74,6 +74,7 @@ import com.jitlogic.zorka.instrument.servers.UndertowModule;
 import com.jitlogic.zorka.instrument.servers.WlsModule;
 import com.jitlogic.zorka.instrument.soap.SoapModule;
 import com.jitlogic.zorka.instrument.spring.async.AsyncModule;
+import com.jitlogic.zorka.instrument.spring.batch.BatchModule;
 import com.jitlogic.zorka.instrument.spring.cloud.CloudModule;
 import com.jitlogic.zorka.instrument.spring.integration.IntegrationModule;
 import com.jitlogic.zorka.instrument.spring.lifecycle.SpringLifecycleModule;
@@ -167,6 +168,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("servers/wls", "com.jitlogic.zorka.instrument.servers.WlsModule", ctx -> new WlsModule(ctx), "com.bea", "weblogic"),
             ModuleCatalog.entry("soap", "com.jitlogic.zorka.instrument.soap.SoapModule", ctx -> new SoapModule(ctx)),
             ModuleCatalog.entry("spring/async", "com.jitlogic.zorka.instrument.spring.async.AsyncModule", ctx -> new AsyncModule(ctx), "org.springframework.aop.interceptor", "org.springframework.scheduling.concurrent", "org.springframework.core.task"),
+            ModuleCatalog.entry("spring/batch", "com.jitlogic.zorka.instrument.spring.batch.BatchModule", ctx -> new BatchModule(ctx), "org.springframework.batch"),
             ModuleCatalog.entry("spring/cloud", "com.jitlogic.zorka.instrument.spring.cloud.CloudModule", ctx -> new CloudModule(ctx), "feign", "org.springframework.cloud.openfeign", "org.springframework.cloud.stream"),
             ModuleCatalog.entry("spring/integration", "com.jitlogic.zorka.instrument.spring.integration.IntegrationModule", ctx -> new IntegrationModule(ctx), "org.springframework.integration"),
             ModuleCatalog.entry("spring/lifecycle", "com.jitlogic.zorka.instrument.spring.lifecycle.SpringLifecycleModule", ctx -> new SpringLifecycleModule(ctx), "org.springframework.boot"),

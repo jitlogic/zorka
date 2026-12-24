@@ -81,6 +81,20 @@ public class BuiltinModulesUnitTest {
         assertFalse(fires(scheduling, "org.springframework.cache.Cache"));
     }
 
+    @Test
+    public void batchTriggerFiresOnSpringBatchOnly() {
+        ModuleCatalog.Entry batch = null;
+        for (ModuleCatalog.Entry e : BuiltinModules.catalog().entries()) {
+            if ("spring/batch".equals(e.id())) {
+                batch = e;
+            }
+        }
+        assertNotNull("spring/batch must be in the built-in catalog", batch);
+
+        assertTrue(fires(batch, "org.springframework.batch.core.job.AbstractJob"));
+        assertFalse(fires(batch, "org.springframework.boot.batch.autoconfigure.BatchAutoConfiguration"));
+    }
+
     // Same test as ModuleRegistry.probe: a class matches an entry when one of its triggers is a prefix of the class name.
     private static boolean fires(ModuleCatalog.Entry entry, String className) {
         for (String prefix : entry.triggers()) {

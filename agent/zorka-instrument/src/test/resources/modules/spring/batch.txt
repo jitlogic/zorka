@@ -1,0 +1,43 @@
+group jobs optional=no enabled=yes
+metric call job.duration unit=s zabbix=job labels=job.system,job.name group=jobs
+metric call job.step.duration unit=s zabbix=job.step.duration labels=job.name,job.step.name group=jobs
+metric counter job.step.items unit={item} zabbix=job.step.items labels=job.name,job.step.name,job.step.item.outcome group=jobs
+metric gauge job.last_success.time unit=s zabbix=job.last_success.time labels=job.system,job.name group=jobs
+requires tracer
+sdef BATCH_JOB chain ENTER: ConstValProcessor{dst="JOB_SYSTEM", val="spring.batch"} | custom | custom | LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="job"}, TraceAttrProcessor{attrs={}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"job.system"="JOB_SYSTEM"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"job.name"="JOB_NAME"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"job.execution.id"="JOB_ID"}, traceId="<null>", type=1}, DTraceInputProcessor{addFlags=5242880, defFlags=65536}]}
+sdef BATCH_JOB chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"} | SpyFlagsProcessor{error=true}
+sdef BATCH_JOB chain RETURN: LogicalFilterProcessor{mode=0, processors=[custom, custom, TraceAttrProcessor{attrs={"job.status"="JOB_STATUS"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"job.exit_status"="JOB_EXIT_STATUS"}, traceId="<null>", type=1}, LogicalFilterProcessor{mode=0, processors=[custom, TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}, SpyFlagsProcessor{error=true}]}]} | LogicalFilterProcessor{mode=0, processors=[custom, custom]}
+sdef BATCH_JOB chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["JOB_SYSTEM", "JOB_NAME"], timeField="T"}
+sdef BATCH_JOB group jobs
+sdef BATCH_JOB match 500: org.springframework.batch.core.job.AbstractJob/execute  (Lorg/springframework/batch/core/JobExecution;)V, [a=0x0001,f=0x0019]
+sdef BATCH_JOB match 500: org.springframework.batch.core.job.AbstractJob/execute  (Lorg/springframework/batch/core/job/JobExecution;)V, [a=0x0001,f=0x0019]
+sdef BATCH_JOB probe ENTER SpyArgProbe(EXECUTION, 1)
+sdef BATCH_JOB probe ENTER SpyTimeProbe(T1)
+sdef BATCH_JOB probe ERROR SpyReturnProbe(ERR)
+sdef BATCH_JOB probe ERROR SpyTimeProbe(T2)
+sdef BATCH_JOB probe RETURN SpyTimeProbe(T2)
+sdef BATCH_STEP chain ENTER: ConstValProcessor{dst="JOB_SYSTEM", val="spring.batch"} | custom | custom | LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="job"}, TraceAttrProcessor{attrs={}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"job.system"="JOB_SYSTEM"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"job.name"="JOB_NAME"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"job.step.name"="STEP_NAME"}, traceId="<null>", type=1}, DTraceInputProcessor{addFlags=5242880, defFlags=65536}]}
+sdef BATCH_STEP chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"} | SpyFlagsProcessor{error=true}
+sdef BATCH_STEP chain RETURN: LogicalFilterProcessor{mode=0, processors=[custom, custom, TraceAttrProcessor{attrs={"job.status"="JOB_STATUS"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"job.exit_status"="JOB_EXIT_STATUS"}, traceId="<null>", type=1}, LogicalFilterProcessor{mode=0, processors=[custom, TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}, SpyFlagsProcessor{error=true}]}]} | custom | custom | custom | custom | custom | custom | TraceAttrProcessor{attrs={"job.step.read_count"="READ_COUNT"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"job.step.write_count"="WRITE_COUNT"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"job.step.filter_count"="FILTER_COUNT"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"job.step.skip_count"="SKIP_COUNT"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"job.step.commit_count"="COMMIT_COUNT"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"job.step.rollback_count"="ROLLBACK_COUNT"}, traceId="<null>", type=1}
+sdef BATCH_STEP chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["JOB_NAME", "STEP_NAME"], timeField="T"} | custom | custom | custom | custom
+sdef BATCH_STEP group jobs
+sdef BATCH_STEP match 500: org.springframework.batch.core.step.AbstractStep/execute  (Lorg/springframework/batch/core/StepExecution;)V, [a=0x0001,f=0x0019]
+sdef BATCH_STEP match 500: org.springframework.batch.core.step.AbstractStep/execute  (Lorg/springframework/batch/core/step/StepExecution;)V, [a=0x0001,f=0x0019]
+sdef BATCH_STEP probe ENTER SpyArgProbe(EXECUTION, 1)
+sdef BATCH_STEP probe ENTER SpyTimeProbe(T1)
+sdef BATCH_STEP probe ERROR SpyReturnProbe(ERR)
+sdef BATCH_STEP probe ERROR SpyTimeProbe(T2)
+sdef BATCH_STEP probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.misc.CarrierThread/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger org.springframework.batch

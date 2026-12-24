@@ -29,6 +29,17 @@ job.quartz.persist_data
 job.quartz.volatile
 job.quartz.concurrency_disallowed
 job.quartz.stateful
+job.execution.id
+job.status
+job.exit_status
+job.step.name
+job.step.read_count
+job.step.write_count
+job.step.filter_count
+job.step.skip_count
+job.step.commit_count
+job.step.rollback_count
+job.step.item.outcome
 breaker.group
 ldap.base_dn
 db.response.affected_rows
@@ -140,6 +151,7 @@ rpc.system=ejb
 rpc.system=rsocket
 job.system=quartz
 job.system=spring.scheduling
+job.system=spring.batch
 breaker.system=hystrix
 db.system.name=ldap
 db.system.name=sap.ase
@@ -164,6 +176,8 @@ breaker.system=resilience4j
 jvm.thread.started
 job.duration
 job.last_success.time
+job.step.duration
+job.step.items
 zorka.tag.duration
 jaxrs.server.request.duration
 soap.server.request.duration
@@ -250,6 +264,8 @@ rpc.server
 rpc.client
 job
 job.last_success.time
+job.step.duration
+job.step.items
 db.client
 db.client.returned_rows
 db.client.connection

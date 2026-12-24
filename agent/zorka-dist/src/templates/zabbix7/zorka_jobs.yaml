@@ -1,4 +1,4 @@
-# Zorka agent templates for Zabbix 7.0: Probe Group jobs, Zabbix families job and job.last_success.time.
+# Zorka agent templates for Zabbix 7.0: Probe Group jobs, Zabbix families job, job.last_success.time, job.step.duration and job.step.items.
 zabbix_export:
   version: '7.0'
   template_groups:
@@ -8,7 +8,7 @@ zabbix_export:
   - uuid: 9be54f3438a04220b46c70e6978de6a4
     template: Zorka jobs
     name: Zorka jobs
-    description: 'Scheduled and batch jobs (Probe Group jobs): Zabbix families job and job.last_success.time. Passive checks: link either this template or "Zorka jobs active", never both.'
+    description: 'Scheduled and batch jobs (Probe Group jobs): Zabbix families job, job.last_success.time, job.step.duration and job.step.items. Passive checks: link either this template or "Zorka jobs active", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -59,6 +59,52 @@ zabbix_export:
       history: 10d
       value_type: FLOAT
       description: 'The sum of the times of all jobs, which says nothing: use the items of each job.'
+    - uuid: 0c5ee4e4c91f40f3b6fd20523e2c6269
+      name: job step calls
+      key: job.step.duration.calls[]
+      history: 10d
+    - uuid: 4342f8ea602b4afcbdc87ad97d5ca3a2
+      name: job step errors
+      key: job.step.duration.errors[]
+      history: 10d
+    - uuid: 18fb8015b3774a94871bcc79c5ba9b55
+      name: job step total time
+      key: job.step.duration.time[]
+      history: 10d
+      units: ms
+    - uuid: 5b6edfd361c64ed09c94f27b2f8cc1a6
+      name: job step max time
+      key: job.step.duration.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 902da92a4a6e4643b74eb2a5c8d92ec6
+      name: job step average time (1 min)
+      key: job.step.duration.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 0923bf2a3438413cb6bf06578f1e375d
+      name: job step average time (5 min)
+      key: job.step.duration.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: eab561ab264f41969478a91364d205de
+      name: job step average time (15 min)
+      key: job.step.duration.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: b97bce3033f84145aed9e56313d123dc
+      name: job step peak threads
+      key: job.step.duration.threads[]
+      history: 10d
+    - uuid: 94546ef187c9428a91e2853c7dc91701
+      name: job step items
+      key: job.step.items.count[]
+      history: 10d
+      description: 'The sum over all outcomes: an item that was read and written counts twice.'
     discovery_rules:
     - uuid: 87f85af2ccd54a3384e3a4a7b8950c17
       name: job discovery
@@ -122,10 +168,74 @@ zabbix_export:
         value_type: FLOAT
         units: unixtime
         description: 'End of the last run of the job without an error.'
+    - uuid: 60c7282849f54697bbbff4068f9c0723
+      name: job.step.duration discovery
+      key: job.step.duration.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of job.step.duration: job.name, job.step.name. The items of a step are in job.step.items.'
+      item_prototypes:
+      - uuid: 4458ca55bd404caeaef47c7905e48118
+        name: job step calls {#JOB_NAME} {#JOB_STEP_NAME}
+        key: job.step.duration.calls[{#JOB_NAME},{#JOB_STEP_NAME}]
+        history: 10d
+      - uuid: a2d6fa90cc004b758316f776ec91cf3c
+        name: job step errors {#JOB_NAME} {#JOB_STEP_NAME}
+        key: job.step.duration.errors[{#JOB_NAME},{#JOB_STEP_NAME}]
+        history: 10d
+      - uuid: 56f43d2cc0c246da91d1042c8089e541
+        name: job step total time {#JOB_NAME} {#JOB_STEP_NAME}
+        key: job.step.duration.time[{#JOB_NAME},{#JOB_STEP_NAME}]
+        history: 10d
+        units: ms
+      - uuid: ad6a3cf4098b463ea349ab288e274d4d
+        name: job step max time {#JOB_NAME} {#JOB_STEP_NAME}
+        key: job.step.duration.max[{#JOB_NAME},{#JOB_STEP_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 16a409f86a5a47268f4b5d785621f146
+        name: job step average time (1 min) {#JOB_NAME} {#JOB_STEP_NAME}
+        key: job.step.duration.avg1[{#JOB_NAME},{#JOB_STEP_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: c3a92f78bfb440c2b853787b1270511f
+        name: job step average time (5 min) {#JOB_NAME} {#JOB_STEP_NAME}
+        key: job.step.duration.avg5[{#JOB_NAME},{#JOB_STEP_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 74302c82911c4701a75f76feea674e65
+        name: job step average time (15 min) {#JOB_NAME} {#JOB_STEP_NAME}
+        key: job.step.duration.avg15[{#JOB_NAME},{#JOB_STEP_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: caebb6b0338e4d45a274f2688bdeb453
+        name: job step peak threads {#JOB_NAME} {#JOB_STEP_NAME}
+        key: job.step.duration.threads[{#JOB_NAME},{#JOB_STEP_NAME}]
+        history: 10d
+      - uuid: 9db1933848cc413b9ea56f4cdc688d08
+        name: job step items read {#JOB_NAME} {#JOB_STEP_NAME}
+        key: job.step.items.count[{#JOB_NAME},{#JOB_STEP_NAME},read]
+        history: 10d
+      - uuid: 8e85fe22b9ad40c1926e44db55b38bc7
+        name: job step items written {#JOB_NAME} {#JOB_STEP_NAME}
+        key: job.step.items.count[{#JOB_NAME},{#JOB_STEP_NAME},written]
+        history: 10d
+      - uuid: 9a55ace30ec949878bb6ccb77e082fcf
+        name: job step items filtered {#JOB_NAME} {#JOB_STEP_NAME}
+        key: job.step.items.count[{#JOB_NAME},{#JOB_STEP_NAME},filtered]
+        history: 10d
+      - uuid: f42b95726b45402696d3d6a4e864a48b
+        name: job step items skipped {#JOB_NAME} {#JOB_STEP_NAME}
+        key: job.step.items.count[{#JOB_NAME},{#JOB_STEP_NAME},skipped]
+        history: 10d
   - uuid: e4783ca5251d4a8cac1c5a82dcb078f1
     template: Zorka jobs active
     name: Zorka jobs active
-    description: 'Scheduled and batch jobs (Probe Group jobs): Zabbix families job and job.last_success.time. Active checks: link either this template or "Zorka jobs", never both.'
+    description: 'Scheduled and batch jobs (Probe Group jobs): Zabbix families job, job.last_success.time, job.step.duration and job.step.items. Active checks: link either this template or "Zorka jobs", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -185,6 +295,61 @@ zabbix_export:
       history: 10d
       value_type: FLOAT
       description: 'The sum of the times of all jobs, which says nothing: use the items of each job.'
+    - uuid: 43df46ecb6e8421880a65de3f91e6105
+      name: job step calls
+      type: ZABBIX_ACTIVE
+      key: job.step.duration.calls[]
+      history: 10d
+    - uuid: 4ec2cbc2a9f245baa11c095e1abd2378
+      name: job step errors
+      type: ZABBIX_ACTIVE
+      key: job.step.duration.errors[]
+      history: 10d
+    - uuid: a12321b63c11472e8076920a10c8d96a
+      name: job step total time
+      type: ZABBIX_ACTIVE
+      key: job.step.duration.time[]
+      history: 10d
+      units: ms
+    - uuid: bfc884e433b74f89bd01a929c333efee
+      name: job step max time
+      type: ZABBIX_ACTIVE
+      key: job.step.duration.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 53f6d35f93864f0e819e4fb35da7d977
+      name: job step average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: job.step.duration.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: e33ebff489574f64a2bee3f9d464a0df
+      name: job step average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: job.step.duration.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 8be4297f07d84653b312297d4e499945
+      name: job step average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: job.step.duration.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: de437af93a3f442f8591a64490a43ce2
+      name: job step peak threads
+      type: ZABBIX_ACTIVE
+      key: job.step.duration.threads[]
+      history: 10d
+    - uuid: 76e85e1441324b1db069d35744bcec24
+      name: job step items
+      type: ZABBIX_ACTIVE
+      key: job.step.items.count[]
+      history: 10d
+      description: 'The sum over all outcomes: an item that was read and written counts twice.'
     discovery_rules:
     - uuid: 3e978f5c9a784fbd874f6f27cd09ea1d
       name: job discovery
@@ -259,3 +424,80 @@ zabbix_export:
         value_type: FLOAT
         units: unixtime
         description: 'End of the last run of the job without an error.'
+    - uuid: 1d3abeb2fe16415799860caf854166b5
+      name: job.step.duration discovery
+      type: ZABBIX_ACTIVE
+      key: job.step.duration.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of job.step.duration: job.name, job.step.name. The items of a step are in job.step.items.'
+      item_prototypes:
+      - uuid: c243b086704e4b108a6a82ba0d790880
+        name: job step calls {#JOB_NAME} {#JOB_STEP_NAME}
+        type: ZABBIX_ACTIVE
+        key: job.step.duration.calls[{#JOB_NAME},{#JOB_STEP_NAME}]
+        history: 10d
+      - uuid: 78698bc000ae441694cd1eb7a0ad8a21
+        name: job step errors {#JOB_NAME} {#JOB_STEP_NAME}
+        type: ZABBIX_ACTIVE
+        key: job.step.duration.errors[{#JOB_NAME},{#JOB_STEP_NAME}]
+        history: 10d
+      - uuid: 846812095edb4846b0583c6f7c05e8c8
+        name: job step total time {#JOB_NAME} {#JOB_STEP_NAME}
+        type: ZABBIX_ACTIVE
+        key: job.step.duration.time[{#JOB_NAME},{#JOB_STEP_NAME}]
+        history: 10d
+        units: ms
+      - uuid: 72b5b75acb61469ca329cff4ddde5cb1
+        name: job step max time {#JOB_NAME} {#JOB_STEP_NAME}
+        type: ZABBIX_ACTIVE
+        key: job.step.duration.max[{#JOB_NAME},{#JOB_STEP_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 5500ceafdeba4064bbc83a22b850895b
+        name: job step average time (1 min) {#JOB_NAME} {#JOB_STEP_NAME}
+        type: ZABBIX_ACTIVE
+        key: job.step.duration.avg1[{#JOB_NAME},{#JOB_STEP_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 64b57715c6654f1ca641ad2daf3f3ebd
+        name: job step average time (5 min) {#JOB_NAME} {#JOB_STEP_NAME}
+        type: ZABBIX_ACTIVE
+        key: job.step.duration.avg5[{#JOB_NAME},{#JOB_STEP_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: faf4a5564b0e4fd1812baed877250835
+        name: job step average time (15 min) {#JOB_NAME} {#JOB_STEP_NAME}
+        type: ZABBIX_ACTIVE
+        key: job.step.duration.avg15[{#JOB_NAME},{#JOB_STEP_NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 25ddfa8fed2a4ca195ce2fbeb02b4d14
+        name: job step peak threads {#JOB_NAME} {#JOB_STEP_NAME}
+        type: ZABBIX_ACTIVE
+        key: job.step.duration.threads[{#JOB_NAME},{#JOB_STEP_NAME}]
+        history: 10d
+      - uuid: f56167cfdf714a02a98501733557d815
+        name: job step items read {#JOB_NAME} {#JOB_STEP_NAME}
+        type: ZABBIX_ACTIVE
+        key: job.step.items.count[{#JOB_NAME},{#JOB_STEP_NAME},read]
+        history: 10d
+      - uuid: 6e45756658b848e68e71938061309b52
+        name: job step items written {#JOB_NAME} {#JOB_STEP_NAME}
+        type: ZABBIX_ACTIVE
+        key: job.step.items.count[{#JOB_NAME},{#JOB_STEP_NAME},written]
+        history: 10d
+      - uuid: 25e60982832048739d53699751873b20
+        name: job step items filtered {#JOB_NAME} {#JOB_STEP_NAME}
+        type: ZABBIX_ACTIVE
+        key: job.step.items.count[{#JOB_NAME},{#JOB_STEP_NAME},filtered]
+        history: 10d
+      - uuid: 3d91d88b5357464ab65beef169bd24c9
+        name: job step items skipped {#JOB_NAME} {#JOB_STEP_NAME}
+        type: ZABBIX_ACTIVE
+        key: job.step.items.count[{#JOB_NAME},{#JOB_STEP_NAME},skipped]
+        history: 10d
