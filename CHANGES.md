@@ -287,6 +287,9 @@ Zorka 3.0.0 (unreleased)
   7.8 and Jedis 4.3 to 8.0 is one `db` Span (an Async Span under Lettuce) and one call of `db.client.operation.duration`,
   every pipeline of Jedis and of Spring Data Redis one `BATCH` Span; gauges, wait times and timeouts of Jedis pools
   (`db.client.connection.*`, in `zorka_db.yaml`); keys, values and messages of error replies are never recorded;
+* Probe Group `redis` also traces the listeners of Spring Data Redis 3.0 to 4.2: one `db` Span per pub/sub message
+  (`pubsub.message`) and per stream record (`stream.message`), a Root Span on the listener's thread,
+  with the listener in `code.function.name`; channels, stream keys and payloads are never read;
 * new Module `db/mongodb` with Probe Group `mongodb` (key `mongodb.instrument`, default yes): every command of the MongoDB
   driver 4.8 to 5.13 (sync and reactive) is one `db` Span and one call of `db.client.operation.duration`, with the Spring
   Data MongoDB template method in `spring.data.operation`; gauges and checkout timeouts of the connection pools

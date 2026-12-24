@@ -6,10 +6,12 @@ import java.lang.reflect.Method;
 public class HandlerMethod {
 
     private final Object bean;
+    private final Class<?> beanType;
     private final Method method;
 
     public HandlerMethod(Object bean, Method method) {
         this.bean = bean;
+        this.beanType = bean.getClass();
         this.method = method;
     }
 
@@ -22,6 +24,6 @@ public class HandlerMethod {
     }
 
     public Class<?> getBeanType() {
-        return bean.getClass();
+        return beanType;
     }
 }

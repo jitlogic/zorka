@@ -2,7 +2,7 @@
 layout: docs
 title: "Probe Group redis"
 short: "redis"
-comment: "Lettuce and Jedis commands, Spring Data Redis pipelines, Jedis pools"
+comment: "Lettuce and Jedis commands, Spring Data Redis pipelines and listeners, Jedis pools"
 doc-level: 3
 doc-idx-1: 10
 doc-idx-2: 60
@@ -19,11 +19,16 @@ A Lettuce command completes on the client's own thread, so its Span is an Async 
 current when the command was handed to the connection, ended when the client has the reply or the error. The Span of a
 Jedis command is an ordinary synchronous one.
 
+Each message that a listener container of Spring Data Redis delivers to a pub/sub `MessageListener` or to a stream
+`StreamListener` is one more `db` Span, on the listener's thread: a Root Span there, with the Redis commands of the
+listener as its children. The Probes only observe: they change no message, listener, subscription or acknowledgement
+and send no command.
+
 ## Key and default
 
 - Key `redis.instrument`, default yes; the group is not optional, so `instrument.optional` does not apply. With `redis.instrument = no` no Probe of the group is registered and its metrics are not exported.
 - No data options: keys, values, arguments, channel names and replies are never read, and `sql.params` does not apply. No obsolete keys.
-- With `tracer = no` the Lettuce Probes are not registered (the duration of a Lettuce command is that of its Span; one line in the log says so). The metrics of Jedis commands, of pipelines and of pools stay.
+- With `tracer = no` the Lettuce Probes are not registered (the duration of a Lettuce command is that of its Span; one line in the log says so). The listener Probes are not registered either. The metrics of Jedis commands, of pipelines and of pools stay.
 
 ## Libraries and Boot lines
 
@@ -42,23 +47,30 @@ Jedis command is an ordinary synchronous one.
 - Probe `JEDIS_TX`: hooks `exec` and `discard` of `redis.clients.jedis.Transaction` and `TransactionBase`: one Span for the transaction.
 - Probe `JEDIS_PIPELINE`: hooks `sync` and `syncAndReturnAll` of `redis.clients.jedis.Pipeline`: one `BATCH` Span for the queued commands; an empty pipeline gives none.
 - Probe `DATA_REDIS_PIPELINE`: hooks the public `executePipelined` methods of `org.springframework.data.redis.core.RedisTemplate`: one `BATCH` Span, only for the outermost pipeline of a thread (re-entry guard `redis.pipeline`, shared with `JEDIS_PIPELINE`).
+- Probe `REDIS_PUBSUB_LISTENER`: hooks `org.springframework.data.redis.listener.RedisMessageListenerContainer#processMessage`: one Span per message and listener. Only the outermost listener call of a thread counts (re-entry guard `redis.listener`, shared with `REDIS_STREAM_LISTENER`).
+- Probe `REDIS_STREAM_LISTENER`: hooks `onMessage` of every class that implements `org.springframework.data.redis.stream.StreamListener`: one Span per record.
+- Probe `REDIS_PUBSUB_ERROR`: hooks `handleListenerException` of `RedisMessageListenerContainer` and of `org.springframework.data.redis.listener.adapter.MessageListenerAdapter`, where Spring handles the errors of pub/sub listeners; marks the open listener Span as an error and begins none.
 - Probe `JEDIS_POOL`: hooks the constructors of `redis.clients.jedis.util.Pool`; tracks the pool in the pool gauges.
 - Probe `JEDIS_BORROW`: hooks `redis.clients.jedis.util.Pool#getResource`; records the wait time of the borrow and whether it timed out.
 
 ## Trace Types and attributes
 
-- Trace Type `db`; technology attribute `db.system.name` (always `redis`); `span.kind` `CLIENT` with `tracer.distributed = yes`; the agent attributes (`agent.attrs.*`, e.g. `local.service`). Names are described in `install/common/names.md`.
-- Attribute `db.operation.name`: the command as sent, in upper case (`GET`, `FT.SEARCH`); `BATCH` for a pipeline, `other` when it is not known.
+- Trace Type `db`; technology attribute `db.system.name` (always `redis`); `span.kind` `CLIENT`, for a listener Span `CONSUMER`, with `tracer.distributed = yes`; the agent attributes (`agent.attrs.*`, e.g. `local.service`). Names are described in `install/common/names.md`.
+- Attribute `db.operation.name`: the command as sent, in upper case (`GET`, `FT.SEARCH`); `BATCH` for a pipeline, `other` when it is not known. For a listener Span `pubsub.message` (channel and pattern subscriptions) or `stream.message` (stream record).
+- Attribute `code.function.name`, on listener Spans: the class and method that handle the message, `<listener class>.onMessage`; for a `MessageListenerAdapter` the class and method of its delegate, for an `@RedisListener` method the bean class and the method. A pub/sub listener given as a lambda is named by the class that holds it.
 - Attribute `db.operation.batch.size`: the number of commands of a pipeline of two or more.
 - Attribute `db.namespace`: the database index of a Lettuce connection. Never set for Jedis.
 - Attributes `server.address` and `server.port`: the server the connection was made to; absent for Lettuce cluster connections, for a Jedis socket factory of the application and on the pipeline Span of Spring Data Redis.
-- Attribute `error.type`: the class name of the exception, on a failed command.
+- Attribute `error.type`: the class name of the exception, on a failed command or listener call; for the error of an adapter's delegate the class of the exception the delegate threw.
 - Attribute `db.response.status_code`: the first word of an error reply, such as `ERR`, `WRONGTYPE` or `NOSCRIPT`.
 - Attribute `db.query.text` is never set: a Redis command line carries keys and values.
 - The messages of `RedisCommandExecutionException` (Lettuce) and `JedisDataException` (Jedis), their subclasses and the exceptions that wrap them are left out of every trace, also with `redis.instrument = no`, because an error reply repeats arguments of the command. Class, stack and status code stay.
+- The message of Spring's `RedisListenerExecutionFailedException` is left out in the same way, because it can hold the payload and the channel.
+- Channel names, patterns, stream keys, record ids, message bodies and record fields are never read.
 
 ## Metrics
 
+- The listener Probes have no metric.
 - Metric `db.client.operation.duration` (seconds, per command or pipeline; shared with the other database groups): Prometheus `db_client_operation_duration_seconds` with labels `db_system_name` (`redis`), `db_namespace` (Lettuce), `db_operation_name`, `server_address` and `error_type` for failed commands.
 - Its Zabbix keys: `db.client.calls[redis,{namespace},{operation},,{server}]`, `db.client.errors`, `db.client.time`, `db.client.max`, `db.client.avg1`, `db.client.avg5`, `db.client.avg15` and `db.client.threads` with the same arguments, and `db.client.discovery[]`, LLD macros `{#DB_SYSTEM_NAME}`, `{#DB_NAMESPACE}`, `{#DB_OPERATION_NAME}`, `{#DB_COLLECTION_NAME}`, `{#SERVER_ADDRESS}`; missing trailing arguments mean any, for example `db.client.calls[redis]`.
 - Jedis pools are named by the `name` of their JMX registration (`pool`, `pool1`, …), or `jedis-{n}` in the order of construction when they have none. The name is the label `db_client_connection_pool_name` and the LLD macro `{#NAME}`.
@@ -83,5 +95,10 @@ Jedis command is an ordinary synchronous one.
 - Lettuce commands beyond `tracer.async.max` open ones, as in a very wide pipeline, are neither traced nor counted. A command without reply for `tracer.async.timeout` loses its Span.
 - A Lettuce command that is cancelled is counted without `error.type`.
 - A Jedis pool that checks its idle connections makes a `PING` Span for each check.
+- A stream listener given as a lambda or a method reference has no Span: the JVM does not let an agent instrument its class.
+- No listener Span for the reactive `StreamReceiver` and `ReactiveRedisMessageListenerContainer`, nor for the pub/sub listeners of Lettuce and Jedis themselves (`RedisPubSubListener`, `JedisPubSub`).
+- A listener Span does not tell a pattern subscription from a channel subscription.
+- A listener Span has no link to the publisher: Redis messages carry no headers.
+- An error of an `@RedisListener` method (Boot 4.1 and later) does not mark its Span: Spring logs it in place.
 - Only Jedis pools have pool metrics, not the commons-pool2 pool of Lettuce connections.
 - Unsupported backends: none; see `docs/UNSUPPORTED_BACKENDS.md`.

@@ -23,11 +23,13 @@ import com.jitlogic.zorka.instrument.agent.TracerModule;
 
 /**
  * Redis clients (Module {@code db/redis}, Probe Group {@code redis}): a {@code db} Span per command of Lettuce
- * ({@link LettuceProbes}) and of Jedis ({@link JedisProbes}), and one per pipeline of Spring Data Redis
- * ({@link SpringDataRedisProbes}). Keys, values, arguments and replies are never read.
+ * ({@link LettuceProbes}) and of Jedis ({@link JedisProbes}), one per pipeline of Spring Data Redis
+ * ({@link SpringDataRedisProbes}) and one per message of its listeners ({@link RedisListenerProbes}). Keys, values,
+ * arguments, replies, channels and messages are never read.
  *
  * <p>An error reply repeats arguments of the command in its message, so the tracer leaves out the messages of the
- * clients' error reply exceptions ({@link RedisCalls#isErrorReply}), also with the group switched off.</p>
+ * clients' error reply exceptions ({@link RedisCalls#isErrorReply}), and those of a listener adapter's exception,
+ * which can hold the payload ({@link RedisListenerProbes#isListenerWrapper}), also with the group switched off.</p>
  */
 public class RedisModule extends AgentModule {
 
@@ -38,12 +40,14 @@ public class RedisModule extends AgentModule {
         super(ctx);
         TracerModule tm = ctx.require(TracerModule.class);
         tm.hideMessagesIf(RedisCalls::isErrorReply);
+        tm.hideMessagesIf(RedisListenerProbes::isListenerWrapper);
         ProbeGroup group = ctx.group(GROUP);
         RedisCalls calls = new RedisCalls(ctx, tm, group.metrics());
         if (tm.traceEnabled()) {
             new LettuceProbes(ctx, tm, calls).register(group);
+            new RedisListenerProbes(ctx, tm).register(group);
         } else {
-            ctx.log().info("Lettuce Probes need the tracer (tracer = yes): none registered.");
+            ctx.log().info("Lettuce and listener Probes need the tracer (tracer = yes): none registered.");
         }
         new JedisProbes(ctx, calls).register(group);
         new SpringDataRedisProbes(ctx, tm, calls).register(group);

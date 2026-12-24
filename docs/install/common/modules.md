@@ -236,8 +236,8 @@ Module Triggers: `io.r2dbc`, `io.asyncer.r2dbc`, `org.mariadb.r2dbc`, `oracle.r2
 options: [r2dbc](../probes/r2dbc.md);
 
 * `db/redis` - Redis: commands of Lettuce and Jedis and pipelines of Spring Data Redis as `db` Spans and `db.client.*`
-metrics, with gauges of Jedis pools (Probe Group `redis`); Module Triggers: `io.lettuce.core`, `redis.clients.jedis`,
-`org.springframework.data.redis`; options: [redis](../probes/redis.md);
+metrics, a `db` Span per message of Spring Data Redis pub/sub and stream listeners, with gauges of Jedis pools (Probe
+Group `redis`); Module Triggers: `io.lettuce.core`, `redis.clients.jedis`, `org.springframework.data.redis`; options: [redis](../probes/redis.md);
 
 * `db/springdata` - Spring Data: a `db` Span and a duration per synchronous repository call of any store, a count of
 reactive repository calls, Data JDBC aggregate operations, the repository of a Data REST request (Probe Group
