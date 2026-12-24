@@ -22,7 +22,7 @@ import org.junit.Test;
 
 import java.io.IOException;
 
-/** What Module {@code jdbc} registers with and without {@code jdbc.rows} and {@code sql.params}. */
+/** What Module {@code jdbc} registers with and without {@code jdbc.rows}, {@code jdbc.pool} and {@code sql.params}. */
 public class JdbcGroupsGoldenUnitTest {
 
     private static void check(String name) throws IOException {
@@ -52,5 +52,10 @@ public class JdbcGroupsGoldenUnitTest {
     @Test
     public void paramsOn() throws IOException {
         check("params-on");
+    }
+
+    @Test
+    public void poolOff() throws IOException {
+        check("pool-off");
     }
 }

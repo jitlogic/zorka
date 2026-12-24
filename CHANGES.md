@@ -210,6 +210,9 @@ Zorka 3.0.0 (unreleased)
 * new Optional Probe Group `jdbc.rows` (key `jdbc.rows.instrument`, default no): a fetch Span per result set with
   `db.response.returned_rows`, and the counter `db.client.response.returned_rows` (Zabbix family
   `db.client.returned_rows`, template `zorka_db.yaml`);
+* new Probe Group `jdbc.pool` (key `jdbc.pool.instrument`, default yes): connections used, idle, maximum, minimum and
+  pending, borrow wait time and timeouts of the pools HikariCP, DBCP2, Tomcat JDBC, UCP and Vibur, as
+  `db.client.connection.*` (template `zorka_db.yaml`);
 * new Probe Group `async` (Module `spring/async`, key `async.instrument`): Spring `@Async` calls (Spring Framework 6.0 to
   7.1) are `async` child Spans of the Span that made them, on any executor and on virtual threads, with the method, the
   executor and the queue wait; `Tracer.resume` and `resumeContext` got options for the queue wait and for a hand-off that

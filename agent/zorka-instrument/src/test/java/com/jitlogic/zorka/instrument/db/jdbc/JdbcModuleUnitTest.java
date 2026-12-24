@@ -327,7 +327,7 @@ public class JdbcModuleUnitTest {
 
     @Test
     public void groupOffRegistersNoProbeAndNoMetric() {
-        start("jdbc.instrument", "no", "sql.tags", "yes");
+        start("jdbc.instrument", "no", "jdbc.pool.instrument", "no", "sql.tags", "yes");
         assertTrue(f.sdefs().keySet().toString(), f.sdefs().isEmpty());
         assertNull(f.agent().getZabbixKeyRegistry().lookup("db.client.calls"));
         assertNull(f.agent().getZabbixKeyRegistry().lookup("zorka.tag.calls"));
@@ -335,7 +335,8 @@ public class JdbcModuleUnitTest {
 
     @Test
     public void elevenProbes() {
-        start();
+        // the Probes of group jdbc; those of jdbc.pool are in JdbcPoolUnitTest
+        start("jdbc.pool.instrument", "no");
         assertEquals(new TreeSet<String>(Arrays.asList("JDBC_EXEC_SQL", "JDBC_EXEC", "JDBC_EXEC_BATCH", "JDBC_ADD_BATCH",
             "JDBC_ADD_BATCH_SQL", "JDBC_CLEAR_BATCH", "JDBC_TX", "JDBC_PREPARE", "JDBC_CREATE_STMT", "JDBC_CONNECT",
             "JDBC_DS_CONNECT")), new TreeSet<String>(f.sdefs().keySet()));

@@ -1,10 +1,77 @@
 prop tracer = yes
 prop instrument.optional = yes
 prop jdbc.rows.instrument = no
+gaugeset db.client.connection instance=db.client.connection.pool.name group=jdbc.pool
+gaugeset db.client.connection instance=db.client.connection.pool.name group=jdbc.pool
+gaugeset db.client.connection instance=db.client.connection.pool.name group=jdbc.pool
+gaugeset db.client.connection instance=db.client.connection.pool.name group=jdbc.pool
+gaugeset db.client.connection instance=db.client.connection.pool.name group=jdbc.pool
+gaugeset db.client.connection.idle instance=db.client.connection.pool.name group=jdbc.pool
+gaugeset db.client.connection.idle instance=db.client.connection.pool.name group=jdbc.pool
+gaugeset db.client.connection.idle instance=db.client.connection.pool.name group=jdbc.pool
 group jdbc optional=no enabled=yes
+group jdbc.pool optional=no enabled=yes
 group jdbc.rows optional=yes enabled=no
+metric call db.client.connection.wait_time unit=s zabbix=db.client.connection.wait labels=db.client.connection.pool.name group=jdbc.pool
 metric call db.client.operation.duration unit=s zabbix=db.client labels=db.system.name,db.namespace,db.operation.name,db.collection.name,server.address group=jdbc
+metric counter db.client.connection.timeouts unit={timeout} zabbix=db.client.connection.timeouts labels=db.client.connection.pool.name group=jdbc.pool
+metric gauge db.client.connection.count unit={connection} zabbix=- labels=db.client.connection.pool.name,db.client.connection.state group=jdbc.pool
+metric gauge db.client.connection.count unit={connection} zabbix=- labels=db.client.connection.pool.name,db.client.connection.state group=jdbc.pool
+metric gauge db.client.connection.count unit={connection} zabbix=- labels=db.client.connection.pool.name,db.client.connection.state group=jdbc.pool
+metric gauge db.client.connection.count unit={connection} zabbix=- labels=db.client.connection.pool.name,db.client.connection.state group=jdbc.pool
+metric gauge db.client.connection.count unit={connection} zabbix=- labels=db.client.connection.pool.name,db.client.connection.state group=jdbc.pool
+metric gauge db.client.connection.idle.max unit={connection} zabbix=- labels=db.client.connection.pool.name group=jdbc.pool
+metric gauge db.client.connection.idle.max unit={connection} zabbix=- labels=db.client.connection.pool.name group=jdbc.pool
+metric gauge db.client.connection.idle.min unit={connection} zabbix=- labels=db.client.connection.pool.name group=jdbc.pool
+metric gauge db.client.connection.idle.min unit={connection} zabbix=- labels=db.client.connection.pool.name group=jdbc.pool
+metric gauge db.client.connection.idle.min unit={connection} zabbix=- labels=db.client.connection.pool.name group=jdbc.pool
+metric gauge db.client.connection.max unit={connection} zabbix=- labels=db.client.connection.pool.name group=jdbc.pool
+metric gauge db.client.connection.max unit={connection} zabbix=- labels=db.client.connection.pool.name group=jdbc.pool
+metric gauge db.client.connection.max unit={connection} zabbix=- labels=db.client.connection.pool.name group=jdbc.pool
+metric gauge db.client.connection.max unit={connection} zabbix=- labels=db.client.connection.pool.name group=jdbc.pool
+metric gauge db.client.connection.max unit={connection} zabbix=- labels=db.client.connection.pool.name group=jdbc.pool
+metric gauge db.client.connection.pending_requests unit={request} zabbix=- labels=db.client.connection.pool.name group=jdbc.pool
+metric gauge db.client.connection.pending_requests unit={request} zabbix=- labels=db.client.connection.pool.name group=jdbc.pool
+metric gauge db.client.connection.pending_requests unit={request} zabbix=- labels=db.client.connection.pool.name group=jdbc.pool
+metric gauge db.client.connection.pending_requests unit={request} zabbix=- labels=db.client.connection.pool.name group=jdbc.pool
+metric gauge db.client.connection.pending_requests unit={request} zabbix=- labels=db.client.connection.pool.name group=jdbc.pool
 requires tracer
+sdef DBCP2_BORROW chain ERROR: custom
+sdef DBCP2_BORROW chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef DBCP2_BORROW group jdbc.pool
+sdef DBCP2_BORROW guard jdbc.pool.borrow
+sdef DBCP2_BORROW match 500: org.apache.commons.dbcp2.PoolingDataSource/getConnection  ()**, [a=0x0001,f=0x0019]
+sdef DBCP2_BORROW probe ENTER SpyArgProbe(THIS, 0)
+sdef DBCP2_BORROW probe ENTER SpyTimeProbe(T1)
+sdef DBCP2_BORROW probe ERROR SpyReturnProbe(ERR)
+sdef DBCP2_BORROW probe ERROR SpyTimeProbe(T2)
+sdef DBCP2_BORROW probe RETURN SpyTimeProbe(T2)
+sdef DBCP2_POOL chain RETURN: custom
+sdef DBCP2_POOL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef DBCP2_POOL group jdbc.pool
+sdef DBCP2_POOL match 500: org.apache.commons.dbcp2.PoolingDataSource/<init>  (Lorg/apache/commons/pool2/ObjectPool;)**, [a=0x0000,f=0x0019]
+sdef DBCP2_POOL probe ENTER SpyTimeProbe(T1)
+sdef DBCP2_POOL probe ERROR SpyTimeProbe(T2)
+sdef DBCP2_POOL probe RETURN SpyArgProbe(POOL_ARG, 1)
+sdef DBCP2_POOL probe RETURN SpyTimeProbe(T2)
+sdef HIKARI_BORROW chain ERROR: custom
+sdef HIKARI_BORROW chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef HIKARI_BORROW group jdbc.pool
+sdef HIKARI_BORROW guard jdbc.pool.borrow
+sdef HIKARI_BORROW match 500: com.zaxxer.hikari.pool.HikariPool/getConnection  (J)**, [a=0x0001,f=0x0019]
+sdef HIKARI_BORROW probe ENTER SpyArgProbe(THIS, 0)
+sdef HIKARI_BORROW probe ENTER SpyTimeProbe(T1)
+sdef HIKARI_BORROW probe ERROR SpyReturnProbe(ERR)
+sdef HIKARI_BORROW probe ERROR SpyTimeProbe(T2)
+sdef HIKARI_BORROW probe RETURN SpyTimeProbe(T2)
+sdef HIKARI_POOL chain RETURN: custom
+sdef HIKARI_POOL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef HIKARI_POOL group jdbc.pool
+sdef HIKARI_POOL match 500: com.zaxxer.hikari.pool.HikariPool/<init>  (Lcom/zaxxer/hikari/HikariConfig;)**, [a=0x0000,f=0x0019]
+sdef HIKARI_POOL probe ENTER SpyTimeProbe(T1)
+sdef HIKARI_POOL probe ERROR SpyTimeProbe(T2)
+sdef HIKARI_POOL probe RETURN SpyArgProbe(THIS, 0)
+sdef HIKARI_POOL probe RETURN SpyTimeProbe(T2)
 sdef JDBC_ADD_BATCH chain RETURN: custom
 sdef JDBC_ADD_BATCH chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef JDBC_ADD_BATCH group jdbc
@@ -139,6 +206,53 @@ sdef JDBC_TX probe ENTER SpyTimeProbe(T1)
 sdef JDBC_TX probe ERROR SpyReturnProbe(ERR)
 sdef JDBC_TX probe ERROR SpyTimeProbe(T2)
 sdef JDBC_TX probe RETURN SpyTimeProbe(T2)
+sdef TOMCAT_BORROW chain ERROR: custom
+sdef TOMCAT_BORROW chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef TOMCAT_BORROW group jdbc.pool
+sdef TOMCAT_BORROW guard jdbc.pool.borrow
+sdef TOMCAT_BORROW match 500: org.apache.tomcat.jdbc.pool.ConnectionPool/getConnection  ()**, [a=0x0001,f=0x0019]
+sdef TOMCAT_BORROW match 500: org.apache.tomcat.jdbc.pool.ConnectionPool/getConnection  (Ljava/lang/String;Ljava/lang/String;)**, [a=0x0001,f=0x0019]
+sdef TOMCAT_BORROW probe ENTER SpyArgProbe(THIS, 0)
+sdef TOMCAT_BORROW probe ENTER SpyTimeProbe(T1)
+sdef TOMCAT_BORROW probe ERROR SpyReturnProbe(ERR)
+sdef TOMCAT_BORROW probe ERROR SpyTimeProbe(T2)
+sdef TOMCAT_BORROW probe RETURN SpyTimeProbe(T2)
+sdef TOMCAT_POOL chain RETURN: custom
+sdef TOMCAT_POOL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef TOMCAT_POOL group jdbc.pool
+sdef TOMCAT_POOL match 500: org.apache.tomcat.jdbc.pool.ConnectionPool/<init>  (Lorg/apache/tomcat/jdbc/pool/PoolConfiguration;)**, [a=0x0000,f=0x0019]
+sdef TOMCAT_POOL probe ENTER SpyTimeProbe(T1)
+sdef TOMCAT_POOL probe ERROR SpyTimeProbe(T2)
+sdef TOMCAT_POOL probe RETURN SpyArgProbe(THIS, 0)
+sdef TOMCAT_POOL probe RETURN SpyTimeProbe(T2)
+sdef UCP_POOL chain RETURN: custom
+sdef UCP_POOL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef UCP_POOL group jdbc.pool
+sdef UCP_POOL match 500: oracle.ucp.jdbc.PoolDataSourceImpl/createPoolWithDefaultProperties  ()**, [a=0x0000,f=0x0019]
+sdef UCP_POOL match 500: oracle.ucp.jdbc.PoolDataSourceImpl/startPool  (**)**, [a=0x0001,f=0x0019]
+sdef UCP_POOL probe ENTER SpyTimeProbe(T1)
+sdef UCP_POOL probe ERROR SpyTimeProbe(T2)
+sdef UCP_POOL probe RETURN SpyArgProbe(THIS, 0)
+sdef UCP_POOL probe RETURN SpyTimeProbe(T2)
+sdef VIBUR_BORROW chain ERROR: custom
+sdef VIBUR_BORROW chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef VIBUR_BORROW group jdbc.pool
+sdef VIBUR_BORROW guard jdbc.pool.borrow
+sdef VIBUR_BORROW match 500: org.vibur.dbcp.ViburDBCPDataSource/getConnection  ()**, [a=0x0001,f=0x0019]
+sdef VIBUR_BORROW probe ENTER SpyArgProbe(THIS, 0)
+sdef VIBUR_BORROW probe ENTER SpyTimeProbe(T1)
+sdef VIBUR_BORROW probe ERROR SpyReturnProbe(ERR)
+sdef VIBUR_BORROW probe ERROR SpyTimeProbe(T2)
+sdef VIBUR_BORROW probe RETURN SpyTimeProbe(T2)
+sdef VIBUR_POOL chain RETURN: custom
+sdef VIBUR_POOL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef VIBUR_POOL group jdbc.pool
+sdef VIBUR_POOL match 500: org.vibur.dbcp.ViburMonitoring/<init>  (Lorg/vibur/dbcp/ViburDBCPDataSource;)**, [a=0x0000,f=0x0019]
+sdef VIBUR_POOL probe ENTER SpyTimeProbe(T1)
+sdef VIBUR_POOL probe ERROR SpyTimeProbe(T2)
+sdef VIBUR_POOL probe RETURN SpyArgProbe(POOL_ARG, 1)
+sdef VIBUR_POOL probe RETURN SpyArgProbe(THIS, 0)
+sdef VIBUR_POOL probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]

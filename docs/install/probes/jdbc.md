@@ -81,11 +81,11 @@ runs inside `commit` or `executeBatch`.
 
 ## Template
 
-- File `templates/zabbix7/zorka_db.yaml`; templates `Zorka db` and `Zorka db active`; items and discovery of the family `db.client` (calls, errors and times per system, namespace, operation, collection and server), shared by every database Module, and of the family `db.client.returned_rows` (Probe Group [jdbc.rows](jdbc.rows.md)).
+- File `templates/zabbix7/zorka_db.yaml`; templates `Zorka db` and `Zorka db active`; items and discovery of the family `db.client` (calls, errors and times per system, namespace, operation, collection and server), shared by every database Module, of the family `db.client.returned_rows` (Probe Group [jdbc.rows](jdbc.rows.md)) and of the pool families `db.client.connection*` (Probe Group [jdbc.pool](jdbc.pool.md)).
 
 ## Limits
 
-- Not covered: connecting, preparing, closing and savepoints have no Span of their own; pool gauges are not recorded. Rows read by queries are counted by the Optional Probe Group [jdbc.rows](jdbc.rows.md) only.
+- Not covered: connecting, preparing, closing and savepoints have no Span of their own; connection pools are monitored by the Probe Group [jdbc.pool](jdbc.pool.md). Rows read by queries are counted by the Optional Probe Group [jdbc.rows](jdbc.rows.md) only.
 - With `sql.params = yes`, values of `setBytes`, streams, readers, `Blob`, `Clob`, `Array`, `Ref` and `SQLXML` are not recorded, nor are the other forms of setters (`setObject` with an SQL type, `setNull` with a type name, the `Calendar` forms) or the values of single entries of a batch. A parameter bound again in such a form keeps the value recorded before.
 - A pool rolls back a connection that is returned with an open transaction (HikariCP does): that `ROLLBACK` is recorded as any other. So is a statement that a driver or a pool runs by itself outside another call, such as a validity check or connection setup.
 - The WebSphere adapter is matched like any pool; the JNDI name of its data source is no longer recorded.

@@ -1,4 +1,4 @@
-# Zorka agent templates for Zabbix 7.0: Zabbix families db.client, db.client.returned_rows.
+# Zorka agent templates for Zabbix 7.0: Zabbix families db.client, db.client.returned_rows, db.client.connection, db.client.connection.idle, db.client.connection.timeouts, db.client.connection.wait.
 zabbix_export:
   version: '7.0'
   template_groups:
@@ -8,7 +8,7 @@ zabbix_export:
   - uuid: ab05b3c2c2b2436b85b00284067ef2e1
     template: Zorka db
     name: Zorka db
-    description: 'Zabbix families db.client, db.client.returned_rows. Passive checks: link either this template or "Zorka db active", never both.'
+    description: 'Zabbix families db.client, db.client.returned_rows, db.client.connection, db.client.connection.idle, db.client.connection.timeouts, db.client.connection.wait. Passive checks: link either this template or "Zorka db active", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -56,6 +56,51 @@ zabbix_export:
     - uuid: 56b1e485c4404e90bbb2cddfdc9f12fc
       name: db.client.returned_rows returned rows
       key: db.client.returned_rows.count[]
+      history: 10d
+    - uuid: e17ad3d0b10d436bad3f8c783f1e2b7d
+      name: db.client.connection.timeouts timeouts
+      key: db.client.connection.timeouts.count[]
+      history: 10d
+    - uuid: 3a865a96c3894f9c887e88dffa1a69e3
+      name: db.client.connection.wait calls
+      key: db.client.connection.wait.calls[]
+      history: 10d
+    - uuid: 4675ca1da2a4462bbde27b920e2d303b
+      name: db.client.connection.wait errors
+      key: db.client.connection.wait.errors[]
+      history: 10d
+    - uuid: f5aaf18551a44b1b9d12c58badb2f1ac
+      name: db.client.connection.wait total time
+      key: db.client.connection.wait.time[]
+      history: 10d
+      units: ms
+    - uuid: ee63d818f0294fe8a0c55bcdc2118311
+      name: db.client.connection.wait max time
+      key: db.client.connection.wait.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 2e435d8e33304eafb86e211d83326097
+      name: db.client.connection.wait average time (1 min)
+      key: db.client.connection.wait.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 81e46cf82f67447c8fb60dab221ed88a
+      name: db.client.connection.wait average time (5 min)
+      key: db.client.connection.wait.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 48804ca510704e21948bc178bb134c52
+      name: db.client.connection.wait average time (15 min)
+      key: db.client.connection.wait.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 5d7f744b34e34ee79cf26fd448953f48
+      name: db.client.connection.wait peak threads
+      key: db.client.connection.wait.threads[]
       history: 10d
     discovery_rules:
     - uuid: 70833df0abef45778b77ccf0ed3ac736
@@ -117,10 +162,107 @@ zabbix_export:
         name: db.client.returned_rows returned rows {#NAME} {#NAMESPACE}
         key: db.client.returned_rows.count[{#NAME},{#NAMESPACE}]
         history: 10d
+    - uuid: dea6c1bac9a34e3dbe9675740cb68376
+      name: db.client.connection discovery
+      key: db.client.connection.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of db.client.connection: db.client.connection.pool.name.'
+      item_prototypes:
+      - uuid: a4472dcf01fb4b5f9a98cf253a56d587
+        name: db.client.connection used connections {#NAME}
+        key: db.client.connection.count[{#NAME},used]
+        history: 10d
+      - uuid: 6946ddc7028e44b7a1ede5f057e64ed7
+        name: db.client.connection idle connections {#NAME}
+        key: db.client.connection.count[{#NAME},idle]
+        history: 10d
+      - uuid: 1acbfa24d87f4d72a8a14b2c0718efb4
+        name: db.client.connection max connections {#NAME}
+        key: db.client.connection.max[{#NAME}]
+        history: 10d
+      - uuid: 280e15342a0a4541852b8be6890946ed
+        name: db.client.connection pending requests {#NAME}
+        key: db.client.connection.pending_requests[{#NAME}]
+        history: 10d
+    - uuid: 9e5a720f12cc439c901c7e5f75ae1223
+      name: db.client.connection.idle discovery
+      key: db.client.connection.idle.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of db.client.connection.idle: db.client.connection.pool.name.'
+      item_prototypes:
+      - uuid: 7f7dd2e5794248ea915ea7bac0a8028a
+        name: db.client.connection.idle max idle connections {#NAME}
+        key: db.client.connection.idle.max[{#NAME}]
+        history: 10d
+      - uuid: 0697bc0801884a88a131bcc82e3ee1c0
+        name: db.client.connection.idle min idle connections {#NAME}
+        key: db.client.connection.idle.min[{#NAME}]
+        history: 10d
+    - uuid: b00b6143ebb24172bf0ad8af9e89eec9
+      name: db.client.connection.timeouts discovery
+      key: db.client.connection.timeouts.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of db.client.connection.timeouts: db.client.connection.pool.name.'
+      item_prototypes:
+      - uuid: d66f7d23c1ac4056b0d3909d23fa3c41
+        name: db.client.connection.timeouts timeouts {#NAME}
+        key: db.client.connection.timeouts.count[{#NAME}]
+        history: 10d
+    - uuid: 93ccbd78af104ad48d5d041425cce55f
+      name: db.client.connection.wait discovery
+      key: db.client.connection.wait.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of db.client.connection.wait: db.client.connection.pool.name.'
+      item_prototypes:
+      - uuid: a58377cb20ad41c6bb4f26851d85f683
+        name: db.client.connection.wait calls {#NAME}
+        key: db.client.connection.wait.calls[{#NAME}]
+        history: 10d
+      - uuid: 2403b2032ae644028415630f4e4ba50b
+        name: db.client.connection.wait errors {#NAME}
+        key: db.client.connection.wait.errors[{#NAME}]
+        history: 10d
+      - uuid: a59639df651e4108b89302f67fc7243a
+        name: db.client.connection.wait total time {#NAME}
+        key: db.client.connection.wait.time[{#NAME}]
+        history: 10d
+        units: ms
+      - uuid: b71a65a6e7624555b4a5d83f77102342
+        name: db.client.connection.wait max time {#NAME}
+        key: db.client.connection.wait.max[{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: d92ce5a4d2f34fbe858141dc23835014
+        name: db.client.connection.wait average time (1 min) {#NAME}
+        key: db.client.connection.wait.avg1[{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: e93ee17bbddf4c649321518e68ad0064
+        name: db.client.connection.wait average time (5 min) {#NAME}
+        key: db.client.connection.wait.avg5[{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: a3d638deb0ed4d48ba52c4aec3858769
+        name: db.client.connection.wait average time (15 min) {#NAME}
+        key: db.client.connection.wait.avg15[{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 9a8051234d604a148fa13c29fc99b8a1
+        name: db.client.connection.wait peak threads {#NAME}
+        key: db.client.connection.wait.threads[{#NAME}]
+        history: 10d
   - uuid: a9c85c08ff5642a99a8faeca53968344
     template: Zorka db active
     name: Zorka db active
-    description: 'Zabbix families db.client, db.client.returned_rows. Active checks: link either this template or "Zorka db", never both.'
+    description: 'Zabbix families db.client, db.client.returned_rows, db.client.connection, db.client.connection.idle, db.client.connection.timeouts, db.client.connection.wait. Active checks: link either this template or "Zorka db", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -177,6 +319,60 @@ zabbix_export:
       name: db.client.returned_rows returned rows
       type: ZABBIX_ACTIVE
       key: db.client.returned_rows.count[]
+      history: 10d
+    - uuid: 7ce7ae69d931416badfbdcf38c2259d4
+      name: db.client.connection.timeouts timeouts
+      type: ZABBIX_ACTIVE
+      key: db.client.connection.timeouts.count[]
+      history: 10d
+    - uuid: 3778888613cf404fa65843ca26ad320c
+      name: db.client.connection.wait calls
+      type: ZABBIX_ACTIVE
+      key: db.client.connection.wait.calls[]
+      history: 10d
+    - uuid: 99163d74696445fda43510c534d6c920
+      name: db.client.connection.wait errors
+      type: ZABBIX_ACTIVE
+      key: db.client.connection.wait.errors[]
+      history: 10d
+    - uuid: d3a187f763ef4e0094c9f236a4f80601
+      name: db.client.connection.wait total time
+      type: ZABBIX_ACTIVE
+      key: db.client.connection.wait.time[]
+      history: 10d
+      units: ms
+    - uuid: b6c7f16c602742719a37b459c9a1e94e
+      name: db.client.connection.wait max time
+      type: ZABBIX_ACTIVE
+      key: db.client.connection.wait.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 5e119e65f7014d3e866899e5467c676c
+      name: db.client.connection.wait average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: db.client.connection.wait.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 75e3ea8ed8cc4efaa94006264f837cc6
+      name: db.client.connection.wait average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: db.client.connection.wait.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 5ac32c430cd84306845eb5e34e8b0cab
+      name: db.client.connection.wait average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: db.client.connection.wait.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 2ced4887d8464fb89f7732d7c042108c
+      name: db.client.connection.wait peak threads
+      type: ZABBIX_ACTIVE
+      key: db.client.connection.wait.threads[]
       history: 10d
     discovery_rules:
     - uuid: a8b9019b96204f32b7e0acc12067cdfa
@@ -248,4 +444,120 @@ zabbix_export:
         name: db.client.returned_rows returned rows {#NAME} {#NAMESPACE}
         type: ZABBIX_ACTIVE
         key: db.client.returned_rows.count[{#NAME},{#NAMESPACE}]
+        history: 10d
+    - uuid: 9ac428677d5d49579c1bb428ac0f562e
+      name: db.client.connection discovery
+      type: ZABBIX_ACTIVE
+      key: db.client.connection.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of db.client.connection: db.client.connection.pool.name.'
+      item_prototypes:
+      - uuid: ee2a9089d85d416192a25c517f71755a
+        name: db.client.connection used connections {#NAME}
+        type: ZABBIX_ACTIVE
+        key: db.client.connection.count[{#NAME},used]
+        history: 10d
+      - uuid: be6d8abea5d84d0882f32e2dad0d5962
+        name: db.client.connection idle connections {#NAME}
+        type: ZABBIX_ACTIVE
+        key: db.client.connection.count[{#NAME},idle]
+        history: 10d
+      - uuid: 7cf92a1bb990454f9ccc56e27be56362
+        name: db.client.connection max connections {#NAME}
+        type: ZABBIX_ACTIVE
+        key: db.client.connection.max[{#NAME}]
+        history: 10d
+      - uuid: 774e8c9b7f53493887b19aee0bbbd4ba
+        name: db.client.connection pending requests {#NAME}
+        type: ZABBIX_ACTIVE
+        key: db.client.connection.pending_requests[{#NAME}]
+        history: 10d
+    - uuid: c9f1b497207c4dfab4cff711c14000a0
+      name: db.client.connection.idle discovery
+      type: ZABBIX_ACTIVE
+      key: db.client.connection.idle.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of db.client.connection.idle: db.client.connection.pool.name.'
+      item_prototypes:
+      - uuid: 6862324fa0cb4c3687d6aaec8cd262c8
+        name: db.client.connection.idle max idle connections {#NAME}
+        type: ZABBIX_ACTIVE
+        key: db.client.connection.idle.max[{#NAME}]
+        history: 10d
+      - uuid: 5b135f682f86459bb8ed7fd89d71050c
+        name: db.client.connection.idle min idle connections {#NAME}
+        type: ZABBIX_ACTIVE
+        key: db.client.connection.idle.min[{#NAME}]
+        history: 10d
+    - uuid: 8bdca1a1188141668dedd71b28096ee9
+      name: db.client.connection.timeouts discovery
+      type: ZABBIX_ACTIVE
+      key: db.client.connection.timeouts.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of db.client.connection.timeouts: db.client.connection.pool.name.'
+      item_prototypes:
+      - uuid: 6047f9b4befc4a36b578f6c6f843533d
+        name: db.client.connection.timeouts timeouts {#NAME}
+        type: ZABBIX_ACTIVE
+        key: db.client.connection.timeouts.count[{#NAME}]
+        history: 10d
+    - uuid: e6e13ac7f3cf44fb9b1a2716d869fa8e
+      name: db.client.connection.wait discovery
+      type: ZABBIX_ACTIVE
+      key: db.client.connection.wait.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of db.client.connection.wait: db.client.connection.pool.name.'
+      item_prototypes:
+      - uuid: 73d9be96b70840958faadfaf8e870f3f
+        name: db.client.connection.wait calls {#NAME}
+        type: ZABBIX_ACTIVE
+        key: db.client.connection.wait.calls[{#NAME}]
+        history: 10d
+      - uuid: 11aed51e27ba47ca9fdc4dddb43525d6
+        name: db.client.connection.wait errors {#NAME}
+        type: ZABBIX_ACTIVE
+        key: db.client.connection.wait.errors[{#NAME}]
+        history: 10d
+      - uuid: e46a70fdf7904194a17531de78f8ad10
+        name: db.client.connection.wait total time {#NAME}
+        type: ZABBIX_ACTIVE
+        key: db.client.connection.wait.time[{#NAME}]
+        history: 10d
+        units: ms
+      - uuid: 14376d289031449a8e302ad2a8d96e06
+        name: db.client.connection.wait max time {#NAME}
+        type: ZABBIX_ACTIVE
+        key: db.client.connection.wait.max[{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 0b264c69d5e945c2885e4c34d50375c9
+        name: db.client.connection.wait average time (1 min) {#NAME}
+        type: ZABBIX_ACTIVE
+        key: db.client.connection.wait.avg1[{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 213d9cdc9ae04fde86fabb5d0a9c5bd8
+        name: db.client.connection.wait average time (5 min) {#NAME}
+        type: ZABBIX_ACTIVE
+        key: db.client.connection.wait.avg5[{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 76c2fe882c074409b771386cb5b14a82
+        name: db.client.connection.wait average time (15 min) {#NAME}
+        type: ZABBIX_ACTIVE
+        key: db.client.connection.wait.avg15[{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 633abf426a8642b3a18b74297b8bed7f
+        name: db.client.connection.wait peak threads {#NAME}
+        type: ZABBIX_ACTIVE
+        key: db.client.connection.wait.threads[{#NAME}]
         history: 10d

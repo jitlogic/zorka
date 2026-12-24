@@ -35,7 +35,8 @@ import java.util.List;
  * {@code db.client.operation.duration} per outermost execution, commit and rollback of any driver behind any pool.
  *
  * <p>With {@code sql.params=yes} the Spans carry the bind values of their statement ({@link JdbcParamsProbes}). The
- * Optional Probe Group {@code jdbc.rows} counts the rows read from each result set ({@link JdbcRowsProbes}).</p>
+ * Optional Probe Group {@code jdbc.rows} counts the rows read from each result set ({@link JdbcRowsProbes}). Probe
+ * Group {@code jdbc.pool} monitors the connection pools ({@link JdbcPoolProbes}).</p>
  *
  * <p>Probes of upper layers (templates, mappers, repositories) put attributes on those Spans with the logical
  * operation of the current thread, {@link #opBegin} and {@link #opEnd}.</p>
@@ -57,6 +58,8 @@ public class JdbcModule extends AgentModule {
 
     private final JdbcStatements statements;
     private final JdbcOpContext operations;
+    /** Null with group {@code jdbc.pool} off. */
+    private JdbcPoolProbes poolProbes;
 
     public JdbcModule(ModuleContext ctx) {
         super(ctx);
@@ -93,6 +96,12 @@ public class JdbcModule extends AgentModule {
             new JdbcRowsProbes(ctx, rows, statements, spanEnter, executeReturn);
         }
         new JdbcProbes(ctx, group, statements, spanEnter, executeReturn, tags(cfg, group));
+
+        // pools are monitored with or without Spans, and with group jdbc on or off
+        ProbeGroup pools = ctx.group(JdbcPoolProbes.GROUP);
+        if (pools.enabled()) {
+            poolProbes = new JdbcPoolProbes(ctx, pools);
+        }
     }
 
     /** @return what is known about live statements */
@@ -127,6 +136,10 @@ public class JdbcModule extends AgentModule {
      */
     public SpyProcessor opEnd() {
         return operations.end();
+    }
+
+    JdbcPoolProbes poolProbes() {
+        return poolProbes;
     }
 
     JdbcOpContext opContext() {
