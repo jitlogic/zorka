@@ -265,6 +265,12 @@ public final class ObjectInspector {
             }
             Integer idx = (Integer) ZorkaUtil.coerce(key, Integer.class);
             return idx != null ? ((short[]) obj)[idx] : null;
+        } else if (obj instanceof boolean[]) {
+            if ("length".equals(key)) {
+                return ((boolean[]) obj).length;
+            }
+            Integer idx = (Integer) ZorkaUtil.coerce(key, Integer.class);
+            return idx != null ? ((boolean[]) obj)[idx] : null;
         }
         return null;
     }

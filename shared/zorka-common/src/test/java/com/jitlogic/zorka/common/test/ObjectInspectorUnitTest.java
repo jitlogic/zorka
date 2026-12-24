@@ -116,6 +116,16 @@ public class ObjectInspectorUnitTest extends CommonFixture {
         assertEquals((Character)(char)'B', ObjectInspector.get(array, 1));
     }
 
+
+    @Test
+    public void testInspectBooleanArrayElementsAndLength() {
+        boolean[] array = {true, false, true};
+        assertEquals((Integer)3, ObjectInspector.get(array, "length"));
+        assertEquals(Boolean.TRUE, ObjectInspector.get(array, 0));
+        assertEquals(Boolean.FALSE, ObjectInspector.get(array, 1));
+        assertNull("index out of range", ObjectInspector.get(array, 3));
+    }
+
     @Test
     public void testListArray() {
         String[] array = {"c", "b", "a"};
