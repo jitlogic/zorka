@@ -37,7 +37,7 @@ class UiPropertiesTest {
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
         "http|url.path,url.full,app.operation",
-        "db|db.query.text,db.operation.name,app.operation",
+        "db|db.query.text,db.operation.name,code.function.name,app.operation",
         "messaging|messaging.destination.name,messaging.operation.name,app.operation",
         "rpc|rpc.method,rpc.service,app.operation",
         "graphql|graphql.operation.name,graphql.operation.type,app.operation",
@@ -63,7 +63,7 @@ class UiPropertiesTest {
             assertThat(ui.traceTypes().get("http")).isEqualTo(new TraceType("http", List.of("http.path"), "http"));
             assertThat(ui.traceTypes()).hasSize(14);
             assertThat(ui.traceTypes().get("db").render()).containsExactly("db.query.text", "db.operation.name",
-                    "app.operation");
+                    "code.function.name", "app.operation");
         });
     }
 

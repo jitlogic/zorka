@@ -101,6 +101,25 @@ class SpanViewsTest {
     }
 
     @Test
+    void aRepositorySpanIsDescribedByItsFunctionNameElseByItsOperationOrQuery() {
+        String invoker = "org.springframework.data.repository.core.support.RepositoryMethodInvoker";
+        Map<String, String> repo = Map.of("component", "db", "spring.data.repository.name", "OrderRepository",
+                "spring.data.repository.method", "findByStatus", "code.function.name", "OrderRepository.findByStatus");
+
+        SpanView v = views.of(span(invoker, "invoke", 0, 0, repo));
+
+        assertThat(v.description()).isEqualTo("OrderRepository.findByStatus");
+        assertThat(v.icon()).isEqualTo("db");
+        assertThat(views.of(span(invoker, "invoke", 0, 0, Map.of("component", "db", "spring.data.repository.name",
+                "OrderRepository", "spring.data.repository.method", "findByStatus", "code.function.name",
+                "OrderRepository.findByStatus", "db.operation.name", "SELECT"))).description()).isEqualTo("SELECT");
+        assertThat(views.of(span(invoker, "invoke", 0, 0, Map.of("component", "db", "spring.data.repository.name",
+                "OrderRepository", "spring.data.repository.method", "findByStatus", "code.function.name",
+                "OrderRepository.findByStatus", "db.operation.name", "SELECT", "db.query.text",
+                "select * from orders"))).description()).isEqualTo("select * from orders");
+    }
+
+    @Test
     void aSpanOfAnotherTypeFallsBackToItsOperation() {
         assertThat(views.of(span("A", "b", 0, 0, Map.of("component", "job", "app.operation", "nightly report")))
                 .description()).isEqualTo("nightly report");

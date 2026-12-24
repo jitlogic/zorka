@@ -186,7 +186,7 @@ zico:
       - { attr: local.service, description: Service }
     trace-types:
       http:        { component: http,        render: [url.path, url.full, app.operation],                                    icon: http }
-      db:          { component: db,          render: [db.query.text, db.operation.name, app.operation],                      icon: db }
+      db:          { component: db,          render: [db.query.text, db.operation.name, code.function.name, app.operation],  icon: db }
       messaging:   { component: messaging,   render: [messaging.destination.name, messaging.operation.name, app.operation],  icon: messaging }
       rpc:         { component: rpc,         render: [rpc.method, rpc.service, app.operation],                               icon: rpc }
       graphql:     { component: graphql,     render: [graphql.operation.name, graphql.operation.type, app.operation],        icon: graphql }

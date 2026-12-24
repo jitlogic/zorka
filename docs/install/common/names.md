@@ -763,7 +763,7 @@ attributes its type is shown by, as listed below, is shown by its `app.operation
 
 * `http`: an incoming or outgoing HTTP exchange; shown by `url.path`, else `url.full`.
 
-* `db`: a database call; shown by `db.query.text`, else `db.operation.name`.
+* `db`: a database call; shown by `db.query.text`, else `db.operation.name`, else `code.function.name`.
 
 * `messaging`: sending or receiving a message; shown by `messaging.destination.name`, else `messaging.operation.name`.
 

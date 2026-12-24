@@ -54,7 +54,7 @@ public record UiProperties(Integer pageSize, List<FilterDef> filterDefs, Map<Str
     private static Map<String, TraceType> defaultTraceTypes() {
         Map<String, TraceType> m = new LinkedHashMap<>();
         add(m, "http", "url.path", "url.full");
-        add(m, "db", "db.query.text", "db.operation.name");
+        add(m, "db", "db.query.text", "db.operation.name", "code.function.name");
         add(m, "messaging", "messaging.destination.name", "messaging.operation.name");
         add(m, "rpc", "rpc.method", "rpc.service");
         add(m, "graphql", "graphql.operation.name", "graphql.operation.type");

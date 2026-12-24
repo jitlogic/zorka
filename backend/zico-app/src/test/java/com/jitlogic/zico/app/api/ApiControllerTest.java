@@ -357,7 +357,8 @@ class ApiControllerTest {
         JsonNode db = c.get("traceTypes").get("db");
         assertThat(names(db)).containsExactly("component", "render", "icon");
         assertThat(db.get("render").isArray()).isTrue();
-        assertThat(texts(db.get("render"))).containsExactly("db.query.text", "db.operation.name", "app.operation");
+        assertThat(texts(db.get("render")))
+                .containsExactly("db.query.text", "db.operation.name", "code.function.name", "app.operation");
     }
 
     // --- admin
