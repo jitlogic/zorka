@@ -481,7 +481,8 @@ public class LTraceHandler extends TraceHandler {
 
         if (clean) {
             ttop.clean();
-            numRecords--;
+            // with no parent nothing is left to count: calls outside a trace share this one record
+            numRecords = parent != null ? numRecords - 1 : 0;
         } else {
             if (parent != null) {
                 ttop = parent;

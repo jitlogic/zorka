@@ -336,6 +336,80 @@ public class LTraceHandlerUnitTest extends ZorkaFixture {
 
 
     @Test
+    public void testTraceRecordLimitAfterNestedCallsOutsideTrace() throws Exception {
+        tracer.setTracerMaxTraceRecords(10);
+        tracer.setTracerMinTraceTime(0);
+
+        long t = 1 * MS;
+        for (int i = 0; i < 8; i++) {
+            b.traceEnter(mi111, t += MS);
+        }
+        for (int i = 0; i < 8; i++) {
+            b.traceReturn(t += MS);
+        }
+
+        flatSpan(t + MS);
+
+        checkRC(1, 9);
+    }
+
+
+    @Test
+    public void testTraceRecordLimitAfterNestedErrorsOutsideTrace() throws Exception {
+        tracer.setTracerMaxTraceRecords(10);
+        tracer.setTracerMinTraceTime(0);
+
+        long t = 1 * MS;
+        for (int i = 0; i < 8; i++) {
+            b.traceEnter(mi111, t += MS);
+        }
+        for (int i = 0; i < 8; i++) {
+            b.traceError(new Exception("oja!"), t += MS);
+        }
+
+        flatSpan(t + MS);
+
+        checkRC(1, 9);
+    }
+
+
+    @Test
+    public void testTraceRecordLimitAfterDroppedSpan() throws Exception {
+        tracer.setTracerMaxTraceRecords(10);
+        tracer.setTracerMinTraceTime(0);
+
+        long t = 1 * MS;
+        b.traceEnter(mi111, t);
+        b.traceBegin(t1, t + 1, TraceMarker.DROP_INTERIM);
+        for (int i = 0; i < 5; i++) {
+            b.traceEnter(mi121, t += 2 * MS);
+            b.traceReturn(t += MS);
+        }
+        b.markTraceFlags(0, TraceMarker.DROP_TRACE);
+        b.traceReturn(t += MS);
+        assertEquals(0, records.size());
+
+        flatSpan(t + MS);
+
+        checkRC(1, 9);
+    }
+
+
+    /** A Span of 50 flat calls of 1 ms each, begun at time t. */
+    private void flatSpan(long t) {
+        b.traceEnter(mi111, t);
+        b.traceBegin(t1, t + 1, TraceMarker.DROP_INTERIM);
+        t += 2;
+        for (int i = 0; i < 50; i++) {
+            b.traceEnter(mi121, t);
+            b.traceReturn(t + MS);
+            t += 2 * MS;
+        }
+        b.traceReturn(t);
+    }
+
+
+    @Test
     public void testTraceWithMultipleBeginFlags() {
         tracer.setTracerMinTraceTime(0);
 
