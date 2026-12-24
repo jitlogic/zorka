@@ -1,7 +1,5 @@
 package com.jitlogic.zorka.instrument.db.springtx;
 
-import com.jitlogic.zorka.api.SpyDefArg;
-import com.jitlogic.zorka.api.SpyMatcher;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.core.spy.SpyDefinition;
 import com.jitlogic.zorka.core.spy.SpyLib;
@@ -32,7 +30,10 @@ public class SpringTxFaultUnitTest extends SpringTxTestBase {
         return null;
     };
 
-    /** Registers every Probe of the Module again, with each of its processors replaced by what {@code wrap} makes. */
+    /**
+     * Registers every Probe of the Module again, with each of its processors replaced by what {@code entry} makes at
+     * ENTER and {@code exit} at the other stages.
+     */
     private void startWithProcessors(Function<SpyProcessor, SpyProcessor> entry,
                                      Function<SpyProcessor, SpyProcessor> exit) {
         start();
@@ -43,22 +44,9 @@ public class SpringTxFaultUnitTest extends SpringTxTestBase {
         }
         assertEquals(4, sdefs.size());
         for (SpyDefinition sdef : sdefs) {
-            SpyDefinition wrapped = spy.instance(sdef.getName())
-                .onEnter(wrapped(sdef, SpyLib.ON_ENTER, entry))
-                .onReturn(wrapped(sdef, SpyLib.ON_RETURN, exit))
-                .onError(wrapped(sdef, SpyLib.ON_ERROR, exit))
-                .onSubmit(wrapped(sdef, SpyLib.ON_SUBMIT, exit))
-                .include(sdef.getMatcherSet().getMatchers().toArray(new SpyMatcher[0]));
-            spy.add(sdef.getGuard() != null ? wrapped.guard(sdef.getGuard()) : wrapped);
+            spy.add(sdef.mapProcessors(
+                p -> sdef.getProcessors(SpyLib.ON_ENTER).contains(p) ? entry.apply(p) : exit.apply(p)));
         }
-    }
-
-    private static SpyDefArg[] wrapped(SpyDefinition sdef, int stage, Function<SpyProcessor, SpyProcessor> wrap) {
-        List<SpyDefArg> args = new ArrayList<SpyDefArg>(sdef.getProbes(stage));
-        for (SpyProcessor p : sdef.getProcessors(stage)) {
-            args.add(wrap.apply(p));
-        }
-        return args.toArray(new SpyDefArg[0]);
     }
 
     private void assertThrowsSame(RuntimeException expected, Runnable call) {

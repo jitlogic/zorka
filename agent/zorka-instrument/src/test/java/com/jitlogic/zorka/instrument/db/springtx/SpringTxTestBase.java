@@ -110,16 +110,11 @@ public abstract class SpringTxTestBase extends JdbcDispatchBase {
 
     /** The Prometheus text after a collection cycle. */
     protected List<String> collected() {
-        scrape.cycle();
-        return scrape.scrape();
+        return scrape.collected();
     }
 
     /** @return the value of a sample; 0 without the series */
     protected double value(String name, String... labels) {
-        List<String> lines = GaugeScrape.containing(collected(), name + "{");
-        for (String label : labels) {
-            lines = GaugeScrape.containing(lines, label);
-        }
-        return lines.isEmpty() ? 0 : GaugeScrape.sample(lines, name, labels);
+        return scrape.value(name, labels);
     }
 }
