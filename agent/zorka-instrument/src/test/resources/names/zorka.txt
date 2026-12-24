@@ -117,6 +117,10 @@ spring.jdbc.operation
 spring.tx.outcome
 spring.tx.rollback_cause
 logging.level
+retry.system
+retry.name
+retry.attempts
+retry.outcome
 
 [values]
 messaging.destination.name=(temporary)
@@ -139,6 +143,8 @@ http.response.stream.close=timeout
 http.response.stream.close=disconnect
 messaging.system=amqp
 error.type=reply_timeout
+retry.system=spring.retry
+retry.system=spring.framework
 
 [metrics]
 jvm.thread.started
@@ -206,6 +212,8 @@ jpa.lock.failures
 mybatis.statement.duration
 spring.tx.completion.duration
 logging.events
+retry.calls
+retry.attempts
 
 [zabbix]
 messaging.process
@@ -274,3 +282,5 @@ jpa.lock.failures
 mybatis.statement
 spring.tx.completion
 logging.events
+retry.calls
+retry.attempts

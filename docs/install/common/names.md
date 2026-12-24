@@ -250,6 +250,14 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `logging.level`: the level of a log event, a label of `logging.events` only, not a Span attribute: `fatal`, `error`, `warn`, `info`, `debug` or `trace`.
 
+* `retry.system`: the library that ran a retried operation, on the current Span (see `resilience`); also a label of the `retry.*` metrics.
+
+* `retry.name`: the retried operation: the label of spring-retry's `@Retryable` (`unnamed` for a `RetryTemplate` the application calls itself), the shortened `Retryable` name of Spring Framework's retry; on the current Span and a label of the `retry.*` metrics.
+
+* `retry.attempts`: how many times the operation was attempted, the first attempt included, on the current Span.
+
+* `retry.outcome`: how the retried operation ended, on the current Span and a label of `retry.calls`: `success`, `exhausted` (no attempt succeeded) or `recovered` (a recovery callback answered for the exhausted operation).
+
 ## Attribute values
 
 * `rpc.system=ejb`: `rpc.system` of an Enterprise JavaBeans call.
@@ -292,6 +300,10 @@ RSocket.
 * `messaging.system=amqp`: `messaging.system` of an AMQP 1.0 client (Qpid ProtonJ2, the Spring AMQP client); OpenTelemetry has no value for AMQP 1.0.
 
 * `error.type=reply_timeout`: a call of a Spring Integration gateway got no reply in time: no reply at all, or a `MessageTimeoutException`.
+
+* `retry.system=spring.retry`: `retry.system` of an operation of spring-retry.
+
+* `retry.system=spring.framework`: `retry.system` of an operation of Spring Framework's retry (7.0 and later).
 
 ## Metrics
 
@@ -424,6 +436,10 @@ RSocket.
 * `spring.tx.completion.duration`: duration of the physical commits and rollbacks of Spring's transaction managers (seconds), per `spring.tx.outcome` (a call metric with `error.type`; Zabbix family `spring.tx.completion`).
 
 * `logging.events`: the log events Logback and Log4j2 dispatched to their appenders (`{event}`), per `logging.level` (a counter; Zabbix family `logging.events`; see `logging`). OpenTelemetry has no convention for it.
+
+* `retry.calls`: retried operations (`{call}`), per `retry.system`, `retry.name` and `retry.outcome` (a counter; Zabbix family `retry.calls`); an operation that succeeds at once is counted too.
+
+* `retry.attempts`: attempts of those operations, the first one included (`{attempt}`), per `retry.system` and `retry.name` (a counter; Zabbix family `retry.attempts`).
 
 ## Zabbix key families
 
@@ -558,6 +574,10 @@ RSocket.
 * `spring.tx.completion`: keys of `spring.tx.completion.duration`: `spring.tx.completion.calls|errors|time|max|avg1|avg5|avg15|threads[<outcome>]` and `spring.tx.completion.discovery` (macro `{#OUTCOME}`); template `zorka_spring_tx.yaml`.
 
 * `logging.events`: `logging.events.count[<level>]` (metric `logging.events`; `logging.events.count[]` counts all levels) and `logging.events.discovery` (macro `{#LEVEL}`, not used by the template); template `zorka_logging.yaml`, with one static item per level.
+
+* `retry.calls`: `retry.calls.count[<system>,<name>,<outcome>]` (metric `retry.calls`) and `retry.calls.discovery` (macros `{#SYSTEM}`, `{#NAME}`, `{#OUTCOME}`); template `zorka_resilience.yaml`.
+
+* `retry.attempts`: `retry.attempts.count[<system>,<name>]` (metric `retry.attempts`) and `retry.attempts.discovery` (macros `{#SYSTEM}`, `{#NAME}`); template `zorka_resilience.yaml`.
 
 ## Trace Types
 

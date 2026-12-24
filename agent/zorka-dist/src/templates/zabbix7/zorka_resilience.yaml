@@ -1,0 +1,89 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix families retry.calls, retry.attempts (Probe Group resilience).
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: 4a570f27e35f4a5f9677dc59080c04e7
+    template: Zorka resilience
+    name: Zorka resilience
+    description: 'Retried operations and their attempts: Zabbix families retry.calls, retry.attempts. Passive checks: link either this template or "Zorka resilience active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 6455406428334edd94c6683fa7e470ed
+      name: retry.calls operations
+      key: retry.calls.count[]
+      history: 10d
+    - uuid: 2c55fd28c0d349408808802d0c1440f5
+      name: retry.attempts attempts
+      key: retry.attempts.count[]
+      history: 10d
+    discovery_rules:
+    - uuid: ecd7f916abb2413ca445ec28407d1146
+      name: retry.calls discovery
+      key: retry.calls.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of retry.calls: retry.system, retry.name, retry.outcome.'
+      item_prototypes:
+      - uuid: 5c6b94e227204feb8d425f2d9ea4ddc3
+        name: retry.calls operations {#SYSTEM} {#NAME} {#OUTCOME}
+        key: retry.calls.count[{#SYSTEM},{#NAME},{#OUTCOME}]
+        history: 10d
+    - uuid: 6989d00208f0471082cbe621040bd94f
+      name: retry.attempts discovery
+      key: retry.attempts.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of retry.attempts: retry.system, retry.name.'
+      item_prototypes:
+      - uuid: a754c7626e6e4a46848b818ba0a7d758
+        name: retry.attempts attempts {#SYSTEM} {#NAME}
+        key: retry.attempts.count[{#SYSTEM},{#NAME}]
+        history: 10d
+  - uuid: 0f8811649ad44868b2ad53182b6ef6fc
+    template: Zorka resilience active
+    name: Zorka resilience active
+    description: 'Retried operations and their attempts: Zabbix families retry.calls, retry.attempts. Active checks: link either this template or "Zorka resilience", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 1b98a92cc5fc495f8eb250be675c4bae
+      name: retry.calls operations
+      type: ZABBIX_ACTIVE
+      key: retry.calls.count[]
+      history: 10d
+    - uuid: 84382a4b4b564b96a6419521028affc1
+      name: retry.attempts attempts
+      type: ZABBIX_ACTIVE
+      key: retry.attempts.count[]
+      history: 10d
+    discovery_rules:
+    - uuid: f7546467ae4b4ac6926c334a95e7b4ec
+      name: retry.calls discovery
+      type: ZABBIX_ACTIVE
+      key: retry.calls.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of retry.calls: retry.system, retry.name, retry.outcome.'
+      item_prototypes:
+      - uuid: a9c53830ddb141049494c62c0e20a6fe
+        name: retry.calls operations {#SYSTEM} {#NAME} {#OUTCOME}
+        type: ZABBIX_ACTIVE
+        key: retry.calls.count[{#SYSTEM},{#NAME},{#OUTCOME}]
+        history: 10d
+    - uuid: b0a48be647714b798ecc0f28004ec06f
+      name: retry.attempts discovery
+      type: ZABBIX_ACTIVE
+      key: retry.attempts.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of retry.attempts: retry.system, retry.name.'
+      item_prototypes:
+      - uuid: d4ea3939f2dd43f88db425b062c69edb
+        name: retry.attempts attempts {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: retry.attempts.count[{#SYSTEM},{#NAME}]
+        history: 10d

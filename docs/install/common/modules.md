@@ -282,6 +282,11 @@ options: [cloud](../probes/cloud.md);
 gateway interfaces as `integration` Spans, with metrics of handlers, polls and reply timeouts (Probe Group
 `integration`); Module Trigger: `org.springframework.integration`; options: [integration](../probes/integration.md);
 
+* `spring/resilience` - the retried operations of spring-retry and of Spring Framework 7 (`@Retryable`,
+`RetryTemplate`): attempts and outcome as `retry.*` attributes of the current Span and `retry.*` metrics (Probe Group
+`resilience`); Module Triggers: `org.springframework.retry`, `org.springframework.core.retry`,
+`org.springframework.resilience`; options: [resilience](../probes/resilience.md);
+
 * `libs/quartz` - Quartz job tracing and statistics; Module Trigger: `org.quartz`; options: [Quartz](../libs/quartz.md);
 
 * `libs/graphql` - Spring GraphQL executions on GraphQL Java (Probe Group `graphql`); Module Trigger:

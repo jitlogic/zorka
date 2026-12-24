@@ -288,6 +288,10 @@ Zorka 3.0.0 (unreleased)
   `db.client.operation.duration`; `zorka.db.async.outcome` tells a cancelled result from a complete one; r2dbc-pool
   connections used, idle, maximum and pending are `db.client.connection.*`;
 * new `Tracer.asyncBeginIn`: begins an Async Span whose parent is the context bound to a hand-off key;
+* new Probe Group `resilience` (Module `spring/resilience`, key `resilience.instrument`, default yes): every operation
+  retried by spring-retry 2.0.4 to 2.0.13 or by the retry of Spring Framework 7 is counted (`retry.calls`,
+  `retry.attempts`) and described by `retry.system`, `retry.name`, `retry.attempts` and `retry.outcome` on the current
+  Span; new Zabbix template `zorka_resilience.yaml`;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------
