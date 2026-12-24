@@ -141,18 +141,29 @@ public class TracerTuner extends ZorkaAsyncThread<TraceTuningStats> {
         }
     }
 
+    /**
+     * Excludes methods from the top of the rank list and reinstruments their classes. Only methods ranked above
+     * {@code tracer.tuner.min.rank} and not excluded yet are excluded. It stops after the method with which the ranks
+     * of the methods excluded exceed {@code tracer.tuner.max.ratio} percent of the calls of the last cycle. The items
+     * looked at leave the rank list.
+     *
+     * @param nitems maximum number of rank list items to look at
+     * @param force  ignore {@code tracer.tuner.max.ratio}
+     * @return number of methods excluded
+     */
     public synchronized int exclude(int nitems, boolean force) {
 
         long lcur = 0;
-        long lmax = force ? Long.MAX_VALUE : (lastCalls * 100L / maxRatio);
+        long lmax = force ? Long.MAX_VALUE : lastCalls * maxRatio / 100;
 
         log.debug("Looking for classes to exclude: lastCalls=" + lastCalls + ", lmax=" + lmax);
 
-        int rc;
+        int scanned = 0, excluded = 0;
 
         Set<String> classNames = new HashSet<String>();
-        for (rc = 0; rc < Math.min(nitems, rankList.size()); rc++) {
-            RankItem ri = rankList.get(rc);
+        int limit = Math.min(nitems, rankList.size());
+        while (scanned < limit && lcur <= lmax) {
+            RankItem ri = rankList.get(scanned++);
             int mid = ri.getMid();
             SymbolicMethod cms = registry.methodDef(mid);
             if (cms != null && ri.getRank() > minMethodRank && !tracerMatcherSet.isExcluded(mid)) {
@@ -162,16 +173,13 @@ public class TracerTuner extends ZorkaAsyncThread<TraceTuningStats> {
                 log.debug("Exclusion: " + className + "|" + methodName + "|" + methodSignature);
                 classNames.add(className);
                 tracerMatcherSet.add(className, methodName, methodSignature);
+                excluded++;
+                lcur += ri.getRank();
             }
-
-            lcur += ri.getRank();
-            if (lcur > lmax) break;
         }
 
-        if (rc > 0) {
-            rankList = rankList.subList(rc, rankList.size());
-            AgentDiagnostics.inc(TUNER_EXCLUSIONS, rc);
-        }
+        if (scanned > 0) rankList = rankList.subList(scanned, rankList.size());
+        if (excluded > 0) AgentDiagnostics.inc(TUNER_EXCLUSIONS, excluded);
 
         if (!classNames.isEmpty()) {
             log.info("Reinstrumenting classes: " + classNames);
@@ -181,7 +189,7 @@ public class TracerTuner extends ZorkaAsyncThread<TraceTuningStats> {
             log.debug("No classes to reinstrument.");
         }
 
-        return rc;
+        return excluded;
     }
 
     private synchronized void clearStats() {

@@ -139,11 +139,13 @@ so with a low call rate its hot methods are excluded late or never. `tracer.tune
 and `tracer.tuner.min.rank` apply only to ranks that have already been handed over. Short tuning runs should lower
 both `tracer.tuner.handover.interval` and `tracer.tuner.handover.min.calls`. Both are read when the agent starts.
 
-Rank table is limited in size and controlled by `tracer.tuner.ranks` parameter. In each cycle maximum of 
-`tracer.tuner.max.items` will be excluded, representing at most `tracer.tuner.max.ratio` calls. Tracer exclusions
-will be activated only when total number of calls registered since last cycle exceeds `tracer.tuner.min.calls`.
-Only methods whose rank exceeds `tracer.tuner.min.rank` will be excluded. Tuning cycles are activated when new data
-comes and time since last exceeds `tracer.tuner.interval` milliseconds. 
+Rank table is limited in size and controlled by `tracer.tuner.ranks` parameter. In each cycle the tuner looks at no more
+than `tracer.tuner.max.items` methods from the top of the rank list and excludes those whose rank exceeds
+`tracer.tuner.min.rank`. It stops after the method with which the ranks of the methods excluded in this cycle exceed
+`tracer.tuner.max.ratio` percent of the calls of the cycle. That method is still excluded, so with a ratio of 0 a cycle
+excludes one method. The remaining methods wait for the next cycles, which rank anew. Tracer exclusions are activated only
+when the total number of calls registered since the last cycle is at least `tracer.tuner.min.calls`. Tuning cycles are
+activated when new data comes and time since last exceeds `tracer.tuner.interval` milliseconds.
 
 
 ### Manual tuning
