@@ -1,4 +1,5 @@
-# Zorka agent templates for Zabbix 7.0: Zabbix families retry.calls, retry.attempts (Probe Group resilience).
+# Zorka agent templates for Zabbix 7.0: Zabbix families retry.calls, retry.attempts, breaker, breaker.calls, breaker.transitions, concurrency_limit, concurrency_limit.wait.duration, concurrency_limit.calls, bulkhead, bulkhead.calls, ratelimiter, ratelimiter.calls
+# (Probe Group resilience).
 zabbix_export:
   version: '7.0'
   template_groups:
@@ -8,7 +9,7 @@ zabbix_export:
   - uuid: 4a570f27e35f4a5f9677dc59080c04e7
     template: Zorka resilience
     name: Zorka resilience
-    description: 'Retried operations and their attempts, and circuit breakers: Zabbix families retry.calls, retry.attempts, breaker, breaker.calls, breaker.transitions. Passive checks: link either this template or "Zorka resilience active", never both.'
+    description: 'Retried operations and their attempts, circuit breakers, concurrency limits, bulkheads and rate limiters: Zabbix families retry.calls, retry.attempts, breaker, breaker.calls, breaker.transitions, concurrency_limit, concurrency_limit.wait.duration, concurrency_limit.calls, bulkhead, bulkhead.calls, ratelimiter, ratelimiter.calls. Passive checks: link either this template or "Zorka resilience active", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -27,6 +28,59 @@ zabbix_export:
     - uuid: ddf3cdaa5c904e8282c659fe55cbe248
       name: breaker.transitions transitions
       key: breaker.transitions.count[]
+      history: 10d
+    - uuid: 5a3f5e9801ec4bf4a77babc49c75dccb
+      name: concurrency_limit.wait.duration calls
+      key: concurrency_limit.wait.duration.calls[]
+      history: 10d
+    - uuid: ee66ce6bdc944618ba84a141c00ed656
+      name: concurrency_limit.wait.duration rejected calls
+      key: concurrency_limit.wait.duration.errors[]
+      history: 10d
+    - uuid: 48384cc9d15f4741821012f0db41b1f8
+      name: concurrency_limit.wait.duration total wait time
+      key: concurrency_limit.wait.duration.time[]
+      history: 10d
+      units: ms
+    - uuid: 6f9a0920ce9944839981ad63f534f390
+      name: concurrency_limit.wait.duration max wait time
+      key: concurrency_limit.wait.duration.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 755a8cd9f8164c43998415df33a8b144
+      name: concurrency_limit.wait.duration average wait time (1 min)
+      key: concurrency_limit.wait.duration.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 134b1fa41698496b86ee46f2cd257467
+      name: concurrency_limit.wait.duration average wait time (5 min)
+      key: concurrency_limit.wait.duration.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: a2274fcb76d84620abba1aabb8863443
+      name: concurrency_limit.wait.duration average wait time (15 min)
+      key: concurrency_limit.wait.duration.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 7be1d263717843e8b6f397babfd95b0a
+      name: concurrency_limit.wait.duration peak threads
+      key: concurrency_limit.wait.duration.threads[]
+      history: 10d
+    - uuid: 5c4444008d604b129c127b4e9d4e623d
+      name: concurrency_limit.calls calls
+      key: concurrency_limit.calls.count[]
+      history: 10d
+    - uuid: 9411cccce2d34002af94ef818fd79249
+      name: bulkhead.calls calls
+      key: bulkhead.calls.count[]
+      history: 10d
+    - uuid: 6c11a8fcc5a04855a45af3219c52bb42
+      name: ratelimiter.calls calls
+      key: ratelimiter.calls.count[]
       history: 10d
     discovery_rules:
     - uuid: ecd7f916abb2413ca445ec28407d1146
@@ -84,10 +138,126 @@ zabbix_export:
         name: breaker.transitions transitions {#SYSTEM} {#NAME} {#STATE}
         key: breaker.transitions.count[{#SYSTEM},{#NAME},{#STATE}]
         history: 10d
+    - uuid: 990d902e9f9844e5b383ac29b4ad95cc
+      name: concurrency_limit discovery
+      key: concurrency_limit.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of concurrency_limit: concurrency_limit.name.'
+      item_prototypes:
+      - uuid: edf993e5a2634c34be8cb204b648d7bb
+        name: concurrency_limit calls in progress {#NAME}
+        key: concurrency_limit.in_progress[{#NAME}]
+        history: 10d
+    - uuid: d66037c1a1bd403f82e70d44dbd56f6e
+      name: concurrency_limit.wait.duration discovery
+      key: concurrency_limit.wait.duration.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of concurrency_limit.wait.duration: concurrency_limit.name.'
+      item_prototypes:
+      - uuid: 763c20b42eea4212bc25089b76972fb8
+        name: concurrency_limit.wait.duration calls {#NAME}
+        key: concurrency_limit.wait.duration.calls[{#NAME}]
+        history: 10d
+      - uuid: 327f2de28ae1456f8a4c18af28eae268
+        name: concurrency_limit.wait.duration rejected calls {#NAME}
+        key: concurrency_limit.wait.duration.errors[{#NAME}]
+        history: 10d
+      - uuid: adf56e3f66a8473c960e62baf43b8f7b
+        name: concurrency_limit.wait.duration total wait time {#NAME}
+        key: concurrency_limit.wait.duration.time[{#NAME}]
+        history: 10d
+        units: ms
+      - uuid: 8859d2dc5274466492153185c86c6810
+        name: concurrency_limit.wait.duration max wait time {#NAME}
+        key: concurrency_limit.wait.duration.max[{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 4acaacc055da4405843d6045f0e3ab4d
+        name: concurrency_limit.wait.duration average wait time (1 min) {#NAME}
+        key: concurrency_limit.wait.duration.avg1[{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 44c3fa6cf93444bc81288b15af78ea1b
+        name: concurrency_limit.wait.duration average wait time (5 min) {#NAME}
+        key: concurrency_limit.wait.duration.avg5[{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 75c5b3baecf2437ab2e805aef7ce750e
+        name: concurrency_limit.wait.duration average wait time (15 min) {#NAME}
+        key: concurrency_limit.wait.duration.avg15[{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 3e43044f8dd94e7391d536b1999b8fdf
+        name: concurrency_limit.wait.duration peak threads {#NAME}
+        key: concurrency_limit.wait.duration.threads[{#NAME}]
+        history: 10d
+    - uuid: a0e0c12f3fdf4164917b130ab35356e0
+      name: concurrency_limit.calls discovery
+      key: concurrency_limit.calls.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of concurrency_limit.calls: concurrency_limit.name, concurrency_limit.outcome.'
+      item_prototypes:
+      - uuid: 406e298612af4fd0ba5a95d90dd81209
+        name: concurrency_limit.calls calls {#NAME} {#OUTCOME}
+        key: concurrency_limit.calls.count[{#NAME},{#OUTCOME}]
+        history: 10d
+    - uuid: 6ddc15cc5dde4a129093d33c2aab23c3
+      name: bulkhead discovery
+      key: bulkhead.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of bulkhead: bulkhead.name.'
+      item_prototypes:
+      - uuid: 0c6a8f7c05ba4c72b7fd67d400fbec19
+        name: bulkhead available permits {#NAME}
+        key: bulkhead.available_permits[{#NAME}]
+        history: 10d
+    - uuid: f0b367c98e3b44fc9d0183ed85632d73
+      name: bulkhead.calls discovery
+      key: bulkhead.calls.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of bulkhead.calls: bulkhead.name, bulkhead.outcome.'
+      item_prototypes:
+      - uuid: 9b54d2239f6d4c03938b5bbc3a203753
+        name: bulkhead.calls calls {#NAME} {#OUTCOME}
+        key: bulkhead.calls.count[{#NAME},{#OUTCOME}]
+        history: 10d
+    - uuid: 252bbb2c5af140f584a4f2e0fb6dacf5
+      name: ratelimiter discovery
+      key: ratelimiter.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of ratelimiter: ratelimiter.name.'
+      item_prototypes:
+      - uuid: f3ebf13681e44251afc62446748d29da
+        name: ratelimiter available permissions {#NAME}
+        key: ratelimiter.available_permits[{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        description: 'Negative while reservations wait.'
+    - uuid: ee9180d9d2ad45d5b10d3d7893eaa019
+      name: ratelimiter.calls discovery
+      key: ratelimiter.calls.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of ratelimiter.calls: ratelimiter.name, ratelimiter.outcome.'
+      item_prototypes:
+      - uuid: 1ff4416314be449291cbb732c38918ec
+        name: ratelimiter.calls calls {#NAME} {#OUTCOME}
+        key: ratelimiter.calls.count[{#NAME},{#OUTCOME}]
+        history: 10d
   - uuid: 0f8811649ad44868b2ad53182b6ef6fc
     template: Zorka resilience active
     name: Zorka resilience active
-    description: 'Retried operations and their attempts, and circuit breakers: Zabbix families retry.calls, retry.attempts, breaker, breaker.calls, breaker.transitions. Active checks: link either this template or "Zorka resilience", never both.'
+    description: 'Retried operations and their attempts, circuit breakers, concurrency limits, bulkheads and rate limiters: Zabbix families retry.calls, retry.attempts, breaker, breaker.calls, breaker.transitions, concurrency_limit, concurrency_limit.wait.duration, concurrency_limit.calls, bulkhead, bulkhead.calls, ratelimiter, ratelimiter.calls. Active checks: link either this template or "Zorka resilience", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -110,6 +280,70 @@ zabbix_export:
       name: breaker.transitions transitions
       type: ZABBIX_ACTIVE
       key: breaker.transitions.count[]
+      history: 10d
+    - uuid: ff28142aad5c42acab7b807fc2e4bf09
+      name: concurrency_limit.wait.duration calls
+      type: ZABBIX_ACTIVE
+      key: concurrency_limit.wait.duration.calls[]
+      history: 10d
+    - uuid: 54db2b5d60e2440ea1babc6e8ab44fac
+      name: concurrency_limit.wait.duration rejected calls
+      type: ZABBIX_ACTIVE
+      key: concurrency_limit.wait.duration.errors[]
+      history: 10d
+    - uuid: cfc990ab385e4f28954226189b4f2aba
+      name: concurrency_limit.wait.duration total wait time
+      type: ZABBIX_ACTIVE
+      key: concurrency_limit.wait.duration.time[]
+      history: 10d
+      units: ms
+    - uuid: c89c7873b8274b4c9691f05d4573e080
+      name: concurrency_limit.wait.duration max wait time
+      type: ZABBIX_ACTIVE
+      key: concurrency_limit.wait.duration.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 8835986cba0e4c38bb9613d4e99820a6
+      name: concurrency_limit.wait.duration average wait time (1 min)
+      type: ZABBIX_ACTIVE
+      key: concurrency_limit.wait.duration.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 9144918e437748c6962425207d9f1da5
+      name: concurrency_limit.wait.duration average wait time (5 min)
+      type: ZABBIX_ACTIVE
+      key: concurrency_limit.wait.duration.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 9d9890528937467aa5fa64d21b5d8b0b
+      name: concurrency_limit.wait.duration average wait time (15 min)
+      type: ZABBIX_ACTIVE
+      key: concurrency_limit.wait.duration.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 853fe50c509a4c1f8557709b1eeadb3d
+      name: concurrency_limit.wait.duration peak threads
+      type: ZABBIX_ACTIVE
+      key: concurrency_limit.wait.duration.threads[]
+      history: 10d
+    - uuid: 14dfdca26fb449c990c59384a2dddf23
+      name: concurrency_limit.calls calls
+      type: ZABBIX_ACTIVE
+      key: concurrency_limit.calls.count[]
+      history: 10d
+    - uuid: eab8424302fd401c9807a3c5bc2f9a63
+      name: bulkhead.calls calls
+      type: ZABBIX_ACTIVE
+      key: bulkhead.calls.count[]
+      history: 10d
+    - uuid: 51e4a1676e864c839270e28d58aeab30
+      name: ratelimiter.calls calls
+      type: ZABBIX_ACTIVE
+      key: ratelimiter.calls.count[]
       history: 10d
     discovery_rules:
     - uuid: f7546467ae4b4ac6926c334a95e7b4ec
@@ -176,4 +410,141 @@ zabbix_export:
         name: breaker.transitions transitions {#SYSTEM} {#NAME} {#STATE}
         type: ZABBIX_ACTIVE
         key: breaker.transitions.count[{#SYSTEM},{#NAME},{#STATE}]
+        history: 10d
+    - uuid: 8ba8d6502d9449189a15e2ac57b5acc1
+      name: concurrency_limit discovery
+      type: ZABBIX_ACTIVE
+      key: concurrency_limit.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of concurrency_limit: concurrency_limit.name.'
+      item_prototypes:
+      - uuid: b55e05abbc1f49bdab2768e96e791b23
+        name: concurrency_limit calls in progress {#NAME}
+        type: ZABBIX_ACTIVE
+        key: concurrency_limit.in_progress[{#NAME}]
+        history: 10d
+    - uuid: 91bb18c38faa455f8c17be6bfed637e1
+      name: concurrency_limit.wait.duration discovery
+      type: ZABBIX_ACTIVE
+      key: concurrency_limit.wait.duration.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of concurrency_limit.wait.duration: concurrency_limit.name.'
+      item_prototypes:
+      - uuid: b6c71ab6cdb443dea9047586ac9d1469
+        name: concurrency_limit.wait.duration calls {#NAME}
+        type: ZABBIX_ACTIVE
+        key: concurrency_limit.wait.duration.calls[{#NAME}]
+        history: 10d
+      - uuid: 38a7e9f20ecd42bfb545998544ec48c7
+        name: concurrency_limit.wait.duration rejected calls {#NAME}
+        type: ZABBIX_ACTIVE
+        key: concurrency_limit.wait.duration.errors[{#NAME}]
+        history: 10d
+      - uuid: 2fb9dae1052e43e69919b90aeba309dc
+        name: concurrency_limit.wait.duration total wait time {#NAME}
+        type: ZABBIX_ACTIVE
+        key: concurrency_limit.wait.duration.time[{#NAME}]
+        history: 10d
+        units: ms
+      - uuid: 014e3c2e8e9c4627a4806d59054eed3f
+        name: concurrency_limit.wait.duration max wait time {#NAME}
+        type: ZABBIX_ACTIVE
+        key: concurrency_limit.wait.duration.max[{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 60c9549bdb174d6098182a8be7ee6fdb
+        name: concurrency_limit.wait.duration average wait time (1 min) {#NAME}
+        type: ZABBIX_ACTIVE
+        key: concurrency_limit.wait.duration.avg1[{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 34c8255fde4849899e5565709e67b423
+        name: concurrency_limit.wait.duration average wait time (5 min) {#NAME}
+        type: ZABBIX_ACTIVE
+        key: concurrency_limit.wait.duration.avg5[{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 4d76905903ed4177b089e77a65def49c
+        name: concurrency_limit.wait.duration average wait time (15 min) {#NAME}
+        type: ZABBIX_ACTIVE
+        key: concurrency_limit.wait.duration.avg15[{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 1a186ca76da848189b16089643c1ef94
+        name: concurrency_limit.wait.duration peak threads {#NAME}
+        type: ZABBIX_ACTIVE
+        key: concurrency_limit.wait.duration.threads[{#NAME}]
+        history: 10d
+    - uuid: 0506234cefc94172a82ef4c2d9ab11bf
+      name: concurrency_limit.calls discovery
+      type: ZABBIX_ACTIVE
+      key: concurrency_limit.calls.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of concurrency_limit.calls: concurrency_limit.name, concurrency_limit.outcome.'
+      item_prototypes:
+      - uuid: 070c79f5855647b2a942b36512b6fb79
+        name: concurrency_limit.calls calls {#NAME} {#OUTCOME}
+        type: ZABBIX_ACTIVE
+        key: concurrency_limit.calls.count[{#NAME},{#OUTCOME}]
+        history: 10d
+    - uuid: 70044ff553cd48b18e1e87bffa413949
+      name: bulkhead discovery
+      type: ZABBIX_ACTIVE
+      key: bulkhead.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of bulkhead: bulkhead.name.'
+      item_prototypes:
+      - uuid: b152223c405543c2a518f458930702e5
+        name: bulkhead available permits {#NAME}
+        type: ZABBIX_ACTIVE
+        key: bulkhead.available_permits[{#NAME}]
+        history: 10d
+    - uuid: 984d8ecb37124b46bfce16bc3cbc4cc8
+      name: bulkhead.calls discovery
+      type: ZABBIX_ACTIVE
+      key: bulkhead.calls.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of bulkhead.calls: bulkhead.name, bulkhead.outcome.'
+      item_prototypes:
+      - uuid: 293de0d2e21f4604887889038fae60d6
+        name: bulkhead.calls calls {#NAME} {#OUTCOME}
+        type: ZABBIX_ACTIVE
+        key: bulkhead.calls.count[{#NAME},{#OUTCOME}]
+        history: 10d
+    - uuid: 8395ed88e6ac4189af09c1424cca058b
+      name: ratelimiter discovery
+      type: ZABBIX_ACTIVE
+      key: ratelimiter.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of ratelimiter: ratelimiter.name.'
+      item_prototypes:
+      - uuid: f87ec47d0cad4e3caf87e4b162e3eb93
+        name: ratelimiter available permissions {#NAME}
+        type: ZABBIX_ACTIVE
+        key: ratelimiter.available_permits[{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        description: 'Negative while reservations wait.'
+    - uuid: 8349cf7bb1aa4c61a2101e1e4cbbd68d
+      name: ratelimiter.calls discovery
+      type: ZABBIX_ACTIVE
+      key: ratelimiter.calls.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of ratelimiter.calls: ratelimiter.name, ratelimiter.outcome.'
+      item_prototypes:
+      - uuid: 2013356765604f05a78855ce7bf905c0
+        name: ratelimiter.calls calls {#NAME} {#OUTCOME}
+        type: ZABBIX_ACTIVE
+        key: ratelimiter.calls.count[{#NAME},{#OUTCOME}]
         history: 10d

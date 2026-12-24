@@ -305,6 +305,18 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `breaker.outcome`: how a call through a circuit breaker ended, on its `breaker` Span and a label of `breaker.calls`: `success`, `error` (the call threw, or its result counts as a failure) or `rejected` (the breaker did not let it run).
 
+* `concurrency_limit.name`: a method limited by `@ConcurrencyLimit` of Spring Framework (`<Class>.<method>`, or `<Class>` for an annotation on the class), a label of the `concurrency_limit.*` metrics (see `resilience`).
+
+* `concurrency_limit.outcome`: whether a call of a `@ConcurrencyLimit` method was admitted, a label of `concurrency_limit.calls`: `permitted` or `rejected`.
+
+* `bulkhead.name`: the instance name of a Resilience4j `Bulkhead`, a label of the `bulkhead.*` metrics.
+
+* `bulkhead.outcome`: whether a Resilience4j `Bulkhead` admitted a call, a label of `bulkhead.calls`: `permitted` or `rejected`.
+
+* `ratelimiter.name`: the instance name of a Resilience4j `RateLimiter`, a label of the `ratelimiter.*` metrics.
+
+* `ratelimiter.outcome`: whether a Resilience4j `RateLimiter` gave the permission asked for, a label of `ratelimiter.calls`: `permitted` or `rejected`.
+
 ## Attribute values
 
 * `rpc.system=ejb`: `rpc.system` of an Enterprise JavaBeans call.
@@ -528,6 +540,20 @@ RSocket.
 
 * `breaker.state`: the state of a Resilience4j circuit breaker (`{state}`), per `breaker.name` (a gauge; Zabbix family `breaker`): 0 closed, 1 open, 2 half-open, 3 disabled, 4 forced open, 5 metrics only.
 
+* `concurrency_limit.in_progress`: calls a `@ConcurrencyLimit` method has admitted and not finished (`{call}`), per `concurrency_limit.name` (a gauge; Zabbix family `concurrency_limit`).
+
+* `concurrency_limit.wait.duration`: the time a call of such a method waits to be admitted or rejected (seconds), per `concurrency_limit.name` (a call metric with `error.type` for a rejected call; Zabbix family `concurrency_limit.wait.duration`).
+
+* `concurrency_limit.calls`: calls of such a method (`{call}`), per `concurrency_limit.name` and `concurrency_limit.outcome` (a counter; Zabbix family `concurrency_limit.calls`).
+
+* `bulkhead.available_permits`: calls a Resilience4j semaphore `Bulkhead` can still admit (`{permit}`), per `bulkhead.name` (a gauge; Zabbix family `bulkhead`).
+
+* `bulkhead.calls`: calls that asked a Resilience4j semaphore `Bulkhead` for permission (`{call}`), per `bulkhead.name` and `bulkhead.outcome` (a counter; Zabbix family `bulkhead.calls`).
+
+* `ratelimiter.available_permits`: permissions a Resilience4j `RateLimiter` has left (`{permit}`), per `ratelimiter.name` (a gauge; Zabbix family `ratelimiter`); negative while reservations wait.
+
+* `ratelimiter.calls`: requests for permission to a Resilience4j `RateLimiter` (`{call}`), per `ratelimiter.name` and `ratelimiter.outcome` (a counter; Zabbix family `ratelimiter.calls`).
+
 ## Zabbix key families
 
 * `messaging.process`: keys of `messaging.process.duration`, labels `messaging.system`, `messaging.operation.name`, `messaging.destination.name`, `messaging.consumer.group.name`: `messaging.process.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<operation>,<destination>,<group>]`, `messaging.process.discovery` with macros `{#MESSAGING_SYSTEM}`, `{#MESSAGING_OPERATION_NAME}`, `{#MESSAGING_DESTINATION_NAME}`, `{#MESSAGING_CONSUMER_GROUP_NAME}`; empty or missing arguments mean any; template `zorka_messaging.yaml`.
@@ -697,6 +723,20 @@ RSocket.
 * `breaker.transitions`: `breaker.transitions.count[<system>,<name>,<state>]` (metric `breaker.transitions`) and `breaker.transitions.discovery` (macros `{#SYSTEM}`, `{#NAME}`, `{#STATE}`); template `zorka_resilience.yaml`.
 
 * `breaker`: `breaker.state[<name>]` (metric `breaker.state`) and `breaker.discovery` (macro `{#NAME}`); template `zorka_resilience.yaml`.
+
+* `concurrency_limit`: `concurrency_limit.in_progress[<name>]` (metric `concurrency_limit.in_progress`) and `concurrency_limit.discovery` (macro `{#NAME}`); template `zorka_resilience.yaml`.
+
+* `concurrency_limit.wait.duration`: keys of `concurrency_limit.wait.duration`: `concurrency_limit.wait.duration.calls|errors|time|max|avg1|avg5|avg15|threads[<name>]` and `concurrency_limit.wait.duration.discovery` (macro `{#NAME}`); template `zorka_resilience.yaml`.
+
+* `concurrency_limit.calls`: `concurrency_limit.calls.count[<name>,<outcome>]` (metric `concurrency_limit.calls`) and `concurrency_limit.calls.discovery` (macros `{#NAME}`, `{#OUTCOME}`); template `zorka_resilience.yaml`.
+
+* `bulkhead`: `bulkhead.available_permits[<name>]` (metric `bulkhead.available_permits`) and `bulkhead.discovery` (macro `{#NAME}`); template `zorka_resilience.yaml`.
+
+* `bulkhead.calls`: `bulkhead.calls.count[<name>,<outcome>]` (metric `bulkhead.calls`) and `bulkhead.calls.discovery` (macros `{#NAME}`, `{#OUTCOME}`); template `zorka_resilience.yaml`.
+
+* `ratelimiter`: `ratelimiter.available_permits[<name>]` (metric `ratelimiter.available_permits`) and `ratelimiter.discovery` (macro `{#NAME}`); template `zorka_resilience.yaml`.
+
+* `ratelimiter.calls`: `ratelimiter.calls.count[<name>,<outcome>]` (metric `ratelimiter.calls`) and `ratelimiter.calls.discovery` (macros `{#NAME}`, `{#OUTCOME}`); template `zorka_resilience.yaml`.
 
 ## Trace Types
 

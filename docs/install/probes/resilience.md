@@ -2,18 +2,19 @@
 layout: docs
 title: "Probe Group resilience"
 short: "resilience"
-comment: "Retries and circuit breakers"
+comment: "Retries, circuit breakers and limiters"
 doc-level: 3
 doc-idx-1: 10
 doc-idx-2: 60
 doc-idx-3: 65
 ---
 
-The Probe Group `resilience` shows how an application guards its calls: what it retries and what its circuit breakers
-let through.
+The Probe Group `resilience` shows how an application guards its calls: what it retries, what its circuit breakers
+let through and what its limiters admit.
 
 - Retries: every operation of spring-retry, of the retry of Spring Framework 7 (by annotation, `@Retryable`, or through a `RetryTemplate` the application calls itself) and of a Resilience4j `Retry` is counted with its attempts and its outcome, and described by `retry.*` attributes on the current Span. No Span is opened for an operation.
 - Circuit breakers: every synchronous call through a Resilience4j `CircuitBreaker` and every Hystrix command is a `breaker` Span with the state of the breaker and the outcome, and is counted; the state of each Resilience4j breaker is a gauge.
+- Limiters: `@ConcurrencyLimit` of Spring Framework 7 (calls in progress, the wait to be admitted, permitted and rejected calls), the semaphore `Bulkhead` and the `RateLimiter` of Resilience4j (permits left, permitted and rejected calls). They are metrics only: no Span and no attribute.
 
 Nothing is registered on the application's objects: no listener, no event consumer, no wrapper.
 
@@ -33,8 +34,8 @@ Without automatic loading list them in `modules`.
 ## Libraries and Boot lines
 
 - Library spring-retry 2.0.4 to 2.0.13, managed on the Boot lines 3.0 to 3.5 and paired with the version table on 4.x.
-- Library Spring Framework 7.0 and later (`spring-core`, `spring-context`), Boot 4.0 and later.
-- Library Resilience4j 2.0.2 to 2.4.0 (`resilience4j-circuitbreaker`, `resilience4j-retry`), paired with the version table on every line; called directly, through `@CircuitBreaker` and `@Retry`, or through Spring Cloud CircuitBreaker.
+- Library Spring Framework 7.0 and later (`spring-core`, `spring-context`), Boot 4.0 and later; `@ConcurrencyLimit` from 7.0.4 on.
+- Library Resilience4j 2.0.2 to 2.4.0 (`resilience4j-circuitbreaker`, `resilience4j-retry`, `resilience4j-bulkhead`, `resilience4j-ratelimiter`), paired with the version table on every line; called directly, through `@CircuitBreaker` and `@Retry`, or through Spring Cloud CircuitBreaker.
 - Library Hystrix 1.x: no Boot 3 or 4 line manages or pairs it, so it has no end-to-end tests.
 
 ## Probes
@@ -51,6 +52,12 @@ Without automatic loading list them in `modules`.
 - Probe `R4J_CB_TRANSITION`: hooks the `transitionTo…State` methods and `reset()` of `CircuitBreakerStateMachine`, which the breaker calls for its own transitions too; counts each call that changed the state.
 - Probe `R4J_RETRY_COMPLETE`: hooks `io.github.resilience4j.retry.internal.RetryImpl$ContextImpl#onComplete()`; records an operation that ends with a result: `success`, or `exhausted` when every attempt gave a result to be retried.
 - Probe `R4J_RETRY_ERROR`: hooks `onError(Exception)` and `onRuntimeError(RuntimeException)` of the same class; records an operation that ends with an exception, `exhausted`.
+- Probe `FW_LIMIT_INIT`: hooks the constructor of `org.springframework.resilience.annotation.ConcurrencyLimitBeanPostProcessor$ResilienceConcurrencyThrottleInterceptor`, the throttle of one `@ConcurrencyLimit`; tracks it for the gauge `concurrency_limit.in_progress`.
+- Probe `FW_LIMIT_ACQUIRE`: hooks `org.springframework.util.ConcurrencyThrottleSupport#beforeAccess()`; times the wait to be admitted and counts the call: `permitted` when it returns, `rejected` when it throws. A throttle without a name, such as an executor's, is left alone.
+- Probe `R4J_BULKHEAD_INIT`: hooks the constructors of `io.github.resilience4j.bulkhead.internal.SemaphoreBulkhead`; tracks the bulkhead for the gauge `bulkhead.available_permits`.
+- Probe `R4J_BULKHEAD_TRY`: hooks `SemaphoreBulkhead#tryAcquirePermission()`, the one decision of every call: `true` is `permitted`, `false` is `rejected`.
+- Probe `R4J_RL_INIT`: hooks the constructors of `AtomicRateLimiter` and `SemaphoreBasedRateLimiter` (package `io.github.resilience4j.ratelimiter.internal`); tracks the limiter for the gauge `ratelimiter.available_permits`.
+- Probe `R4J_RL_ACQUIRE`: hooks `acquirePermission(int)` of both classes and `AtomicRateLimiter#reservePermission(int)`: `true` or a time to wait is `permitted`, `false` or `-1` is `rejected`.
 - Probe `HYSTRIX_COMMAND_OUT`: hooks `com.netflix.hystrix.HystrixCommand#execute()`; a `breaker` Span on the caller's thread, and the count of the command.
 - Probe `HYSTRIX_COMMAND_IN`: hooks `run()` of the commands of hystrix-javanica (another class with `hystrix.command.class`) and of OpenFeign; a `breaker` Span on the thread that runs the command.
 
@@ -79,10 +86,17 @@ Without automatic loading list them in `modules`.
 - Metric `breaker.calls` (calls offered to a breaker, a counter): Prometheus `breaker_calls_total` with labels `breaker_system`, `breaker_name`, `breaker_outcome`; Zabbix keys `breaker.calls.count[{#SYSTEM},{#NAME},{#OUTCOME}]` and `breaker.calls.discovery`. Each call has one outcome, so their sum is the number of calls.
 - Metric `breaker.transitions` (changes of the state, a counter; Resilience4j only): Prometheus `breaker_transitions_total` with labels `breaker_system`, `breaker_name`, `breaker_state` (the new state); Zabbix keys `breaker.transitions.count[{#SYSTEM},{#NAME},{#STATE}]` and `breaker.transitions.discovery`.
 - Metric `breaker.state` (the state, a gauge read on every collection cycle; Resilience4j only): Prometheus `breaker_state` with label `breaker_name`; Zabbix keys `breaker.state[{#NAME}]` and `breaker.discovery`. Values: 0 closed, 1 open, 2 half-open, 3 disabled, 4 forced open, 5 metrics only.
+- Metric `concurrency_limit.in_progress` (calls admitted and not finished, a gauge read on every collection cycle): Prometheus `concurrency_limit_in_progress` with label `concurrency_limit_name`; Zabbix keys `concurrency_limit.in_progress[{#NAME}]` and `concurrency_limit.discovery`. The name is `<Class>.<method>` for an annotated method and `<Class>` for an annotated class.
+- Metric `concurrency_limit.wait.duration` (the time to be admitted or rejected, a call metric): Prometheus `concurrency_limit_wait_duration_seconds_count` and `_sum` with labels `concurrency_limit_name` and, for a rejected call, `error_type`; Zabbix keys `concurrency_limit.wait.duration.calls|errors|time|max[{#NAME}]` and `concurrency_limit.wait.duration.discovery`.
+- Metric `concurrency_limit.calls` (a counter): Prometheus `concurrency_limit_calls_total` with labels `concurrency_limit_name`, `concurrency_limit_outcome` (`permitted` or `rejected`); Zabbix keys `concurrency_limit.calls.count[{#NAME},{#OUTCOME}]` and `concurrency_limit.calls.discovery`.
+- Metric `bulkhead.available_permits` (a gauge): Prometheus `bulkhead_available_permits` with label `bulkhead_name`; Zabbix keys `bulkhead.available_permits[{#NAME}]` and `bulkhead.discovery`.
+- Metric `bulkhead.calls` (a counter): Prometheus `bulkhead_calls_total` with labels `bulkhead_name`, `bulkhead_outcome` (`permitted` or `rejected`); Zabbix keys `bulkhead.calls.count[{#NAME},{#OUTCOME}]` and `bulkhead.calls.discovery`.
+- Metric `ratelimiter.available_permits` (a gauge): Prometheus `ratelimiter_available_permits` with label `ratelimiter_name`; Zabbix keys `ratelimiter.available_permits[{#NAME}]` and `ratelimiter.discovery`.
+- Metric `ratelimiter.calls` (requests for permission, a counter): Prometheus `ratelimiter_calls_total` with labels `ratelimiter_name`, `ratelimiter_outcome` (`permitted` or `rejected`); Zabbix keys `ratelimiter.calls.count[{#NAME},{#OUTCOME}]` and `ratelimiter.calls.discovery`.
 
 ## Template
 
-- File `templates/zabbix7/zorka_resilience.yaml`; templates `Zorka resilience` and `Zorka resilience active`; the items `retry.calls.count[]`, `retry.attempts.count[]`, `breaker.calls.count[]` and `breaker.transitions.count[]` with the totals, and the discoveries `retry.calls.discovery[]`, `retry.attempts.discovery[]`, `breaker.calls.discovery[]`, `breaker.transitions.discovery[]` and `breaker.discovery[]` with an item per label set.
+- File `templates/zabbix7/zorka_resilience.yaml`; templates `Zorka resilience` and `Zorka resilience active`. Items with the totals: `retry.calls.count[]`, `retry.attempts.count[]`, `breaker.calls.count[]`, `breaker.transitions.count[]`, `concurrency_limit.calls.count[]`, `bulkhead.calls.count[]`, `ratelimiter.calls.count[]` and `concurrency_limit.wait.duration.*[]`. A discovery with an item per label set for each family: `retry.calls`, `retry.attempts`, `breaker`, `breaker.calls`, `breaker.transitions`, `concurrency_limit`, `concurrency_limit.wait.duration`, `concurrency_limit.calls`, `bulkhead`, `bulkhead.calls`, `ratelimiter` and `ratelimiter.calls`.
 
 ## Limits
 
@@ -103,3 +117,9 @@ Without automatic loading list them in `modules`.
 - Resilience4j breakers of the same name in several registries are `name`, `name#2`, … in the gauge, but share the counters.
 - More than 8 Resilience4j calls open inside each other on one thread: the outermost ones have no Span; they are counted.
 - A fallback around a Resilience4j `Retry` or `CircuitBreaker` (`fallbackMethod`, `Decorators.withFallback`, Spring Cloud CircuitBreaker) runs outside it and does not change the outcome.
+- `@ConcurrencyLimit` needs Spring Framework 7.0.4 or later: the throttles of 7.0.0 to 7.0.3 carry no name. Reactive methods and the concurrency limit of executors (`SimpleAsyncTaskExecutor`, `SyncTaskExecutor`) are not covered.
+- The wait of `@ConcurrencyLimit` includes taking the throttle's lock; a wait that is interrupted ends as `rejected` only if the limit is still reached when the thread wakes, else the call is `permitted`. A method with an unbounded limit (`-1`) is `permitted` with a wait of about 0, and its `concurrency_limit.in_progress` stays 0.
+- The thread-pool Bulkhead of Resilience4j is not covered.
+- A request for several permits is one decision. A call whose event consumer throws is not counted.
+- Limiters with equal names (Resilience4j instances of several registries; for `@ConcurrencyLimit`, several beans of one class or overloaded methods) are `name`, `name#2`, … in the gauge, but share the counters.
+- `ratelimiter.available_permits` of an `AtomicRateLimiter` is negative while reservations wait.

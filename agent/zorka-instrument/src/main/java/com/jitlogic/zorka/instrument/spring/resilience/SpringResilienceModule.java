@@ -23,7 +23,8 @@ import com.jitlogic.zorka.api.ProbeGroup;
 /**
  * Retried operations of spring-retry and of Spring Framework 7 (Module {@code spring/resilience}, Probe Group
  * {@code resilience}): {@code retry.*} metrics of each operation and the same facts as attributes of the Span it
- * ran in ({@link RetryRecorder}). No Span, and nothing is registered on the application's objects.
+ * ran in ({@link RetryRecorder}); and the metrics of {@code @ConcurrencyLimit} ({@link ConcurrencyLimitProbes}).
+ * No Span, and nothing is registered on the application's objects.
  */
 public class SpringResilienceModule extends AgentModule {
 
@@ -39,6 +40,7 @@ public class SpringResilienceModule extends AgentModule {
         SpringRetryProbes.register(ctx, group, recorder);
         framework = new FrameworkRetryProbes(ctx);
         framework.register(group, recorder);
+        ConcurrencyLimitProbes.register(ctx, group);
     }
 
     /** @return true when no operation of this thread holds a frame of {@link FrameworkRetryProbes} */

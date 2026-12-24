@@ -336,6 +336,9 @@ Zorka 3.0.0 (unreleased)
 * zico no longer shows a nested Span too short to be sent on its own, and the calls inside it, as failed when nothing
   failed, nor a call that returned before its method began a Span; this needs the 3.0 agent, data of older agents is
   shown as before;
+* limiters in Probe Group `resilience`, metrics only: `@ConcurrencyLimit` of Spring Framework 7.0.4 and later
+  (`concurrency_limit.in_progress`, `.wait.duration`, `.calls`), and the semaphore `Bulkhead` and the `RateLimiter` of
+  Resilience4j (`bulkhead.available_permits` and `.calls`, `ratelimiter.available_permits` and `.calls`);
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

@@ -55,8 +55,6 @@ final class CircuitBreakerProbes {
     private static final String TIME_UNIT = "java.util.concurrent.TimeUnit";
 
     private static final String THIS = "THIS";
-    /** The breaker to track. */
-    private static final String NAMED = "NAMED";
     private static final String KEY = "KEY";
     private static final String ERR = "ERR";
     private static final String PERMITTED = "PERMITTED";
@@ -91,7 +89,8 @@ final class CircuitBreakerProbes {
         group.add(
             // the constructors chain: tracking the same object again does nothing
             spy.instrument("R4J_CB_INIT")
-                .onReturn(spy.fetchArg(THIS, 0), named(), spy.trackState(states, NAMED, BreakerMetrics.NAME))
+                .onReturn(spy.fetchArg(THIS, 0), LimiterSupport.named(dyn, BreakerMetrics.NAME),
+                    spy.trackState(states, LimiterSupport.NAMED, BreakerMetrics.NAME))
                 .include(spy.byMethod(0, BREAKER, "<init>", null)),
 
             spy.instrument("R4J_CB_ACQUIRE")
@@ -128,19 +127,6 @@ final class CircuitBreakerProbes {
                 .onReturn(changed())
                 .include(spy.byMethod(Spy.AC_PUBLIC, BREAKER, "~transitionTo.*", "void"),
                     spy.byMethod(Spy.AC_PUBLIC, BREAKER, "reset", "void", Spy.SM_NOARGS)));
-    }
-
-    /** A breaker without a name is left out. */
-    private SpyProcessor named() {
-        return rec -> {
-            Object breaker = rec.get(THIS);
-            String name = nameOf(breaker);
-            if (name != null) {
-                rec.put(NAMED, breaker);
-                rec.put(BreakerMetrics.NAME, name);
-            }
-            return rec;
-        };
     }
 
     private SpyProcessor state() {
@@ -312,8 +298,7 @@ final class CircuitBreakerProbes {
 
     /** @return the breaker's name; null when it has none, and nothing is recorded of it */
     private String nameOf(Object breaker) {
-        Object name = breaker != null ? dyn.get(breaker, "name") : null;
-        return name instanceof String && !((String) name).isEmpty() ? (String) name : null;
+        return LimiterSupport.nameOf(dyn, breaker);
     }
 
     private String stateOf(Object breaker) {

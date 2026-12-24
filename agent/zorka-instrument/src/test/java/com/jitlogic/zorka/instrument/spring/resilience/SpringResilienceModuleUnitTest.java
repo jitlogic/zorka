@@ -22,7 +22,9 @@ public class SpringResilienceModuleUnitTest extends RetryTestBase {
             .filter(e -> e.id().equals("spring/resilience")).findFirst().get();
         for (String line : ModuleSnapshot.lines(f, entry)) {
             assertFalse(line, line.startsWith("sdef SPRING_RETRY") || line.startsWith("sdef FW_RETRY")
-                || line.startsWith("metric ") && line.contains("retry"));
+                || line.startsWith("sdef FW_LIMIT") || line.startsWith("gaugeset concurrency_limit")
+                || line.startsWith("metric ")
+                && (line.contains("retry") || line.contains("concurrency_limit")));
         }
     }
 }

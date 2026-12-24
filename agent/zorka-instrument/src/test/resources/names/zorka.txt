@@ -144,6 +144,12 @@ spring.data.statement.count
 spring.data.aggregate.operation
 breaker.state
 breaker.outcome
+concurrency_limit.name
+concurrency_limit.outcome
+bulkhead.name
+bulkhead.outcome
+ratelimiter.name
+ratelimiter.outcome
 
 [values]
 messaging.destination.name=(temporary)
@@ -257,6 +263,13 @@ spring.data.aggregate.operation.duration
 breaker.calls
 breaker.transitions
 breaker.state
+concurrency_limit.in_progress
+concurrency_limit.wait.duration
+concurrency_limit.calls
+bulkhead.available_permits
+bulkhead.calls
+ratelimiter.available_permits
+ratelimiter.calls
 
 [zabbix]
 messaging.process
@@ -343,3 +356,10 @@ spring.data.aggregate
 breaker.calls
 breaker.transitions
 breaker
+concurrency_limit
+concurrency_limit.wait.duration
+concurrency_limit.calls
+bulkhead
+bulkhead.calls
+ratelimiter
+ratelimiter.calls

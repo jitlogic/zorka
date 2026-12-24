@@ -17,6 +17,7 @@ import java.util.function.UnaryOperator;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 /**
  * Whatever the processors of {@code libs/resilience4j} and {@code libs/hystrix} do, the application's calls return
@@ -25,6 +26,7 @@ import static org.junit.Assert.assertTrue;
 public class Resilience4jFaultUnitTest extends BreakerTestBase {
 
     private static final String HYSTRIX = "com.example.hystrixapp.HystrixScenarios";
+    private static final String LIMITERS = "com.example.breakerapp.LimiterScenarios";
 
     private final AtomicInteger faults = new AtomicInteger();
 
@@ -81,7 +83,7 @@ public class Resilience4jFaultUnitTest extends BreakerTestBase {
                 sdefs.add(f.sdefs().get(name));
             }
         }
-        assertEquals(11, sdefs.size());
+        assertEquals(15, sdefs.size());
         for (SpyDefinition sdef : sdefs) {
             spy.add(spy.instance(sdef.getName())
                 .onEnter(args(sdef, SpyLib.ON_ENTER, entry))
@@ -150,6 +152,8 @@ public class Resilience4jFaultUnitTest extends BreakerTestBase {
             assertThrowsSame(failure, () -> call("retried", retry, failing));
             assertEquals("again", call("retried", retry, (Callable<Object>) () -> "again"));
 
+            assertLimitersUnchanged();
+
             assertEquals("done", hystrix(done, false, null));
             assertThrowsSame(failure, () -> hystrix(failing, false, null));
             assertEquals("fallback", hystrix(done, true, "fallback"));
@@ -162,6 +166,35 @@ public class Resilience4jFaultUnitTest extends BreakerTestBase {
         }
         call("traced", calls);
         assertIdle();
+    }
+
+    /** A permitted and a refused call of each limiter. */
+    private void assertLimitersUnchanged() {
+        Object bulkhead = app.call(LIMITERS, "bulkhead", "bh", 1);
+        assertEquals(true, app.call(LIMITERS, "tryAcquire", bulkhead));
+        assertEquals(false, app.call(LIMITERS, "tryAcquire", bulkhead));
+        assertThrowsFull(() -> app.call(LIMITERS, "acquire", bulkhead));
+        app.call(LIMITERS, "release", bulkhead);
+
+        Object atomic = app.call(LIMITERS, "atomicRateLimiter", "rl", 1, true);
+        assertEquals(true, app.call(LIMITERS, "permit", atomic));
+        assertEquals(false, app.call(LIMITERS, "permit", atomic));
+        assertEquals(1000000L, app.call(LIMITERS, "reserve", atomic));
+        Object refusing = app.call(LIMITERS, "atomicRateLimiter", "no", 0, false);
+        assertEquals(-1L, app.call(LIMITERS, "reserve", refusing));
+        Object semaphore = app.call(LIMITERS, "semaphoreRateLimiter", "sem", 1);
+        assertEquals(true, app.call(LIMITERS, "permit", semaphore));
+        assertEquals(false, app.call(LIMITERS, "permit", semaphore));
+    }
+
+    private static void assertThrowsFull(Runnable call) {
+        try {
+            call.run();
+            fail("not rejected");
+        } catch (RuntimeException e) {
+            assertEquals("io.github.resilience4j.bulkhead.BulkheadFullException",
+                (e.getCause() != null ? e.getCause() : e).getClass().getName());
+        }
     }
 
     private void assertFaults() {
@@ -224,6 +257,8 @@ public class Resilience4jFaultUnitTest extends BreakerTestBase {
         rec.put("THIS", unexpected);
         rec.put("R4J_CONTEXT", unexpected);
         rec.put("PERMITTED", unexpected);
+        rec.put("NAMED", unexpected);
+        rec.put("RESULT", unexpected);
         rec.put("ERR", unexpected);
         return rec;
     }

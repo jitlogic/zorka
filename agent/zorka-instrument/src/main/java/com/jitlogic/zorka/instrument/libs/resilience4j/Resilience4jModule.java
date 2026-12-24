@@ -24,8 +24,9 @@ import com.jitlogic.zorka.instrument.spring.resilience.RetryRecorder;
 
 /**
  * Resilience4j 2.0.2 to 2.4.0 (Module {@code libs/resilience4j}, Probe Group {@code resilience}): the circuit
- * breakers ({@link CircuitBreakerProbes}) and the retried operations ({@link Resilience4jRetryProbes}). Nothing is
- * registered on the application's objects: no event consumer, no wrapper.
+ * breakers ({@link CircuitBreakerProbes}), the retried operations ({@link Resilience4jRetryProbes}), the semaphore
+ * bulkheads ({@link BulkheadProbes}) and the rate limiters ({@link RateLimiterProbes}). Nothing is registered on the
+ * application's objects: no event consumer, no wrapper.
  */
 public class Resilience4jModule extends AgentModule {
 
@@ -36,6 +37,8 @@ public class Resilience4jModule extends AgentModule {
         ProbeGroup group = ctx.group(BreakerMetrics.GROUP);
         new CircuitBreakerProbes(ctx, group, calls).register();
         Resilience4jRetryProbes.register(ctx, group, new RetryRecorder(ctx, group));
+        BulkheadProbes.register(ctx, group);
+        RateLimiterProbes.register(ctx, group);
     }
 
     /** @return true when this thread has no protected call open */

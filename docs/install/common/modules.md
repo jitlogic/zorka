@@ -300,8 +300,8 @@ gateway interfaces as `integration` Spans, with metrics of handlers, polls and r
 `integration`); Module Trigger: `org.springframework.integration`; options: [integration](../probes/integration.md);
 
 * `spring/resilience` - the retried operations of spring-retry and of Spring Framework 7 (`@Retryable`,
-`RetryTemplate`): attempts and outcome as `retry.*` attributes of the current Span and `retry.*` metrics (Probe Group
-`resilience`); Module Triggers: `org.springframework.retry`, `org.springframework.core.retry`,
+`RetryTemplate`): attempts and outcome as `retry.*` attributes of the current Span and `retry.*` metrics, and the
+`concurrency_limit.*` metrics of `@ConcurrencyLimit` (Probe Group `resilience`); Module Triggers: `org.springframework.retry`, `org.springframework.core.retry`,
 `org.springframework.resilience`; options: [resilience](../probes/resilience.md);
 
 * `spring/startup` - the startup of a Spring Boot application: each `SpringApplication.run` as one `startup` Span with its
@@ -327,8 +327,9 @@ Module Triggers: `io.rsocket`, `org.springframework.messaging.rsocket`; options:
 * `libs/springai` - Spring AI chat and embedding model calls as `http` client Spans with `gen_ai.*` attributes, and token
 counts (Probe Group `ai`), creates `http`; Module Trigger: `org.springframework.ai`; options: [AI](../probes/ai.md);
 
-* `libs/resilience4j` - Resilience4j circuit breakers as `breaker` Spans with `breaker.*` metrics and a state gauge, and its
-retried operations as `spring/resilience` shows them (Probe Group `resilience`); Module Trigger: `io.github.resilience4j`;
+* `libs/resilience4j` - Resilience4j circuit breakers as `breaker` Spans with `breaker.*` metrics and a state gauge, its
+retried operations as `spring/resilience` shows them, and the `bulkhead.*` and `ratelimiter.*` metrics of its semaphore
+Bulkheads and RateLimiters (Probe Group `resilience`); Module Trigger: `io.github.resilience4j`;
 options: [resilience](../probes/resilience.md);
 
 * `libs/hystrix` - Netflix Hystrix commands as `breaker` Spans, and `breaker.calls` (Probe Group `resilience`); Module

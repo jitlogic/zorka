@@ -1,6 +1,29 @@
+gaugeset concurrency_limit instance=concurrency_limit.name group=resilience
 group resilience optional=no enabled=yes
+metric call concurrency_limit.wait.duration unit=s zabbix=concurrency_limit.wait.duration labels=concurrency_limit.name group=resilience
+metric counter concurrency_limit.calls unit={call} zabbix=concurrency_limit.calls labels=concurrency_limit.name,concurrency_limit.outcome group=resilience
 metric counter retry.attempts unit={attempt} zabbix=retry.attempts labels=retry.system,retry.name group=resilience
 metric counter retry.calls unit={call} zabbix=retry.calls labels=retry.system,retry.name,retry.outcome group=resilience
+metric gauge concurrency_limit.in_progress unit={call} zabbix=- labels=concurrency_limit.name group=resilience
+sdef FW_LIMIT_ACQUIRE chain ENTER: custom
+sdef FW_LIMIT_ACQUIRE chain ERROR: custom
+sdef FW_LIMIT_ACQUIRE chain RETURN: custom
+sdef FW_LIMIT_ACQUIRE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["concurrency_limit.name"], timeField="T"} | CountProcessor{labelFields=["concurrency_limit.name", "concurrency_limit.outcome"]}
+sdef FW_LIMIT_ACQUIRE group resilience
+sdef FW_LIMIT_ACQUIRE match 500: org.springframework.util.ConcurrencyThrottleSupport/beforeAccess  ()V, [a=0x0000,f=0x0019]
+sdef FW_LIMIT_ACQUIRE probe ENTER SpyArgProbe(THIS, 0)
+sdef FW_LIMIT_ACQUIRE probe ENTER SpyTimeProbe(T1)
+sdef FW_LIMIT_ACQUIRE probe ERROR SpyReturnProbe(ERR)
+sdef FW_LIMIT_ACQUIRE probe ERROR SpyTimeProbe(T2)
+sdef FW_LIMIT_ACQUIRE probe RETURN SpyTimeProbe(T2)
+sdef FW_LIMIT_INIT chain RETURN: custom | TrackStateProcessor{instanceField="concurrency_limit.name", objField="THIS"}
+sdef FW_LIMIT_INIT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef FW_LIMIT_INIT group resilience
+sdef FW_LIMIT_INIT match 500: org.springframework.resilience.annotation.ConcurrencyLimitBeanPostProcessorResilienceConcurrencyThrottleInterceptor/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef FW_LIMIT_INIT probe ENTER SpyTimeProbe(T1)
+sdef FW_LIMIT_INIT probe ERROR SpyTimeProbe(T2)
+sdef FW_LIMIT_INIT probe RETURN SpyArgProbe(THIS, 0)
+sdef FW_LIMIT_INIT probe RETURN SpyTimeProbe(T2)
 sdef FW_RETRY_COUNT chain ENTER: custom
 sdef FW_RETRY_COUNT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef FW_RETRY_COUNT group resilience
