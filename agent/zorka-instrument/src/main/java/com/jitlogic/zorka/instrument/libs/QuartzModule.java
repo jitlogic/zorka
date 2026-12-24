@@ -125,7 +125,7 @@ public class QuartzModule extends AgentModule {
                 "job.quartz.durable", "${DETAIL.durable}",
                 "job.quartz.persist_data", "${DETAIL.persistJobDataAfterExecution}",
                 "job.recovering", "${CTX.recovering}"),
-            optionalAttr("job.scheduled_time", PLANNED),
+            optionalAttr("job.scheduled_time", "CTX", "scheduledFireTime"),
             optionalAttr("job.next_fire_time", "CTX", "nextFireTime"),
             optionalAttr("job.description", "DETAIL", "description"),
             // 2.5, and 2.3 with its typo
@@ -141,12 +141,12 @@ public class QuartzModule extends AgentModule {
     /**
      * Sets an attribute to the text of a value the run may lack; without the value there is no attribute.
      *
-     * @param src     record field with the value, or with the object that has it
+     * @param src     record field with the object that has the value
      * @param getters properties of that object with the value, of different versions: the first one present counts
      */
     private SpyProcessor optionalAttr(String attr, String src, String... getters) {
         return spy.subchain(rec -> {
-            Object value = getters.length == 0 ? rec.get(src) : null;
+            Object value = null;
             for (int i = 0; value == null && i < getters.length; i++) {
                 value = dyn.get(rec.get(src), getters[i]);
             }

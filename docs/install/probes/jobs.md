@@ -17,8 +17,7 @@ subscription to the end of the Publisher, on whatever thread it ends. The Publis
 subscribed to. Every run of a Spring Batch job is such a Span too, with a child Span per step that has the item counts of
 the step (see Spring Batch below).
 
-For Quartz the group also shows how long after its planned time a job started, and counts the misfires: planned runs
-that the scheduler could not start in time.
+For Quartz the group also shows how long after its planned time a job started, and counts the misfires of its triggers.
 
 Three Modules register the group: `spring/scheduling` (Module Trigger `org.springframework.scheduling`), `spring/batch`
 (Module Trigger `org.springframework.batch`) and `libs/quartz` (Module Trigger `org.quartz`). Each is created when the
@@ -61,8 +60,8 @@ The Probes of `spring/scheduling` and `libs/quartz`; those of `spring/batch` are
 
 - Metric `job.duration` (seconds, one per run): Prometheus `job_duration_seconds` with labels `job_system`, `job_name` and, for failed runs, `error_type` (the class of the exception). Zabbix keys `job.calls[{#SYSTEM},{#NAME}]`, `job.errors`, `job.time`, `job.max`, `job.avg1`, `job.avg5`, `job.avg15`, `job.threads` with the same arguments; discovery `job.discovery`, LLD macros `{#SYSTEM}`, `{#NAME}`.
 - Metric `job.last_success.time` (when the last run without an error ended, in seconds since 1970-01-01 UTC, a gauge): Prometheus `job_last_success_time_seconds` with labels `job_system` and `job_name`. Zabbix key `job.last_success.time.value[{#SYSTEM},{#NAME}]`; discovery `job.last_success.time.discovery`, LLD macros `{#SYSTEM}`, `{#NAME}`. A job has no series before its first success.
-- Metric `job.schedule.delay` (Quartz; seconds from the planned to the actual start, one per run, counted when the run starts): Prometheus `job_schedule_delay_seconds` with labels `job_system` and `job_name`. Zabbix keys `job.schedule.delay.calls[{#SYSTEM},{#NAME}]`, `job.schedule.delay.errors`, `job.schedule.delay.time`, `job.schedule.delay.max`, `job.schedule.delay.avg1`, `job.schedule.delay.avg5`, `job.schedule.delay.avg15`, `job.schedule.delay.threads` with the same arguments; discovery `job.schedule.delay.discovery`, LLD macros `{#SYSTEM}`, `{#NAME}`. A failed run is no error of the delay. A run that makes up for a misfire is planned for the time the misfire was found, so its delay is small.
-- Metric `job.misfires` (Quartz; planned runs that did not start in time, a counter): Prometheus `job_misfires_total` with labels `job_system` and `job_name`. Zabbix key `job.misfires.count[{#SYSTEM},{#NAME}]`; discovery `job.misfires.discovery`, LLD macros `{#SYSTEM}`, `{#NAME}`.
+- Metric `job.schedule.delay` (Quartz; seconds from the planned to the actual start, one per run, counted when the run starts): Prometheus `job_schedule_delay_seconds` with labels `job_system` and `job_name`. Zabbix keys `job.schedule.delay.calls[{#SYSTEM},{#NAME}]`, `job.schedule.delay.errors`, `job.schedule.delay.time`, `job.schedule.delay.max`, `job.schedule.delay.avg1`, `job.schedule.delay.avg5`, `job.schedule.delay.avg15`, `job.schedule.delay.threads` with the same arguments; discovery `job.schedule.delay.discovery`, LLD macros `{#SYSTEM}`, `{#NAME}`. A failed run is no error of the delay. A run that makes up for a misfire is planned for the time the misfire was found, so its delay is small. A job that refires immediately (`JobExecutionException` with `refireImmediately`) runs again with the same times, so each refire records the delay of its first start again.
+- Metric `job.misfires` (Quartz; misfires of a job's triggers, a counter): Prometheus `job_misfires_total` with labels `job_system` and `job_name`. Zabbix key `job.misfires.count[{#SYSTEM},{#NAME}]`; discovery `job.misfires.discovery`, LLD macros `{#SYSTEM}`, `{#NAME}`. One misfire can stand for several planned runs, because Quartz reports a misfired trigger once.
 - An alert for a job that stopped succeeding compares the gauge with the clock, for example in Prometheus `time() - job_last_success_time_seconds > 7200`.
 
 ## Spring Batch
@@ -96,6 +95,7 @@ Limits of Spring Batch:
 - Of Spring's own scheduling only `@Scheduled` methods and `<task:scheduled>` entries are covered. A `Runnable`, lambda or trigger task that the application registers itself with `ScheduledTaskRegistrar` or `TaskScheduler` has no method to name it by, and gets no Span and no metric.
 - The delay between the planned and the actual start, overlapping runs and missed runs of `@Scheduled` methods are not recorded.
 - What a misfire is, Quartz decides: a run later than the misfire threshold of the job store (`org.quartz.jobStore.misfireThreshold`, by default 5 s for a memory store set up by Spring, 60 s with Quartz's own configuration file or a JDBC store). Its misfire instruction says what happens to the run. Triggers with `MISFIRE_INSTRUCTION_IGNORE_MISFIRE_POLICY` are never counted.
+- A Quartz job built without a fixed name (`JobBuilder` without `withIdentity`) gets a random one, so each such job is a new series of `job.duration`, `job.schedule.delay` and `job.last_success.time`. Give one-off jobs a fixed name, otherwise they fill `metrics.series.max` (default 1000), and calls beyond it count in the overflow series.
 - Vetoed executions of Quartz jobs and the contents of the `JobDataMap` are not recorded, and there are no Probes for clustering or the JDBC job store itself.
 - The Span of a reactive run has no Call Tree: its work runs on the threads of the Publisher.
 - A reactive run whose Publisher never ends is in no metric, and its Span is dropped after `tracer.async.timeout`.

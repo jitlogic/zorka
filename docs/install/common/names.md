@@ -389,7 +389,7 @@ own and are not listed here.
 
 * `job.schedule.delay`: the time in seconds from the planned to the actual start of jobs, by `job.system` and `job.name` (Zabbix family `job.schedule.delay`).
 
-* `job.misfires`: the number of planned runs of a job that did not start in time, by `job.system` and `job.name` (a counter; Zabbix family `job.misfires`).
+* `job.misfires`: misfires of a job's triggers; one misfire can stand for several planned runs; by `job.system` and `job.name` (a counter; Zabbix family `job.misfires`).
 
 * `jaxrs.server.request.duration`: the duration of a JAX-RS (Jersey, CXF REST) server request in seconds, per HTTP method; a histogram with an error count.
 

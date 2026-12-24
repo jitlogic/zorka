@@ -87,7 +87,7 @@ public final class JobMetrics {
         return scheduleDelay;
     }
 
-    /** {@code job.misfires}: planned runs that did not start in time, by system and name. */
+    /** {@code job.misfires}: misfires of the triggers of a job, by system and name. */
     public synchronized CounterMetric misfires() {
         if (misfires == null) {
             misfires = group.metrics().counter("job.misfires", "{misfire}", "job.misfires", JOB_SYSTEM, JOB_NAME);

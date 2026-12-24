@@ -20,7 +20,10 @@ import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.instrument.test.support.WrappedProbes;
 import org.junit.Test;
 
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.UnaryOperator;
 
 import static org.junit.Assert.assertEquals;
@@ -105,11 +108,13 @@ public class QuartzFaultUnitTest extends QuartzTestBase {
     @Test
     public void timesThatAreNoDatesGiveNoDelay() {
         start();
+        Set<String> replaced = new HashSet<>();
         WrappedProbes.replace(f, "QUARTZ_JOB_EXECUTE", p -> rec -> {
             Map<String, Object> r = p.process(rec);
             for (String field : new String[] {"FIRED", "PLANNED"}) {
                 if (r != null && r.containsKey(field)) {
                     r.put(field, "noon");
+                    replaced.add(field);
                 }
             }
             return r;
@@ -119,7 +124,7 @@ public class QuartzFaultUnitTest extends QuartzTestBase {
 
         assertEquals(1, ran);
         assertNull(attr(onlySpan(), "job.schedule.delay"));
-        assertEquals("the fault was injected", "noon", attr(onlySpan(), "job.scheduled_time"));
+        assertEquals("the fault was injected", new HashSet<>(Arrays.asList("FIRED", "PLANNED")), replaced);
         assertTrue(samples(DELAY + "_count").isEmpty());
         assertEquals(1, value(DURATION + "_count", "j1"), 0);
     }
