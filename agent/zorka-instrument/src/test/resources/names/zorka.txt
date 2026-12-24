@@ -40,6 +40,7 @@ job.step.skip_count
 job.step.commit_count
 job.step.rollback_count
 job.step.item.outcome
+job.schedule.delay
 breaker.group
 ldap.base_dn
 db.response.affected_rows
@@ -178,6 +179,8 @@ job.duration
 job.last_success.time
 job.step.duration
 job.step.items
+job.schedule.delay
+job.misfires
 zorka.tag.duration
 jaxrs.server.request.duration
 soap.server.request.duration
@@ -266,6 +269,8 @@ job
 job.last_success.time
 job.step.duration
 job.step.items
+job.schedule.delay
+job.misfires
 db.client
 db.client.returned_rows
 db.client.connection

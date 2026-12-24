@@ -2,7 +2,7 @@
 layout: docs
 title: "Probe Group jobs"
 short: "jobs"
-comment: "scheduled and batch jobs: Spring @Scheduled, Spring Batch"
+comment: "scheduled and batch jobs: Spring @Scheduled, Quartz, Spring Batch"
 doc-level: 3
 doc-idx-1: 10
 doc-idx-2: 60
@@ -10,41 +10,50 @@ doc-idx-3: 47
 ---
 
 The Probe Group `jobs` shows the work an application starts by itself, without a request. Every run of a Spring
-`@Scheduled` method is one Span of Trace Type `job` with the name of the job, and is counted with its duration, its
-errors and the time of the last success, so that a job that fails, gets slow or stops running can be seen. The run of a
-reactive `@Scheduled` method (one that returns a `Mono`, a `Flux` or another Publisher) lasts from the subscription to
-the end of the Publisher, on whatever thread it ends. The Publisher is not wrapped, replaced or subscribed to. Every run
-of a Spring Batch job is such a Span too, with a child Span per step that has the item counts of the step (see
-Spring Batch below).
+`@Scheduled` method or of a Quartz job is one Span of Trace Type `job` with the name of the job, and is counted with its
+duration, its errors and the time of the last success, so that a job that fails, gets slow or stops running can be seen.
+The run of a reactive `@Scheduled` method (one that returns a `Mono`, a `Flux` or another Publisher) lasts from the
+subscription to the end of the Publisher, on whatever thread it ends. The Publisher is not wrapped, replaced or
+subscribed to. Every run of a Spring Batch job is such a Span too, with a child Span per step that has the item counts of
+the step (see Spring Batch below).
 
-Two Modules register the group: `spring/scheduling` with Module Trigger `org.springframework.scheduling` and
-`spring/batch` with Module Trigger `org.springframework.batch`. Each is created when the application loads classes of its
-library (or list it in `modules`).
+For Quartz the group also shows how long after its planned time a job started, and counts the misfires: planned runs
+that the scheduler could not start in time.
+
+Three Modules register the group: `spring/scheduling` (Module Trigger `org.springframework.scheduling`), `spring/batch`
+(Module Trigger `org.springframework.batch`) and `libs/quartz` (Module Trigger `org.quartz`). Each is created when the
+application loads classes of its library (or list it in `modules`).
 
 ## Key and default
 
-- Key `jobs.instrument`, default yes; the group is not optional, so `instrument.optional` does not apply. With `jobs.instrument = no` no Probe of the group is registered, runs of `@Scheduled` methods and of Spring Batch jobs do not appear in traces, and their metrics are not exported. No data options and no obsolete keys.
+- Key `jobs.instrument`, default yes; the group is not optional, so `instrument.optional` does not apply. With `jobs.instrument = no` no Probe of the group is registered, runs of `@Scheduled` methods, Quartz jobs and Spring Batch jobs do not appear in traces, and their metrics are not exported. No data options.
 - The Spans need `tracer = yes`, those of reactive methods also the local tracer (`tracer.type = local`). With `tracer = no` the metrics stay the same.
+- Obsolete keys, prefix `quartz.`: `trace`, `trace.time`, `stats`, `stats.mbean`. They are ignored, each with one warning: use `jobs.instrument` for the group and `tracer.min.trace.time` for the shortest run that is traced.
 
 ## Libraries and Boot lines
 
 - Library Spring Framework 6.0 to 7.1 (`spring-context`), managed on every Boot line from 3.0 to 4.2. The hooked classes have the same names and methods in every version, and no `javax` or `jakarta` type, so one set of Probes serves all of them.
 - Reactive `@Scheduled` methods exist from Spring Framework 6.1 (Boot 3.2).
 - Library Spring Batch 5.0.4 to 6.1.1 (`spring-batch-core`), managed on every Boot line from 3.0 to 4.2; see Spring Batch below.
+- Library Quartz 2.3.2 (Boot 3.0 to 3.4) and 2.5.2 (Boot 3.5 to 4.2), with Spring's `QuartzJobBean` or without Spring. The hooked methods are the same in both.
 
 ## Probes
 
-The Probes of `spring/scheduling`; those of `spring/batch` are under Spring Batch below.
+The Probes of `spring/scheduling` and `libs/quartz`; those of `spring/batch` are under Spring Batch below.
 
 - Probe `SCHEDULED_RUN`: hooks `org.springframework.scheduling.support.ScheduledMethodRunnable#run()`, one run of an `@Scheduled` method or of an XML `<task:scheduled>` entry; records the Span and the metrics.
 - Probe `SCHEDULED_REACTIVE_NAME`: hooks `org.springframework.scheduling.annotation.ScheduledAnnotationReactiveSupport#createSubscriptionRunnable(Method, Object, Scheduled, Supplier, List)`, called once per reactive method when its bean is made; keeps the name of the job, which later calls do not know.
 - Probe `SCHEDULED_REACTIVE_BEGIN`: hooks `ScheduledAnnotationReactiveSupport$SubscribingRunnable#subscribe(TrackingSubscriber, Observation)`, the subscription of one run; begins an Async Span.
 - Probe `SCHEDULED_REACTIVE_END`: hooks `onComplete()`, `onError(Throwable)` and `run()` (the cancel at shutdown) of `ScheduledAnnotationReactiveSupport$TrackingSubscriber`; the first of them ends the Span and records the metrics. A cancelled run is in no metric.
+- Probe `QUARTZ_JOB_EXECUTE`: hooks `execute(JobExecutionContext)` of every class that implements `org.quartz.Job`, itself, through a superclass or through another interface such as `InterruptableJob`; records the Span and the metrics. An `execute` that calls `super.execute` is one run.
+- Probe `QUARTZ_MISFIRE`: hooks `org.quartz.spi.SchedulerSignaler#notifyTriggerListenersMisfired(Trigger)`, with which the job store tells the scheduler about a misfire; counts it, without a Span. No listener is registered with the scheduler.
 
 ## Trace Types and attributes
 
-- Trace Type `job`; technology attribute `job.system`, which is `spring.scheduling` (Spring Batch: `spring.batch`); attribute `job.name`. Names are described in `install/common/names.md`.
-- `job.name` of an `@Scheduled` method is `<class>.<method>`, for example `ReportJobs.nightly`: the simple name of the class of the bean, without the suffix of a CGLIB proxy. For a bean behind a JDK proxy it is the simple name of the interface that declares the method.
+- Trace Type `job`; technology attribute `job.system`, which is `spring.scheduling`, `quartz` or `spring.batch` (see Spring Batch below); attribute `job.name`. Names are described in `install/common/names.md`.
+- For an `@Scheduled` method `job.name` is `<class>.<method>`, for example `ReportJobs.nightly`: the simple name of the class of the bean, without the suffix of a CGLIB proxy. For a bean behind a JDK proxy it is the simple name of the interface that declares the method.
+- For a Quartz job `job.name` is the name of the job key, and `job.schedule.delay` is the time in milliseconds from the planned to the actual start (absent when Quartz gives no planned time).
+- Other attributes of a Quartz job: `job.group`, `job.description`, `job.instance.id`, `job.recovering`, `job.refire_count`, `job.fire_time`, `job.scheduled_time`, `job.next_fire_time`, `job.quartz.durable`, `job.quartz.persist_data`, `job.quartz.concurrency_disallowed` and, on Quartz 1.x only, `job.quartz.volatile` and `job.quartz.stateful`. What a run does not have, such as a description or a next fire time, is left out.
 - A run is a Root Span, or a child when it is started inside another Span. A run that throws, or whose Publisher ends with an error, has the error mark.
 - A run shorter than `tracer.min.trace.time` leaves no trace unless it failed; the metrics count every run.
 
@@ -52,6 +61,8 @@ The Probes of `spring/scheduling`; those of `spring/batch` are under Spring Batc
 
 - Metric `job.duration` (seconds, one per run): Prometheus `job_duration_seconds` with labels `job_system`, `job_name` and, for failed runs, `error_type` (the class of the exception). Zabbix keys `job.calls[{#SYSTEM},{#NAME}]`, `job.errors`, `job.time`, `job.max`, `job.avg1`, `job.avg5`, `job.avg15`, `job.threads` with the same arguments; discovery `job.discovery`, LLD macros `{#SYSTEM}`, `{#NAME}`.
 - Metric `job.last_success.time` (when the last run without an error ended, in seconds since 1970-01-01 UTC, a gauge): Prometheus `job_last_success_time_seconds` with labels `job_system` and `job_name`. Zabbix key `job.last_success.time.value[{#SYSTEM},{#NAME}]`; discovery `job.last_success.time.discovery`, LLD macros `{#SYSTEM}`, `{#NAME}`. A job has no series before its first success.
+- Metric `job.schedule.delay` (Quartz; seconds from the planned to the actual start, one per run, counted when the run starts): Prometheus `job_schedule_delay_seconds` with labels `job_system` and `job_name`. Zabbix keys `job.schedule.delay.calls[{#SYSTEM},{#NAME}]`, `job.schedule.delay.errors`, `job.schedule.delay.time`, `job.schedule.delay.max`, `job.schedule.delay.avg1`, `job.schedule.delay.avg5`, `job.schedule.delay.avg15`, `job.schedule.delay.threads` with the same arguments; discovery `job.schedule.delay.discovery`, LLD macros `{#SYSTEM}`, `{#NAME}`. A failed run is no error of the delay. A run that makes up for a misfire is planned for the time the misfire was found, so its delay is small.
+- Metric `job.misfires` (Quartz; planned runs that did not start in time, a counter): Prometheus `job_misfires_total` with labels `job_system` and `job_name`. Zabbix key `job.misfires.count[{#SYSTEM},{#NAME}]`; discovery `job.misfires.discovery`, LLD macros `{#SYSTEM}`, `{#NAME}`.
 - An alert for a job that stopped succeeding compares the gauge with the clock, for example in Prometheus `time() - job_last_success_time_seconds > 7200`.
 
 ## Spring Batch
@@ -78,12 +89,14 @@ Limits of Spring Batch:
 
 ## Template
 
-- File `templates/zabbix7/zorka_jobs.yaml`; templates `Zorka jobs` and `Zorka jobs active`; items with the totals of all jobs, discovery `job.discovery[]` with every statistic per job, discovery `job.last_success.time.discovery[]` with the time of the last success per job, and discovery `job.step.duration.discovery[]` with every statistic and the four item counts per step of a Spring Batch job. `job.last_success.time.value[]` is the sum over all jobs and says nothing: use the items of each job.
+- File `templates/zabbix7/zorka_jobs.yaml`; templates `Zorka jobs` and `Zorka jobs active`; items with the totals of all jobs, discovery `job.discovery[]` with every statistic per job, discovery `job.last_success.time.discovery[]` with the time of the last success per job, discovery `job.step.duration.discovery[]` with every statistic and the four item counts per step of a Spring Batch job, discovery `job.schedule.delay.discovery[]` with every statistic of the delay per job, and discovery `job.misfires.discovery[]` with the misfires per job. `job.last_success.time.value[]` is the sum over all jobs and says nothing: use the items of each job.
 
 ## Limits
 
-- Only `@Scheduled` methods and `<task:scheduled>` entries are covered. A `Runnable`, lambda or trigger task that the application registers itself with `ScheduledTaskRegistrar` or `TaskScheduler` has no method to name it by, and gets no Span and no metric.
+- Of Spring's own scheduling only `@Scheduled` methods and `<task:scheduled>` entries are covered. A `Runnable`, lambda or trigger task that the application registers itself with `ScheduledTaskRegistrar` or `TaskScheduler` has no method to name it by, and gets no Span and no metric.
 - The delay between the planned and the actual start, overlapping runs and missed runs of `@Scheduled` methods are not recorded.
+- What a misfire is, Quartz decides: a run later than the misfire threshold of the job store (`org.quartz.jobStore.misfireThreshold`, by default 5 s for a memory store set up by Spring, 60 s with Quartz's own configuration file or a JDBC store). Its misfire instruction says what happens to the run. Triggers with `MISFIRE_INSTRUCTION_IGNORE_MISFIRE_POLICY` are never counted.
+- Vetoed executions of Quartz jobs and the contents of the `JobDataMap` are not recorded, and there are no Probes for clustering or the JDBC job store itself.
 - The Span of a reactive run has no Call Tree: its work runs on the threads of the Publisher.
 - A reactive run whose Publisher never ends is in no metric, and its Span is dropped after `tracer.async.timeout`.
 - Unsupported backends: none; see `docs/UNSUPPORTED_BACKENDS.md`.

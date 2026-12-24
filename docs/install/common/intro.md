@@ -35,7 +35,7 @@ is located in Common options section: [JVM](jvm.md), [HTTP server](../probes/htt
 [SOAP](../probes/soap.md), [SQL](../probes/jdbc.md), [EJB](../probes/ejb.md), 
 [JMS](../probes/jms.md), [LDAP](../probes/ldap.md).
 Popular libraries and application frameworks are also supported out of the box:
-[Spring](../libs/spring.md), [Quartz](../libs/quartz.md) and
+[Spring](../libs/spring.md), [Quartz](../probes/jobs.md) and
 [CXF](../libs/cxf.md) are supported, more to come. The complete list of built-in Modules is in
 [Built-in Modules](modules.md).
 

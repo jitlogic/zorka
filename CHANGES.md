@@ -243,6 +243,12 @@ Zorka 3.0.0 (unreleased)
 * new Optional Probe Group `spring.startup` (Module `spring/startup`, key `spring.startup.instrument`, default no): each
   `SpringApplication.run` is one `startup` Span with the Call Tree of the startup, named by `service.name`, with the error
   mark when the startup fails;
+* Quartz jobs (Module `libs/quartz`) are in Probe Group `jobs`: the time from the planned to the actual start
+  (`job.schedule.delay`, metric and attribute), misfires (`job.misfires`) and `job.last_success.time`; classes that
+  implement `Job` through another interface or a superclass are covered; `quartz.trace`, `quartz.trace.time` and
+  `quartz.stats` are obsolete (use `jobs.instrument` and `tracer.min.trace.time`); fixed
+  `job.quartz.concurrency_disallowed`, which was always `null`, and the text `null` in `job.description`,
+  `job.scheduled_time`, `job.next_fire_time`, `job.quartz.volatile` and `job.quartz.stateful`, which are now left out;
 * new Probe Group `cache` (Module `db/cache`, key `cache.instrument`, default yes): requests by result (`cache.requests`:
   `hit`, `miss`) and writes by operation (`cache.operations`: `put`, `evict`, `clear`) of every Spring `Cache`
   (`@Cacheable` and direct calls), per cache, with `cache.name` and `cache.result` on the current Span; keys and values

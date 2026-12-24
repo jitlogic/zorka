@@ -94,6 +94,8 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `job.step.item.outcome`: what became of the items of a step, a label of `job.step.items`: `read`, `written`, `filtered` or `skipped`.
 
+* `job.schedule.delay`: Quartz: how long after its planned time the job started, in milliseconds.
+
 * `ldap.base_dn`: search base of an LDAP search (the distinguished name the search starts from), set on `db` Spans of LDAP searches only.
 
 * `db.response.affected_rows`: rows changed by a SQL statement: the update count an execution returned, or the sum of the known counts of a batch.
@@ -370,6 +372,10 @@ RSocket.
 
 * `job.step.items`: the items the steps of jobs handled (`{item}`), by `job.name`, `job.step.name` and `job.step.item.outcome` (a counter; Zabbix family `job.step.items`).
 
+* `job.schedule.delay`: the time in seconds from the planned to the actual start of jobs, by `job.system` and `job.name` (Zabbix family `job.schedule.delay`).
+
+* `job.misfires`: the number of planned runs of a job that did not start in time, by `job.system` and `job.name` (a counter; Zabbix family `job.misfires`).
+
 * `jaxrs.server.request.duration`: the duration of a JAX-RS (Jersey, CXF REST) server request in seconds, per HTTP method; a histogram with an error count.
 
 * `soap.server.request.duration`: the duration of a SOAP service call (Axis2, CXF) in seconds, per `rpc.service` and `rpc.method`.
@@ -547,6 +553,10 @@ RSocket.
 * `job.step.duration`: keys of `job.step.duration`: `job.step.duration.calls|errors|time|max|avg1|avg5|avg15|threads[<job>,<step>]`, `job.step.duration.discovery` (macros `{#JOB_NAME}`, `{#JOB_STEP_NAME}`); template `zorka_jobs.yaml`.
 
 * `job.step.items`: `job.step.items.count[<job>,<step>,<outcome>]` (metric `job.step.items`) and `job.step.items.discovery` (macros `{#JOB_NAME}`, `{#JOB_STEP_NAME}`, `{#JOB_STEP_ITEM_OUTCOME}`); template `zorka_jobs.yaml`.
+
+* `job.schedule.delay`: keys of `job.schedule.delay`: `job.schedule.delay.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<job>]`, `job.schedule.delay.discovery` (macros `{#SYSTEM}`, `{#NAME}`); template `zorka_jobs.yaml`.
+
+* `job.misfires`: `job.misfires.count[<system>,<job>]` (metric `job.misfires`) and `job.misfires.discovery` (macros `{#SYSTEM}`, `{#NAME}`); template `zorka_jobs.yaml`.
 
 * `db.client`: keys of the metric `db.client.operation.duration`, labels `db.system.name`, `db.namespace`, `db.operation.name`, `db.collection.name`, `server.address` (`db.client.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<namespace>,<operation>,<collection>,<server>]`, `db.client.discovery` with macros `{#DB_SYSTEM_NAME}`, `{#DB_NAMESPACE}`, `{#DB_OPERATION_NAME}`, `{#DB_COLLECTION_NAME}`, `{#SERVER_ADDRESS}`); empty or missing arguments mean any; template `zorka_db.yaml`.
 

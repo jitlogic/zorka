@@ -308,7 +308,8 @@ gateway interfaces as `integration` Spans, with metrics of handlers, polls and r
 Call Tree (Optional Probe Group `spring.startup`, off by default); Module Trigger: `org.springframework.boot`;
 options: [spring.startup](../probes/spring.startup.md);
 
-* `libs/quartz` - Quartz job tracing and statistics; Module Trigger: `org.quartz`; options: [Quartz](../libs/quartz.md);
+* `libs/quartz` - runs of Quartz jobs, their schedule delay and misfires (Probe Group `jobs`); Module Trigger: `org.quartz`;
+options: [jobs](../probes/jobs.md);
 
 * `libs/graphql` - Spring GraphQL executions on GraphQL Java (Probe Group `graphql`); Module Trigger:
 `org.springframework.graphql`; options: [GraphQL](../probes/graphql.md);

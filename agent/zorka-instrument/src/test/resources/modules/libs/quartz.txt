@@ -1,22 +1,37 @@
-metric call job.duration unit=s zabbix=job labels=job.system,job.name group=-
+group jobs optional=no enabled=yes
+metric call job.duration unit=s zabbix=job labels=job.system,job.name group=jobs
+metric call job.schedule.delay unit=s zabbix=job.schedule.delay labels=job.system,job.name group=jobs
+metric counter job.misfires unit={misfire} zabbix=job.misfires labels=job.system,job.name group=jobs
+metric gauge job.last_success.time unit=s zabbix=job.last_success.time labels=job.system,job.name group=jobs
 requires tracer
-sdef QUARTZ_JOB_EXECUTE chain ENTER: GetterProcessor{attrChain=["jobDetail"], dstField="DETAIL", srcField="CTX"} | GetterProcessor{attrChain=["key"], dstField="KEY", srcField="DETAIL"} | StringFormatProcessor{dstField="JOB", expr="${KEY.name|DETAIL.name}", len=-1} | LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="job"}, TraceAttrProcessor{attrs={"job.description"="${DETAIL.description}", "job.fire_time"="${CTX.fireTime}", "job.group"="${KEY.group|DETAIL.group}", "job.instance.id"="${CTX.fireInstanceId}", "job.name"="${JOB}", "job.next_fire_time"="${CTX.nextFireTime}", "job.quartz.concurrency_disallowed"="${DETAIL.concurrentExecutionDisabled}", "job.quartz.durable"="${DETAIL.durable}", "job.quartz.persist_data"="${DETAIL.persistJobDataAfterExecution}", "job.quartz.stateful"="${DETAIL.stateful}", "job.quartz.volatile"="${DETAIL.volatile}", "job.recovering"="${CTX.recovering}", "job.refire_count"="${CTX.refireCount}", "job.scheduled_time"="${CTX.scheduledFireTime}", "job.system"="quartz"}, traceId="<null>", type=2}, DTraceInputProcessor{addFlags=5242880, defFlags=65536}]}
-sdef QUARTZ_JOB_EXECUTE chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}
-sdef QUARTZ_JOB_EXECUTE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | LogicalFilterProcessor{mode=0, processors=[ConstValProcessor{dst="JOB_SYSTEM", val="quartz"}, CallStatsProcessor{labelFields=["JOB_SYSTEM", "JOB"], timeField="T"}]}
-sdef QUARTZ_JOB_EXECUTE match 500: org.quartz.Job/execute  (Lorg/quartz/JobExecutionContext;**)V, [a=0x0000,f=0x001c]
+sdef QUARTZ_JOB_EXECUTE chain ENTER: GetterProcessor{attrChain=["jobDetail"], dstField="DETAIL", srcField="CTX"} | GetterProcessor{attrChain=["key"], dstField="KEY", srcField="DETAIL"} | ConstValProcessor{dst="JOB_SYSTEM", val="quartz"} | StringFormatProcessor{dstField="JOB_NAME", expr="${KEY.name|DETAIL.name}", len=-1} | GetterProcessor{attrChain=["fireTime"], dstField="FIRED", srcField="CTX"} | GetterProcessor{attrChain=["scheduledFireTime"], dstField="PLANNED", srcField="CTX"} | custom | LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="job"}, TraceAttrProcessor{attrs={"job.fire_time"="${CTX.fireTime}", "job.group"="${KEY.group|DETAIL.group}", "job.instance.id"="${CTX.fireInstanceId}", "job.name"="${JOB_NAME}", "job.quartz.durable"="${DETAIL.durable}", "job.quartz.persist_data"="${DETAIL.persistJobDataAfterExecution}", "job.recovering"="${CTX.recovering}", "job.refire_count"="${CTX.refireCount}", "job.system"="quartz"}, traceId="<null>", type=2}, LogicalFilterProcessor{mode=0, processors=[custom, TraceAttrProcessor{attrs={"job.scheduled_time"="TEXT"}, traceId="<null>", type=1}]}, LogicalFilterProcessor{mode=0, processors=[custom, TraceAttrProcessor{attrs={"job.next_fire_time"="TEXT"}, traceId="<null>", type=1}]}, LogicalFilterProcessor{mode=0, processors=[custom, TraceAttrProcessor{attrs={"job.description"="TEXT"}, traceId="<null>", type=1}]}, LogicalFilterProcessor{mode=0, processors=[custom, TraceAttrProcessor{attrs={"job.quartz.concurrency_disallowed"="TEXT"}, traceId="<null>", type=1}]}, LogicalFilterProcessor{mode=0, processors=[custom, TraceAttrProcessor{attrs={"job.quartz.volatile"="TEXT"}, traceId="<null>", type=1}]}, LogicalFilterProcessor{mode=0, processors=[custom, TraceAttrProcessor{attrs={"job.quartz.stateful"="TEXT"}, traceId="<null>", type=1}]}, TraceAttrProcessor{attrs={"job.schedule.delay"="DELAY"}, traceId="<null>", type=1}, DTraceInputProcessor{addFlags=5242880, defFlags=65536}]}
+sdef QUARTZ_JOB_EXECUTE chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"} | SpyFlagsProcessor{error=true}
+sdef QUARTZ_JOB_EXECUTE chain RETURN: custom
+sdef QUARTZ_JOB_EXECUTE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["JOB_SYSTEM", "JOB_NAME"], timeField="T"}
+sdef QUARTZ_JOB_EXECUTE group jobs
+sdef QUARTZ_JOB_EXECUTE guard jobs.quartz
+sdef QUARTZ_JOB_EXECUTE match 500: org.quartz.Job/execute  (Lorg/quartz/JobExecutionContext;**)V, [a=0x0000,f=0x101c]
 sdef QUARTZ_JOB_EXECUTE probe ENTER SpyArgProbe(CTX, 1)
 sdef QUARTZ_JOB_EXECUTE probe ENTER SpyTimeProbe(T1)
 sdef QUARTZ_JOB_EXECUTE probe ERROR SpyReturnProbe(ERR)
 sdef QUARTZ_JOB_EXECUTE probe ERROR SpyTimeProbe(T2)
 sdef QUARTZ_JOB_EXECUTE probe RETURN SpyTimeProbe(T2)
+sdef QUARTZ_MISFIRE chain ENTER: ConstValProcessor{dst="JOB_SYSTEM", val="quartz"} | GetterProcessor{attrChain=["jobKey", "name"], dstField="JOB_NAME", srcField="TRIGGER"} | CountProcessor{labelFields=["JOB_SYSTEM", "JOB_NAME"]}
+sdef QUARTZ_MISFIRE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef QUARTZ_MISFIRE group jobs
+sdef QUARTZ_MISFIRE match 500: org.quartz.spi.SchedulerSignaler/notifyTriggerListenersMisfired  (Lorg/quartz/Trigger;**)V, [a=0x0000,f=0x001c]
+sdef QUARTZ_MISFIRE probe ENTER SpyArgProbe(TRIGGER, 1)
+sdef QUARTZ_MISFIRE probe ENTER SpyTimeProbe(T1)
+sdef QUARTZ_MISFIRE probe ERROR SpyTimeProbe(T2)
+sdef QUARTZ_MISFIRE probe RETURN SpyTimeProbe(T2)
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
-tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: jdk.internal.misc.CarrierThread/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]

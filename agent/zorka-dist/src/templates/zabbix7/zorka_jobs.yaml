@@ -1,4 +1,5 @@
-# Zorka agent templates for Zabbix 7.0: Probe Group jobs, Zabbix families job, job.last_success.time, job.step.duration and job.step.items.
+# Zorka agent templates for Zabbix 7.0: Probe Group jobs, Zabbix families job, job.last_success.time, job.step.duration,
+# job.step.items, job.schedule.delay and job.misfires.
 zabbix_export:
   version: '7.0'
   template_groups:
@@ -8,7 +9,7 @@ zabbix_export:
   - uuid: 9be54f3438a04220b46c70e6978de6a4
     template: Zorka jobs
     name: Zorka jobs
-    description: 'Scheduled and batch jobs (Probe Group jobs): Zabbix families job, job.last_success.time, job.step.duration and job.step.items. Passive checks: link either this template or "Zorka jobs active", never both.'
+    description: 'Scheduled and batch jobs (Probe Group jobs): Zabbix families job, job.last_success.time, job.step.duration, job.step.items, job.schedule.delay and job.misfires. Passive checks: link either this template or "Zorka jobs active", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -105,6 +106,51 @@ zabbix_export:
       key: job.step.items.count[]
       history: 10d
       description: 'The sum over all outcomes: an item that was read and written counts twice.'
+    - uuid: a6cde6384fd649a984fd23bff5927863
+      name: job.schedule.delay calls
+      key: job.schedule.delay.calls[]
+      history: 10d
+    - uuid: b04b3ab7db8a4e06a98f127bad751758
+      name: job.schedule.delay errors
+      key: job.schedule.delay.errors[]
+      history: 10d
+    - uuid: fe62a58ed7954396ae54ba151cba4fed
+      name: job.schedule.delay total time
+      key: job.schedule.delay.time[]
+      history: 10d
+      units: ms
+    - uuid: 734ea06be5b54332b964f9ee8e77268d
+      name: job.schedule.delay max time
+      key: job.schedule.delay.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 61027ecb286f4e80af8200f2ef717c93
+      name: job.schedule.delay average time (1 min)
+      key: job.schedule.delay.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 8d238f5d622c44239462758c006abd46
+      name: job.schedule.delay average time (5 min)
+      key: job.schedule.delay.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: a3ee624015b44fa480110bef1f8fa837
+      name: job.schedule.delay average time (15 min)
+      key: job.schedule.delay.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 083c56944e7d4d6f85f649d9b58adaa8
+      name: job.schedule.delay peak threads
+      key: job.schedule.delay.threads[]
+      history: 10d
+    - uuid: f1682cc167bb462c8b5e6f2911a8c554
+      name: job.misfires misfires
+      key: job.misfires.count[]
+      history: 10d
     discovery_rules:
     - uuid: 87f85af2ccd54a3384e3a4a7b8950c17
       name: job discovery
@@ -232,10 +278,69 @@ zabbix_export:
         name: job step items skipped {#JOB_NAME} {#JOB_STEP_NAME}
         key: job.step.items.count[{#JOB_NAME},{#JOB_STEP_NAME},skipped]
         history: 10d
+    - uuid: 8654df7966444bf48eae2d7dc781fbcb
+      name: job.schedule.delay discovery
+      key: job.schedule.delay.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of job.schedule.delay: job.system, job.name.'
+      item_prototypes:
+      - uuid: f68ce45cc0a3469c916495b56c31c07f
+        name: job.schedule.delay calls {#SYSTEM} {#NAME}
+        key: job.schedule.delay.calls[{#SYSTEM},{#NAME}]
+        history: 10d
+      - uuid: 3d2276326c504161a8b4b267f1339cc4
+        name: job.schedule.delay errors {#SYSTEM} {#NAME}
+        key: job.schedule.delay.errors[{#SYSTEM},{#NAME}]
+        history: 10d
+      - uuid: 6b522f58b4a144cca0205c9f89f47385
+        name: job.schedule.delay total time {#SYSTEM} {#NAME}
+        key: job.schedule.delay.time[{#SYSTEM},{#NAME}]
+        history: 10d
+        units: ms
+      - uuid: 9f5861f7336043e082a9f312e21d8d95
+        name: job.schedule.delay max time {#SYSTEM} {#NAME}
+        key: job.schedule.delay.max[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 6a19a40a039a40be866b0b351e489cb3
+        name: job.schedule.delay average time (1 min) {#SYSTEM} {#NAME}
+        key: job.schedule.delay.avg1[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: a549435056b64b1ab29084d9d4cf47b9
+        name: job.schedule.delay average time (5 min) {#SYSTEM} {#NAME}
+        key: job.schedule.delay.avg5[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 9b42961539614708a14979e219366dde
+        name: job.schedule.delay average time (15 min) {#SYSTEM} {#NAME}
+        key: job.schedule.delay.avg15[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 415f4c648a564a19a2de1b49d272345b
+        name: job.schedule.delay peak threads {#SYSTEM} {#NAME}
+        key: job.schedule.delay.threads[{#SYSTEM},{#NAME}]
+        history: 10d
+    - uuid: 18e9ba99fa704693891dfd7051daa7ed
+      name: job.misfires discovery
+      key: job.misfires.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of job.misfires: job.system, job.name.'
+      item_prototypes:
+      - uuid: 173649cf432e40ebbc9e6f52c8c6b319
+        name: job.misfires misfires {#SYSTEM} {#NAME}
+        key: job.misfires.count[{#SYSTEM},{#NAME}]
+        history: 10d
   - uuid: e4783ca5251d4a8cac1c5a82dcb078f1
     template: Zorka jobs active
     name: Zorka jobs active
-    description: 'Scheduled and batch jobs (Probe Group jobs): Zabbix families job, job.last_success.time, job.step.duration and job.step.items. Active checks: link either this template or "Zorka jobs", never both.'
+    description: 'Scheduled and batch jobs (Probe Group jobs): Zabbix families job, job.last_success.time, job.step.duration, job.step.items, job.schedule.delay and job.misfires. Active checks: link either this template or "Zorka jobs", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -350,6 +455,60 @@ zabbix_export:
       key: job.step.items.count[]
       history: 10d
       description: 'The sum over all outcomes: an item that was read and written counts twice.'
+    - uuid: ce51109eead8473c9f208320a03dae74
+      name: job.schedule.delay calls
+      type: ZABBIX_ACTIVE
+      key: job.schedule.delay.calls[]
+      history: 10d
+    - uuid: e125e8b4805b49a9936b5f0791df217f
+      name: job.schedule.delay errors
+      type: ZABBIX_ACTIVE
+      key: job.schedule.delay.errors[]
+      history: 10d
+    - uuid: cb08752d28d9430f8a6dc17230b9530e
+      name: job.schedule.delay total time
+      type: ZABBIX_ACTIVE
+      key: job.schedule.delay.time[]
+      history: 10d
+      units: ms
+    - uuid: 92a81b55caf44b25a2ef092cd68e5a80
+      name: job.schedule.delay max time
+      type: ZABBIX_ACTIVE
+      key: job.schedule.delay.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 405f7b8f90fa44aa9014ce65f2a4979e
+      name: job.schedule.delay average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: job.schedule.delay.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 2c0484fb35d245128172f2cb2ebd4612
+      name: job.schedule.delay average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: job.schedule.delay.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 3e6f7a1530354cad8565d16150557bad
+      name: job.schedule.delay average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: job.schedule.delay.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: f4384e7232244e5097aa0e508ad2d48a
+      name: job.schedule.delay peak threads
+      type: ZABBIX_ACTIVE
+      key: job.schedule.delay.threads[]
+      history: 10d
+    - uuid: f5e0ac6a3b6b4bbe88bb28b26e7cb656
+      name: job.misfires misfires
+      type: ZABBIX_ACTIVE
+      key: job.misfires.count[]
+      history: 10d
     discovery_rules:
     - uuid: 3e978f5c9a784fbd874f6f27cd09ea1d
       name: job discovery
@@ -500,4 +659,74 @@ zabbix_export:
         name: job step items skipped {#JOB_NAME} {#JOB_STEP_NAME}
         type: ZABBIX_ACTIVE
         key: job.step.items.count[{#JOB_NAME},{#JOB_STEP_NAME},skipped]
+        history: 10d
+    - uuid: 0d2f7049c5fa407889b7a88110572782
+      name: job.schedule.delay discovery
+      type: ZABBIX_ACTIVE
+      key: job.schedule.delay.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of job.schedule.delay: job.system, job.name.'
+      item_prototypes:
+      - uuid: 7a1ff02a64c145ffbb6364486c8136ad
+        name: job.schedule.delay calls {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: job.schedule.delay.calls[{#SYSTEM},{#NAME}]
+        history: 10d
+      - uuid: 83816301b64544ca9ae3a09c48789f2c
+        name: job.schedule.delay errors {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: job.schedule.delay.errors[{#SYSTEM},{#NAME}]
+        history: 10d
+      - uuid: 01d985d292f04e00b10b517cc62c01a8
+        name: job.schedule.delay total time {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: job.schedule.delay.time[{#SYSTEM},{#NAME}]
+        history: 10d
+        units: ms
+      - uuid: f6a96e6380254e5088f0de41fe4e7129
+        name: job.schedule.delay max time {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: job.schedule.delay.max[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: a81c5ce8877446c0b8aff8277d06a44d
+        name: job.schedule.delay average time (1 min) {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: job.schedule.delay.avg1[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 9270a062206a46b4b93f391307a7e202
+        name: job.schedule.delay average time (5 min) {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: job.schedule.delay.avg5[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: cdd5c02181124c438b7689bbb5bec5f4
+        name: job.schedule.delay average time (15 min) {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: job.schedule.delay.avg15[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 6ec8cbb09e8d4945b7fbe92922bc2f0a
+        name: job.schedule.delay peak threads {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: job.schedule.delay.threads[{#SYSTEM},{#NAME}]
+        history: 10d
+    - uuid: 3462d1d2e085489190498eff72b3e6d9
+      name: job.misfires discovery
+      type: ZABBIX_ACTIVE
+      key: job.misfires.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of job.misfires: job.system, job.name.'
+      item_prototypes:
+      - uuid: 4da2677ba7944aeaa55fb5794b34c9c9
+        name: job.misfires misfires {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: job.misfires.count[{#SYSTEM},{#NAME}]
         history: 10d

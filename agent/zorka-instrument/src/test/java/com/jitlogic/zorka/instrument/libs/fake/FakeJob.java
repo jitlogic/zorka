@@ -4,7 +4,7 @@ import java.util.Date;
 
 /**
  * Stands in for Quartz's {@code JobExecutionContext}, its {@code JobDetail} and key: the getters {@code QUARTZ_JOB_EXECUTE}
- * reads.
+ * reads that every version has. {@link V1}, {@link V23} and {@link V25} add those of one version.
  */
 public class FakeJob {
 
@@ -64,18 +64,6 @@ public class FakeJob {
         return true;
     }
 
-    public boolean isConcurrentExecutionDisabled() {
-        return true;
-    }
-
-    public boolean isStateful() {
-        return false;
-    }
-
-    public boolean isVolatile() {
-        return false;
-    }
-
     /** Stands in for Quartz's {@code JobKey}. */
     public class Key {
         public String getName() {
@@ -84,6 +72,43 @@ public class FakeJob {
 
         public String getGroup() {
             return group;
+        }
+    }
+
+    /** Quartz 1.x. */
+    public static class V1 extends FakeJob {
+        public V1(String name, String group) {
+            super(name, group);
+        }
+
+        public boolean isStateful() {
+            return false;
+        }
+
+        public boolean isVolatile() {
+            return false;
+        }
+    }
+
+    /** Quartz 2.3, with its own spelling. */
+    public static class V23 extends FakeJob {
+        public V23(String name, String group) {
+            super(name, group);
+        }
+
+        public boolean isConcurrentExectionDisallowed() {
+            return true;
+        }
+    }
+
+    /** Quartz 2.5. */
+    public static class V25 extends FakeJob {
+        public V25(String name, String group) {
+            super(name, group);
+        }
+
+        public boolean isConcurrentExecutionDisallowed() {
+            return true;
         }
     }
 }

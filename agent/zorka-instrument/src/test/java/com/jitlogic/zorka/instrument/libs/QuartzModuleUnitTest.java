@@ -10,6 +10,7 @@ import org.junit.Test;
 import org.slf4j.impl.ZorkaLogLevel;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,7 +20,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-/** {@code libs/quartz}: Span names, the metric {@code job.duration} (family {@code job}) and the obsolete MBean key. */
+/** {@code libs/quartz}: Span names, the metric {@code job.duration} (family {@code job}) and the obsolete keys. */
 public class QuartzModuleUnitTest {
 
     private InstrumentFixture fixture;
@@ -41,8 +42,12 @@ public class QuartzModuleUnitTest {
     }
 
     private static Map<String, Object> rec() {
+        return rec(new FakeJob("sample.Job", "DEFAULT"));
+    }
+
+    private static Map<String, Object> rec(FakeJob job) {
         Map<String, Object> rec = new HashMap<String, Object>();
-        rec.put("CTX", new FakeJob("sample.Job", "DEFAULT"));
+        rec.put("CTX", job);
         rec.put("T", 3000000L);
         return rec;
     }
@@ -62,8 +67,7 @@ public class QuartzModuleUnitTest {
         assertEquals("nightly", a.get("job.description"));
         assertEquals("inst-1", a.get("job.instance.id"));
         for (String k : new String[]{"job.fire_time", "job.scheduled_time", "job.next_fire_time", "job.recovering",
-            "job.quartz.durable", "job.quartz.persist_data", "job.quartz.concurrency_disallowed",
-            "job.quartz.stateful", "job.quartz.volatile", "process.pid"}) {
+            "job.quartz.durable", "job.quartz.persist_data", "process.pid"}) {
             assertTrue(k + " in " + a, a.containsKey(k));
         }
         for (String k : a.keySet()) {
@@ -72,6 +76,32 @@ public class QuartzModuleUnitTest {
                 || k.equals("job.persist") || k.equals("job.volatile") || k.equals("job.synchronized")
                 || k.equals("job.stateful"));
         }
+    }
+
+    private Map<String, Object> attrs(FakeJob job) {
+        fixture.run("QUARTZ_JOB_EXECUTE", rec(job), SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT);
+        return fixture.traceAttrs();
+    }
+
+    @Test
+    public void theAttributesOfOneQuartzVersionAreReadWithItsGetters() {
+        start();
+
+        assertEquals("true", attrs(new FakeJob.V23("j", "g")).get("job.quartz.concurrency_disallowed"));
+        assertEquals("true", attrs(new FakeJob.V25("j", "g")).get("job.quartz.concurrency_disallowed"));
+        Map<String, Object> v1 = attrs(new FakeJob.V1("j", "g"));
+        assertEquals("false", v1.get("job.quartz.stateful"));
+        assertEquals("false", v1.get("job.quartz.volatile"));
+    }
+
+    @Test
+    public void presentTimesAreTheTextOfTheDate() {
+        start();
+
+        Map<String, Object> a = attrs(new FakeJob("j", "g"));
+
+        assertEquals(new Date(1700000000000L).toString(), a.get("job.scheduled_time"));
+        assertEquals(new Date(1700000060000L).toString(), a.get("job.next_fire_time"));
     }
 
     @Test
@@ -109,18 +139,21 @@ public class QuartzModuleUnitTest {
     }
 
     @Test
-    public void obsoleteStatsMBeanKeyWarnsOnce() {
+    public void eachObsoleteKeyWarnsOnce() {
+        String[] keys = {"quartz.trace", "quartz.trace.time", "quartz.stats", "quartz.stats.mbean"};
         try (LogCapture log = LogCapture.start()) {
-            start("quartz.stats.mbean", "zorka:type=ZorkaStats,name=Mine");
+            start("quartz.trace", "no", "quartz.trace.time", "5", "quartz.stats", "no",
+                "quartz.stats.mbean", "zorka:type=ZorkaStats,name=Mine");
 
-            List<String> w = new ArrayList<String>();
-            for (String l : log.lines(ZorkaLogLevel.WARN)) {
-                if (l.contains("quartz.stats.mbean")) {
-                    w.add(l);
+            for (String key : keys) {
+                List<String> w = new ArrayList<String>();
+                for (String l : log.lines(ZorkaLogLevel.WARN)) {
+                    if (l.contains("'" + key + "' is obsolete and ignored")) {
+                        w.add(l);
+                    }
                 }
+                assertEquals(key + " in " + w, 1, w.size());
             }
-            assertEquals(w.toString(), 1, w.size());
-            assertTrue(w.get(0), w.get(0).contains("is obsolete and ignored"));
         }
     }
 }
