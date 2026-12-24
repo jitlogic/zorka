@@ -56,15 +56,14 @@ final class PoolNames {
      * Names a new key.
      *
      * @param ownName the name the pool has, used when it is a non-blank {@code String} and not a generated default
-     * @return true when the key is new and has a name now; false for a named or null key and when the map is full
      */
-    boolean add(String type, Object key, Object ownName) {
+    void add(String type, Object key, Object ownName) {
         if (key == null || names.get(key) != null) {
-            return false;
+            return;
         }
         synchronized (this) {
             if (names.get(key) != null) {
-                return false;
+                return;
             }
             String name = ownName(ownName);
             boolean generate = name == null;
@@ -74,14 +73,9 @@ final class PoolNames {
                 n = last != null ? last + 1 : 1;
                 name = type + '-' + n;
             }
-            names.put(key, name);
-            if (names.get(key) == null) {
-                return false;
-            }
-            if (generate) {
+            if (names.put(key, name) && generate) {
                 numbers.put(type, n);
             }
-            return true;
         }
     }
 

@@ -66,8 +66,8 @@ public class PoolNamesUnitTest {
     public void aKeyIsNamedOnce() {
         Object key = new Object();
         assertNull(names.get(key));
-        assertTrue(names.add("dbcp2", key, null));
-        assertFalse(names.add("dbcp2", key, "other"));
+        names.add("dbcp2", key, null);
+        names.add("dbcp2", key, "other");
 
         assertEquals("dbcp2-1", names.get(key));
         assertEquals("dbcp2-2", name("dbcp2", null));
@@ -88,8 +88,8 @@ public class PoolNamesUnitTest {
         String first = new String("key");
         String second = new String("key");
 
-        assertTrue(names.add("dbcp2", first, null));
-        assertTrue(names.add("dbcp2", second, null));
+        names.add("dbcp2", first, null);
+        names.add("dbcp2", second, null);
 
         assertEquals("dbcp2-1", names.get(first));
         assertEquals("dbcp2-2", names.get(second));
@@ -97,7 +97,7 @@ public class PoolNamesUnitTest {
 
     @Test
     public void aNullKeyHasNoName() {
-        assertFalse(names.add("dbcp2", null, "x"));
+        names.add("dbcp2", null, "x");
         assertNull(names.get(null));
     }
 
@@ -108,12 +108,13 @@ public class PoolNamesUnitTest {
         Object b = new Object();
         Object c = new Object();
 
-        assertTrue(two.add("dbcp2", a, null));
-        assertTrue(two.add("dbcp2", b, "own"));
+        two.add("dbcp2", a, null);
+        two.add("dbcp2", b, "own");
 
-        assertFalse(two.add("dbcp2", c, null));
+        two.add("dbcp2", c, null);
         assertNull(two.get(c));
         assertEquals("dbcp2-1", two.get(a));
+        assertEquals("own", two.get(b));
     }
 
     @Test
@@ -125,21 +126,20 @@ public class PoolNamesUnitTest {
                 Object key = new Object();
                 Object next = new Object();
                 CyclicBarrier barrier = new CyclicBarrier(2);
-                List<Future<Boolean>> added = new ArrayList<Future<Boolean>>();
+                List<Future<String>> named = new ArrayList<Future<String>>();
                 for (int t = 0; t < 2; t++) {
-                    added.add(pool.submit(() -> {
+                    named.add(pool.submit(() -> {
                         barrier.await(10, TimeUnit.SECONDS);
-                        return fresh.add("dbcp2", key, null);
+                        fresh.add("dbcp2", key, null);
+                        return fresh.get(key);
                     }));
                 }
 
-                int fresh1 = 0;
-                for (Future<Boolean> f : added) {
-                    fresh1 += f.get(10, TimeUnit.SECONDS) ? 1 : 0;
+                for (Future<String> f : named) {
+                    assertEquals("dbcp2-1", f.get(10, TimeUnit.SECONDS));
                 }
                 fresh.add("dbcp2", next, null);
 
-                assertEquals(1, fresh1);
                 assertEquals("dbcp2-1", fresh.get(key));
                 assertEquals("dbcp2-2", fresh.get(next));
             }
