@@ -57,6 +57,7 @@ import com.jitlogic.zorka.instrument.libs.UnboundidModule;
 import com.jitlogic.zorka.instrument.libs.WebClientModule;
 import com.jitlogic.zorka.instrument.libs.WebFluxModule;
 import com.jitlogic.zorka.instrument.libs.WebSocketModule;
+import com.jitlogic.zorka.instrument.libs.resilience4j.Resilience4jModule;
 import com.jitlogic.zorka.instrument.logging.LoggingModule;
 import com.jitlogic.zorka.instrument.mail.MailModule;
 import com.jitlogic.zorka.instrument.messaging.amqp.AmqpModule;
@@ -138,6 +139,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("libs/hystrix", "com.jitlogic.zorka.instrument.libs.HystrixModule", ctx -> new HystrixModule(ctx), "com.netflix.hystrix"),
             ModuleCatalog.entry("libs/jersey", "com.jitlogic.zorka.instrument.libs.JerseyModule", ctx -> new JerseyModule(ctx), "org.glassfish.jersey"),
             ModuleCatalog.entry("libs/quartz", "com.jitlogic.zorka.instrument.libs.QuartzModule", ctx -> new QuartzModule(ctx), "org.quartz"),
+            ModuleCatalog.entry("libs/resilience4j", "com.jitlogic.zorka.instrument.libs.resilience4j.Resilience4jModule", ctx -> new Resilience4jModule(ctx), "io.github.resilience4j"),
             ModuleCatalog.entry("libs/rsocket", "com.jitlogic.zorka.instrument.libs.RSocketModule", ctx -> new RSocketModule(ctx), "io.rsocket", "org.springframework.messaging.rsocket"),
             ModuleCatalog.entry("libs/spring", "com.jitlogic.zorka.instrument.libs.SpringModule", ctx -> new SpringModule(ctx), "org.springframework"),
             ModuleCatalog.entry("libs/spring5", "com.jitlogic.zorka.instrument.libs.Spring5Module", ctx -> new Spring5Module(ctx)),

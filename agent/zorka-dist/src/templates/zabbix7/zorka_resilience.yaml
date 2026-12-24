@@ -8,7 +8,7 @@ zabbix_export:
   - uuid: 4a570f27e35f4a5f9677dc59080c04e7
     template: Zorka resilience
     name: Zorka resilience
-    description: 'Retried operations and their attempts: Zabbix families retry.calls, retry.attempts. Passive checks: link either this template or "Zorka resilience active", never both.'
+    description: 'Retried operations and their attempts, and circuit breakers: Zabbix families retry.calls, retry.attempts, breaker, breaker.calls, breaker.transitions. Passive checks: link either this template or "Zorka resilience active", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -19,6 +19,14 @@ zabbix_export:
     - uuid: 2c55fd28c0d349408808802d0c1440f5
       name: retry.attempts attempts
       key: retry.attempts.count[]
+      history: 10d
+    - uuid: e778e65587744aaba8c5820f178ac8a8
+      name: breaker.calls calls
+      key: breaker.calls.count[]
+      history: 10d
+    - uuid: ddf3cdaa5c904e8282c659fe55cbe248
+      name: breaker.transitions transitions
+      key: breaker.transitions.count[]
       history: 10d
     discovery_rules:
     - uuid: ecd7f916abb2413ca445ec28407d1146
@@ -43,10 +51,43 @@ zabbix_export:
         name: retry.attempts attempts {#SYSTEM} {#NAME}
         key: retry.attempts.count[{#SYSTEM},{#NAME}]
         history: 10d
+    - uuid: 29054ca003ee4daf816a05a48e577d0f
+      name: breaker discovery
+      key: breaker.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of breaker: breaker.name.'
+      item_prototypes:
+      - uuid: 0af32b7412b749248c075d4c0b364dd6
+        name: breaker state {#NAME}
+        key: breaker.state[{#NAME}]
+        history: 10d
+    - uuid: ff2ecec9fb514cca929f96c037dbe639
+      name: breaker.calls discovery
+      key: breaker.calls.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of breaker.calls: breaker.system, breaker.name, breaker.outcome.'
+      item_prototypes:
+      - uuid: fb1d3328109140af937557f9da7c3a1d
+        name: breaker.calls calls {#SYSTEM} {#NAME} {#OUTCOME}
+        key: breaker.calls.count[{#SYSTEM},{#NAME},{#OUTCOME}]
+        history: 10d
+    - uuid: 136a1bffd79b4d279b9cea3f6f9c964f
+      name: breaker.transitions discovery
+      key: breaker.transitions.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of breaker.transitions: breaker.system, breaker.name, breaker.state.'
+      item_prototypes:
+      - uuid: 3a48bcf76efb4145b4e444a7c5f33eda
+        name: breaker.transitions transitions {#SYSTEM} {#NAME} {#STATE}
+        key: breaker.transitions.count[{#SYSTEM},{#NAME},{#STATE}]
+        history: 10d
   - uuid: 0f8811649ad44868b2ad53182b6ef6fc
     template: Zorka resilience active
     name: Zorka resilience active
-    description: 'Retried operations and their attempts: Zabbix families retry.calls, retry.attempts. Active checks: link either this template or "Zorka resilience", never both.'
+    description: 'Retried operations and their attempts, and circuit breakers: Zabbix families retry.calls, retry.attempts, breaker, breaker.calls, breaker.transitions. Active checks: link either this template or "Zorka resilience", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -59,6 +100,16 @@ zabbix_export:
       name: retry.attempts attempts
       type: ZABBIX_ACTIVE
       key: retry.attempts.count[]
+      history: 10d
+    - uuid: 27d424f3e11c4139af27a6d83031c85b
+      name: breaker.calls calls
+      type: ZABBIX_ACTIVE
+      key: breaker.calls.count[]
+      history: 10d
+    - uuid: bdd7a64aafa144b8a635bf55fecccfa1
+      name: breaker.transitions transitions
+      type: ZABBIX_ACTIVE
+      key: breaker.transitions.count[]
       history: 10d
     discovery_rules:
     - uuid: f7546467ae4b4ac6926c334a95e7b4ec
@@ -86,4 +137,43 @@ zabbix_export:
         name: retry.attempts attempts {#SYSTEM} {#NAME}
         type: ZABBIX_ACTIVE
         key: retry.attempts.count[{#SYSTEM},{#NAME}]
+        history: 10d
+    - uuid: 35cc6974b3594f45b8e3fef1da0efd11
+      name: breaker discovery
+      type: ZABBIX_ACTIVE
+      key: breaker.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of breaker: breaker.name.'
+      item_prototypes:
+      - uuid: 7ddcdf5653d94bbdac5f6d02aad285d9
+        name: breaker state {#NAME}
+        type: ZABBIX_ACTIVE
+        key: breaker.state[{#NAME}]
+        history: 10d
+    - uuid: a73fc16311654be79cd5184889a9c64e
+      name: breaker.calls discovery
+      type: ZABBIX_ACTIVE
+      key: breaker.calls.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of breaker.calls: breaker.system, breaker.name, breaker.outcome.'
+      item_prototypes:
+      - uuid: bdde77eb22cb49249f65815e59bbbd74
+        name: breaker.calls calls {#SYSTEM} {#NAME} {#OUTCOME}
+        type: ZABBIX_ACTIVE
+        key: breaker.calls.count[{#SYSTEM},{#NAME},{#OUTCOME}]
+        history: 10d
+    - uuid: 0ea81afae2cc47f4b3411aac23730d75
+      name: breaker.transitions discovery
+      type: ZABBIX_ACTIVE
+      key: breaker.transitions.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of breaker.transitions: breaker.system, breaker.name, breaker.state.'
+      item_prototypes:
+      - uuid: 41ebe1f8d2994ef2bf328cc01bdc9f5b
+        name: breaker.transitions transitions {#SYSTEM} {#NAME} {#STATE}
+        type: ZABBIX_ACTIVE
+        key: breaker.transitions.count[{#SYSTEM},{#NAME},{#STATE}]
         history: 10d

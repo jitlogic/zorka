@@ -2,20 +2,28 @@
 layout: docs
 title: "Probe Group resilience"
 short: "resilience"
-comment: "spring-retry and Spring Framework retry"
+comment: "Retries and circuit breakers"
 doc-level: 3
 doc-idx-1: 10
 doc-idx-2: 60
 doc-idx-3: 65
 ---
 
-The Probe Group `resilience` shows what an application retries: every operation of spring-retry and of the retry of
-Spring Framework 7, by annotation (`@Retryable`) or through a `RetryTemplate` the application calls itself, counted
-with its attempts and its outcome, and described by `retry.*` attributes on the current Span. No Span is opened for an
-operation, and nothing is registered on a template: no listener, no wrapper.
+The Probe Group `resilience` shows how an application guards its calls: what it retries and what its circuit breakers
+let through.
 
-Module `spring/resilience` registers the group; its Module Triggers are `org.springframework.retry`,
-`org.springframework.core.retry` and `org.springframework.resilience` (or list it in `modules`).
+- Retries: every operation of spring-retry, of the retry of Spring Framework 7 (by annotation, `@Retryable`, or through a `RetryTemplate` the application calls itself) and of a Resilience4j `Retry` is counted with its attempts and its outcome, and described by `retry.*` attributes on the current Span. No Span is opened for an operation.
+- Circuit breakers: every synchronous call through a Resilience4j `CircuitBreaker` and every Hystrix command is a `breaker` Span with the state of the breaker and the outcome, and is counted; the state of each Resilience4j breaker is a gauge.
+
+Nothing is registered on the application's objects: no listener, no event consumer, no wrapper.
+
+Three Modules register the group:
+
+- Module `spring/resilience`; its Module Triggers are `org.springframework.retry`, `org.springframework.core.retry` and `org.springframework.resilience`.
+- Module `libs/resilience4j`; its Module Trigger is `io.github.resilience4j`.
+- Module `libs/hystrix`; its Module Trigger is `com.netflix.hystrix`.
+
+Without automatic loading list them in `modules`.
 
 ## Key and default
 
@@ -26,20 +34,41 @@ Module `spring/resilience` registers the group; its Module Triggers are `org.spr
 
 - Library spring-retry 2.0.4 to 2.0.13, managed on the Boot lines 3.0 to 3.5 and paired with the version table on 4.x.
 - Library Spring Framework 7.0 and later (`spring-core`, `spring-context`), Boot 4.0 and later.
+- Library Resilience4j 2.0.2 to 2.4.0 (`resilience4j-circuitbreaker`, `resilience4j-retry`), paired with the version table on every line; called directly, through `@CircuitBreaker` and `@Retry`, or through Spring Cloud CircuitBreaker.
+- Library Hystrix 1.x: no Boot 3 or 4 line manages or pairs it, so it has no end-to-end tests.
 
 ## Probes
 
 - Probe `SPRING_RETRY_CLOSE`: hooks `org.springframework.retry.support.RetryTemplate#close(RetryPolicy, RetryContext, RetryState, boolean)`, which the template calls once at the end of every operation; records the operation from its `RetryContext`: the label of `@Retryable`, the attempts and the outcome. A stateful operation (a `RetryState`) is left out.
 - Probe `FW_RETRY_EXECUTE`: hooks `org.springframework.core.retry.RetryTemplate#execute(Retryable)`; one operation, `success` when it returns and `exhausted` when it throws, named after the `Retryable`.
 - Probe `FW_RETRY_COUNT`: hooks `org.springframework.core.retry.RetryTemplate$MutableRetryState#increaseRetryCount()`, which the template calls before each retry; counts the retries of the running operation.
+- Probe `R4J_CB_INIT`: hooks the constructors of `io.github.resilience4j.circuitbreaker.internal.CircuitBreakerStateMachine`; tracks the breaker for the gauge `breaker.state`.
+- Probe `R4J_CB_ACQUIRE`: hooks `CircuitBreakerStateMachine#acquirePermission()`, which every synchronous decorator calls first; begins the `breaker` Span when it returns. When it throws, the call was `rejected`: the Span begins and ends at once.
+- Probe `R4J_CB_TRY_ACQUIRE`: hooks `CircuitBreakerStateMachine#tryAcquirePermission()`, the first call of the asynchronous decorators; counts a refusal as `rejected`.
+- Probe `R4J_CB_SUCCESS`: hooks `CircuitBreakerStateMachine#onSuccess(long, TimeUnit)`; counts a `success` and ends the Span.
+- Probe `R4J_CB_ERROR`: hooks `CircuitBreakerStateMachine#onError(long, TimeUnit, Throwable)`; counts an `error` and ends the Span with the exception. Exceptions the breaker is told to ignore are errors too: the caller got them.
+- Probe `R4J_CB_RESULT`: hooks `CircuitBreakerStateMachine#onResult(long, TimeUnit, Object)`; a result the breaker records as a failure is an `error`.
+- Probe `R4J_CB_TRANSITION`: hooks the `transitionTo…State` methods and `reset()` of `CircuitBreakerStateMachine`, which the breaker calls for its own transitions too; counts each call that changed the state.
+- Probe `R4J_RETRY_COMPLETE`: hooks `io.github.resilience4j.retry.internal.RetryImpl$ContextImpl#onComplete()`; records an operation that ends with a result: `success`, or `exhausted` when every attempt gave a result to be retried.
+- Probe `R4J_RETRY_ERROR`: hooks `onError(Exception)` and `onRuntimeError(RuntimeException)` of the same class; records an operation that ends with an exception, `exhausted`.
+- Probe `HYSTRIX_COMMAND_OUT`: hooks `com.netflix.hystrix.HystrixCommand#execute()`; a `breaker` Span on the caller's thread, and the count of the command.
+- Probe `HYSTRIX_COMMAND_IN`: hooks `run()` of the commands of hystrix-javanica (another class with `hystrix.command.class`) and of OpenFeign; a `breaker` Span on the thread that runs the command.
 
 ## Trace Types and attributes
 
-- No Trace Type of its own: the attributes go on the Span that was current when the operation ran, for example the `http` server Span of the request. Without one only the metrics are fed. Names are described in `install/common/names.md`.
-- `retry.system`: `spring.retry` or `spring.framework`.
-- `retry.name`: the operation. spring-retry: the label of `@Retryable`, else the library's default label (the qualified method name; its generic signature before spring-retry 2.0.6), and `unnamed` for a `RetryTemplate` the application calls itself. Spring Framework: the name of the `Retryable` without its package, so `MailService.send` for `@Retryable`.
+- Trace Type `breaker`, a circuit breaker call; names are described in `install/common/names.md`:
+  - `breaker.system`: `resilience4j` or `hystrix`.
+  - `breaker.name`: the name of the breaker; the command key of a Hystrix command.
+  - `breaker.group`: the command group (Hystrix only).
+  - `breaker.state`: the state before the call: `closed`, `open`, `half_open`, `disabled`, `forced_open` or `metrics_only`; `closed` or `open` for Hystrix, on the caller's Span.
+  - `breaker.outcome`: `success`, `error` or `rejected` (Hystrix: also refused by a full pool or semaphore; a fallback does not change the outcome), on the caller's Span.
+  - `error.type`: the class of the exception, `CallNotPermittedException` for a call the breaker refused, `_OTHER` for a result recorded as a failure.
+- The `breaker` Span of Resilience4j is an Async Span: it is a child of the Span that was current at the call, and it has no Call Tree. The protected call itself, and the Spans it opens, stay in the Span of the request, beside the `breaker` Span.
+- Retried operations have no Trace Type of their own: the `retry.*` attributes go on the Span that was current when the operation ran, for example the `http` server Span of the request. Without one only the metrics are fed.
+- `retry.system`: `spring.retry`, `spring.framework` or `resilience4j`.
+- `retry.name`: the operation. spring-retry: the label of `@Retryable`, else the library's default label (the qualified method name; its generic signature before spring-retry 2.0.6), and `unnamed` for a `RetryTemplate` the application calls itself. Spring Framework: the name of the `Retryable` without its package, so `MailService.send` for `@Retryable`. Resilience4j: the name of the `Retry` instance.
 - `retry.attempts`: the attempts, the first one included.
-- `retry.outcome`: `success`, `exhausted` (no attempt succeeded, also an interrupted back-off) or `recovered` (spring-retry: a `@Recover` method or recovery callback answered).
+- `retry.outcome`: `success`, `exhausted` (no attempt succeeded, also an interrupted back-off, and for Resilience4j an exception that is not to be retried) or `recovered` (spring-retry: a `@Recover` method or recovery callback answered).
 - Of nested operations each is counted, and on the Span they share the attributes are those of the one that ends last, the outer one.
 
 ## Metrics
@@ -47,10 +76,13 @@ Module `spring/resilience` registers the group; its Module Triggers are `org.spr
 - Metric `retry.calls` (operations, a counter): Prometheus `retry_calls_total` with labels `retry_system`, `retry_name`, `retry_outcome`; Zabbix keys `retry.calls.count[{#SYSTEM},{#NAME},{#OUTCOME}]` and `retry.calls.discovery`.
 - Metric `retry.attempts` (their attempts, a counter): Prometheus `retry_attempts_total` with labels `retry_system`, `retry_name`; Zabbix keys `retry.attempts.count[{#SYSTEM},{#NAME}]` and `retry.attempts.discovery`.
 - An operation that succeeds at once is counted too: the retries are `retry_attempts_total` less `retry_calls_total`, summed over the outcomes.
+- Metric `breaker.calls` (calls offered to a breaker, a counter): Prometheus `breaker_calls_total` with labels `breaker_system`, `breaker_name`, `breaker_outcome`; Zabbix keys `breaker.calls.count[{#SYSTEM},{#NAME},{#OUTCOME}]` and `breaker.calls.discovery`. Each call has one outcome, so their sum is the number of calls.
+- Metric `breaker.transitions` (changes of the state, a counter; Resilience4j only): Prometheus `breaker_transitions_total` with labels `breaker_system`, `breaker_name`, `breaker_state` (the new state); Zabbix keys `breaker.transitions.count[{#SYSTEM},{#NAME},{#STATE}]` and `breaker.transitions.discovery`.
+- Metric `breaker.state` (the state, a gauge read on every collection cycle; Resilience4j only): Prometheus `breaker_state` with label `breaker_name`; Zabbix keys `breaker.state[{#NAME}]` and `breaker.discovery`. Values: 0 closed, 1 open, 2 half-open, 3 disabled, 4 forced open, 5 metrics only.
 
 ## Template
 
-- File `templates/zabbix7/zorka_resilience.yaml`; templates `Zorka resilience` and `Zorka resilience active`; the items `retry.calls.count[]` and `retry.attempts.count[]` with all operations and attempts, and the discoveries `retry.calls.discovery[]` and `retry.attempts.discovery[]` with an item per label set.
+- File `templates/zabbix7/zorka_resilience.yaml`; templates `Zorka resilience` and `Zorka resilience active`; the items `retry.calls.count[]`, `retry.attempts.count[]`, `breaker.calls.count[]` and `breaker.transitions.count[]` with the totals, and the discoveries `retry.calls.discovery[]`, `retry.attempts.discovery[]`, `breaker.calls.discovery[]`, `breaker.transitions.discovery[]` and `breaker.discovery[]` with an item per label set.
 
 ## Limits
 
@@ -62,3 +94,12 @@ Module `spring/resilience` registers the group; its Module Triggers are `org.spr
 - Libraries that retry through these templates (Spring AMQP, Spring for Apache Kafka, Spring AI) are counted too, mostly as `unnamed`.
 - Spring Framework operations nested deeper than 16 on one thread are not recorded.
 - A subclass of spring-retry's `RetryTemplate` that overrides `close` without calling it, and other implementations of Spring Framework's `RetryOperations`, are not covered.
+- Resilience4j circuit breaker calls through `CompletionStage`, `Future` and Reactor decorators are counted but have no `breaker` Span: their outcome may come on another thread. Reactor and `CompletionStage` retries are not covered.
+- The outcome of such a call can end the `breaker` Span of another call of the same breaker on that thread: when it completes inside a synchronous call, or on a pooled thread where an earlier call threw a `java.lang.Error`. The counters stay right.
+- The `breaker` Spans of coroutine calls (`executeSuspendFunction` and the `Flow` operator of `resilience4j-kotlin`) are unreliable: a coroutine may resume on another thread, so a Span can get the outcome, error and duration of another call of the same breaker, or none and be dropped. The counters stay right.
+- An event consumer that changes the state of the same Resilience4j breaker again during a transition distorts `breaker.transitions`: the first change is not counted, and the last state may be counted twice. Changes of other breakers are counted.
+- A Resilience4j call that throws a `java.lang.Error` has no outcome in the library: it is not counted, and its Span is dropped.
+- `breaker.state` on a Span is the state before the call, so the first trial call after the wait of an open breaker shows `open`.
+- Resilience4j breakers of the same name in several registries are `name`, `name#2`, … in the gauge, but share the counters.
+- More than 8 Resilience4j calls open inside each other on one thread: the outermost ones have no Span; they are counted.
+- A fallback around a Resilience4j `Retry` or `CircuitBreaker` (`fallbackMethod`, `Decorators.withFallback`, Spring Cloud CircuitBreaker) runs outside it and does not change the outcome.

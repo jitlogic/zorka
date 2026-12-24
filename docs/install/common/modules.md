@@ -318,7 +318,12 @@ Module Triggers: `io.rsocket`, `org.springframework.messaging.rsocket`; options:
 * `libs/springai` - Spring AI chat and embedding model calls as `http` client Spans with `gen_ai.*` attributes, and token
 counts (Probe Group `ai`), creates `http`; Module Trigger: `org.springframework.ai`; options: [AI](../probes/ai.md);
 
-* `libs/hystrix` - Netflix Hystrix command tracing; Module Trigger: `com.netflix.hystrix`; no options page;
+* `libs/resilience4j` - Resilience4j circuit breakers as `breaker` Spans with `breaker.*` metrics and a state gauge, and its
+retried operations as `spring/resilience` shows them (Probe Group `resilience`); Module Trigger: `io.github.resilience4j`;
+options: [resilience](../probes/resilience.md);
+
+* `libs/hystrix` - Netflix Hystrix commands as `breaker` Spans, and `breaker.calls` (Probe Group `resilience`); Module
+Trigger: `com.netflix.hystrix`; options: [resilience](../probes/resilience.md);
 
 * `lang/clojure` - Clojure support (tracer exclusions, Zabbix metadata tag); Module Trigger: `clojure`;
 no options page;

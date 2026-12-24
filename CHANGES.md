@@ -310,6 +310,12 @@ Zorka 3.0.0 (unreleased)
   template `zorka_spring_data.yaml`;
 * a Span no longer holds more records than `tracer.max.trace.records` after traced calls nested outside any trace (it
   held up to the depth of the nesting more), nor fewer after a dropped Span;
+* new Module `libs/resilience4j` in Probe Group `resilience` (Resilience4j 2.0.2 to 2.4.0): every synchronous call through a
+  `CircuitBreaker` is one `breaker` Span with the state and the outcome; calls (`breaker.calls`), state changes
+  (`breaker.transitions`) and the state itself (`breaker.state`) are metrics; operations of its `Retry` are recorded as
+  those of spring-retry are;
+* Hystrix (`libs/hystrix`) belongs to Probe Group `resilience` and obeys `resilience.instrument`; its `breaker` Spans get
+  `breaker.state` and `breaker.outcome`, and its commands are counted in `breaker.calls`;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

@@ -271,11 +271,15 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `retry.system`: the library that ran a retried operation, on the current Span (see `resilience`); also a label of the `retry.*` metrics.
 
-* `retry.name`: the retried operation: the label of spring-retry's `@Retryable` (`unnamed` for a `RetryTemplate` the application calls itself), the shortened `Retryable` name of Spring Framework's retry; on the current Span and a label of the `retry.*` metrics.
+* `retry.name`: the retried operation: the label of spring-retry's `@Retryable` (`unnamed` for a `RetryTemplate` the application calls itself), the shortened `Retryable` name of Spring Framework's retry, the instance name of a Resilience4j `Retry`; on the current Span and a label of the `retry.*` metrics.
 
 * `retry.attempts`: how many times the operation was attempted, the first attempt included, on the current Span.
 
 * `retry.outcome`: how the retried operation ended, on the current Span and a label of `retry.calls`: `success`, `exhausted` (no attempt succeeded) or `recovered` (a recovery callback answered for the exhausted operation).
+
+* `breaker.state`: the state of a circuit breaker when the call asked it for permission, on its `breaker` Span: `closed`, `open`, `half_open`, `disabled`, `forced_open` or `metrics_only` (see `resilience`); as a label of `breaker.transitions` the state the breaker changed to.
+
+* `breaker.outcome`: how a call through a circuit breaker ended, on its `breaker` Span and a label of `breaker.calls`: `success`, `error` (the call threw, or its result counts as a failure) or `rejected` (the breaker did not let it run).
 
 ## Attribute values
 
@@ -325,6 +329,10 @@ RSocket.
 * `retry.system=spring.retry`: `retry.system` of an operation of spring-retry.
 
 * `retry.system=spring.framework`: `retry.system` of an operation of Spring Framework's retry (7.0 and later).
+
+* `retry.system=resilience4j`: `retry.system` of an operation of a Resilience4j `Retry`.
+
+* `breaker.system=resilience4j`: `breaker.system` of a call through a Resilience4j `CircuitBreaker`.
 
 ## Metrics
 
@@ -479,6 +487,12 @@ RSocket.
 * `spring.data.repository.invocation.duration`: duration of synchronous Spring Data repository calls (seconds), per `spring.data.repository.name` and `spring.data.repository.method` (a call metric with `error.type`; Zabbix family `spring.data.repository`).
 
 * `spring.data.aggregate.operation.duration`: duration of the outermost Data JDBC aggregate operations (seconds), per `spring.data.entity.name` and `spring.data.aggregate.operation` (a call metric with `error.type`; Zabbix family `spring.data.aggregate`).
+
+* `breaker.calls`: calls offered to a circuit breaker (`{call}`), per `breaker.system`, `breaker.name` and `breaker.outcome` (a counter; Zabbix family `breaker.calls`).
+
+* `breaker.transitions`: changes of the state of a circuit breaker (`{transition}`), per `breaker.system`, `breaker.name` and `breaker.state`, the new state (a counter; Zabbix family `breaker.transitions`).
+
+* `breaker.state`: the state of a Resilience4j circuit breaker (`{state}`), per `breaker.name` (a gauge; Zabbix family `breaker`): 0 closed, 1 open, 2 half-open, 3 disabled, 4 forced open, 5 metrics only.
 
 ## Zabbix key families
 
@@ -635,6 +649,12 @@ RSocket.
 * `spring.data.repository`: keys of `spring.data.repository.invocation.duration`: `spring.data.repository.calls|errors|time|max|avg1|avg5|avg15|threads[<repository>,<method>]` and `spring.data.repository.discovery` (macros `{#NAME}`, `{#METHOD}`); template `zorka_spring_data.yaml`.
 
 * `spring.data.aggregate`: keys of `spring.data.aggregate.operation.duration`: `spring.data.aggregate.calls|errors|time|max|avg1|avg5|avg15|threads[<entity>,<operation>]` and `spring.data.aggregate.discovery` (macros `{#NAME}`, `{#OPERATION}`); template `zorka_spring_data.yaml`.
+
+* `breaker.calls`: `breaker.calls.count[<system>,<name>,<outcome>]` (metric `breaker.calls`) and `breaker.calls.discovery` (macros `{#SYSTEM}`, `{#NAME}`, `{#OUTCOME}`); template `zorka_resilience.yaml`.
+
+* `breaker.transitions`: `breaker.transitions.count[<system>,<name>,<state>]` (metric `breaker.transitions`) and `breaker.transitions.discovery` (macros `{#SYSTEM}`, `{#NAME}`, `{#STATE}`); template `zorka_resilience.yaml`.
+
+* `breaker`: `breaker.state[<name>]` (metric `breaker.state`) and `breaker.discovery` (macro `{#NAME}`); template `zorka_resilience.yaml`.
 
 ## Trace Types
 

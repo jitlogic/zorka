@@ -130,6 +130,8 @@ spring.data.repository.method
 spring.data.query.kind
 spring.data.statement.count
 spring.data.aggregate.operation
+breaker.state
+breaker.outcome
 
 [values]
 messaging.destination.name=(temporary)
@@ -155,6 +157,8 @@ messaging.system=amqp
 error.type=reply_timeout
 retry.system=spring.retry
 retry.system=spring.framework
+retry.system=resilience4j
+breaker.system=resilience4j
 
 [metrics]
 jvm.thread.started
@@ -233,6 +237,9 @@ spring.health.status
 spring.health.check.duration
 spring.data.repository.invocation.duration
 spring.data.aggregate.operation.duration
+breaker.calls
+breaker.transitions
+breaker.state
 
 [zabbix]
 messaging.process
@@ -312,3 +319,6 @@ spring.health.status
 spring.health.check.duration
 spring.data.repository
 spring.data.aggregate
+breaker.calls
+breaker.transitions
+breaker

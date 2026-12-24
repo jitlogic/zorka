@@ -1,0 +1,105 @@
+gaugeset breaker instance=breaker.name group=resilience
+group resilience optional=no enabled=yes
+metric counter breaker.calls unit={call} zabbix=breaker.calls labels=breaker.system,breaker.name,breaker.outcome group=resilience
+metric counter breaker.transitions unit={transition} zabbix=breaker.transitions labels=breaker.system,breaker.name,breaker.state group=resilience
+metric counter retry.attempts unit={attempt} zabbix=retry.attempts labels=retry.system,retry.name group=resilience
+metric counter retry.calls unit={call} zabbix=retry.calls labels=retry.system,retry.name,retry.outcome group=resilience
+metric gauge breaker.state unit={state} zabbix=- labels=breaker.name group=resilience
+requires tracer
+sdef R4J_CB_ACQUIRE chain ENTER: custom
+sdef R4J_CB_ACQUIRE chain ERROR: custom | AsyncBeginProcessor{keyField="KEY", traceType="breaker"} | custom | AsyncAttrProcessor{attrName="breaker.system", keyField="KEY", srcField="breaker.system"} | AsyncAttrProcessor{attrName="breaker.name", keyField="KEY", srcField="breaker.name"} | AsyncAttrProcessor{attrName="breaker.state", keyField="KEY", srcField="breaker.state"} | AsyncAttrProcessor{attrName="breaker.outcome", keyField="KEY", srcField="breaker.outcome"} | AsyncAttrProcessor{attrName="error.type", keyField="KEY", srcField="error.type"} | AsyncEndProcessor{errorField="ERR", keyField="KEY"}
+sdef R4J_CB_ACQUIRE chain RETURN: custom | AsyncBeginProcessor{keyField="KEY", traceType="breaker"} | custom | AsyncAttrProcessor{attrName="breaker.system", keyField="KEY", srcField="breaker.system"} | AsyncAttrProcessor{attrName="breaker.name", keyField="KEY", srcField="breaker.name"} | AsyncAttrProcessor{attrName="breaker.state", keyField="KEY", srcField="breaker.state"}
+sdef R4J_CB_ACQUIRE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R4J_CB_ACQUIRE group resilience
+sdef R4J_CB_ACQUIRE match 500: io.github.resilience4j.circuitbreaker.internal.CircuitBreakerStateMachine/acquirePermission  ()V, [a=0x0001,f=0x0019]
+sdef R4J_CB_ACQUIRE probe ENTER SpyArgProbe(THIS, 0)
+sdef R4J_CB_ACQUIRE probe ENTER SpyTimeProbe(T1)
+sdef R4J_CB_ACQUIRE probe ERROR SpyReturnProbe(ERR)
+sdef R4J_CB_ACQUIRE probe ERROR SpyTimeProbe(T2)
+sdef R4J_CB_ACQUIRE probe RETURN SpyTimeProbe(T2)
+sdef R4J_CB_ERROR chain ENTER: custom | AsyncAttrProcessor{attrName="breaker.outcome", keyField="KEY", srcField="breaker.outcome"} | AsyncAttrProcessor{attrName="error.type", keyField="KEY", srcField="error.type"} | AsyncEndProcessor{errorField="ERR", keyField="KEY"}
+sdef R4J_CB_ERROR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R4J_CB_ERROR group resilience
+sdef R4J_CB_ERROR match 500: io.github.resilience4j.circuitbreaker.internal.CircuitBreakerStateMachine/onError  (JLjava/util/concurrent/TimeUnit;Ljava/lang/Throwable;**)V, [a=0x0001,f=0x0019]
+sdef R4J_CB_ERROR probe ENTER SpyArgProbe(ERR, 3)
+sdef R4J_CB_ERROR probe ENTER SpyArgProbe(THIS, 0)
+sdef R4J_CB_ERROR probe ENTER SpyTimeProbe(T1)
+sdef R4J_CB_ERROR probe ERROR SpyTimeProbe(T2)
+sdef R4J_CB_ERROR probe RETURN SpyTimeProbe(T2)
+sdef R4J_CB_INIT chain RETURN: custom | TrackStateProcessor{instanceField="breaker.name", objField="NAMED"}
+sdef R4J_CB_INIT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R4J_CB_INIT group resilience
+sdef R4J_CB_INIT match 500: io.github.resilience4j.circuitbreaker.internal.CircuitBreakerStateMachine/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef R4J_CB_INIT probe ENTER SpyTimeProbe(T1)
+sdef R4J_CB_INIT probe ERROR SpyTimeProbe(T2)
+sdef R4J_CB_INIT probe RETURN SpyArgProbe(THIS, 0)
+sdef R4J_CB_INIT probe RETURN SpyTimeProbe(T2)
+sdef R4J_CB_RESULT chain ENTER: custom
+sdef R4J_CB_RESULT chain ERROR: custom
+sdef R4J_CB_RESULT chain RETURN: custom | AsyncAttrProcessor{attrName="breaker.outcome", keyField="KEY", srcField="breaker.outcome"} | AsyncAttrProcessor{attrName="error.type", keyField="KEY", srcField="error.type"} | AsyncEndProcessor{errorField="ERR", keyField="KEY"}
+sdef R4J_CB_RESULT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R4J_CB_RESULT group resilience
+sdef R4J_CB_RESULT match 500: io.github.resilience4j.circuitbreaker.internal.CircuitBreakerStateMachine/onResult  (JLjava/util/concurrent/TimeUnit;Ljava/lang/Object;**)V, [a=0x0001,f=0x0019]
+sdef R4J_CB_RESULT probe ENTER SpyArgProbe(THIS, 0)
+sdef R4J_CB_RESULT probe ENTER SpyTimeProbe(T1)
+sdef R4J_CB_RESULT probe ERROR SpyTimeProbe(T2)
+sdef R4J_CB_RESULT probe RETURN SpyTimeProbe(T2)
+sdef R4J_CB_SUCCESS chain ENTER: custom | AsyncAttrProcessor{attrName="breaker.outcome", keyField="KEY", srcField="breaker.outcome"} | AsyncAttrProcessor{attrName="error.type", keyField="KEY", srcField="error.type"} | AsyncEndProcessor{errorField="ERR", keyField="KEY"}
+sdef R4J_CB_SUCCESS chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R4J_CB_SUCCESS group resilience
+sdef R4J_CB_SUCCESS match 500: io.github.resilience4j.circuitbreaker.internal.CircuitBreakerStateMachine/onSuccess  (JLjava/util/concurrent/TimeUnit;**)V, [a=0x0001,f=0x0019]
+sdef R4J_CB_SUCCESS probe ENTER SpyArgProbe(THIS, 0)
+sdef R4J_CB_SUCCESS probe ENTER SpyTimeProbe(T1)
+sdef R4J_CB_SUCCESS probe ERROR SpyTimeProbe(T2)
+sdef R4J_CB_SUCCESS probe RETURN SpyTimeProbe(T2)
+sdef R4J_CB_TRANSITION chain ENTER: custom
+sdef R4J_CB_TRANSITION chain RETURN: custom
+sdef R4J_CB_TRANSITION chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R4J_CB_TRANSITION group resilience
+sdef R4J_CB_TRANSITION match 500: io.github.resilience4j.circuitbreaker.internal.CircuitBreakerStateMachine/reset  ()V, [a=0x0001,f=0x0019]
+sdef R4J_CB_TRANSITION match 500: io.github.resilience4j.circuitbreaker.internal.CircuitBreakerStateMachine/transitionTo**  (**)V, [a=0x0001,f=0x0019]
+sdef R4J_CB_TRANSITION probe ENTER SpyArgProbe(THIS, 0)
+sdef R4J_CB_TRANSITION probe ENTER SpyTimeProbe(T1)
+sdef R4J_CB_TRANSITION probe ERROR SpyTimeProbe(T2)
+sdef R4J_CB_TRANSITION probe RETURN SpyTimeProbe(T2)
+sdef R4J_CB_TRY_ACQUIRE chain RETURN: custom
+sdef R4J_CB_TRY_ACQUIRE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R4J_CB_TRY_ACQUIRE group resilience
+sdef R4J_CB_TRY_ACQUIRE match 500: io.github.resilience4j.circuitbreaker.internal.CircuitBreakerStateMachine/tryAcquirePermission  ()Z, [a=0x0001,f=0x0019]
+sdef R4J_CB_TRY_ACQUIRE probe ENTER SpyTimeProbe(T1)
+sdef R4J_CB_TRY_ACQUIRE probe ERROR SpyTimeProbe(T2)
+sdef R4J_CB_TRY_ACQUIRE probe RETURN SpyArgProbe(THIS, 0)
+sdef R4J_CB_TRY_ACQUIRE probe RETURN SpyReturnProbe(PERMITTED)
+sdef R4J_CB_TRY_ACQUIRE probe RETURN SpyTimeProbe(T2)
+sdef R4J_RETRY_COMPLETE chain ERROR: custom | LogicalFilterProcessor{mode=0, processors=[custom, custom, TraceAttrProcessor{attrs={"retry.system"="RETRY_SYSTEM"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"retry.name"="RETRY_NAME"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"retry.attempts"="RETRY_ATTEMPTS"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"retry.outcome"="RETRY_OUTCOME"}, traceId="<null>", type=1}]}
+sdef R4J_RETRY_COMPLETE chain RETURN: custom | LogicalFilterProcessor{mode=0, processors=[custom, custom, TraceAttrProcessor{attrs={"retry.system"="RETRY_SYSTEM"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"retry.name"="RETRY_NAME"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"retry.attempts"="RETRY_ATTEMPTS"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"retry.outcome"="RETRY_OUTCOME"}, traceId="<null>", type=1}]}
+sdef R4J_RETRY_COMPLETE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R4J_RETRY_COMPLETE group resilience
+sdef R4J_RETRY_COMPLETE match 500: io.github.resilience4j.retry.internal.RetryImplContextImpl/onComplete  ()V, [a=0x0001,f=0x0019]
+sdef R4J_RETRY_COMPLETE probe ENTER SpyArgProbe(R4J_CONTEXT, 0)
+sdef R4J_RETRY_COMPLETE probe ENTER SpyTimeProbe(T1)
+sdef R4J_RETRY_COMPLETE probe ERROR SpyTimeProbe(T2)
+sdef R4J_RETRY_COMPLETE probe RETURN SpyTimeProbe(T2)
+sdef R4J_RETRY_ERROR chain ENTER: custom
+sdef R4J_RETRY_ERROR chain ERROR: custom | LogicalFilterProcessor{mode=0, processors=[custom, custom, TraceAttrProcessor{attrs={"retry.system"="RETRY_SYSTEM"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"retry.name"="RETRY_NAME"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"retry.attempts"="RETRY_ATTEMPTS"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"retry.outcome"="RETRY_OUTCOME"}, traceId="<null>", type=1}]}
+sdef R4J_RETRY_ERROR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R4J_RETRY_ERROR group resilience
+sdef R4J_RETRY_ERROR match 500: io.github.resilience4j.retry.internal.RetryImplContextImpl/onError  (Ljava/lang/Exception;**)V, [a=0x0001,f=0x0019]
+sdef R4J_RETRY_ERROR match 500: io.github.resilience4j.retry.internal.RetryImplContextImpl/onRuntimeError  (Ljava/lang/RuntimeException;**)V, [a=0x0001,f=0x0019]
+sdef R4J_RETRY_ERROR probe ENTER SpyArgProbe(R4J_CONTEXT, 0)
+sdef R4J_RETRY_ERROR probe ENTER SpyTimeProbe(T1)
+sdef R4J_RETRY_ERROR probe ERROR SpyTimeProbe(T2)
+sdef R4J_RETRY_ERROR probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.misc.CarrierThread/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger io.github.resilience4j
