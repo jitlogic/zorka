@@ -278,6 +278,10 @@ on any executor and on virtual threads, gauges of Spring's thread pools and a co
 Spans, with their duration, errors and last success (Probe Group `jobs`); Module Trigger: `org.springframework.scheduling`;
 options: [jobs](../probes/jobs.md);
 
+* `spring/lifecycle` - Spring Boot's started and ready times, ready flag, liveness and readiness, and the status and check
+duration of each health contributor, as metrics (Probe Group `spring.lifecycle`); Module Trigger:
+`org.springframework.boot`; options: [spring.lifecycle](../probes/spring.lifecycle.md);
+
 * `spring/cloud` - Spring Cloud: OpenFeign client calls as `http` client Spans that name the Feign interface method (Probe
 Group `cloud`), creates `http`; Module Triggers: `feign`, `org.springframework.cloud.openfeign`;
 options: [cloud](../probes/cloud.md);

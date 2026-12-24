@@ -224,6 +224,10 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `spring.tx.rollback_cause`: the class name of the exception that caused a Spring transaction to roll back, on the same Span; absent on a rollback without one. With several rollbacks on a Span, that of the last one that had a cause.
 
+* `spring.availability.type`: label of `spring.application.availability`: `liveness` or `readiness`, the two availability states of Spring Boot (see `spring.lifecycle`).
+
+* `spring.health.contributor`: label of the `spring.health.*` metrics: the health indicator, named after its class without a trailing `HealthIndicator`, first letter lower case (`diskSpace`); it may differ from the key of `/actuator/health` (see `spring.lifecycle`).
+
 * `messaging.amqp.disposition`: the outcome of an AMQP 1.0 delivery: on a settle Span the peer's outcome (`accepted`, `rejected`, `released`, `modified`, `transactional`; `settled` without one, or when the application settled first; only `rejected`, `released` and `modified` are errors), `presettled` on the publish Span of a pre-settled send; on a consumer Span the disposition the application or the listener container gave (`accepted`, `released`, `rejected`, `modified`). Probe Group `rabbit` (RabbitMQ AMQP 1.0 client) sets it on the `process` root: `accepted`, `discarded` or `requeued` (the latter two are errors).
 
 * `messaging.pulsar.message.redelivery_count`: Pulsar: how often a message was delivered before (`Message.getRedeliveryCount()`), on its `process` or `receive` Span when above 0 (OpenTelemetry has no attribute for it).
@@ -445,6 +449,18 @@ RSocket.
 
 * `retry.attempts`: attempts of those operations, the first one included (`{attempt}`), per `retry.system` and `retry.name` (a counter; Zabbix family `retry.attempts`).
 
+* `spring.application.started.time`: the seconds (`s`) Spring Boot took to start the application, as in its `Started ... in N seconds` log line (a gauge; Zabbix family `spring.application.started.time`).
+
+* `spring.application.ready.time`: the seconds (`s`) until the application was ready to serve requests (a gauge; Zabbix family `spring.application.ready.time`).
+
+* `spring.application.ready`: 1 once a run of the application is ready, 0 while it starts and after it failed (a gauge; Zabbix family `spring.application.ready`).
+
+* `spring.application.availability`: 1 for a liveness of `CORRECT` or a readiness of `ACCEPTING_TRAFFIC`, else 0, per `spring.availability.type` (a gauge; Zabbix family `spring.application.availability`).
+
+* `spring.health.status`: 1 when the last check of a health contributor found `UP`, 0 for any other status and for a thrown exception, per `spring.health.contributor` (a gauge; Zabbix family `spring.health.status`).
+
+* `spring.health.check.duration`: duration of the checks of health contributors (seconds), per `spring.health.contributor` (a call metric with `error.type`; Zabbix family `spring.health.check.duration`).
+
 ## Zabbix key families
 
 * `messaging.process`: keys of `messaging.process.duration`, labels `messaging.system`, `messaging.operation.name`, `messaging.destination.name`, `messaging.consumer.group.name`: `messaging.process.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<operation>,<destination>,<group>]`, `messaging.process.discovery` with macros `{#MESSAGING_SYSTEM}`, `{#MESSAGING_OPERATION_NAME}`, `{#MESSAGING_DESTINATION_NAME}`, `{#MESSAGING_CONSUMER_GROUP_NAME}`; empty or missing arguments mean any; template `zorka_messaging.yaml`.
@@ -584,6 +600,18 @@ RSocket.
 * `retry.calls`: `retry.calls.count[<system>,<name>,<outcome>]` (metric `retry.calls`) and `retry.calls.discovery` (macros `{#SYSTEM}`, `{#NAME}`, `{#OUTCOME}`); template `zorka_resilience.yaml`.
 
 * `retry.attempts`: `retry.attempts.count[<system>,<name>]` (metric `retry.attempts`) and `retry.attempts.discovery` (macros `{#SYSTEM}`, `{#NAME}`); template `zorka_resilience.yaml`.
+
+* `spring.application.started.time`: `spring.application.started.time.value` (metric `spring.application.started.time`); template `zorka_spring_lifecycle.yaml`.
+
+* `spring.application.ready.time`: `spring.application.ready.time.value` (metric `spring.application.ready.time`); template `zorka_spring_lifecycle.yaml`.
+
+* `spring.application.ready`: `spring.application.ready.value` (metric `spring.application.ready`); template `zorka_spring_lifecycle.yaml`.
+
+* `spring.application.availability`: `spring.application.availability.value[<type>]` (metric `spring.application.availability`) and `spring.application.availability.discovery` (macro `{#TYPE}`); template `zorka_spring_lifecycle.yaml`.
+
+* `spring.health.status`: `spring.health.status.value[<contributor>]` (metric `spring.health.status`) and `spring.health.status.discovery` (macro `{#CONTRIBUTOR}`); template `zorka_spring_lifecycle.yaml`.
+
+* `spring.health.check.duration`: keys of `spring.health.check.duration`: `spring.health.check.duration.calls|errors|time|max|avg1|avg5|avg15|threads[<contributor>]` and `spring.health.check.duration.discovery` (macro `{#CONTRIBUTOR}`); template `zorka_spring_lifecycle.yaml`.
 
 ## Trace Types
 

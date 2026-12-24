@@ -121,6 +121,8 @@ retry.system
 retry.name
 retry.attempts
 retry.outcome
+spring.availability.type
+spring.health.contributor
 
 [values]
 messaging.destination.name=(temporary)
@@ -216,6 +218,12 @@ spring.tx.completion.duration
 logging.events
 retry.calls
 retry.attempts
+spring.application.started.time
+spring.application.ready.time
+spring.application.ready
+spring.application.availability
+spring.health.status
+spring.health.check.duration
 
 [zabbix]
 messaging.process
@@ -287,3 +295,9 @@ spring.tx.completion
 logging.events
 retry.calls
 retry.attempts
+spring.application.started.time
+spring.application.ready.time
+spring.application.ready
+spring.application.availability
+spring.health.status
+spring.health.check.duration

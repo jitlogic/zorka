@@ -275,6 +275,10 @@ Zorka 3.0.0 (unreleased)
   `spring.tx.completion.duration` of the commits and rollbacks of Spring's transaction managers, and
   `spring.tx.outcome` and `spring.tx.rollback_cause` on the Span a transaction ends in; new Zabbix template
   `zorka_spring_tx.yaml`;
+* new Module `spring/lifecycle` with Probe Group `spring.lifecycle` (key `spring.lifecycle.instrument`, default yes),
+  Spring Boot 3.0 to 4.2: the metrics `spring.application.started.time`, `spring.application.ready.time`,
+  `spring.application.ready`, `spring.application.availability` (liveness, readiness), and per health indicator
+  `spring.health.status` and `spring.health.check.duration`; new Zabbix template `zorka_spring_lifecycle.yaml`;
 * new Module `mail` with Probe Group `mail` (key `mail.instrument`, default yes): every outgoing send through Spring's
   `MailSender`/`JavaMailSender` or `Transport` of Jakarta Mail and Java Mail is one `mail` Span with the SMTP server and
   the message count, and one call of `mail.client.operation.duration` per server; addresses, subjects and content are

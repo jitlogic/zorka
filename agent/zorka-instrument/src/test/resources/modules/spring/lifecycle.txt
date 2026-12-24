@@ -1,0 +1,62 @@
+group spring.lifecycle optional=no enabled=yes
+metric call spring.health.check.duration unit=s zabbix=spring.health.check.duration labels=spring.health.contributor group=spring.lifecycle
+metric gauge spring.application.availability unit={state} zabbix=spring.application.availability labels=spring.availability.type group=spring.lifecycle
+metric gauge spring.application.ready unit={state} zabbix=spring.application.ready labels= group=spring.lifecycle
+metric gauge spring.application.ready.time unit=s zabbix=spring.application.ready.time labels= group=spring.lifecycle
+metric gauge spring.application.started.time unit=s zabbix=spring.application.started.time labels= group=spring.lifecycle
+metric gauge spring.health.status unit={state} zabbix=spring.health.status labels=spring.health.contributor group=spring.lifecycle
+sdef SPRING_AVAILABILITY chain ENTER: custom
+sdef SPRING_AVAILABILITY chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef SPRING_AVAILABILITY group spring.lifecycle
+sdef SPRING_AVAILABILITY match 500: org.springframework.boot.availability.ApplicationAvailabilityBean/onApplicationEvent  (Lorg/springframework/boot/availability/AvailabilityChangeEvent;)V, [a=0x0000,f=0x0019]
+sdef SPRING_AVAILABILITY probe ENTER SpyArgProbe(EVENT, 1)
+sdef SPRING_AVAILABILITY probe ENTER SpyTimeProbe(T1)
+sdef SPRING_AVAILABILITY probe ERROR SpyTimeProbe(T2)
+sdef SPRING_AVAILABILITY probe RETURN SpyTimeProbe(T2)
+sdef SPRING_HEALTH chain ENTER: custom | CallEnterProcessor{}
+sdef SPRING_HEALTH chain ERROR: StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1}
+sdef SPRING_HEALTH chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["CONTRIBUTOR"], timeField="T"} | custom
+sdef SPRING_HEALTH group spring.lifecycle
+sdef SPRING_HEALTH guard spring.health
+sdef SPRING_HEALTH match 500: org.springframework.boot.actuate.health.HealthIndicator/getHealth  (Z)Lorg/springframework/boot/actuate/health/Health;, [a=0x0000,f=0x101c]
+sdef SPRING_HEALTH match 500: org.springframework.boot.actuate.health.HealthIndicator/health  ()Lorg/springframework/boot/actuate/health/Health;, [a=0x0000,f=0x101c]
+sdef SPRING_HEALTH match 500: org.springframework.boot.health.contributor.HealthIndicator/health  ()Lorg/springframework/boot/health/contributor/Health;, [a=0x0000,f=0x101c]
+sdef SPRING_HEALTH match 500: org.springframework.boot.health.contributor.HealthIndicator/health  (Z)Lorg/springframework/boot/health/contributor/Health;, [a=0x0000,f=0x101c]
+sdef SPRING_HEALTH probe ENTER SpyArgProbe(THIS, 0)
+sdef SPRING_HEALTH probe ENTER SpyTimeProbe(T1)
+sdef SPRING_HEALTH probe ERROR SpyReturnProbe(ERR)
+sdef SPRING_HEALTH probe ERROR SpyTimeProbe(T2)
+sdef SPRING_HEALTH probe RETURN SpyReturnProbe(RET)
+sdef SPRING_HEALTH probe RETURN SpyTimeProbe(T2)
+sdef SPRING_RUN_FAILED chain ENTER: custom
+sdef SPRING_RUN_FAILED chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef SPRING_RUN_FAILED group spring.lifecycle
+sdef SPRING_RUN_FAILED match 500: org.springframework.boot.SpringApplicationRunListeners/failed  (**)**, [a=0x0000,f=0x0019]
+sdef SPRING_RUN_FAILED probe ENTER SpyTimeProbe(T1)
+sdef SPRING_RUN_FAILED probe ERROR SpyTimeProbe(T2)
+sdef SPRING_RUN_FAILED probe RETURN SpyTimeProbe(T2)
+sdef SPRING_RUN_READY chain RETURN: custom | custom | custom
+sdef SPRING_RUN_READY chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef SPRING_RUN_READY group spring.lifecycle
+sdef SPRING_RUN_READY match 500: org.springframework.boot.SpringApplicationRunListeners/ready  (Lorg/springframework/context/ConfigurableApplicationContext;Ljava/time/Duration;)V, [a=0x0000,f=0x0019]
+sdef SPRING_RUN_READY probe ENTER SpyTimeProbe(T1)
+sdef SPRING_RUN_READY probe ERROR SpyTimeProbe(T2)
+sdef SPRING_RUN_READY probe RETURN SpyArgProbe(APP_CONTEXT, 1)
+sdef SPRING_RUN_READY probe RETURN SpyArgProbe(TOOK, 2)
+sdef SPRING_RUN_READY probe RETURN SpyTimeProbe(T2)
+sdef SPRING_RUN_STARTED chain ENTER: custom
+sdef SPRING_RUN_STARTED chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef SPRING_RUN_STARTED group spring.lifecycle
+sdef SPRING_RUN_STARTED match 500: org.springframework.boot.SpringApplicationRunListeners/started  (Lorg/springframework/context/ConfigurableApplicationContext;Ljava/time/Duration;)V, [a=0x0000,f=0x0019]
+sdef SPRING_RUN_STARTED probe ENTER SpyArgProbe(TOOK, 2)
+sdef SPRING_RUN_STARTED probe ENTER SpyTimeProbe(T1)
+sdef SPRING_RUN_STARTED probe ERROR SpyTimeProbe(T2)
+sdef SPRING_RUN_STARTED probe RETURN SpyTimeProbe(T2)
+sdef SPRING_RUN_STARTING chain ENTER: custom
+sdef SPRING_RUN_STARTING chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef SPRING_RUN_STARTING group spring.lifecycle
+sdef SPRING_RUN_STARTING match 500: org.springframework.boot.SpringApplicationRunListeners/starting  (**)**, [a=0x0000,f=0x0019]
+sdef SPRING_RUN_STARTING probe ENTER SpyTimeProbe(T1)
+sdef SPRING_RUN_STARTING probe ERROR SpyTimeProbe(T2)
+sdef SPRING_RUN_STARTING probe RETURN SpyTimeProbe(T2)
+trigger org.springframework.boot

@@ -1,0 +1,381 @@
+# Zorka agent templates for Zabbix 7.0: Probe Group spring.lifecycle (Spring Boot started and ready times, availability, health).
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: d3dc13aafe104edea465ba48f52d1650
+    template: Zorka spring.lifecycle
+    name: Zorka spring.lifecycle
+    description: 'Spring Boot lifecycle and health (Probe Group spring.lifecycle): Zabbix families spring.application.started.time, spring.application.ready.time, spring.application.ready, spring.application.availability, spring.health.status, spring.health.check.duration. Passive checks: link either this template or "Zorka spring.lifecycle active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: dbbca562cb2046beb10ed18fbeda8445
+      name: spring.application.started.time
+      key: spring.application.started.time.value[]
+      history: 10d
+      value_type: FLOAT
+      units: s
+      description: 'Seconds Spring Boot took to start the application.'
+    - uuid: e320523a7e1f4cfc8560d75e499be4d5
+      name: spring.application.ready.time
+      key: spring.application.ready.time.value[]
+      history: 10d
+      value_type: FLOAT
+      units: s
+      description: 'Seconds until the application was ready to serve requests.'
+    - uuid: 5c344292bd1840f294a27a7c566de4b2
+      name: spring.application.ready
+      key: spring.application.ready.value[]
+      history: 10d
+      value_type: FLOAT
+      description: '1 when the application is ready, 0 while it starts and after a failed start.'
+    - uuid: af106e0688174884ac8364657967734c
+      name: spring.application.availability, sum over types
+      key: spring.application.availability.value[]
+      history: 10d
+      value_type: FLOAT
+      description: 'The sum of liveness and readiness: 2 when the application is live and accepts traffic. Each one has its own item.'
+    - uuid: 6c2646fb11f94b9783ad077c8619f821
+      name: spring.application.availability liveness
+      key: spring.application.availability.value[liveness]
+      history: 10d
+      value_type: FLOAT
+      description: '1 for the liveness state CORRECT, 0 for BROKEN.'
+    - uuid: 3a68ef0f2f474eeb8da39a45734633e0
+      name: spring.application.availability readiness
+      key: spring.application.availability.value[readiness]
+      history: 10d
+      value_type: FLOAT
+      description: '1 for the readiness state ACCEPTING_TRAFFIC, 0 for REFUSING_TRAFFIC.'
+    - uuid: 87c6bf6d5d96427f9508fb294ef8720d
+      name: spring.health.status, sum over contributors
+      key: spring.health.status.value[]
+      history: 10d
+      value_type: FLOAT
+      description: 'The sum over all health contributors: the number of those whose last check found UP. Each one is an item of spring.health.status discovery.'
+    - uuid: 4968b29b63ee475fa17f2a37cab31e9f
+      name: spring.health.check.duration checks
+      key: spring.health.check.duration.calls[]
+      history: 10d
+    - uuid: 14826ca4ccf743c7b0fd1e590195498d
+      name: spring.health.check.duration errors
+      key: spring.health.check.duration.errors[]
+      history: 10d
+    - uuid: 7c46fd8520174ed4a516b3c8fd867ea3
+      name: spring.health.check.duration total time
+      key: spring.health.check.duration.time[]
+      history: 10d
+      units: ms
+    - uuid: 31c17bc2747143ec879127897d8e5893
+      name: spring.health.check.duration max time
+      key: spring.health.check.duration.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 905b42704aee4812a9daff35ff308b5c
+      name: spring.health.check.duration average time (1 min)
+      key: spring.health.check.duration.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: d95054217692426e91756066cc2cb820
+      name: spring.health.check.duration average time (5 min)
+      key: spring.health.check.duration.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 1abe8c1f3302419dabd81083ccd495ad
+      name: spring.health.check.duration average time (15 min)
+      key: spring.health.check.duration.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 3eb81c93b63b43fe855cf4f208bd0bb0
+      name: spring.health.check.duration peak threads
+      key: spring.health.check.duration.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: 006db2464c66490882345bf2ecc682b2
+      name: spring.application.availability discovery
+      key: spring.application.availability.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of spring.application.availability: spring.availability.type.'
+      filter:
+        conditions:
+        - macro: '{#TYPE}'
+          value: ^(liveness|readiness)$
+          operator: NOT_MATCHES_REGEX
+          formulaid: A
+      item_prototypes:
+      - uuid: a4c0b19c957b49dfbc371cdd0d1562e6
+        name: spring.application.availability {#TYPE}
+        key: spring.application.availability.value[{#TYPE}]
+        history: 10d
+        value_type: FLOAT
+        description: 'Availability types other than liveness and readiness, which have items of their own.'
+    - uuid: 01e20034aafb446eb7b11c7cc57eeabc
+      name: spring.health.status discovery
+      key: spring.health.status.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of spring.health.status: spring.health.contributor.'
+      item_prototypes:
+      - uuid: 8a001e8a792b453c9a8fb4f263213ccb
+        name: spring.health.status {#CONTRIBUTOR}
+        key: spring.health.status.value[{#CONTRIBUTOR}]
+        history: 10d
+        value_type: FLOAT
+        description: '1 when the last check found UP, 0 for another status or an exception.'
+    - uuid: 1e23bb423d4447399493ee33fccede43
+      name: spring.health.check.duration discovery
+      key: spring.health.check.duration.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of spring.health.check.duration: spring.health.contributor.'
+      item_prototypes:
+      - uuid: 0660d26e3fc64b1598dd35ce0e9b7d76
+        name: spring.health.check.duration checks {#CONTRIBUTOR}
+        key: spring.health.check.duration.calls[{#CONTRIBUTOR}]
+        history: 10d
+      - uuid: 83bcc9219c424dd1bae70bf744b91658
+        name: spring.health.check.duration errors {#CONTRIBUTOR}
+        key: spring.health.check.duration.errors[{#CONTRIBUTOR}]
+        history: 10d
+      - uuid: afefde14478b4b0fb168c77cd1306277
+        name: spring.health.check.duration total time {#CONTRIBUTOR}
+        key: spring.health.check.duration.time[{#CONTRIBUTOR}]
+        history: 10d
+        units: ms
+      - uuid: 5fca19681dcc4fc7abc14009ba581ecf
+        name: spring.health.check.duration max time {#CONTRIBUTOR}
+        key: spring.health.check.duration.max[{#CONTRIBUTOR}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: c6e5791ff70c4b5abb523edf9f4e0011
+        name: spring.health.check.duration average time (1 min) {#CONTRIBUTOR}
+        key: spring.health.check.duration.avg1[{#CONTRIBUTOR}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: dea3df20c35146d7bd0984ccd7b6707e
+        name: spring.health.check.duration average time (5 min) {#CONTRIBUTOR}
+        key: spring.health.check.duration.avg5[{#CONTRIBUTOR}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: dfb7a55319b4402f932f4cf2b8d0ef76
+        name: spring.health.check.duration average time (15 min) {#CONTRIBUTOR}
+        key: spring.health.check.duration.avg15[{#CONTRIBUTOR}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 4c39f8e7e6464c088e5af76c0c106149
+        name: spring.health.check.duration peak threads {#CONTRIBUTOR}
+        key: spring.health.check.duration.threads[{#CONTRIBUTOR}]
+        history: 10d
+  - uuid: e4d3616c3ccd4e278325e2a62c6e73ba
+    template: Zorka spring.lifecycle active
+    name: Zorka spring.lifecycle active
+    description: 'Spring Boot lifecycle and health (Probe Group spring.lifecycle): Zabbix families spring.application.started.time, spring.application.ready.time, spring.application.ready, spring.application.availability, spring.health.status, spring.health.check.duration. Active checks: link either this template or "Zorka spring.lifecycle", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: f9e8378573b0470baaf1e07ba4031938
+      name: spring.application.started.time
+      type: ZABBIX_ACTIVE
+      key: spring.application.started.time.value[]
+      history: 10d
+      value_type: FLOAT
+      units: s
+      description: 'Seconds Spring Boot took to start the application.'
+    - uuid: 2224084250d24b9cab3e1cda06a10078
+      name: spring.application.ready.time
+      type: ZABBIX_ACTIVE
+      key: spring.application.ready.time.value[]
+      history: 10d
+      value_type: FLOAT
+      units: s
+      description: 'Seconds until the application was ready to serve requests.'
+    - uuid: 8020c2ef03124690b1fdf90a1d8d0741
+      name: spring.application.ready
+      type: ZABBIX_ACTIVE
+      key: spring.application.ready.value[]
+      history: 10d
+      value_type: FLOAT
+      description: '1 when the application is ready, 0 while it starts and after a failed start.'
+    - uuid: bc53288beaa445d4a048dab36f665056
+      name: spring.application.availability, sum over types
+      type: ZABBIX_ACTIVE
+      key: spring.application.availability.value[]
+      history: 10d
+      value_type: FLOAT
+      description: 'The sum of liveness and readiness: 2 when the application is live and accepts traffic. Each one has its own item.'
+    - uuid: 36342c0885b242689b96dd57fe2704cb
+      name: spring.application.availability liveness
+      type: ZABBIX_ACTIVE
+      key: spring.application.availability.value[liveness]
+      history: 10d
+      value_type: FLOAT
+      description: '1 for the liveness state CORRECT, 0 for BROKEN.'
+    - uuid: 5b7e19300a904828baf95367c32cb482
+      name: spring.application.availability readiness
+      type: ZABBIX_ACTIVE
+      key: spring.application.availability.value[readiness]
+      history: 10d
+      value_type: FLOAT
+      description: '1 for the readiness state ACCEPTING_TRAFFIC, 0 for REFUSING_TRAFFIC.'
+    - uuid: 54b90679671144bfa151a5c10a8507f3
+      name: spring.health.status, sum over contributors
+      type: ZABBIX_ACTIVE
+      key: spring.health.status.value[]
+      history: 10d
+      value_type: FLOAT
+      description: 'The sum over all health contributors: the number of those whose last check found UP. Each one is an item of spring.health.status discovery.'
+    - uuid: fcc7bf88a1174e3097dfa44770c682d7
+      name: spring.health.check.duration checks
+      type: ZABBIX_ACTIVE
+      key: spring.health.check.duration.calls[]
+      history: 10d
+    - uuid: cc1557468cb947428f65c0dbdeb0d742
+      name: spring.health.check.duration errors
+      type: ZABBIX_ACTIVE
+      key: spring.health.check.duration.errors[]
+      history: 10d
+    - uuid: b1b0fd90853b4b6da4303c10de3c8c68
+      name: spring.health.check.duration total time
+      type: ZABBIX_ACTIVE
+      key: spring.health.check.duration.time[]
+      history: 10d
+      units: ms
+    - uuid: 2ccf4596d1224e1a9e9b5eb29d912b40
+      name: spring.health.check.duration max time
+      type: ZABBIX_ACTIVE
+      key: spring.health.check.duration.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 4bacdf1935ab48c8b3a4ac52c50aaf9b
+      name: spring.health.check.duration average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: spring.health.check.duration.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: e6e7447bcc324a8fbb779b6a9c8cd96d
+      name: spring.health.check.duration average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: spring.health.check.duration.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 7e1b2596ab89419da78adf0fba6d08b4
+      name: spring.health.check.duration average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: spring.health.check.duration.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: dbbb746e5e944a8a87e3325bc8660d78
+      name: spring.health.check.duration peak threads
+      type: ZABBIX_ACTIVE
+      key: spring.health.check.duration.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: 6f82e2e67b094bd4bdca2da2b9409d68
+      name: spring.application.availability discovery
+      type: ZABBIX_ACTIVE
+      key: spring.application.availability.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of spring.application.availability: spring.availability.type.'
+      filter:
+        conditions:
+        - macro: '{#TYPE}'
+          value: ^(liveness|readiness)$
+          operator: NOT_MATCHES_REGEX
+          formulaid: A
+      item_prototypes:
+      - uuid: c4f66e9b772349788d9b8a0df5fd9da9
+        name: spring.application.availability {#TYPE}
+        type: ZABBIX_ACTIVE
+        key: spring.application.availability.value[{#TYPE}]
+        history: 10d
+        value_type: FLOAT
+        description: 'Availability types other than liveness and readiness, which have items of their own.'
+    - uuid: 8164e97f1a73400dba7524632bd1af0b
+      name: spring.health.status discovery
+      type: ZABBIX_ACTIVE
+      key: spring.health.status.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of spring.health.status: spring.health.contributor.'
+      item_prototypes:
+      - uuid: e0d8582c6be6484590f428ee420b6e8c
+        name: spring.health.status {#CONTRIBUTOR}
+        type: ZABBIX_ACTIVE
+        key: spring.health.status.value[{#CONTRIBUTOR}]
+        history: 10d
+        value_type: FLOAT
+        description: '1 when the last check found UP, 0 for another status or an exception.'
+    - uuid: dbceaf3d642e44408ec9add89159f28c
+      name: spring.health.check.duration discovery
+      type: ZABBIX_ACTIVE
+      key: spring.health.check.duration.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of spring.health.check.duration: spring.health.contributor.'
+      item_prototypes:
+      - uuid: 8f2f476ecb5748a6832d619322338bcb
+        name: spring.health.check.duration checks {#CONTRIBUTOR}
+        type: ZABBIX_ACTIVE
+        key: spring.health.check.duration.calls[{#CONTRIBUTOR}]
+        history: 10d
+      - uuid: 63b0fcad40cd477c8405863a325f299b
+        name: spring.health.check.duration errors {#CONTRIBUTOR}
+        type: ZABBIX_ACTIVE
+        key: spring.health.check.duration.errors[{#CONTRIBUTOR}]
+        history: 10d
+      - uuid: 19ff98d23afb49ae9265170adf47fc92
+        name: spring.health.check.duration total time {#CONTRIBUTOR}
+        type: ZABBIX_ACTIVE
+        key: spring.health.check.duration.time[{#CONTRIBUTOR}]
+        history: 10d
+        units: ms
+      - uuid: 03821a0f614241cda2238c59fda10942
+        name: spring.health.check.duration max time {#CONTRIBUTOR}
+        type: ZABBIX_ACTIVE
+        key: spring.health.check.duration.max[{#CONTRIBUTOR}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 04d5e38a67cb4408aeea71d48290e19a
+        name: spring.health.check.duration average time (1 min) {#CONTRIBUTOR}
+        type: ZABBIX_ACTIVE
+        key: spring.health.check.duration.avg1[{#CONTRIBUTOR}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: d0cc9a523be244dbba9dd9061daf1222
+        name: spring.health.check.duration average time (5 min) {#CONTRIBUTOR}
+        type: ZABBIX_ACTIVE
+        key: spring.health.check.duration.avg5[{#CONTRIBUTOR}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 19b1075934ec4f2cabe69d801430d141
+        name: spring.health.check.duration average time (15 min) {#CONTRIBUTOR}
+        type: ZABBIX_ACTIVE
+        key: spring.health.check.duration.avg15[{#CONTRIBUTOR}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 883ff7c649044789a94d06cb80604ac1
+        name: spring.health.check.duration peak threads {#CONTRIBUTOR}
+        type: ZABBIX_ACTIVE
+        key: spring.health.check.duration.threads[{#CONTRIBUTOR}]
+        history: 10d
