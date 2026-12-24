@@ -36,6 +36,7 @@ public class BeginIfNoneUnitTest extends ZorkaFixture {
         th = ((LTracer) agentInstance.getTracer()).getLtHandler();
         trapper = new MemoryTrapper();
         oldTrapper = ZorkaLoggerFactory.getInstance().swapTrapper(trapper);
+        trapper.drain(); // a swap hands over what the old memory trapper held
     }
 
     @After

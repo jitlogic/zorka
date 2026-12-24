@@ -68,6 +68,7 @@ public class SyslogTrapperFailureUnitTest {
     public void sendErrorOfAnotherTrapperIsLoggedOnce() {
         MemoryTrapper mem = new MemoryTrapper();
         savedTrapper = ZorkaLoggerFactory.getInstance().swapTrapper(mem);
+        mem.drain(); // a swap hands over what the old memory trapper held
         SyslogTrapper trapper = new SyslogTrapper(UNSENDABLE, "host", SyslogLib.F_LOCAL0);
 
         trapper.open();
