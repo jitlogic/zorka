@@ -181,13 +181,15 @@ public class JdbcDispatchUnitTest extends JdbcDispatchBase {
         run(source("pool", URL), "executeUpdate()", "UPDATE t SET a = ?", 50);
         assertTrue("statements " + st.statements(), st.statements() >= 50);
         long deadline = System.nanoTime() + 5000000000L;
-        while (System.nanoTime() < deadline && st.statements() + st.connections() > 20) {
+        while (st.statements() > 10 || st.connections() > 10) {
+            if (System.nanoTime() > deadline) {
+                fail("maps still hold statements " + st.statements() + " and connections " + st.connections()
+                    + " after 5 s, limit 10 each");
+            }
             System.gc();
             Thread.sleep(10);
             run(source("pool", URL), "executeUpdate()", "UPDATE t SET a = ?", 1);
         }
-        assertTrue("statements " + st.statements(), st.statements() <= 10);
-        assertTrue("connections " + st.connections(), st.connections() <= 10);
         assertNull(st.get(new Object()));
     }
 }

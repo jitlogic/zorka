@@ -31,8 +31,9 @@ runs inside `commit` or `executeBatch`.
 ## Libraries and Boot lines
 
 - Any JDBC driver and any pool that implements the `java.sql` and `javax.sql` interfaces, on JDK 8 to 25; these packages have no `jakarta` twin.
-- Drivers matched on every Boot line from 3.0 to 4.2 (Probe Coverage Check): PostgreSQL, MySQL Connector/J, MariaDB, Oracle, Microsoft SQL Server, Firebird (Jaybird), SQLite, H2, DB2, jTDS, Derby and HSQLDB.
-- Pools matched the same way: HikariCP, Commons DBCP 2, Tomcat JDBC, Oracle UCP and Vibur DBCP.
+- Drivers, Boot lines 3.0 to 4.2 (managed, Probe Coverage Check): PostgreSQL 42.5.4 to 42.7.15, MySQL Connector/J 8.0.33 to 26.10.0, MariaDB 3.1.4 to 3.5.11, Oracle (`ojdbc11`) 21.7 to 23.26, Microsoft SQL Server 11.2.3 to 13.6.3, Firebird (Jaybird) 4.0.9 to 6.0.7, SQLite 3.39 to 3.53, H2 2.1.214 to 2.5.252, DB2 (`jcc`) 11.5.9 to 12.1.5, jTDS 1.3.1, Derby 10.16.1.1 and HSQLDB 2.7.2 to 2.7.3.
+- Pools, Boot lines 3.0 to 4.2 (managed, Probe Coverage Check): HikariCP 5.0.1 to 7.1.0, Commons DBCP 2 2.9 to 2.14, Tomcat JDBC 10.1 and 11.0 and Oracle UCP 21.7 to 23.26.
+- Vibur DBCP, version 26.0: from Boot 3.5 (Boot lines 3.5 to 4.2, Probe Coverage Check).
 
 ## Probes
 
