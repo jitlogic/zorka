@@ -40,14 +40,16 @@ import java.util.Map;
  * the caller's thread, so a protected call is an Async Span between the two. The two meet in {@link BreakerCalls}.
  *
  * <p>An outcome is matched by thread and breaker only. The coroutine functions of {@code resilience4j-kotlin} ask for
- * permission in the same way but may suspend and resume on another thread, so their calls get no Span: each time
- * their code runs, in the first run and in every resumption, a frame of {@link BreakerCalls} keeps their permission
- * and outcome apart from the other calls of the thread. A refused one has its {@code rejected} Span. Left over: a
- * synchronous call of the same breaker inside the block of {@code executeSuspendFunction} that throws an
- * {@code Error} stays open above the frame, and the coroutine's outcome ends its Span. And the frame takes the first
- * permission that returns: a synchronous call in an event consumer that runs before the coroutine has its own (of a
- * state transition) loses its Span, and the coroutine call begins one, which ends with its own outcome or is
- * dropped. The metrics do not depend on the match.</p>
+ * permission in the same way but may suspend before the outcome, so their calls get no Span, except the
+ * {@code rejected} one of a refused call: each time their code runs, in the first run and in every resumption, a
+ * frame of {@link BreakerCalls} keeps their permission and outcome apart from the other calls of the thread. Two
+ * cases are left. A synchronous call of the same breaker inside the block of {@code executeSuspendFunction} that
+ * throws an {@code Error} stays open above the frame, and the coroutine's outcome ends its Span. And the frame takes
+ * the first permission that returns: a synchronous call in an event consumer that runs before the coroutine has its
+ * own (of a state transition) loses its Span, and the coroutine call begins one. That Span ends with the call's own
+ * outcome or with that of an asynchronous call of the same breaker that completes inside the block, or is dropped.
+ * The metrics do not depend on the match; a call that only releases its permission has no outcome and is not
+ * counted.</p>
  *
  * <p>The first processor of each stage does all the work that has a state. It leaves the key of the call's Span in
  * {@code KEY}, or none, and the Span processors after it do nothing without one. Outcomes are taken at entry, before
