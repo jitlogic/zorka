@@ -42,8 +42,6 @@ public class HttpConfig {
 
     private SSLContext sslContext;
 
-    private String keepAliveString = "timeout=" + keepAliveTimeout;
-
     public SSLContext getSslContext() {
         try {
             return sslContext != null ? sslContext : SSLContext.getDefault();
@@ -56,6 +54,10 @@ public class HttpConfig {
         this.sslContext = context;
     }
 
+    /**
+     * For a server: the seconds it advertises in {@code Keep-Alive}; 2 seconds past them it closes a connection whose
+     * client keeps it waiting.
+     */
     public int getKeepAliveTimeout() {
         return keepAliveTimeout;
     }
@@ -89,7 +91,7 @@ public class HttpConfig {
     }
 
     public String getKeepAliveString() {
-        return keepAliveString;
+        return "timeout=" + keepAliveTimeout;
     }
 
     /** @return number of attempts to send a request, the first one included (not the number of retries) */

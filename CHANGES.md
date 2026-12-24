@@ -120,6 +120,11 @@ Zorka 3.0.0 (unreleased)
   reload. IPv6 addresses work (`::1`, `[2001:db8::5]:10052`);
 * `zabbix.server.port` (environment variable `ZORKA_ZABBIX_SERVER_PORT`) is the port of the Zabbix server for the active
   agent, for addresses given without one. It was ignored and 10051 was used: **a value that is set now takes effect**;
+* clients of the agent's HTTP server no longer block Zabbix keys (they ran on the same threads) or, by keeping
+  connections open, each other: it serves 8 connections at once; with more open it closes those whose client has sent
+  or taken nothing for a second, the longest first, and the others wait for a thread (`zorka.req.queue` of them, and
+  `zorka.req.threads` more). It closes a connection after about 30 s without a request, with an unfinished one or with
+  a response the client has not taken;
 * the agent's HTTP server (e.g. Prometheus `/metrics`) sent malformed responses after the first one on a kept-alive
   connection (a 404 had no `Content-Length` and never ended its headers, so clients waited for the read timeout);
   every response on a connection is complete now, and a 404 has its reason phrase;

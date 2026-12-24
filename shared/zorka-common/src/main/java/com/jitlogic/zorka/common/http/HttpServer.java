@@ -12,13 +12,28 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
 
 public class HttpServer implements Runnable {
 
     private static Logger log = LoggerFactory.getLogger(HttpServer.class);
+
+    /** Connections served at once, each by a thread of its own. */
+    public static final int MAX_CONNECTIONS = 8;
+
+    /** With more connections open than that: how long a client may stall before its connection makes room. */
+    private static final int SURPLUS_STALL_MS = 1000;
+
+    /** On top of the keep-alive time: the time limit on waiting for a client. */
+    private static final int WAIT_MARGIN_MS = 2000;
+    /** How often the accept thread looks for connections to close, while there are connections. */
+    private static final int CHECK_INTERVAL_MS = 1000;
+    /** The same while more than {@link #MAX_CONNECTIONS} are open and some wait for a thread. */
+    private static final int SURPLUS_CHECK_INTERVAL_MS = 100;
 
     private volatile boolean running;
 
@@ -128,15 +143,59 @@ public class HttpServer implements Runnable {
         while (running && s != null && !s.isClosed()) {
             Socket sock = null;
             try {
+                closeStalled();
+                s.setSoTimeout(connections.isEmpty() ? 0 // nothing to look after: no waking up
+                        : connections.size() > MAX_CONNECTIONS ? SURPLUS_CHECK_INTERVAL_MS : CHECK_INTERVAL_MS);
                 sock = s.accept();
                 execute(sock);
-            } catch (Exception e) {
+            } catch (SocketTimeoutException e) {
+                // time to look at the connections again
+            } catch (Exception | OutOfMemoryError e) { // OutOfMemoryError: e.g. no thread could be started
                 if (running && !s.isClosed()) {
                     log.error("Error occured when processing request", e);
                 }
                 // A connection the executor rejected is closed here; after a successful execute() the connection owns it.
                 ZorkaUtil.close(sock);
             }
+        }
+    }
+
+    /**
+     * Closes connections whose clients keep the agent waiting: every one past the time limit, the keep-alive time and
+     * {@link #WAIT_MARGIN_MS}; and with more than {@link #MAX_CONNECTIONS} open, so that the others get a thread, as
+     * many beyond that number as have stalled for {@link #SURPLUS_STALL_MS}, the longest first. A connection that
+     * waits for a thread or for the handler is never closed: then it is the agent that is slow.
+     */
+    private void closeStalled() {
+        long limit = TimeUnit.MILLISECONDS.toNanos(config.getKeepAliveTimeout() * 1000L + WAIT_MARGIN_MS);
+        int open = 0;
+        for (HttpServerConnection connection : connections) {
+            if (!connection.isAborted()) {
+                if (connection.waitedNanos() > limit) {
+                    log.debug("ZORKA-{}-http closes a connection past its time limit", name);
+                    connection.abort();
+                } else {
+                    open++;
+                }
+            }
+        }
+        for (; open > MAX_CONNECTIONS; open--) {
+            HttpServerConnection longest = null;
+            long stalled = TimeUnit.MILLISECONDS.toNanos(SURPLUS_STALL_MS);
+            for (HttpServerConnection connection : connections) {
+                if (!connection.isAborted()) {
+                    long nanos = connection.stalledNanos();
+                    if (nanos > stalled) {
+                        longest = connection;
+                        stalled = nanos;
+                    }
+                }
+            }
+            if (longest == null) {
+                return;
+            }
+            log.debug("ZORKA-{}-http closes a stalled connection to serve another one", name);
+            longest.abort();
         }
     }
 

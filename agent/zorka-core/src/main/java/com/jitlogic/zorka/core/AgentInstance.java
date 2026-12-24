@@ -17,6 +17,7 @@
 package com.jitlogic.zorka.core;
 
 import com.jitlogic.zorka.common.ZorkaService;
+import com.jitlogic.zorka.common.http.HttpServer;
 import com.jitlogic.zorka.common.http.HttpService;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.stats.MethodCallStatistics;
@@ -93,6 +94,12 @@ public class AgentInstance implements ZorkaService {
      * Runs Zabbix requests (called from connection handlers).
      */
     private ExecutorService mainExecutor;
+
+    /**
+     * Runs the connections of the built-in HTTP server, which wait for their clients: kept apart from the Zabbix
+     * requests, so that no client can hold those up.
+     */
+    private ExecutorService httpExecutor;
 
     /**
      * Handles scheduled tasks
@@ -351,6 +358,23 @@ public class AgentInstance implements ZorkaService {
                     new DaemonThreadFactory("ZORKA-main-pool"));
         }
         return mainExecutor;
+    }
+
+    /**
+     * A thread for each connection the HTTP server serves at once; threads come as needed and end after 60 s without
+     * work. As many connections wait for one as the request pool, which served them before, takes in all.
+     */
+    private synchronized ExecutorService getHttpExecutor() {
+        if (httpExecutor == null) {
+            int waiting = config.intCfg(ZORKA_REQ_THREADS_PROP, ZORKA_REQ_THREADS_DEFV)
+                    + config.intCfg(ZORKA_REQ_QUEUE_PROP, ZORKA_REQ_QUEUE_DEFV);
+            ThreadPoolExecutor pool = new ThreadPoolExecutor(HttpServer.MAX_CONNECTIONS, HttpServer.MAX_CONNECTIONS,
+                    60, TimeUnit.SECONDS, new ArrayBlockingQueue<Runnable>(waiting),
+                    new DaemonThreadFactory("ZORKA-http-pool"));
+            pool.allowCoreThreadTimeOut(true);
+            httpExecutor = pool;
+        }
+        return httpExecutor;
     }
 
     private synchronized ScheduledExecutorService getScheduledExecutor() {
@@ -655,7 +679,7 @@ public class AgentInstance implements ZorkaService {
         if (httpService == null && config.boolCfg("zorka.http", false)) {
             httpService = new HttpService("http",
                     config.mapCfg("zorka.http", "tls", "no"),
-                    getMainExecutor(), stats);
+                    getHttpExecutor(), stats);
             httpService.start();
         }
         return httpService;

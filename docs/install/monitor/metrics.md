@@ -394,6 +394,12 @@ prometheus = yes
 
 Metrics will be available at port 8641 of application server: `http://appsrv1.myapp.comm:8641/metrics`
 
+The HTTP server serves 8 connections at once. With more open, it closes those whose client has sent or taken nothing
+for a second (the longest first), so an idle connection kept for the next request may go; the other connections wait for
+a thread. A connection whose request has arrived is not closed for another while the agent prepares the response; one that
+takes a response of several megabytes slowly may be (`/metrics` is far smaller). The server also closes a connection after about 30 seconds without a request, with an unfinished request or with a response the client
+has not taken. A Prometheus with a scrape interval over 30 seconds therefore connects anew for each scrape.
+
 To serve them over TLS (the endpoint is then `https://appsrv1.myapp.comm:8641/metrics`), give the same HTTP server a
 key store:
 
