@@ -34,6 +34,13 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <!-- annotated classes of the tests; the Module knows the annotations by name only -->
+            <groupId>com.jitlogic.zorka</groupId>
+            <artifactId>zorka-annotations</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <!-- TemplateKeyChecker reads the Zabbix YAML templates -->
             <groupId>org.yaml</groupId>
             <artifactId>snakeyaml</artifactId>

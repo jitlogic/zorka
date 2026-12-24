@@ -339,6 +339,10 @@ Zorka 3.0.0 (unreleased)
 * limiters in Probe Group `resilience`, metrics only: `@ConcurrencyLimit` of Spring Framework 7.0.4 and later
   (`concurrency_limit.in_progress`, `.wait.duration`, `.calls`), and the semaphore `Bulkhead` and the `RateLimiter` of
   Resilience4j (`bulkhead.available_permits` and `.calls`, `ratelimiter.available_permits` and `.calls`);
+* new Module `annotations` (Probe Group `annotations`, created by `init`): Spans, attributes and metrics for the methods that
+  an application marks with the annotations of the new library `zorka-annotations` (`@Trace`, `@TracePoint`, `@Attr`, `@Timed`,
+  `@Counter`, `@Gauge`, `@Failure`); new keys `annotations.instrument`, `annotations.exclude`,
+  `annotations.label.values.max` and `annotations.text.max`; mistakes in annotations are reported once in the agent log;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

@@ -197,7 +197,7 @@ public class AgentModulesLifecycleUnitTest {
             .prop("zabbix.active", "yes")
             .prop("zabbix.active.server.addr", "127.0.0.1:" + freePort())
             .start();
-        assertEquals(set("init", "zabbix", "tracer", "jvm", "metrics"), new HashSet<String>(fixture.createdModules()));
+        assertEquals(set("init", "zabbix", "tracer", "jvm", "metrics", "annotations"), new HashSet<String>(fixture.createdModules()));
         List<Thread> threads = started(before, "ZORKA-hiccup-meter", "ZORKA-zabbix-main", "ZORKA-zabbix.active-main",
             "ZORKA-ZORKA-CBOR-OUTPUT", "ZORKA-GRAPHITE-PUSH-TCP");
         Tracer tracer = fixture.agent().getTracer();
@@ -225,15 +225,16 @@ public class AgentModulesLifecycleUnitTest {
     @Test(timeout = 60000)
     public void initCreatesModulesByFlags() throws Exception {
         String[][] cases = {
-            {"", "init,jvm"},
-            {"zabbix", "init,zabbix,jvm"},
-            {"zabbix.active", "init,zabbix,jvm"},
-            {"tracer", "init,tracer,jvm"},
-            {"influxdb", "init,metrics,tracer,jvm"},
-            {"opentsdb", "init,metrics,tracer,jvm"},
-            {"graphite", "init,metrics,tracer,jvm"},
-            {"prometheus", "init,metrics,tracer,jvm"},
-            {"prometheus.push", "init,metrics,tracer,jvm"},
+            {"", "init,jvm,tracer,annotations"},
+            {"zabbix", "init,zabbix,jvm,tracer,annotations"},
+            {"zabbix.active", "init,zabbix,jvm,tracer,annotations"},
+            {"tracer", "init,jvm,tracer,annotations"},
+            {"influxdb", "init,metrics,jvm,tracer,annotations"},
+            {"opentsdb", "init,metrics,jvm,tracer,annotations"},
+            {"graphite", "init,metrics,jvm,tracer,annotations"},
+            {"prometheus", "init,metrics,jvm,tracer,annotations"},
+            {"prometheus.push", "init,metrics,jvm,tracer,annotations"},
+            {"annotations.instrument=no", "init,jvm"},
         };
         String[] flags = {"zabbix", "zabbix.active", "tracer", "influxdb", "opentsdb", "graphite", "prometheus",
             "prometheus.push"};
@@ -250,6 +251,9 @@ public class AgentModulesLifecycleUnitTest {
                 .prop("prometheus.push.url", "http://127.0.0.1:" + closed);
             for (String f : flags) {
                 b.prop(f, f.equals(c[0]) ? "yes" : "no");
+            }
+            if (c[0].equals("annotations.instrument=no")) {
+                b.prop("annotations.instrument", "no");
             }
             try (InstrumentFixture f = b.start()) {
                 assertEquals("flag '" + c[0] + "'", set(c[1].split(",")), new HashSet<String>(f.createdModules()));

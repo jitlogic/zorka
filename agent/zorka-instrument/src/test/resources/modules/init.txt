@@ -1,3 +1,5 @@
+group annotations optional=no enabled=yes
+requires annotations
 requires jvm
 requires tracer
 tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]

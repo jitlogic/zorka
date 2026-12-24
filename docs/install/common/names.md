@@ -374,6 +374,9 @@ RSocket.
 
 ## Metrics
 
+The names of metrics, labels and attributes that an application declares with the annotations of `zorka-annotations` are its
+own and are not listed here.
+
 * `jvm.thread.started`: the number of threads the JVM has started since it began, a counter (OpenTelemetry has no metric for it; `jvm.thread.count` is the current number).
 
 * `job.duration`: the duration in seconds of jobs, by `job.system` and `job.name` (Zabbix family `job`).

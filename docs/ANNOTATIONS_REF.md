@@ -36,15 +36,15 @@ If the agent already begins a span on the same method, for example on `execute` 
 span gets `app.operation` and the attributes, `SPAN` values included, and keeps its own type and shortest duration.
 
 `value` and `when` can use parameters and `self` only. A call that begins no span is still in the call tree, and its
-attributes go there.
+attributes go there, without `app.operation`.
 
 ## @TracePoint
 
 No members. On a class it covers the public methods declared in that class, static ones included, but not constructors,
 inherited methods or methods the compiler generated.
 
-It is implied by every other annotation on a method. Methods faster than `tracer.min.method.time` are left out of the call
-tree together with their attributes, unless an exception left them. `@Failure` makes no difference here.
+It is implied by every other annotation on a method, unless that has a [mistake](#mistakes). Methods faster than
+`tracer.min.method.time` are left out of the call tree together with their attributes, unless an exception left them. `@Failure` makes no difference here.
 
 ## @Attr
 
@@ -61,7 +61,8 @@ tree together with their attributes, unless an exception left them. `@Failure` m
 | `SPAN` | the span around the method, never the one it begins itself; without one it is not recorded |
 | `METRICS` | a label of every metric of the method |
 
-- Without `expr` the value keeps its type (number, boolean, text) and null is not recorded. With `expr` it is always text.
+- Without `expr` a primitive number or its wrapper, a boolean or a text keeps its type; anything else, `BigDecimal`
+  included, is recorded as text, and null is not recorded. With `expr` it is always text.
 - A value that uses `result` is recorded only when the method returns, one that uses `error` only when it throws. One that
   uses both is always recorded.
 - With several calls inside one span, the last `SPAN` value wins.
@@ -118,11 +119,18 @@ Members of `@Timed`, `@Counter` and `@Gauge`:
 | `when` | condition | `""` | which calls are measured; values are read as described at [Names](#names) |
 
 Metrics don't depend on the tracer. The same metric may be declared on several methods if kind, unit, family and label names
-agree; otherwise the later declaration is skipped with a warning.
+agree; otherwise the later declaration is skipped with a warning. The order of the labels doesn't matter: the arguments of
+Zabbix keys are always sorted by label name. The first declaration counts until the agent is restarted or reloaded.
+
+Begin metric names and families with a prefix of the application, such as `app.`: the first declaration of a name counts,
+also against the agent's own metrics, which can go missing otherwise. Two metrics can't have the same family: the later one
+gets no Zabbix keys, with an error in the log. So `@Timed("app.order.place.duration")` and `@Counter("app.order.place")`
+need a `family` on one of them.
 
 ### @Timed
 
-No further members. Duration in seconds, with an error count by `error.type`. Prometheus gets the name converted by its
+No further members. Duration in seconds, with an error count by `error.type`, whose values are limited like those of a label
+without `allow`. Prometheus gets the name converted by its
 rules, `app_order_place_duration_seconds` for `app.order.place.duration`. Zabbix gets `app.order.place.calls[...]`,
 `.errors`, `.time`, `.max` and the other statistics Zorka keeps for its own metrics.
 
@@ -133,6 +141,8 @@ rules, `app_order_place_duration_seconds` for `app.order.place.duration`. Zabbix
 | `add` | number | `"1"` | what to add; a missing or negative value, or one that is not a number, is not counted; fractions are rounded to the nearest whole number |
 | `unit` | String | `"1"` | unit in UCUM notation, for example `{item}` or `By` |
 
+In Prometheus the name ends in the unit, if it has one, and `_total`.
+
 A counter holds whole numbers. For amounts, count the smallest unit: `add = "${order.total} * 100"` with the unit `{cent}`.
 
 ### @Gauge
@@ -142,16 +152,34 @@ A counter holds whole numbers. For amounts, count the smallest unit: `add = "${o
 | `sample` | number | `"${result}"` | the new value; a missing one, or one that is not a number, leaves the gauge as it is |
 | `unit` | String | `"1"` | unit in UCUM notation |
 
+In Prometheus the name ends in the unit, `_ratio` for the default `1`; a unit in braces such as `{order}` adds nothing.
+
 ### @Label
 
 | Member | Type | Default | Meaning |
 |---|---|---|---|
-| `value` | String | required | label name; `error.type` is reserved |
+| `value` | String | required | label name; [some](#names-in-prometheus) are reserved |
 | `expr` | text | required | label value; a constant is allowed |
 | `allow` | String[] | `{}` | allowed values, others become `_OTHER` |
 
 Without `allow` the agent keeps the first `annotations.label.values.max` distinct values of a label and reports later ones as
 `_OTHER`. When a label has no value because the method threw (or returned), the label is left out.
+
+A label with a mistake is skipped alone: the metric is still recorded, without a value for that label. Its name still counts
+when the metric is compared with other declarations, unless the name itself is the mistake (empty, reserved or repeated).
+When `@Attr` and `@Label` give a metric the same label, the `@Label` is the repeated one.
+
+### Names in Prometheus
+
+Prometheus gets every character outside `[A-Za-z0-9_]` as `_`. Names are checked in that form, because one
+invalid name makes it reject all metrics of the agent. These are mistakes, also when Prometheus is not used:
+
+- a metric or label name that begins with a digit;
+- two labels of a metric that become equal, such as `order.id` and `order_id`;
+- a reserved label: `error.type`, the attributes the agent adds to every sample (`host.name`, `process.pid` and those of
+  `agent.attrs.*`), `__name__`, and for a `@Timed` also `le`, whether from `@Label` or `@Attr`;
+- a metric that becomes equal to another one, its unit and the endings `_bucket`, `_count` and `_sum` of a `@Timed`
+  included: after `@Counter("app.order")`, `@Counter("app_order")` is skipped.
 
 ## @Failure
 
@@ -166,6 +194,15 @@ By default a call fails when an exception leaves the method, with the exception'
 call tree, but the span of that method and the metrics don't count it as an error. A span further out that the exception also
 leaves is judged on its own.
 
+A span that `when` marks as failed also gets the attribute `error.type`, with the real value.
+
+Only a span that belongs to the method is marked, never one around it:
+
+- Without `@Trace`, or when its `when` is false for the call, `@Failure` matters to the metrics only.
+- When the agent already begins a span on the same method, `when` marks that span if the method also has `@Trace` and it
+  applies to the call. `ignore` has no effect on such a span: whether an exception is an error there is up to the
+  instrumentation that began it.
+
 A failed call is not kept longer than others: a trace shorter than its limit is dropped, failed or not.
 
 ## Expressions
@@ -178,7 +215,7 @@ A failed call is not kept longer than others: a trace shorter than its limit is 
 | `arg1`, `arg2`, … | parameters by position | everywhere |
 | a parameter's name | that parameter | if compiled with `-parameters` or with local variable information (`-g`) |
 | `self` | the object the method is called on | instance methods |
-| `result` | the returned value | after a normal return |
+| `result` | the returned value; unknown in `void` methods | after a normal return |
 | `error` | the exception | after an exception |
 | `time` | duration in milliseconds, with fractions | when the method ends |
 
@@ -254,14 +291,21 @@ In `zorka.properties`:
 | `annotations.instrument` | `yes` | switches the annotations on or off |
 | `annotations.exclude` | empty | class patterns whose annotations are ignored, for example `com.example.legacy.**` |
 | `annotations.label.values.max` | `50` | distinct values kept for each label without `allow` |
-| `annotations.text.max` | `1024` | longest text of an attribute |
+| `annotations.text.max` | `1024` | longest text of an attribute or label |
+
+Class patterns match the whole class name, package included, with `$` before a nested class: `*` stands for letters, digits
+and `_`, so it stays within one package and one class name, `**` for anything. A pattern that begins with `~` is a regular
+expression.
 
 ## Mistakes
 
 The agent checks annotations when it loads the class. It logs one warning with class, method, annotation and reason, and
 skips that annotation only; the application and the other annotations go on. Reported are unknown names, malformed
 expressions, unknown Trace Types, `result`, `error` or `time` in `@Trace`, a reserved or repeated label, a metric that is
-declared differently elsewhere, and the cases listed at `@Attr`.
+declared differently elsewhere, an empty name of an attribute, metric or label, names that Prometheus
+[can't have or can't tell apart](#names-in-prometheus), and the cases listed at `@Attr`. An `@Attr`
+with several targets is skipped for all of them. The same class loaded again, for example by a second deployment, doesn't
+repeat the warning.
 
 ## Limits
 

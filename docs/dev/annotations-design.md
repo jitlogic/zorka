@@ -92,19 +92,42 @@ One spy definition per method, whatever the number of annotations:
 
 | Stage | Work |
 |---|---|
-| enter | Fetch only the parameters that are used. Read entry values. Write `SPAN` values, begin the Span if `@Trace.when` allows, write `TRACE` values. |
-| return, error | Fetch the result or the exception if it is used or `@Failure` needs it. |
-| submit | Decide the outcome. Write the remaining attributes, mark the Span failed or the exception expected, update each metric. |
+| enter | Fetch only the parameters that are used. Write the `SPAN` values known by now, begin the Span if `@Trace.when` allows, write `app.operation` and the `TRACE` values known by now, read the other entry values. Take the time last. |
+| return, error | Take the time first. Fetch the result or the exception if it is used or the outcome needs it. Decide the outcome, write the remaining attributes, mark the Span failed or the exception expected, update each metric. |
+
+Return and error have a processor each instead of a common one on submit, so each knows how the method ended. A stage without
+work has neither probe nor processor.
+
+Everything that can be done once is done while the class is loaded: `MethodPlan` checks the annotations, reports mistakes
+and builds an immutable `MethodProbe`, which runs on the application's threads. What a call reads is kept in one object in
+its record, so a value with two targets is read once. Without a Span on the thread there is no Call Tree, and values that go
+only there are not read.
 
 - Each output is isolated: a failure in one never stops another, and nothing reaches the application.
-- A method with only `@TracePoint` gets an empty definition: the tracer already traces methods with a definition.
+- A method that has annotations but no output, such as `@TracePoint` or a lone `@Failure`, gets an empty definition: the
+  tracer already traces methods with a definition.
+- `Tracer.traceBeginIfNone` sets only the marker. A Span begun here then gets what `Tracer.begin` and the Probes of other
+  Modules give theirs: `component`, `thread.id`, `thread.name`, the agent attributes, and with distributed tracing a
+  context (`injectContext`, `DFK_COMPONENT`, no carrier), without which zico gives it a trace of its own.
 - `SPAN` values are written before the Span begins, because later `Tracer.attr` finds the method's own Span. That is why
   they can't use the result on a method with `@Trace`.
-- When the frame already has a Span of another Module, that Span gets `app.operation` and all attributes.
+- When the frame already has a Span of another Module, that Span gets `app.operation` and all attributes, and
+  keeps its Trace Type, agent attributes and context.
+- A failed outcome marks a Span only when `@Trace` applies to the call, so that the method has one: `Tracer.newFlags` would
+  otherwise mark the nearest, such as the HTTP request. `@Failure(when)` on a method whose Span another Module began, but
+  without `@Trace`, therefore counts in the metrics only.
+- `@Failure(ignore)` has no effect on a Span that another Module began on the method: some Modules, such as Quartz, mark the
+  error themselves.
 - A failed outcome sets only `ERROR_MARK`, not `SUBMIT_TRACE` as `Tracer.markError()` does, so short calls are dropped
   whether they failed or not.
 - `@Counter.add` is rounded, as `CounterMetric.add` takes a `long`; a `double` counter would be another core change.
-- Metric handles are declared once per name and shared between methods.
+- Metric handles are declared once per name and shared between methods. The label names are sorted, as the arguments of
+  Zabbix keys must not depend on which class is loaded first.
+- A skipped label keeps its name in the metric, without values. Otherwise the metric would disagree with correct
+  declarations of the same name in other classes.
+- Names are checked as Prometheus writes them, since one repeated label or malformed name costs the whole scrape. The
+  conversion is core's `MetricNames`, reached through `MetricsModule`, which also compares a new metric with all declared
+  ones. An agent metric declared after the annotated class was loaded is not covered.
 - Distinct label values are counted per metric label in a bounded set, below `metrics.series.max`.
 
 ### Text

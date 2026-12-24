@@ -20,11 +20,12 @@ package com.jitlogic.zorka.instrument.agent;
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
+import com.jitlogic.zorka.instrument.annotations.AnnotationsModule;
 
 /**
  * The agent's base setup (Module {@code init}): Zabbix when {@code zabbix} (default yes) or
- * {@code zabbix.active} is on, the tracer when {@code tracer} is on, metrics when any metrics output is on, and
- * always JVM monitoring.
+ * {@code zabbix.active} is on, the tracer when {@code tracer} is on, metrics when any metrics output is on, the
+ * annotations of applications unless {@code annotations.instrument} is off, and always JVM monitoring.
  */
 public class InitModule extends AgentModule {
 
@@ -43,6 +44,10 @@ public class InitModule extends AgentModule {
         if (cfg.bool("influxdb", false) || cfg.bool("opentsdb", false) || cfg.bool("graphite", false)
             || cfg.bool("prometheus", false) || cfg.bool("prometheus.push", false)) {
             ctx.require(MetricsModule.class);
+        }
+
+        if (cfg.bool("annotations.instrument", true)) {
+            ctx.require(AnnotationsModule.class); // no Module Trigger: annotation classes are never loaded
         }
 
         ctx.require(JvmModule.class);

@@ -6,6 +6,7 @@ import com.jitlogic.zorka.instrument.agent.JvmModule;
 import com.jitlogic.zorka.instrument.agent.MetricsModule;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.agent.ZabbixModule;
+import com.jitlogic.zorka.instrument.annotations.AnnotationsModule;
 import com.jitlogic.zorka.instrument.apache.ActiveMqModule;
 import com.jitlogic.zorka.instrument.apache.Axis2Module;
 import com.jitlogic.zorka.instrument.apache.CamelModule;
@@ -98,6 +99,7 @@ public final class BuiltinModules {
     public static ModuleCatalog catalog() {
         return ModuleCatalog.of(
             // entries go here, one per line, sorted by id
+            ModuleCatalog.entry("annotations", "com.jitlogic.zorka.instrument.annotations.AnnotationsModule", ctx -> new AnnotationsModule(ctx)),
             ModuleCatalog.entry("apache/activemq", "com.jitlogic.zorka.instrument.apache.ActiveMqModule", ctx -> new ActiveMqModule(ctx), "org.apache.activemq"),
             ModuleCatalog.entry("apache/axis2", "com.jitlogic.zorka.instrument.apache.Axis2Module", ctx -> new Axis2Module(ctx), "org.apache.axis2"),
             ModuleCatalog.entry("apache/camel", "com.jitlogic.zorka.instrument.apache.CamelModule", ctx -> new CamelModule(ctx), "org.apache.camel"),

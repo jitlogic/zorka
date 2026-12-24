@@ -46,8 +46,8 @@ The groups of each Module, with their keys and defaults, are on the pages of the
 ### Agent
 
 * `init` - base setup, the only Module listed in `modules` by default; creates `zabbix` (unless `zabbix = no` and
-`zabbix.active = no`), `tracer` (when `tracer = yes`), `metrics` (when any metrics output is enabled) and `jvm`;
-no Module Trigger;
+`zabbix.active = no`), `tracer` (when `tracer = yes`), `metrics` (when any metrics output is enabled), `annotations`
+(unless `annotations.instrument = no`) and `jvm`; no Module Trigger;
 
 * `jvm` - JVM monitoring: memory, threads, garbage collection, CPU hiccup meter, thread dumper; no Module Trigger,
 created by `init`; options: [JVM](jvm.md);
@@ -60,6 +60,10 @@ Trigger, created by `init`; options: [Zabbix](../monitor/zabbix.md);
 
 * `metrics` - pushing JVM and agent statistics to InfluxDB, OpenTSDB, Graphite or Prometheus; no Module Trigger,
 created by `init`; options: [Metrics](../monitor/metrics.md);
+
+* `annotations` - Spans, attributes and metrics for the methods that an application marks with the annotations of the library
+`zorka-annotations` (Probe Group `annotations`); no Module Trigger, created by `init`; creates `tracer`; options:
+[annotations](../probes/annotations.md);
 
 ### Web and servlet containers
 

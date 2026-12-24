@@ -30,15 +30,22 @@ import com.jitlogic.zorka.core.integ.HttpTextEndpoint;
 import com.jitlogic.zorka.core.integ.TcpTextOutput;
 import com.jitlogic.zorka.core.mbeans.MBeanServerRegistry;
 import com.jitlogic.zorka.core.metrics.MetricCollector;
+import com.jitlogic.zorka.core.metrics.MetricDefinition;
+import com.jitlogic.zorka.core.metrics.MetricKind;
+import com.jitlogic.zorka.core.metrics.MetricNames;
+import com.jitlogic.zorka.core.metrics.StoredMetric;
 import com.jitlogic.zorka.core.perfmon.PerfAttrFilter;
 import com.jitlogic.zorka.core.perfmon.PerfMonLib;
 import com.jitlogic.zorka.core.perfmon.PerfSampleFilter;
 import com.jitlogic.zorka.core.perfmon.TraceOutputJmxScanner;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Metrics (Module {@code metrics}): declared metrics (the JVM's among them, see {@link JvmMetrics}) and the Zorka
@@ -168,6 +175,42 @@ public class MetricsModule extends AgentModule {
      */
     public static int seriesMax(ModuleContext ctx) {
         return AgentModules.agent(ctx).getMetricStore().seriesMax();
+    }
+
+    /** @return the name of a label in Prometheus */
+    public static String prometheusLabel(String name) {
+        return MetricNames.label(name, '_');
+    }
+
+    /**
+     * Looks among the declared metrics, those of the agent included, for one that Prometheus would mix up with a new
+     * one: the metric or one of its samples has the same name there.
+     *
+     * @param kind {@code CALL}, {@code COUNTER} or {@code GAUGE}
+     * @return the name of the first such metric, null when there is none; a metric of the same name is not one
+     */
+    public static String sameInPrometheus(ModuleContext ctx, String kind, String name, String unit) {
+        Set<String> names = prometheusNames(MetricKind.valueOf(kind), name, unit);
+        for (StoredMetric<?> m : AgentModules.agent(ctx).getMetricStore().metrics()) {
+            MetricDefinition def = m.definition();
+            if (!def.otelName().equals(name)
+                && !Collections.disjoint(names, prometheusNames(def.kind(), def.otelName(), def.unit()))) {
+                return def.otelName();
+            }
+        }
+        return null;
+    }
+
+    private static Set<String> prometheusNames(MetricKind kind, String name, String unit) {
+        String base = MetricNames.base(name, unit, kind, '_');
+        Set<String> ret = new HashSet<String>();
+        ret.add(base);
+        if (kind == MetricKind.CALL) {
+            for (String suffix : new String[] {MetricNames.BUCKET, MetricNames.COUNT, MetricNames.SUM}) {
+                ret.add(MetricNames.sample(base, suffix, '_'));
+            }
+        }
+        return ret;
     }
 
     /** Counts one tracked object dropped over its bound in {@code StateDropped} (any thread: one atomic add). */
