@@ -23,10 +23,10 @@ zabbix protocol communication);
 
 * `zorka.hostname` - host used to register agent (must be unique);
 
-* `zabbix.active.host.metadata` - set some secure key and `ZORKA_JVM` keyword, for example:
+* `zabbix.active.metadata` - set some secure key and `ZORKA_JVM` keyword, for example:
 
 ```
-zabbix.active.host.metadata = 1qaz2wsx3edc4rfv5tgb ZORKA_JVM
+zabbix.active.metadata = 1qaz2wsx3edc4rfv5tgb ZORKA_JVM
 ```
 
 ### Zabbix side
@@ -35,7 +35,7 @@ zabbix.active.host.metadata = 1qaz2wsx3edc4rfv5tgb ZORKA_JVM
 
 * click `Create action` to open new rule;
 
-* add new condition of type `Host metadata` containing key entered to `zabbix.active.host.metadata` of agent configuration;
+* add new condition of type `Host metadata` containing key entered to `zabbix.active.metadata` of agent configuration;
 
 * add new condition of type `Host metadata` containing `ZORKA_JVM` word;
 
