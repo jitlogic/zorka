@@ -6,6 +6,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
 
+import java.lang.reflect.UndeclaredThrowableException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -83,6 +84,23 @@ public class SpringRetryUnitTest extends RetryTestBase {
 
         assertRetry(span, SYSTEM, NAME, 3, "recovered");
         assertCounted(SYSTEM, NAME, "recovered", 1, 3);
+        assertNoSpyErrors();
+    }
+
+    /** 2.0.13 unwraps an {@code UndeclaredThrowableException} of the recoverer, 2.0.4 lets it through. */
+    @Test
+    public void aFailingRecoveryIsExhausted() {
+        start();
+        IllegalStateException recovery = new IllegalStateException("recovery");
+        TraceRecord plain = traced(failing(recovery,
+            () -> call("recoverFailing", current, NAME, failure, recovery)));
+        UndeclaredThrowableException wrapper = new UndeclaredThrowableException(recovery);
+        TraceRecord wrapped = traced(failing(current ? recovery : wrapper,
+            () -> call("recoverFailing", current, NAME, failure, wrapper)));
+
+        assertRetry(plain, SYSTEM, NAME, 3, "exhausted");
+        assertRetry(wrapped, SYSTEM, NAME, 3, "exhausted");
+        assertCounted(SYSTEM, NAME, "exhausted", 2, 6);
         assertNoSpyErrors();
     }
 

@@ -24,22 +24,35 @@ public final class WrappedProbes {
      * @param wrap gives the replacement of each processor; called in the order ENTER, RETURN, ERROR, SUBMIT
      */
     public static void replace(InstrumentFixture f, String name, UnaryOperator<SpyProcessor> wrap) {
+        UnaryOperator<List<SpyProcessor>> each = processors -> {
+            processors.replaceAll(wrap);
+            return processors;
+        };
+        replace(f, name, each, each);
+    }
+
+    /**
+     * As {@link #replace(InstrumentFixture, String, UnaryOperator)}, on the processors of a stage as a whole.
+     *
+     * @param entry gives the processors of ENTER from those of the stage, in a list it may change
+     * @param exit  the same for RETURN, ERROR and SUBMIT
+     */
+    public static void replace(InstrumentFixture f, String name, UnaryOperator<List<SpyProcessor>> entry,
+                               UnaryOperator<List<SpyProcessor>> exit) {
         SpyLib spy = f.agent().getSpyLib();
         SpyDefinition sdef = f.sdefs().get(name);
         SpyDefinition wrapped = spy.instance(name)
-            .onEnter(wrapped(sdef, SpyLib.ON_ENTER, wrap))
-            .onReturn(wrapped(sdef, SpyLib.ON_RETURN, wrap))
-            .onError(wrapped(sdef, SpyLib.ON_ERROR, wrap))
-            .onSubmit(wrapped(sdef, SpyLib.ON_SUBMIT, wrap))
+            .onEnter(args(sdef, SpyLib.ON_ENTER, entry))
+            .onReturn(args(sdef, SpyLib.ON_RETURN, exit))
+            .onError(args(sdef, SpyLib.ON_ERROR, exit))
+            .onSubmit(args(sdef, SpyLib.ON_SUBMIT, exit))
             .include(sdef.getMatcherSet().getMatchers().toArray(new SpyMatcher[0]));
         spy.add(sdef.getGuard() != null ? wrapped.guard(sdef.getGuard()) : wrapped);
     }
 
-    private static SpyDefArg[] wrapped(SpyDefinition sdef, int stage, UnaryOperator<SpyProcessor> wrap) {
+    private static SpyDefArg[] args(SpyDefinition sdef, int stage, UnaryOperator<List<SpyProcessor>> wrap) {
         List<SpyDefArg> args = new ArrayList<SpyDefArg>(sdef.getProbes(stage));
-        for (SpyProcessor p : sdef.getProcessors(stage)) {
-            args.add(wrap.apply(p));
-        }
+        args.addAll(wrap.apply(new ArrayList<SpyProcessor>(sdef.getProcessors(stage))));
         return args.toArray(new SpyDefArg[0]);
     }
 }

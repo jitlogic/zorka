@@ -106,8 +106,9 @@ Without automatic loading list them in `modules`.
 - Stateful retry of spring-retry is not recorded: a stateful `@Retryable` and spring-retry's `@CircuitBreaker` return to the caller after each failed attempt.
 - Reactive methods (returning a `Publisher`) with the `@Retryable` of Spring Framework are not recorded: they retry inside Reactor and never reach a `RetryTemplate`.
 - Back-off times, single attempts and the classes of the exceptions are not recorded.
-- A spring-retry call that a `RetryListener` vetoes in `open` counts as a `success` with one attempt: at the end of the operation it cannot be told apart. An operation that was refused its first attempt is not recorded.
+- A spring-retry call that a `RetryListener` vetoes in `open` counts as a `success` with one attempt. An operation that was refused its first attempt is not recorded.
 - A lambda `Retryable` (also the one of `RetryTemplate.invoke`) is named after its class, for example `MailService$$Lambda`; on JDK 17 with the JVM's number, which differs from run to run.
+- The application can choose `retry.name` (the `label` of `@Retryable`, `Retryable.getName()`, the name of a Resilience4j `Retry`): keep ids out of it. Each distinct name adds series to `retry.calls` and `retry.attempts`, until `metrics.series.max` (default 1000) is reached; the rest is counted together in the overflow series. A Spring Framework operation with a null or empty name is recorded as `unnamed`.
 - Libraries that retry through these templates (Spring AMQP, Spring for Apache Kafka, Spring AI) are counted too, mostly as `unnamed`.
 - Spring Framework operations nested deeper than 16 on one thread are not recorded.
 - A subclass of spring-retry's `RetryTemplate` that overrides `close` without calling it, and other implementations of Spring Framework's `RetryOperations`, are not covered.

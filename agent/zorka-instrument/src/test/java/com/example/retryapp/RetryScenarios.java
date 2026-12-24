@@ -38,6 +38,15 @@ public final class RetryScenarios {
         return template(current).execute(callback(name, Integer.MAX_VALUE, failure), recovery, null);
     }
 
+    /** As {@link #recover}, with a recovery callback that throws {@code recovery}. */
+    public static Object recoverFailing(boolean current, String name, RuntimeException failure,
+                                        RuntimeException recovery) throws Exception {
+        RecoveryCallback<Object> failing = context -> {
+            throw recovery;
+        };
+        return template(current).execute(callback(name, Integer.MAX_VALUE, failure), failing, null);
+    }
+
     /** With a {@code RetryState}: the first failure reaches the caller. */
     public static Object stateful(boolean current, String name, int failures, RuntimeException failure)
             throws Exception {

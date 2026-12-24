@@ -1,10 +1,7 @@
 package com.jitlogic.zorka.instrument.spring.resilience;
 
-import com.jitlogic.zorka.api.SpyDefArg;
-import com.jitlogic.zorka.api.SpyMatcher;
 import com.jitlogic.zorka.api.SpyProcessor;
-import com.jitlogic.zorka.core.spy.SpyDefinition;
-import com.jitlogic.zorka.core.spy.SpyLib;
+import com.jitlogic.zorka.instrument.test.support.WrappedProbes;
 import org.junit.Test;
 
 import java.util.ArrayList;
@@ -39,29 +36,16 @@ public class ResilienceFaultUnitTest extends RetryTestBase {
     private void startWithProcessors(UnaryOperator<List<SpyProcessor>> entry,
                                      UnaryOperator<List<SpyProcessor>> exit) {
         start();
-        SpyLib spy = f.agent().getSpyLib();
-        List<SpyDefinition> sdefs = new ArrayList<SpyDefinition>();
+        List<String> names = new ArrayList<String>();
         for (String name : f.sdefs().keySet()) {
             if (name.startsWith("SPRING_RETRY_") || name.startsWith("FW_RETRY_")) {
-                sdefs.add(f.sdefs().get(name));
+                names.add(name);
             }
         }
-        assertEquals(3, sdefs.size());
-        for (SpyDefinition sdef : sdefs) {
-            SpyDefinition wrapped = spy.instance(sdef.getName())
-                .onEnter(args(sdef, SpyLib.ON_ENTER, entry))
-                .onReturn(args(sdef, SpyLib.ON_RETURN, exit))
-                .onError(args(sdef, SpyLib.ON_ERROR, exit))
-                .onSubmit(args(sdef, SpyLib.ON_SUBMIT, exit))
-                .include(sdef.getMatcherSet().getMatchers().toArray(new SpyMatcher[0]));
-            spy.add(wrapped);
+        assertEquals(3, names.size());
+        for (String name : names) {
+            WrappedProbes.replace(f, name, entry, exit);
         }
-    }
-
-    private static SpyDefArg[] args(SpyDefinition sdef, int stage, UnaryOperator<List<SpyProcessor>> wrap) {
-        List<SpyDefArg> args = new ArrayList<SpyDefArg>(sdef.getProbes(stage));
-        args.addAll(wrap.apply(new ArrayList<SpyProcessor>(sdef.getProcessors(stage))));
-        return args.toArray(new SpyDefArg[0]);
     }
 
     private static UnaryOperator<List<SpyProcessor>> each(UnaryOperator<SpyProcessor> wrap) {
