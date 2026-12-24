@@ -67,7 +67,7 @@ reply in time is an error. Module `spring/integration` registers the group; its 
 - When a message-driven adapter has an error channel, Spring Integration keeps the exception of the flow to itself: the inbound Span ends without an error, the Span of the failed handler has it.
 - Names of anonymous endpoints are made by Spring; give endpoints an `id` to get readable names and series that stay the same.
 - No trace header is written into messages; the Probes of the messaging client under an outbound adapter (`kafka`, `rabbit`, `jms`, …) write theirs into the outgoing message.
-- MQTT messages carry no trace context, so each inbound MQTT message starts a new trace.
+- The agent writes no trace context into MQTT messages, so an inbound MQTT message starts a new trace: always with MQTT 3.1.1, and with MQTT 5 unless the adapter maps a user property such as `traceparent` to a message header, whose trace is then continued. The default header mapping of the Paho v5 adapter depends on the Spring Integration release: 6.x and the first releases of 7.0 and 7.1 map all user properties, later ones only those the application names.
 - A flow that copies the headers of an inbound message to an outbound adapter also forwards its `traceparent`: a trace header already there is never overwritten, so the publish Span of the client links to it instead of writing its own, and the consumer continues the forwarded context.
 - The tracer records the message of an exception, which can quote a payload; `tracer.exception.message.exclude` leaves the messages of exception classes out.
 - Unsupported backends: none; see `docs/UNSUPPORTED_BACKENDS.md`.
