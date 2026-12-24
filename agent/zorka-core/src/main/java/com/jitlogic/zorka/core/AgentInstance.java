@@ -161,8 +161,8 @@ public class AgentInstance implements ZorkaService {
     /** Longest wait at JVM exit for the trace outputs, in milliseconds. */
     private static final long EXIT_FLUSH_MS = 2000;
 
-    /** True when the shutdown hook of {@link #flushTracesAtExit} is registered. */
-    private boolean exitFlush;
+    /** The shutdown hook that {@link #flushTracesAtExit} has registered; null when there is none. */
+    private Thread exitHook;
 
     private SpyClassTransformer classTransformer;
 
@@ -679,16 +679,18 @@ public class AgentInstance implements ZorkaService {
 
     /**
      * With the tracer on, makes the JVM wait at its exit until the trace outputs have sent what they hold, 2 s at most:
-     * their threads are daemons. Later calls do nothing; a hook stays when a reload turns the tracer off.
+     * their threads are daemons. Later calls do nothing while the hook is registered. {@link #shutdown()} removes it,
+     * and a later {@link #restart()} registers one again if the tracer is on.
      */
-    private void flushTracesAtExit() {
-        if (exitFlush || !config.boolCfg(TRACER_PROP, TRACER_DEFV)) {
+    private synchronized void flushTracesAtExit() {
+        if (exitHook != null || !config.boolCfg(TRACER_PROP, TRACER_DEFV)) {
             return;
         }
         Tracer t = getTracer();
         try {
-            addShutdownHook(new AgentThread(() -> t.drain(EXIT_FLUSH_MS), "zorka-exit-flush"));
-            exitFlush = true;
+            Thread hook = new AgentThread(() -> t.drain(EXIT_FLUSH_MS), "zorka-exit-flush");
+            addShutdownHook(hook);
+            exitHook = hook;
         } catch (IllegalStateException e) {
             log.debug("The JVM is exiting already: no flush of traces at exit.");
         }
@@ -697,6 +699,11 @@ public class AgentInstance implements ZorkaService {
     /** Registers the hook with the JVM; tests override it. */
     protected void addShutdownHook(Thread hook) {
         Runtime.getRuntime().addShutdownHook(hook);
+    }
+
+    /** Takes a hook back from the JVM; tests override it. */
+    protected void removeShutdownHook(Thread hook) {
+        Runtime.getRuntime().removeShutdownHook(hook);
     }
 
 
@@ -709,8 +716,23 @@ public class AgentInstance implements ZorkaService {
         moduleManager.stop();
 
         synchronized (this) {
+            // First, so that a service that fails to stop does not leave the hook (and the Tracer) with the JVM.
+            removeExitHook();
             shutdownServices();
         }
+    }
+
+
+    private void removeExitHook() {
+        if (exitHook == null) {
+            return;
+        }
+        try {
+            removeShutdownHook(exitHook);
+        } catch (IllegalStateException e) {
+            log.debug("The JVM is exiting already: the flush of traces at exit stays registered.");
+        }
+        exitHook = null;
     }
 
 

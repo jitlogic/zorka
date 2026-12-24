@@ -310,7 +310,8 @@ The following tunable parameters alter global behavior for tracer:
 
  * `tracer.async.timeout = 300000` - time (in milliseconds) after which an open Async Span is forgotten and never
    reported; open streaming server responses are exempt, see `http.stream.timeout` in
-   [HTTP server monitoring](../probes/http.server.md);
+   [HTTP server monitoring](../probes/http.server.md), and so are Spring Cloud Task executions, which are kept for up
+   to 30 days, see [Probe Group jobs](../probes/jobs.md);
 
 Including and excluding classes and methods for tracing can be configured using `tracer.exclude` and `tracer.include`
 configuration properties. Both settings contain comma separated list of patterns:

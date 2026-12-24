@@ -19,6 +19,7 @@ import java.util.Properties;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertTrue;
 
 /** The agent registers one shutdown hook while the tracer is on; it sends what the trace outputs still hold. */
@@ -29,6 +30,8 @@ public class AgentExitFlushUnitTest extends ZorkaFixture {
 
     /** Shutdown hooks the agent asked the JVM for. */
     private final List<Thread> hooks = new ArrayList<Thread>();
+    /** The JVM is exiting: it neither takes nor gives back shutdown hooks. */
+    private boolean exiting;
     private AgentInstance agent;
 
     @After
@@ -38,7 +41,7 @@ public class AgentExitFlushUnitTest extends ZorkaFixture {
         }
     }
 
-    private void start(String tracer, boolean exiting) {
+    private void start(String tracer) {
         Properties props = new Properties();
         props.putAll(configProperties);
         props.setProperty("zorka.home.dir", tmp.getRoot().getPath());
@@ -52,13 +55,21 @@ public class AgentExitFlushUnitTest extends ZorkaFixture {
                 }
                 hooks.add(hook);
             }
+
+            @Override
+            protected void removeShutdownHook(Thread hook) {
+                if (exiting) {
+                    throw new IllegalStateException("Shutdown in progress");
+                }
+                hooks.remove(hook);
+            }
         };
         agent.start();
     }
 
     @Test
     public void oneHookOfTheAgentWhileTheTracerIsOn() {
-        start("yes", false);
+        start("yes");
         agent.restart();
 
         assertEquals(1, hooks.size());
@@ -68,7 +79,7 @@ public class AgentExitFlushUnitTest extends ZorkaFixture {
 
     @Test
     public void aReloadThatTurnsTheTracerOnAddsTheHook() {
-        start("no", false);
+        start("no");
         agent.restart();
         assertEquals(0, hooks.size());
 
@@ -81,14 +92,46 @@ public class AgentExitFlushUnitTest extends ZorkaFixture {
 
     @Test
     public void aStartWhileTheJvmExitsGoesOnWithoutAHook() {
-        start("yes", true);
+        exiting = true;
+        start("yes");
 
         assertEquals(0, hooks.size());
     }
 
+    @Test
+    public void aStoppedAgentHoldsNoHook() {
+        start("yes");
+
+        agent.shutdown();
+
+        assertEquals(0, hooks.size());
+    }
+
+    @Test
+    public void aRestartAfterAShutdownRegistersANewHook() {
+        start("yes");
+        Thread first = hooks.get(0);
+
+        agent.shutdown();
+        agent.restart();
+
+        assertEquals(1, hooks.size());
+        assertNotSame(first, hooks.get(0));
+    }
+
+    @Test
+    public void aShutdownWhileTheJvmExitsGoesOn() {
+        start("yes");
+        exiting = true;
+
+        agent.shutdown();
+
+        assertEquals("the JVM keeps a hook it is already running", 1, hooks.size());
+    }
+
     @Test(timeout = 20000)
     public void theHookSendsWhatIsQueued() throws Exception {
-        start("yes", false);
+        start("yes");
         AtomicInteger sent = new AtomicInteger();
         ZorkaAsyncThread<SymbolicRecord> output = new ZorkaAsyncThread<SymbolicRecord>("exit-flush-test", 16, 1) {
             @Override

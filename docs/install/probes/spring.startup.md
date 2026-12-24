@@ -50,7 +50,7 @@ created when the application loads Spring Boot (or list it in `modules`).
 - The Call Tree holds what the tracer records: public methods, without constructors, getters, setters and common methods such as `toString`. A slow `@PostConstruct` method that is not public is therefore not named; its time shows in the call of Spring that runs it.
 - Methods shorter than `tracer.min.method.time` are left out, as are classes excluded from the tracer (`tracer.exclude`, `.ztx` files), see [tracer](../common/tracer.md). Lambda and hidden classes are not traced.
 - The Call Tree holds the thread that runs `SpringApplication.run` only: beans that are initialised on other threads are not in it.
-- A startup failure that ends the JVM at once may lose its trace: nothing flushes the trace output at JVM exit.
+- The trace of a startup failure that ends the JVM at once is sent while the JVM exits, within the limits of § Exit of the JVM in [tracer](../common/tracer.md). A JVM that is killed or halted (SIGKILL, `Runtime.halt`) loses it.
 - A run abandoned on purpose (`SpringApplication$AbandonedRunException`, thrown for tools such as AOT processing) gives no `startup` Span; Spans of other groups that ended during it are already sent.
 - Not covered: Spring Boot 2 is not tested; native images run no agent.
 - Unsupported backends: see `docs/UNSUPPORTED_BACKENDS.md`.
