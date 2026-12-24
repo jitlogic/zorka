@@ -1,0 +1,284 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix families integration.handler, integration.poll, integration.gateway (Probe Group integration).
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: 86e5e796c20e4ba9bc200307ccd6f082
+    template: Zorka integration
+    name: Zorka integration
+    description: 'Spring Integration message handlers, polls and gateway reply timeouts: Zabbix families integration.handler, integration.poll, integration.gateway. Passive checks: link either this template or "Zorka integration active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 389a6844fd4a4c11abeb2a651cf1031a
+      name: integration.handler calls
+      key: integration.handler.calls[]
+      history: 10d
+    - uuid: 969a624fd6684ce3a52373b8e7606d4f
+      name: integration.handler errors
+      key: integration.handler.errors[]
+      history: 10d
+    - uuid: 54e11863a5234862bfe753a5841cd1d1
+      name: integration.handler total time
+      key: integration.handler.time[]
+      history: 10d
+      units: ms
+    - uuid: 987c09f320ea4430b12a5d62ae110255
+      name: integration.handler max time
+      key: integration.handler.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 8a591d0247f9437099e3bde3e7c99813
+      name: integration.handler average time (1 min)
+      key: integration.handler.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: bb745a5c9303450dafaace09a8fa0bcc
+      name: integration.handler average time (5 min)
+      key: integration.handler.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 7ea5ac5de68a45e99107e1912e1eb2e2
+      name: integration.handler average time (15 min)
+      key: integration.handler.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 97411a60fc4d45e18cc8f07c30e75c47
+      name: integration.handler peak threads
+      key: integration.handler.threads[]
+      history: 10d
+    - uuid: 8adeef3893c5442b8fac5d5a17bf0ad5
+      name: integration.poll polls
+      key: integration.poll.count[]
+      history: 10d
+    - uuid: 067a8c440aa3440cbb862729a69bd009
+      name: integration.gateway reply timeouts
+      key: integration.gateway.count[]
+      history: 10d
+    discovery_rules:
+    - uuid: 95916911b881491cbcfdd4fb1f758632
+      name: integration.handler discovery
+      key: integration.handler.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of integration.handler: integration.endpoint.'
+      item_prototypes:
+      - uuid: 0a5c2a48b68e4dfa969acb75a55b48bd
+        name: integration.handler calls {#ENDPOINT}
+        key: integration.handler.calls[{#ENDPOINT}]
+        history: 10d
+      - uuid: ed7e6aa888e448788dc5a46e363e88b9
+        name: integration.handler errors {#ENDPOINT}
+        key: integration.handler.errors[{#ENDPOINT}]
+        history: 10d
+      - uuid: 213fb75b4a5b4ae9be0883002292edcd
+        name: integration.handler total time {#ENDPOINT}
+        key: integration.handler.time[{#ENDPOINT}]
+        history: 10d
+        units: ms
+      - uuid: 7b52594dd33b42cc858c30fbb805bc8b
+        name: integration.handler max time {#ENDPOINT}
+        key: integration.handler.max[{#ENDPOINT}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: b439ece74a834e4bb5d83f63982a1a4b
+        name: integration.handler average time (1 min) {#ENDPOINT}
+        key: integration.handler.avg1[{#ENDPOINT}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 9182ae9fabf844bf81a7b7e2f3668801
+        name: integration.handler average time (5 min) {#ENDPOINT}
+        key: integration.handler.avg5[{#ENDPOINT}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 11170277dcfc43ecbce93b04eb0b3a0c
+        name: integration.handler average time (15 min) {#ENDPOINT}
+        key: integration.handler.avg15[{#ENDPOINT}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 14a58d06a1564b7d9e114e8b3c16b77d
+        name: integration.handler peak threads {#ENDPOINT}
+        key: integration.handler.threads[{#ENDPOINT}]
+        history: 10d
+    - uuid: 896ecb95cb7d412d8495516345fc836b
+      name: integration.poll discovery
+      key: integration.poll.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of integration.poll: integration.endpoint, integration.poll.result.'
+      item_prototypes:
+      - uuid: e6a4041c3028402e8414a33b44c06f94
+        name: integration.poll polls {#ENDPOINT} {#RESULT}
+        key: integration.poll.count[{#ENDPOINT},{#RESULT}]
+        history: 10d
+    - uuid: ff02b2c6bc894d04a678a83762d21f8b
+      name: integration.gateway discovery
+      key: integration.gateway.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of integration.gateway: integration.endpoint.'
+      item_prototypes:
+      - uuid: 7445304f590e420b99550f88a4c03a83
+        name: integration.gateway reply timeouts {#ENDPOINT}
+        key: integration.gateway.count[{#ENDPOINT}]
+        history: 10d
+  - uuid: 69d25e96e061462087aa965feb557b0b
+    template: Zorka integration active
+    name: Zorka integration active
+    description: 'Spring Integration message handlers, polls and gateway reply timeouts: Zabbix families integration.handler, integration.poll, integration.gateway. Active checks: link either this template or "Zorka integration", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: d926899df4e340f58bf2092e6c1d5101
+      name: integration.handler calls
+      type: ZABBIX_ACTIVE
+      key: integration.handler.calls[]
+      history: 10d
+    - uuid: d1ba681c03434c1e8b115b9ded688ae3
+      name: integration.handler errors
+      type: ZABBIX_ACTIVE
+      key: integration.handler.errors[]
+      history: 10d
+    - uuid: e7b847837d474b3d915297d3f30009eb
+      name: integration.handler total time
+      type: ZABBIX_ACTIVE
+      key: integration.handler.time[]
+      history: 10d
+      units: ms
+    - uuid: 8b6cfdf19b75468ea39bc8181be0078f
+      name: integration.handler max time
+      type: ZABBIX_ACTIVE
+      key: integration.handler.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: e9af7fa18d054ab2a0f3f2c9285163b3
+      name: integration.handler average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: integration.handler.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: d0b6e9176ce84e34b94ebaf570fc3e9e
+      name: integration.handler average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: integration.handler.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 0536886ff50a44eebf6bcd9bd1d96d42
+      name: integration.handler average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: integration.handler.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 19a11b1fa9be40138b13def7fdb5e859
+      name: integration.handler peak threads
+      type: ZABBIX_ACTIVE
+      key: integration.handler.threads[]
+      history: 10d
+    - uuid: 8cc9080fd34c4f24a31e84558f7abb40
+      name: integration.poll polls
+      type: ZABBIX_ACTIVE
+      key: integration.poll.count[]
+      history: 10d
+    - uuid: 0bf273c058ae4daf9144f5467f8510af
+      name: integration.gateway reply timeouts
+      type: ZABBIX_ACTIVE
+      key: integration.gateway.count[]
+      history: 10d
+    discovery_rules:
+    - uuid: 819f8b52517b4a4fa1da0846d98f97af
+      name: integration.handler discovery
+      type: ZABBIX_ACTIVE
+      key: integration.handler.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of integration.handler: integration.endpoint.'
+      item_prototypes:
+      - uuid: c60d4c7b3fb545d1a6269f3a2df0fbea
+        name: integration.handler calls {#ENDPOINT}
+        type: ZABBIX_ACTIVE
+        key: integration.handler.calls[{#ENDPOINT}]
+        history: 10d
+      - uuid: 5e2da20687eb4717ac1f409956d8cae7
+        name: integration.handler errors {#ENDPOINT}
+        type: ZABBIX_ACTIVE
+        key: integration.handler.errors[{#ENDPOINT}]
+        history: 10d
+      - uuid: 875746ab81ee416cb15e035d39825a64
+        name: integration.handler total time {#ENDPOINT}
+        type: ZABBIX_ACTIVE
+        key: integration.handler.time[{#ENDPOINT}]
+        history: 10d
+        units: ms
+      - uuid: e0bd86bc159c41b09a40f1ed066cdce7
+        name: integration.handler max time {#ENDPOINT}
+        type: ZABBIX_ACTIVE
+        key: integration.handler.max[{#ENDPOINT}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 40c8a4fb464443a39d8178fb2827632a
+        name: integration.handler average time (1 min) {#ENDPOINT}
+        type: ZABBIX_ACTIVE
+        key: integration.handler.avg1[{#ENDPOINT}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: d94a545893d14d65b24f8d96be8c6b49
+        name: integration.handler average time (5 min) {#ENDPOINT}
+        type: ZABBIX_ACTIVE
+        key: integration.handler.avg5[{#ENDPOINT}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 520c05a5d11d47c5a435fd8b5541b6d5
+        name: integration.handler average time (15 min) {#ENDPOINT}
+        type: ZABBIX_ACTIVE
+        key: integration.handler.avg15[{#ENDPOINT}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 6a742541dd2e4f4ebec0dc1565fcbd95
+        name: integration.handler peak threads {#ENDPOINT}
+        type: ZABBIX_ACTIVE
+        key: integration.handler.threads[{#ENDPOINT}]
+        history: 10d
+    - uuid: 67bf4a6ab67a4190b5a1ccc44a4eb3b6
+      name: integration.poll discovery
+      type: ZABBIX_ACTIVE
+      key: integration.poll.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of integration.poll: integration.endpoint, integration.poll.result.'
+      item_prototypes:
+      - uuid: b2c8b4ac1a3a4dcca9ebe6346fb731ef
+        name: integration.poll polls {#ENDPOINT} {#RESULT}
+        type: ZABBIX_ACTIVE
+        key: integration.poll.count[{#ENDPOINT},{#RESULT}]
+        history: 10d
+    - uuid: a30858bdbffc4ae89e465da51f6820c5
+      name: integration.gateway discovery
+      type: ZABBIX_ACTIVE
+      key: integration.gateway.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of integration.gateway: integration.endpoint.'
+      item_prototypes:
+      - uuid: 94952deb15b64e0a9edc9c1886895d5d
+        name: integration.gateway reply timeouts {#ENDPOINT}
+        type: ZABBIX_ACTIVE
+        key: integration.gateway.count[{#ENDPOINT}]
+        history: 10d

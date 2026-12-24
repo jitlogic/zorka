@@ -34,6 +34,8 @@ db.response.affected_rows
 elasticsearch.bulk.failed_items
 camel.context.name
 integration.redelivery.count
+integration.component.type
+integration.poll.result
 messaging.message.body
 messaging.jms.message.timestamp
 messaging.jms.message.delivery_mode
@@ -133,6 +135,7 @@ http.response.stream.close=error
 http.response.stream.close=timeout
 http.response.stream.close=disconnect
 messaging.system=amqp
+error.type=reply_timeout
 
 [metrics]
 jvm.thread.started
@@ -144,6 +147,9 @@ netty.eventloop.pending_tasks
 netty.server.connection.count
 graphql.server.request.duration
 integration.route.duration
+integration.handler.duration
+integration.poll.count
+integration.gateway.timeouts
 mail.client.operation.duration
 http.server.stream.duration
 websocket.server.active_sessions
@@ -230,6 +236,9 @@ netty.eventloops
 netty.server.connections
 graphql.server
 integration.route
+integration.handler
+integration.poll
+integration.gateway
 mail.client
 messaging.pulsar.nacked
 messaging.pulsar.redelivered

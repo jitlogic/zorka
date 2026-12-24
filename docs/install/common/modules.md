@@ -273,6 +273,10 @@ on any executor and on virtual threads, gauges of Spring's thread pools and a co
 Group `cloud`), creates `http`; Module Triggers: `feign`, `org.springframework.cloud.openfeign`;
 options: [cloud](../probes/cloud.md);
 
+* `spring/integration` - Spring Integration: message handlers, message-driven inbound adapters and gateways, pollers and
+gateway interfaces as `integration` Spans, with metrics of handlers, polls and reply timeouts (Probe Group
+`integration`); Module Trigger: `org.springframework.integration`; options: [integration](../probes/integration.md);
+
 * `libs/quartz` - Quartz job tracing and statistics; Module Trigger: `org.quartz`; options: [Quartz](../libs/quartz.md);
 
 * `libs/graphql` - Spring GraphQL executions on GraphQL Java (Probe Group `graphql`); Module Trigger:

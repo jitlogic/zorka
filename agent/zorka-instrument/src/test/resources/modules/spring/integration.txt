@@ -1,0 +1,79 @@
+group integration optional=no enabled=yes
+metric call integration.handler.duration unit=s zabbix=integration.handler labels=integration.endpoint group=integration
+metric counter integration.gateway.timeouts unit={timeout} zabbix=integration.gateway labels=integration.endpoint group=integration
+metric counter integration.poll.count unit={poll} zabbix=integration.poll labels=integration.endpoint,integration.poll.result group=integration
+requires tracer
+sdef SI_GATEWAY chain ENTER: custom | custom | ConstValProcessor{dst="integration.component.type", val="gateway"} | LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="integration"}, DTraceInputProcessor{addFlags=7340032, defFlags=65536}, TraceAttrProcessor{attrs={}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"integration.endpoint"="integration.endpoint"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"integration.component.type"="integration.component.type"}, traceId="<null>", type=1}]} | TraceAttrProcessor{attrs={"code.function.name"="code.function.name"}, traceId="<null>", type=1}
+sdef SI_GATEWAY chain ERROR: custom | custom
+sdef SI_GATEWAY chain RETURN: custom
+sdef SI_GATEWAY chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef SI_GATEWAY group integration
+sdef SI_GATEWAY match 500: org.springframework.integration.gateway.GatewayProxyFactoryBean/invoke  (Lorg/aopalliance/intercept/MethodInvocation;)**, [a=0x0000,f=0x0019]
+sdef SI_GATEWAY probe ENTER SpyArgProbe(INV, 1)
+sdef SI_GATEWAY probe ENTER SpyArgProbe(THIS, 0)
+sdef SI_GATEWAY probe ENTER SpyTimeProbe(T1)
+sdef SI_GATEWAY probe ERROR SpyReturnProbe(ERR)
+sdef SI_GATEWAY probe ERROR SpyTimeProbe(T2)
+sdef SI_GATEWAY probe RETURN SpyReturnProbe(RET)
+sdef SI_GATEWAY probe RETURN SpyTimeProbe(T2)
+sdef SI_HANDLER chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="integration"}, DTraceInputProcessor{addFlags=7340032, defFlags=65536}, TraceAttrProcessor{attrs={}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"integration.endpoint"="integration.endpoint"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"integration.component.type"="integration.component.type"}, traceId="<null>", type=1}]}
+sdef SI_HANDLER chain ERROR: custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1}, TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}]}
+sdef SI_HANDLER chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["integration.endpoint"], timeField="T"}
+sdef SI_HANDLER group integration
+sdef SI_HANDLER match 500: org.springframework.integration.handler.AbstractMessageHandler/handleMessage  (Lorg/springframework/messaging/Message;)**, [a=0x0000,f=0x0019]
+sdef SI_HANDLER probe ENTER SpyArgProbe(THIS, 0)
+sdef SI_HANDLER probe ENTER SpyTimeProbe(T1)
+sdef SI_HANDLER probe ERROR SpyReturnProbe(ERR)
+sdef SI_HANDLER probe ERROR SpyTimeProbe(T2)
+sdef SI_HANDLER probe RETURN SpyTimeProbe(T2)
+sdef SI_INBOUND chain ENTER: custom | custom | custom | LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="integration"}, DTraceInputProcessor{addFlags=4194304, defFlags=65536}, TraceAttrProcessor{attrs={}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"integration.endpoint"="integration.endpoint"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"integration.component.type"="integration.component.type"}, traceId="<null>", type=1}]}
+sdef SI_INBOUND chain ERROR: custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1}, TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}]}
+sdef SI_INBOUND chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef SI_INBOUND group integration
+sdef SI_INBOUND match 500: org.springframework.integration.endpoint.MessageProducerSupport/sendMessage  (Lorg/springframework/messaging/Message;)**, [a=0x0000,f=0x0019]
+sdef SI_INBOUND probe ENTER SpyArgProbe(MSG, 1)
+sdef SI_INBOUND probe ENTER SpyArgProbe(THIS, 0)
+sdef SI_INBOUND probe ENTER SpyTimeProbe(T1)
+sdef SI_INBOUND probe ERROR SpyReturnProbe(ERR)
+sdef SI_INBOUND probe ERROR SpyTimeProbe(T2)
+sdef SI_INBOUND probe RETURN SpyTimeProbe(T2)
+sdef SI_INBOUND_GATEWAY chain ENTER: custom | GetterProcessor{attrChain=["methodName"], dstField="METHOD", srcField=".CTX"} | custom | LogicalFilterProcessor{mode=0, processors=[custom, custom, LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="integration"}, DTraceInputProcessor{addFlags=4194304, defFlags=65536}, TraceAttrProcessor{attrs={}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"integration.endpoint"="integration.endpoint"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"integration.component.type"="integration.component.type"}, traceId="<null>", type=1}]}, ConstValProcessor{dst="BEGUN", val=true}]}
+sdef SI_INBOUND_GATEWAY chain ERROR: custom | custom
+sdef SI_INBOUND_GATEWAY chain RETURN: custom
+sdef SI_INBOUND_GATEWAY chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef SI_INBOUND_GATEWAY group integration
+sdef SI_INBOUND_GATEWAY match 500: org.springframework.integration.gateway.MessagingGatewaySupport/send  (Ljava/lang/Object;)**, [a=0x0000,f=0x0019]
+sdef SI_INBOUND_GATEWAY match 500: org.springframework.integration.gateway.MessagingGatewaySupport/sendAndReceive  (Ljava/lang/Object;)**, [a=0x0000,f=0x0019]
+sdef SI_INBOUND_GATEWAY match 500: org.springframework.integration.gateway.MessagingGatewaySupport/sendAndReceiveMessage  (Ljava/lang/Object;)**, [a=0x0000,f=0x0019]
+sdef SI_INBOUND_GATEWAY probe ENTER SpyArgProbe(MSG, 1)
+sdef SI_INBOUND_GATEWAY probe ENTER SpyArgProbe(THIS, 0)
+sdef SI_INBOUND_GATEWAY probe ENTER SpyTimeProbe(T1)
+sdef SI_INBOUND_GATEWAY probe ERROR SpyReturnProbe(ERR)
+sdef SI_INBOUND_GATEWAY probe ERROR SpyTimeProbe(T2)
+sdef SI_INBOUND_GATEWAY probe RETURN SpyReturnProbe(RET)
+sdef SI_INBOUND_GATEWAY probe RETURN SpyTimeProbe(T2)
+sdef SI_POLL chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="integration"}, DTraceInputProcessor{addFlags=7340032, defFlags=65536}, TraceAttrProcessor{attrs={}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"integration.endpoint"="integration.endpoint"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"integration.component.type"="integration.component.type"}, traceId="<null>", type=1}]}
+sdef SI_POLL chain ERROR: custom | LogicalFilterProcessor{mode=0, processors=[TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1}, TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"}]}
+sdef SI_POLL chain RETURN: custom | TraceFilterProcessor{defaultVal=null, maybe=["messages"], no=["empty"], srcField="integration.poll.result", yes=[]} | CountProcessor{labelFields=["integration.endpoint", "integration.poll.result"]}
+sdef SI_POLL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef SI_POLL group integration
+sdef SI_POLL match 500: org.springframework.integration.endpoint.AbstractPollingEndpoint/pollForMessage  ()**, [a=0x0000,f=0x0019]
+sdef SI_POLL probe ENTER SpyArgProbe(THIS, 0)
+sdef SI_POLL probe ENTER SpyTimeProbe(T1)
+sdef SI_POLL probe ERROR SpyReturnProbe(ERR)
+sdef SI_POLL probe ERROR SpyTimeProbe(T2)
+sdef SI_POLL probe RETURN SpyReturnProbe(RET)
+sdef SI_POLL probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.misc.CarrierThread/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger org.springframework.integration

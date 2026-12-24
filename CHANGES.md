@@ -278,6 +278,11 @@ Zorka 3.0.0 (unreleased)
   never read; new Zabbix template `zorka_mail.yaml`;
 * Kafka, Pulsar and AMQP 1.0 `receive`, WebSocket message and MongoDB change-event Spans get a trace context with
   `tracer.distributed = yes`: inside another Span they stay in its Trace (`span.kind` `CLIENT` or `COMPONENT`);
+* new Module `spring/integration` with Probe Group `integration` (key `integration.instrument`, default yes): Spring
+  Integration's message handlers, message-driven inbound messages, polls that found a message and calls of gateway
+  interfaces are `integration` Spans, reply timeouts of gateways are errors, empty polls are only counted; metrics
+  `integration.handler.duration`, `integration.poll.count` and `integration.gateway.timeouts`; new Zabbix template
+  `zorka_integration.yaml`;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

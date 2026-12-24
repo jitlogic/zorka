@@ -82,6 +82,10 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `integration.redelivery.count`: how often Camel's error handler redelivered an exchange, on its `integration` route Span when above 0 (OpenTelemetry has no attribute for it).
 
+* `integration.component.type`: the type Spring Integration gives a component (`service-activator`, `transformer`, `message-producer`, `inbound-channel-adapter`, `file:outbound-channel-adapter`, ...), `gateway` for a messaging gateway interface, on its `integration` Span (see `integration`).
+
+* `integration.poll.result`: what a poll of a Spring Integration poller found, a label of `integration.poll.count`: `empty` or `messages`.
+
 * `messaging.message.body`: the text of a message, captured with `jms.fetch.text`.
 
 * `messaging.jms.message.timestamp`: JMS: the time the message was handed to the provider (`JMSTimestamp`).
@@ -281,6 +285,8 @@ RSocket.
 
 * `messaging.system=amqp`: `messaging.system` of an AMQP 1.0 client (Qpid ProtonJ2, the Spring AMQP client); OpenTelemetry has no value for AMQP 1.0.
 
+* `error.type=reply_timeout`: a call of a Spring Integration gateway got no reply in time: no reply at all, or a `MessageTimeoutException`.
+
 ## Metrics
 
 * `jvm.thread.started`: the number of threads the JVM has started since it began, a counter (OpenTelemetry has no metric for it; `jvm.thread.count` is the current number).
@@ -298,6 +304,12 @@ RSocket.
 * `graphql.server.request.duration`: the duration in seconds of Spring GraphQL executions, by `graphql.operation.type` and `graphql.operation.name` (`(anonymous)` for an unnamed operation or none selected; Zabbix family `graphql.server`).
 
 * `integration.route.duration`: the duration in seconds of exchanges in Apache Camel routes, from the entry into the first route to the completion of the exchange, by `integration.route` (the route id) and `error.type` (Zabbix family `integration.route`).
+
+* `integration.handler.duration`: the duration in seconds of the calls of Spring Integration message handlers (`AbstractMessageHandler`), nested handlers on the same thread included, by `integration.endpoint` (the endpoint's bean name) and `error.type` (the class of the root cause; Zabbix family `integration.handler`).
+
+* `integration.poll.count`: the number of polls of Spring Integration pollers that did not fail (`{poll}`), by `integration.endpoint` and `integration.poll.result` (a counter; Zabbix family `integration.poll`).
+
+* `integration.gateway.timeouts`: the number of calls of Spring Integration gateways without a reply in time (`{timeout}`), by `integration.endpoint` (a counter; Zabbix family `integration.gateway`).
 
 * `mail.client.operation.duration`: the duration in seconds of outgoing mail sends (the outermost call of Spring's `MailSender` or of `Transport`), by `server.address` (absent when unknown) and `error.type` (the class of the thrown exception; Zabbix family `mail.client`).
 
@@ -464,6 +476,12 @@ RSocket.
 * `graphql.server`: keys of `graphql.server.request.duration`: `graphql.server.calls|errors|time|max|avg1|avg5|avg15|threads[<type>,<name>]` and `graphql.server.discovery` (macros `{#TYPE}`, `{#NAME}`); template `zorka_graphql.yaml`.
 
 * `integration.route`: keys of the durations of exchanges in Camel routes: `integration.route.calls|errors|time|max|avg1|avg5|avg15|threads[<route>]` and `integration.route.discovery` (macro `{#ROUTE}`); template `zorka_camel.yaml`.
+
+* `integration.handler`: keys of `integration.handler.duration`: `integration.handler.calls|errors|time|max|avg1|avg5|avg15|threads[<endpoint>]` and `integration.handler.discovery` (macro `{#ENDPOINT}`); template `zorka_integration.yaml`.
+
+* `integration.poll`: `integration.poll.count[<endpoint>,empty|messages]` (metric `integration.poll.count`) and `integration.poll.discovery` (macros `{#ENDPOINT}`, `{#RESULT}`); template `zorka_integration.yaml`.
+
+* `integration.gateway`: `integration.gateway.count[<endpoint>]` (metric `integration.gateway.timeouts`) and `integration.gateway.discovery` (macro `{#ENDPOINT}`); template `zorka_integration.yaml`.
 
 * `mail.client`: keys of `mail.client.operation.duration`: `mail.client.calls|errors|time|max|avg1|avg5|avg15|threads[<address>]` and `mail.client.discovery` (macro `{#ADDRESS}`); template `zorka_mail.yaml`.
 
