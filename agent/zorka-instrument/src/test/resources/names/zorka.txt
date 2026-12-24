@@ -124,6 +124,11 @@ retry.attempts
 retry.outcome
 spring.availability.type
 spring.health.contributor
+spring.data.repository.name
+spring.data.repository.method
+spring.data.query.kind
+spring.data.statement.count
+spring.data.aggregate.operation
 
 [values]
 messaging.destination.name=(temporary)
@@ -225,6 +230,8 @@ spring.application.ready
 spring.application.availability
 spring.health.status
 spring.health.check.duration
+spring.data.repository.invocation.duration
+spring.data.aggregate.operation.duration
 
 [zabbix]
 messaging.process
@@ -302,3 +309,5 @@ spring.application.ready
 spring.application.availability
 spring.health.status
 spring.health.check.duration
+spring.data.repository
+spring.data.aggregate

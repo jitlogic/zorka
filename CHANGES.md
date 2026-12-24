@@ -302,6 +302,12 @@ Zorka 3.0.0 (unreleased)
   retried by spring-retry 2.0.4 to 2.0.13 or by the retry of Spring Framework 7 is counted (`retry.calls`,
   `retry.attempts`) and described by `retry.system`, `retry.name`, `retry.attempts` and `retry.outcome` on the current
   Span; new Zabbix template `zorka_resilience.yaml`;
+* new Module `db/springdata` with Probe Group `spring.data` (key `spring.data.instrument`, default yes): every
+  synchronous Spring Data repository call of any store is one `db` Span around the Spans of its statements or commands,
+  with the repository, the method, the kind of its query and its number of JDBC statements, and one call of
+  `spring.data.repository.invocation.duration`; Data JDBC aggregate operations
+  (`spring.data.aggregate.operation.duration`) and the repository of a Data REST request on its server Span; new Zabbix
+  template `zorka_spring_data.yaml`;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

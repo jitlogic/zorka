@@ -155,7 +155,7 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `spring.data.operation`: the Spring Data template or repository operation on whose thread a store Span begins.
 
-* `spring.data.entity.name`: the simple class name of the entity a Spring Data R2DBC template operation was called with.
+* `spring.data.entity.name`: the simple name of the entity class: of a Spring Data R2DBC template operation; of a Data JDBC aggregate operation (absent when only an `Iterable` is given), on the Span around it and the JDBC Spans inside it; and of a Data REST request, on its HTTP server Span; also a label.
 
 * `spring.r2dbc.api`: the Spring API an R2DBC statement was made through: `entity_template` (`R2dbcEntityTemplate`) or `database_client` (`DatabaseClient`, and template operations that make their statement later).
 
@@ -229,6 +229,16 @@ Attributes of a Span that are not OpenTelemetry names.
 * `spring.availability.type`: label of `spring.application.availability`: `liveness` or `readiness`, the two availability states of Spring Boot (see `spring.lifecycle`).
 
 * `spring.health.contributor`: label of the `spring.health.*` metrics: the health indicator, named after its class without a trailing `HealthIndicator`, first letter lower case (`diskSpace`); it may differ from the key of `/actuator/health` (see `spring.lifecycle`).
+
+* `spring.data.repository.name`: the simple name of the Spring Data repository interface, on the `db` Span of a synchronous repository call, on the JDBC Spans run inside it and on the HTTP server Span of a Data REST request; also a label. OpenTelemetry has no repository convention.
+
+* `spring.data.repository.method`: the repository method that was called, on the Span of the call and the JDBC Spans run inside it; also a label.
+
+* `spring.data.query.kind`: what a repository call ran: `derived` (from the method name), `declared` (a query string), `native`, `named` or `procedure`, `other` for a query object of another kind, `fragment` for a method of the base class (CRUD) or of a custom implementation.
+
+* `spring.data.statement.count`: the JDBC executions run inside a repository call; absent when there were none.
+
+* `spring.data.aggregate.operation`: the outermost Data JDBC aggregate operation (`save`, `findById`, ...), on the same Spans; also a label.
 
 * `messaging.amqp.disposition`: the outcome of an AMQP 1.0 delivery: on a settle Span the peer's outcome (`accepted`, `rejected`, `released`, `modified`, `transactional`; `settled` without one, or when the application settled first; only `rejected`, `released` and `modified` are errors), `presettled` on the publish Span of a pre-settled send; on a consumer Span the disposition the application or the listener container gave (`accepted`, `released`, `rejected`, `modified`). Probe Group `rabbit` (RabbitMQ AMQP 1.0 client) sets it on the `process` root: `accepted`, `discarded` or `requeued` (the latter two are errors).
 
@@ -463,6 +473,10 @@ RSocket.
 
 * `spring.health.check.duration`: duration of the checks of health contributors (seconds), per `spring.health.contributor` (a call metric with `error.type`; Zabbix family `spring.health.check.duration`).
 
+* `spring.data.repository.invocation.duration`: duration of synchronous Spring Data repository calls (seconds), per `spring.data.repository.name` and `spring.data.repository.method` (a call metric with `error.type`; Zabbix family `spring.data.repository`).
+
+* `spring.data.aggregate.operation.duration`: duration of the outermost Data JDBC aggregate operations (seconds), per `spring.data.entity.name` and `spring.data.aggregate.operation` (a call metric with `error.type`; Zabbix family `spring.data.aggregate`).
+
 ## Zabbix key families
 
 * `messaging.process`: keys of `messaging.process.duration`, labels `messaging.system`, `messaging.operation.name`, `messaging.destination.name`, `messaging.consumer.group.name`: `messaging.process.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<operation>,<destination>,<group>]`, `messaging.process.discovery` with macros `{#MESSAGING_SYSTEM}`, `{#MESSAGING_OPERATION_NAME}`, `{#MESSAGING_DESTINATION_NAME}`, `{#MESSAGING_CONSUMER_GROUP_NAME}`; empty or missing arguments mean any; template `zorka_messaging.yaml`.
@@ -614,6 +628,10 @@ RSocket.
 * `spring.health.status`: `spring.health.status.value[<contributor>]` (metric `spring.health.status`) and `spring.health.status.discovery` (macro `{#CONTRIBUTOR}`); template `zorka_spring_lifecycle.yaml`.
 
 * `spring.health.check.duration`: keys of `spring.health.check.duration`: `spring.health.check.duration.calls|errors|time|max|avg1|avg5|avg15|threads[<contributor>]` and `spring.health.check.duration.discovery` (macro `{#CONTRIBUTOR}`); template `zorka_spring_lifecycle.yaml`.
+
+* `spring.data.repository`: keys of `spring.data.repository.invocation.duration`: `spring.data.repository.calls|errors|time|max|avg1|avg5|avg15|threads[<repository>,<method>]` and `spring.data.repository.discovery` (macros `{#NAME}`, `{#METHOD}`); template `zorka_spring_data.yaml`.
+
+* `spring.data.aggregate`: keys of `spring.data.aggregate.operation.duration`: `spring.data.aggregate.calls|errors|time|max|avg1|avg5|avg15|threads[<entity>,<operation>]` and `spring.data.aggregate.discovery` (macros `{#NAME}`, `{#OPERATION}`); template `zorka_spring_data.yaml`.
 
 ## Trace Types
 

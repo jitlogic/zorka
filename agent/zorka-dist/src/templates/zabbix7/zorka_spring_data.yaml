@@ -1,0 +1,413 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix families spring.data.repository, spring.data.aggregate (Probe Group spring.data).
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: 8e1a7dd374a94b0fa0b1833146adf580
+    template: Zorka spring.data
+    name: Zorka spring.data
+    description: 'Spring Data repository calls and Data JDBC aggregate operations: Zabbix families spring.data.repository, spring.data.aggregate. Passive checks: link either this template or "Zorka spring.data active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 0406ea21f147471f974a95e69a796fe2
+      name: spring.data.repository calls
+      key: spring.data.repository.calls[]
+      history: 10d
+    - uuid: c59b8a4cffa7433fa7485304f4a9539a
+      name: spring.data.repository errors
+      key: spring.data.repository.errors[]
+      history: 10d
+    - uuid: fb17664a70954a0bb12d4ff1e7e507ca
+      name: spring.data.repository total time
+      key: spring.data.repository.time[]
+      history: 10d
+      units: ms
+    - uuid: a6e1a86ad53e47ee8b545bf96400ade1
+      name: spring.data.repository max time
+      key: spring.data.repository.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 3953254002e54d0797370e7bfbd8a474
+      name: spring.data.repository average time (1 min)
+      key: spring.data.repository.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 670cedde6eab405e8fe431d35a9916fe
+      name: spring.data.repository average time (5 min)
+      key: spring.data.repository.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: c4577b0628994c0c9aee8ec6abb9255f
+      name: spring.data.repository average time (15 min)
+      key: spring.data.repository.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 08396fd8fb364a6ba95f30fb96e385aa
+      name: spring.data.repository peak threads
+      key: spring.data.repository.threads[]
+      history: 10d
+    - uuid: 6a6cdc6617a34dd299bd5e57538e87d7
+      name: spring.data.aggregate calls
+      key: spring.data.aggregate.calls[]
+      history: 10d
+    - uuid: dd0a1971d24f47ff82cbc06481897acb
+      name: spring.data.aggregate errors
+      key: spring.data.aggregate.errors[]
+      history: 10d
+    - uuid: 8a800f783ce94f288f2c300ffa0eb8dd
+      name: spring.data.aggregate total time
+      key: spring.data.aggregate.time[]
+      history: 10d
+      units: ms
+    - uuid: 6754c2a6aa7443a8928000c1a1e24128
+      name: spring.data.aggregate max time
+      key: spring.data.aggregate.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 7c363585caad46908942c963d0ad460d
+      name: spring.data.aggregate average time (1 min)
+      key: spring.data.aggregate.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 51666b132ea84f94a879af34fce87418
+      name: spring.data.aggregate average time (5 min)
+      key: spring.data.aggregate.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: c515a34f82514ebea18386912cd2826a
+      name: spring.data.aggregate average time (15 min)
+      key: spring.data.aggregate.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 095a1a24fb8143d1a8b7ee0cc8362afc
+      name: spring.data.aggregate peak threads
+      key: spring.data.aggregate.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: dd2b748c36cc42b2b535fd884e555a20
+      name: spring.data.repository discovery
+      key: spring.data.repository.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of spring.data.repository: spring.data.repository.name, spring.data.repository.method.'
+      item_prototypes:
+      - uuid: c959c4e5da8d417fbfbf095ae233f4db
+        name: spring.data.repository calls {#NAME} {#METHOD}
+        key: spring.data.repository.calls[{#NAME},{#METHOD}]
+        history: 10d
+      - uuid: adcc78f1faf4419383ec3552b3e930b6
+        name: spring.data.repository errors {#NAME} {#METHOD}
+        key: spring.data.repository.errors[{#NAME},{#METHOD}]
+        history: 10d
+      - uuid: 0bf5cc83827a496ea7aa28bb56663e3c
+        name: spring.data.repository total time {#NAME} {#METHOD}
+        key: spring.data.repository.time[{#NAME},{#METHOD}]
+        history: 10d
+        units: ms
+      - uuid: b7c7712f07f84d25ba3e7b4927e226e5
+        name: spring.data.repository max time {#NAME} {#METHOD}
+        key: spring.data.repository.max[{#NAME},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 1ee3b9f46bf244008bad18f4c23d3eae
+        name: spring.data.repository average time (1 min) {#NAME} {#METHOD}
+        key: spring.data.repository.avg1[{#NAME},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: ab8f2ef8e08747cb8f764e198fe1bb22
+        name: spring.data.repository average time (5 min) {#NAME} {#METHOD}
+        key: spring.data.repository.avg5[{#NAME},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 2724af9e755944a2b16a32e30ad19960
+        name: spring.data.repository average time (15 min) {#NAME} {#METHOD}
+        key: spring.data.repository.avg15[{#NAME},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 3058f59a7d584ebda9087fce6990a335
+        name: spring.data.repository peak threads {#NAME} {#METHOD}
+        key: spring.data.repository.threads[{#NAME},{#METHOD}]
+        history: 10d
+    - uuid: 513ed7f76c1849d59b92054f5342afbe
+      name: spring.data.aggregate discovery
+      key: spring.data.aggregate.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of spring.data.aggregate: spring.data.entity.name, spring.data.aggregate.operation.'
+      item_prototypes:
+      - uuid: 830a47100a0c429399d65cf786bf0f14
+        name: spring.data.aggregate calls {#NAME} {#OPERATION}
+        key: spring.data.aggregate.calls[{#NAME},{#OPERATION}]
+        history: 10d
+      - uuid: c8f952e00d8e4d89a3c510359059ad27
+        name: spring.data.aggregate errors {#NAME} {#OPERATION}
+        key: spring.data.aggregate.errors[{#NAME},{#OPERATION}]
+        history: 10d
+      - uuid: d448236456d84389b1c6791f9a2d8a64
+        name: spring.data.aggregate total time {#NAME} {#OPERATION}
+        key: spring.data.aggregate.time[{#NAME},{#OPERATION}]
+        history: 10d
+        units: ms
+      - uuid: c2d8da700b4f418a9528bfc980f5c25b
+        name: spring.data.aggregate max time {#NAME} {#OPERATION}
+        key: spring.data.aggregate.max[{#NAME},{#OPERATION}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 470b0cc26bb84657ad4ab0566d34b9a0
+        name: spring.data.aggregate average time (1 min) {#NAME} {#OPERATION}
+        key: spring.data.aggregate.avg1[{#NAME},{#OPERATION}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: ef30eab08fa14662950b94f01a2a3bd4
+        name: spring.data.aggregate average time (5 min) {#NAME} {#OPERATION}
+        key: spring.data.aggregate.avg5[{#NAME},{#OPERATION}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: edd8c224b741456ca9bf55c2e42a7c20
+        name: spring.data.aggregate average time (15 min) {#NAME} {#OPERATION}
+        key: spring.data.aggregate.avg15[{#NAME},{#OPERATION}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 9183371828f64eeeb9268baa6eee1bb8
+        name: spring.data.aggregate peak threads {#NAME} {#OPERATION}
+        key: spring.data.aggregate.threads[{#NAME},{#OPERATION}]
+        history: 10d
+  - uuid: f1e591d990df4de68210269694de26de
+    template: Zorka spring.data active
+    name: Zorka spring.data active
+    description: 'Spring Data repository calls and Data JDBC aggregate operations: Zabbix families spring.data.repository, spring.data.aggregate. Active checks: link either this template or "Zorka spring.data", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: b82a4e277d1448eba57f42ea516420c6
+      name: spring.data.repository calls
+      type: ZABBIX_ACTIVE
+      key: spring.data.repository.calls[]
+      history: 10d
+    - uuid: edee307fbca24becb78c36f9d68609a2
+      name: spring.data.repository errors
+      type: ZABBIX_ACTIVE
+      key: spring.data.repository.errors[]
+      history: 10d
+    - uuid: e0583e12d1314eccb72b88374ba57060
+      name: spring.data.repository total time
+      type: ZABBIX_ACTIVE
+      key: spring.data.repository.time[]
+      history: 10d
+      units: ms
+    - uuid: e018ac1ab2f14359bab2e1b258c7126b
+      name: spring.data.repository max time
+      type: ZABBIX_ACTIVE
+      key: spring.data.repository.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 0b5214a8062744f8a50d40ae09858271
+      name: spring.data.repository average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: spring.data.repository.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 764c4705843c4446baf54eaddc892e97
+      name: spring.data.repository average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: spring.data.repository.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: f18de1e2f9334b5180ac739fd3153866
+      name: spring.data.repository average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: spring.data.repository.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 384df11271f448688f983c53fd712137
+      name: spring.data.repository peak threads
+      type: ZABBIX_ACTIVE
+      key: spring.data.repository.threads[]
+      history: 10d
+    - uuid: f84510bc0bae4da2b7c5e3b2eae5e7a2
+      name: spring.data.aggregate calls
+      type: ZABBIX_ACTIVE
+      key: spring.data.aggregate.calls[]
+      history: 10d
+    - uuid: e7768d6a15844b0daa8de3e0e6aed843
+      name: spring.data.aggregate errors
+      type: ZABBIX_ACTIVE
+      key: spring.data.aggregate.errors[]
+      history: 10d
+    - uuid: 14f63f6f4f7d47408c062cf395669b78
+      name: spring.data.aggregate total time
+      type: ZABBIX_ACTIVE
+      key: spring.data.aggregate.time[]
+      history: 10d
+      units: ms
+    - uuid: 25fa5e33141d4cffa5b4936a36e9abc1
+      name: spring.data.aggregate max time
+      type: ZABBIX_ACTIVE
+      key: spring.data.aggregate.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 920af27486494550988ce046dc54aec8
+      name: spring.data.aggregate average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: spring.data.aggregate.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: b4ee676d99004f3db644b9e55de16b4c
+      name: spring.data.aggregate average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: spring.data.aggregate.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 5a94c2b1e91a44918b8b80ba8171412e
+      name: spring.data.aggregate average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: spring.data.aggregate.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: bad6930429254805b4dd3ceba431cf87
+      name: spring.data.aggregate peak threads
+      type: ZABBIX_ACTIVE
+      key: spring.data.aggregate.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: 7010f5493fb64b1fb01a6bf9ad485641
+      name: spring.data.repository discovery
+      type: ZABBIX_ACTIVE
+      key: spring.data.repository.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of spring.data.repository: spring.data.repository.name, spring.data.repository.method.'
+      item_prototypes:
+      - uuid: 65ab591742214ff5b447ea7f8e4e0711
+        name: spring.data.repository calls {#NAME} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: spring.data.repository.calls[{#NAME},{#METHOD}]
+        history: 10d
+      - uuid: e2503e47d75640239b53d8ef808642d8
+        name: spring.data.repository errors {#NAME} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: spring.data.repository.errors[{#NAME},{#METHOD}]
+        history: 10d
+      - uuid: 7d9cfe5fbadf410c84cca3f77d9fe64f
+        name: spring.data.repository total time {#NAME} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: spring.data.repository.time[{#NAME},{#METHOD}]
+        history: 10d
+        units: ms
+      - uuid: 37ade68bf9a34f788f9b5456bb120f44
+        name: spring.data.repository max time {#NAME} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: spring.data.repository.max[{#NAME},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 5bde977c26044cccbc0db968f92e086d
+        name: spring.data.repository average time (1 min) {#NAME} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: spring.data.repository.avg1[{#NAME},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 6cec030186874761b06e73d511a92d51
+        name: spring.data.repository average time (5 min) {#NAME} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: spring.data.repository.avg5[{#NAME},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 4743f0103c8f45c099cc282742ac762a
+        name: spring.data.repository average time (15 min) {#NAME} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: spring.data.repository.avg15[{#NAME},{#METHOD}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 2afaec664844432db10dc48e9c2a4575
+        name: spring.data.repository peak threads {#NAME} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: spring.data.repository.threads[{#NAME},{#METHOD}]
+        history: 10d
+    - uuid: 0fc30a5a716b478bb07a6748687656e7
+      name: spring.data.aggregate discovery
+      type: ZABBIX_ACTIVE
+      key: spring.data.aggregate.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of spring.data.aggregate: spring.data.entity.name, spring.data.aggregate.operation.'
+      item_prototypes:
+      - uuid: 5f848fdc21ac41c6879536c0c08fad4a
+        name: spring.data.aggregate calls {#NAME} {#OPERATION}
+        type: ZABBIX_ACTIVE
+        key: spring.data.aggregate.calls[{#NAME},{#OPERATION}]
+        history: 10d
+      - uuid: 7736db0de5a042f8b38c33a47950dec5
+        name: spring.data.aggregate errors {#NAME} {#OPERATION}
+        type: ZABBIX_ACTIVE
+        key: spring.data.aggregate.errors[{#NAME},{#OPERATION}]
+        history: 10d
+      - uuid: b3cb6407b0e24999b8690088d13272cd
+        name: spring.data.aggregate total time {#NAME} {#OPERATION}
+        type: ZABBIX_ACTIVE
+        key: spring.data.aggregate.time[{#NAME},{#OPERATION}]
+        history: 10d
+        units: ms
+      - uuid: 2d91655c010448588fd46fe2c3c9d1af
+        name: spring.data.aggregate max time {#NAME} {#OPERATION}
+        type: ZABBIX_ACTIVE
+        key: spring.data.aggregate.max[{#NAME},{#OPERATION}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: e3d51ea74cf74d91bca6b12c7ee38f65
+        name: spring.data.aggregate average time (1 min) {#NAME} {#OPERATION}
+        type: ZABBIX_ACTIVE
+        key: spring.data.aggregate.avg1[{#NAME},{#OPERATION}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: b4ef5cf60b9c4502bc34fcfc18a5eb3f
+        name: spring.data.aggregate average time (5 min) {#NAME} {#OPERATION}
+        type: ZABBIX_ACTIVE
+        key: spring.data.aggregate.avg5[{#NAME},{#OPERATION}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: f0e8be5648b148d0b226462ae033198a
+        name: spring.data.aggregate average time (15 min) {#NAME} {#OPERATION}
+        type: ZABBIX_ACTIVE
+        key: spring.data.aggregate.avg15[{#NAME},{#OPERATION}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 13d36c90aefd4027988c5bb87a60d373
+        name: spring.data.aggregate peak threads {#NAME} {#OPERATION}
+        type: ZABBIX_ACTIVE
+        key: spring.data.aggregate.threads[{#NAME},{#OPERATION}]
+        history: 10d
