@@ -30,6 +30,7 @@ import com.jitlogic.zorka.instrument.db.DbMetrics;
 import com.jitlogic.zorka.instrument.db.DbOperations;
 import com.jitlogic.zorka.instrument.db.DbParams;
 import com.jitlogic.zorka.instrument.db.DbSystems;
+import com.jitlogic.zorka.instrument.db.TemplateSlot;
 
 import java.util.Map;
 
@@ -100,7 +101,7 @@ final class Neo4jProbes {
     private final boolean params;
 
     /** The outermost template operation running on this thread. */
-    private final ThreadLocal<String> template = new ThreadLocal<String>();
+    private final TemplateSlot template = new TemplateSlot();
 
     /** Generation A: the query this thread is sending. */
     private final ThreadLocal<Object> sending = new ThreadLocal<Object>();
@@ -143,17 +144,9 @@ final class Neo4jProbes {
         return spy.instrument("NEO4J_SPRING_DATA")
             .include(spy.byAnyInterfaceAndMethod(TEMPLATE, TEMPLATE_METHODS))
             .guard(GUARD_TEMPLATE)
-            .onEnter(spy.get(TEMPLATE_OPERATION, ".CTX", "methodName"), (SpyProcessor) rec -> {
-                template.set((String) rec.get(TEMPLATE_OPERATION));
-                return rec;
-            })
-            .onReturn((SpyProcessor) this::leaveTemplate)
-            .onError((SpyProcessor) this::leaveTemplate);
-    }
-
-    private Map<String, Object> leaveTemplate(Map<String, Object> rec) {
-        template.remove();
-        return rec;
+            .onEnter(spy.get(TEMPLATE_OPERATION, ".CTX", "methodName"), template.enter(TEMPLATE_OPERATION))
+            .onReturn(template.leave())
+            .onError(template.leave());
     }
 
     private SpyDefinition slotA() {
