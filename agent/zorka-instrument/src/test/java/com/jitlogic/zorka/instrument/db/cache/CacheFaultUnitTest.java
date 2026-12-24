@@ -90,14 +90,9 @@ public class CacheFaultUnitTest extends CacheTestBase {
         assertNull(call("get", cache, "k"));
 
         IllegalStateException failure = new IllegalStateException("app");
-        try {
-            call("cacheable", "sync", cache, "k", (java.util.concurrent.Callable<?>) () -> {
-                throw failure;
-            });
-            fail("no exception");
-        } catch (IllegalStateException e) {
-            assertSame(failure, e);
-        }
+        assertThrowsSame(failure, "cacheable", "sync", cache, "k", (java.util.concurrent.Callable<?>) () -> {
+            throw failure;
+        });
         try {
             call("retrieveLoading", call("plainCache", "plain"), "k", (Supplier<Object>) () -> null);
             fail("no exception");

@@ -17,6 +17,7 @@
 package com.jitlogic.zorka.instrument.db.cache;
 
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
+import com.jitlogic.zorka.core.spy.ltracer.LTracer;
 import com.jitlogic.zorka.instrument.test.support.GaugeScrape;
 import org.junit.Test;
 
@@ -149,6 +150,25 @@ public class CacheModuleUnitTest extends CacheTestBase {
         }
         assertTrue(outer.numChildren() > 0);
         assertNoSecret(outer);
+    }
+
+    @Test
+    public void withoutTheTracerTheCallsAreCountedAndSetNoAttributes() {
+        start("tracer", "no");
+        Object cache = call("mapCache", "map");
+
+        traced(() -> {
+            getsAreCounted(cache, "map");
+            call("evict", cache, "k");
+            // no Span is emitted with the tracer off even when attributes are set: they show on the thread's record
+            TraceRecord current = ((LTracer) f.agent().getTracer()).getLtHandler().realTop();
+            assertNull(attr(current, "cache.name"));
+            assertNull(attr(current, "cache.result"));
+            return null;
+        });
+
+        assertCounts("map", 2, 2, 1, 1, 0);
+        assertEquals(0, spanCount());
     }
 
     private void assertNoSecret(TraceRecord record) {

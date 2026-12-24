@@ -107,6 +107,13 @@ public abstract class CacheTestBase {
         }
     }
 
+    /** The Spans emitted since the start. */
+    protected int spanCount() {
+        synchronized (out) {
+            return out.size();
+        }
+    }
+
     protected Object attr(TraceRecord r, String name) {
         return r.getAttr(f.symbols().symbolId(name));
     }

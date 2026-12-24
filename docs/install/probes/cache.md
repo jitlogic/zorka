@@ -63,6 +63,7 @@ The labels are bounded: cache names come from the configuration and the annotati
 ## Limits
 
 - A loader call of the application's own (`get(key, Callable)` or `retrieve(key, Supplier)` outside `@Cacheable`) is not counted and sets no attribute: the loader is the caller's lambda, so a miss cannot be seen.
+- Spring Framework 6.0 only (Boot 3.0 and 3.1): a loader call of the application's own (`get(key, Callable)`) made directly in the body of a `@Cacheable` method counts as a `hit`, also when its loader ran, if Spring runs that method without its cache handling: while the cache aspect is not yet initialized (calls during the start of the context), or when the method has no cache operations. From Framework 6.1 on such a call is not counted, like any other of its kind.
 - A `retrieve` whose future is still pending when it returns is not counted (a `RedisCache` with asynchronous reads): the agent registers no callback on the application's futures.
 - `ConcurrentMapCache.retrieve(key, Supplier)` runs the loader on a `ForkJoinPool` thread, so `@Cacheable(sync = true)` with a `CompletableFuture` on it is normally pending and not counted; when the future is nevertheless done at return, a load counts as a hit.
 - The native APIs of in-process caches (Caffeine, JCache, Ehcache 3, cache2k) used without the Spring `Cache` abstraction are not seen, nor are methods outside the interface, such as `RedisCache.clear(String pattern)`.
