@@ -29,6 +29,7 @@ import javax.management.openmbean.TabularData;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.io.Writer;
+import java.lang.reflect.Array;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -298,7 +299,7 @@ public final class ObjectInspector {
             }
             return ret;
         } else if (obj.getClass().isArray()) {
-            int len = ((Object[]) obj).length;
+            int len = Array.getLength(obj);
             List<Integer> ret = new ArrayList<Integer>(len + 2);
             for (int i = 0; i < len; i++) {
                 ret.add(i);

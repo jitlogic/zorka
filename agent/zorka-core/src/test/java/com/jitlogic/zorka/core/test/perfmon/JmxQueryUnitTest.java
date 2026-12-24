@@ -138,6 +138,39 @@ public class JmxQueryUnitTest extends ZorkaFixture {
     }
 
 
+    @Test
+    public void testListPrimitiveArrayAttrElements() throws Exception {
+        testMbs.registerMBean(new PrimArrJmx(new int[]{5, 6, 7}), new ObjectName("test:type=PrimArr,name=arr"));
+        QueryLister lister = new QueryLister(mBeanServerRegistry,
+                new QueryDef("test", "test:type=PrimArr,*", "name").get("Values").listAs("*", "Idx"));
+
+        List<QueryResult> results = lister.list();
+
+        Assert.assertEquals(3, results.size());
+        Assert.assertEquals(5, results.get(0).getValue());
+        Assert.assertEquals(7, results.get(2).getValue());
+    }
+
+
+    public interface PrimArrJmxMBean {
+        int[] getValues();
+    }
+
+
+    public static class PrimArrJmx implements PrimArrJmxMBean {
+        private final int[] values;
+
+        public PrimArrJmx(int[] values) {
+            this.values = values;
+        }
+
+        @Override
+        public int[] getValues() {
+            return values;
+        }
+    }
+
+
     private TestJmx makeTestJmx(String name, long nom, long div, String... md) throws Exception {
         TestJmx bean = new TestJmx();
 

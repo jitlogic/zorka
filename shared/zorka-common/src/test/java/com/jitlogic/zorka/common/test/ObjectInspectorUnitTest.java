@@ -135,6 +135,28 @@ public class ObjectInspectorUnitTest extends CommonFixture {
 
 
     @Test
+    public void testListIntArray() {
+        int[] array = {1, 2, 3};
+
+        assertEquals(Arrays.asList(0, 1, 2), ObjectInspector.list(array));
+    }
+
+
+    @Test
+    public void testListBooleanArray() {
+        boolean[] array = {true, false, true};
+
+        assertEquals(Arrays.asList(0, 1, 2), ObjectInspector.list(array));
+    }
+
+
+    @Test
+    public void testListEmptyIntArray() {
+        assertEquals(Collections.emptyList(), ObjectInspector.list(new int[0]));
+    }
+
+
+    @Test
     public void testInspectMap() {
         Map<String, Integer> map = new HashMap<String, Integer>();
         map.put("a", 11);
