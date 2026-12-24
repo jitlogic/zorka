@@ -51,4 +51,15 @@ public abstract class RepositoryMethodInvoker {
             super(method, args -> body.call(), suspended);
         }
     }
+
+    /** An invoker of Spring Data Commons 3, which has one field more. */
+    public static class Version3MethodInvoker extends RepositoryFragmentMethodInvoker {
+
+        private final boolean returnsReactiveType;
+
+        public Version3MethodInvoker(Method method, Callable<?> body, boolean suspended, boolean returnsReactiveType) {
+            super(method, body, suspended);
+            this.returnsReactiveType = returnsReactiveType;
+        }
+    }
 }

@@ -65,7 +65,7 @@ public class SpringDataFaultUnitTest extends SpringDataTestBase {
         for (String name : probes()) {
             faulty.add(f.sdefs().get(name).mapProcessors(wrap::apply));
         }
-        assertEquals("Probes", 5, faulty.size());
+        assertEquals("Probes", 6, faulty.size());
         f.agent().getSpyLib().add(faulty.toArray(new SpyDefinition[0]));
 
         assertEquals(expected, outcomes());

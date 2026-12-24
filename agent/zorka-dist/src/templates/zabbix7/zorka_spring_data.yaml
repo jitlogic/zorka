@@ -1,4 +1,4 @@
-# Zorka agent templates for Zabbix 7.0: Zabbix families spring.data.repository, spring.data.aggregate (Probe Group spring.data).
+# Zorka agent templates for Zabbix 7.0: Zabbix families spring.data.repository, spring.data.repository.reactive, spring.data.aggregate (Probe Group spring.data).
 zabbix_export:
   version: '7.0'
   template_groups:
@@ -8,7 +8,7 @@ zabbix_export:
   - uuid: 8e1a7dd374a94b0fa0b1833146adf580
     template: Zorka spring.data
     name: Zorka spring.data
-    description: 'Spring Data repository calls and Data JDBC aggregate operations: Zabbix families spring.data.repository, spring.data.aggregate. Passive checks: link either this template or "Zorka spring.data active", never both.'
+    description: 'Spring Data repository calls, reactive invocations and Data JDBC aggregate operations: Zabbix families spring.data.repository, spring.data.repository.reactive, spring.data.aggregate. Passive checks: link either this template or "Zorka spring.data active", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -93,6 +93,10 @@ zabbix_export:
     - uuid: 095a1a24fb8143d1a8b7ee0cc8362afc
       name: spring.data.aggregate peak threads
       key: spring.data.aggregate.threads[]
+      history: 10d
+    - uuid: 900a7be21a9b440bad8b5e38fdb63a3c
+      name: spring.data.repository.reactive invocations
+      key: spring.data.repository.reactive.count[]
       history: 10d
     discovery_rules:
     - uuid: dd2b748c36cc42b2b535fd884e555a20
@@ -191,10 +195,21 @@ zabbix_export:
         name: spring.data.aggregate peak threads {#NAME} {#OPERATION}
         key: spring.data.aggregate.threads[{#NAME},{#OPERATION}]
         history: 10d
+    - uuid: ff8e2a20270d419bbae07120cf895877
+      name: spring.data.repository.reactive discovery
+      key: spring.data.repository.reactive.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of spring.data.repository.reactive: spring.data.repository.name, spring.data.repository.method.'
+      item_prototypes:
+      - uuid: 728a2747dbf6432890eb0ffce1882439
+        name: spring.data.repository.reactive invocations {#NAME} {#METHOD}
+        key: spring.data.repository.reactive.count[{#NAME},{#METHOD}]
+        history: 10d
   - uuid: f1e591d990df4de68210269694de26de
     template: Zorka spring.data active
     name: Zorka spring.data active
-    description: 'Spring Data repository calls and Data JDBC aggregate operations: Zabbix families spring.data.repository, spring.data.aggregate. Active checks: link either this template or "Zorka spring.data", never both.'
+    description: 'Spring Data repository calls, reactive invocations and Data JDBC aggregate operations: Zabbix families spring.data.repository, spring.data.repository.reactive, spring.data.aggregate. Active checks: link either this template or "Zorka spring.data", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -295,6 +310,11 @@ zabbix_export:
       name: spring.data.aggregate peak threads
       type: ZABBIX_ACTIVE
       key: spring.data.aggregate.threads[]
+      history: 10d
+    - uuid: 2f66507af4fd4ccaad661ea7581d4280
+      name: spring.data.repository.reactive invocations
+      type: ZABBIX_ACTIVE
+      key: spring.data.repository.reactive.count[]
       history: 10d
     discovery_rules:
     - uuid: 7010f5493fb64b1fb01a6bf9ad485641
@@ -410,4 +430,17 @@ zabbix_export:
         name: spring.data.aggregate peak threads {#NAME} {#OPERATION}
         type: ZABBIX_ACTIVE
         key: spring.data.aggregate.threads[{#NAME},{#OPERATION}]
+        history: 10d
+    - uuid: df617705e67d4b1fa9b69eb842ae54f5
+      name: spring.data.repository.reactive discovery
+      type: ZABBIX_ACTIVE
+      key: spring.data.repository.reactive.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of spring.data.repository.reactive: spring.data.repository.name, spring.data.repository.method.'
+      item_prototypes:
+      - uuid: 18dfff3244f34ab698c4b8eedcefc355
+        name: spring.data.repository.reactive invocations {#NAME} {#METHOD}
+        type: ZABBIX_ACTIVE
+        key: spring.data.repository.reactive.count[{#NAME},{#METHOD}]
         history: 10d

@@ -322,6 +322,8 @@ Zorka 3.0.0 (unreleased)
   `spring.data.repository.invocation.duration`; Data JDBC aggregate operations
   (`spring.data.aggregate.operation.duration`) and the repository of a Data REST request on its server Span; new Zabbix
   template `zorka_spring_data.yaml`;
+* `spring.data`: calls of reactive repository methods are counted per repository and method
+  (`spring.data.repository.reactive.invocations`, Zabbix family `spring.data.repository.reactive`), without a Span;
 * a Span no longer holds more records than `tracer.max.trace.records` after traced calls nested outside any trace (it
   held up to the depth of the nesting more), nor fewer after a dropped Span;
 * new Module `libs/resilience4j` in Probe Group `resilience` (Resilience4j 2.0.2 to 2.4.0): every synchronous call through a

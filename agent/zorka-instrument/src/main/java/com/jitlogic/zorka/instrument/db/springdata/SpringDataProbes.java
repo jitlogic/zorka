@@ -30,7 +30,6 @@ import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.db.jdbc.JdbcModule;
 import com.jitlogic.zorka.instrument.http.HttpModule;
 
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -41,8 +40,8 @@ import java.util.List;
  * <ul>
  *   <li>{@code SD_REPOSITORY}: a repository call, from its proxy to the query or the method of a fragment that does the
  *       work: a {@code db} Span around the Spans of the store, and a record of the metric. A reactive call returns
- *       before its store work runs and is left out entirely. The transaction around a CRUD method is begun and
- *       committed outside of it.</li>
+ *       before its store work runs and has neither; {@link SpringDataReactiveProbes} count it. The transaction around
+ *       a CRUD method is begun and committed outside of it.</li>
  *   <li>{@code SD_QUERY_KIND}: the query object run by a call of a query method: how the query was given.</li>
  *   <li>{@code SD_AGGREGATE}, {@code SD_AGGREGATE_ARG2}: the outermost operation of Data JDBC's aggregate template on the
  *       thread (guard {@value #GUARD_AGGREGATE}): its name and entity on the Span around it and on the JDBC Spans inside
@@ -60,8 +59,8 @@ final class SpringDataProbes {
 
     private static final String SUPPORT = "org.springframework.data.repository.core.support.";
 
-    private static final String REPOSITORY_NAME = "spring.data.repository.name";
-    private static final String REPOSITORY_METHOD = "spring.data.repository.method";
+    static final String REPOSITORY_NAME = "spring.data.repository.name";
+    static final String REPOSITORY_METHOD = "spring.data.repository.method";
     private static final String QUERY_KIND = "spring.data.query.kind";
 
     private static final String AGGREGATE_OPERATION = "spring.data.aggregate.operation";
@@ -81,10 +80,10 @@ final class SpringDataProbes {
     private static final String PENDING = "pending";
     private static final String DONE = "done";
 
-    private static final String THIS = "THIS";
+    static final String THIS = "THIS";
     private static final String ERR = "ERR";
-    private static final String REPOSITORY = "SD_REPOSITORY";
-    private static final String METHOD = "SD_METHOD";
+    static final String REPOSITORY = "SD_REPOSITORY";
+    static final String METHOD = "SD_METHOD";
     private static final String FUNCTION = "SD_FUNCTION";
     private static final String KIND = "SD_KIND";
     private static final String OUTER = "SD_OUTER";
@@ -147,8 +146,13 @@ final class SpringDataProbes {
             .onReturn(exit.toArray(new SpyDefArg[0]))
             .onError(error.toArray(new SpyDefArg[0]))
             .onSubmit(spy.callStats(metric, "T", REPOSITORY, METHOD))
-            .include(spy.byMethod(0, SUPPORT + "RepositoryMethodInvoker", "invoke", null, "java.lang.Class",
-                SUPPORT + "RepositoryInvocationMulticaster", "java.lang.Object[]", Spy.SM_NOARGS)));
+            .include(invocation(spy)));
+    }
+
+    /** One invocation of a repository method: arg 0 of the record is the invoker, arg 1 the repository interface. */
+    static SpyMatcher invocation(Spy spy) {
+        return spy.byMethod(0, SUPPORT + "RepositoryMethodInvoker", "invoke", null, "java.lang.Class",
+            SUPPORT + "RepositoryInvocationMulticaster", "java.lang.Object[]", Spy.SM_NOARGS);
     }
 
     /** Needs the Spans of {@link #repositories}. */
@@ -236,15 +240,11 @@ final class SpringDataProbes {
                 return null;
             }
             Object repository = rec.get(REPOSITORY);
-            Object method = dyn.field(invoker, "method");
-            String methodName = method instanceof Method ? ((Method) method).getName() : null;
-            if (repository instanceof Class) {
-                Class<?> type = (Class<?>) repository;
-                rec.put(REPOSITORY, type.getSimpleName());
-                rec.put(FUNCTION, methodName != null ? type.getName() + "." + methodName : null);
-            } else {
-                rec.put(REPOSITORY, null);
+            String methodName = kinds.method(invoker);
+            if (repository instanceof Class && methodName != null) {
+                rec.put(FUNCTION, ((Class<?>) repository).getName() + "." + methodName);
             }
+            rec.put(REPOSITORY, RepositoryKinds.name(repository));
             rec.put(METHOD, methodName);
             rec.put(KIND, kinds.fragment(invoker) ? RepositoryKinds.FRAGMENT : null);
             return rec;

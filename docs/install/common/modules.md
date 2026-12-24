@@ -239,8 +239,9 @@ options: [r2dbc](../probes/r2dbc.md);
 metrics, with gauges of Jedis pools (Probe Group `redis`); Module Triggers: `io.lettuce.core`, `redis.clients.jedis`,
 `org.springframework.data.redis`; options: [redis](../probes/redis.md);
 
-* `db/springdata` - Spring Data: a `db` Span and a duration per synchronous repository call of any store, Data JDBC
-aggregate operations, the repository of a Data REST request (Probe Group `spring.data`), creates `jdbc` and `http`;
+* `db/springdata` - Spring Data: a `db` Span and a duration per synchronous repository call of any store, a count of
+reactive repository calls, Data JDBC aggregate operations, the repository of a Data REST request (Probe Group
+`spring.data`), creates `jdbc` and `http`;
 Module Triggers: `org.springframework.data.repository`, `org.springframework.data.jdbc.core`,
 `org.springframework.data.rest.webmvc`; options: [spring.data](../probes/spring.data.md);
 

@@ -19,9 +19,11 @@ package com.jitlogic.zorka.instrument.db.springdata;
 import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.instrument.TypeCheck;
 
+import java.lang.reflect.Method;
+
 /**
- * What kind of repository method an invocation runs, from the objects of Spring Data Commons 3.0 to 4.2. No class is
- * loaded; the answers are kept with the checked classes.
+ * Which repository method an invocation runs and of what kind, from the objects of Spring Data Commons 3.0 to 4.2. No
+ * class is loaded; the answers are kept with the checked classes.
  */
 final class RepositoryKinds {
 
@@ -69,6 +71,17 @@ final class RepositoryKinds {
         }
         Object type = dyn.field(invoker, "returnedType");
         return type instanceof Class && reactiveTypes.get((Class<?>) type);
+    }
+
+    /** @return the simple name of a repository interface; null for what is no class */
+    static String name(Object repository) {
+        return repository instanceof Class ? ((Class<?>) repository).getSimpleName() : null;
+    }
+
+    /** @return the name of the method a {@code RepositoryMethodInvoker} runs; null when it cannot be read */
+    String method(Object invoker) {
+        Object method = dyn.field(invoker, "method");
+        return method instanceof Method ? ((Method) method).getName() : null;
     }
 
     /** @return true when the {@code RepositoryMethodInvoker} runs a method of a fragment, not a query */

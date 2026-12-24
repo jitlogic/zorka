@@ -259,6 +259,7 @@ spring.application.availability
 spring.health.status
 spring.health.check.duration
 spring.data.repository.invocation.duration
+spring.data.repository.reactive.invocations
 spring.data.aggregate.operation.duration
 breaker.calls
 breaker.transitions
@@ -352,6 +353,7 @@ spring.application.availability
 spring.health.status
 spring.health.check.duration
 spring.data.repository
+spring.data.repository.reactive
 spring.data.aggregate
 breaker.calls
 breaker.transitions

@@ -147,7 +147,7 @@ public class SpringDataRepositoryUnitTest extends SpringDataTestBase {
     }
 
     @Test
-    public void aReactiveCallLeavesNothing() {
+    public void aReactiveCallHasNoSpan() {
         start();
         for (String method : new String[]{"findLater", "findSuspended"}) {
             for (String query : new String[]{null, "PartTreeJpaQuery"}) {

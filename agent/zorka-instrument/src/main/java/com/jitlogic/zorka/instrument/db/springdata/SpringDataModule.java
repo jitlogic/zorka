@@ -25,9 +25,10 @@ import com.jitlogic.zorka.instrument.http.HttpModule;
 
 /**
  * Spring Data of any store (Module {@code db/springdata}, Probe Group {@code spring.data}): a {@code db} Span and a
- * call of {@code spring.data.repository.invocation.duration} per synchronous repository call, the operation and entity
- * of Data JDBC's aggregate template with a metric of its own, and the repository and entity of a Data REST request on
- * its HTTP server Span. No {@code RepositoryMethodInvocationListener} is registered.
+ * call of {@code spring.data.repository.invocation.duration} per synchronous repository call, a count of
+ * {@code spring.data.repository.reactive.invocations} per reactive one (no Span), the operation and entity of Data
+ * JDBC's aggregate template with a metric of its own, and the repository and entity of a Data REST request on its HTTP
+ * server Span. No {@code RepositoryMethodInvocationListener} is registered.
  *
  * <p>With tracing off only the metrics are left.</p>
  */
@@ -42,8 +43,10 @@ public class SpringDataModule extends AgentModule {
         JdbcModule jdbc = ctx.require(JdbcModule.class);
         boolean trace = ctx.require(TracerModule.class).traceEnabled();
         ProbeGroup group = ctx.group(GROUP);
-        probes = new SpringDataProbes(ctx, group, new RepositoryKinds(ctx.dyn()), jdbc);
+        RepositoryKinds kinds = new RepositoryKinds(ctx.dyn());
+        probes = new SpringDataProbes(ctx, group, kinds, jdbc);
         probes.repositories();
+        new SpringDataReactiveProbes(ctx, group, kinds).register();
         if (trace) {
             probes.queryKinds();
             probes.rest(ctx.require(HttpModule.class));

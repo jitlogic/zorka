@@ -21,6 +21,7 @@ metric call spring.data.aggregate.operation.duration unit=s zabbix=spring.data.a
 metric call spring.data.repository.invocation.duration unit=s zabbix=spring.data.repository labels=spring.data.repository.name,spring.data.repository.method group=spring.data
 metric counter db.client.connection.timeouts unit={timeout} zabbix=db.client.connection.timeouts labels=db.client.connection.pool.name group=jdbc.pool
 metric counter db.client.response.returned_rows unit={row} zabbix=db.client.returned_rows labels=db.system.name,db.namespace group=jdbc.rows
+metric counter spring.data.repository.reactive.invocations unit={invocation} zabbix=spring.data.repository.reactive labels=spring.data.repository.name,spring.data.repository.method group=spring.data
 metric gauge db.client.connection.count unit={connection} zabbix=- labels=db.client.connection.pool.name,db.client.connection.state group=jdbc.pool
 metric gauge db.client.connection.count unit={connection} zabbix=- labels=db.client.connection.pool.name,db.client.connection.state group=jdbc.pool
 metric gauge db.client.connection.count unit={connection} zabbix=- labels=db.client.connection.pool.name,db.client.connection.state group=jdbc.pool
@@ -298,6 +299,15 @@ sdef SD_QUERY_KIND probe ENTER SpyArgProbe(THIS, 0)
 sdef SD_QUERY_KIND probe ENTER SpyTimeProbe(T1)
 sdef SD_QUERY_KIND probe ERROR SpyTimeProbe(T2)
 sdef SD_QUERY_KIND probe RETURN SpyTimeProbe(T2)
+sdef SD_REACTIVE_REPOSITORY chain ENTER: custom | CountProcessor{labelFields=["SD_REPOSITORY", "SD_METHOD"]}
+sdef SD_REACTIVE_REPOSITORY chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef SD_REACTIVE_REPOSITORY group spring.data
+sdef SD_REACTIVE_REPOSITORY match 500: org.springframework.data.repository.core.support.RepositoryMethodInvoker/invoke  (Ljava/lang/Class;Lorg/springframework/data/repository/core/support/RepositoryInvocationMulticaster;[Ljava/lang/Object;)**, [a=0x0000,f=0x0019]
+sdef SD_REACTIVE_REPOSITORY probe ENTER SpyArgProbe(SD_REPOSITORY, 1)
+sdef SD_REACTIVE_REPOSITORY probe ENTER SpyArgProbe(THIS, 0)
+sdef SD_REACTIVE_REPOSITORY probe ENTER SpyTimeProbe(T1)
+sdef SD_REACTIVE_REPOSITORY probe ERROR SpyTimeProbe(T2)
+sdef SD_REACTIVE_REPOSITORY probe RETURN SpyTimeProbe(T2)
 sdef SD_REPOSITORY chain ENTER: custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | TraceAttrProcessor{attrs={}, traceId="<null>", type=2} | InjectContextProcessor{carrierField=null, logged=false, spanKind=7340032} | TraceAttrProcessor{attrs={"spring.data.repository.name"="SD_REPOSITORY"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"spring.data.repository.method"="SD_METHOD"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"code.function.name"="SD_FUNCTION"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"spring.data.query.kind"="SD_KIND"}, traceId="<null>", type=1} | custom | custom
 sdef SD_REPOSITORY chain ERROR: custom | TraceAttrProcessor{attrs={"spring.data.statement.count"="SD_STATEMENTS"}, traceId="<null>", type=1} | StringFormatProcessor{dstField="ERROR_TYPE", expr="${ERR.class.name}", len=-1} | TraceFlagsProcessor{checkField=null, flags=4098, traceId="<null>"} | TraceAttrProcessor{attrs={"error.type"="ERROR_TYPE"}, traceId="<null>", type=1}
 sdef SD_REPOSITORY chain RETURN: custom | TraceAttrProcessor{attrs={"spring.data.statement.count"="SD_STATEMENTS"}, traceId="<null>", type=1}

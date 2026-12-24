@@ -535,6 +535,8 @@ own and are not listed here.
 
 * `spring.data.repository.invocation.duration`: duration of synchronous Spring Data repository calls (seconds), per `spring.data.repository.name` and `spring.data.repository.method` (a call metric with `error.type`; Zabbix family `spring.data.repository`).
 
+* `spring.data.repository.reactive.invocations`: calls of reactive Spring Data repository methods (`{invocation}`), per `spring.data.repository.name` and `spring.data.repository.method` (a counter; Zabbix family `spring.data.repository.reactive`). OpenTelemetry has no convention for it.
+
 * `spring.data.aggregate.operation.duration`: duration of the outermost Data JDBC aggregate operations (seconds), per `spring.data.entity.name` and `spring.data.aggregate.operation` (a call metric with `error.type`; Zabbix family `spring.data.aggregate`).
 
 * `breaker.calls`: calls offered to a circuit breaker (`{call}`), per `breaker.system`, `breaker.name` and `breaker.outcome` (a counter; Zabbix family `breaker.calls`).
@@ -718,6 +720,8 @@ own and are not listed here.
 * `spring.health.check.duration`: keys of `spring.health.check.duration`: `spring.health.check.duration.calls|errors|time|max|avg1|avg5|avg15|threads[<contributor>]` and `spring.health.check.duration.discovery` (macro `{#CONTRIBUTOR}`); template `zorka_spring_lifecycle.yaml`.
 
 * `spring.data.repository`: keys of `spring.data.repository.invocation.duration`: `spring.data.repository.calls|errors|time|max|avg1|avg5|avg15|threads[<repository>,<method>]` and `spring.data.repository.discovery` (macros `{#NAME}`, `{#METHOD}`); template `zorka_spring_data.yaml`.
+
+* `spring.data.repository.reactive`: keys of `spring.data.repository.reactive.invocations` (a counter): `spring.data.repository.reactive.count[<repository>,<method>]` and `spring.data.repository.reactive.discovery` (macros `{#NAME}`, `{#METHOD}`); template `zorka_spring_data.yaml`.
 
 * `spring.data.aggregate`: keys of `spring.data.aggregate.operation.duration`: `spring.data.aggregate.calls|errors|time|max|avg1|avg5|avg15|threads[<entity>,<operation>]` and `spring.data.aggregate.discovery` (macros `{#NAME}`, `{#OPERATION}`); template `zorka_spring_data.yaml`.
 
