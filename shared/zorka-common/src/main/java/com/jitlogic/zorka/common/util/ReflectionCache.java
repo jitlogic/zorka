@@ -436,38 +436,55 @@ public final class ReflectionCache {
         return miss();
     }
 
+    /**
+     * A class whose declared methods cannot be listed (a signature of one of them names a missing type, as of an
+     * optional library) is left out; the lookup fails only when no other class or interface has the method.
+     */
     private Entry findMethods(Class<?> clazz, String name, int arity) {
         String what = "method " + name + "/" + arity;
         List<Method> out = new ArrayList<Method>();
         Set<String> seen = new HashSet<String>();
+        LinkageError unread = null;
+        Set<Class<?>> skipped = new HashSet<Class<?>>(); // each is tried once: the JDK looks the type up again
         try {
             for (Class<?> t : supertypes(clazz)) {
                 if (openType(t)) {
-                    collect(t, name, arity, true, out, seen);
-                }
-            }
-        } catch (LinkageError e) {
-            return linkage(clazz, what, e);
-        }
-        String failure = null;
-        try {
-            for (Class<?> t = clazz; t != null; t = t.getSuperclass()) {
-                List<Method> found = new ArrayList<Method>();
-                collect(t, name, arity, false, found, seen);
-                for (Method m : found) {
-                    String err = makeAccessible(m);
-                    if (err == null) {
-                        out.add(m);
-                    } else if (failure == null) {
-                        failure = err;
+                    try {
+                        collect(t, name, arity, true, out, seen);
+                    } catch (LinkageError e) {
+                        unread = e;
+                        skipped.add(t);
                     }
                 }
             }
         } catch (LinkageError e) {
             return linkage(clazz, what, e);
         }
+        String failure = null;
+        for (Class<?> t = clazz; t != null; t = t.getSuperclass()) {
+            List<Method> found = new ArrayList<Method>();
+            if (skipped.contains(t)) {
+                continue;
+            }
+            try {
+                collect(t, name, arity, false, found, seen);
+            } catch (LinkageError e) {
+                unread = e;
+            }
+            for (Method m : found) {
+                String err = makeAccessible(m);
+                if (err == null) {
+                    out.add(m);
+                } else if (failure == null) {
+                    failure = err;
+                }
+            }
+        }
         if (!out.isEmpty()) {
             return new Entry(out.toArray(new Method[0]), null, null, null);
+        }
+        if (unread != null) {
+            return linkage(clazz, what, unread);
         }
         return failure != null ? inaccessible(clazz, what, failure) : miss();
     }

@@ -185,6 +185,12 @@ class name prefixes of the common drivers and pools; replaces `sql`, `jdbc/db2`,
 * `db/cache` - hits, misses and writes of Spring caches, per cache (Probe Group `cache`); Module Trigger:
 `org.springframework.cache.`; options: [Cache](../probes/cache.md);
 
+* `db/hazelcast` - a `db` Span and the metric `db.client.operation.duration` per map operation of a Hazelcast client
+(Probe Group `hazelcast`); Module Trigger: `com.hazelcast.client`; options: [Hazelcast](../probes/hazelcast.md);
+
+* `db/infinispan` - the same per `RemoteCache` operation of the Infinispan Hot Rod client (Probe Group `infinispan`);
+Module Trigger: `org.infinispan.client.hotrod`; options: [Infinispan](../probes/infinispan.md);
+
 * `ldap` - JNDI LDAP client tracing; Module Triggers: `javax.naming.directory.InitialDirContext`,
 `javax.naming.spi.NamingManager`; options: [LDAP](../probes/ldap.md);
 

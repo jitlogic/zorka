@@ -15,6 +15,8 @@ import com.jitlogic.zorka.instrument.apache.HttpClientModule;
 import com.jitlogic.zorka.instrument.apache.TomcatModule;
 import com.jitlogic.zorka.instrument.db.cache.CacheModule;
 import com.jitlogic.zorka.instrument.db.cassandra.CassandraModule;
+import com.jitlogic.zorka.instrument.db.hazelcast.HazelcastModule;
+import com.jitlogic.zorka.instrument.db.infinispan.InfinispanModule;
 import com.jitlogic.zorka.instrument.db.jdbc.JdbcModule;
 import com.jitlogic.zorka.instrument.ejb.EjbModule;
 import com.jitlogic.zorka.instrument.http.HttpModule;
@@ -85,6 +87,8 @@ public final class BuiltinModules {
             ModuleCatalog.entry("apache/tomcat", "com.jitlogic.zorka.instrument.apache.TomcatModule", ctx -> new TomcatModule(ctx), "org.apache.tomcat"),
             ModuleCatalog.entry("db/cache", "com.jitlogic.zorka.instrument.db.cache.CacheModule", ctx -> new CacheModule(ctx), "org.springframework.cache."),
             ModuleCatalog.entry("db/cassandra", "com.jitlogic.zorka.instrument.db.cassandra.CassandraModule", ctx -> new CassandraModule(ctx), "com.datastax.oss.driver", "org.springframework.data.cassandra"),
+            ModuleCatalog.entry("db/hazelcast", "com.jitlogic.zorka.instrument.db.hazelcast.HazelcastModule", ctx -> new HazelcastModule(ctx), "com.hazelcast.client"),
+            ModuleCatalog.entry("db/infinispan", "com.jitlogic.zorka.instrument.db.infinispan.InfinispanModule", ctx -> new InfinispanModule(ctx), "org.infinispan.client.hotrod"),
             ModuleCatalog.entry("ejb", "com.jitlogic.zorka.instrument.ejb.EjbModule", ctx -> new EjbModule(ctx)),
             ModuleCatalog.entry("http", "com.jitlogic.zorka.instrument.http.HttpModule", ctx -> new HttpModule(ctx), "javax.servlet", "jakarta.servlet"),
             ModuleCatalog.entry("http/jdk-client", "com.jitlogic.zorka.instrument.http.JdkClientModule", ctx -> new JdkClientModule(ctx), "sun.net.www.protocol.http.HttpURLConnection", "jdk.internal.net.http.HttpClientImpl", "sun.net.www.protocol.https.AbstractDelegateHttpsURLConnection"),

@@ -223,6 +223,10 @@ Zorka 3.0.0 (unreleased)
   `hit`, `miss`) and writes by operation (`cache.operations`: `put`, `evict`, `clear`) of every Spring `Cache`
   (`@Cacheable` and direct calls), per cache, with `cache.name` and `cache.result` on the current Span; keys and values
   are never read; new Zabbix template `zorka_cache.yaml`;
+* new Probe Groups `hazelcast` (Module `db/hazelcast`, Hazelcast client 5.1.7 to 5.7.0) and `infinispan` (Module
+  `db/infinispan`, Hot Rod client 14 to 16), keys `hazelcast.instrument` and `infinispan.instrument`, default yes: one
+  `db` Span (an Async Span for single-key async methods) and one `db.client.operation.duration` record per map or cache
+  operation; keys and values are never recorded;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

@@ -48,6 +48,8 @@ Group pages name this file as code (`docs/UNSUPPORTED_BACKENDS.md`) and do not l
 | Redis | `redis:8.12.2`, `redis@sha256:1a83f8503a70bf0197c8a1dbf96a12ade5954714e9170955cc6e9159431b7a71` | 2026-12-23, `DOCKER_CONFIG=$(mktemp -d) docker pull redis:8.12.2` (exit 0) | none |
 | MongoDB | `mongo:9.0.9`, `mongo@sha256:798193aa1672bb8afd04afd2d1cca5db88e9f2f4a269215e984fbb9ecebcdee5` | 2026-12-23, `DOCKER_CONFIG=$(mktemp -d) docker pull mongo:9.0.9` (exit 0) | none |
 | Apache Cassandra | `cassandra:5.0.9`, `cassandra@sha256:f65a731d1f9cb554205ef5af05ee62b7607076b4b63e4606f52319e84b53db6f` | 2026-12-23, `DOCKER_CONFIG=$(mktemp -d) docker pull cassandra:5.0.9` (exit 0) | none |
+| Hazelcast | `hazelcast/hazelcast:5.7.0`, `hazelcast/hazelcast@sha256:f086bf0ecb23fcb2e9a516e337e51018156b89df41543ab768b8468ab281ad67` | 2026-12-23, `DOCKER_CONFIG=$(mktemp -d) docker pull hazelcast/hazelcast:5.7.0` (exit 0) | none (the community image needs no licence key) |
+| Infinispan Server | `infinispan/server:16.3.3`, `infinispan/server@sha256:fa558bab7c2f83d9a6bcc0ed88281f45850d4bf66b4aa5fa1051dbd12e23c52c` | 2026-12-23, `DOCKER_CONFIG=$(mktemp -d) docker pull infinispan/server:16.3.3` (exit 0) | none (the e2e stack sets `USER` and `PASS`, an account of the server, not a login) |
 
 Notes:
 

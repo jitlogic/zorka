@@ -3,10 +3,13 @@ package com.jitlogic.zorka.instrument.test.support;
 import com.jitlogic.zorka.core.AgentInstance;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.net.MalformedURLException;
+import java.net.URL;
 
 /**
  * Loads the classes of given packages child first, from the test class path, through the agent's class transformer,
@@ -20,12 +23,35 @@ public final class TransformingLoader extends ClassLoader {
 
     private final AgentInstance agent;
     private final String[] prefixes;
+    private final File first;
 
     /** @param prefixes package prefixes loaded here, e.g. {@code "io.grpc."} */
     public TransformingLoader(AgentInstance agent, String... prefixes) {
+        this(agent, (File) null, prefixes);
+    }
+
+    /**
+     * @param first    directory of class files that win over the test class path, for fakes of one version of a
+     *                 library that the test sources hold in another; may be null
+     * @param prefixes package prefixes loaded here
+     */
+    public TransformingLoader(AgentInstance agent, File first, String... prefixes) {
         super(TransformingLoader.class.getClassLoader());
         this.agent = agent;
+        this.first = first;
         this.prefixes = prefixes.clone();
+    }
+
+    @Override
+    public URL getResource(String name) {
+        if (first != null && new File(first, name).isFile()) {
+            try {
+                return new File(first, name).toURI().toURL();
+            } catch (MalformedURLException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        return super.getResource(name);
     }
 
     private boolean local(String name) {
@@ -67,7 +93,7 @@ public final class TransformingLoader extends ClassLoader {
     }
 
     private byte[] bytes(String resource) {
-        InputStream is = getParent().getResourceAsStream(resource);
+        InputStream is = getResourceAsStream(resource);
         if (is == null) {
             return null;
         }

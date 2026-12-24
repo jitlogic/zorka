@@ -220,6 +220,59 @@ public class DynClassLoadingUnitTest {
         assertEquals("the signature type is resolved once and the failure cached", 1, loader.requestsFor("missing.Type"));
     }
 
+    public interface Labelled {
+        String label();
+    }
+
+    /**
+     * public class fake.Partial extends fake.Fine implements Labelled { String label(); void foo(missing.Type) }: like
+     * a client class of which one method names a type of an absent optional library.
+     */
+    private static byte[] partialBytes() {
+        String labelled = Labelled.class.getName().replace('.', '/');
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        cw.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC | Opcodes.ACC_SUPER, "fake/Partial", null, "fake/Fine",
+                new String[]{labelled});
+
+        MethodVisitor init = cw.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "()V", null, null);
+        init.visitCode();
+        init.visitVarInsn(Opcodes.ALOAD, 0);
+        init.visitMethodInsn(Opcodes.INVOKESPECIAL, "fake/Fine", "<init>", "()V", false);
+        init.visitInsn(Opcodes.RETURN);
+        init.visitMaxs(0, 0);
+        init.visitEnd();
+
+        MethodVisitor label = cw.visitMethod(Opcodes.ACC_PUBLIC, "label", "()Ljava/lang/String;", null, null);
+        label.visitCode();
+        label.visitLdcInsn("partial");
+        label.visitInsn(Opcodes.ARETURN);
+        label.visitMaxs(0, 0);
+        label.visitEnd();
+
+        MethodVisitor foo = cw.visitMethod(Opcodes.ACC_PUBLIC, "foo", "(Lmissing/Type;)V", null, null);
+        foo.visitCode();
+        foo.visitInsn(Opcodes.RETURN);
+        foo.visitMaxs(0, 0);
+        foo.visitEnd();
+
+        cw.visitEnd();
+        return cw.toByteArray();
+    }
+
+    @Test
+    public void testMethodsOfReadableSupertypesAreCalledOnAClassWithMissingTypes() throws Exception {
+        RecordingClassLoader loader = new RecordingClassLoader(getClass().getClassLoader(), "missing.Type");
+        loader.define("fake.Fine", fineBytes());
+        Object partial = loader.define("fake.Partial", partialBytes()).getDeclaredConstructor().newInstance();
+
+        for (int i = 0; i < 3; i++) {
+            assertEquals("partial", dyn.call(partial, "label"));
+            assertEquals("fine", dyn.call(partial, "bar"));
+        }
+
+        assertTrue(warnings.toString(), warnings.isEmpty());
+    }
+
     @Test
     public void testClassWithResolvableSignaturesWorksThroughTheSameLoader() throws Exception {
         RecordingClassLoader loader = new RecordingClassLoader(getClass().getClassLoader(), "missing.Type");

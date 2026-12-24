@@ -1,0 +1,77 @@
+group infinispan optional=no enabled=yes
+metric call db.client.operation.duration unit=s zabbix=db.client labels=db.system.name,db.namespace,db.operation.name,db.collection.name,server.address group=infinispan
+requires tracer
+sdef ISPN_ASYNC chain ENTER: GetterProcessor{attrChain=["methodName"], dstField="db.operation.name", srcField=".CTX"} | custom
+sdef ISPN_ASYNC chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef ISPN_ASYNC group infinispan
+sdef ISPN_ASYNC guard infinispan
+sdef ISPN_ASYNC match 500: org.infinispan.client.hotrod.impl.DelegatingRemoteCache/(getAsync|putAsync|putIfAbsentAsync|replaceAsync|removeAsync|containsKeyAsync|getWithMetadataAsync|removeWithVersionAsync|replaceWithVersionAsync|computeAsync|computeIfAbsentAsync|computeIfPresentAsync|mergeAsync)  (**)Ljava/util/concurrent/CompletableFuture;, [a=0x0001,f=0x0019]
+sdef ISPN_ASYNC match 500: org.infinispan.client.hotrod.impl.InvalidatedNearRemoteCache/(getAsync|putAsync|putIfAbsentAsync|replaceAsync|removeAsync|containsKeyAsync|getWithMetadataAsync|removeWithVersionAsync|replaceWithVersionAsync|computeAsync|computeIfAbsentAsync|computeIfPresentAsync|mergeAsync)  (**)Ljava/util/concurrent/CompletableFuture;, [a=0x0001,f=0x0019]
+sdef ISPN_ASYNC match 500: org.infinispan.client.hotrod.impl.RemoteCacheImpl/(getAsync|putAsync|putIfAbsentAsync|replaceAsync|removeAsync|containsKeyAsync|getWithMetadataAsync|removeWithVersionAsync|replaceWithVersionAsync|computeAsync|computeIfAbsentAsync|computeIfPresentAsync|mergeAsync)  (**)Ljava/util/concurrent/CompletableFuture;, [a=0x0001,f=0x0019]
+sdef ISPN_ASYNC match 500: org.infinispan.client.hotrod.impl.RemoteCacheImpl/lambda(replace|remove|computew*)Async**  (**)**, [a=0x0000,f=0x0019]
+sdef ISPN_ASYNC match 500: org.infinispan.client.hotrod.impl.RemoteCacheSupport/(getAsync|putAsync|putIfAbsentAsync|replaceAsync|removeAsync|containsKeyAsync|getWithMetadataAsync|removeWithVersionAsync|replaceWithVersionAsync|computeAsync|computeIfAbsentAsync|computeIfPresentAsync|mergeAsync)  (**)Ljava/util/concurrent/CompletableFuture;, [a=0x0001,f=0x0019]
+sdef ISPN_ASYNC probe ENTER SpyArgProbe(THIS, 0)
+sdef ISPN_ASYNC probe ENTER SpyTimeProbe(T1)
+sdef ISPN_ASYNC probe ERROR SpyReturnProbe(ERR)
+sdef ISPN_ASYNC probe ERROR SpyTimeProbe(T2)
+sdef ISPN_ASYNC probe RETURN SpyTimeProbe(T2)
+sdef ISPN_BEGIN_14 chain RETURN: custom
+sdef ISPN_BEGIN_14 chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef ISPN_BEGIN_14 group infinispan
+sdef ISPN_BEGIN_14 match 500: org.infinispan.client.hotrod.impl.operations.HotRodOperation/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef ISPN_BEGIN_14 probe ENTER SpyTimeProbe(T1)
+sdef ISPN_BEGIN_14 probe ERROR SpyTimeProbe(T2)
+sdef ISPN_BEGIN_14 probe RETURN SpyArgProbe(THIS, 0)
+sdef ISPN_BEGIN_14 probe RETURN SpyTimeProbe(T2)
+sdef ISPN_BEGIN_15 chain ENTER: custom
+sdef ISPN_BEGIN_15 chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef ISPN_BEGIN_15 group infinispan
+sdef ISPN_BEGIN_15 match 500: org.infinispan.client.hotrod.impl.transport.netty.OperationDispatcher/execute  (Lorg/infinispan/client/hotrod/impl/operations/HotRodOperation;)**, [a=0x0001,f=0x0019]
+sdef ISPN_BEGIN_15 match 500: org.infinispan.client.hotrod.impl.transport.netty.OperationDispatcher/executeOnSingleAddress  (Lorg/infinispan/client/hotrod/impl/operations/HotRodOperation;Ljava/net/SocketAddress;)**, [a=0x0001,f=0x0019]
+sdef ISPN_BEGIN_15 probe ENTER SpyArgProbe(OP, 1)
+sdef ISPN_BEGIN_15 probe ENTER SpyTimeProbe(T1)
+sdef ISPN_BEGIN_15 probe ERROR SpyTimeProbe(T2)
+sdef ISPN_BEGIN_15 probe RETURN SpyTimeProbe(T2)
+sdef ISPN_DONE_14 chain ENTER: GetterProcessor{attrChain=["methodName"], dstField="METHOD", srcField=".CTX"} | custom
+sdef ISPN_DONE_14 chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef ISPN_DONE_14 group infinispan
+sdef ISPN_DONE_14 match 500: org.infinispan.client.hotrod.impl.operations.HotRodOperation/complete  (Ljava/lang/Object;)Z, [a=0x0000,f=0x0019]
+sdef ISPN_DONE_14 match 500: org.infinispan.client.hotrod.impl.operations.HotRodOperation/completeExceptionally  (Ljava/lang/Throwable;)Z, [a=0x0000,f=0x0019]
+sdef ISPN_DONE_14 probe ENTER SpyArgProbe(ARG, 1)
+sdef ISPN_DONE_14 probe ENTER SpyArgProbe(THIS, 0)
+sdef ISPN_DONE_14 probe ENTER SpyTimeProbe(T1)
+sdef ISPN_DONE_14 probe ERROR SpyTimeProbe(T2)
+sdef ISPN_DONE_14 probe RETURN SpyTimeProbe(T2)
+sdef ISPN_DONE_15 chain ENTER: custom
+sdef ISPN_DONE_15 chain RETURN: custom
+sdef ISPN_DONE_15 chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef ISPN_DONE_15 group infinispan
+sdef ISPN_DONE_15 match 500: org.infinispan.client.hotrod.impl.transport.netty.OperationDispatcher/handleResponse  (Lorg/infinispan/client/hotrod/impl/operations/HotRodOperation;JLjava/net/SocketAddress;Ljava/lang/Object;Ljava/lang/Throwable;)V, [a=0x0001,f=0x0019]
+sdef ISPN_DONE_15 probe ENTER SpyArgProbe(ERR, 5)
+sdef ISPN_DONE_15 probe ENTER SpyArgProbe(OP, 1)
+sdef ISPN_DONE_15 probe ENTER SpyTimeProbe(T1)
+sdef ISPN_DONE_15 probe ERROR SpyTimeProbe(T2)
+sdef ISPN_DONE_15 probe RETURN SpyTimeProbe(T2)
+sdef ISPN_OP chain ENTER: GetterProcessor{attrChain=["methodName"], dstField="db.operation.name", srcField=".CTX"} | ConstValProcessor{dst="db.system.name", val="infinispan"} | custom | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | TraceAttrProcessor{attrs={"db.system.name"="infinispan"}, traceId="<null>", type=2} | TraceAttrProcessor{attrs={"db.operation.name"="db.operation.name"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"db.collection.name"="db.collection.name"}, traceId="<null>", type=1}
+sdef ISPN_OP chain ERROR: custom
+sdef ISPN_OP chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef ISPN_OP group infinispan
+sdef ISPN_OP guard infinispan
+sdef ISPN_OP match 500: org.infinispan.client.hotrod.impl.RemoteCacheSupport/(get|getAll|put|putAll|putIfAbsent|replace|remove|containsKey|size|clear|getWithMetadata|replaceWithVersion|removeWithVersion|compute|computeIfAbsent|computeIfPresent|merge)  (**)**, [a=0x0001,f=0x0009]
+sdef ISPN_OP probe ENTER SpyArgProbe(THIS, 0)
+sdef ISPN_OP probe ENTER SpyTimeProbe(T1)
+sdef ISPN_OP probe ERROR SpyReturnProbe(ERR)
+sdef ISPN_OP probe ERROR SpyTimeProbe(T2)
+sdef ISPN_OP probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger org.infinispan.client.hotrod
