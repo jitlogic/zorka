@@ -192,9 +192,9 @@ public final class ReflectionCache {
 
     /**
      * The getter of property {@code name}: the first usable of {@code getName}, {@code isName} and {@code name}, each
-     * found as by {@link #getter}. When none is usable the reason is {@link Reason#LINKAGE} if a getter could not be
-     * looked up, else {@link Reason#MISSING} (also for an inaccessible getter, which is reported by its own entry).
-     * The property is reported at most once.
+     * found as by {@link #getter}. When none is usable the reason is {@link Reason#INACCESSIBLE} if a getter cannot
+     * be accessed, else {@link Reason#LINKAGE} if a getter could not be looked up, else {@link Reason#MISSING}.
+     * The property is reported at most once: of its inaccessible getters only the first is reported and cached.
      */
     public Entry property(Class<?> clazz, String name) {
         ConcurrentHashMap<String, Entry> known = members.get(clazz).properties;
@@ -370,14 +370,15 @@ public final class ReflectionCache {
     private Entry findProperty(String name, Class<?>... owners) {
         String cap = name.substring(0, 1).toUpperCase() + name.substring(1);
         Entry unread = null;
-        boolean warned = false;
+        Entry inaccessible = null;
         for (String getter : new String[]{"get" + cap, "is" + cap, name}) {
             for (Class<?> owner : owners) {
                 ConcurrentHashMap<String, Entry> known = members.get(owner).getters;
                 Entry e = known.get(getter);
                 if (e == null) {
                     e = findGetter(owner, getter);
-                    if (e.reason != Reason.LINKAGE) { // else one warning for the property, not one per name
+                    // publishing reports a failure: one warning for the property, not one per name
+                    if (e.reason != Reason.LINKAGE && (e.reason != Reason.INACCESSIBLE || inaccessible == null)) {
                         e = publish(known, getter, e);
                     }
                 }
@@ -387,16 +388,15 @@ public final class ReflectionCache {
                 if (e.reason == Reason.LINKAGE && unread == null) {
                     unread = e;
                 }
-                warned |= e.reason == Reason.INACCESSIBLE;
+                if (e.reason == Reason.INACCESSIBLE && inaccessible == null) {
+                    inaccessible = e;
+                }
             }
         }
-        if (unread == null) {
-            return miss();
+        if (inaccessible != null) {
+            return inaccessible;
         }
-        if (warned) { // by an inaccessible getter: the property gets no second warning
-            unread.warned.set(true);
-        }
-        return unread;
+        return unread != null ? unread : miss();
     }
 
     /**

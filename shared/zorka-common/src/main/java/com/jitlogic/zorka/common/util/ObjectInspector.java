@@ -197,8 +197,8 @@ public final class ObjectInspector {
                 return fetchViaMethod(obj, method);
             }
 
-            // LINKAGE: the property has been reported, its field must not add a second warning
-            return fetchFieldVal(cache, obj, name, e.reason() == ReflectionCache.Reason.LINKAGE);
+            // not MISSING: the property has been reported, its field must not add a second warning
+            return fetchFieldVal(cache, obj, name, e.reason() != ReflectionCache.Reason.MISSING);
         }
 
         return null;
