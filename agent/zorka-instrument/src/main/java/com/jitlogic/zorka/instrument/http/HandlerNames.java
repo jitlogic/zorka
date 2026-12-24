@@ -23,7 +23,11 @@ import com.jitlogic.zorka.instrument.TypeCheck;
 import java.lang.reflect.Method;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** {@code code.function.name} of the handlers of Spring MVC, WebFlux and Jersey: bean class and method name. */
+/**
+ * {@code code.function.name} of the handlers of Spring MVC, WebFlux and Jersey: bean class and method name. {@code of}
+ * also names the Feign interface and method of a client Span ({@code spring/cloud/FeignProbes}), Redis listener methods
+ * ({@code RedisListenerProbes}) and Spring Integration gateway methods ({@code spring/integration/GatewayProbes}).
+ */
 public final class HandlerNames {
 
     private static final TypeCheck HANDLER_METHOD = TypeCheck.of("org.springframework.web.method.HandlerMethod");

@@ -230,7 +230,10 @@ public class FeignProbesUnitTest {
         onlySpan();
     }
 
-    /** {@code feign.okhttp.OkHttpClient}: the OkHttp call adds its attempts and sends the context of the Feign Span. */
+    /**
+     * {@code feign.okhttp.OkHttpClient}: the OkHttp call opens no Span of its own and adds its attempts
+     * to the Feign Span.
+     */
     @Test
     public void anOkHttpCallUnderAFeignClientIsInner() throws IOException {
         start("http/okhttp");
