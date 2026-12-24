@@ -124,4 +124,6 @@ Limits of Spring Cloud Task:
 - Vetoed executions of Quartz jobs and the contents of the `JobDataMap` are not recorded, and there are no Probes for clustering or the JDBC job store itself.
 - The Span of a reactive run has no Call Tree: its work runs on the threads of the Publisher.
 - A reactive run whose Publisher never ends is in no metric, and its Span is dropped after `tracer.async.timeout`.
+- A reactive run longer than `tracer.async.timeout` (default 300000 ms) is in the metrics but has no Span; raise that key to see such runs in traces.
+- At most 10000 reactive runs can be open at a time. While that many are open (for example runs of Publishers that never end), a new reactive run of any job has no Span and is in no metric, until an open one ends.
 - Unsupported backends: none; see `docs/UNSUPPORTED_BACKENDS.md`.

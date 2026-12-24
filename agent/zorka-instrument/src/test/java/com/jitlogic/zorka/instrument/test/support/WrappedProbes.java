@@ -50,6 +50,21 @@ public final class WrappedProbes {
         spy.add(sdef.getGuard() != null ? wrapped.guard(sdef.getGuard()) : wrapped);
     }
 
+    /**
+     * As {@link #replace(InstrumentFixture, String, UnaryOperator)}, with one replacement for the processors of ENTER
+     * and one for those of the other stages; the rest of the definition is kept, the Module's fault accounting too.
+     *
+     * @param name  spy definition, registered in the fixture
+     * @param entry gives the replacement of each ENTER processor
+     * @param exit  gives the replacement of each processor of the other stages
+     */
+    public static void replaceByStage(InstrumentFixture f, String name, UnaryOperator<SpyProcessor> entry,
+                                      UnaryOperator<SpyProcessor> exit) {
+        SpyDefinition sdef = f.sdefs().get(name);
+        f.agent().getSpyLib().add(sdef.mapProcessors(
+            p -> sdef.getProcessors(SpyLib.ON_ENTER).contains(p) ? entry.apply(p) : exit.apply(p)));
+    }
+
     private static SpyDefArg[] args(SpyDefinition sdef, int stage, UnaryOperator<List<SpyProcessor>> wrap) {
         List<SpyDefArg> args = new ArrayList<SpyDefArg>(sdef.getProbes(stage));
         args.addAll(wrap.apply(new ArrayList<SpyProcessor>(sdef.getProcessors(stage))));

@@ -17,6 +17,7 @@
 package com.jitlogic.zorka.instrument.spring.scheduling;
 
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
+import com.jitlogic.zorka.core.spy.ltracer.LTracer;
 import com.jitlogic.zorka.instrument.test.support.SpanContexts;
 import org.junit.Test;
 
@@ -65,6 +66,10 @@ public class ScheduledReactiveUnitTest extends SchedulingTestBase {
 
     private int openRuns() {
         return f.module(SchedulingModule.class).probes.runs();
+    }
+
+    private int openAsyncSpans() {
+        return ((LTracer) f.agent().getTracer()).getAsyncTable().size();
     }
 
     @Test
@@ -188,6 +193,34 @@ public class ScheduledReactiveUnitTest extends SchedulingTestBase {
         assertEquals(1, succeeded(JOB), 0);
         assertEquals(1, failed(JOB, IllegalArgumentException.class), 0);
         assertEquals(0, openRuns());
+    }
+
+    @Test
+    public void whileTheRunMapIsFullANewRunIsNeitherASpanNorCounted() {
+        // more places for Async Spans than for runs: only the run map's bound refuses a run
+        start("tracer.async.max", "20000");
+        Runnable runnable = reactive();
+        for (int i = 0; i < 10000; i++) {
+            runnable.run();
+        }
+        assertEquals(10000, openRuns());
+        assertEquals(10000, openAsyncSpans());
+
+        runnable.run();
+        assertEquals(10000, openRuns());
+        assertEquals("no Async Span that nothing ends", 10000, openAsyncSpans());
+        call("complete", subscribers.get(10000));
+        assertTrue(spans("job").isEmpty());
+        assertNoMetrics();
+
+        call("complete", subscribers.get(0));
+        assertJob(JOB, onlySpan("job"));
+        assertEquals(1, succeeded(JOB), 0);
+
+        runnable.run();
+        call("complete", subscribers.get(10001));
+        assertEquals("a place was free", 2, spans("job").size());
+        assertEquals(2, succeeded(JOB), 0);
     }
 
     @Test

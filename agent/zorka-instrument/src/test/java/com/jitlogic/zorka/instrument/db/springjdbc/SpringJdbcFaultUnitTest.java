@@ -1,14 +1,11 @@
 package com.jitlogic.zorka.instrument.db.springjdbc;
 
 import com.jitlogic.zorka.api.SpyProcessor;
-import com.jitlogic.zorka.core.spy.SpyDefinition;
-import com.jitlogic.zorka.core.spy.SpyLib;
+import com.jitlogic.zorka.instrument.test.support.WrappedProbes;
 import org.junit.Test;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
@@ -33,18 +30,11 @@ public class SpringJdbcFaultUnitTest extends SpringJdbcTestBase {
      * Registers every Probe of the Module again, with each of its processors replaced by what {@code entry} makes at
      * ENTER and {@code exit} at the other stages.
      */
-    private void startWithProcessors(Function<SpyProcessor, SpyProcessor> entry,
-                                     Function<SpyProcessor, SpyProcessor> exit) {
+    private void startWithProcessors(UnaryOperator<SpyProcessor> entry, UnaryOperator<SpyProcessor> exit) {
         start();
-        SpyLib spy = f.agent().getSpyLib();
-        List<SpyDefinition> sdefs = new ArrayList<SpyDefinition>();
+        assertEquals(28, probes().size());
         for (String name : probes()) {
-            sdefs.add(f.sdefs().get(name));
-        }
-        assertEquals(28, sdefs.size());
-        for (SpyDefinition sdef : sdefs) {
-            spy.add(sdef.mapProcessors(
-                p -> sdef.getProcessors(SpyLib.ON_ENTER).contains(p) ? entry.apply(p) : exit.apply(p)));
+            WrappedProbes.replaceByStage(f, name, entry, exit);
         }
     }
 

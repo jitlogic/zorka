@@ -163,7 +163,10 @@ final class ScheduledProbes {
             .onEnter(spy.fetchArg(THIS, 0), spy.fetchOptArg(ERR, 1), spy.get(SIGNAL, ".CTX", "methodName"), endRun());
     }
 
-    /** Opens the run of the subscriber under the name of its runnable; drops one without a name. */
+    /**
+     * Opens the run of the subscriber under the name of its runnable; drops one without a name, and one that finds the
+     * map full.
+     */
     private SpyProcessor beginRun() {
         return rec -> {
             String name = names.get(rec.get(THIS));
@@ -172,8 +175,8 @@ final class ScheduledProbes {
             }
             rec.put(SYSTEM, JobMetrics.SPRING_SCHEDULING);
             rec.put(NAME, name);
-            runs.put(rec.get(SUBSCRIBER), new Run(name));
-            return rec;
+            // an Async Span of a run that is not kept would have no end
+            return runs.put(rec.get(SUBSCRIBER), new Run(name)) ? rec : null;
         };
     }
 
@@ -241,8 +244,8 @@ final class ScheduledProbes {
         String simple = null;
         try {
             simple = c.getSimpleName();
-        } catch (RuntimeException | LinkageError | InternalError e) {
-            // JDK 8 calls some names of other JVM languages malformed; a class around this one may be missing
+        } catch (LinkageError e) {
+            // a class around this one may be missing
         }
         return simple != null && !simple.isEmpty() ? simple : last;
     }

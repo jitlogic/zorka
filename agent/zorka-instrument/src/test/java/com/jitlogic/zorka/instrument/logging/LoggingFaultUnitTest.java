@@ -16,18 +16,13 @@
  */
 package com.jitlogic.zorka.instrument.logging;
 
-import com.jitlogic.zorka.api.SpyDefArg;
-import com.jitlogic.zorka.api.SpyMatcher;
 import com.jitlogic.zorka.api.SpyProcessor;
-import com.jitlogic.zorka.core.spy.SpyDefinition;
-import com.jitlogic.zorka.core.spy.SpyLib;
 import com.jitlogic.zorka.instrument.test.support.GaugeScrape;
+import com.jitlogic.zorka.instrument.test.support.WrappedProbes;
 import org.junit.Test;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -41,27 +36,11 @@ public class LoggingFaultUnitTest extends LoggingTestBase {
     private final AtomicInteger faults = new AtomicInteger();
 
     /** Registers both Probes again, with each of their processors replaced by what {@code wrap} makes. */
-    private void startWithProcessors(Function<SpyProcessor, SpyProcessor> wrap) {
+    private void startWithProcessors(UnaryOperator<SpyProcessor> wrap) {
         start();
-        SpyLib spy = f.agent().getSpyLib();
         for (String name : new String[]{"LOGBACK_EVENTS", "LOG4J2_EVENTS"}) {
-            SpyDefinition sdef = f.sdefs().get(name);
-            SpyDefinition wrapped = spy.instance(name)
-                .onEnter(wrapped(sdef, SpyLib.ON_ENTER, wrap))
-                .onReturn(wrapped(sdef, SpyLib.ON_RETURN, wrap))
-                .onError(wrapped(sdef, SpyLib.ON_ERROR, wrap))
-                .onSubmit(wrapped(sdef, SpyLib.ON_SUBMIT, wrap))
-                .include(sdef.getMatcherSet().getMatchers().toArray(new SpyMatcher[0]));
-            spy.add(wrapped.guard(sdef.getGuard()));
+            WrappedProbes.replace(f, name, wrap);
         }
-    }
-
-    private static SpyDefArg[] wrapped(SpyDefinition sdef, int stage, Function<SpyProcessor, SpyProcessor> wrap) {
-        List<SpyDefArg> args = new ArrayList<SpyDefArg>(sdef.getProbes(stage));
-        for (SpyProcessor p : sdef.getProcessors(stage)) {
-            args.add(wrap.apply(p));
-        }
-        return args.toArray(new SpyDefArg[0]);
     }
 
     /** Two events of each backend: each returns normally and reaches its appender. */

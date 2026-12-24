@@ -33,13 +33,7 @@ public class BuiltinModulesUnitTest {
 
     @Test
     public void glassfishTriggerFiresOnlyOnGlassfishServerClasses() {
-        ModuleCatalog.Entry glassfish = null;
-        for (ModuleCatalog.Entry e : BuiltinModules.catalog().entries()) {
-            if ("servers/glassfish".equals(e.id())) {
-                glassfish = e;
-            }
-        }
-        assertNotNull("servers/glassfish must be in the built-in catalog", glassfish);
+        ModuleCatalog.Entry glassfish = entry("servers/glassfish");
 
         // Grizzly, Jersey and HK2 classes are loaded by plain Grizzly and Jersey apps too; they must not select GlassFish.
         assertFalse(fires(glassfish, "org.glassfish.grizzly.http.server.HttpHandler"));
@@ -51,13 +45,7 @@ public class BuiltinModulesUnitTest {
 
     @Test
     public void loggingTriggersFireOnTheHookedClassesOfBothBackends() {
-        ModuleCatalog.Entry logging = null;
-        for (ModuleCatalog.Entry e : BuiltinModules.catalog().entries()) {
-            if ("logging".equals(e.id())) {
-                logging = e;
-            }
-        }
-        assertNotNull("logging must be in the built-in catalog", logging);
+        ModuleCatalog.Entry logging = entry("logging");
 
         assertTrue(fires(logging, "ch.qos.logback.classic.Logger"));
         assertTrue(fires(logging, "org.apache.logging.log4j.core.config.LoggerConfig"));
@@ -68,13 +56,7 @@ public class BuiltinModulesUnitTest {
 
     @Test
     public void schedulingTriggerFiresOnTheClassesOfBothFormsOfScheduled() {
-        ModuleCatalog.Entry scheduling = null;
-        for (ModuleCatalog.Entry e : BuiltinModules.catalog().entries()) {
-            if ("spring/scheduling".equals(e.id())) {
-                scheduling = e;
-            }
-        }
-        assertNotNull("spring/scheduling must be in the built-in catalog", scheduling);
+        ModuleCatalog.Entry scheduling = entry("spring/scheduling");
 
         assertTrue(fires(scheduling, "org.springframework.scheduling.support.ScheduledMethodRunnable"));
         assertTrue(fires(scheduling, "org.springframework.scheduling.annotation.ScheduledAnnotationReactiveSupport"));
@@ -83,13 +65,7 @@ public class BuiltinModulesUnitTest {
 
     @Test
     public void batchTriggerFiresOnSpringBatchOnly() {
-        ModuleCatalog.Entry batch = null;
-        for (ModuleCatalog.Entry e : BuiltinModules.catalog().entries()) {
-            if ("spring/batch".equals(e.id())) {
-                batch = e;
-            }
-        }
-        assertNotNull("spring/batch must be in the built-in catalog", batch);
+        ModuleCatalog.Entry batch = entry("spring/batch");
 
         assertTrue(fires(batch, "org.springframework.batch.core.job.AbstractJob"));
         assertFalse(fires(batch, "org.springframework.boot.batch.autoconfigure.BatchAutoConfiguration"));
@@ -97,17 +73,23 @@ public class BuiltinModulesUnitTest {
 
     @Test
     public void taskTriggerFiresOnSpringCloudTaskOnly() {
-        ModuleCatalog.Entry task = null;
-        for (ModuleCatalog.Entry e : BuiltinModules.catalog().entries()) {
-            if ("spring/task".equals(e.id())) {
-                task = e;
-            }
-        }
-        assertNotNull("spring/task must be in the built-in catalog", task);
+        ModuleCatalog.Entry task = entry("spring/task");
 
         assertTrue(fires(task, "org.springframework.cloud.task.listener.TaskLifecycleListener"));
         assertFalse(fires(task, "org.springframework.cloud.stream.binder.Binder"));
         assertFalse(fires(task, "org.springframework.core.task.TaskExecutor"));
+    }
+
+    /** The entry of the built-in catalog with this id; fails without one. */
+    private static ModuleCatalog.Entry entry(String id) {
+        ModuleCatalog.Entry found = null;
+        for (ModuleCatalog.Entry e : BuiltinModules.catalog().entries()) {
+            if (id.equals(e.id())) {
+                found = e;
+            }
+        }
+        assertNotNull(id + " must be in the built-in catalog", found);
+        return found;
     }
 
     // Same test as ModuleRegistry.probe: a class matches an entry when one of its triggers is a prefix of the class name.

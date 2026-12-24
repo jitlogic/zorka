@@ -16,11 +16,8 @@
  */
 package com.jitlogic.zorka.instrument.spring.scheduling;
 
-import com.jitlogic.zorka.api.SpyDefArg;
-import com.jitlogic.zorka.api.SpyMatcher;
 import com.jitlogic.zorka.api.SpyProcessor;
-import com.jitlogic.zorka.core.spy.SpyDefinition;
-import com.jitlogic.zorka.core.spy.SpyLib;
+import com.jitlogic.zorka.instrument.test.support.WrappedProbes;
 import org.junit.Test;
 
 import java.lang.reflect.Method;
@@ -46,26 +43,6 @@ public class SchedulingFaultUnitTest extends SchedulingTestBase {
 
     private int faults;
     private int ran;
-
-    /** Registers the Probe again, with each of its processors replaced by what {@code wrap} makes. */
-    private void replace(String name, UnaryOperator<SpyProcessor> wrap) {
-        SpyLib spy = f.agent().getSpyLib();
-        SpyDefinition sdef = f.sdefs().get(name);
-        spy.add(spy.instance(name)
-            .onEnter(wrapped(sdef, SpyLib.ON_ENTER, wrap))
-            .onReturn(wrapped(sdef, SpyLib.ON_RETURN, wrap))
-            .onError(wrapped(sdef, SpyLib.ON_ERROR, wrap))
-            .onSubmit(wrapped(sdef, SpyLib.ON_SUBMIT, wrap))
-            .include(sdef.getMatcherSet().getMatchers().toArray(new SpyMatcher[0])));
-    }
-
-    private static SpyDefArg[] wrapped(SpyDefinition sdef, int stage, UnaryOperator<SpyProcessor> wrap) {
-        List<SpyDefArg> args = new ArrayList<SpyDefArg>(sdef.getProbes(stage));
-        for (SpyProcessor p : sdef.getProcessors(stage)) {
-            args.add(wrap.apply(p));
-        }
-        return args.toArray(new SpyDefArg[0]);
-    }
 
     /** One good and one failing run of each form, and a cancelled one. */
     private void assertRunsUnchanged() {
@@ -105,7 +82,7 @@ public class SchedulingFaultUnitTest extends SchedulingTestBase {
         for (String probe : PROBES) {
             start("zorka.log.exceptions", "no");
             faults = 0;
-            replace(probe, wrap);
+            WrappedProbes.replace(f, probe, wrap);
             assertRunsUnchanged();
             assertTrue(probe, faults > 0);
             stopAgent();
