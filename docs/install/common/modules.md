@@ -205,6 +205,10 @@ Module Trigger: `org.infinispan.client.hotrod`; options: [Infinispan](../probes/
 counts, flush timing and lock failures (Probe Group `jpa`), creates `jdbc`; Module Triggers: `jakarta.persistence`,
 `javax.persistence`, `org.hibernate`; options: [jpa](../probes/jpa.md);
 
+* `db/mybatis` - the MyBatis mapped statement id on the JDBC `db` Spans and the call metric `mybatis.statement.duration`
+per statement (Probe Group `mybatis`); creates `jdbc`; Module Trigger: `org.apache.ibatis`; options:
+[MyBatis](../probes/mybatis.md);
+
 * `ldap` - JNDI LDAP client tracing; Module Triggers: `javax.naming.directory.InitialDirContext`,
 `javax.naming.spi.NamingManager`; options: [LDAP](../probes/ldap.md);
 

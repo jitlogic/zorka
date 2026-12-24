@@ -113,27 +113,18 @@ public abstract class CacheTestBase {
 
     /** The Prometheus text after a collection cycle. */
     protected List<String> collected() {
-        scrape.cycle();
-        return scrape.scrape();
+        return scrape.collected();
     }
 
     /** @return the value of {@code cache_requests_total}; 0 without the series */
     protected double requests(String cache, String result) {
-        return value("cache_requests_total", "cache_name=\"" + cache + "\"", "cache_result=\"" + result + "\"");
+        return scrape.value("cache_requests_total", "cache_name=\"" + cache + "\"", "cache_result=\"" + result + "\"");
     }
 
     /** @return the value of {@code cache_operations_total}; 0 without the series */
     protected double operations(String cache, String operation) {
-        return value("cache_operations_total", "cache_name=\"" + cache + "\"",
+        return scrape.value("cache_operations_total", "cache_name=\"" + cache + "\"",
             "cache_operation_name=\"" + operation + "\"");
-    }
-
-    private double value(String name, String... labels) {
-        List<String> lines = GaugeScrape.containing(collected(), name + "{");
-        for (String label : labels) {
-            lines = GaugeScrape.containing(lines, label);
-        }
-        return lines.isEmpty() ? 0 : GaugeScrape.sample(lines, name, labels);
     }
 
     /** Hits, misses, puts, evicts and clears of a cache. */

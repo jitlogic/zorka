@@ -1,6 +1,7 @@
 package com.jitlogic.zorka.instrument.test.support;
 
 import com.jitlogic.zorka.api.ModuleCatalog;
+import com.jitlogic.zorka.api.SpyDefArg;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
 import com.jitlogic.zorka.core.ext.ModuleFaults;
@@ -22,6 +23,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * Runs every processor chain of every Module of a catalog with nulls, unexpected types and objects that throw, and
@@ -81,6 +83,15 @@ public final class FaultKit {
     private static final String[] STAGE_NAMES = {"ENTER", "RETURN", "ERROR", "SUBMIT"};
 
     private FaultKit() {
+    }
+
+    /** @return the probes of a stage and each of its processors replaced by what {@code wrap} makes of it */
+    public static SpyDefArg[] wrapped(SpyDefinition sdef, int stage, Function<SpyProcessor, SpyProcessor> wrap) {
+        List<SpyDefArg> args = new ArrayList<SpyDefArg>(sdef.getProbes(stage));
+        for (SpyProcessor p : sdef.getProcessors(stage)) {
+            args.add(wrap.apply(p));
+        }
+        return args.toArray(new SpyDefArg[0]);
     }
 
     /** @return the sequences of stages, by name */

@@ -1,6 +1,5 @@
 package com.jitlogic.zorka.instrument.db.jpa;
 
-import com.jitlogic.zorka.api.SpyDefArg;
 import com.jitlogic.zorka.api.SpyMatcher;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
@@ -15,6 +14,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
+import static com.jitlogic.zorka.instrument.test.support.FaultKit.wrapped;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -67,14 +67,6 @@ public class JpaFaultUnitTest extends JpaTestBase {
                 .include(sdef.getMatcherSet().getMatchers().toArray(new SpyMatcher[0]));
             spy.add(sdef.getGuard() != null ? wrapped.guard(sdef.getGuard()) : wrapped);
         }
-    }
-
-    private static SpyDefArg[] wrapped(SpyDefinition sdef, int stage, Function<SpyProcessor, SpyProcessor> wrap) {
-        List<SpyDefArg> args = new ArrayList<SpyDefArg>(sdef.getProbes(stage));
-        for (SpyProcessor p : sdef.getProcessors(stage)) {
-            args.add(wrap.apply(p));
-        }
-        return args.toArray(new SpyDefArg[0]);
     }
 
     private Object hibernate(String method, Object... args) {

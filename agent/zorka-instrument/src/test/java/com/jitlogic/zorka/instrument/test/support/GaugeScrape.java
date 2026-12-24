@@ -63,6 +63,21 @@ public final class GaugeScrape {
         return lines;
     }
 
+    /** @return the Prometheus text after a collection cycle */
+    public List<String> collected() {
+        cycle();
+        return scrape();
+    }
+
+    /** @return the value of a sample after a collection cycle; 0 without the series */
+    public double value(String name, String... labels) {
+        List<String> lines = containing(collected(), name + "{");
+        for (String label : labels) {
+            lines = containing(lines, label);
+        }
+        return lines.isEmpty() ? 0 : sample(lines, name, labels);
+    }
+
     public static List<String> containing(List<String> lines, String part) {
         List<String> res = new ArrayList<String>();
         for (String l : lines) {

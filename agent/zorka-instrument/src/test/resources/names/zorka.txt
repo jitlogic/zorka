@@ -106,6 +106,7 @@ jpa.lock.failure_kind
 hibernate.session.statements
 hibernate.session.flushes
 hibernate.session.entities
+mybatis.statement.id
 
 [values]
 messaging.destination.name=(temporary)
@@ -187,6 +188,7 @@ cache.requests
 cache.operations
 hibernate.flush.duration
 jpa.lock.failures
+mybatis.statement.duration
 
 [zabbix]
 messaging.process
@@ -248,3 +250,4 @@ cache.requests
 cache.operations
 hibernate.flush
 jpa.lock.failures
+mybatis.statement

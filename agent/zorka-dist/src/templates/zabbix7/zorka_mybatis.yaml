@@ -1,0 +1,218 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix families mybatis.statement.
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: 8cff967ec96543ee91c5b0363e604f98
+    template: Zorka mybatis
+    name: Zorka mybatis
+    description: 'Zabbix families mybatis.statement. Passive checks: link either this template or "Zorka mybatis active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: a54cedec7203415fb5865304b75acf80
+      name: mybatis.statement calls
+      key: mybatis.statement.calls[]
+      history: 10d
+    - uuid: f192e412d35d45c2ab19ef33267ab122
+      name: mybatis.statement errors
+      key: mybatis.statement.errors[]
+      history: 10d
+    - uuid: 996bf83752434a6ab3375c4dfc4946b1
+      name: mybatis.statement total time
+      key: mybatis.statement.time[]
+      history: 10d
+      units: ms
+    - uuid: 4a66eca9ff5442648a7ecdd94b157059
+      name: mybatis.statement max time
+      key: mybatis.statement.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 816f32029618404b90d9546a178f4ead
+      name: mybatis.statement average time (1 min)
+      key: mybatis.statement.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 10565448d083427697b3e6c375b5efc5
+      name: mybatis.statement average time (5 min)
+      key: mybatis.statement.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: b11c974bd0bd49e8bb8d1d04e73dd9ee
+      name: mybatis.statement average time (15 min)
+      key: mybatis.statement.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 5812c4b2f49246e5840b49dbec90e3c9
+      name: mybatis.statement peak threads
+      key: mybatis.statement.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: d1035eaf32e7469b993476c504452592
+      name: mybatis.statement discovery
+      key: mybatis.statement.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of mybatis.statement: mybatis.statement.id.'
+      item_prototypes:
+      - uuid: 714b745607e54a57b6ea1693b8f7a2ef
+        name: mybatis.statement calls {#ID}
+        key: mybatis.statement.calls[{#ID}]
+        history: 10d
+      - uuid: 1179de328bec425a844cf9b1fd6b4f3d
+        name: mybatis.statement errors {#ID}
+        key: mybatis.statement.errors[{#ID}]
+        history: 10d
+      - uuid: 8704e73aa8de477589ccf50841489f80
+        name: mybatis.statement total time {#ID}
+        key: mybatis.statement.time[{#ID}]
+        history: 10d
+        units: ms
+      - uuid: b9e2eda2b3d7478f917a4b2caf82a634
+        name: mybatis.statement max time {#ID}
+        key: mybatis.statement.max[{#ID}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 0977a1fe91434ab5b462082cec37e700
+        name: mybatis.statement average time (1 min) {#ID}
+        key: mybatis.statement.avg1[{#ID}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 47883ccf5b10465d810de378472331d5
+        name: mybatis.statement average time (5 min) {#ID}
+        key: mybatis.statement.avg5[{#ID}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: bd2e913053694c218ec8e142e59bbe2e
+        name: mybatis.statement average time (15 min) {#ID}
+        key: mybatis.statement.avg15[{#ID}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: b20a5ecb70ad46afbeadb8d849cf0d7e
+        name: mybatis.statement peak threads {#ID}
+        key: mybatis.statement.threads[{#ID}]
+        history: 10d
+  - uuid: 3ef818f37825408caf31b2a3bc36977e
+    template: Zorka mybatis active
+    name: Zorka mybatis active
+    description: 'Zabbix families mybatis.statement. Active checks: link either this template or "Zorka mybatis", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: c87842228fd64c6c908d3252599eff75
+      name: mybatis.statement calls
+      type: ZABBIX_ACTIVE
+      key: mybatis.statement.calls[]
+      history: 10d
+    - uuid: 5dbf257f4236483b84558324e12e1161
+      name: mybatis.statement errors
+      type: ZABBIX_ACTIVE
+      key: mybatis.statement.errors[]
+      history: 10d
+    - uuid: 7fe70ab40d384bf4a2943efd3c3560df
+      name: mybatis.statement total time
+      type: ZABBIX_ACTIVE
+      key: mybatis.statement.time[]
+      history: 10d
+      units: ms
+    - uuid: 11e2ef3d999c40ebbf752af549a57246
+      name: mybatis.statement max time
+      type: ZABBIX_ACTIVE
+      key: mybatis.statement.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 800d882980af4d668199c05134d00b07
+      name: mybatis.statement average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: mybatis.statement.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: effadbed724f4c1aa066b25f374f9cda
+      name: mybatis.statement average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: mybatis.statement.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: f92f1a1d6507405bb8a13a81c2c6117f
+      name: mybatis.statement average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: mybatis.statement.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 2ebb40817b1e4599a3a94fbd6a65899a
+      name: mybatis.statement peak threads
+      type: ZABBIX_ACTIVE
+      key: mybatis.statement.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: fa57245be45142f68fa625a9b9c16203
+      name: mybatis.statement discovery
+      type: ZABBIX_ACTIVE
+      key: mybatis.statement.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of mybatis.statement: mybatis.statement.id.'
+      item_prototypes:
+      - uuid: c8ec2989e59c4ca18d5d037444681fe1
+        name: mybatis.statement calls {#ID}
+        type: ZABBIX_ACTIVE
+        key: mybatis.statement.calls[{#ID}]
+        history: 10d
+      - uuid: e562043cdee043d692eb1e1721dc3f12
+        name: mybatis.statement errors {#ID}
+        type: ZABBIX_ACTIVE
+        key: mybatis.statement.errors[{#ID}]
+        history: 10d
+      - uuid: ca835b1f6fb248a5922e850dbe8548a3
+        name: mybatis.statement total time {#ID}
+        type: ZABBIX_ACTIVE
+        key: mybatis.statement.time[{#ID}]
+        history: 10d
+        units: ms
+      - uuid: 903dd712cdcd4dc6a8f0be37de8d084b
+        name: mybatis.statement max time {#ID}
+        type: ZABBIX_ACTIVE
+        key: mybatis.statement.max[{#ID}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 3a4dfb5d7963492ba9e00a7b7e89736a
+        name: mybatis.statement average time (1 min) {#ID}
+        type: ZABBIX_ACTIVE
+        key: mybatis.statement.avg1[{#ID}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 84402a0648f3402399bfe1d73c9399c6
+        name: mybatis.statement average time (5 min) {#ID}
+        type: ZABBIX_ACTIVE
+        key: mybatis.statement.avg5[{#ID}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 5f63816200eb4c3a840c94e9e6bf6371
+        name: mybatis.statement average time (15 min) {#ID}
+        type: ZABBIX_ACTIVE
+        key: mybatis.statement.avg15[{#ID}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 8a66b4a8ce5c4932838362b09fb696fe
+        name: mybatis.statement peak threads {#ID}
+        type: ZABBIX_ACTIVE
+        key: mybatis.statement.threads[{#ID}]
+        history: 10d

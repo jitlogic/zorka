@@ -255,6 +255,9 @@ Zorka 3.0.0 (unreleased)
   Data MongoDB template method in `spring.data.operation`; gauges and checkout timeouts of the connection pools
   (`db.client.connection.count`, `.max`, `.timeouts`, template `zorka_db.yaml`); a trace per change-stream event;
   documents and filters are never read;
+* new Probe Group `mybatis` (Module `db/mybatis`, key `mybatis.instrument`, default yes): the mapped statement id on the
+  JDBC `db` Spans a MyBatis statement runs (`mybatis.statement.id`) and the call metric `mybatis.statement.duration` per
+  statement; no plugin is registered; new Zabbix template `zorka_mybatis.yaml`;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------
