@@ -123,15 +123,17 @@ public class PrometheusNamesUnitTest extends AnnotationsTestBase {
             line("@Label(\"local_service\") in @Counter(\"names.agent\")", "agentAttribute",
                 "the label 'local_service' is reserved"),
             line("@Label(\"__name__\") in @Counter(\"names.name\")", "nameLabel", "the label '__name__' is reserved"),
-            line("@Label(\"3ds\") in @Counter(\"names.digit\")", "digitLabel", digit),
+            line("@Label(\"9ds\") in @Counter(\"names.digit\")", "digitLabel", digit),
             line("@Counter(\"3ds.checks\")", "digit", digit),
             line("@Counter(\"names_same\")", "same", "the metric 'names.same' already has this name in Prometheus"),
             line("@Counter(\"names.same.total\")", "same", "the metric 'names.same' already has this name in Prometheus"),
+            line("@Gauge(\"names.time.seconds.bucket\")", "histogram",
+                "the metric 'names.time' already has this name in Prometheus"),
             line("@Gauge(\"names.time.seconds.count\")", "histogram",
                 "the metric 'names.time' already has this name in Prometheus"),
             line("@Gauge(\"names.time.seconds\")", "histogram",
                 "the metric 'names.time' already has this name in Prometheus"))),
             String.join("\n", warnings()));
-        assertEquals("nothing else is logged", 14, problems().size());
+        assertEquals("nothing else is logged", 15, problems().size());
     }
 }

@@ -3,8 +3,6 @@
 A small Spring Boot service that takes orders. Its business logic is monitored with
 [`zorka-annotations`](../../docs/ANNOTATIONS_GUIDE.md). It needs no database or other service.
 
-> **Preliminary.** The agent does not act on the annotations yet. The tables show what it is planned to record.
-
 ## Run
 
 From the root of the zorka repository (JDK 21):
@@ -14,8 +12,26 @@ From the root of the zorka repository (JDK 21):
 java -jar samples/annotated-orders-app/target/annotated-orders-app.jar
 ```
 
-To monitor it, add `-javaagent:<zorka-home>/zorka.jar=<zorka-home>` with `tracer = yes`, `tracer.min.trace.time = 0` and
-`tracer.min.method.time = 0` in `zorka.properties`: the calls here are much shorter than the default limits.
+To monitor it, add `-javaagent:<zorka-home>/zorka.jar=<zorka-home>` to the `java` command, where `<zorka-home>` is the
+[agent's directory](../../docs/install/common/start.md#agent-directory-layout), with these settings in its `zorka.properties`:
+
+```properties
+tracer = yes
+# the calls here are much shorter than the default limits
+tracer.min.trace.time = 0
+tracer.min.method.time = 0
+# the first request loads classes and makes more calls than a trace keeps by default
+tracer.max.trace.records = 100000
+# a request and the spans inside it are one trace
+tracer.distributed = yes
+```
+
+The report job runs every minute; add `--orders.report-interval=1000` after the jar to see it every second.
+
+- Traces are in [zico](../../docs/install/monitor/zico3.md), which has to run at `http://127.0.0.1:8640`, where the agent
+  sends them by default.
+- Metrics are Zabbix keys of the agent, on port 10055, for example `app.order.place.calls[]`.
+- For Prometheus add `zorka.http = yes` and `prometheus = yes`; the metrics are then at `http://localhost:8641/metrics`.
 
 ```sh
 curl -H 'Content-Type: application/json' http://localhost:8080/orders -d '{"id": "o1", "channel": "WEB",

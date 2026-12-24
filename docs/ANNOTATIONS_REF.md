@@ -1,8 +1,5 @@
 # Zorka annotations: reference manual
 
-> **Preliminary.** The annotations exist, but the agent does not act on them yet. This manual describes the planned
-> behaviour and may still change.
-
 Package `com.jitlogic.zorka.annotations`, artifact `com.jitlogic.zorka:zorka-annotations`. For an introduction see the
 [guide](ANNOTATIONS_GUIDE.md).
 
@@ -61,6 +58,7 @@ It is implied by every other annotation on a method, unless that has a [mistake]
 | `SPAN` | the span around the method, never the one it begins itself; without one it is not recorded |
 | `METRICS` | a label of every metric of the method |
 
+- zico also lists the values of a method without a span with the attributes of the span it ran in.
 - Without `expr` a primitive number or its wrapper, a boolean or a text keeps its type; anything else, `BigDecimal`
   included, is recorded as text, and null is not recorded. With `expr` it is always text.
 - A value that uses `result` is recorded only when the method returns, one that uses `error` only when it throws. One that
@@ -118,9 +116,10 @@ Members of `@Timed`, `@Counter` and `@Gauge`:
 | `on` | `Outcome` | `ANY` | which calls: `ANY`, `SUCCESS` or `ERROR` |
 | `when` | condition | `""` | which calls are measured; values are read as described at [Names](#names) |
 
-Metrics don't depend on the tracer. The same metric may be declared on several methods if kind, unit, family and label names
-agree; otherwise the later declaration is skipped with a warning. The order of the labels doesn't matter: the arguments of
-Zabbix keys are always sorted by label name. The first declaration counts until the agent is restarted or reloaded.
+Metrics don't need `tracer = yes`; for the streaming tracer see [Limits](#limits). The same metric may be declared on several
+methods if kind, unit, family and label names agree; otherwise the later declaration is skipped with a warning. The order of
+the labels doesn't matter: the arguments of Zabbix keys are always sorted by label name. The first declaration counts until
+the agent is restarted or reloaded.
 
 Begin metric names and families with a prefix of the application, such as `app.`: the first declaration of a name counts,
 also against the agent's own metrics, which can go missing otherwise. Two metrics can't have the same family: the later one
@@ -129,10 +128,11 @@ need a `family` on one of them.
 
 ### @Timed
 
-No further members. Duration in seconds, with an error count by `error.type`, whose values are limited like those of a label
-without `allow`. Prometheus gets the name converted by its
-rules, `app_order_place_duration_seconds` for `app.order.place.duration`. Zabbix gets `app.order.place.calls[...]`,
-`.errors`, `.time`, `.max` and the other statistics Zorka keeps for its own metrics.
+No further members. Duration with an error count by `error.type`, whose values are limited like those of a label without
+`allow`. Prometheus gets the duration in seconds, under the name converted by its rules, `app_order_place_duration_seconds`
+for `app.order.place.duration`. Zabbix gets `app.order.place.calls[...]`, `.errors`, `.time` (total time, in milliseconds),
+`.max` (longest call of the last collection interval, in milliseconds) and the other
+[Zabbix family keys](install/monitor/metrics.md#zabbix-family-keys).
 
 ### @Counter
 
@@ -141,7 +141,8 @@ rules, `app_order_place_duration_seconds` for `app.order.place.duration`. Zabbix
 | `add` | number | `"1"` | what to add; a missing or negative value, or one that is not a number, is not counted; fractions are rounded to the nearest whole number |
 | `unit` | String | `"1"` | unit in UCUM notation, for example `{item}` or `By` |
 
-In Prometheus the name ends in the unit, if it has one, and `_total`.
+In Prometheus the name ends in the unit, unless that is `1` or in braces, and `_total`. The Zabbix key is the family with
+`.count`, for example `app.order.items.count[...]`.
 
 A counter holds whole numbers. For amounts, count the smallest unit: `add = "${order.total} * 100"` with the unit `{cent}`.
 
@@ -153,6 +154,7 @@ A counter holds whole numbers. For amounts, count the smallest unit: `add = "${o
 | `unit` | String | `"1"` | unit in UCUM notation |
 
 In Prometheus the name ends in the unit, `_ratio` for the default `1`; a unit in braces such as `{order}` adds nothing.
+The Zabbix key is the family with `.value`.
 
 ### @Label
 
@@ -166,7 +168,8 @@ Without `allow` the agent keeps the first `annotations.label.values.max` distinc
 `_OTHER`. When a label has no value because the method threw (or returned), the label is left out.
 
 A label with a mistake is skipped alone: the metric is still recorded, without a value for that label. Its name still counts
-when the metric is compared with other declarations, unless the name itself is the mistake (empty, reserved or repeated).
+when the metric is compared with other declarations, unless the name itself is the mistake (empty, reserved, repeated or
+beginning with a digit).
 When `@Attr` and `@Label` give a metric the same label, the `@Label` is the repeated one.
 
 ### Names in Prometheus
@@ -250,7 +253,8 @@ Its limits:
 
 - **A missing value without a default becomes the text `null`.** A getter that throws counts as missing.
 - No spaces inside `${ }`: `${ arg.id }` is reported as an unknown name.
-- No calculations and no methods with parameters inside `${ }`.
+- No calculations and no methods with parameters inside `${ }`. Such text, as in `${order.total>1000}`, is read as the name
+  of a step (it may be a map key): the value is missing and nothing is logged. Write `${order.total} > 1000`.
 - The default comes last. Everything after `:` belongs to it, `|` and `~` included, but it can't contain `}`.
 - A literal `${` can't be written. A `$` alone is ordinary text.
 - Objects are written with `toString()`; if that throws, the text is `<ERR: ...>`. Arrays give only their type and a number, so
@@ -273,13 +277,18 @@ Used by `when`, `@Counter.add` and `@Gauge.sample`.
 | <code>&#124;&#124;</code> | |
 
 Parentheses work as in Java. Operands are `${...}`, numbers, `true`, `false`, `null`, and texts in single or double quotes.
+Quoted texts have no escapes, so one can't contain its own quote, and `${...}` inside it is plain text.
 
 - Inside `${...}` everything from the text form works, but the value keeps its type. A default is a text, or a number if it
-  looks like one.
-- `==` compares texts by content. An enum constant equals the text of its name.
-- Whole numbers are calculated as `long`, others, `BigDecimal` included, as `double`.
-- `+` only adds numbers. Dividing by zero gives a missing value.
-- With a missing value, `== null` is true, `!= null` is false and every other comparison is false. `!${x}` is also false then.
+  looks like one: `${x:true}` gives the text `true`, not a boolean, so `when = "${x:true}"` is false when `x` is missing.
+  `~` cuts texts only.
+- `==` compares texts by content. An enum constant equals the text of its name. Otherwise values of different kinds, such
+  as a text and a number, are not equal: a text is never turned into a number.
+- `<`, `<=`, `>` and `>=` compare numbers only; with anything else they are false.
+- Whole numbers are calculated as `long`, so `5 / 2` is 2; others, `BigDecimal` included, as `double`.
+- `+` only adds numbers. Arithmetic on anything else, and dividing by zero, give a missing value.
+- With a missing value, `== null` is true, `!= null` is false and every other comparison is false. `!${x}` is also false then,
+  but `!(${x} > 5)` is true, as the comparison in it is false.
 - A condition that can't be evaluated is false.
 
 ## Settings
@@ -309,6 +318,11 @@ repeat the warning.
 
 ## Limits
 
-- Spans and attributes need the local tracer (`tracer.type = local`); metrics work with any.
+- Spans and attributes need the local tracer (`tracer.type = local`, the default). With the streaming tracer
+  (`tracer.type = streaming`) metrics reach Zabbix but not Prometheus, also with `tracer = no`.
 - Asynchronous methods are measured until they return, not until their `CompletableFuture`, `Mono` or `Flux` completes.
 - Methods the compiler generated, such as bridge methods, are ignored.
+- After the agent is reloaded, classes already loaded lose the effect of their annotations until they are loaded or
+  retransformed again. The reload retransforms the classes the tracer traces, at most ten a second: with
+  `tracer = yes` they get the effect back, in a large application only after minutes. With `tracer = no`, for a class
+  excluded from the tracer, and for methods declared in an interface, that takes a restart.

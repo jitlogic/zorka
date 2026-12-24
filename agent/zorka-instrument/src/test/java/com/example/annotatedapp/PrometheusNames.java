@@ -52,7 +52,7 @@ public final class PrometheusNames {
     public static void nameLabel() {
     }
 
-    @Counter(value = "names.digit", labels = {@Label(value = "3ds", expr = "x"), @Label(value = "v2", expr = "y")})
+    @Counter(value = "names.digit", labels = {@Label(value = "9ds", expr = "x"), @Label(value = "v2", expr = "y")})
     public static void digitLabel() {
     }
 
@@ -72,6 +72,7 @@ public final class PrometheusNames {
 
     /** The histogram has samples {@code _bucket}, {@code _count} and {@code _sum}. */
     @Timed("names.time")
+    @Gauge(value = "names.time.seconds.bucket", sample = "5", unit = "{call}")
     @Gauge(value = "names.time.seconds.count", sample = "5", unit = "{call}")
     @Gauge(value = "names.time.seconds", sample = "5", unit = "{s}")
     @Gauge(value = "names.time.seconds.max", sample = "5", unit = "{s}")

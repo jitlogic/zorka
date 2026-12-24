@@ -1,8 +1,5 @@
 # Monitoring your code with Zorka annotations
 
-> **Preliminary.** The annotations exist, but the agent does not act on them yet. This guide describes the planned
-> behaviour and may still change.
-
 The Zorka agent traces web requests, database calls, messaging and more by itself. With `zorka-annotations` you add your
 own business logic: you mark a method, and the agent records it. Your code calls no Zorka API, and without the agent the
 annotations do nothing.
@@ -27,8 +24,8 @@ Add the library to your application. Only the compiler needs it:
 With Gradle: `compileOnly("com.jitlogic.zorka:zorka-annotations:3.0.0-SNAPSHOT")`. The library is under the Apache License 2.0
 and needs Java 8 or later.
 
-Then run the application with the Zorka agent. Annotations are on by default. Spans and attributes also need the tracer
-(`tracer = yes`); metrics work without it.
+Then run the application with the [Zorka agent](install/common/start.md). Annotations are on by default. Spans and
+attributes also need the tracer (`tracer = yes`); metrics work without it.
 
 ## Trace an operation
 
@@ -40,7 +37,10 @@ public Receipt place(Order order) {
 ```
 
 Each call becomes a span named `place-order`, with the calls made below it. Inside a web request it is a child of the
-request's span; elsewhere it starts a trace. For jobs that your own code schedules, say so with the category:
+request's span; elsewhere it starts a trace. zico's span list shows the child only with distributed tracing on
+(`tracer.distributed = yes`); without it the span is listed on its own, and only the request's call tree shows the nesting.
+
+For jobs that your own code schedules, say so with the category:
 
 ```java
 @Trace(value = "order-report", type = "job")
@@ -119,8 +119,10 @@ public Receipt place(Order order) {
 }
 ```
 
-This gives the number of calls, their duration in seconds and the errors, in Prometheus and under Zabbix keys that start
-with `app.order.place`. Start metric names with a prefix of your own, such as `app.`.
+This gives the number of calls, their duration and the errors: in Prometheus, with the duration in seconds, and under Zabbix
+keys that start with `app.order.place`, with times in milliseconds. Prometheus is off by default; see
+[how to switch it on](install/monitor/metrics.md#prometheus-scrapping-mode). Start metric names with a prefix of your own,
+such as `app.`.
 
 To split a metric by some value, make the value a label. `Target.METRICS` adds it to every metric of the method, and the
 same annotation can feed the trace too:
@@ -207,4 +209,8 @@ Your application still gets the same result or exception.
    for example an unknown name in an expression. Only that annotation is skipped.
 2. Check `tracer = yes` for spans and attributes.
 3. Set `tracer.min.trace.time = 0` and `tracer.min.method.time = 0` for a test: the call may just be too short.
-4. Check that the class doesn't match `annotations.exclude`.
+4. Calls missing from a large call tree, often of the first requests after a start, may be over the limit
+   `tracer.max.trace.records` (4096 by default).
+5. Check that the class doesn't match `annotations.exclude`.
+6. A metric appears after the first call and the next collection (every 10 s by default). Prometheus needs `zorka.http = yes`
+   and `prometheus = yes`, and gets nothing from the streaming tracer.

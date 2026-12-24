@@ -390,7 +390,7 @@ HTTP server and prometheus have to be enabled:
 
 ```
 zorka.http = yes
-prometheus = no
+prometheus = yes
 ```
 
 Metrics will be available at port 8641 of application server: `http://appsrv1.myapp.comm:8641/metrics`

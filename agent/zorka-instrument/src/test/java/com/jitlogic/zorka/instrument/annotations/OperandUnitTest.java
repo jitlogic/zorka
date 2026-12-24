@@ -154,6 +154,17 @@ public class OperandUnitTest {
         assertEquals(null, value("${self~2}", r));
     }
 
+    /** Any text can be a map key, so none of these is a mistake. */
+    @Test
+    public void calculationOrCallWithParametersIsAStepThatHasNoValue() {
+        Map<String, Object> r = fullRecord();
+        for (String t : new String[]{"${order.total>1000}", "${order.total*2}", "${order.reference.substring(1)}"}) {
+            assertEquals(t, null, value(t, r));
+        }
+        assertEquals("v", value("${arg.a>1}", rec("arg", rec("a>1", "v"))));
+        assertEquals(new ArrayList<String>(), warnings);
+    }
+
     private static void rejected(String template, String message) {
         try {
             Operand.parse(template, template.indexOf("${"), KNOWN);

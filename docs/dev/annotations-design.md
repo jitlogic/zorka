@@ -1,6 +1,6 @@
 # Application annotations: design
 
-Status: **accepted 2026-12-24**, not implemented yet. For application developers see the [guide](../ANNOTATIONS_GUIDE.md) and the
+Status: **accepted 2026-12-24**, implemented in 3.0. For application developers see the [guide](../ANNOTATIONS_GUIDE.md) and the
 [reference](../ANNOTATIONS_REF.md); they define the behaviour. This document covers the agent side.
 
 ## Overview
@@ -152,7 +152,7 @@ Extending the formatter was rejected: it would change the DSL of every Module.
 One small evaluator in the Module (tokenizer, precedence parser, tree of nodes), parsed once when the class is loaded. Operands
 are read through `Dyn.get`, which follows the same rules as the formatter and keeps types. No scripting and no generated code.
 
-## Differences from the preliminary design
+## Differences from the first draft
 
 - Values are recorded where they are: `@Attr` on the parameter replaces `@Arg` + `@Bind` + `@TraceAttr` + `@Label`.
 - `@Bind`, `@Arg`, `@Context` and `@Guard` are gone.
@@ -164,15 +164,20 @@ are read through `Dyn.get`, which follows the same rules as the formatter and ke
 
 ## Limits of the first version
 
-- Only the local tracer is supported for Spans and attributes; metrics work with any.
+- Only the local tracer is supported for Spans and attributes. Metrics don't need `tracer = yes`; with the streaming tracer they
+  reach Zabbix only.
 - Asynchronous results are not followed, values are not passed between methods, and nested calls of the same metric are each
   counted.
 - There is no check at compile time.
 
 ## Tests
 
-- Module and core: unit tests on compiled classes, covering overloads, static methods, `long` parameters before the annotated
-  one, bridge methods, missing names, retransformation, two class loaders, and every reported mistake.
-- A class without annotations comes out of the transformer unchanged.
+- Core: `AnnotationReaderUnitTest`, `AnnotationCallbackUnitTest` (overloads, bridge methods, a class without the annotations
+  comes out of the transformer unchanged), `AnnotationLifetimeUnitTest` (retransformation, two class loaders, a closed
+  registration) and `AnnotationModuleUnitTest`. `ExpectedErrorUnitTest` and `ErrorRuleTest` cover the Span with an expected
+  exception, in the agent and in zico.
+- Module: unit tests on compiled classes (`com.jitlogic.zorka.instrument.annotations`): every annotation, values and
+  expressions, hostile application objects, names that Prometheus can't have, and every reported mistake.
+- Documents: `DocExamplesUnitTest` compiles the Java examples of the guide and the reference and loads them through the agent.
 - e2e: `annotated-orders-app` with the agent; Spans in zico, metrics in Prometheus and Zabbix, same responses as without it.
 - Overhead: a perf scenario, tuned first and measured afterwards.

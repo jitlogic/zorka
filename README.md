@@ -39,7 +39,8 @@ Documentation
 
 User documentation lives in `docs/` as markdown; `python3 docs/build.py` renders it to `docs/target/html/` (`-o DIR`
 for another place; Python 3 standard library only). To install the collector, see
-[Installing ZICO 3.x collector](docs/install/monitor/zico3.md).
+[Installing ZICO 3.x collector](docs/install/monitor/zico3.md). To trace and measure your own code with
+`zorka-annotations`, see [the guide](docs/ANNOTATIONS_GUIDE.md) and [the reference manual](docs/ANNOTATIONS_REF.md).
 
 License
 -------

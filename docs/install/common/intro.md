@@ -38,6 +38,7 @@ Popular libraries and application frameworks are also supported out of the box:
 [Spring](../libs/spring.md), [Quartz](../probes/jobs.md) and
 [CXF](../libs/cxf.md) are supported, more to come. The complete list of built-in Modules is in
 [Built-in Modules](modules.md).
+An application can mark its own methods for tracing and metrics: see [Annotations](../probes/annotations.md).
 
 ### Application profiling (tracing)
 

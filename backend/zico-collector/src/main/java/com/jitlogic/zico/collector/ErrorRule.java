@@ -10,12 +10,12 @@ package com.jitlogic.zico.collector;
  * {@code ERROR_MARK} marks only the Method Call that begins the Span.
  *
  * <p>Without {@code SENT_MARK} and {@code EXPECTED_ERROR}, 0x1000 and 0x08 apply per Method Call. This covers the
- * Streaming Tracer, and the Method Calls of a 3.0 agent that carry no mark: they have no 0x08, and 0x1000 only where
- * one begins a failed nested Span too short to be sent on its own.
+ * Streaming Tracer, and the Method Calls of a 3.0 agent that carry neither of the two: they have no 0x08, and 0x1000
+ * only where one begins a failed nested Span too short to be sent on its own.
  *
  * <p>{@code EXPECTED_ERROR} leaves out the exception of the Method Call that begins the Span; an exception any other
- * Method Call holds counts. It also tells the Local Tracer apart where {@code SENT_MARK} is missing: older agents send
- * 0x08 on such a short nested Span, which is not an error.
+ * Method Call holds counts. It also tells the Local Tracer apart where {@code SENT_MARK} is missing: 3.0 builds before
+ * this rule wrote 0x08 next to it on such a short nested Span, which is not an error.
  */
 public final class ErrorRule {
 
