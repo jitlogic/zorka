@@ -5,12 +5,12 @@ import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.common.tracedata.DTraceContext;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.core.spy.TracerLib;
+import com.jitlogic.zorka.instrument.test.support.SpanContexts;
 import org.junit.Test;
 
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
@@ -38,15 +38,6 @@ public class SpringDataContextUnitTest extends SpringDataTestBase {
         return ret;
     }
 
-    private static void assertChild(TraceRecord parent, TraceRecord child) {
-        DTraceContext p = context(parent);
-        DTraceContext c = context(child);
-        assertEquals(p.getTraceId1(), c.getTraceId1());
-        assertEquals(p.getTraceId2(), c.getTraceId2());
-        assertEquals(p.getSpanId(), c.getParentId());
-        assertNotEquals(p.getSpanId(), c.getSpanId());
-    }
-
     private void assertComponent(TraceRecord repository) {
         assertNotNull("a repository Span", attr(repository, KIND));
         assertEquals(Tracer.DFK_COMPONENT, context(repository).getFlags() & TracerLib.DFK_MASK);
@@ -57,8 +48,8 @@ public class SpringDataContextUnitTest extends SpringDataTestBase {
         traced(() -> repository("findById", null, sql(1)));
         List<TraceRecord> spans = spans();
         assertEquals(3, spans.size());
-        assertChild(spans.get(2), spans.get(1));
-        assertChild(spans.get(1), spans.get(0));
+        SpanContexts.assertChild(spans.get(2), spans.get(1));
+        SpanContexts.assertChild(spans.get(1), spans.get(0));
         assertComponent(spans.get(1));
         assertEquals("CLIENT", attr(spans.get(0), "span.kind"));
         assertNoSpyErrors();
@@ -83,7 +74,7 @@ public class SpringDataContextUnitTest extends SpringDataTestBase {
         List<TraceRecord> spans = spans();
         assertEquals(2, spans.size());
         assertEquals(0, context(spans.get(1)).getParentId());
-        assertChild(spans.get(1), spans.get(0));
+        SpanContexts.assertChild(spans.get(1), spans.get(0));
         assertComponent(spans.get(1));
         assertNoSpyErrors();
     }
@@ -94,7 +85,7 @@ public class SpringDataContextUnitTest extends SpringDataTestBase {
         traced(() -> repository("findById", null, () -> null));
         List<TraceRecord> spans = spans();
         assertEquals(2, spans.size());
-        assertChild(spans.get(1), spans.get(0));
+        SpanContexts.assertChild(spans.get(1), spans.get(0));
         assertComponent(spans.get(0));
         assertNoSpyErrors();
     }
@@ -106,9 +97,9 @@ public class SpringDataContextUnitTest extends SpringDataTestBase {
             () -> repository("findByItem", "PartTreeJpaQuery", sql(1))));
         List<TraceRecord> spans = spans();
         assertEquals(4, spans.size());
-        assertChild(spans.get(3), spans.get(2));
-        assertChild(spans.get(2), spans.get(1));
-        assertChild(spans.get(1), spans.get(0));
+        SpanContexts.assertChild(spans.get(3), spans.get(2));
+        SpanContexts.assertChild(spans.get(2), spans.get(1));
+        SpanContexts.assertChild(spans.get(1), spans.get(0));
         assertComponent(spans.get(1));
         assertComponent(spans.get(2));
         assertNoSpyErrors();

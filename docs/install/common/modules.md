@@ -225,6 +225,7 @@ event (Probe Group `mongodb`); Module Triggers: `com.mongodb`, `org.springframew
 * `db/mybatis` - the MyBatis mapped statement id on the JDBC `db` Spans and the call metric `mybatis.statement.duration`
 per statement (Probe Group `mybatis`); creates `jdbc`; Module Trigger: `org.apache.ibatis`; options:
 [MyBatis](../probes/mybatis.md);
+
 * `db/neo4j` - Neo4j: Cypher queries of the Java driver as `db` Spans and `db.client.*` metrics, with the Spring Data
 Neo4j template method they were made in (Probe Group `neo4j`); Module Triggers: `org.neo4j.driver`,
 `org.springframework.data.neo4j`; options: [neo4j](../probes/neo4j.md);
