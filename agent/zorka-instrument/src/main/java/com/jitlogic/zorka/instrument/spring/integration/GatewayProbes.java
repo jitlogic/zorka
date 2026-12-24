@@ -57,11 +57,11 @@ final class GatewayProbes {
         group.add(spy.instrument("SI_GATEWAY")
             .include(spy.byMethod(0, "org.springframework.integration.gateway.GatewayProxyFactoryBean",
                 "invoke", null, "org.aopalliance.intercept.MethodInvocation", Spy.SM_NOARGS))
-            .onEnter(SiObjects.args(spy.fetchArg(SiObjects.THIS, 0), spy.fetchArg(INVOCATION, 1), method(),
+            .onEnter(spy.fetchArg(SiObjects.THIS, 0), spy.fetchArg(INVOCATION, 1), method(),
                 objects.component(), spy.put(SiObjects.COMPONENT_TYPE, TYPE), objects.begin(Tracer.DFK_COMPONENT),
-                objects.trace() ? tracer.attr(FUNCTION, FUNCTION) : null))
+                objects.trace() ? tracer.attr(FUNCTION, FUNCTION) : null)
             .onReturn(spy.fetchRetVal(REPLY), replied())
-            .onError(SiObjects.args(spy.fetchError(SiObjects.ERROR), objects.errorType(), failed())));
+            .onError(spy.fetchError(SiObjects.ERROR), objects.errorType(), failed()));
     }
 
     /** The called method; drops the call of one that every object has. */
@@ -94,7 +94,6 @@ final class GatewayProbes {
 
     private SpyProcessor failed() {
         SpyProcessor failed = objects.failed();
-        return rec -> SiObjects.isTimeout(rec) ? objects.replyTimeout(rec)
-            : failed != null ? failed.process(rec) : rec;
+        return rec -> SiObjects.isTimeout(rec) ? objects.replyTimeout(rec) : failed.process(rec);
     }
 }

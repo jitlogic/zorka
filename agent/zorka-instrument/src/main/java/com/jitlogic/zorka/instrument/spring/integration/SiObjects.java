@@ -21,16 +21,14 @@ import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.api.Metrics;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
-import com.jitlogic.zorka.api.SpyDefArg;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
+import com.jitlogic.zorka.instrument.RootCause;
 import com.jitlogic.zorka.instrument.TypeCheck;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -49,7 +47,6 @@ final class SiObjects {
 
     private static final String ERROR_ATTR = "error.type";
     private static final String REPLY_TIMEOUT = "reply_timeout";
-    private static final int MAX_CAUSES = 16;
     private static final int MAX_TIMEOUT_DEPTH = 8;
 
     private static final TypeCheck MESSAGE = TypeCheck.of("org.springframework.messaging.Message");
@@ -108,25 +105,25 @@ final class SiObjects {
      * @param kind {@code Tracer.DFK_*}
      */
     SpyProcessor begin(int kind) {
-        return trace() ? spy.subchain(processors(
+        return trace() ? spy.subchain(
             tracer.begin(TraceTypes.INTEGRATION, tm.minTraceTime()),
             tm.dtraceEnabled() ? tracer.dtraceInput(tm.dtraceInputFlags(), kind) : null,
             tracer.formatAttrs(ctx.agentAttrs()),
             tracer.attr(ENDPOINT, ENDPOINT),
-            tracer.attr(COMPONENT_TYPE, COMPONENT_TYPE))) : null;
+            tracer.attr(COMPONENT_TYPE, COMPONENT_TYPE)) : null;
     }
 
     /** {@link Spy#ERROR_TYPE} from the exception in {@code ERR}: Spring Integration wraps what a handler throws. */
     SpyProcessor errorType() {
         return rec -> {
-            rec.put(Spy.ERROR_TYPE, rootCause(rec.get(ERROR)));
+            rec.put(Spy.ERROR_TYPE, RootCause.typeOf(rec.get(ERROR)));
             return rec;
         };
     }
 
-    /** Marks the Span the thread is in as an error of {@link Spy#ERROR_TYPE}; null with the tracer off. */
+    /** Marks the Span the thread is in as an error of {@link Spy#ERROR_TYPE}; does nothing with the tracer off. */
     SpyProcessor failed() {
-        return trace() ? failed : null;
+        return failed;
     }
 
     /**
@@ -159,10 +156,10 @@ final class SiObjects {
 
     /**
      * Copies the trace context headers of the {@code Message} in {@code field} for {@code dtraceInput}; an object that is
-     * no message has none.
+     * no message has none. Null without distributed tracing, which alone reads them.
      */
     SpyProcessor headers(String field) {
-        return rec -> {
+        return tm.dtraceEnabled() ? rec -> {
             try {
                 Object message = rec.get(field);
                 Object headers = MESSAGE.is(message) ? dyn.as(SiMessageView.class, message).getHeaders() : null;
@@ -179,51 +176,10 @@ final class SiObjects {
                 // never into the application
             }
             return rec;
-        };
-    }
-
-    /** @return class name of the deepest cause */
-    private static String rootCause(Object error) {
-        if (!(error instanceof Throwable)) {
-            return null;
-        }
-        Throwable c = (Throwable) error;
-        try {
-            for (int i = 0; i < MAX_CAUSES; i++) {
-                Throwable next = c.getCause();
-                if (next == null || next == c) {
-                    break;
-                }
-                c = next;
-            }
-        } catch (Throwable e) {
-            // the cause found so far
-        }
-        return c.getClass().getName();
+        } : null;
     }
 
     private static String string(Object o) {
         return o instanceof String ? (String) o : null;
-    }
-
-    /** @return the arguments that are not null */
-    static SpyDefArg[] args(SpyDefArg... args) {
-        List<SpyDefArg> ret = new ArrayList<SpyDefArg>();
-        for (SpyDefArg a : args) {
-            if (a != null) {
-                ret.add(a);
-            }
-        }
-        return ret.toArray(new SpyDefArg[0]);
-    }
-
-    private static SpyProcessor[] processors(SpyProcessor... processors) {
-        List<SpyProcessor> ret = new ArrayList<SpyProcessor>();
-        for (SpyProcessor p : processors) {
-            if (p != null) {
-                ret.add(p);
-            }
-        }
-        return ret.toArray(new SpyProcessor[0]);
     }
 }

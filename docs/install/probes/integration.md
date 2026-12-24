@@ -31,7 +31,7 @@ reply in time is an error. Module `spring/integration` registers the group; its 
 
 - Probe `SI_HANDLER`: hooks `org.springframework.integration.handler.AbstractMessageHandler#handleMessage(Message)`; records a Span and a call of `integration.handler.duration` for every handler. A handler that is called by another one on the same thread is its child.
 - Probe `SI_INBOUND`: hooks `org.springframework.integration.endpoint.MessageProducerSupport#sendMessage(Message)`, the way message-driven adapters pass on what they received; records a Root Span, only outside a trace.
-- Probe `SI_INBOUND_GATEWAY`: hooks `send(Object)`, `sendAndReceive(Object)` and `sendAndReceiveMessage(Object)` of `org.springframework.integration.gateway.MessagingGatewaySupport`, the base of inbound gateways and of the JMS message-driven adapter; records a Root Span, only outside a trace, and the reply timeout.
+- Probe `SI_INBOUND_GATEWAY`: hooks `send(Object)`, `sendAndReceive(Object)` and `sendAndReceiveMessage(Object)` of `org.springframework.integration.gateway.MessagingGatewaySupport`, the base of inbound gateways and of the JMS message-driven adapter; records a Root Span, only outside a trace, and the reply timeout. The reactive exchange method is not hooked (see Limits).
 - Probe `SI_GATEWAY`: hooks `org.springframework.integration.gateway.GatewayProxyFactoryBean#invoke(MethodInvocation)`, a call of a method of a gateway interface (`@MessagingGateway`); records a Span and the reply timeout. `toString()` and the other methods of `Object` are not recorded.
 - Probe `SI_POLL`: hooks `org.springframework.integration.endpoint.AbstractPollingEndpoint#pollForMessage()`, one attempt to receive a message with the handling of it; counts the poll and keeps the Span of one that found a message or failed.
 
@@ -59,6 +59,7 @@ reply in time is an error. Module `spring/integration` registers the group; its 
 - The Span of a gateway method that returns a `Future`, `CompletableFuture` or `Mono` ends when the call returns; a reply that is late or never comes is not seen.
 - A gateway method with a return type that may well return `null` (an optional reply, a method that only receives) counts as a reply timeout when it does.
 - Not traced: reactive handlers (`AbstractReactiveMessageHandler`), and a `MessageHandler` that does not extend `AbstractMessageHandler`, such as a lambda given to `handle(...)` of the DSL. A `GenericHandler` lambda or a bean method is traced.
+- Not traced: the exchange of an inbound gateway that takes its reply through `MessagingGatewaySupport#sendAndReceiveMessageReactive`, which gets no inbound Span and no reply timeout count: the WebFlux and RSocket inbound gateways when a reply is expected, and the gRPC inbound gateway (Spring Integration 7.1 on) always. WebFlux and RSocket requests without a reply go through `send` and are traced.
 - Handlers behind an executor or a queue channel run on another thread and start a trace of their own, for a queue channel that of the poll (`PollingConsumer`). The trace context is not carried over between the threads.
 - A poll starts its own trace; a trace context in the headers of the message it found is not read.
 - With `maxMessagesPerPoll` other than 1, one run of the poller makes several polls, and the last one is usually empty and counted as such.

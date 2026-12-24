@@ -26,6 +26,7 @@ import com.jitlogic.zorka.api.SpyDefinition;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.api.TraceTypes;
 import com.jitlogic.zorka.api.Tracer;
+import com.jitlogic.zorka.instrument.RootCause;
 import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.messaging.MessagingDestinations;
 import com.jitlogic.zorka.instrument.messaging.MessagingMetrics;
@@ -78,8 +79,6 @@ final class SpringKafkaProbes {
     static final String ATTR_DEAD_LETTER = "messaging.kafka.dead_letter";
     private static final String ATTR_TEMPORARY = "messaging.destination.temporary";
 
-    /** Most root-cause steps followed. */
-    private static final int MAX_CAUSES = 16;
     /** Most records read out of one batch. */
     private static final int MAX_BATCH = 100000;
 
@@ -271,23 +270,6 @@ final class SpringKafkaProbes {
         }
     }
 
-    /** The class name of the root cause of {@code t}: follows {@code getCause} up to {@link #MAX_CAUSES} steps. */
-    static String rootCause(Throwable t) {
-        Throwable c = t;
-        try {
-            for (int i = 0; i < MAX_CAUSES; i++) {
-                Throwable n = c.getCause();
-                if (n == null || n == c) {
-                    break;
-                }
-                c = n;
-            }
-        } catch (Throwable e) {
-            // the cause found so far
-        }
-        return c.getClass().getName();
-    }
-
     private static String string(Object o) {
         return o instanceof String ? (String) o : null;
     }
@@ -473,7 +455,7 @@ final class SpringKafkaProbes {
                 if (!o.active || !(err instanceof Throwable)) {
                     return null;
                 }
-                String type = rootCause((Throwable) err);
+                String type = RootCause.typeOf(err);
                 o.failed = true;
                 o.errorType = type;
                 rec.put(Spy.ERROR_TYPE, type);
@@ -506,8 +488,7 @@ final class SpringKafkaProbes {
             try {
                 Outcome o = outcome.get();
                 Object err = rec.get(ERR);
-                dltMessages.add(1, topicLabel(rec), o.active ? o.group : null,
-                    err instanceof Throwable ? rootCause((Throwable) err) : null);
+                dltMessages.add(1, topicLabel(rec), o.active ? o.group : null, RootCause.typeOf(err));
             } catch (Throwable e) {
                 // never into the application
             }

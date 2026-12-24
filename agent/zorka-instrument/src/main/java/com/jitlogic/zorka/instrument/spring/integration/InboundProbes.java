@@ -79,10 +79,10 @@ final class InboundProbes {
                 spy.byMethod(0, GATEWAY, "send", null, OBJECT, Spy.SM_NOARGS),
                 spy.byMethod(0, GATEWAY, "sendAndReceive", null, OBJECT, Spy.SM_NOARGS),
                 spy.byMethod(0, GATEWAY, "sendAndReceiveMessage", null, OBJECT, Spy.SM_NOARGS))
-            .onEnter(SiObjects.args(spy.fetchArg(SiObjects.THIS, 0), spy.fetchArg(MESSAGE, 1), notOfProxy(),
+            .onEnter(spy.fetchArg(SiObjects.THIS, 0), spy.fetchArg(MESSAGE, 1), notOfProxy(),
                 spy.get(METHOD, ".CTX", "methodName"), objects.component(),
                 objects.trace() ? spy.subchain(outsideTrace(), objects.headers(MESSAGE),
-                    objects.begin(Tracer.DFK_CONSUMER), spy.put(BEGUN, Boolean.TRUE)) : null))
+                    objects.begin(Tracer.DFK_CONSUMER), spy.put(BEGUN, Boolean.TRUE)) : null)
             .onReturn(spy.fetchRetVal(REPLY), replied())
             .onError(spy.fetchError(SiObjects.ERROR), objects.errorType(), gatewayFailed());
     }
@@ -113,7 +113,7 @@ final class InboundProbes {
             if (SiObjects.isTimeout(rec)) {
                 return objects.replyTimeout(rec);
             }
-            return failed != null && rec.containsKey(BEGUN) ? failed.process(rec) : rec;
+            return rec.containsKey(BEGUN) ? failed.process(rec) : rec;
         };
     }
 }

@@ -2,8 +2,11 @@ package com.jitlogic.zorka.instrument.spring.integration;
 
 import org.junit.Test;
 import org.springframework.integration.MessageTimeoutException;
+import org.springframework.messaging.Message;
+import org.springframework.messaging.MessageHeaders;
 
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -20,6 +23,22 @@ public class SiInboundUnitTest extends SiTestBase {
     private static final String PARENT_ID = "b7ad6b7169203331";
     private static final String TRACEPARENT = "00-" + TRACE_ID + "-" + PARENT_ID + "-01";
     private static final String TIMEOUTS = "integration.gateway.count[jms.in]";
+
+    /** {@code message}, counting the reads of its headers. */
+    private static Message<Object> counted(Message<Object> message, AtomicInteger reads) {
+        return new Message<Object>() {
+            @Override
+            public Object getPayload() {
+                return message.getPayload();
+            }
+
+            @Override
+            public MessageHeaders getHeaders() {
+                reads.incrementAndGet();
+                return message.getHeaders();
+            }
+        };
+    }
 
     private void assertContinues(String endpoint) {
         assertEquals(TRACE_ID, ctx(span(endpoint)).getTraceIdHex());
@@ -166,6 +185,23 @@ public class SiInboundUnitTest extends SiTestBase {
 
         assertFalse(isError(span("listener")));
         assertNull(attr(span("listener"), "error.type"));
+    }
+
+    // ---- without distributed tracing, the default ----
+
+    @Test
+    public void withoutDistributedTracingNoHeaderIsRead() {
+        start("tracer.distributed", "no");
+        AtomicInteger reads = new AtomicInteger();
+        Message<Object> m = counted(message("traceparent", TRACEPARENT), reads);
+        produce("in", m, () -> handle("record", NOTHING));
+        exchange("sendAndReceive", "jms.in", m, () -> "ok");
+
+        assertEquals(3, spans().size());
+        for (String s : new String[]{"in", "record", "jms.in"}) {
+            assertNull(s, ctx(span(s)));
+        }
+        assertEquals(0, reads.get());
     }
 
     @Test

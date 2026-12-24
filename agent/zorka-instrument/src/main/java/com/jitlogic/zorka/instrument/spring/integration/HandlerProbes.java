@@ -42,9 +42,9 @@ final class HandlerProbes {
         group.add(spy.instrument("SI_HANDLER")
             .include(spy.byMethod(0, "org.springframework.integration.handler.AbstractMessageHandler",
                 "handleMessage", null, "org.springframework.messaging.Message", Spy.SM_NOARGS))
-            .onEnter(SiObjects.args(spy.fetchArg(SiObjects.THIS, 0), objects.component(),
-                objects.begin(Tracer.DFK_COMPONENT)))
-            .onError(SiObjects.args(spy.fetchError(SiObjects.ERROR), objects.errorType(), objects.failed()))
+            .onEnter(spy.fetchArg(SiObjects.THIS, 0), objects.component(),
+                objects.begin(Tracer.DFK_COMPONENT))
+            .onError(spy.fetchError(SiObjects.ERROR), objects.errorType(), objects.failed())
             .onSubmit(spy.callStats(duration, "T", SiObjects.ENDPOINT)));
     }
 }
