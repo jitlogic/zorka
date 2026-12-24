@@ -6,6 +6,7 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
@@ -29,7 +30,7 @@ public class SpringDataFaultUnitTest extends SpringDataTestBase {
     private String outcomes() {
         StringBuilder sb = new StringBuilder();
         IllegalStateException failure = new IllegalStateException("application");
-        for (String method : new String[]{"findByName", "findLater"}) {
+        for (String method : new String[]{"findByName", "findLater", "findSuspended"}) {
             for (String query : new String[]{null, "PartTreeJpaQuery"}) {
                 sb.append(repository(method, query, () -> "result")).append('\n');
                 sb.append(thrown(() -> repository(method, query, () -> {
@@ -37,6 +38,7 @@ public class SpringDataFaultUnitTest extends SpringDataTestBase {
                 }))).append('\n');
             }
         }
+        sb.append(app.call(APP, "call3", "findLater", false, (Callable<?>) () -> "result")).append('\n'); // 3.x invoker
         for (String signature : new String[]{"save Object", "findById Object Class"}) {
             sb.append(app.call(AGGREGATES, "run", signature, (Runnable) () -> { }) != null).append('\n');
             sb.append(thrown(() -> app.call(AGGREGATES, "run", signature, (Runnable) () -> {

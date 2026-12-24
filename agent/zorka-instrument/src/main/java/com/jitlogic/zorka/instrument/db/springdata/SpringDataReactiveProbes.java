@@ -44,7 +44,7 @@ final class SpringDataReactiveProbes {
         CounterMetric invocations = group.metrics().counter("spring.data.repository.reactive.invocations",
             "{invocation}", "spring.data.repository.reactive",
             SpringDataProbes.REPOSITORY_NAME, SpringDataProbes.REPOSITORY_METHOD);
-        group.add(spy.instrument("SD_REACTIVE_REPOSITORY")
+        group.add(spy.instance("SD_REACTIVE_REPOSITORY")
             .onEnter(spy.fetchArg(SpringDataProbes.THIS, 0), spy.fetchArg(SpringDataProbes.REPOSITORY, 1), describe(),
                 spy.count(invocations, SpringDataProbes.REPOSITORY, SpringDataProbes.METHOD))
             .include(SpringDataProbes.invocation(spy)));
