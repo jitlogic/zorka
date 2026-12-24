@@ -218,7 +218,8 @@ final class JdbcPoolProbes {
      *
      * <p>A pool made anew under the name of one that is gone adds to its sum. Once more than {@link PoolNames#MAX}
      * names have a sum, those of names without a live pool are dropped: an application that keeps making unnamed pools,
-     * each with a new name, does not pile them up.</p>
+     * each with a new name, does not pile them up. The wait time of a dropped name that comes back starts again from 0;
+     * its timeouts go on.</p>
      */
     private void copyUcpTotals() {
         Set<String> live = new HashSet<String>();
@@ -281,18 +282,20 @@ final class JdbcPoolProbes {
      * Names the pool of a key object and tracks its gauge object, once per key. Only queues it: no getter of the
      * gauges runs on the application thread.
      *
-     * @param named given each key named here; null for none
+     * @param named given each key tracked here; null for none
      */
     private SpyProcessor track(Library lib, String keyField, String objField, Consumer<Object> named) {
         return rec -> {
             try {
                 Object key = rec.get(keyField);
                 Object pool = rec.get(objField);
-                if (key != null && pool != null && names.get(key) == null
-                        && names.add(lib.type, key, lib.ownName.apply(key))) {
-                    lib.gauges.track(pool, names.get(key));
-                    if (named != null) {
-                        named.accept(key);
+                if (key != null && pool != null) {
+                    String name = name(lib, key);
+                    if (name != null && names.track(key)) {
+                        lib.gauges.track(pool, name);
+                        if (named != null) {
+                            named.accept(key);
+                        }
                     }
                 }
             } catch (Throwable e) {
@@ -347,7 +350,7 @@ final class JdbcPoolProbes {
             .include(matchers);
     }
 
-    /** @return the name of a pool, given now when no capture Probe named it (it has no gauges then) */
+    /** @return the name of a pool, given now when it has none; a pool named by a borrow has no gauges until a capture */
     private String name(Library lib, Object key) {
         String name = names.get(key);
         if (name == null) {

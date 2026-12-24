@@ -83,6 +83,17 @@ public final class PoolScenarios {
         return ds;
     }
 
+    /** A Vibur data source that the application has not started yet. */
+    public static Object viburUnstarted(String name) {
+        ViburDBCPDataSource ds = new ViburDBCPDataSource();
+        ds.setName(name);
+        return ds;
+    }
+
+    public static void viburStart(Object dataSource) {
+        ((ViburDBCPDataSource) dataSource).start();
+    }
+
     /** A UCP data source; its pool is made by the first borrow or by {@code startPool}. */
     public static Object ucp(String name, int borrowed, int available) {
         PoolDataSourceImpl ds = new PoolDataSourceImpl();

@@ -265,6 +265,22 @@ public class JdbcPoolUnitTest extends JdbcPoolTestBase {
     }
 
     @Test
+    public void aViburPoolBorrowedBeforeItsStartHasItsGauges() {
+        start();
+        Object pool = scenario("viburUnstarted", "early");
+        borrowFails(pool, new SQLException("not started"));
+        scenario("viburStart", pool);
+        scenario("viburMonitorAgain", pool);
+        cycle();
+
+        List<String> text = scrape();
+        assertEquals(text.toString(), 1, containing(text, "db_client_connection_max{").size());
+        assertEquals(8.0, sample(text, "db_client_connection_max", pool("early")), 0);
+        assertEquals(1.0, waits("early"), 0);
+        assertNoSpyErrors();
+    }
+
+    @Test
     public void aViburBorrowCountsWaitTimeAndTimeouts() {
         start();
         Object pool = create("vibur", "cache", true, 0, 0, 0);

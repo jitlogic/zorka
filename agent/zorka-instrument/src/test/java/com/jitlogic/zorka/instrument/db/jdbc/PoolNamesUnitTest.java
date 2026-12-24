@@ -74,6 +74,16 @@ public class PoolNamesUnitTest {
     }
 
     @Test
+    public void aNamedKeyIsTrackedOnce() {
+        Object key = new Object();
+        assertFalse(names.track(key));
+        names.add("vibur", key, null);
+
+        assertTrue(names.track(key));
+        assertFalse(names.track(key));
+    }
+
+    @Test
     public void keysAreToldApartByIdentity() {
         String first = new String("key");
         String second = new String("key");

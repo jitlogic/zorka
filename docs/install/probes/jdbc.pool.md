@@ -36,7 +36,7 @@ application's threads it only times the borrow.
 - Probe `HIKARI_POOL`: hooks the constructor of `com.zaxxer.hikari.pool.HikariPool`; notes the pool and tracks its gauges.
 - Probe `HIKARI_BORROW`: hooks `com.zaxxer.hikari.pool.HikariPool#getConnection(long)`; records the wait time, and a timeout when a `java.sql.SQLTransientConnectionException` is thrown.
 - Probe `DBCP2_POOL`: hooks the constructor of `org.apache.commons.dbcp2.PoolingDataSource` (`BasicDataSource` and `ManagedDataSource` make one); tracks the gauges of the object pool behind it.
-- Probe `DBCP2_BORROW`: hooks `org.apache.commons.dbcp2.PoolingDataSource#getConnection()`; records the wait time, and a timeout when the `java.sql.SQLException` thrown has a `java.util.NoSuchElementException` as cause (no connection in time, or none free with `blockWhenExhausted` off).
+- Probe `DBCP2_BORROW`: hooks `org.apache.commons.dbcp2.PoolingDataSource#getConnection()`; records the wait time, and a timeout when the `java.sql.SQLException` thrown has a `java.util.NoSuchElementException` as cause (no connection in time, none free with `blockWhenExhausted` off, or a just-created connection that could not be activated or validated).
 - Probe `TOMCAT_POOL`: hooks the constructor of `org.apache.tomcat.jdbc.pool.ConnectionPool`; tracks its gauges.
 - Probe `TOMCAT_BORROW`: hooks `org.apache.tomcat.jdbc.pool.ConnectionPool#getConnection()` and `#getConnection(String, String)`; records the wait time, and a timeout when a `PoolExhaustedException` is thrown.
 - Probe `UCP_POOL`: hooks `oracle.ucp.jdbc.PoolDataSourceImpl#createPoolWithDefaultProperties` and the public `startPool` methods; tracks the gauges of the data source. UCP has no borrow Probe: its wait time and timeouts are copied from its statistics before each collection.
@@ -69,7 +69,7 @@ application's threads it only times the borrow.
 - Metric `db.client.connection.wait_time` (seconds, one call per borrow, failed ones included; for UCP the calls are the successful borrows only): Prometheus `db_client_connection_wait_time_seconds` with labels `db_client_connection_pool_name` and `error_type` for failed borrows (not for UCP); Zabbix keys `db.client.connection.wait.calls[{name}]`, `.errors`, `.time`, `.max`, `.avg1`, `.avg5`, `.avg15` and `.threads` with the same argument, discovery `db.client.connection.wait.discovery[]`. `.threads` is not measured and reads 0 (the waiting threads are `db.client.connection.pending_requests`); `.max` reads 0 for UCP.
 - Metric `db.client.connection.timeouts` (borrows the pool gave up waiting on): Prometheus `db_client_connection_timeouts_total`; Zabbix key `db.client.connection.timeouts.count[{name}]`, discovery `db.client.connection.timeouts.discovery[]`. The series appears with the first timeout (UCP: with the first reading).
 - A limit a library does not have is exported as the library answers it: Commons DBCP 2 `-1`, UCP `2147483647` when no maximum is set.
-- When a pool is garbage collected its gauges go; wait time and timeouts are cumulative and stay.
+- When a pool is garbage collected its gauges go; wait time and timeouts are cumulative and stay. With more than 1,000 UCP pool names, the wait time of a name without a live pool restarts from 0 when the name comes back.
 
 ## Template
 

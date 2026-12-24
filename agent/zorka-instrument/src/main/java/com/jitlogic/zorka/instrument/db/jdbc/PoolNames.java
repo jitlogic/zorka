@@ -26,7 +26,8 @@ import java.util.Map;
  * {@code <type>-<n>}, {@code n} counted per type from 1 in the order of naming. A generated default that carries a
  * per-JVM hash counts as no name, so that the names, and the Zabbix items made of them, stay over restarts.
  *
- * <p>At most {@code max} live keys are named: an application that keeps creating pools cannot grow the series.</p>
+ * <p>At most {@code max} live pools are named. A collected one frees its place and the numbering goes on, so an
+ * application that keeps creating pools keeps adding wait-time series; {@code metrics.series.max} bounds them.</p>
  */
 final class PoolNames {
 
@@ -36,11 +37,14 @@ final class PoolNames {
     private static final String[] GENERATED = { "Tomcat Connection Pool[", "UniversalConnectionPool(" };
 
     private final WeakIdentityMap<String> names;
+    /** The keys {@link #track} was true for. */
+    private final WeakIdentityMap<Boolean> tracked;
     /** Guarded by {@code this}. */
     private final Map<String, Integer> numbers = new HashMap<String, Integer>();
 
     PoolNames(int max) {
         this.names = new WeakIdentityMap<String>(max);
+        this.tracked = new WeakIdentityMap<Boolean>(max);
     }
 
     /** @return the name of a key; null for a null or unnamed key */
@@ -79,6 +83,11 @@ final class PoolNames {
             }
             return true;
         }
+    }
+
+    /** @return true once per named key: for its first capture, also when a borrow named the key before */
+    synchronized boolean track(Object key) {
+        return names.get(key) != null && tracked.get(key) == null && tracked.put(key, Boolean.TRUE);
     }
 
     private static String ownName(Object ownName) {
