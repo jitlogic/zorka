@@ -82,7 +82,6 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 
 	/* Connection Settings */
 	private InetAddress activeAddr;
-	private String defaultAddr;
 	private int activePort;
 	private int defaultPort;
 	private volatile Socket socket;
@@ -107,7 +106,6 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 		this.prefix = "zabbix.active";
 		this.config = config;
 		this.defaultPort = 10051;
-		this.defaultAddr = config.stringCfg("zabbix.server.addr", "127.0.0.1:10051");
 
 		this.scheduler = scheduledExecutorService;
 
@@ -126,19 +124,7 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 	protected void setup() {
 		log.debug("ZabbixActive setup...");
 
-		/* Zabbix Server IP:Port */
-		activeIpPort = config.stringCfg(prefix + ".server.addr", defaultAddr);
-		String [] ipPort = activeIpPort.split(":");  
-		String activeIp = ipPort[0];
-		activePort = (ipPort.length < 2 || ipPort[1].length() == 0) ? defaultPort : Integer.parseInt(ipPort[1]);
-
-		/* Zabbix Server address */
-		try {
-			activeAddr = InetAddress.getByName(activeIp.trim());
-		} catch (UnknownHostException e) {
-			log.error("Cannot parse {}.server.addr in zorka.properties", prefix, e);
-			AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
-		}
+		setupServerAddress();
 
 		/* Message */
 		ZabbixUtils.setMaxRequestLength(config.intCfg(prefix + ".message.size", 16384));
@@ -160,6 +146,56 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 		/* scheduler's infra */
 		runningTasks = new HashMap<ActiveCheckQueryItem, ScheduledFuture<?>>();
 		resultsQueue = new ConcurrentLinkedQueue<ActiveCheckResult>();
+	}
+
+
+	/**
+	 * Reads the server address. Its text, host and port change together, and after a reload only when the new value is
+	 * usable: the name resolves and the port is a number.
+	 */
+	private void setupServerAddress() {
+		String key = prefix + ".server.addr";
+		String value = config.stringCfg(key, null);
+		if (value == null) {
+			key = "zabbix.server.addr";
+			value = config.stringCfg(key, "127.0.0.1:10051");
+		}
+
+		boolean hasPrevious = activeAddr != null;
+		String[] ipPort = value.split(":", -1);
+		InetAddress addr = null;
+		int port = defaultPort;
+		String problem = null;
+		try {
+			if (ipPort.length > 1 && ipPort[1].length() > 0) {
+				port = Integer.parseInt(ipPort[1]);
+			}
+			addr = InetAddress.getByName(ipPort[0].trim());
+			if (hasPrevious && (port < 0 || port > 65535)) {
+				problem = "the port is out of range";
+			}
+		} catch (NumberFormatException e) {
+			if (!hasPrevious) {
+				throw e;
+			}
+			problem = "the port is not a number";
+		} catch (UnknownHostException e) {
+			problem = "the name does not resolve";
+		}
+
+		if (problem != null) {
+			AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
+			if (hasPrevious) {
+				log.error("Cannot use {} = '{}': {}. Keeping the previous address {} ({}:{})",
+						key, value, problem, activeIpPort, activeAddr, activePort);
+				return;
+			}
+			log.error("Cannot parse {} in zorka.properties: {}", key, problem);
+		}
+
+		activeIpPort = value;
+		activeAddr = addr; // null when there is no previous address and the name does not resolve
+		activePort = port;
 	}
 
 

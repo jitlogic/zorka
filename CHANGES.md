@@ -105,6 +105,13 @@ Zorka 3.0.0 (unreleased)
 * the agent's HTTP server (`/metrics`) answers again after `zorka.reload[]`, with the reloaded settings (it stayed
   stopped until the JVM restarted); a reload closes the open connections of the built-in HTTP server, so clients
   connect again, and a response still being sent is cut off;
+* `zorka.reload[]` applies a changed `zabbix.tls` and `zabbix.server.addr` to the Zabbix agents: with TLS turned off the
+  passive agent speaks plain text again (the port stayed on TLS until the JVM restarted), and the active agent follows
+  `zabbix.server.addr` when `zabbix.active.server.addr` is unset (it kept the address it started with);
+* a reload keeps the Zabbix address it has, and says so in the log, when the new one is unusable: the active agent's
+  server (host and port) when its name does not resolve or its port is not a number (a changed port was taken with the
+  old host, and a port that is not a number ended the agent's thread), `zabbix.listen.addr`, and an entry of
+  `zabbix.server.addr` still in the setting whose name no longer resolves (the passive agent refused that server);
 * the agent's HTTP server (e.g. Prometheus `/metrics`) sent malformed responses after the first one on a kept-alive
   connection (a 404 had no `Content-Length` and never ended its headers, so clients waited for the read timeout);
   every response on a connection is complete now, and a 404 has its reason phrase;

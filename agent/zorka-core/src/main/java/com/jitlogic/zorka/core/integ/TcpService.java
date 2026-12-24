@@ -35,7 +35,9 @@ import java.net.Socket;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Executor;
 
 public class TcpService implements Runnable, ZorkaService {
@@ -54,11 +56,14 @@ public class TcpService implements Runnable, ZorkaService {
     private TcpSessionFactory sessionFactory;
 
     private ServerSocket socket;
-    private ServerSocketFactory socketFactory = null;
+    private volatile ServerSocketFactory socketFactory = null;
 
     private volatile Thread thread;
     private volatile boolean running = false;
     private volatile List<InetAddress> allowedAddrs = Collections.emptyList();
+
+    /** Addresses of the entries of {@code <prefix>.server.addr} as last resolved, by entry. */
+    private volatile Map<String, InetAddress> serverAddrs = Collections.emptyMap();
 
 
     public TcpService(ZorkaConfig config, Executor executor, TcpSessionFactory sessionFactory,
@@ -77,7 +82,12 @@ public class TcpService implements Runnable, ZorkaService {
         try {
             listenAddr = InetAddress.getByName(la.trim());
         } catch (UnknownHostException e) {
-            log.error("Cannot parse {}.listen.addr in zorka.properties", prefix, e);
+            if (listenAddr == null) {
+                log.error("Cannot parse {}.listen.addr in zorka.properties", prefix, e);
+            } else {
+                log.error("Cannot resolve {}.listen.addr = '{}', keeping the previous listen address {}",
+                        prefix, la, listenAddr, e);
+            }
             AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
         }
 
@@ -85,25 +95,44 @@ public class TcpService implements Runnable, ZorkaService {
 
         log.info("Zorka will listen for '{}' connections on {}:{}", prefix, listenAddr, listenPort);
 
-        List<InetAddress> addrs = new ArrayList<InetAddress>();
+        // Built from the entries of the setting only: an entry taken out of it loses access.
+        Map<String, InetAddress> resolved = new LinkedHashMap<String, InetAddress>();
         for (String sa : config.listCfg(prefix + ".server.addr", "127.0.0.1")) {
+            String name = sa.trim();
             try {
-                log.info("Zorka will accept '{}' connections from '{}'.", prefix, sa.trim());
-                addrs.add(InetAddress.getByName(sa.trim()));
+                log.info("Zorka will accept '{}' connections from '{}'.", prefix, name);
+                resolved.put(name, resolve(name));
             } catch (UnknownHostException e) {
-                log.error("Cannot parse {}.server.addr in zorka.properties", prefix, e);
+                InetAddress previous = serverAddrs.get(name);
+                if (previous == null) {
+                    log.error("Cannot parse {}.server.addr in zorka.properties", prefix, e);
+                } else {
+                    resolved.put(name, previous);
+                    log.error("Cannot resolve '{}' in {}.server.addr, keeping its previous address {}",
+                            name, prefix, previous, e);
+                }
             }
         }
-        allowedAddrs = Collections.unmodifiableList(addrs);
+        serverAddrs = resolved;
+        allowedAddrs = Collections.unmodifiableList(new ArrayList<InetAddress>(resolved.values()));
 
+        ServerSocketFactory factory = null; // plain text
         if (config.boolCfg(prefix + ".tls", false)) {
             SSLContext ctx = TlsContextBuilder.fromMap("tls.", config.mapCfg(prefix));
             if (ctx != null) {
-                socketFactory = ctx.getServerSocketFactory();
+                factory = ctx.getServerSocketFactory();
             } else {
                 log.warn("TLS context not created. Switching back to plain text.");
             }
         }
+        // assigned once: a start() during another reload sees the old factory or the new one, never none in between
+        socketFactory = factory;
+    }
+
+
+    /** Resolves a name of {@code <prefix>.server.addr} (tests make one stop resolving). */
+    InetAddress resolve(String host) throws UnknownHostException {
+        return InetAddress.getByName(host);
     }
 
 
