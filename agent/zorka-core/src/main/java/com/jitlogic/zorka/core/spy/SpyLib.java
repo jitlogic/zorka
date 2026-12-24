@@ -483,6 +483,12 @@ public class SpyLib implements com.jitlogic.zorka.api.Spy {
     }
 
 
+    @Override
+    public SpyProbe fetchOptArg(String dst, int arg) {
+        return new SpyArgProbe(arg, dst, true);
+    }
+
+
     /**
      * Creates class fetching probe. When injected into method code it will fetch class object of given name in context
      * of method caller.

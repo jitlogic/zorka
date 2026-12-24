@@ -266,6 +266,13 @@ public class SpyMethodVisitor extends MethodVisitor {
         return argTypes[idx];
     }
 
+    /**
+     * Returns number of method arguments (not counting this).
+     */
+    public int getArgCount() {
+        return argTypes.length;
+    }
+
     @Override
     public AnnotationVisitor visitAnnotation(String desc, boolean visible) {
         annotations.add(desc.replace("/", "."));

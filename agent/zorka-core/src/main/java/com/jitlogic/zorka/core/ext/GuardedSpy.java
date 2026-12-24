@@ -114,6 +114,11 @@ final class GuardedSpy implements Spy {
     }
 
     @Override
+    public SpyProbe fetchOptArg(String dst, int arg) {
+        return spy.fetchOptArg(dst, arg);
+    }
+
+    @Override
     public SpyProbe fetchError(String dst) {
         return spy.fetchError(dst);
     }

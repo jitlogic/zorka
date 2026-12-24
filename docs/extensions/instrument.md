@@ -151,7 +151,11 @@ A probe fetches a value from the instrumented method into the record field `dst`
 pass them to a stage; you do not implement `SpyProbe`.
 
 * `fetchArg(dst, arg)` fetches an argument. In an instance method index 0 is `this` and the arguments start at 1; in
-  a static method the first argument is 0. Primitive arguments are boxed.
+  a static method the first argument is 0. Primitive arguments are boxed. A SpyDefinition that fetches an argument a
+  matched method does not have is not applied to that method (an error is logged).
+
+* `fetchOptArg(dst, arg)` is `fetchArg` for a SpyDefinition that matches methods of different arity: an argument the
+  method does not have is `null`.
 
 * `fetchRetVal(dst)` fetches the return value, in `onReturn`.
 

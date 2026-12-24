@@ -23,6 +23,7 @@ import com.jitlogic.zorka.instrument.db.jdbc.JdbcModule;
 import com.jitlogic.zorka.instrument.db.jpa.JpaModule;
 import com.jitlogic.zorka.instrument.db.mongodb.MongoModule;
 import com.jitlogic.zorka.instrument.db.mybatis.MybatisModule;
+import com.jitlogic.zorka.instrument.db.neo4j.Neo4jModule;
 import com.jitlogic.zorka.instrument.db.redis.RedisModule;
 import com.jitlogic.zorka.instrument.ejb.EjbModule;
 import com.jitlogic.zorka.instrument.http.HttpModule;
@@ -100,6 +101,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("db/jpa", "com.jitlogic.zorka.instrument.db.jpa.JpaModule", ctx -> new JpaModule(ctx), "jakarta.persistence", "javax.persistence", "org.hibernate"),
             ModuleCatalog.entry("db/mongodb", "com.jitlogic.zorka.instrument.db.mongodb.MongoModule", ctx -> new MongoModule(ctx), "com.mongodb", "org.springframework.data.mongodb"),
             ModuleCatalog.entry("db/mybatis", "com.jitlogic.zorka.instrument.db.mybatis.MybatisModule", ctx -> new MybatisModule(ctx), "org.apache.ibatis"),
+            ModuleCatalog.entry("db/neo4j", "com.jitlogic.zorka.instrument.db.neo4j.Neo4jModule", ctx -> new Neo4jModule(ctx), "org.neo4j.driver", "org.springframework.data.neo4j"),
             ModuleCatalog.entry("db/redis", "com.jitlogic.zorka.instrument.db.redis.RedisModule", ctx -> new RedisModule(ctx), "io.lettuce.core.", "redis.clients.jedis.", "org.springframework.data.redis."),
             ModuleCatalog.entry("ejb", "com.jitlogic.zorka.instrument.ejb.EjbModule", ctx -> new EjbModule(ctx)),
             ModuleCatalog.entry("http", "com.jitlogic.zorka.instrument.http.HttpModule", ctx -> new HttpModule(ctx), "javax.servlet", "jakarta.servlet"),

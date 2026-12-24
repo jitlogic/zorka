@@ -384,7 +384,7 @@ public class SpyDefinition implements com.jitlogic.zorka.api.SpyDefinition {
             for (List<SpyProbe> lp : probes) {
                 if (lp != null) {
                     for (SpyProbe p : lp) {
-                        if (p instanceof SpyArgProbe) {
+                        if (p instanceof SpyArgProbe && !((SpyArgProbe)p).isOptional()) {
                             idx = Math.max(idx, ((SpyArgProbe)p).getArgIndex());
                         }
                     }

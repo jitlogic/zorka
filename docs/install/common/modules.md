@@ -247,6 +247,10 @@ Spring Data MongoDB template method they were sent in, gauges of the driver's co
 event (Probe Group `mongodb`); Module Triggers: `com.mongodb`, `org.springframework.data.mongodb`; options:
 [mongodb](../probes/mongodb.md);
 
+* `db/neo4j` - Neo4j: Cypher queries of the Java driver as `db` Spans and `db.client.*` metrics, with the Spring Data
+Neo4j template method they were made in (Probe Group `neo4j`); Module Triggers: `org.neo4j.driver`,
+`org.springframework.data.neo4j`; options: [neo4j](../probes/neo4j.md);
+
 * `db/redis` - Redis: commands of Lettuce and Jedis and pipelines of Spring Data Redis as `db` Spans and `db.client.*`
 metrics, with gauges of Jedis pools (Probe Group `redis`); Module Triggers: `io.lettuce.core`, `redis.clients.jedis`,
 `org.springframework.data.redis`; options: [redis](../probes/redis.md);

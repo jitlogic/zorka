@@ -39,14 +39,26 @@ public class SpyArgProbe extends SpyProbe {
 
 
     /**
+     * Whether a method without this argument is instrumented too (and the field is null)
+     */
+    private final boolean optional;
+
+
+    /**
      * Creates new argument fetching probe
      *
      * @param argIdx   argument index
      * @param dstField destination field
      */
     public SpyArgProbe(int argIdx, String dstField) {
+        this(argIdx, dstField, false);
+    }
+
+
+    public SpyArgProbe(int argIdx, String dstField, boolean optional) {
         super(dstField);
         this.argIndex = argIdx;
+        this.optional = optional;
     }
 
 
@@ -64,6 +76,13 @@ public class SpyArgProbe extends SpyProbe {
 
             int aoffs = (mv.getAccess() & ACC_STATIC) == 0 ? 1 : 0;
             int aidx = argIndex - aoffs;
+
+            // Only an optional probe gets here without its argument: SpyClassVisitor skips the others.
+            if (aidx >= mv.getArgCount()) {
+                mv.visitInsn(ACONST_NULL);
+                return 1;
+            }
+
             Type type = mv.getArgType(aidx);
             int insn = type.getOpcode(ILOAD);
 
@@ -94,14 +113,16 @@ public class SpyArgProbe extends SpyProbe {
     public boolean equals(Object obj) {
         return (obj instanceof SpyArgProbe)
                 && ZorkaUtil.objEquals(getDstField(), ((SpyArgProbe) obj).getDstField()) &&
-                argIndex == ((SpyArgProbe) obj).argIndex;
+                argIndex == ((SpyArgProbe) obj).argIndex && optional == ((SpyArgProbe) obj).optional;
     }
 
     public int getArgIndex() { return argIndex; }
 
+    public boolean isOptional() { return optional; }
+
     @Override
     public String toString() {
-        return "SpyArgProbe(" + getDstField() + ", " + argIndex + ")";
+        return "SpyArgProbe(" + getDstField() + ", " + argIndex + (optional ? ", optional" : "") + ")";
     }
 
 }

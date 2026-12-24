@@ -165,6 +165,29 @@ public class BytecodeInstrumentationUnitTest extends BytecodeInstrumentationFixt
         Object obj = instantiate(engine, TCLASS1);
 
         invoke(obj, "trivialStrMethod", "abc");
+
+        assertEquals("the method is left alone", 0, submitter.size());
+    }
+
+
+    @Test
+    public void testFetchOptionalArg() throws Exception {
+        engine.add(spy.instance("x").onEnter(spy.fetchOptArg("E0", 1), spy.fetchOptArg("E1", 0))
+                .include(spy.byMethod(TCLASS1, "trivialMethod"), spy.byMethod(TCLASS1, "trivialStrMethod"),
+                        spy.byMethod(0, TCLASS1, "nonPublicStatic", null)));
+
+        Object obj = instantiate(engine, TCLASS1);
+        invoke(obj, "trivialStrMethod", "abc");
+        invoke(obj, "trivialMethod");
+        invoke(obj, "nonPublicStatic");
+
+        assertEquals("one definition serves all three", 3, submitter.size());
+        assertEquals("abc", submitter.get(0).get(0));
+        assertEquals(obj, submitter.get(0).get(1));
+        assertNull("missing argument", submitter.get(1).get(0));
+        assertEquals(obj, submitter.get(1).get(1));
+        assertNull(submitter.get(2).get(0));
+        assertNull("static method has no argument 0", submitter.get(2).get(1));
     }
 
 

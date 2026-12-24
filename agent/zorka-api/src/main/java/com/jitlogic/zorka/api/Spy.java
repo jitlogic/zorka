@@ -171,6 +171,14 @@ public interface Spy {
      */
     SpyProbe fetchArg(String dst, int arg);
 
+    /**
+     * Like {@link #fetchArg(String, int)}, for a definition that matches methods of different arity: an argument the
+     * method does not have is {@code null}. With {@code fetchArg} such a method is left uninstrumented.
+     *
+     * @since 1.1
+     */
+    SpyProbe fetchOptArg(String dst, int arg);
+
     /** Fetches the exception thrown by a method (in {@link #ON_ERROR}). */
     SpyProbe fetchError(String dst);
 

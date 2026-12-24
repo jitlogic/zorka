@@ -202,6 +202,11 @@ Zorka 3.0.0 (unreleased)
   Cassandra java-driver 4.15 to 4.19 (sync, async, reactive) is one `db` Span and one call of
   `db.client.operation.duration`, with the Spring Data Cassandra template method in `spring.data.operation`; bind values
   are attached only with `sql.params = yes`;
+* new Module `db/neo4j` with Probe Group `neo4j` (key `neo4j.instrument`, default yes): every Cypher query of the Neo4j
+  Java driver 5.13 to 6.3 (sync, async, reactive, transactions) is one `db` Span and one call of
+  `db.client.operation.duration`, with the Spring Data Neo4j template method in `spring.data.operation`; parameter values
+  are attached only with `sql.params = yes`;
+* new method `Spy.fetchOptArg`: fetches an argument that only some of the methods of a SpyDefinition have;
 * new Module and Probe Group `jdbc` (switch `jdbc.instrument`) in place of the Modules `sql` and `jdbc/*`, whose ids are
   aliases with one warning: any JDBC driver behind any pool gives one `db` Span and one call of
   `db.client.operation.duration` per execution, batch, commit and rollback, also through pool proxies, now with
