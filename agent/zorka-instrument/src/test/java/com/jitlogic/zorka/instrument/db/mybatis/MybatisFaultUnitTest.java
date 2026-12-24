@@ -1,6 +1,5 @@
 package com.jitlogic.zorka.instrument.db.mybatis;
 
-import com.jitlogic.zorka.api.SpyMatcher;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.core.spy.SpyDefinition;
 import com.jitlogic.zorka.core.spy.SpyLib;
@@ -12,7 +11,6 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
-import static com.jitlogic.zorka.instrument.test.support.FaultKit.wrapped;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -37,20 +35,18 @@ public class MybatisFaultUnitTest extends MybatisTestBase {
         return null;
     };
 
-    /** Registers the Probe again, with each of its processors replaced by what {@code wrap} makes. */
+    /**
+     * Registers the Probe again, with each of its processors replaced by what {@code entry} makes at ENTER and
+     * {@code exit} at the other stages.
+     */
     private void startWithProcessors(Function<SpyProcessor, SpyProcessor> entry,
                                      Function<SpyProcessor, SpyProcessor> exit) {
         start();
         SpyLib spy = f.agent().getSpyLib();
         assertEquals(Arrays.asList("MYBATIS_EXECUTOR"), probes());
         SpyDefinition sdef = f.sdefs().get("MYBATIS_EXECUTOR");
-        spy.add(spy.instance(sdef.getName())
-            .guard(sdef.getGuard())
-            .onEnter(wrapped(sdef, SpyLib.ON_ENTER, entry))
-            .onReturn(wrapped(sdef, SpyLib.ON_RETURN, exit))
-            .onError(wrapped(sdef, SpyLib.ON_ERROR, exit))
-            .onSubmit(wrapped(sdef, SpyLib.ON_SUBMIT, exit))
-            .include(sdef.getMatcherSet().getMatchers().toArray(new SpyMatcher[0])));
+        spy.add(sdef.mapProcessors(
+            p -> sdef.getProcessors(SpyLib.ON_ENTER).contains(p) ? entry.apply(p) : exit.apply(p)));
     }
 
     /** One call of each method, with a result and with an exception; then JDBC outside any statement. */

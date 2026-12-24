@@ -32,9 +32,10 @@ import com.jitlogic.zorka.instrument.db.jdbc.JdbcModule;
  *
  * <p>One mapper call passes several executors (plugin proxies, {@code CachingExecutor}, the 4-argument {@code query}
  * of {@code BaseExecutor} calling the 6-argument one); the guard keeps the outermost. A statement run inside another
- * one ({@code selectKey}, an eager nested select) is such an inner call too; a lazily loaded nested select is a call
- * of its own. The batches of {@code BatchExecutor} that {@code flushStatements} or commit flush are outside any
- * operation; those that a following {@code query} or {@code queryCursor} of the session flushes are part of it.</p>
+ * one ({@code selectKey}, except after a batch flushed by {@code flushStatements} or commit, where it is a call of its
+ * own; an eager nested select) is such an inner call too; a lazily loaded nested select is a call of its own. The
+ * batches of {@code BatchExecutor} that {@code flushStatements} or commit flush are outside any operation; those that
+ * a following {@code query} or {@code queryCursor} of the session flushes are part of it.</p>
  *
  * <p>Record fields: {@code STATEMENT} (the mapped statement), {@code STATEMENT_ID}.</p>
  */

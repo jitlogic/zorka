@@ -1,6 +1,5 @@
 package com.jitlogic.zorka.instrument.db.jpa;
 
-import com.jitlogic.zorka.api.SpyMatcher;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.core.spy.SpyDefinition;
@@ -14,7 +13,6 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
-import static com.jitlogic.zorka.instrument.test.support.FaultKit.wrapped;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -48,7 +46,10 @@ public class JpaFaultUnitTest extends JpaTestBase {
         source = source("pool", URL);
     }
 
-    /** Registers every Probe of the Module again, with each of its processors replaced by what {@code wrap} makes. */
+    /**
+     * Registers every Probe of the Module again, with each of its processors replaced by what {@code entry} makes at
+     * ENTER and {@code exit} at the other stages.
+     */
     private void startWithProcessors(Function<SpyProcessor, SpyProcessor> entry,
                                      Function<SpyProcessor, SpyProcessor> exit) {
         startApplication();
@@ -59,13 +60,8 @@ public class JpaFaultUnitTest extends JpaTestBase {
         }
         assertEquals(15, sdefs.size());
         for (SpyDefinition sdef : sdefs) {
-            SpyDefinition wrapped = spy.instance(sdef.getName())
-                .onEnter(wrapped(sdef, SpyLib.ON_ENTER, entry))
-                .onReturn(wrapped(sdef, SpyLib.ON_RETURN, exit))
-                .onError(wrapped(sdef, SpyLib.ON_ERROR, exit))
-                .onSubmit(wrapped(sdef, SpyLib.ON_SUBMIT, exit))
-                .include(sdef.getMatcherSet().getMatchers().toArray(new SpyMatcher[0]));
-            spy.add(sdef.getGuard() != null ? wrapped.guard(sdef.getGuard()) : wrapped);
+            spy.add(sdef.mapProcessors(
+                p -> sdef.getProcessors(SpyLib.ON_ENTER).contains(p) ? entry.apply(p) : exit.apply(p)));
         }
     }
 

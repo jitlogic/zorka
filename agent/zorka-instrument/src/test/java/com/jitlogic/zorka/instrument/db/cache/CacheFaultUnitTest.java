@@ -16,7 +16,6 @@
  */
 package com.jitlogic.zorka.instrument.db.cache;
 
-import com.jitlogic.zorka.api.SpyMatcher;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.core.spy.SpyDefinition;
 import com.jitlogic.zorka.core.spy.SpyLib;
@@ -31,7 +30,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-import static com.jitlogic.zorka.instrument.test.support.FaultKit.wrapped;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -73,11 +71,8 @@ public class CacheFaultUnitTest extends CacheTestBase {
         }
         assertEquals(7, sdefs.size());
         for (SpyDefinition sdef : sdefs) {
-            spy.add(spy.instance(sdef.getName())
-                .onEnter(wrapped(sdef, SpyLib.ON_ENTER, entry))
-                .onReturn(wrapped(sdef, SpyLib.ON_RETURN, exit))
-                .onError(wrapped(sdef, SpyLib.ON_ERROR, exit))
-                .include(sdef.getMatcherSet().getMatchers().toArray(new SpyMatcher[0])));
+            spy.add(sdef.mapProcessors(
+                p -> sdef.getProcessors(SpyLib.ON_ENTER).contains(p) ? entry.apply(p) : exit.apply(p)));
         }
     }
 

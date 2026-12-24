@@ -49,7 +49,7 @@ The label is bounded by the statements that the mappers declare, and `metrics.se
 
 ## Limits
 
-- `BatchExecutor` only adds to a JDBC batch in the statement call. Batches flushed by `flushStatements` or commit run outside it, and their Spans carry no statement id. Batches flushed by a following `query` or `queryCursor` of the same session carry that query's id and count in its time.
+- `BatchExecutor` only adds to a JDBC batch in the statement call. Batches flushed by `flushStatements` or commit run outside it, and their Spans carry no statement id. Batches flushed by a following `query` or `queryCursor` of the same session carry that query's id and count in its time and errors.
 - The label is bounded by the mapped statements of the application: statements generated at run time under new ids each add a series, up to `metrics.series.max`.
-- A statement run inside another one (`selectKey`, an eager nested select) carries the id of the outer one and is not counted apart. A lazily loaded nested select is a call of its own.
+- A statement run inside another one (`selectKey`, except after a batch flushed by `flushStatements` or commit, where it is a call of its own; an eager nested select) carries the id of the outer one and is not counted apart. A lazily loaded nested select is a call of its own.
 - The time of `queryCursor` leaves out the fetching of the rows.
