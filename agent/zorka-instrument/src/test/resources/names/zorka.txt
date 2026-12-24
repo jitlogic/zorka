@@ -107,6 +107,9 @@ hibernate.session.statements
 hibernate.session.flushes
 hibernate.session.entities
 mybatis.statement.id
+spring.jdbc.operation
+spring.tx.outcome
+spring.tx.rollback_cause
 
 [values]
 messaging.destination.name=(temporary)
@@ -189,6 +192,7 @@ cache.operations
 hibernate.flush.duration
 jpa.lock.failures
 mybatis.statement.duration
+spring.tx.completion.duration
 
 [zabbix]
 messaging.process
@@ -251,3 +255,4 @@ cache.operations
 hibernate.flush
 jpa.lock.failures
 mybatis.statement
+spring.tx.completion

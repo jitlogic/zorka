@@ -1,0 +1,218 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix family spring.tx.completion (Probe Group spring.tx).
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: 37cfcea6459642c08ad653a121e628bf
+    template: Zorka spring.tx
+    name: Zorka spring.tx
+    description: 'Commits and rollbacks of Spring transactions: Zabbix family spring.tx.completion. Passive checks: link either this template or "Zorka spring.tx active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 9208e7490aee4b5f8103c8dd14aa668a
+      name: spring.tx.completion calls
+      key: spring.tx.completion.calls[]
+      history: 10d
+    - uuid: 955a79215f7f4ee09ac0a91e9d8c97b0
+      name: spring.tx.completion errors
+      key: spring.tx.completion.errors[]
+      history: 10d
+    - uuid: 195495b1032f48de96a2ccdfda923553
+      name: spring.tx.completion total time
+      key: spring.tx.completion.time[]
+      history: 10d
+      units: ms
+    - uuid: 586d30f422b646098bb3fc1e93a5d7a3
+      name: spring.tx.completion max time
+      key: spring.tx.completion.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: a2b92898f1b84dee9ee5e1485735c90d
+      name: spring.tx.completion average time (1 min)
+      key: spring.tx.completion.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: d99fdd5454ab4e6ba055833c6f6f51a2
+      name: spring.tx.completion average time (5 min)
+      key: spring.tx.completion.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 9ff73591a4914a1391a5bac46b8bc76d
+      name: spring.tx.completion average time (15 min)
+      key: spring.tx.completion.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 7929ab1485824c78ac46058bb13ecd63
+      name: spring.tx.completion peak threads
+      key: spring.tx.completion.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: f3ec97160acc49aebbc4741c40db0317
+      name: spring.tx.completion discovery
+      key: spring.tx.completion.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of spring.tx.completion: spring.tx.outcome.'
+      item_prototypes:
+      - uuid: 0dddd1b444c44a1b971cfa37265ffae6
+        name: spring.tx.completion calls {#OUTCOME}
+        key: spring.tx.completion.calls[{#OUTCOME}]
+        history: 10d
+      - uuid: 81e6b3c7981c41f182749d812a073fb3
+        name: spring.tx.completion errors {#OUTCOME}
+        key: spring.tx.completion.errors[{#OUTCOME}]
+        history: 10d
+      - uuid: 90ee1f4c8580485981b04e8bb8620245
+        name: spring.tx.completion total time {#OUTCOME}
+        key: spring.tx.completion.time[{#OUTCOME}]
+        history: 10d
+        units: ms
+      - uuid: b45f81023f3e48a2a745c9b125f3c3ed
+        name: spring.tx.completion max time {#OUTCOME}
+        key: spring.tx.completion.max[{#OUTCOME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 786ba3151018411388b8e798d39f3d93
+        name: spring.tx.completion average time (1 min) {#OUTCOME}
+        key: spring.tx.completion.avg1[{#OUTCOME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 0297adbdc8814864bb07683ab9d61a73
+        name: spring.tx.completion average time (5 min) {#OUTCOME}
+        key: spring.tx.completion.avg5[{#OUTCOME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 8ca675bb3b1341158cdb6c5f70907ce9
+        name: spring.tx.completion average time (15 min) {#OUTCOME}
+        key: spring.tx.completion.avg15[{#OUTCOME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 1bc7bfcaf6cc47ce81875cdf4dfa3eec
+        name: spring.tx.completion peak threads {#OUTCOME}
+        key: spring.tx.completion.threads[{#OUTCOME}]
+        history: 10d
+  - uuid: aa6338354751491fb04cbac7b261c6a1
+    template: Zorka spring.tx active
+    name: Zorka spring.tx active
+    description: 'Commits and rollbacks of Spring transactions: Zabbix family spring.tx.completion. Active checks: link either this template or "Zorka spring.tx", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: c9fef01d661d4ec6a4905bf362309896
+      name: spring.tx.completion calls
+      type: ZABBIX_ACTIVE
+      key: spring.tx.completion.calls[]
+      history: 10d
+    - uuid: 32d3ff35e9274d938029bda8ab6ab01f
+      name: spring.tx.completion errors
+      type: ZABBIX_ACTIVE
+      key: spring.tx.completion.errors[]
+      history: 10d
+    - uuid: bde267c6d402421c92ff99b49985cd8d
+      name: spring.tx.completion total time
+      type: ZABBIX_ACTIVE
+      key: spring.tx.completion.time[]
+      history: 10d
+      units: ms
+    - uuid: 0b6870cbd51d45108b73d40aaaf890a0
+      name: spring.tx.completion max time
+      type: ZABBIX_ACTIVE
+      key: spring.tx.completion.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: aa406442f1984732b021dbd73ceec4d4
+      name: spring.tx.completion average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: spring.tx.completion.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: db8a01e3006e434fab2356f055f0acbc
+      name: spring.tx.completion average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: spring.tx.completion.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 823d990dc57247e0b5b13fe2f94de0b7
+      name: spring.tx.completion average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: spring.tx.completion.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: cf9eb5969c97464f89623e377c7d0950
+      name: spring.tx.completion peak threads
+      type: ZABBIX_ACTIVE
+      key: spring.tx.completion.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: 807db13025c24f78867c73dec63b87ad
+      name: spring.tx.completion discovery
+      type: ZABBIX_ACTIVE
+      key: spring.tx.completion.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of spring.tx.completion: spring.tx.outcome.'
+      item_prototypes:
+      - uuid: bd4cf86f78384f4a9537023ff6b8d7e6
+        name: spring.tx.completion calls {#OUTCOME}
+        type: ZABBIX_ACTIVE
+        key: spring.tx.completion.calls[{#OUTCOME}]
+        history: 10d
+      - uuid: 9497cbde6f0e463e8b84c766d1b8a7df
+        name: spring.tx.completion errors {#OUTCOME}
+        type: ZABBIX_ACTIVE
+        key: spring.tx.completion.errors[{#OUTCOME}]
+        history: 10d
+      - uuid: 69eca43598e74724a4e58f80ccbbdfc9
+        name: spring.tx.completion total time {#OUTCOME}
+        type: ZABBIX_ACTIVE
+        key: spring.tx.completion.time[{#OUTCOME}]
+        history: 10d
+        units: ms
+      - uuid: 1aa1c432c3f549a5a115e46b847b560c
+        name: spring.tx.completion max time {#OUTCOME}
+        type: ZABBIX_ACTIVE
+        key: spring.tx.completion.max[{#OUTCOME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 0a9d8b1c23db40f09b65523d5b4eaf10
+        name: spring.tx.completion average time (1 min) {#OUTCOME}
+        type: ZABBIX_ACTIVE
+        key: spring.tx.completion.avg1[{#OUTCOME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 4a1d035065364929a6508f358a0d526d
+        name: spring.tx.completion average time (5 min) {#OUTCOME}
+        type: ZABBIX_ACTIVE
+        key: spring.tx.completion.avg5[{#OUTCOME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 4278f8930f0d487e94b5ba9bdbb4abb6
+        name: spring.tx.completion average time (15 min) {#OUTCOME}
+        type: ZABBIX_ACTIVE
+        key: spring.tx.completion.avg15[{#OUTCOME}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 2a023e93f4ff42689b639284dd9737e7
+        name: spring.tx.completion peak threads {#OUTCOME}
+        type: ZABBIX_ACTIVE
+        key: spring.tx.completion.threads[{#OUTCOME}]
+        history: 10d

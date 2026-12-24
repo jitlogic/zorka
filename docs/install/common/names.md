@@ -206,6 +206,12 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `mybatis.statement.id`: the id of the MyBatis mapped statement (`<mapper interface>.<method>`, for XML `<namespace>.<id>`), on the JDBC `db` Spans the statement runs; also the label of `mybatis.statement.duration` (see `mybatis`). OpenTelemetry has no MyBatis convention.
 
+* `spring.jdbc.operation`: the `JdbcTemplate`, `NamedParameterJdbcTemplate` or `JdbcClient` method that a JDBC Span was run by, the outermost one (`JdbcTemplate.queryForObject`, `JdbcClient.list`, see `spring.jdbc`); absent on statements run outside one. OpenTelemetry has no convention for it.
+
+* `spring.tx.outcome`: `commit` or `rollback`, how the last physical Spring transaction completed on this Span ended (see `spring.tx`); label of `spring.tx.completion.duration`.
+
+* `spring.tx.rollback_cause`: the class name of the exception that caused a Spring transaction to roll back, on the same Span; absent on a rollback without one. With several rollbacks on a Span, that of the last one that had a cause.
+
 * `messaging.amqp.disposition`: the outcome of an AMQP 1.0 delivery: on a settle Span the peer's outcome (`accepted`, `rejected`, `released`, `modified`, `transactional`; `settled` without one, or when the application settled first; only `rejected`, `released` and `modified` are errors), `presettled` on the publish Span of a pre-settled send; on a consumer Span the disposition the application or the listener container gave (`accepted`, `released`, `rejected`, `modified`). Probe Group `rabbit` (RabbitMQ AMQP 1.0 client) sets it on the `process` root: `accepted`, `discarded` or `requeued` (the latter two are errors).
 
 * `messaging.pulsar.message.redelivery_count`: Pulsar: how often a message was delivered before (`Message.getRedeliveryCount()`), on its `process` or `receive` Span when above 0 (OpenTelemetry has no attribute for it).
@@ -391,6 +397,8 @@ RSocket.
 
 * `mybatis.statement.duration`: duration of the calls of MyBatis mapped statements (`s`), per `mybatis.statement.id` (a call metric; Zabbix family `mybatis.statement`).
 
+* `spring.tx.completion.duration`: duration of the physical commits and rollbacks of Spring's transaction managers (seconds), per `spring.tx.outcome` (a call metric with `error.type`; Zabbix family `spring.tx.completion`).
+
 ## Zabbix key families
 
 * `messaging.process`: keys of `messaging.process.duration`, labels `messaging.system`, `messaging.operation.name`, `messaging.destination.name`, `messaging.consumer.group.name`: `messaging.process.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<operation>,<destination>,<group>]`, `messaging.process.discovery` with macros `{#MESSAGING_SYSTEM}`, `{#MESSAGING_OPERATION_NAME}`, `{#MESSAGING_DESTINATION_NAME}`, `{#MESSAGING_CONSUMER_GROUP_NAME}`; empty or missing arguments mean any; template `zorka_messaging.yaml`.
@@ -512,6 +520,8 @@ RSocket.
 * `jpa.lock.failures`: `jpa.lock.failures.count[<kind>]` (metric `jpa.lock.failures`) and `jpa.lock.failures.discovery` (macro `{#FAILURE_KIND}`); template `zorka_jpa.yaml`.
 
 * `mybatis.statement`: keys of `mybatis.statement.duration`, label `mybatis.statement.id`: `mybatis.statement.calls|errors|time|max|avg1|avg5|avg15|threads[<id>]`, `mybatis.statement.discovery` with macro `{#ID}`; empty or missing arguments mean any; template `zorka_mybatis.yaml`.
+
+* `spring.tx.completion`: keys of `spring.tx.completion.duration`: `spring.tx.completion.calls|errors|time|max|avg1|avg5|avg15|threads[<outcome>]` and `spring.tx.completion.discovery` (macro `{#OUTCOME}`); template `zorka_spring_tx.yaml`.
 
 ## Trace Types
 

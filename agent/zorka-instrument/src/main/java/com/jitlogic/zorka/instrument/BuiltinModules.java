@@ -25,6 +25,8 @@ import com.jitlogic.zorka.instrument.db.mongodb.MongoModule;
 import com.jitlogic.zorka.instrument.db.mybatis.MybatisModule;
 import com.jitlogic.zorka.instrument.db.neo4j.Neo4jModule;
 import com.jitlogic.zorka.instrument.db.redis.RedisModule;
+import com.jitlogic.zorka.instrument.db.springjdbc.SpringJdbcModule;
+import com.jitlogic.zorka.instrument.db.springtx.SpringTxModule;
 import com.jitlogic.zorka.instrument.ejb.EjbModule;
 import com.jitlogic.zorka.instrument.http.HttpModule;
 import com.jitlogic.zorka.instrument.http.JdkClientModule;
@@ -103,6 +105,8 @@ public final class BuiltinModules {
             ModuleCatalog.entry("db/mybatis", "com.jitlogic.zorka.instrument.db.mybatis.MybatisModule", ctx -> new MybatisModule(ctx), "org.apache.ibatis"),
             ModuleCatalog.entry("db/neo4j", "com.jitlogic.zorka.instrument.db.neo4j.Neo4jModule", ctx -> new Neo4jModule(ctx), "org.neo4j.driver", "org.springframework.data.neo4j"),
             ModuleCatalog.entry("db/redis", "com.jitlogic.zorka.instrument.db.redis.RedisModule", ctx -> new RedisModule(ctx), "io.lettuce.core.", "redis.clients.jedis.", "org.springframework.data.redis."),
+            ModuleCatalog.entry("db/springjdbc", "com.jitlogic.zorka.instrument.db.springjdbc.SpringJdbcModule", ctx -> new SpringJdbcModule(ctx), "org.springframework.jdbc"),
+            ModuleCatalog.entry("db/springtx", "com.jitlogic.zorka.instrument.db.springtx.SpringTxModule", ctx -> new SpringTxModule(ctx), "org.springframework.transaction", "org.springframework.jdbc.datasource", "org.springframework.orm", "org.springframework.jms.connection", "org.springframework.kafka.transaction", "org.springframework.amqp.rabbit.transaction"),
             ModuleCatalog.entry("ejb", "com.jitlogic.zorka.instrument.ejb.EjbModule", ctx -> new EjbModule(ctx)),
             ModuleCatalog.entry("http", "com.jitlogic.zorka.instrument.http.HttpModule", ctx -> new HttpModule(ctx), "javax.servlet", "jakarta.servlet"),
             ModuleCatalog.entry("http/jdk-client", "com.jitlogic.zorka.instrument.http.JdkClientModule", ctx -> new JdkClientModule(ctx), "sun.net.www.protocol.http.HttpURLConnection", "jdk.internal.net.http.HttpClientImpl", "sun.net.www.protocol.https.AbstractDelegateHttpsURLConnection"),

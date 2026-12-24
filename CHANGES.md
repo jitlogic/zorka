@@ -263,6 +263,13 @@ Zorka 3.0.0 (unreleased)
 * new Probe Group `mybatis` (Module `db/mybatis`, key `mybatis.instrument`, default yes): the mapped statement id on the
   JDBC `db` Spans a MyBatis statement runs (`mybatis.statement.id`) and the call metric `mybatis.statement.duration` per
   statement; no plugin is registered; new Zabbix template `zorka_mybatis.yaml`;
+* new Probe Group `spring.jdbc` (Module `db/springjdbc`, key `spring.jdbc.instrument`, default yes):
+  `spring.jdbc.operation` names the `JdbcTemplate`, `NamedParameterJdbcTemplate` or `JdbcClient` operation on its JDBC
+  Spans;
+* new Probe Group `spring.tx` (Module `db/springtx`, key `spring.tx.instrument`, default yes): the metric
+  `spring.tx.completion.duration` of the commits and rollbacks of Spring's transaction managers, and
+  `spring.tx.outcome` and `spring.tx.rollback_cause` on the Span a transaction ends in; new Zabbix template
+  `zorka_spring_tx.yaml`;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

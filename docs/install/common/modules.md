@@ -209,6 +209,16 @@ counts, flush timing and lock failures (Probe Group `jpa`), creates `jdbc`; Modu
 per statement (Probe Group `mybatis`); creates `jdbc`; Module Trigger: `org.apache.ibatis`; options:
 [MyBatis](../probes/mybatis.md);
 
+* `db/springjdbc` - Spring JDBC: the `JdbcTemplate`, `NamedParameterJdbcTemplate` or `JdbcClient` operation on JDBC
+Spans (Probe Group `spring.jdbc`), creates `jdbc`; Module Trigger: `org.springframework.jdbc`; options:
+[spring.jdbc](../probes/spring.jdbc.md);
+
+* `db/springtx` - Spring transactions: commits and rollbacks of the transaction managers, their outcome and rollback
+cause (Probe Group `spring.tx`); Module Triggers: `org.springframework.transaction`,
+`org.springframework.jdbc.datasource`, `org.springframework.orm`, `org.springframework.jms.connection`,
+`org.springframework.kafka.transaction`, `org.springframework.amqp.rabbit.transaction`; options:
+[spring.tx](../probes/spring.tx.md);
+
 * `ldap` - JNDI LDAP client tracing; Module Triggers: `javax.naming.directory.InitialDirContext`,
 `javax.naming.spi.NamingManager`; options: [LDAP](../probes/ldap.md);
 
