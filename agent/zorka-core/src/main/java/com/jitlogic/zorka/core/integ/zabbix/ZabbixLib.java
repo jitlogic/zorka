@@ -204,5 +204,6 @@ public class ZabbixLib implements ZorkaService {
         for (ZabbixTrapper trapper : trappers.values()) {
             trapper.shutdown();
         }
+        trappers.clear();
     }
 }

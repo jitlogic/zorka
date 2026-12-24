@@ -1,5 +1,6 @@
 package com.jitlogic.zorka.common.http;
 
+import com.jitlogic.zorka.common.util.ZorkaUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -17,13 +18,27 @@ public class HttpServerConnection implements Runnable {
     private static final int DRAIN_MAX_BYTES = 64 * 1024;
 
     private Socket socket;
+    /** The TCP socket under {@link #socket}: the same object unless the connection speaks TLS. */
+    private final Socket tcp;
     private HttpHandler listener;
     private HttpConfig config;
+    /** Set by {@link #abort()}: failures from then on are the agent's own doing. */
+    private volatile boolean aborted;
 
-    public HttpServerConnection(HttpConfig config, Socket socket, HttpHandler listener) {
+    HttpServerConnection(HttpConfig config, Socket socket, Socket tcp, HttpHandler listener) {
         this.socket = socket;
+        this.tcp = tcp;
         this.listener = listener;
         this.config = config;
+    }
+
+    /**
+     * Closes the connection from another thread, whatever this one is doing: a blocked read or write fails. Never
+     * waits for the client, hence no TLS close_notify.
+     */
+    void abort() {
+        aborted = true; // before the close wakes the connection's thread
+        ZorkaUtil.close(tcp);
     }
 
     @Override
@@ -40,7 +55,7 @@ public class HttpServerConnection implements Runnable {
                     mi = d.decode(false);
                 } catch (HttpException ex) {
                     if (ex.getCause() instanceof IOException) {
-                        log.error("I/O error", ex.getCause());
+                        logFailure("I/O error", ex.getCause());
                     } else {
                         // A client fault, answered to the client: not worth more than debug in the agent log.
                         log.debug("Malformed request", ex);
@@ -53,7 +68,7 @@ public class HttpServerConnection implements Runnable {
                 } catch (HttpClosedException ex) {
                     return;
                 } catch (RuntimeException ex) {
-                    log.error("Error decoding HTTP request", ex);
+                    logFailure("Error decoding HTTP request", ex);
                     answerAndClose(e, os, null, 500, "Internal server error");
                     return;
                 }
@@ -76,9 +91,9 @@ public class HttpServerConnection implements Runnable {
                 } catch (RuntimeException ex) {
                     // The response may be half written: nothing more to say to this client.
                     if (ex instanceof HttpException && ex.getCause() instanceof IOException) {
-                        log.error("I/O error", ex.getCause());
+                        logFailure("I/O error", ex.getCause());
                     } else {
-                        log.error("Error writing HTTP response", ex);
+                        logFailure("Error writing HTTP response", ex);
                     }
                     return;
                 }
@@ -88,15 +103,24 @@ public class HttpServerConnection implements Runnable {
                 }
             }
         } catch (IOException e) {
-            log.error("I/O error", e);
+            logFailure("I/O error", e);
         } catch (HttpClosedException e) {
             // do nothing
         } finally {
             try {
                 socket.close();
             } catch (IOException e) {
-                log.error("I/O error", e);
+                logFailure("I/O error", e);
             }
+        }
+    }
+
+    /** Logs a failure of the connection, at debug when {@link #abort()} closed it under this thread. */
+    private void logFailure(String message, Throwable e) {
+        if (aborted) {
+            log.debug("Connection aborted: {}", message, e);
+        } else {
+            log.error(message, e);
         }
     }
 
@@ -110,10 +134,10 @@ public class HttpServerConnection implements Runnable {
             e.encode(HttpMessage.RESP(status, message), false, requestMethod);
             os.flush();
         } catch (IOException ex) {
-            log.error("I/O error", ex);
+            logFailure("I/O error", ex);
             return;
         } catch (HttpException ex) {
-            log.error("I/O error", ex.getCause() != null ? ex.getCause() : ex);
+            logFailure("I/O error", ex.getCause() != null ? ex.getCause() : ex);
             return;
         }
         closeAfterResponse();
@@ -143,7 +167,7 @@ public class HttpServerConnection implements Runnable {
         try {
             socket.close();
         } catch (IOException e) {
-            log.error("I/O error", e);
+            logFailure("I/O error", e);
         }
     }
 }

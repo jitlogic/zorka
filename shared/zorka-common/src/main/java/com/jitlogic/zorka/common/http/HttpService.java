@@ -37,12 +37,13 @@ public class HttpService implements ZorkaService, HttpHandler {
         SSLContext sslContext = tlsEnabled ? TlsContextBuilder.fromMap("", config) : null;
 
         this.server = new HttpServer(prefix, listenAddr, listenPort, new HttpConfig(), this, executor, sslContext);
-
-        log.info("{} service listening on port: {}", tlsEnabled ? "HTTPS" : "HTTP", listenPort);
     }
 
     public void start() {
         server.start();
+        if (server.getLocalPort() > 0) {
+            log.info("{} service listening on port: {}", tlsEnabled ? "HTTPS" : "HTTP", listenPort);
+        }
     }
 
     public synchronized void addEndpoint(String path, HttpHandler handler) {

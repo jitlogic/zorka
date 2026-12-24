@@ -761,12 +761,16 @@ public class AgentInstance implements ZorkaService {
         	zabbixActiveAgent.shutdown();
         }
 
+        // Dropped, not kept: a stopped server does not start again. The Modules of a reload get new ones, built with
+        // the reloaded settings and with no endpoints of the old ones.
         if (httpService != null) {
             httpService.shutdown();
+            httpService = null;
         }
 
         if (httpsService != null) {
             httpsService.shutdown();
+            httpsService = null;
         }
     }
 

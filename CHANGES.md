@@ -99,6 +99,9 @@ Zorka 3.0.0 (unreleased)
   rejected it, so the trace broke at the next service);
 * LDAP searches with filter arguments (`InitialDirContext.search(String, String, Object[], SearchControls)`) record
   the formatted filter as `db.statement` (it went to an attribute `FILTER`);
+* the agent's HTTP server (`/metrics`) answers again after `zorka.reload[]`, with the reloaded settings (it stayed
+  stopped until the JVM restarted); a reload closes the open connections of the built-in HTTP server, so clients
+  connect again, and a response still being sent is cut off;
 * the agent's HTTP server (e.g. Prometheus `/metrics`) sent malformed responses after the first one on a kept-alive
   connection (a 404 had no `Content-Length` and never ended its headers, so clients waited for the read timeout);
   every response on a connection is complete now, and a 404 has its reason phrase;
