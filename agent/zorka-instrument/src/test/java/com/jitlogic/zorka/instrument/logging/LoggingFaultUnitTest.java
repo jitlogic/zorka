@@ -18,7 +18,6 @@ package com.jitlogic.zorka.instrument.logging;
 
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.instrument.test.support.GaugeScrape;
-import com.jitlogic.zorka.instrument.test.support.WrappedProbes;
 import org.junit.Test;
 
 import java.util.concurrent.atomic.AtomicInteger;
@@ -39,7 +38,7 @@ public class LoggingFaultUnitTest extends LoggingTestBase {
     private void startWithProcessors(UnaryOperator<SpyProcessor> wrap) {
         start();
         for (String name : new String[]{"LOGBACK_EVENTS", "LOG4J2_EVENTS"}) {
-            WrappedProbes.replace(f, name, wrap);
+            f.agent().getSpyLib().add(f.sdefs().get(name).mapProcessors(wrap));
         }
     }
 
