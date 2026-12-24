@@ -2,7 +2,7 @@
 layout: docs
 title: "Probe Group jobs"
 short: "jobs"
-comment: "scheduled and batch jobs: Spring @Scheduled, Quartz, Spring Batch"
+comment: "scheduled and batch jobs: Spring @Scheduled, Quartz, Spring Batch, Spring Cloud Task"
 doc-level: 3
 doc-idx-1: 10
 doc-idx-2: 60
@@ -15,18 +15,19 @@ duration, its errors and the time of the last success, so that a job that fails,
 The run of a reactive `@Scheduled` method (one that returns a `Mono`, a `Flux` or another Publisher) lasts from the
 subscription to the end of the Publisher, on whatever thread it ends. The Publisher is not wrapped, replaced or
 subscribed to. Every run of a Spring Batch job is such a Span too, with a child Span per step that has the item counts of
-the step (see Spring Batch below).
+the step (see Spring Batch below). The execution of a Spring Cloud Task application is one Span (see Spring Cloud Task
+below).
 
 For Quartz the group also shows how long after its planned time a job started, and counts the misfires of its triggers.
 
-Three Modules register the group: `spring/scheduling` (Module Trigger `org.springframework.scheduling`), `spring/batch`
-(Module Trigger `org.springframework.batch`) and `libs/quartz` (Module Trigger `org.quartz`). Each is created when the
-application loads classes of its library (or list it in `modules`).
+Four Modules register the group: `spring/scheduling` (Module Trigger `org.springframework.scheduling`), `spring/batch`
+(Module Trigger `org.springframework.batch`), `spring/task` (Module Trigger `org.springframework.cloud.task`) and
+`libs/quartz` (Module Trigger `org.quartz`). Each is created when the application loads classes of its library (or list it in `modules`).
 
 ## Key and default
 
-- Key `jobs.instrument`, default yes; the group is not optional, so `instrument.optional` does not apply. With `jobs.instrument = no` no Probe of the group is registered, runs of `@Scheduled` methods, Quartz jobs and Spring Batch jobs do not appear in traces, and their metrics are not exported. No data options.
-- The Spans need `tracer = yes`, those of reactive methods also the local tracer (`tracer.type = local`). With `tracer = no` the metrics stay the same.
+- Key `jobs.instrument`, default yes; the group is not optional, so `instrument.optional` does not apply. With `jobs.instrument = no` no Probe of the group is registered, runs of `@Scheduled` methods, Quartz jobs, Spring Batch jobs and Spring Cloud Tasks do not appear in traces, and their metrics are not exported. No data options.
+- The Spans need `tracer = yes`, those of reactive methods and Spring Cloud Tasks also the local tracer (`tracer.type = local`). With `tracer = no` the metrics stay the same.
 - Obsolete keys, prefix `quartz.`: `trace`, `trace.time`, `stats`, `stats.mbean`. They are ignored, each with one warning: use `jobs.instrument` for the group and `tracer.min.trace.time` for the shortest run that is traced.
 
 ## Libraries and Boot lines
@@ -34,11 +35,12 @@ application loads classes of its library (or list it in `modules`).
 - Library Spring Framework 6.0 to 7.1 (`spring-context`), managed on every Boot line from 3.0 to 4.2. The hooked classes have the same names and methods in every version, and no `javax` or `jakarta` type, so one set of Probes serves all of them.
 - Reactive `@Scheduled` methods exist from Spring Framework 6.1 (Boot 3.2).
 - Library Spring Batch 5.0.4 to 6.1.1 (`spring-batch-core`), managed on every Boot line from 3.0 to 4.2; see Spring Batch below.
+- Library Spring Cloud Task 3.0.4 to 5.1.0 (`spring-cloud-task-core`), with every Boot line from 3.0 to 4.2; see Spring Cloud Task below.
 - Library Quartz 2.3.2 (Boot 3.0 to 3.4) and 2.5.2 (Boot 3.5 to 4.2), with Spring's `QuartzJobBean` or without Spring. The hooked methods are the same in both.
 
 ## Probes
 
-The Probes of `spring/scheduling` and `libs/quartz`; those of `spring/batch` are under Spring Batch below.
+The Probes of `spring/scheduling` and `libs/quartz`; those of `spring/batch` and `spring/task` are under Spring Batch and Spring Cloud Task below.
 
 - Probe `SCHEDULED_RUN`: hooks `org.springframework.scheduling.support.ScheduledMethodRunnable#run()`, one run of an `@Scheduled` method or of an XML `<task:scheduled>` entry; records the Span and the metrics.
 - Probe `SCHEDULED_REACTIVE_NAME`: hooks `org.springframework.scheduling.annotation.ScheduledAnnotationReactiveSupport#createSubscriptionRunnable(Method, Object, Scheduled, Supplier, List)`, called once per reactive method when its bean is made; keeps the name of the job, which later calls do not know.
@@ -49,7 +51,7 @@ The Probes of `spring/scheduling` and `libs/quartz`; those of `spring/batch` are
 
 ## Trace Types and attributes
 
-- Trace Type `job`; technology attribute `job.system`, which is `spring.scheduling`, `quartz` or `spring.batch` (see Spring Batch below); attribute `job.name`. Names are described in `install/common/names.md`.
+- Trace Type `job`; technology attribute `job.system`, which is `spring.scheduling`, `quartz`, `spring.batch` (see Spring Batch below) or `spring.cloud.task` (see Spring Cloud Task below); attribute `job.name`. Names are described in `install/common/names.md`.
 - For an `@Scheduled` method `job.name` is `<class>.<method>`, for example `ReportJobs.nightly`: the simple name of the class of the bean, without the suffix of a CGLIB proxy. For a bean behind a JDK proxy it is the simple name of the interface that declares the method.
 - For a Quartz job `job.name` is the name of the job key, and `job.schedule.delay` is the time in milliseconds from the planned to the actual start (absent when Quartz gives no planned time).
 - Other attributes of a Quartz job: `job.group`, `job.description`, `job.instance.id`, `job.recovering`, `job.refire_count`, `job.fire_time`, `job.scheduled_time`, `job.next_fire_time`, `job.quartz.durable`, `job.quartz.persist_data`, `job.quartz.concurrency_disallowed` and, on Quartz 1.x only, `job.quartz.volatile` and `job.quartz.stateful`. What a run does not have, such as a description or a next fire time, is left out.
@@ -85,6 +87,29 @@ Limits of Spring Batch:
 - The minimum time `tracer.min.trace.time` applies to each step: a step shorter than it, in a job that is longer, has no Span of its own, unless it failed. The metrics count it.
 - A step that runs partitions on a Spring `TaskExecutor` has the Spans of its partitions as children (Probe Group `async`); on any other executor they are Root Spans.
 - The name of a partition is `<step>:<partition>`, so each partition is a step of its own in traces and metrics; `metrics.series.max` bounds the number of series. The items of a partitioned step count under each `<step>:<partition>` and again, summed, under the step itself: do not add them up.
+
+## Spring Cloud Task
+
+Library `spring-cloud-task-core`, in applications with `@EnableTask`: 3.0.4 on Boot 3.0 and 3.1, 3.1.3 on 3.2 and 3.3, 3.2.3 on 3.4, 3.3.2 on 3.5, 5.0.2 on 4.0 and 4.1, 5.1.0 on 4.2. The hooked class has the same members in every version.
+
+One execution of a task is one Span: from its start, while the application context is refreshed, to its end after the runners (or at the failure of the application).
+
+- Probe `TASK_START`: hooks `org.springframework.cloud.task.listener.TaskLifecycleListener#start()`; begins an Async Span.
+- Probe `TASK_END`: hooks `TaskLifecycleListener#doTaskEnd()`; the call that ends the execution ends the Span and records the metrics. No `TaskExecutionListener` is registered.
+- Attributes: `job.system` (`spring.cloud.task`), `job.name` (the name of the task, `spring.cloud.task.name` or else the name of the application), `job.execution.id` (the id in the task repository) and `job.exit_code`.
+- An execution is an error when the application or a listener of the task failed, with the class of the exception as `error.type`, or when its exit code is not 0 (`_OTHER` without an exception). On Boot 3.0 the exception of a runner is recorded as `java.lang.IllegalStateException`, because Boot 3.0 wraps it in one; later versions wrap only checked exceptions.
+- Metrics `job.duration` (the time between the start and the end in the task repository) and `job.last_success.time` (exit code 0 without an error) count executions as for `@Scheduled` methods, with `job_system="spring.cloud.task"` and the name of the task.
+- The Span is a Root Span. With the optional Probe Group `spring.startup` on, it is a child of the `startup` Span, whose Call Tree has the calls of the runners.
+- The agent sends the Span while the JVM exits, see the exit of the JVM in `install/common/tracer.md`.
+
+Limits of Spring Cloud Task:
+
+- The Span has no Call Tree: the calls of the runners are not in it, and a Spring Batch job that a runner launches has a trace of its own.
+- The JVM of a one-shot task usually ends before a scrape or a Zabbix check reads its metrics: they arrive only when a push of the metrics falls into the life of the JVM. There is no push at exit; use the Spans.
+- A task shorter than `tracer.min.trace.time` leaves a Span only when it failed.
+- A start that fails before the repository has made an execution ends the Span with the exception, without a name, and is in no metric.
+- An execution without an end, for example of a killed JVM, has no Span. `tracer.async.timeout` does not apply: an execution of up to 30 days keeps its Span.
+- Command-line arguments, exit and error messages, and the external and parent execution ids are not recorded.
 
 ## Template
 

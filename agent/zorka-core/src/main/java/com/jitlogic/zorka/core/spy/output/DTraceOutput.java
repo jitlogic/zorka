@@ -1,5 +1,6 @@
 package com.jitlogic.zorka.core.spy.output;
 
+import com.jitlogic.zorka.common.ZorkaDrainable;
 import com.jitlogic.zorka.common.ZorkaSubmitter;
 import com.jitlogic.zorka.common.tracedata.DTraceContext;
 import com.jitlogic.zorka.common.tracedata.PerfTextChunk;
@@ -13,7 +14,7 @@ import java.util.List;
 
 import static com.jitlogic.zorka.core.spy.TracerLib.F_SENT;
 
-public class DTraceOutput implements ZorkaSubmitter<SymbolicRecord> {
+public class DTraceOutput implements ZorkaSubmitter<SymbolicRecord>, ZorkaDrainable {
 
     private static final Logger log = LoggerFactory.getLogger(DTraceOutput.class);
 
@@ -44,6 +45,14 @@ public class DTraceOutput implements ZorkaSubmitter<SymbolicRecord> {
                 log.trace("Submitting data to zipkin: " + s);
             }
             if (buf != null) sender.submit(new PerfTextChunk("ZIPKIN-TRACE", buf));
+        }
+    }
+
+    /** Records are formatted at once and wait in the sender. */
+    @Override
+    public void drain(long timeoutMs) {
+        if (sender instanceof ZorkaDrainable) {
+            ((ZorkaDrainable) sender).drain(timeoutMs);
         }
     }
 

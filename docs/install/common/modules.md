@@ -288,6 +288,10 @@ on any executor and on virtual threads, gauges of Spring's thread pools and a co
 Spans, with their duration, errors and last success (Probe Group `jobs`); Module Trigger: `org.springframework.scheduling`;
 options: [jobs](../probes/jobs.md);
 
+* `spring/task` - executions of Spring Cloud Task 3.0 to 5.1 applications as `job` Spans, with their execution id and exit
+code, and the job metrics (Probe Group `jobs`); Module Trigger: `org.springframework.cloud.task`; options:
+[jobs](../probes/jobs.md);
+
 * `spring/batch` - job runs and steps of Spring Batch 5.0 to 6.1 as `job` Spans, with their status, the item, commit and
 rollback counts of each step, and job and step metrics (Probe Group `jobs`); Module Trigger:
 `org.springframework.batch`; options: [jobs](../probes/jobs.md);

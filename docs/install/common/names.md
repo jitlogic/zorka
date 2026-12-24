@@ -72,11 +72,13 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `job.quartz.stateful`: Quartz: whether the job is stateful (Quartz 1.x).
 
-* `job.execution.id`: the id of the execution of a Spring Batch job, as in its job repository.
+* `job.execution.id`: the id of the execution of a Spring Batch job or a Spring Cloud Task, as in its repository.
 
 * `job.status`: the final status of a Spring Batch job or step: `COMPLETED`, `FAILED`, `STOPPED` and the other values of `BatchStatus`.
 
 * `job.exit_status`: the exit code of a Spring Batch job or step, which the application can set.
+
+* `job.exit_code`: the exit code of a Spring Cloud Task execution; 0 is a success.
 
 * `job.step.name`: the name of a step of a job, on the Span of the step, shown by zico for Trace Type `job`; also a label of the `job.step.*` metrics.
 
@@ -329,6 +331,8 @@ RSocket.
 * `job.system=spring.scheduling`: `job.system` of a run of a Spring `@Scheduled` method.
 
 * `job.system=spring.batch`: `job.system` of a run of a Spring Batch job or step.
+
+* `job.system=spring.cloud.task`: `job.system` of an execution of a Spring Cloud Task application.
 
 * `breaker.system=hystrix`: `breaker.system` of a Hystrix command.
 

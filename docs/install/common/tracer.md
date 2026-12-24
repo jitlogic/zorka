@@ -329,6 +329,16 @@ points in order to exclude specific types of traces from being collected or if u
 is being provided. Note that depending on application type some of traces described below will be available.
 
 
+### Exit of the JVM
+
+With `tracer = yes` the agent sends the traces that are still in the queues of the trace outputs (Zico, Zipkin, Zabbix)
+when the JVM exits, normally or by SIGTERM: a shutdown hook, the thread `zorka-exit-flush`, waits until they are sent, 2
+seconds at most for all outputs together. So an application that ends right after its work, such as a Spring Cloud Task,
+does not lose its last trace. While a collector cannot be reached and traces wait for it, the exit takes up to these 2
+seconds longer. Nothing else is done at exit: metrics are not pushed. Two limits: Spans that are still open are not sent,
+and a Span that the application ends in a shutdown hook of its own (Spring closes its context in one on SIGTERM) may
+come too late, as the JVM runs all hooks at the same time.
+
 ### Embedded exclusion files
 
 Exclusions for popular libraries and frameworks that are known to contain 'hot' but predictable methods are embedded

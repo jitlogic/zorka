@@ -242,6 +242,9 @@ Zorka 3.0.0 (unreleased)
 * Probe Group `jobs` also covers Spring Batch 5.0 to 6.1 (new Module `spring/batch`): one `job` Span per job run with a
   child Span per step, with status, exit status and the read, write, filter, skip, commit and rollback counts, and the
   new metrics `job.step.duration` and `job.step.items`; zico shows such a Span by `job.step.name`, else `job.name`;
+* Probe Group `jobs` also covers Spring Cloud Task 3.0 to 5.1 (new Module `spring/task`): one `job` Span per execution with
+  its id (`job.execution.id`) and exit code (`job.exit_code`), and the job metrics; with `tracer = yes` the agent now
+  sends the Traces it still holds when the JVM exits, for 2 s at most, so the Span of a one-shot task is not lost;
 * new Optional Probe Group `spring.startup` (Module `spring/startup`, key `spring.startup.instrument`, default no): each
   `SpringApplication.run` is one `startup` Span with the Call Tree of the startup, named by `service.name`, with the error
   mark when the startup fails;

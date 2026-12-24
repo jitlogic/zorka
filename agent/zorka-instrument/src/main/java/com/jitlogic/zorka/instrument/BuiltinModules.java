@@ -82,6 +82,7 @@ import com.jitlogic.zorka.instrument.spring.lifecycle.SpringLifecycleModule;
 import com.jitlogic.zorka.instrument.spring.resilience.SpringResilienceModule;
 import com.jitlogic.zorka.instrument.spring.scheduling.SchedulingModule;
 import com.jitlogic.zorka.instrument.spring.startup.SpringStartupModule;
+import com.jitlogic.zorka.instrument.spring.task.TaskModule;
 
 /**
  * Catalog of the Modules built into the agent. {@code AgentMain} passes it to {@code AgentInstance}.
@@ -178,6 +179,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("spring/resilience", "com.jitlogic.zorka.instrument.spring.resilience.SpringResilienceModule", ctx -> new SpringResilienceModule(ctx), "org.springframework.retry", "org.springframework.core.retry", "org.springframework.resilience"),
             ModuleCatalog.entry("spring/scheduling", "com.jitlogic.zorka.instrument.spring.scheduling.SchedulingModule", ctx -> new SchedulingModule(ctx), "org.springframework.scheduling"),
             ModuleCatalog.entry("spring/startup", "com.jitlogic.zorka.instrument.spring.startup.SpringStartupModule", ctx -> new SpringStartupModule(ctx), "org.springframework.boot"),
+            ModuleCatalog.entry("spring/task", "com.jitlogic.zorka.instrument.spring.task.TaskModule", ctx -> new TaskModule(ctx), "org.springframework.cloud.task"),
             ModuleCatalog.entry("tracer", "com.jitlogic.zorka.instrument.agent.TracerModule", ctx -> new TracerModule(ctx)),
             ModuleCatalog.entry("zabbix", "com.jitlogic.zorka.instrument.agent.ZabbixModule", ctx -> new ZabbixModule(ctx))
         )

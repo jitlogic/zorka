@@ -21,6 +21,7 @@ import com.jitlogic.zorka.common.http.HttpService;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.stats.MethodCallStatistics;
 import com.jitlogic.zorka.common.stats.ValGetter;
+import com.jitlogic.zorka.common.util.AgentThread;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.core.integ.zabbix.*;
 import com.jitlogic.zorka.core.mbeans.AttrGetter;
@@ -157,6 +158,12 @@ public class AgentInstance implements ZorkaService {
 
     private Tracer tracer;
 
+    /** Longest wait at JVM exit for the trace outputs, in milliseconds. */
+    private static final long EXIT_FLUSH_MS = 2000;
+
+    /** True when the shutdown hook of {@link #flushTracesAtExit} is registered. */
+    private boolean exitFlush;
+
     private SpyClassTransformer classTransformer;
 
     private DispatchingSubmitter submitter;
@@ -239,6 +246,8 @@ public class AgentInstance implements ZorkaService {
         if (config.boolCfg("zorka.diagnostics", true)) {
             createZorkaDiagMBean();
         }
+
+        flushTracesAtExit();
     }
 
 
@@ -668,6 +677,29 @@ public class AgentInstance implements ZorkaService {
     }
 
 
+    /**
+     * With the tracer on, makes the JVM wait at its exit until the trace outputs have sent what they hold, 2 s at most:
+     * their threads are daemons. Later calls do nothing; a hook stays when a reload turns the tracer off.
+     */
+    private void flushTracesAtExit() {
+        if (exitFlush || !config.boolCfg(TRACER_PROP, TRACER_DEFV)) {
+            return;
+        }
+        Tracer t = getTracer();
+        try {
+            addShutdownHook(new AgentThread(() -> t.drain(EXIT_FLUSH_MS), "zorka-exit-flush"));
+            exitFlush = true;
+        } catch (IllegalStateException e) {
+            log.debug("The JVM is exiting already: no flush of traces at exit.");
+        }
+    }
+
+    /** Registers the hook with the JVM; tests override it. */
+    protected void addShutdownHook(Thread hook) {
+        Runtime.getRuntime().addShutdownHook(hook);
+    }
+
+
     @Override
     public void shutdown() {
 
@@ -736,6 +768,7 @@ public class AgentInstance implements ZorkaService {
         long l = AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS);
         log.info("Configuration reloaded, Modules created ({} configuration errors).", l);
         log.info("Number of matchers in tracer configuration: {}", tracer.getMatcherSet().getMatchers().size());
+        flushTracesAtExit();
     }
 
     public void reload() {

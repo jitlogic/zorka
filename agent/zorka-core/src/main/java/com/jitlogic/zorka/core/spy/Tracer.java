@@ -16,6 +16,7 @@
 
 package com.jitlogic.zorka.core.spy;
 
+import com.jitlogic.zorka.common.ZorkaDrainable;
 import com.jitlogic.zorka.common.ZorkaService;
 import com.jitlogic.zorka.common.ZorkaSubmitter;
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
@@ -27,6 +28,7 @@ import com.jitlogic.zorka.core.spy.tuner.ZtxMatcherSet;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 public abstract class Tracer implements ZorkaService, ZorkaSubmitter<SymbolicRecord> {
@@ -122,6 +124,21 @@ public abstract class Tracer implements ZorkaService, ZorkaSubmitter<SymbolicRec
 
     public List<ZorkaSubmitter<SymbolicRecord>> getOutputs() {
         return Collections.unmodifiableList(outputs.get());
+    }
+
+    /**
+     * Waits until the outputs that send on their own thread have sent what was submitted before this call. Other
+     * outputs (the metric pushes) are left alone.
+     *
+     * @param timeoutMs longest wait in milliseconds, for all outputs together
+     */
+    public void drain(long timeoutMs) {
+        long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
+        for (ZorkaSubmitter<SymbolicRecord> output : outputs.get()) {
+            if (output instanceof ZorkaDrainable) {
+                ((ZorkaDrainable) output).drain(Math.max(0, TimeUnit.NANOSECONDS.toMillis(end - System.nanoTime())));
+            }
+        }
     }
 
     public TracerTuner getTracerTuner() {

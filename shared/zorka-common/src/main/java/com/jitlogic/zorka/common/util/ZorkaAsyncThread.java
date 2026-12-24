@@ -15,6 +15,7 @@
  */
 package com.jitlogic.zorka.common.util;
 
+import com.jitlogic.zorka.common.ZorkaDrainable;
 import com.jitlogic.zorka.common.ZorkaService;
 import com.jitlogic.zorka.common.ZorkaSubmitter;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
@@ -23,12 +24,14 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.impl.ZorkaLoggerFactory;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Implements asunchronous processing thread with submit queue.
@@ -37,7 +40,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *            <p/>
  *            TODO factor out direct processing functionality (exposing process(), flush(), open(), close() etc.)
  */
-public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, ZorkaSubmitter<T> {
+public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, ZorkaSubmitter<T>, ZorkaDrainable {
 
     /** Logger */
     protected final Logger log = LoggerFactory.getLogger(this.getClass());
@@ -48,6 +51,9 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
     /** Submit queue */
     protected BlockingQueue<T> submitQueue;
 
+    /** The submit queue again, for its counts; null without a queue. */
+    private CountingQueue<T> counts;
+
     /** Thred name (will be prefixed with ZORKA-) */
     private final String name;
 
@@ -55,7 +61,7 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
     private final AtomicBoolean running = new AtomicBoolean(false); // TODO use volatile here
 
     /** Thread object representing actual processing thread. */
-    private Thread thread;
+    private volatile Thread thread;
 
     protected boolean countTraps = true;
 
@@ -64,6 +70,80 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
     
     /** Sleeping interval in milliseconds */
     private long interval = 0l ;
+
+    /** Guards {@link #drains} and wakes up the thread between two cycles. */
+    private final Object pauseLock = new Object();
+
+    /** Number of {@link #drain} calls at work; while there are any, the thread does not pause between cycles. */
+    private int drains;
+
+    /**
+     * Counts its items for {@link #drain}, here because subclasses use the queue directly. An item is pending from
+     * before it is queued until the cycle that took it has processed and flushed it.
+     */
+    private static final class CountingQueue<T> extends ArrayBlockingQueue<T> {
+
+        private static final long serialVersionUID = 1L;
+
+        final AtomicLong pending = new AtomicLong();
+        final AtomicLong processed = new AtomicLong();
+
+        /** Items taken in the current cycle; used by the processing thread only. */
+        private int taken;
+
+        CountingQueue(int capacity) {
+            super(capacity);
+        }
+
+        @Override
+        public boolean offer(T item) {
+            pending.incrementAndGet();
+            boolean queued = false;
+            try {
+                queued = super.offer(item);
+            } finally {
+                if (!queued) {
+                    pending.decrementAndGet();
+                }
+            }
+            return queued;
+        }
+
+        @Override
+        public boolean offer(T item, long timeout, TimeUnit unit) throws InterruptedException {
+            pending.incrementAndGet();
+            boolean queued = false;
+            try {
+                queued = super.offer(item, timeout, unit);
+            } finally {
+                if (!queued) {
+                    pending.decrementAndGet();
+                }
+            }
+            return queued;
+        }
+
+        @Override
+        public T take() throws InterruptedException {
+            T item = super.take();
+            taken++;
+            return item;
+        }
+
+        @Override
+        public int drainTo(Collection<? super T> target, int max) {
+            int n = super.drainTo(target, max);
+            taken += n;
+            return n;
+        }
+
+        /** In this order: a {@link #drain} reads the two the other way round, so it never misses an item. */
+        void cycleDone() {
+            processed.addAndGet(taken);
+            pending.addAndGet(-taken);
+            taken = 0;
+        }
+    }
 
     public ZorkaAsyncThread(String name) {
         this(name, 256, 2);
@@ -80,7 +160,7 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
         this.plen = plen;
         this.qlen = qlen;
         if (qlen > 0) {
-            submitQueue = new ArrayBlockingQueue<T>(qlen);
+            submitQueue = counts = new CountingQueue<T>(qlen);
         }
     }
     
@@ -142,7 +222,7 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
             runCycle();
 
             try {
-                Thread.sleep(interval);
+                pause();
             } catch (InterruptedException e) {
                 if (running.get()) {
                     log.error("Interrupted sleeping", e);
@@ -153,6 +233,20 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
         synchronized (this) {
             close();
             thread = null;
+        }
+    }
+
+    /** Waits {@link #interval} between two cycles; a {@link #drain} ends the wait. */
+    private void pause() throws InterruptedException {
+        if (Thread.interrupted()) {
+            throw new InterruptedException();
+        }
+        long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(interval);
+        synchronized (pauseLock) {
+            long left;
+            while (drains == 0 && (left = end - System.nanoTime()) > 0) {
+                TimeUnit.NANOSECONDS.timedWait(pauseLock, left);
+            }
         }
     }
 
@@ -181,6 +275,8 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
             if (running.get()) {
                 log.error("Cannot perform run cycle", e);
             }
+        } finally {
+            counts.cycleDone();
         }
     }
 
@@ -280,6 +376,39 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
      */
     protected void flush() {
 
+    }
+
+    /**
+     * Waits until every item queued before this call is processed and flushed. Returns at once when there is no
+     * running thread to do it.
+     */
+    @Override
+    public void drain(long timeoutMs) {
+        Thread t = thread;
+        if (counts == null || t == null) {
+            return;
+        }
+        long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
+        long pending = counts.pending.get();
+        long target = pending + counts.processed.get();
+        pauseBetweenCycles(false);
+        try {
+            while (running.get() && t.isAlive() && counts.pending.get() > 0 && counts.processed.get() < target
+                    && System.nanoTime() - end < 0) {
+                Thread.sleep(10);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } finally {
+            pauseBetweenCycles(true);
+        }
+    }
+
+    private void pauseBetweenCycles(boolean on) {
+        synchronized (pauseLock) {
+            drains += on ? -1 : 1;
+            pauseLock.notifyAll();
+        }
     }
 
     public void shutdown() {

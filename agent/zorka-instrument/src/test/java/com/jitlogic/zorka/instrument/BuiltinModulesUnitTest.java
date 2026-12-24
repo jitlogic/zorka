@@ -95,6 +95,21 @@ public class BuiltinModulesUnitTest {
         assertFalse(fires(batch, "org.springframework.boot.batch.autoconfigure.BatchAutoConfiguration"));
     }
 
+    @Test
+    public void taskTriggerFiresOnSpringCloudTaskOnly() {
+        ModuleCatalog.Entry task = null;
+        for (ModuleCatalog.Entry e : BuiltinModules.catalog().entries()) {
+            if ("spring/task".equals(e.id())) {
+                task = e;
+            }
+        }
+        assertNotNull("spring/task must be in the built-in catalog", task);
+
+        assertTrue(fires(task, "org.springframework.cloud.task.listener.TaskLifecycleListener"));
+        assertFalse(fires(task, "org.springframework.cloud.stream.binder.Binder"));
+        assertFalse(fires(task, "org.springframework.core.task.TaskExecutor"));
+    }
+
     // Same test as ModuleRegistry.probe: a class matches an entry when one of its triggers is a prefix of the class name.
     private static boolean fires(ModuleCatalog.Entry entry, String className) {
         for (String prefix : entry.triggers()) {

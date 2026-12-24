@@ -2,9 +2,13 @@ package com.jitlogic.zorka.core.test.tracer;
 
 import com.jitlogic.zorka.common.ZorkaService;
 import com.jitlogic.zorka.common.ZorkaSubmitter;
+import com.jitlogic.zorka.common.tracedata.PerfTextChunk;
 import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
+import com.jitlogic.zorka.common.tracedata.TraceRecord;
+import com.jitlogic.zorka.common.util.ZorkaAsyncThread;
 import com.jitlogic.zorka.core.spy.Tracer;
 import com.jitlogic.zorka.core.spy.ltracer.LTracer;
+import com.jitlogic.zorka.core.spy.output.DTraceOutput;
 import org.junit.Test;
 
 import java.util.Arrays;
@@ -16,7 +20,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-/** Adding and removing tracer outputs (Module stop hooks remove what they added). */
+/** Adding and removing tracer outputs (Module stop hooks remove what they added), and waiting for them at exit. */
 public class TracerOutputsUnitTest {
 
     private static ZorkaSubmitter<SymbolicRecord> out() {
@@ -127,5 +131,82 @@ public class TracerOutputsUnitTest {
         assertEquals(1, service.stops.get());
         assertTrue("a service output is waited for: took " + elapsedMillis + " ms", elapsedMillis >= 90);
         assertTrue(tracer.getOutputs().isEmpty());
+    }
+
+    /** An output that takes {@code millis} to send a record, on its own thread. */
+    private static class SlowOutput<T> extends ZorkaAsyncThread<T> {
+        final AtomicInteger sent = new AtomicInteger();
+        private final long millis;
+
+        SlowOutput(long millis) {
+            super("drain-output-test", 16, 1);
+            this.millis = millis;
+        }
+
+        @Override
+        protected void process(List<T> items) {
+            try {
+                Thread.sleep(millis);
+                sent.incrementAndGet();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    private static long drainMillis(Tracer tracer, long timeoutMs) {
+        long start = System.nanoTime();
+        tracer.drain(timeoutMs);
+        return (System.nanoTime() - start) / 1000000;
+    }
+
+    @Test(timeout = 20000)
+    public void drainWaitsForTheOutputsThatSendLater() {
+        Tracer tracer = new LTracer(null, null, null);
+        SlowOutput<SymbolicRecord> a = new SlowOutput<SymbolicRecord>(200), b = new SlowOutput<SymbolicRecord>(400);
+        for (SlowOutput<SymbolicRecord> output : Arrays.asList(a, b)) {
+            output.start();
+            tracer.addOutput(output);
+        }
+        tracer.addOutput(out());
+        tracer.submit(new TraceRecord(null));
+
+        assertTrue(drainMillis(tracer, 10000) < 5000);
+
+        assertEquals(1, a.sent.get());
+        assertEquals(1, b.sent.get());
+        tracer.shutdown();
+    }
+
+    @Test(timeout = 20000)
+    public void drainHasOneTimeLimitForAllOutputs() {
+        Tracer tracer = new LTracer(null, null, null);
+        for (int i = 0; i < 3; i++) {
+            SlowOutput<SymbolicRecord> blocked = new SlowOutput<SymbolicRecord>(15000);
+            blocked.start();
+            tracer.addOutput(blocked);
+        }
+        tracer.submit(new TraceRecord(null));
+
+        long ms = drainMillis(tracer, 500);
+
+        assertTrue(ms + " ms", ms >= 450 && ms < 1000);
+        tracer.shutdown();
+    }
+
+    /** The Zipkin output only formats; what it formatted waits in its sender. */
+    @Test(timeout = 20000)
+    public void drainWaitsForTheSenderOfTheZipkinOutput() {
+        Tracer tracer = new LTracer(null, null, null);
+        SlowOutput<PerfTextChunk> sender = new SlowOutput<PerfTextChunk>(200);
+        sender.start();
+        tracer.addOutput(new DTraceOutput(null, sender));
+        tracer.addOutput(new DTraceOutput(null, item -> true));
+        sender.submit(new PerfTextChunk("ZIPKIN-TRACE", new byte[0]));
+
+        drainMillis(tracer, 10000);
+
+        assertEquals(1, sender.sent.get());
+        sender.shutdown();
     }
 }
