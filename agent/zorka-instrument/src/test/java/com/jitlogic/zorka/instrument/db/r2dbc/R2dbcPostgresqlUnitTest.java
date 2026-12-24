@@ -290,6 +290,7 @@ public class R2dbcPostgresqlUnitTest extends R2dbcTestBase {
         collect();
 
         assertFalse(spans.request(new HashMap<String, Object>(), new Object()));
+        assertEquals("the request found room", 1, overflow() - before);
     }
 
     /** A Span that began with the second request would wait for the first one too. */
@@ -315,6 +316,7 @@ public class R2dbcPostgresqlUnitTest extends R2dbcTestBase {
         collect();
 
         assertFalse(spans.request(new HashMap<String, Object>(), new Object()));
+        assertEquals("the request found room", 1, overflow() - before);
     }
 
     /** Step by step, since the time between the two halves of a begin is too short to hit. */
