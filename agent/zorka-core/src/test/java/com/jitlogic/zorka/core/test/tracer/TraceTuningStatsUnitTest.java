@@ -261,6 +261,64 @@ public class TraceTuningStatsUnitTest {
         assertEquals(0, s.getRank(1));
     }
 
+    /** The ranks met through {@code nextUsed}, by slot. */
+    private static Map<Integer, Long> usedEntries(TraceTuningStats s) {
+        Map<Integer, Long> found = new HashMap<Integer, Long>();
+        int last = -1;
+        for (int slot = s.nextUsed(0); slot != -1; slot = s.nextUsed(slot + 1)) {
+            assertTrue("slot " + slot + " after " + last, slot > last && slot < s.getSize());
+            if (s.getEntry(slot) != 0) found.put(slot, s.getEntry(slot));
+            last = slot;
+        }
+        return found;
+    }
+
+    private static Map<Integer, Long> allEntries(TraceTuningStats s) {
+        Map<Integer, Long> found = new HashMap<Integer, Long>();
+        for (int slot = 0; slot < s.getSize(); slot++) {
+            if (s.getEntry(slot) != 0) found.put(slot, s.getEntry(slot));
+        }
+        return found;
+    }
+
+    /** Random marks: small and large ranks and mids, penalties that free slots, growth, replacement at full size. */
+    @Test
+    public void usedSlotsAreThoseOfAFullScan() {
+        Random rnd = new Random(7);
+        int[] marks = {5, 60, 300, 3000, 12000};
+        for (int run = 0; run < 300; run++) {
+            TraceTuningStats s = new TraceTuningStats();
+            for (int pass = 0; pass < 3; pass++) { // recycled twice
+                int limit = 1 + rnd.nextInt(run % 3 == 0 ? 5000000 : 6000);
+                for (int k = marks[(run + pass) % marks.length]; k > 0; k--) {
+                    int delta = rnd.nextInt(4) == 0 ? -1 - rnd.nextInt(50) : 1 + rnd.nextInt(rnd.nextInt(50) == 0 ? 9000 : 9);
+                    s.markRank(1 + rnd.nextInt(limit), delta);
+                }
+
+                assertEquals("run " + run + " pass " + pass, allEntries(s), usedEntries(s));
+
+                s.clear();
+                assertEquals(-1, s.nextUsed(0));
+                assertEquals("cleared", 0, allEntries(s).size());
+            }
+        }
+    }
+
+    @Test
+    public void aFewMarksInAGrownTableUseAFewSlots() {
+        TraceTuningStats s = fullTable(10);
+        s.clear();
+
+        for (int mid = 100; mid < 600; mid += 100) s.markRank(mid, 2);
+
+        int slots = 0;
+        for (int slot = s.nextUsed(0); slot != -1; slot = s.nextUsed(slot + 1)) slots++;
+        assertEquals(TraceTuningStats.STATS_SIZE, s.getSize());
+        assertEquals(5, slots);
+        assertEquals(5, usedEntries(s).size());
+        for (int mid = 100; mid < 600; mid += 100) assertEquals(2, s.getRank(mid));
+    }
+
     /** Fills a table to its maximum size with high ranks, then misses until the full-miss counter reaches MMAX. */
     private static void driveToFullMisses(TraceTuningStats s) {
         for (int mid = 10000; mid < 10000 + TraceTuningStats.STATS_SIZE; mid++) {

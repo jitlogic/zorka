@@ -178,6 +178,9 @@ Zorka 3.0.0 (unreleased)
 * tracer tuner: new keys `tracer.tuner.handover.interval` (ms, default 30000) and `tracer.tuner.handover.min.calls`
   (default 1024) say when a thread hands its method ranks over to the tuner without a Span ending; the call limit was
   1048576, so threads on which no Span begins were tuned late or never;
+* tracer tuner: ranks handed over at the end of a trace are processed in batches (at most 250 ms later) instead of waking
+  the tuner thread for each trace, and only the used slots of a rank table are read; `tracer.tuner.qlen` is 4096 by
+  default (was 1024);
 * tracer tuner with `tracer.type=streaming`: the tuner got call times 65536 times too long, so hot short methods were
   never excluded;
 * a `.ztx` entry (embedded, in `tuner/`, or written by the tuner) excludes only the method it names; it took the whole

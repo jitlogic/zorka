@@ -276,8 +276,16 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
                 log.error("Cannot perform run cycle", e);
             }
         } finally {
-            counts.cycleDone();
+            cycleDone();
         }
+    }
+
+    /**
+     * Ends a cycle: the items taken from the queue in it count as processed for {@link #drain}. A subclass that
+     * overrides {@link #runCycle} calls this on the processing thread, after it has processed and flushed them.
+     */
+    protected void cycleDone() {
+        counts.cycleDone();
     }
 
     /**

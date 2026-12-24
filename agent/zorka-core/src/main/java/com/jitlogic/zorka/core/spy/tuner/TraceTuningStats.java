@@ -75,6 +75,12 @@ public class TraceTuningStats {
 
     private int mask;
 
+    /** Slots of {@link #small} taken since the last {@link #clear}, a bit each; see {@link #nextUsed}. */
+    private long smallUsed;
+
+    /** As {@link #smallUsed}, for {@link #stats}: slot {@code n} is bit {@code n & 63} of word {@code n >>> 6}. */
+    private long[] statsUsed;
+
     public TraceTuningStats() {
         this.small = new int[INITIAL_SIZE];
         this.mask = INITIAL_SIZE - 1;
@@ -82,16 +88,45 @@ public class TraceTuningStats {
 
     /**
      * Clears ranks, calls, timestamp and miss counters, so a recycled object starts a new exchange period like a
-     * fresh one; the table keeps its current size.
+     * fresh one; the table keeps its current size. Costs time by the slots used, not by the size.
      */
     public void clear() {
         tstamp = calls = 0;
         misses0 = misses1 = misses2 = 0;
-        if (small != null) {
-            Arrays.fill(small, 0);
-        } else {
-            Arrays.fill(stats, 0L);
+        for (int slot = nextUsed(0); slot != -1; slot = nextUsed(slot + 1)) {
+            if (small != null) {
+                small[slot] = 0;
+            } else {
+                stats[slot] = 0;
+            }
         }
+        if (small != null) {
+            smallUsed = 0;
+        } else {
+            Arrays.fill(statsUsed, 0L);
+        }
+    }
+
+    /**
+     * Next slot, from {@code from} on, that was taken since the last {@link #clear}: every slot with an entry is among
+     * them. A slot freed by a penalty is still reported; its entry reads 0.
+     *
+     * @return slot number, -1 when there is none
+     */
+    public int nextUsed(int from) {
+        if (from > mask) return -1;
+        long rest = -1L << from; // the shift takes the low 6 bits
+        if (small != null) {
+            long w = smallUsed & rest;
+            return w != 0 ? Long.numberOfTrailingZeros(w) : -1;
+        }
+        int i = from >>> 6;
+        long w = statsUsed[i] & rest;
+        while (w == 0) {
+            if (++i == statsUsed.length) return -1;
+            w = statsUsed[i];
+        }
+        return (i << 6) + Long.numberOfTrailingZeros(w);
     }
 
     /** Current table size (number of slots). */
@@ -127,6 +162,7 @@ public class TraceTuningStats {
                         return true;
                     }
                     if (v <= SMALL_RANK_MAX && (mid & ~SMALL_MID_MASK) == 0) {
+                        if (m == 0) smallUsed |= 1L << x;
                         t[x] = (int) v << SMALL_MID_BITS | mid;
                         return true;
                     }
@@ -148,6 +184,7 @@ public class TraceTuningStats {
                 long m1 = s1 & MID_MASK;
                 if (m1 == 0 || m1 == mid) {
                     long v1 = (s1 >>> 32) + delta;
+                    if (m1 == 0 && v1 > 0) statsUsed[x1 >>> 6] |= 1L << x1;
                     ls[x1] = v1 > 0 ? v1 << 32 | mid : 0;
                     return true;
                 }
@@ -213,8 +250,8 @@ public class TraceTuningStats {
     }
 
     /**
-     * Reinserts every entry into a table of longs with {@code size} slots. An entry that finds no slot within
-     * {@link #IMAX} probes doubles the table again; at {@link #STATS_SIZE} such an entry is dropped.
+     * Reinserts every entry into a table of longs with {@code size} slots and marks them as used. An entry that finds
+     * no slot within {@link #IMAX} probes doubles the table again; at {@link #STATS_SIZE} such an entry is dropped.
      */
     private void resize(int size) {
         long[] ns = rehash(size);
@@ -229,8 +266,9 @@ public class TraceTuningStats {
 
     private long[] rehash(int size) {
         long[] ns = new long[size];
+        long[] used = new long[size >>> 6];
         int m = size - 1;
-        for (int slot = 0; slot <= mask; slot++) {
+        for (int slot = nextUsed(0); slot != -1; slot = nextUsed(slot + 1)) {
             long s = getEntry(slot);
             if (s == 0) continue;
             int x0 = (int) (s & MID_MASK) & m;
@@ -239,6 +277,7 @@ public class TraceTuningStats {
                 int x1 = (x0+i) & m;
                 if (ns[x1] == 0) {
                     ns[x1] = s;
+                    used[x1 >>> 6] |= 1L << x1;
                     placed = true;
                     break;
                 }
@@ -247,6 +286,7 @@ public class TraceTuningStats {
                 return null;
             }
         }
+        statsUsed = used;
         return ns;
     }
 

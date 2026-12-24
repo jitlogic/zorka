@@ -104,9 +104,12 @@ public class AgentConfigProps {
     public static final String TRACER_TUNER_HANDOVER_MIN_CALLS_PROP = "tracer.tuner.handover.min.calls";
     public static final long TRACER_TUNER_HANDOVER_MIN_CALLS_DEFV = 1024L;
 
-    /** Tracer tuner queue length. */
+    /**
+     * Tracer tuner queue length: number of rank tables handed over and not processed yet. The tuner processes them in
+     * batches, when a quarter of the queue is filled or 250 ms after the first one; tables that find it full are dropped.
+     */
     public static final String TRACER_TUNER_QLEN_PROP = "tracer.tuner.qlen";
-    public static final int TRACER_TUNER_QLEN_DEFV = 1024;
+    public static final int TRACER_TUNER_QLEN_DEFV = 4096;
 
     /** Tracer tuner ranking size: how many methods will make it to ranking. */
     public static final String TRACER_TUNER_RANKS_PROP = "tracer.tuner.ranks";

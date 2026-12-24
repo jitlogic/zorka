@@ -27,6 +27,9 @@ import com.jitlogic.zorka.core.spy.SpyRetransformer;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static com.jitlogic.zorka.core.AgentConfigProps.*;
 import static com.jitlogic.zorka.common.stats.AgentDiagnostics.*;
@@ -71,14 +74,28 @@ public class TracerTuner extends ZorkaAsyncThread<TraceTuningStats> {
 
     private ZtxMatcherSet tracerMatcherSet;
 
-    private int statCacheMax = 16;
+    /** Milliseconds the tuner thread collects handed-over stats for before it processes them, see {@link #runCycle}. */
+    private long drainInterval = 250;
 
-    /** Cleared stats for reuse: the tuner thread adds, application threads poll (in {@link #exchange}). */
+    /** Number of queued stats that ends the collecting early. */
+    private final int wakeAt;
+
+    /** Stats queued since the last batch was taken (approximately: counted after the offer). */
+    private final AtomicInteger queued = new AtomicInteger();
+
+    /** Released when {@link #queued} reaches {@link #wakeAt}. */
+    private final Semaphore wake = new Semaphore(0);
+
+    /** Most slots of all tables in {@link #statCache} together (at most 1 MiB): enough for a batch of small ones. */
+    private static final int STAT_CACHE_SLOTS = 131072;
+
+    /** Cleared stats for reuse: {@link #process} adds, application threads poll (in {@link #exchange}). */
     private final Deque<TraceTuningStats> statCache = new ConcurrentLinkedDeque<TraceTuningStats>();
 
     public TracerTuner(ZorkaConfig config, SymbolRegistry registry, SpyRetransformer retransformer, ZtxMatcherSet tracerMatcherSet) {
         super("TRACER-TUNER", config.intCfg(TRACER_TUNER_QLEN_PROP, TRACER_TUNER_QLEN_DEFV), 2);
 
+        this.wakeAt = Math.max(1, qlen / 4);
         this.registry = registry;
         this.retransformer = retransformer;
         this.tracerMatcherSet = tracerMatcherSet;
@@ -203,7 +220,7 @@ public class TracerTuner extends ZorkaAsyncThread<TraceTuningStats> {
             resize(detail.getSize());
         }
 
-        for (int i = 0; i < detail.getSize(); i++) {
+        for (int i = detail.nextUsed(0); i != -1; i = detail.nextUsed(i + 1)) {
             long l = detail.getEntry(i);
             if (l != 0) {
                 int mid = (int) (l & TraceTuningStats.MID_MASK);
@@ -237,17 +254,57 @@ public class TracerTuner extends ZorkaAsyncThread<TraceTuningStats> {
             tstlast = tstamp;
         }
 
-        // Return stats struct to reuse
         stats.clear();
-        if (statCache.size() < statCacheMax)
-            statCache.addFirst(stats);
+    }
+
+    /**
+     * Waits for stats, then lets more of them gather for 250 ms or until a quarter of the queue is
+     * filled, and processes them all at once. Nobody waits on the queue meanwhile, so handing stats over wakes no
+     * thread, except once per filled quarter.
+     */
+    @Override
+    public void runCycle() {
+        List<TraceTuningStats> batch = new ArrayList<TraceTuningStats>();
+        try {
+            try {
+                batch.add(submitQueue.take());
+                wake.tryAcquire(drainInterval, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException e) {
+                log.debug("Interrupted waiting for stats (stopped).");
+            }
+            // Before the drain: a permit released until now belongs to stats that the drain takes.
+            wake.drainPermits();
+            submitQueue.drainTo(batch);
+            if (queued.addAndGet(-batch.size()) >= wakeAt) {
+                wake.release(); // the mark was passed again before the batch was subtracted
+            }
+            process(batch);
+        } finally {
+            cycleDone();
+        }
+    }
+
+    /** Called after stats were put into the queue. */
+    private void countQueued() {
+        if (queued.incrementAndGet() == wakeAt) {
+            wake.release();
+        }
     }
 
     @Override
     protected void process(List<TraceTuningStats> obj) {
+        int room = STAT_CACHE_SLOTS;
+        for (TraceTuningStats cached : statCache) {
+            room -= cached.getSize();
+        }
+
         for (TraceTuningStats stats : obj) {
             try {
                 processStats(stats);
+                if (stats.getSize() <= room) {
+                    room -= stats.getSize();
+                    statCache.addFirst(stats);
+                }
             } catch (Exception e) {
                 log.error("Error processing stats: " + stats, e);
             }
@@ -281,12 +338,17 @@ public class TracerTuner extends ZorkaAsyncThread<TraceTuningStats> {
     /**
      * Hands stats to the tuner and returns fresh or recycled stats for the next trace. Waits up to the submit timeout
      * (1 ms) when the queue is full; then the stats are dropped and counted as {@code TunerDrops}. The returned stats
-     * are a fresh or recycled instance either way.
+     * are a fresh or recycled instance either way. The tuner thread processes queued stats in batches, see
+     * {@link #runCycle}.
      */
     public TraceTuningStats exchange(TraceTuningStats stats) {
 
-        if (stats != null && !submit(stats)) {
-            AgentDiagnostics.inc(TUNER_DROPS);
+        if (stats != null) {
+            if (!submit(stats)) {
+                AgentDiagnostics.inc(TUNER_DROPS);
+            } else if (qlen > 0) {
+                countQueued();
+            }
         }
 
         TraceTuningStats s  = statCache.pollLast();
@@ -296,11 +358,14 @@ public class TracerTuner extends ZorkaAsyncThread<TraceTuningStats> {
 
     /**
      * Hands stats back to the tuner without waiting (at the end of a trace): with the queue full they are dropped
-     * and counted as {@code TunerDrops}. The caller keeps no reference to them.
+     * and counted as {@code TunerDrops}. The caller keeps no reference to them. The tuner thread processes them
+     * within 250 ms, together with those of other traces.
      */
     public void release(TraceTuningStats stats) {
         if (qlen > 0) {
-            if (!submitQueue.offer(stats)) {
+            if (submitQueue.offer(stats)) {
+                countQueued();
+            } else {
                 AgentDiagnostics.inc(TUNER_DROPS);
             }
         } else {

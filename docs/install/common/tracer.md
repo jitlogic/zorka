@@ -130,6 +130,10 @@ Each thread keeps the ranks of its own calls in a table and hands them over to t
   hand-over and it made more than `tracer.tuner.handover.min.calls` traced calls (default 1024) since then;
 * when its rank table is full.
 
+The tuner collects the tables handed over and processes them in batches: at most 250 ms after the first one, or as soon as
+a quarter of its queue (`tracer.tuner.qlen`, default 4096 tables) is filled. Tables that find the queue full are dropped
+and counted as `TunerDrops`.
+
 A thread on which no Span ever begins (client I/O, heartbeat or event loop threads, for example) depends on the last two,
 so with a low call rate its hot methods are excluded late or never. `tracer.tuner.interval`, `tracer.tuner.min.calls`
 and `tracer.tuner.min.rank` apply only to ranks that have already been handed over. Short tuning runs should lower
