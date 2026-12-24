@@ -189,6 +189,10 @@ class name prefixes of the common drivers and pools; replaces `sql`, `jdbc/db2`,
 * `db/cache` - hits, misses and writes of Spring caches, per cache (Probe Group `cache`); Module Trigger:
 `org.springframework.cache.`; options: [Cache](../probes/cache.md);
 
+* `db/cassandra` - Cassandra: CQL requests of the java-driver as `db` Spans and `db.client.*` metrics, with the Spring Data
+Cassandra template method they were made in (Probe Group `cassandra`); Module Triggers: `com.datastax.oss.driver`,
+`org.springframework.data.cassandra`; options: [cassandra](../probes/cassandra.md);
+
 * `db/couchbase` - Couchbase Java SDK 3.4 to 3.13 and Spring Data Couchbase 5.0 to 6.2: a `db` Span per key-value
 operation and SQL++ query, from the send to its completion (Probe Group `couchbase`); Module Triggers:
 `com.couchbase.client`, `org.springframework.data.couchbase`; options: [Couchbase](../probes/couchbase.md);
@@ -209,9 +213,22 @@ Module Trigger: `org.infinispan.client.hotrod`; options: [Infinispan](../probes/
 counts, flush timing and lock failures (Probe Group `jpa`), creates `jdbc`; Module Triggers: `jakarta.persistence`,
 `javax.persistence`, `org.hibernate`; options: [jpa](../probes/jpa.md);
 
+* `db/mongodb` - MongoDB: commands of the sync and the reactive driver as `db` Spans and `db.client.*` metrics, with the
+Spring Data MongoDB template method they were sent in, gauges of the driver's connection pools, a trace per change-stream
+event (Probe Group `mongodb`); Module Triggers: `com.mongodb`, `org.springframework.data.mongodb`; options:
+[mongodb](../probes/mongodb.md);
+
 * `db/mybatis` - the MyBatis mapped statement id on the JDBC `db` Spans and the call metric `mybatis.statement.duration`
 per statement (Probe Group `mybatis`); creates `jdbc`; Module Trigger: `org.apache.ibatis`; options:
 [MyBatis](../probes/mybatis.md);
+
+* `db/neo4j` - Neo4j: Cypher queries of the Java driver as `db` Spans and `db.client.*` metrics, with the Spring Data
+Neo4j template method they were made in (Probe Group `neo4j`); Module Triggers: `org.neo4j.driver`,
+`org.springframework.data.neo4j`; options: [neo4j](../probes/neo4j.md);
+
+* `db/redis` - Redis: commands of Lettuce and Jedis and pipelines of Spring Data Redis as `db` Spans and `db.client.*`
+metrics, with gauges of Jedis pools (Probe Group `redis`); Module Triggers: `io.lettuce.core`, `redis.clients.jedis`,
+`org.springframework.data.redis`; options: [redis](../probes/redis.md);
 
 * `db/springjdbc` - Spring JDBC: the `JdbcTemplate`, `NamedParameterJdbcTemplate` or `JdbcClient` operation on JDBC
 Spans (Probe Group `spring.jdbc`), creates `jdbc`; Module Trigger: `org.springframework.jdbc`; options:
@@ -251,23 +268,6 @@ RabbitMQ: `messaging/rabbit`); no Module Trigger, created by `libs/spring`; opti
 on any executor and on virtual threads, gauges of Spring's thread pools and a counter of rejected tasks (Probe Group
 `async`); Module Triggers: `org.springframework.aop.interceptor`, `org.springframework.scheduling.concurrent`,
 `org.springframework.core.task`; options: [async](../probes/async.md);
-
-* `db/cassandra` - Cassandra: CQL requests of the java-driver as `db` Spans and `db.client.*` metrics, with the Spring Data
-Cassandra template method they were made in (Probe Group `cassandra`); Module Triggers: `com.datastax.oss.driver`,
-`org.springframework.data.cassandra`; options: [cassandra](../probes/cassandra.md);
-
-* `db/mongodb` - MongoDB: commands of the sync and the reactive driver as `db` Spans and `db.client.*` metrics, with the
-Spring Data MongoDB template method they were sent in, gauges of the driver's connection pools, a trace per change-stream
-event (Probe Group `mongodb`); Module Triggers: `com.mongodb`, `org.springframework.data.mongodb`; options:
-[mongodb](../probes/mongodb.md);
-
-* `db/neo4j` - Neo4j: Cypher queries of the Java driver as `db` Spans and `db.client.*` metrics, with the Spring Data
-Neo4j template method they were made in (Probe Group `neo4j`); Module Triggers: `org.neo4j.driver`,
-`org.springframework.data.neo4j`; options: [neo4j](../probes/neo4j.md);
-
-* `db/redis` - Redis: commands of Lettuce and Jedis and pipelines of Spring Data Redis as `db` Spans and `db.client.*`
-metrics, with gauges of Jedis pools (Probe Group `redis`); Module Triggers: `io.lettuce.core`, `redis.clients.jedis`,
-`org.springframework.data.redis`; options: [redis](../probes/redis.md);
 
 * `spring/cloud` - Spring Cloud: OpenFeign client calls as `http` client Spans that name the Feign interface method (Probe
 Group `cloud`), creates `http`; Module Triggers: `feign`, `org.springframework.cloud.openfeign`;
