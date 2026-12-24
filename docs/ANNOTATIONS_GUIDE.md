@@ -212,5 +212,6 @@ Your application still gets the same result or exception.
 4. Calls missing from a large call tree, often of the first requests after a start, may be over the limit
    `tracer.max.trace.records` (4096 by default).
 5. Check that the class doesn't match `annotations.exclude`.
-6. A metric appears after the first call and the next collection (every 10 s by default). Prometheus needs `zorka.http = yes`
-   and `prometheus = yes`, and gets nothing from the streaming tracer.
+6. Zabbix keys exist once the class is loaded; Prometheus shows a metric after the first call and the next collection
+   (every 10 s by default). Prometheus needs `zorka.http = yes` and `prometheus = yes`, and gets nothing from the
+   streaming tracer.

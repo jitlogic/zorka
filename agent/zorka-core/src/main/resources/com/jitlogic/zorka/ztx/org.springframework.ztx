@@ -2024,3 +2024,13 @@ org.springframework.core.type.classreading|SimpleMetadataReaderFactory|getMetada
 org.springframework.util|Assert|isInstanceOf|(Ljava/lang/Class;Ljava/lang/Object;)V
 org.springframework.boot.loader.jar|JarFileWrapper|getJarEntry|(Ljava/lang/String;)Ljava/util/jar/JarEntry;
 org.springframework.util|ConcurrentReferenceHashMap|purgeUnreferencedEntries|()V
+org.springframework.http.server|DefaultPathContainer$DefaultPathSegment|parameters|()Lorg/springframework/util/MultiValueMap;
+org.springframework.util|Assert|state|(ZLjava/util/function/Supplier;)V
+org.springframework.util|ClassUtils|getQualifiedName|(Ljava/lang/Class;)Ljava/lang/String;
+org.springframework.util|ClassUtils|getShortName|(Ljava/lang/Class;)Ljava/lang/String;
+org.springframework.util|ClassUtils|getShortName|(Ljava/lang/String;)Ljava/lang/String;
+org.springframework.util|ClassUtils|getShortNameAsProperty|(Ljava/lang/Class;)Ljava/lang/String;
+org.springframework.web.context.request|ServletRequestAttributes|getAttribute|(Ljava/lang/String;I)Ljava/lang/Object;
+org.springframework.web.servlet.config.annotation|WebMvcConfigurationSupport$NoOpValidator|supports|(Ljava/lang/Class;)Z
+org.springframework.web.servlet.mvc.condition|ProducesRequestCondition$ProduceMediaTypeExpression|match|(Ljava/util/List;)Z
+org.springframework.web.util.pattern|CaptureVariablePathElement|matches|(ILorg/springframework/web/util/pattern/PathPattern$MatchingContext;)Z

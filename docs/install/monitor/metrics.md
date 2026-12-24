@@ -370,9 +370,8 @@ Graphite metrics are sent via TCP using graphite text format. Available options:
 
 ### Prometheus Push Gateway
 
-Prometheus is now supported only in push mode. Note that this is generally not recommended, 
-yet this is sometimes useful and for now Zorka lacks support for standard scrapping mode. Data 
-is sent via HTTP using prometheus text format. Available options:
+Pushing to Prometheus is generally not recommended, yet it is sometimes useful. Data is sent via HTTP using
+prometheus text format. Available options:
 
 * `prometheus.push = no` - enables Prometheus Push Gateway output;
 
