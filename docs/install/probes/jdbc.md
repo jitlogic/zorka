@@ -12,7 +12,7 @@ doc-idx-3: 42
 The Probe Group `jdbc` (Module `jdbc`) traces and counts SQL calls of any JDBC driver behind any connection pool: one
 `db` Span and one call of the metric `db.client.operation.duration` per statement execution, batch, commit and
 rollback. The Probes hook the interfaces of `java.sql` and `javax.sql`, not the classes of single drivers, except for
-the statement class of sqlite-jdbc (see [Probes](#probes)). The Module is created by its Module Triggers when classes of
+the statement class of sqlite-jdbc (see Probes below). The Module is created by its Module Triggers when classes of
 `java.sql`, `javax.sql`, a driver or a pool are loaded, or listed in `modules`, for example `modules = init, jdbc`.
 
 All execution Probes share the re-entry guard `jdbc`: the outermost call on a thread, usually on the pool's proxy,
