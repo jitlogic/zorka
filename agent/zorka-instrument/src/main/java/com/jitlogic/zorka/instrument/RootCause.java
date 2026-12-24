@@ -14,11 +14,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this software. If not, see <http://www.gnu.org/licenses/>.
  */
-/**
- * One type name to check application objects against: {@link #isA} answered once per class. For the checks made per
- * request or message; keep it in a constant. No class is loaded, so a library that is not on the application's class
- * path is never touched; the answers are kept with the checked classes and refer to no class.
- */
 package com.jitlogic.zorka.instrument;
 
 /** The root cause of an application's exception, as the Probes report it in {@code error.type}. */
