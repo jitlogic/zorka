@@ -87,6 +87,20 @@ public class WebSocketGaugeUnitTest extends WebSocketTestBase {
         assertEquals(0.0, gauge(), 0.0);
     }
 
+    @Test
+    public void sessionsOfSpringsJettyWebSocketClientAreNotCounted() {
+        start();
+        Object client = connect("jettyClient:plain", "ws://other.example/feed");
+        assertEquals(0.0, gauge(), 0.0);
+
+        Object server = connect("spring", "/ws/echo");
+        assertEquals(1.0, gauge(), 0.0);
+
+        close(client);
+        close(server);
+        assertEquals(0.0, gauge(), 0.0);
+    }
+
     private static void collect(WeakReference<Object> ref) {
         for (int i = 0; i < 100 && ref.get() != null; i++) {
             System.gc();

@@ -200,6 +200,14 @@ public class WebSocketModuleUnitTest extends WebSocketTestBase {
     }
 
     @Test
+    public void messagesOfSpringsJettyWebSocketClientAreNotTraced() {
+        Map<String, Object> r = messages("jettyClient:plain", "ws://other.example/feed", "a");
+
+        assertEquals(Arrays.asList("a"), r.get("seen"));
+        assertEquals(describe(out), 0, ws().size());
+    }
+
+    @Test
     public void reactorNettyDataFramesAreTracedAndControlFramesAreNot() {
         Map<String, Object> r = call("frames", "/ws/echo?token=secret",
             Arrays.asList("text", "close", "binary", "ping", "continuation", "pong"));

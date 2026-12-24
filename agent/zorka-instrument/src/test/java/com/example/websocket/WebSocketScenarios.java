@@ -47,7 +47,8 @@ import java.util.Map;
  * (Spring's default chain around {@code SubProtocolWebSocketHandler}), {@code stompFailing} (the same, throwing). A {@code sockjs:} prefix serves the chain
  * through the SockJS WebSocket transport ({@code SockJsWebSocketHandler} on the native session), an {@code xhr:}
  * prefix through a SockJS HTTP transport session; a {@code client:} prefix calls it with a session of Spring's
- * {@code WebSocketClient}.</p>
+ * {@code WebSocketClient}, a {@code jettyClient:} prefix with a session of Spring 6.0's {@code JettyWebSocketClient}
+ * ({@link JettyClientSession}: no handshake headers).</p>
  */
 public final class WebSocketScenarios {
 
@@ -126,6 +127,9 @@ public final class WebSocketScenarios {
         }
         if (chain.startsWith("client:")) {
             return new Endpoint(app(chain.substring(7), seen, frames), new FakeSession(uri, true), null);
+        }
+        if (chain.startsWith("jettyClient:")) {
+            return new Endpoint(app(chain.substring(12), seen, frames), new JettyClientSession(uri), null);
         }
         if (chain.startsWith("hostileSession:")) {
             return new Endpoint(app(chain.substring(15), seen, frames), new Hostile.Session(uri), null);

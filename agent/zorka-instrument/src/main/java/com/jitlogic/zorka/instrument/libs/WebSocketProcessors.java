@@ -97,7 +97,7 @@ final class WebSocketProcessors {
                 }
             }
             String cls = last.getClass().getName();
-            if (SUB_PROTOCOL.equals(cls) || !sockJs && WebSocketSessions.isServletClient(dyn, session)) {
+            if (SUB_PROTOCOL.equals(cls) || WebSocketSessions.isServletClient(dyn, session)) {
                 return r;
             }
             begin.process(r);

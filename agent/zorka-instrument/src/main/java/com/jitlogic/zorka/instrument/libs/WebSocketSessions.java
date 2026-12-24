@@ -99,8 +99,7 @@ final class WebSocketSessions {
         if (WebSocketProcessors.extendsClass(session.getClass(), REACTIVE_SESSION)) {
             return isReactiveClient(session);
         }
-        return !WebSocketProcessors.extendsClass(session.getClass(), WebSocketProcessors.SOCKJS_SESSION)
-            && isServletClient(dyn, session);
+        return isServletClient(dyn, session);
     }
 
     /** The server's {@code HandshakeInfo} has the request's remote address, a client's has none. */
@@ -110,14 +109,20 @@ final class WebSocketSessions {
     }
 
     /**
-     * @param session a servlet-stack {@code WebSocketSession}, not a server's SockJS session (whose headers may be
-     *                those of a plain HTTP request)
-     * @return true for a session of Spring's {@code WebSocketClient}s: the handshake headers of a server's session are
-     *         those of the upgrade request, where {@code Sec-WebSocket-Version} is mandatory; a client's are those the
-     *         application gave, from which Spring removes that header. {@code JettyWebSocketClient} (Spring 6.0 only) is
-     *         not recognised: its session shows the headers it sent.
+     * The client test of any servlet-stack session, server's or client's. The handshake headers of a server's session
+     * are those of the upgrade request, where {@code Sec-WebSocket-Version} is mandatory; a client's are those the
+     * application gave, from which Spring removes that header (Jetty's client sessions too: Jetty 11 gives them no
+     * header map, and the headers are then empty). A server's SockJS session is never a client's: an HTTP transport's
+     * headers are those of a plain request.
+     *
+     * @param session a servlet-stack {@code WebSocketSession}, or null (false)
+     * @return true for a session of a client, false for a server's session, a SockJS session or null
      */
     static boolean isServletClient(Dyn dyn, Object session) {
+        if (session == null
+            || WebSocketProcessors.extendsClass(session.getClass(), WebSocketProcessors.SOCKJS_SESSION)) {
+            return false;
+        }
         Object headers = dyn.call(session, "getHandshakeHeaders");
         return headers != null && dyn.call(headers, "getFirst", "Sec-WebSocket-Version") == null;
     }
