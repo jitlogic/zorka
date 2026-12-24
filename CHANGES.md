@@ -112,6 +112,14 @@ Zorka 3.0.0 (unreleased)
   server (host and port) when its name does not resolve or its port is not a number (a changed port was taken with the
   old host, and a port that is not a number ended the agent's thread), `zabbix.listen.addr`, and an entry of
   `zabbix.server.addr` still in the setting whose name no longer resolves (the passive agent refused that server);
+* the Zabbix active agent works with a list in `zabbix.server.addr` (it took the list for one host name and its thread
+  died with a `NullPointerException`): with `zabbix.active.server.addr` unset it sends active checks to the first address
+  of the list that is not the local machine, or to the first one when all are. An address it cannot use (a name that does
+  not resolve, a bad port) no longer ends the thread or keeps the Module from starting: it is logged once, with the
+  reason. A name that does not resolve is tried again every `zabbix.active.check.interval`; a bad port waits for a
+  reload. IPv6 addresses work (`::1`, `[2001:db8::5]:10052`);
+* `zabbix.server.port` (environment variable `ZORKA_ZABBIX_SERVER_PORT`) is the port of the Zabbix server for the active
+  agent, for addresses given without one. It was ignored and 10051 was used: **a value that is set now takes effect**;
 * the agent's HTTP server (e.g. Prometheus `/metrics`) sent malformed responses after the first one on a kept-alive
   connection (a 404 had no `Content-Length` and never ended its headers, so clients waited for the read timeout);
   every response on a connection is complete now, and a 404 has its reason phrase;

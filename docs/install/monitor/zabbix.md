@@ -91,5 +91,7 @@ protocol on some address:port); zabbix protocol is the only one supported at the
 * `zabbix.listen.port = 10055` - port zabbix agent will listen on;
 
 * `zabbix.server.addr = 127.0.0.1` - zabbix server address; agent will accept connections only from this server; multiple
-addresses separated by comma can be added here;
+addresses separated by comma can be added here ([the active agent](zabbixactive.md) talks to one of them);
+
+* `zabbix.server.port = 10051` - port of the zabbix server, used by the active agent;
 

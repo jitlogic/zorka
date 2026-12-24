@@ -22,11 +22,15 @@ package com.jitlogic.zorka.core.integ.zabbix;
 import com.jitlogic.zorka.common.util.AgentThread;
 import java.io.IOException;
 import java.net.InetAddress;
+import java.net.NetworkInterface;
 import java.net.Socket;
+import java.net.SocketException;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -65,7 +69,6 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 
     /** Hostname agent advertises itself to zabbix. */
 	private String agentHost;
-	private String activeIpPort;
 
     /** Interval between fetching new item list from Zabbix. */
 	private long activeCheckInterval;
@@ -81,10 +84,14 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 
 
 	/* Connection Settings */
-	private InetAddress activeAddr;
-	private int activePort;
-	private int defaultPort;
+	/** The server in use; null while no address of the settings can be used, and never null again after that. */
+	private volatile ServerAddress server;
 	private volatile Socket socket;
+
+	/** Set while a server name of the settings does not resolve: it is tried again at every check interval. */
+	private volatile boolean retryAddress;
+	/** The problems of the addresses that are logged already, so that trying again does not repeat them. */
+	private Set<String> reportedProblems;
 
 
 	/* Scheduler Management */
@@ -105,7 +112,6 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 	public ZabbixActiveAgent(ZorkaConfig config, ZabbixKeyDispatcher dispatcher, ScheduledExecutorService scheduledExecutorService) {
 		this.prefix = "zabbix.active";
 		this.config = config;
-		this.defaultPort = 10051;
 
 		this.scheduler = scheduledExecutorService;
 
@@ -124,8 +130,6 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 	protected void setup() {
 		log.debug("ZabbixActive setup...");
 
-		setupServerAddress();
-
 		/* Message */
 		ZabbixUtils.setMaxRequestLength(config.intCfg(prefix + ".message.size", 16384));
 		
@@ -133,8 +137,10 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 		activeCheckInterval = config.intCfg(prefix + ".check.interval", 120);
 		agentHost = config.stringCfg("zorka.hostname", null);
 
-		log.info("ZabbixActive Agent ({}) will send Active Checks to {}:{} every {} seconds",
-			agentHost, activeAddr, activePort, activeCheckInterval);
+		/* Zabbix Server address */
+		reportedProblems = Collections.emptySet();
+		chooseServerAddress(false);
+		logServerAddress();
 
 		senderInterval = config.intCfg(prefix + ".sender.interval", 60);
 		maxBatchSize = config.intCfg(prefix + ".batch.size", 10);
@@ -149,53 +155,201 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 	}
 
 
+	private void logServerAddress() {
+		ServerAddress used = server;
+		if (used != null) {
+			log.info("ZabbixActive Agent ({}) will send Active Checks to {}:{} every {} seconds",
+				agentHost, used.addr, used.port, activeCheckInterval);
+		}
+	}
+
+
+	/** An address of the settings with its host resolved. */
+	private static final class ServerAddress {
+		private final String text;
+		private final InetAddress addr;
+		private final int port;
+
+		private ServerAddress(String text, InetAddress addr, int port) {
+			this.text = text;
+			this.addr = addr;
+			this.port = port;
+		}
+	}
+
+
 	/**
-	 * Reads the server address. Its text, host and port change together, and after a reload only when the new value is
-	 * usable: the name resolves and the port is a number.
+	 * Chooses the server: {@code zabbix.active.server.addr}, or else the first entry of the list
+	 * {@code zabbix.server.addr} that is not this machine, or its first one when all are. An entry that cannot be used
+	 * is reported and passed over, and a remote address is not given up for a local one while an entry cannot be used.
+	 * Runs at start, on a reload, and again at every check interval while a name does not resolve.
+	 *
+	 * @param retry the main thread tries again: the choice is dropped if the agent was stopped meanwhile
+	 * @return true when another address is in use now
 	 */
-	private void setupServerAddress() {
+	private boolean chooseServerAddress(boolean retry) {
 		String key = prefix + ".server.addr";
 		String value = config.stringCfg(key, null);
-		if (value == null) {
+		boolean oneAddress = value != null;
+		List<String> entries = Collections.singletonList(value);
+		if (!oneAddress) {
 			key = "zabbix.server.addr";
-			value = config.stringCfg(key, "127.0.0.1:10051");
+			value = config.stringCfg(key, "127.0.0.1");
+			entries = config.listCfg(key, "127.0.0.1");
+			if (entries.isEmpty()) {
+				entries = Collections.singletonList(""); // the loopback, as an empty host is
+			}
 		}
 
-		boolean hasPrevious = activeAddr != null;
-		String[] ipPort = value.split(":", -1);
-		InetAddress addr = null;
-		int port = defaultPort;
-		String problem = null;
-		try {
-			if (ipPort.length > 1 && ipPort[1].length() > 0) {
-				port = Integer.parseInt(ipPort[1]);
+		ServerAddress chosen = null;
+		boolean chosenLocal = false;
+		// by what is said about them: a wrong zabbix.server.port is one problem, however many entries take it
+		Map<String, Exception> problems = new LinkedHashMap<String, Exception>();
+
+		for (String entry : entries) {
+			String which = entries.size() > 1 ? "'" + entry + "': " : "";
+			try {
+				if (oneAddress && entry.indexOf(',') >= 0) {
+					throw new IllegalArgumentException("this setting takes one address, not a list");
+				}
+				ServerAddress address = serverAddress(entry);
+				boolean local = isLocal(address.addr);
+				if (chosen == null || !local) {
+					chosen = address;
+					chosenLocal = local;
+				}
+				if (!local) {
+					break;
+				}
+			} catch (UnknownHostException e) {
+				problems.put(which + "the name does not resolve", e);
+			} catch (IllegalArgumentException e) {
+				String reason = e.getMessage();
+				problems.put(reason.startsWith("zabbix.server.port") ? reason : which + reason, e);
 			}
-			addr = InetAddress.getByName(ipPort[0].trim());
-			if (hasPrevious && (port < 0 || port > 65535)) {
-				problem = "the port is out of range";
-			}
-		} catch (NumberFormatException e) {
-			if (!hasPrevious) {
-				throw e;
-			}
-			problem = "the port is not a number";
-		} catch (UnknownHostException e) {
-			problem = "the name does not resolve";
 		}
 
-		if (problem != null) {
+		synchronized (this) {
+			if (retry && !owns()) {
+				return false;
+			}
+			boolean keep = server != null
+				&& (chosen == null || !problems.isEmpty() && chosenLocal && !isLocal(server.addr));
+			retryAddress = anyUnresolved(problems);
+			reportProblems(key, value, problems, keep ? null : chosen, retry);
+			if (keep || chosen == null) {
+				return false;
+			}
+			boolean changed = server == null || !chosen.addr.equals(server.addr) || chosen.port != server.port;
+			if ((changed || !retry) && entries.size() > 1) {
+				log.info("Active checks go to '{}', chosen from {} = '{}'", chosen.text, key, value);
+			}
+			server = chosen;
+			return changed;
+		}
+	}
+
+
+	/** Whether a name may resolve later; anything else stays wrong until the settings are reloaded. */
+	private static boolean anyUnresolved(Map<String, Exception> problems) {
+		for (Exception e : problems.values()) {
+			if (e instanceof UnknownHostException) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+
+	/**
+	 * Logs the addresses that cannot be used, each problem once for as long as it lasts.
+	 *
+	 * @param used the address to be used from now on, null when there is none or the previous one stays
+	 */
+	private void reportProblems(String key, String value, Map<String, Exception> problems, ServerAddress used,
+								boolean retry) {
+		String outcome = used != null ? "Using '" + used.text + "'"
+			: server != null ? "Keeping the previous address " + server.text + " (" + server.addr + ":" + server.port + ")"
+			: "No server to talk to";
+
+		if (!retry && !problems.isEmpty()) {
 			AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
-			if (hasPrevious) {
-				log.error("Cannot use {} = '{}': {}. Keeping the previous address {} ({}:{})",
-						key, value, problem, activeIpPort, activeAddr, activePort);
-				return;
+		}
+		for (Map.Entry<String, Exception> problem : problems.entrySet()) {
+			if (!reportedProblems.contains(problem.getKey())) {
+				String again = problem.getValue() instanceof UnknownHostException
+					? "; will try again every " + activeCheckInterval + " seconds" : "";
+				log.error("Cannot use {} = '{}': {}. {}{}",
+					key, value, problem.getKey(), outcome, again, problem.getValue());
 			}
-			log.error("Cannot parse {} in zorka.properties: {}", key, problem);
+		}
+		reportedProblems = problems.keySet();
+	}
+
+
+	/**
+	 * Resolves {@code host}, {@code host:port}, an IPv6 address or {@code [IPv6 address]:port}. Without a port,
+	 * {@code zabbix.server.port} is used.
+	 *
+	 * @throws IllegalArgumentException with the reason, when there is no usable port
+	 */
+	private ServerAddress serverAddress(String text) throws UnknownHostException {
+		String host = text;
+		String port = "";
+		int colon = text.indexOf(':');
+		int bracket = text.indexOf(']');
+		if (text.startsWith("[") && bracket > 0) {
+			host = text.substring(1, bracket);
+			String rest = text.substring(bracket + 1);
+			port = rest.startsWith(":") ? rest.substring(1) : rest;
+		} else if (colon >= 0 && colon == text.lastIndexOf(':')) {
+			// more than one colon: an IPv6 address, which takes a port only in brackets
+			host = text.substring(0, colon);
+			port = text.substring(colon + 1);
 		}
 
-		activeIpPort = value;
-		activeAddr = addr; // null when there is no previous address and the name does not resolve
-		activePort = port;
+		InetAddress addr = resolve(host.trim());
+
+		String portName = "the port";
+		if (port.isEmpty()) {
+			port = config.stringCfg("zabbix.server.port", "");
+			if (port.isEmpty()) {
+				port = "10051";
+			}
+			portName = "zabbix.server.port = '" + port + "'";
+		}
+
+		int number;
+		try {
+			number = Integer.parseInt(port);
+		} catch (NumberFormatException e) {
+			throw new IllegalArgumentException(portName + " is not a number", e);
+		}
+		if (number < 1 || number > 65535) {
+			throw new IllegalArgumentException(portName + " is out of range");
+		}
+
+		return new ServerAddress(text, addr, number);
+	}
+
+
+	/** Resolves a host of the server address (tests make names resolve, or not). */
+	protected InetAddress resolve(String host) throws UnknownHostException {
+		return InetAddress.getByName(host);
+	}
+
+
+	/** Whether the address is this machine's: its loopback, the wildcard, or one of its interfaces'. */
+	protected boolean isLocal(InetAddress addr) {
+		if (addr.isLoopbackAddress() || addr.isAnyLocalAddress()) {
+			return true;
+		}
+		try {
+			return NetworkInterface.getByInetAddress(addr) != null;
+		} catch (SocketException e) {
+			log.debug("Cannot list network interfaces", e);
+			return false;
+		}
 	}
 
 
@@ -339,55 +493,30 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
         }
 
 
-        try {
-			socket = new Socket(activeAddr, activePort);
-			log.info("Successfuly connected to {}", activeIpPort);
-		} catch (IOException e) {
-			log.error("Failed to connect to {}. Will try to connect later.", activeIpPort, e);
-		} finally {
-			close();
+		ServerAddress used = server;
+		if (used != null) {
+			try {
+				socket = new Socket(used.addr, used.port);
+				log.info("Successfuly connected to {}", used.text);
+			} catch (IOException e) {
+				log.error("Failed to connect to {}. Will try to connect later.", used.text, e);
+			} finally {
+				close();
+			}
 		}
 
 		log.debug("ZabbixActive Scheduling sender task");
 		scheduleTasks();
 
 		while (owns()) {
-			try {
-				log.debug("ZabbixActive Refreshing Active Check");
-
-				// a local: stop() clears the field from another thread
-				Socket s = new Socket(activeAddr, activePort);
-				socket = s;
-				s.setSoTimeout(readTimeout());
-				ZabbixActiveRequest request = new ZabbixActiveRequest(s, config);
-
-				// send Active Check Message 
-				request.sendActiveMessage(agentHost, config.stringCfg(prefix + ".metadata", ""));
-
-				// get requests for metrics
-				ActiveCheckResponse response = request.getActiveResponse();
-
-				if (response == null) {
-					log.warn("No usable active checks from {}, will ask again in {} seconds",
-						activeIpPort, activeCheckInterval);
-				} else {
-					log.debug("ZabbixActive response.toString() {}", response.toString());
-
-					if (response.getData() == null) {
-						response.setData(new ArrayList<ActiveCheckQueryItem>());
-					}
-					// Schedule all requests
-					scheduleTasks(response);
-				}
-			} catch (IOException e) {
-				log.error("Failed to connect to {}", activeIpPort, e);
-			} catch (RuntimeException e) {
-				// safety net: a failure while scheduling must not end the thread
-				log.error("Cannot process active checks from {}", activeIpPort, e);
-			} finally {
-				close();
+			if (retryAddress) {
+				retryServerAddress();
 			}
-			
+
+			if (server != null) {
+				refreshActiveChecks();
+			}
+
 			try {
 				Thread.sleep(activeCheckInterval * 1000L);
 			} catch (InterruptedException e) {
@@ -395,6 +524,59 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 					log.error("Failed to sleep", e);
 				}
 			}
+		}
+	}
+
+	/** Looks up the addresses of the settings again, while a server name does not resolve. */
+	private void retryServerAddress() {
+		try {
+			if (chooseServerAddress(true)) {
+				logServerAddress();
+				scheduleTasks(); // the sender task holds the address it was created with
+			}
+		} catch (RuntimeException e) {
+			// safety net: a failing retry must not end the thread, nor the checks of the address in use
+			log.error("Cannot look up the Zabbix server again", e);
+		}
+	}
+
+	/** Asks the server for the items to check and schedules them. */
+	private void refreshActiveChecks() {
+		ServerAddress used = server;
+		try {
+			log.debug("ZabbixActive Refreshing Active Check");
+
+			// a local: stop() clears the field from another thread
+			Socket s = new Socket(used.addr, used.port);
+			socket = s;
+			s.setSoTimeout(readTimeout());
+			ZabbixActiveRequest request = new ZabbixActiveRequest(s, config);
+
+			// send Active Check Message 
+			request.sendActiveMessage(agentHost, config.stringCfg(prefix + ".metadata", ""));
+
+			// get requests for metrics
+			ActiveCheckResponse response = request.getActiveResponse();
+
+			if (response == null) {
+				log.warn("No usable active checks from {}, will ask again in {} seconds",
+					used.text, activeCheckInterval);
+			} else {
+				log.debug("ZabbixActive response.toString() {}", response.toString());
+
+				if (response.getData() == null) {
+					response.setData(new ArrayList<ActiveCheckQueryItem>());
+				}
+				// Schedule all requests
+				scheduleTasks(response);
+			}
+		} catch (IOException e) {
+			log.error("Failed to connect to {}", used.text, e);
+		} catch (RuntimeException e) {
+			// safety net: a failure while scheduling must not end the thread
+			log.error("Cannot process active checks from {}", used.text, e);
+		} finally {
+			close();
 		}
 	}
 
@@ -455,7 +637,7 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 		}
 
 		if (!skipped.isEmpty()) {
-			log.warn("Skipping active checks from {} without a key or a usable delay: {}", activeIpPort, skipped);
+			log.warn("Skipping active checks from {} without a key or a usable delay: {}", server.text, skipped);
 		}
 
 		return usable;
@@ -471,9 +653,12 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 		if (cleanerTask != null) {
 			cleanerTask.cancel(true);
 		}
-		ZabbixActiveSenderTask sender = new ZabbixActiveSenderTask(activeAddr, activePort, resultsQueue, maxBatchSize,
-			readTimeout(), config);
-		senderTask = scheduler.scheduleAtFixedRate(sender, senderInterval, senderInterval, TimeUnit.SECONDS);
+		ServerAddress used = server;
+		if (used != null) {
+			ZabbixActiveSenderTask sender = new ZabbixActiveSenderTask(used.addr, used.port, resultsQueue, maxBatchSize,
+				readTimeout(), config);
+			senderTask = scheduler.scheduleAtFixedRate(sender, senderInterval, senderInterval, TimeUnit.SECONDS);
+		}
 		
 		ZabbixActiveCleanerTask cleaner = new ZabbixActiveCleanerTask(resultsQueue, maxCacheSize);
 		cleanerTask = scheduler.scheduleAtFixedRate(cleaner, senderInterval*2, senderInterval*2, TimeUnit.SECONDS);
