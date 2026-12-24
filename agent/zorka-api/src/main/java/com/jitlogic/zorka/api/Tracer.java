@@ -129,7 +129,8 @@ public interface Tracer {
      * {@code uber-trace-id}) is left as it is: its trace and span ids become a link of the current Span. A carrier
      * that cannot be read or written (read-only headers, a message already sent) is skipped without an exception.
      *
-     * @param spanKind     {@link #DFK_CLIENT} or {@link #DFK_PRODUCER}
+     * @param spanKind     {@link #DFK_CLIENT} or {@link #DFK_PRODUCER}; {@link #DFK_COMPONENT} for an internal Span,
+     *                     with a {@code null} carrier
      * @param carrierField record field holding the carrier; {@code null} makes the context and {@code span.kind}
      *                     only, with no carrier
      * @param access       reads and writes the carrier's headers

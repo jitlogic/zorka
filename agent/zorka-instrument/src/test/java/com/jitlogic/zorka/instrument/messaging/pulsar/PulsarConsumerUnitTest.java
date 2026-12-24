@@ -1,6 +1,7 @@
 package com.jitlogic.zorka.instrument.messaging.pulsar;
 
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
+import com.jitlogic.zorka.instrument.test.support.SpanContexts;
 import org.junit.Test;
 
 import java.util.Map;
@@ -61,6 +62,26 @@ public class PulsarConsumerUnitTest extends PulsarTestBase {
         assertEquals("billing", attr(receive, "messaging.consumer.group.name"));
         assertEquals("7:0:-1", attr(receive, "messaging.message.id"));
         assertEquals(1L, zabbix("messaging.consumed.count" + RECEIVE));
+    }
+
+    @Test
+    public void theReceiveSpanIsAClientChildOfTheSpanAroundIt() {
+        start();
+        receiveInTrace("receive");
+
+        TraceRecord receive = only("receive");
+        SpanContexts.assertChild(only("process"), receive);
+        assertEquals("CLIENT", attr(receive, "span.kind"));
+    }
+
+    @Test
+    public void withDistributedTracingOffTheReceiveSpanHasNoContextAndNoKind() {
+        start("tracer.distributed", "no");
+        receiveInTrace("receive");
+
+        TraceRecord receive = only("receive");
+        assertNull(ctx(receive));
+        assertNull(attr(receive, "span.kind"));
     }
 
     @Test

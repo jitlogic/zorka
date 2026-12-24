@@ -274,6 +274,8 @@ Zorka 3.0.0 (unreleased)
   `MailSender`/`JavaMailSender` or `Transport` of Jakarta Mail and Java Mail is one `mail` Span with the SMTP server and
   the message count, and one call of `mail.client.operation.duration` per server; addresses, subjects and content are
   never read; new Zabbix template `zorka_mail.yaml`;
+* Kafka, Pulsar and AMQP 1.0 `receive`, WebSocket message and MongoDB change-event Spans get a trace context with
+  `tracer.distributed = yes`: inside another Span they stay in its Trace (`span.kind` `CLIENT` or `COMPONENT`);
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

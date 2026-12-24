@@ -38,8 +38,8 @@ server Span of its request. Module `libs/websocket` registers it; its Module Tri
 
 ## Trace Types and attributes
 
-- Trace Type `websocket` (a regular trace, begun on the thread that handles the message); attributes `component` (`websocket`), `thread.id`, `thread.name` and the agent attributes (`agent.attrs.*`) as on every trace, `url.path` (servlet and Reactor Netty messages: the path of the handshake URI, without the query; a SockJS session without its last three segments `/{server}/{session}/{transport}`), `messaging.destination.name` (STOMP dispatches: the destination, for example `/app/greet`), `code.function.name` (servlet messages: the innermost handler's class and `.handleMessage`; STOMP: the controller's class and method); for an error `error.type` (the exception's class name), and the trace is an error. Names are described in `install/common/names.md`.
-- A SockJS message over an HTTP transport (`xhr_send`) runs inside the `http` server Span of its request, where its trace is a nested `websocket` Span.
+- Trace Type `websocket` (a regular trace, begun on the thread that handles the message); attributes `component` (`websocket`), `thread.id`, `thread.name` and the agent attributes (`agent.attrs.*`) as on every trace, `span.kind` (`COMPONENT`, with `tracer.distributed = yes`), `url.path` (servlet and Reactor Netty messages: the path of the handshake URI, without the query; a SockJS session without its last three segments `/{server}/{session}/{transport}`), `messaging.destination.name` (STOMP dispatches: the destination, for example `/app/greet`), `code.function.name` (servlet messages: the innermost handler's class and `.handleMessage`; STOMP: the controller's class and method); for an error `error.type` (the exception's class name), and the trace is an error. Names are described in `install/common/names.md`.
+- A SockJS message over an HTTP transport (`xhr_send`) runs inside the `http` server Span of its request, where its trace is a nested `websocket` Span (with `tracer.distributed = yes` a child of that server Span, in its Trace).
 
 ## Metrics
 

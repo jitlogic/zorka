@@ -22,6 +22,7 @@ import java.util.Map;
 import static com.jitlogic.zorka.common.util.ObjectInspector.get;
 import static com.jitlogic.zorka.core.spy.TracerLib.*;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 /**
  * The context of a Span nested in another Span: its kind is the one the processor gives, not the parent's kind ORed
@@ -99,6 +100,16 @@ public class ChildContextKindUnitTest extends ZorkaFixture {
     @Test
     public void nestedDtraceInputWithoutKindKeepsParentKind() {
         assertEquals(DFK_SERVER, nested(tracer.dtraceInput(DFM_ZIPKIN, 0)).getFlags() & DFK_MASK);
+        assertParentUntouched();
+    }
+
+    @Test
+    public void nestedComponentIsInternal() throws Exception {
+        DTraceContext child = nested(tracer.injectContext(DFK_COMPONENT, null, null));
+
+        assertEquals(DFK_COMPONENT, child.getFlags() & DFK_MASK);
+        assertEquals("COMPONENT", th.realTop().getAttr(sid("span.kind")));
+        assertNull("no Zipkin kind: neither a request nor a call", get(zipkinOf(child), "0", "kind"));
         assertParentUntouched();
     }
 

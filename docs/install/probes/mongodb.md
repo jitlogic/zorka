@@ -49,7 +49,7 @@ The driver classes are in the package `com.mongodb.internal.connection`, those o
 
 ## Trace Types and attributes
 
-- Trace Type `db`; technology attribute `db.system.name` (always `mongodb`); `span.kind` `CLIENT` on commands with `tracer.distributed = yes`; the agent attributes (`agent.attrs.*`, e.g. `local.service`). Names are described in `install/common/names.md`.
+- Trace Type `db`; technology attribute `db.system.name` (always `mongodb`); `span.kind` with `tracer.distributed = yes`: `CLIENT` on commands, `COMPONENT` on change events; the agent attributes (`agent.attrs.*`, e.g. `local.service`). Names are described in `install/common/names.md`.
 - Attribute `db.operation.name`: the name of the command (`find`, `insert`, `aggregate`, …). On a change event it is `changeStream` or `tailableCursor`.
 - Attribute `db.collection.name`: the collection, for `find`, `insert`, `update`, `delete`, `aggregate`, `count`, `distinct`, `findAndModify`, `mapReduce`, `create`, `drop`, `createIndexes`, `dropIndexes`, `listIndexes`, `collMod` and `getMore`; absent for other commands and for an `aggregate` on the database.
 - Attribute `db.namespace`: the database.

@@ -127,10 +127,10 @@ final class KafkaClientProbes {
         } else {
             ctx.log().info("Kafka producer Probes need the tracer (tracer = yes): only consumer metrics registered.");
         }
-        registerConsumer(tm.traceEnabled());
+        registerConsumer(tm.traceEnabled(), tm.dtraceEnabled());
     }
 
-    private void registerConsumer(boolean trace) {
+    private void registerConsumer(boolean trace, boolean dtrace) {
         KafkaHeadersCarrier carrier = new KafkaHeadersCarrier(dyn);
 
         group.add(
@@ -140,6 +140,7 @@ final class KafkaClientProbes {
                 .guard(GUARD_POLL)
                 .onEnter(spy.fetchArg(THIS, 0),
                     trace ? spy.subchain(tracer.ifInTrace(), tracer.begin(TraceTypes.MESSAGING),
+                        dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, null, null) : null,
                         spy.put(RECV, Boolean.TRUE)) : null)
                 .onReturn(spy.fetchRetVal("RET"), consumed(),
                     trace ? spy.subchain(ifReceiving(),

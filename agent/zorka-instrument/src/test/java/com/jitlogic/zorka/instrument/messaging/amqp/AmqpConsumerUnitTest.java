@@ -1,6 +1,8 @@
 package com.jitlogic.zorka.instrument.messaging.amqp;
 
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
+import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
+import com.jitlogic.zorka.instrument.test.support.SpanContexts;
 import org.junit.Test;
 
 import java.util.Collections;
@@ -21,6 +23,14 @@ public class AmqpConsumerUnitTest extends AmqpTestBase {
     private static final String CONSUMED = "messaging.consumed.count[amqp,process,orders]";
     private static final String PROCESS_CALLS = "messaging.process.calls[amqp,process,orders]";
     private static final String PROCESS_ERRORS = "messaging.process.errors[amqp,process,orders]";
+
+    /** {@code tracer.distributed} of the next agent start. */
+    private boolean dtrace = true;
+
+    @Override
+    protected InstrumentFixture.Builder fixture() {
+        return super.fixture().dtrace(dtrace);
+    }
 
     private void assertParentedToPublish(TraceRecord root) {
         TraceRecord publish = only("send");
@@ -132,6 +142,28 @@ public class AmqpConsumerUnitTest extends AmqpTestBase {
         assertEquals("work", attr(receive, "messaging.destination.name"));
         assertEquals(1L, zabbix("messaging.consumed.count[amqp,receive,work]"));
         assertEquals(1L, zabbix("messaging.client.calls[amqp,receive,work]"));
+    }
+
+    @Test
+    public void theReceiveSpanIsAClientChildOfTheSpanAroundIt() {
+        run("consume", opts("listener", "delivery", "pull", true));
+
+        TraceRecord receive = only("receive");
+        SpanContexts.assertChild(only("process"), receive);
+        assertEquals("CLIENT", attr(receive, "span.kind"));
+    }
+
+    @Test
+    public void withDistributedTracingOffTheReceiveSpanHasNoContextAndNoKind() {
+        stopAgent();
+        dtrace = false;
+        startAgent();
+
+        run("consume", opts("listener", "delivery", "pull", true));
+
+        TraceRecord receive = only("receive");
+        assertNull(ctx(receive));
+        assertNull(attr(receive, "span.kind"));
     }
 
     @Test

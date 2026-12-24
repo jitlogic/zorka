@@ -4,6 +4,7 @@ import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.instrument.BuiltinModules;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
+import com.jitlogic.zorka.instrument.test.support.SpanContexts;
 import org.junit.Test;
 
 import java.util.Collections;
@@ -29,6 +30,18 @@ public class KafkaClientConsumerUnitTest extends KafkaTestBase {
         m.put("[kafka, poll, orders, " + group + "]", 3L);
         m.put("[kafka, poll, payments, " + group + "]", 2L);
         return m;
+    }
+
+    /** The {@code http} Span of {@code KafkaTraceTestModule}. */
+    private TraceRecord request() {
+        synchronized (out) {
+            for (TraceRecord r : out) {
+                if (r.getMarker() != null && "http".equals(name(r.getMarker().getTraceId()))) {
+                    return r;
+                }
+            }
+        }
+        throw new AssertionError("no http Span in " + describe(out));
     }
 
     private void assertPollCounted(String shape, boolean viaLong) {
@@ -116,6 +129,26 @@ public class KafkaClientConsumerUnitTest extends KafkaTestBase {
         assertEquals("billing", attr(span, "messaging.consumer.group.name"));
         assertEquals(T + "-" + S + " " + T + "-00f067aa0ba902b7", attr(span, "zorka.links"));
         assertEquals(consumedBy("billing"), series(CONSUMED));
+    }
+
+    @Test
+    public void theReceiveSpanIsAClientChildOfTheSpanAroundThePoll() {
+        run("inTrace", "classic", "billing", TWO_TOPICS, new int[]{1, 1}, new String[0]);
+
+        TraceRecord span = onlySpan("receive");
+        SpanContexts.assertChild(request(), span);
+        assertEquals("CLIENT", attr(span, "span.kind"));
+    }
+
+    @Test
+    public void withDistributedTracingOffTheReceiveSpanHasNoContextAndNoKind() {
+        restartWith("tracer.distributed", "no");
+
+        run("inTrace", "classic", "billing", TWO_TOPICS, new int[]{1, 1}, new String[0]);
+
+        TraceRecord span = onlySpan("receive");
+        assertNull(ctx(span));
+        assertNull(attr(span, "span.kind"));
     }
 
     @Test

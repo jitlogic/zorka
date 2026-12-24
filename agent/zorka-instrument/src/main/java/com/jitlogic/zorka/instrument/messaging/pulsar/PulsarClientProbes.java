@@ -156,7 +156,8 @@ final class PulsarClientProbes {
             .guard(PulsarProbeKit.GUARD_RECEIVE)
             .onEnter(spy.fetchArg(CONSUMER, 0),
                 tracer.ifInTrace(),
-                k.begin("receive"))
+                k.begin("receive"),
+                k.dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, null, null) : null)
             .onReturn(spy.fetchRetVal(RET),
                 new PulsarProcessors.ConsumerFields(k.dyn, PulsarProcessors.Source.RESULT, false),
                 k.consumerAttrs(),

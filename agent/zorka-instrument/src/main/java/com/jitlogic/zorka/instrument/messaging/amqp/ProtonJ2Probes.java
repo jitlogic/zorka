@@ -175,6 +175,7 @@ final class ProtonJ2Probes {
                 .onEnter(spy.fetchArg(THIS, 0),
                     tracer.ifInTrace(),
                     begin(ctx, "receive", traceTime),
+                    dtrace ? tracer.injectContext(Tracer.DFK_CLIENT, null, null) : null,
                     new AmqpFields.Target(dyn, THIS, null, false),
                     destinationAttrs(spy, tracer))
                 .onReturn(spy.fetchRetVal(DELIVERY),

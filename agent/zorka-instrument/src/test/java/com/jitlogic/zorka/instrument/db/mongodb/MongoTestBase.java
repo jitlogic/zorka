@@ -80,10 +80,15 @@ public abstract class MongoTestBase {
 
     /** Makes a method of the scenarios an {@code http} Span, as that of a request. */
     protected void traceRequests(String method) {
+        traceRequests(APP, method);
+    }
+
+    /** As {@link #traceRequests(String)}, for a method of another class. */
+    protected void traceRequests(String type, String method) {
         SpyLib spy = f.agent().getSpyLib();
         TracerLib tracer = f.agent().getTracerLib();
         spy.add(spy.instrument("REQUEST")
-            .include(spy.byMethod(APP, method))
+            .include(spy.byMethod(type, method))
             .onEnter(tracer.begin("http", 0), tracer.injectContext(Tracer.DFK_CLIENT, null, null)));
     }
 

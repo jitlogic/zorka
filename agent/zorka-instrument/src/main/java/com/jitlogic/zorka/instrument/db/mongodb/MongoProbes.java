@@ -206,6 +206,9 @@ final class MongoProbes {
         List<SpyDefArg> event = new ArrayList<SpyDefArg>(Arrays.asList(
             spy.fetchArg(THIS, 0), spy.fetchArg(MSG, 1), changeEvent(),
             tracer.begin(TraceTypes.DB, tm.minTraceTime()), tracer.formatAttrs(ctx.agentAttrs())));
+        if (tm.dtraceEnabled()) {
+            event.add(tracer.injectContext(Tracer.DFK_COMPONENT, null, null));
+        }
         for (String name : new String[] {
             DbMetrics.SYSTEM, DbMetrics.OPERATION, DbMetrics.NAMESPACE, DbMetrics.COLLECTION}) {
             event.add(tracer.attr(name, name));

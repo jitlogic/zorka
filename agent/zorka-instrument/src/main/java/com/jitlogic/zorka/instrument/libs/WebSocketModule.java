@@ -124,7 +124,9 @@ public class WebSocketModule extends AgentModule {
         Tracer tracer = ctx.tracer();
         SpyProcessor traceBegin = tracer.begin(TraceTypes.WEBSOCKET, tm.minTraceTime());
         SpyProcessor agentAttrs = tracer.formatAttrs(ctx.agentAttrs());
-        SpyProcessor begin = r -> agentAttrs.process(traceBegin.process(r));
+        // a context of its own, or the message Span leaves the Trace of the Span around it
+        SpyProcessor context = tm.dtraceEnabled() ? tracer.injectContext(Tracer.DFK_COMPONENT, null, null) : r -> r;
+        SpyProcessor begin = r -> context.process(agentAttrs.process(traceBegin.process(r)));
         WebSocketStash stash = new WebSocketStash();
         WebSocketProcessors.End end = new WebSocketProcessors.End(tracer, stash);
 
