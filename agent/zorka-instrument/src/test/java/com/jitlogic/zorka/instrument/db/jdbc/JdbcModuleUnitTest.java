@@ -334,12 +334,12 @@ public class JdbcModuleUnitTest {
     }
 
     @Test
-    public void elevenProbes() {
+    public void twelveProbes() {
         // the Probes of group jdbc; those of jdbc.pool are in JdbcPoolUnitTest
         start("jdbc.pool.instrument", "no");
         assertEquals(new TreeSet<String>(Arrays.asList("JDBC_EXEC_SQL", "JDBC_EXEC", "JDBC_EXEC_BATCH", "JDBC_ADD_BATCH",
             "JDBC_ADD_BATCH_SQL", "JDBC_CLEAR_BATCH", "JDBC_TX", "JDBC_PREPARE", "JDBC_CREATE_STMT", "JDBC_CONNECT",
-            "JDBC_DS_CONNECT")), new TreeSet<String>(f.sdefs().keySet()));
+            "JDBC_DS_CONNECT", "JDBC_SQLITE_SETUP")), new TreeSet<String>(f.sdefs().keySet()));
         for (SpyDefinition d : f.sdefs().values()) {
             assertNotNull(d.getName(), d.getMatcherSet());
         }

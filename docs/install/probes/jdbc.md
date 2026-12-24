@@ -11,9 +11,9 @@ doc-idx-3: 42
 
 The Probe Group `jdbc` (Module `jdbc`) traces and counts SQL calls of any JDBC driver behind any connection pool: one
 `db` Span and one call of the metric `db.client.operation.duration` per statement execution, batch, commit and
-rollback. The Probes hook the interfaces of `java.sql` and `javax.sql`, not the classes of single drivers. The Module
-is created by its Module Triggers when classes of `java.sql`, `javax.sql`, a driver or a pool are loaded, or listed in
-`modules`, for example `modules = init, jdbc`.
+rollback. The Probes hook the interfaces of `java.sql` and `javax.sql`, not the classes of single drivers, except for
+the statement class of sqlite-jdbc (see [Probes](#probes)). The Module is created by its Module Triggers when classes of
+`java.sql`, `javax.sql`, a driver or a pool are loaded, or listed in `modules`, for example `modules = init, jdbc`.
 
 All execution Probes share the re-entry guard `jdbc`: the outermost call on a thread, usually on the pool's proxy,
 opens the Span and records the metric; the driver's calls inside it are not counted again, nor are statements a driver
@@ -50,6 +50,8 @@ runs inside `commit` or `executeBatch`.
 - Probe `JDBC_PARAM_SET` (only with `sql.params = yes`): hooks `setString`, `setNString`, `setInt`, `setLong`, `setShort`, `setByte`, `setBoolean`, `setDouble`, `setFloat`, `setBigDecimal`, `setDate`, `setTime`, `setTimestamp` and `setObject`, each with a parameter and a value, of `java.sql.PreparedStatement` (by index) and `java.sql.CallableStatement` (by name); remembers the value.
 - Probe `JDBC_PARAM_NULL` (only with `sql.params = yes`): hooks `setNull(parameter, sqlType)` of both interfaces; remembers a null.
 - Probe `JDBC_PARAM_CLEAR` (only with `sql.params = yes`): hooks `java.sql.PreparedStatement#clearParameters` and `#addBatch()`; forgets the values.
+- Class `org.sqlite.jdbc3.JDBC3Statement` of sqlite-jdbc declares the `execute` methods with SQL, `executeBatch`, `addBatch(String)` and `clearBatch` but implements no `java.sql` interface, so `JDBC_EXEC_SQL`, `JDBC_EXEC_BATCH`, `JDBC_ADD_BATCH_SQL` and `JDBC_CLEAR_BATCH` hook it by name too.
+- Probe `JDBC_SQLITE_SETUP`: hooks `org.sqlite.SQLiteConfig#apply` of sqlite-jdbc, which sets a new connection up with `PRAGMA` statements, the key of an encrypted database among them; the statements inside have no Span, no metric and their text is not recorded.
 
 ## Trace Types and attributes
 
@@ -87,7 +89,7 @@ runs inside `commit` or `executeBatch`.
 
 - Not covered: connecting, preparing, closing and savepoints have no Span of their own; connection pools are monitored by the Probe Group [jdbc.pool](jdbc.pool.md). Rows read by queries are counted by the Optional Probe Group [jdbc.rows](jdbc.rows.md) only.
 - With `sql.params = yes`, values of `setBytes`, streams, readers, `Blob`, `Clob`, `Array`, `Ref` and `SQLXML` are not recorded, nor are the other forms of setters (`setObject` with an SQL type, `setNull` with a type name, the `Calendar` forms) or the values of single entries of a batch. A parameter bound again in such a form keeps the value recorded before.
-- A pool rolls back a connection that is returned with an open transaction (HikariCP does): that `ROLLBACK` is recorded as any other. So is a statement that a driver or a pool runs by itself outside another call, such as a validity check or connection setup.
+- A pool rolls back a connection that is returned with an open transaction (HikariCP does): that `ROLLBACK` is recorded as any other. So is a statement that a driver or a pool runs by itself outside another call, such as a validity check or connection setup; the setup statements of sqlite-jdbc are left out, see `JDBC_SQLITE_SETUP`.
 - The WebSphere adapter is matched like any pool; the JNDI name of its data source is no longer recorded.
 - A pool whose connections are run-time proxies and that has no readable JDBC URL gets its database from the first statement on; an earlier commit has `other_sql`.
 - A statement created before the Module has no SQL text when it is executed without arguments, and the agent never asks the statement for it (its text may hold parameter values).

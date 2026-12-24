@@ -37,8 +37,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Probes of the group {@code jdbc}, all over {@code java.sql} and {@code javax.sql} interfaces, so any driver and any
- * pool is covered. The Span Probes ({@code JDBC_EXEC*}, {@code JDBC_TX}) share the re-entry guard {@code jdbc}: the
+ * Probes of the group {@code jdbc}, over {@code java.sql} and {@code javax.sql} interfaces, so any driver and any pool
+ * is covered; by class name are hooked only two classes that declare such a method without the interface
+ * ({@link #SQLITE_STATEMENT} and Tomcat JDBC's {@code DataSourceProxy}) and {@link #SQLITE_CONFIG}, whose statements
+ * are not to be seen. The Span Probes ({@code JDBC_EXEC*}, {@code JDBC_TX}) share the re-entry guard {@code jdbc}: the
  * outermost call of a thread (usually on the pool's proxy) is the one Span and the one call of
  * {@code db.client.operation.duration}. The others only keep {@link JdbcStatements}: connection data is read when a
  * connection is returned and SQL when a statement is, so an execution costs one lookup.
@@ -55,6 +57,17 @@ final class JdbcProbes {
     private static final String BATCH_GUARD = "jdbc.batch";
 
     private static final String STATEMENT = "java.sql.Statement";
+    /**
+     * sqlite-jdbc declares its calls with SQL (and {@code executeBatch}, {@code clearBatch}) in this class, which
+     * names no {@code java.sql} interface, only its subclass does: hooked by name, or a statement without a pool
+     * around it is not seen.
+     */
+    private static final String SQLITE_STATEMENT = "org.sqlite.jdbc3.JDBC3Statement";
+    /**
+     * Its {@code apply} sets a new connection up with {@code PRAGMA}s through {@link #SQLITE_STATEMENT}, one of which
+     * is the key of an encrypted database.
+     */
+    private static final String SQLITE_CONFIG = "org.sqlite.SQLiteConfig";
     private static final String CONNECTION = "java.sql.Connection";
     private static final String[] EXECUTE = {"execute", "executeQuery", "executeUpdate", "executeLargeUpdate"};
 
@@ -106,11 +119,11 @@ final class JdbcProbes {
 
         group.add(
             execution("JDBC_EXEC_SQL", this::executeSql, spy.fetchArg("THIS", 0), spy.fetchArg("SQL", 1))
-                .include(methods(STATEMENT, EXECUTE, "String")),
+                .include(statementMethods(EXECUTE, "String")),
             execution("JDBC_EXEC", this::executePrepared, spy.fetchArg("THIS", 0))
                 .include(methods(STATEMENT, EXECUTE, Spy.SM_NOARGS)),
             execution("JDBC_EXEC_BATCH", this::executeBatch, spy.fetchArg("THIS", 0))
-                .include(methods(STATEMENT, new String[]{"executeBatch", "executeLargeBatch"}, Spy.SM_NOARGS)),
+                .include(statementMethods(new String[]{"executeBatch", "executeLargeBatch"}, Spy.SM_NOARGS)),
             span("JDBC_TX", this::transaction, spy.fetchArg("THIS", 0), spy.get("TX", ".CTX", "methodName"))
                 .onError(error())
                 .include(methods(CONNECTION, new String[]{"commit", "rollback"}, Spy.SM_NOARGS)));
@@ -119,9 +132,13 @@ final class JdbcProbes {
             batch("JDBC_ADD_BATCH", this::addBatch, spy.fetchArg("THIS", 0))
                 .include(methods(STATEMENT, new String[]{"addBatch"}, Spy.SM_NOARGS)),
             batch("JDBC_ADD_BATCH_SQL", this::addBatch, spy.fetchArg("THIS", 0), spy.fetchArg("SQL", 1))
-                .include(methods(STATEMENT, new String[]{"addBatch"}, "String")),
+                .include(statementMethods(new String[]{"addBatch"}, "String")),
             batch("JDBC_CLEAR_BATCH", this::clearBatch, spy.fetchArg("THIS", 0))
-                .include(methods(STATEMENT, new String[]{"clearBatch"}, Spy.SM_NOARGS)));
+                .include(statementMethods(new String[]{"clearBatch"}, Spy.SM_NOARGS)));
+
+        // holds the guard of the Span Probes, so the statements inside are inner calls: no Span, no SQL text
+        group.add(spy.instrument("JDBC_SQLITE_SETUP").guard(GROUP)
+            .include(spy.byMethod(Spy.AC_PUBLIC, SQLITE_CONFIG, "apply", null)));
 
         group.add(
             mapping("JDBC_PREPARE", preparing, this::statementReturned, spy.fetchArg("THIS", 0), spy.fetchArg("SQL", 1))
@@ -144,6 +161,15 @@ final class JdbcProbes {
             ret[i] = spy.byAnyInterfaceAndMethod(Spy.AC_PUBLIC, iface, names[i], null, args);
         }
         return ret;
+    }
+
+    /** {@link #methods} of {@code Statement}, and the same ones of {@link #SQLITE_STATEMENT}. */
+    private SpyMatcher[] statementMethods(String[] names, String args) {
+        List<SpyMatcher> ret = new ArrayList<SpyMatcher>(Arrays.asList(methods(STATEMENT, names, args)));
+        for (String name : names) {
+            ret.add(spy.byMethod(Spy.AC_PUBLIC, SQLITE_STATEMENT, name, null, args));
+        }
+        return ret.toArray(new SpyMatcher[0]);
     }
 
     // Span Probes
