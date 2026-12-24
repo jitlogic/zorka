@@ -246,6 +246,10 @@ Zorka 3.0.0 (unreleased)
   `EntityManager` operation (`jakarta.persistence` and `javax.persistence`), the statement, flush and entity counts of a
   Hibernate 6 or 7 session (`hibernate.session.*`) on the Span it closes in, `hibernate.flush.duration` per persistence
   unit and `jpa.lock.failures` per kind; Hibernate `Statistics` is not enabled; new Zabbix template `zorka_jpa.yaml`;
+* new Module `db/redis` with Probe Group `redis` (key `redis.instrument`, default yes): every command of Lettuce 6.2 to
+  7.8 and Jedis 4.3 to 8.0 is one `db` Span (an Async Span under Lettuce) and one call of `db.client.operation.duration`,
+  every pipeline of Jedis and of Spring Data Redis one `BATCH` Span; gauges, wait times and timeouts of Jedis pools
+  (`db.client.connection.*`, in `zorka_db.yaml`); keys, values and messages of error replies are never recorded;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

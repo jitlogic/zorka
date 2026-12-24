@@ -1,0 +1,162 @@
+gaugeset db.client.connection instance=db.client.connection.pool.name group=redis
+gaugeset db.client.connection.idle instance=db.client.connection.pool.name group=redis
+group redis optional=no enabled=yes
+metric call db.client.connection.wait_time unit=s zabbix=db.client.connection.wait labels=db.client.connection.pool.name group=redis
+metric call db.client.operation.duration unit=s zabbix=db.client labels=db.system.name,db.namespace,db.operation.name,db.collection.name,server.address group=redis
+metric counter db.client.connection.timeouts unit={timeout} zabbix=db.client.connection.timeouts labels=db.client.connection.pool.name group=redis
+metric gauge db.client.connection.count unit={connection} zabbix=- labels=db.client.connection.pool.name,db.client.connection.state group=redis
+metric gauge db.client.connection.idle.max unit={connection} zabbix=- labels=db.client.connection.pool.name group=redis
+metric gauge db.client.connection.idle.min unit={connection} zabbix=- labels=db.client.connection.pool.name group=redis
+metric gauge db.client.connection.max unit={connection} zabbix=- labels=db.client.connection.pool.name group=redis
+metric gauge db.client.connection.pending_requests unit={request} zabbix=- labels=db.client.connection.pool.name group=redis
+requires tracer
+sdef DATA_REDIS_PIPELINE chain ENTER: ConstValProcessor{dst="db.operation.name", val="BATCH"} | ConstValProcessor{dst="db.system.name", val="redis"} | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | TraceAttrProcessor{attrs={"db.system.name"="redis"}, traceId="<null>", type=2} | TraceAttrProcessor{attrs={"db.operation.name"="db.operation.name"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"server.address"="server.address"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"server.port"="server.port"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"db.operation.batch.size"="db.operation.batch.size"}, traceId="<null>", type=1}
+sdef DATA_REDIS_PIPELINE chain ERROR: custom
+sdef DATA_REDIS_PIPELINE chain RETURN: custom
+sdef DATA_REDIS_PIPELINE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef DATA_REDIS_PIPELINE group redis
+sdef DATA_REDIS_PIPELINE guard redis.pipeline
+sdef DATA_REDIS_PIPELINE match 500: org.springframework.data.redis.core.RedisTemplate/executePipelined  (**)**, [a=0x0001,f=0x0019]
+sdef DATA_REDIS_PIPELINE probe ENTER SpyTimeProbe(T1)
+sdef DATA_REDIS_PIPELINE probe ERROR SpyReturnProbe(ERR)
+sdef DATA_REDIS_PIPELINE probe ERROR SpyTimeProbe(T2)
+sdef DATA_REDIS_PIPELINE probe RETURN SpyReturnProbe(RESULT)
+sdef DATA_REDIS_PIPELINE probe RETURN SpyTimeProbe(T2)
+sdef JEDIS_BORROW chain ENTER: custom
+sdef JEDIS_BORROW chain ERROR: custom
+sdef JEDIS_BORROW chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["db.client.connection.pool.name"], timeField="T"}
+sdef JEDIS_BORROW group redis
+sdef JEDIS_BORROW match 500: redis.clients.jedis.util.Pool/getResource  ()**, [a=0x0001,f=0x0019]
+sdef JEDIS_BORROW probe ENTER SpyArgProbe(THIS, 0)
+sdef JEDIS_BORROW probe ENTER SpyTimeProbe(T1)
+sdef JEDIS_BORROW probe ERROR SpyReturnProbe(ERR)
+sdef JEDIS_BORROW probe ERROR SpyTimeProbe(T2)
+sdef JEDIS_BORROW probe RETURN SpyTimeProbe(T2)
+sdef JEDIS_COMMAND chain ENTER: custom | custom | ConstValProcessor{dst="db.system.name", val="redis"} | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | TraceAttrProcessor{attrs={"db.system.name"="redis"}, traceId="<null>", type=2} | TraceAttrProcessor{attrs={"db.operation.name"="db.operation.name"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"server.address"="server.address"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"server.port"="server.port"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"db.operation.batch.size"="db.operation.batch.size"}, traceId="<null>", type=1}
+sdef JEDIS_COMMAND chain ERROR: custom
+sdef JEDIS_COMMAND chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef JEDIS_COMMAND group redis
+sdef JEDIS_COMMAND guard redis
+sdef JEDIS_COMMAND match 500: redis.clients.jedis.Connection/executeCommand  (Lredis/clients/jedis/CommandArguments;)**, [a=0x0001,f=0x0019]
+sdef JEDIS_COMMAND match 500: redis.clients.jedis.Connection/executeCommand  (Lredis/clients/jedis/CommandObject;)**, [a=0x0001,f=0x0019]
+sdef JEDIS_COMMAND match 500: redis.clients.jedis.Connection/executeCommand  (Lredis/clients/jedis/commands/ProtocolCommand;)**, [a=0x0001,f=0x0019]
+sdef JEDIS_COMMAND probe ENTER SpyArgProbe(ARG, 1)
+sdef JEDIS_COMMAND probe ENTER SpyArgProbe(THIS, 0)
+sdef JEDIS_COMMAND probe ENTER SpyTimeProbe(T1)
+sdef JEDIS_COMMAND probe ERROR SpyReturnProbe(ERR)
+sdef JEDIS_COMMAND probe ERROR SpyTimeProbe(T2)
+sdef JEDIS_COMMAND probe RETURN SpyTimeProbe(T2)
+sdef JEDIS_DIRECT chain ENTER: GetterProcessor{attrChain=["methodName"], dstField="METHOD", srcField=".CTX"} | custom | custom | ConstValProcessor{dst="db.system.name", val="redis"} | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | TraceAttrProcessor{attrs={"db.system.name"="redis"}, traceId="<null>", type=2} | TraceAttrProcessor{attrs={"db.operation.name"="db.operation.name"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"server.address"="server.address"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"server.port"="server.port"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"db.operation.batch.size"="db.operation.batch.size"}, traceId="<null>", type=1}
+sdef JEDIS_DIRECT chain ERROR: custom
+sdef JEDIS_DIRECT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef JEDIS_DIRECT group redis
+sdef JEDIS_DIRECT guard redis
+sdef JEDIS_DIRECT match 500: redis.clients.jedis.Jedis/(ping|select|publish|watch|unwatch|flushDB|flushAll|dbSize|info|echo)  (**)**, [a=0x0001,f=0x0019]
+sdef JEDIS_DIRECT probe ENTER SpyArgProbe(THIS, 0)
+sdef JEDIS_DIRECT probe ENTER SpyTimeProbe(T1)
+sdef JEDIS_DIRECT probe ERROR SpyReturnProbe(ERR)
+sdef JEDIS_DIRECT probe ERROR SpyTimeProbe(T2)
+sdef JEDIS_DIRECT probe RETURN SpyTimeProbe(T2)
+sdef JEDIS_PIPELINE chain ENTER: custom | ConstValProcessor{dst="db.operation.name", val="BATCH"} | custom | ConstValProcessor{dst="db.system.name", val="redis"} | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | TraceAttrProcessor{attrs={"db.system.name"="redis"}, traceId="<null>", type=2} | TraceAttrProcessor{attrs={"db.operation.name"="db.operation.name"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"server.address"="server.address"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"server.port"="server.port"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"db.operation.batch.size"="db.operation.batch.size"}, traceId="<null>", type=1}
+sdef JEDIS_PIPELINE chain ERROR: custom
+sdef JEDIS_PIPELINE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef JEDIS_PIPELINE group redis
+sdef JEDIS_PIPELINE guard redis.pipeline
+sdef JEDIS_PIPELINE match 500: redis.clients.jedis.Pipeline/sync  ()**, [a=0x0001,f=0x0019]
+sdef JEDIS_PIPELINE match 500: redis.clients.jedis.Pipeline/syncAndReturnAll  ()**, [a=0x0001,f=0x0019]
+sdef JEDIS_PIPELINE probe ENTER SpyArgProbe(THIS, 0)
+sdef JEDIS_PIPELINE probe ENTER SpyTimeProbe(T1)
+sdef JEDIS_PIPELINE probe ERROR SpyReturnProbe(ERR)
+sdef JEDIS_PIPELINE probe ERROR SpyTimeProbe(T2)
+sdef JEDIS_PIPELINE probe RETURN SpyTimeProbe(T2)
+sdef JEDIS_POOL chain RETURN: custom | custom
+sdef JEDIS_POOL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef JEDIS_POOL group redis
+sdef JEDIS_POOL match 500: redis.clients.jedis.util.Pool/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef JEDIS_POOL probe ENTER SpyTimeProbe(T1)
+sdef JEDIS_POOL probe ERROR SpyTimeProbe(T2)
+sdef JEDIS_POOL probe RETURN SpyArgProbe(THIS, 0)
+sdef JEDIS_POOL probe RETURN SpyTimeProbe(T2)
+sdef JEDIS_TX chain ENTER: GetterProcessor{attrChain=["methodName"], dstField="METHOD", srcField=".CTX"} | custom | custom | ConstValProcessor{dst="db.system.name", val="redis"} | TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="db"} | InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576} | TraceAttrProcessor{attrs={"db.system.name"="redis"}, traceId="<null>", type=2} | TraceAttrProcessor{attrs={"db.operation.name"="db.operation.name"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"server.address"="server.address"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"server.port"="server.port"}, traceId="<null>", type=1} | TraceAttrProcessor{attrs={"db.operation.batch.size"="db.operation.batch.size"}, traceId="<null>", type=1}
+sdef JEDIS_TX chain ERROR: custom
+sdef JEDIS_TX chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | custom
+sdef JEDIS_TX group redis
+sdef JEDIS_TX guard redis
+sdef JEDIS_TX match 500: redis.clients.jedis.Transaction/discard  ()**, [a=0x0001,f=0x0019]
+sdef JEDIS_TX match 500: redis.clients.jedis.Transaction/exec  ()**, [a=0x0001,f=0x0019]
+sdef JEDIS_TX match 500: redis.clients.jedis.TransactionBase/discard  ()**, [a=0x0001,f=0x0019]
+sdef JEDIS_TX match 500: redis.clients.jedis.TransactionBase/exec  ()**, [a=0x0001,f=0x0019]
+sdef JEDIS_TX probe ENTER SpyArgProbe(THIS, 0)
+sdef JEDIS_TX probe ENTER SpyTimeProbe(T1)
+sdef JEDIS_TX probe ERROR SpyReturnProbe(ERR)
+sdef JEDIS_TX probe ERROR SpyTimeProbe(T2)
+sdef JEDIS_TX probe RETURN SpyTimeProbe(T2)
+sdef LETTUCE_COMPLETE chain ENTER: GetterProcessor{attrChain=["methodName"], dstField="METHOD", srcField=".CTX"} | custom
+sdef LETTUCE_COMPLETE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef LETTUCE_COMPLETE group redis
+sdef LETTUCE_COMPLETE match 500: io.lettuce.core.protocol.RedisCommand/cancel  ()**, [a=0x0000,f=0x101c]
+sdef LETTUCE_COMPLETE match 500: io.lettuce.core.protocol.RedisCommand/cancel  (Z)**, [a=0x0000,f=0x101c]
+sdef LETTUCE_COMPLETE match 500: io.lettuce.core.protocol.RedisCommand/complete  ()**, [a=0x0000,f=0x101c]
+sdef LETTUCE_COMPLETE probe ENTER SpyArgProbe(THIS, 0)
+sdef LETTUCE_COMPLETE probe ENTER SpyTimeProbe(T1)
+sdef LETTUCE_COMPLETE probe ERROR SpyTimeProbe(T2)
+sdef LETTUCE_COMPLETE probe RETURN SpyTimeProbe(T2)
+sdef LETTUCE_COMPLETE_ERROR chain ENTER: custom
+sdef LETTUCE_COMPLETE_ERROR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef LETTUCE_COMPLETE_ERROR group redis
+sdef LETTUCE_COMPLETE_ERROR match 500: io.lettuce.core.protocol.RedisCommand/completeExceptionally  (Ljava/lang/Throwable;)**, [a=0x0000,f=0x101c]
+sdef LETTUCE_COMPLETE_ERROR probe ENTER SpyArgProbe(ERR, 1)
+sdef LETTUCE_COMPLETE_ERROR probe ENTER SpyArgProbe(THIS, 0)
+sdef LETTUCE_COMPLETE_ERROR probe ENTER SpyTimeProbe(T1)
+sdef LETTUCE_COMPLETE_ERROR probe ERROR SpyTimeProbe(T2)
+sdef LETTUCE_COMPLETE_ERROR probe RETURN SpyTimeProbe(T2)
+sdef LETTUCE_CONNECT chain ENTER: custom
+sdef LETTUCE_CONNECT chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef LETTUCE_CONNECT group redis
+sdef LETTUCE_CONNECT match 500: io.lettuce.core.RedisClient/connectStatefulAsync  (Lio/lettuce/core/StatefulRedisConnectionImpl;Lio/lettuce/core/protocol/Endpoint;Lio/lettuce/core/RedisURI;**)**, [a=0x0000,f=0x0019]
+sdef LETTUCE_CONNECT probe ENTER SpyArgProbe(ARG, 1)
+sdef LETTUCE_CONNECT probe ENTER SpyArgProbe(URI, 3)
+sdef LETTUCE_CONNECT probe ENTER SpyTimeProbe(T1)
+sdef LETTUCE_CONNECT probe ERROR SpyTimeProbe(T2)
+sdef LETTUCE_CONNECT probe RETURN SpyTimeProbe(T2)
+sdef LETTUCE_DISPATCH chain ENTER: custom
+sdef LETTUCE_DISPATCH chain ERROR: custom
+sdef LETTUCE_DISPATCH chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef LETTUCE_DISPATCH group redis
+sdef LETTUCE_DISPATCH guard redis
+sdef LETTUCE_DISPATCH match 500: io.lettuce.core.RedisChannelHandler/dispatch  (Lio/lettuce/core/protocol/RedisCommand;)**, [a=0x0000,f=0x0019]
+sdef LETTUCE_DISPATCH match 500: io.lettuce.core.RedisChannelHandler/dispatch  (Lio/lettuce/core/protocol/RedisCommand;)**, [a=0x0000,f=0x1058]
+sdef LETTUCE_DISPATCH probe ENTER SpyArgProbe(ARG, 1)
+sdef LETTUCE_DISPATCH probe ENTER SpyArgProbe(THIS, 0)
+sdef LETTUCE_DISPATCH probe ENTER SpyTimeProbe(T1)
+sdef LETTUCE_DISPATCH probe ERROR SpyReturnProbe(ERR)
+sdef LETTUCE_DISPATCH probe ERROR SpyTimeProbe(T2)
+sdef LETTUCE_DISPATCH probe RETURN SpyTimeProbe(T2)
+sdef LETTUCE_DISPATCH_ALL chain ENTER: custom
+sdef LETTUCE_DISPATCH_ALL chain ERROR: custom
+sdef LETTUCE_DISPATCH_ALL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef LETTUCE_DISPATCH_ALL group redis
+sdef LETTUCE_DISPATCH_ALL guard redis
+sdef LETTUCE_DISPATCH_ALL match 500: io.lettuce.core.RedisChannelHandler/dispatch  (Ljava/util/Collection;)**, [a=0x0000,f=0x0019]
+sdef LETTUCE_DISPATCH_ALL match 500: io.lettuce.core.RedisChannelHandler/dispatch  (Ljava/util/Collection;)**, [a=0x0000,f=0x1058]
+sdef LETTUCE_DISPATCH_ALL probe ENTER SpyArgProbe(ARG, 1)
+sdef LETTUCE_DISPATCH_ALL probe ENTER SpyArgProbe(THIS, 0)
+sdef LETTUCE_DISPATCH_ALL probe ENTER SpyTimeProbe(T1)
+sdef LETTUCE_DISPATCH_ALL probe ERROR SpyReturnProbe(ERR)
+sdef LETTUCE_DISPATCH_ALL probe ERROR SpyTimeProbe(T2)
+sdef LETTUCE_DISPATCH_ALL probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.misc.CarrierThread/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger io.lettuce.core.
+trigger org.springframework.data.redis.
+trigger redis.clients.jedis.

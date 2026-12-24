@@ -238,6 +238,10 @@ on any executor and on virtual threads, gauges of Spring's thread pools and a co
 Cassandra template method they were made in (Probe Group `cassandra`); Module Triggers: `com.datastax.oss.driver`,
 `org.springframework.data.cassandra`; options: [cassandra](../probes/cassandra.md);
 
+* `db/redis` - Redis: commands of Lettuce and Jedis and pipelines of Spring Data Redis as `db` Spans and `db.client.*`
+metrics, with gauges of Jedis pools (Probe Group `redis`); Module Triggers: `io.lettuce.core`, `redis.clients.jedis`,
+`org.springframework.data.redis`; options: [redis](../probes/redis.md);
+
 * `spring/cloud` - Spring Cloud: OpenFeign client calls as `http` client Spans that name the Feign interface method (Probe
 Group `cloud`), creates `http`; Module Triggers: `feign`, `org.springframework.cloud.openfeign`;
 options: [cloud](../probes/cloud.md);

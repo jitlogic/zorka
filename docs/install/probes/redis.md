@@ -1,0 +1,87 @@
+---
+layout: docs
+title: "Probe Group redis"
+short: "redis"
+comment: "Lettuce and Jedis commands, Spring Data Redis pipelines, Jedis pools"
+doc-level: 3
+doc-idx-1: 10
+doc-idx-2: 60
+doc-idx-3: 17
+---
+
+The Probe Group `redis` (Module `db/redis`) traces and counts the commands of the Redis clients Lettuce and Jedis: one
+`db` Span and one call of the metric `db.client.operation.duration` per command or pipeline, and gauges, wait times and
+timeouts of Jedis pools. Everything built on the two clients, such as Spring Data Redis, is covered through them. The
+Module Triggers are `io.lettuce.core`, `redis.clients.jedis` and `org.springframework.data.redis`, so the Module is
+created when the application loads one of them (or list it in `modules`).
+
+A Lettuce command completes on the client's own thread, so its Span is an Async Span: a child of the Span that was
+current when the command was handed to the connection, ended when the client has the reply or the error. The Span of a
+Jedis command is an ordinary synchronous one.
+
+## Key and default
+
+- Key `redis.instrument`, default yes; the group is not optional, so `instrument.optional` does not apply. With `redis.instrument = no` no Probe of the group is registered and its metrics are not exported.
+- No data options: keys, values, arguments, channel names and replies are never read, and `sql.params` does not apply. No obsolete keys.
+- With `tracer = no` the Lettuce Probes are not registered (the duration of a Lettuce command is that of its Span; one line in the log says so). The metrics of Jedis commands, of pipelines and of pools stay.
+
+## Libraries and Boot lines
+
+- Lettuce (`io.lettuce:lettuce-core`) 6.2.7 to 7.8.0, managed on Boot 3.0 to 4.2.
+- Jedis (`redis.clients:jedis`) 4.3.2 to 8.0.2.
+- Spring Data Redis (`org.springframework.data:spring-data-redis`) 3.0 to 4.2, over either client.
+- There is no `javax` or `jakarta` type in the hooks.
+
+## Probes
+
+- Probe `LETTUCE_CONNECT`: hooks the private `io.lettuce.core.RedisClient#connectStatefulAsync`; keeps the host and port of the connection.
+- Probes `LETTUCE_DISPATCH` and `LETTUCE_DISPATCH_ALL`: hook `io.lettuce.core.RedisChannelHandler#dispatch` of one command and of a collection, and the same methods of its subclasses; begin one Span per command. Only the outermost call counts (re-entry guard `redis`). The sync, async and reactive APIs, Pub/Sub connections and the `LettuceConnection` of Spring Data Redis all go through them.
+- Probes `LETTUCE_COMPLETE` and `LETTUCE_COMPLETE_ERROR`: hook `complete`, `cancel` and `completeExceptionally` of every `io.lettuce.core.protocol.RedisCommand`; end the Span and count the command, with the error reply or the client's exception. Only the first end of a command counts.
+- Probe `JEDIS_COMMAND`: hooks the public `redis.clients.jedis.Connection#executeCommand`, through which `Jedis`, `UnifiedJedis`, `JedisPooled` and `RedisClient` send their commands.
+- Probe `JEDIS_DIRECT`: hooks the methods of `redis.clients.jedis.Jedis` that send by themselves: `ping`, `select`, `publish`, `watch`, `unwatch`, `flushDB`, `flushAll`, `dbSize`, `info` and `echo`.
+- Probe `JEDIS_TX`: hooks `exec` and `discard` of `redis.clients.jedis.Transaction` and `TransactionBase`: one Span for the transaction.
+- Probe `JEDIS_PIPELINE`: hooks `sync` and `syncAndReturnAll` of `redis.clients.jedis.Pipeline`: one `BATCH` Span for the queued commands; an empty pipeline gives none.
+- Probe `DATA_REDIS_PIPELINE`: hooks the public `executePipelined` methods of `org.springframework.data.redis.core.RedisTemplate`: one `BATCH` Span, only for the outermost pipeline of a thread (re-entry guard `redis.pipeline`, shared with `JEDIS_PIPELINE`).
+- Probe `JEDIS_POOL`: hooks the constructors of `redis.clients.jedis.util.Pool`; tracks the pool in the pool gauges.
+- Probe `JEDIS_BORROW`: hooks `redis.clients.jedis.util.Pool#getResource`; records the wait time of the borrow and whether it timed out.
+
+## Trace Types and attributes
+
+- Trace Type `db`; technology attribute `db.system.name` (always `redis`); `span.kind` `CLIENT` with `tracer.distributed = yes`; the agent attributes (`agent.attrs.*`, e.g. `local.service`). Names are described in `install/common/names.md`.
+- Attribute `db.operation.name`: the command as sent, in upper case (`GET`, `FT.SEARCH`); `BATCH` for a pipeline, `other` when it is not known.
+- Attribute `db.operation.batch.size`: the number of commands of a pipeline of two or more.
+- Attribute `db.namespace`: the database index of a Lettuce connection. Never set for Jedis.
+- Attributes `server.address` and `server.port`: the server the connection was made to; absent for Lettuce cluster connections, for a Jedis socket factory of the application and on the pipeline Span of Spring Data Redis.
+- Attribute `error.type`: the class name of the exception, on a failed command.
+- Attribute `db.response.status_code`: the first word of an error reply, such as `ERR`, `WRONGTYPE` or `NOSCRIPT`.
+- Attribute `db.query.text` is never set: a Redis command line carries keys and values.
+- The messages of `RedisCommandExecutionException` (Lettuce) and `JedisDataException` (Jedis), their subclasses and the exceptions that wrap them are left out of every trace, also with `redis.instrument = no`, because an error reply repeats arguments of the command. Class, stack and status code stay.
+
+## Metrics
+
+- Metric `db.client.operation.duration` (seconds, per command or pipeline; shared with the other database groups): Prometheus `db_client_operation_duration_seconds` with labels `db_system_name` (`redis`), `db_namespace` (Lettuce), `db_operation_name`, `server_address` and `error_type` for failed commands.
+- Its Zabbix keys: `db.client.calls[redis,{namespace},{operation},,{server}]`, `db.client.errors`, `db.client.time`, `db.client.max`, `db.client.avg1`, `db.client.avg5`, `db.client.avg15` and `db.client.threads` with the same arguments, and `db.client.discovery[]`, LLD macros `{#DB_SYSTEM_NAME}`, `{#DB_NAMESPACE}`, `{#DB_OPERATION_NAME}`, `{#DB_COLLECTION_NAME}`, `{#SERVER_ADDRESS}`; missing trailing arguments mean any, for example `db.client.calls[redis]`.
+- Jedis pools are named by the `name` of their JMX registration (`pool`, `pool1`, …), or `jedis-{n}` in the order of construction when they have none. The name is the label `db_client_connection_pool_name` and the LLD macro `{#NAME}`.
+- Metric `db.client.connection.count` with `db.client.connection.state` = `used` or `idle`: Prometheus `db_client_connection_count`; Zabbix keys `db.client.connection.count[{name},used]` and `db.client.connection.count[{name},idle]`.
+- Metrics `db.client.connection.max` and `db.client.connection.pending_requests`: Prometheus `db_client_connection_max` and `db_client_connection_pending_requests`; Zabbix keys `db.client.connection.max[{name}]` and `db.client.connection.pending_requests[{name}]`, discovery `db.client.connection.discovery[]`.
+- Metrics `db.client.connection.idle.max` and `db.client.connection.idle.min`: Prometheus `db_client_connection_idle_max` and `db_client_connection_idle_min`; Zabbix keys `db.client.connection.idle.max[{name}]` and `db.client.connection.idle.min[{name}]`, discovery `db.client.connection.idle.discovery[]`.
+- Metric `db.client.connection.wait_time` (seconds, one call per borrow, failed ones included): Prometheus `db_client_connection_wait_time_seconds` with `error_type` for failed borrows; Zabbix keys `db.client.connection.wait.calls[{name}]`, `.errors`, `.time`, `.max`, `.avg1`, `.avg5`, `.avg15` and `.threads` with the same argument, discovery `db.client.connection.wait.discovery[]`. `.threads` is not measured and reads 0.
+- Metric `db.client.connection.timeouts` (borrows that found no free connection in time): Prometheus `db_client_connection_timeouts_total`; Zabbix key `db.client.connection.timeouts.count[{name}]`, discovery `db.client.connection.timeouts.discovery[]`. The series appears with the first timeout.
+- When a pool is garbage collected its gauges go; wait time and timeouts are cumulative and stay.
+
+## Template
+
+- File `templates/zabbix7/zorka_db.yaml`; templates `Zorka db` and `Zorka db active`; items and discovery of the families `db.client`, `db.client.connection`, `db.client.connection.idle`, `db.client.connection.timeouts` and `db.client.connection.wait`. The group has no template of its own.
+
+## Limits
+
+- Jedis methods that send by themselves and are not listed for `JEDIS_DIRECT` have no Span: `subscribe` and the server administration commands (ACL, client, cluster, config, memory, module, object, script, sentinel, server and slowlog).
+- No Span for the pipelines of Jedis cluster and sharded clients (`MultiNodePipelineBase`) and for a value served from a client-side cache.
+- A queued command of a Jedis pipeline or transaction has no Span of its own: the pipeline, `EXEC` or `DISCARD` is one Span. Under Lettuce every queued command is a Span.
+- No `db.namespace` for Jedis: a connection does not keep its database index.
+- Lettuce cluster connections have no `server.address` and no `db.namespace`. The pipeline Span of Spring Data Redis has no `server.address`.
+- Lettuce commands beyond `tracer.async.max` open ones, as in a very wide pipeline, are neither traced nor counted. A command without reply for `tracer.async.timeout` loses its Span.
+- A Lettuce command that is cancelled is counted without `error.type`.
+- A Jedis pool that checks its idle connections makes a `PING` Span for each check.
+- Only Jedis pools have pool metrics, not the commons-pool2 pool of Lettuce connections.
+- Unsupported backends: none; see `docs/UNSUPPORTED_BACKENDS.md`.
