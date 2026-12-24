@@ -173,12 +173,12 @@ final class StreamProbes {
         }
     }
 
-    /** @return the binding name of the properties, or null */
+    /** @return the binding name of the properties, or null when it cannot be read; may be empty */
     private String bindingName(Object properties) {
         try {
             StreamPropertiesView view = dyn.as(StreamPropertiesView.class, properties);
             Object name = view != null ? view.getBindingName() : null;
-            return name instanceof String && !((String) name).isEmpty() ? (String) name : null;
+            return name instanceof String ? (String) name : null;
         } catch (Throwable e) {
             // never into the application
             return null;

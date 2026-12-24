@@ -3,6 +3,9 @@ package com.jitlogic.zorka.instrument.spring.cloud;
 import org.junit.Test;
 import org.springframework.messaging.MessageChannel;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static java.util.Arrays.asList;
@@ -17,6 +20,16 @@ public class StreamProbesUnitTest extends StreamTestBase {
 
     private static final String[] PRODUCER_PROBES =
         {"STREAM_BIND_PRODUCER", "STREAM_SENDING_HANDLER", "STREAM_PRODUCE"};
+
+    /** A Module the agent is started without; set before {@link #start}. */
+    private String leftOut;
+
+    @Override
+    protected String[] modules() {
+        List<String> ret = new ArrayList<String>(Arrays.asList(super.modules()));
+        ret.remove(leftOut);
+        return ret.toArray(new String[0]);
+    }
 
     private boolean registered(String probe) {
         return f.sdefs().containsKey(probe);
@@ -166,6 +179,20 @@ public class StreamProbesUnitTest extends StreamTestBase {
             assertFalse(probe, registered(probe));
         }
         assertTrue(registered("STREAM_BIND_CONSUMER") && registered("STREAM_CONSUME"));
+    }
+
+    /** A known limit ({@code docs/install/probes/cloud.md}, Limits), not a wish. */
+    @Test
+    public void withoutTheSpringIntegrationModuleTheEnclosingSpanGetsTheProducerName() {
+        leftOut = "spring/integration";
+        start();
+        assertFalse(f.createdModules().toString(), f.createdModules().contains(leftOut));
+        Object out = bindProducer(named("out-0"), publishing(sink()));
+
+        outer(() -> send(out));
+
+        assertEquals(emptyList(), bindingNames("integration"));
+        assertEquals(asList("out-0"), bindingNames("http"));
     }
 
     @Test

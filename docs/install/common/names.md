@@ -115,7 +115,7 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `integration.poll.result`: what a poll of a Spring Integration poller found, a label of `integration.poll.count`: `empty` or `messages`.
 
-* `stream.binding.name`: the name of the Spring Cloud Stream binding a message goes through (`kafkaIn-in-0`, an output binding of `StreamBridge`), not the name of its destination: on the consumer Span of a message a binder delivers and on the `integration` Span of the binder's outbound handler (see `cloud`).
+* `stream.binding.name`: the name of the Spring Cloud Stream binding a message goes through (`kafkaIn-in-0`, an output binding of `StreamBridge`), equal to the name of its destination only when the binding has no `destination` of its own: on the consumer Span of a message a binder delivers and on the `integration` Span of the binder's outbound handler (see `cloud`).
 
 * `gateway.route.id`: the id of the Spring Cloud Gateway route that matched a request, on its `http` server Span, and the label of `gateway.route.request.duration` (see `cloud`). It is no URI template, so it is never `http.route`.
 

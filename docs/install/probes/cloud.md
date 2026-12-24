@@ -21,14 +21,14 @@ Spring Cloud Gateway (WebFlux and Server MVC): the server Span of a request, beg
 the route that matched, and a metric counts the requests of each route. There is no Span of its own.
 
 Spring Cloud Stream: the name of the binding a message goes through is added to Spans that the messaging and integration
-groups begin, on the consumer and on the producer side. There is no Span and no metric of its own.
+groups begin, on the consumer and on the producer side.
 
 ## Key and default
 
 - Key `cloud.instrument`, default yes; the group is not optional, so `instrument.optional` does not apply. With `cloud.instrument = no` no Probe of the group is registered, and a Feign call is an ordinary client Span of the HTTP client beneath it, see [http.client](http.client.md).
 - The client Span and its metric follow the settings `http.trace`, `http.trace.time` and `http.stats` of [http.client](http.client.md). The group has no data options and no obsolete keys.
 - Spring Cloud Gateway: the same key. The attribute and the metric both need group `http.server` (key `http.server.instrument`, default yes) and a request not excluded by `http.trace.include`/`http.trace.exclude`, see [http.server](http.server.md). The attribute is on the server Span, so it also needs `http.trace`; the metric is recorded whatever `http.trace` and `http.stats` say.
-- Spring Cloud Stream: the same key. Its Probes need the tracer: with `tracer = no` none of them is registered. The producer side also needs the handler Spans of group `integration` (key `integration.instrument`, default yes); with `integration.instrument = no` only the consumer attribute is left, see [integration](integration.md).
+- Spring Cloud Stream: the same key. Its Probes need the tracer: with `tracer = no` none of them is registered. The producer side also needs Spring Integration's Module and group, see Limits.
 
 ## Libraries and Boot lines
 
@@ -59,7 +59,7 @@ groups begin, on the consumer and on the producer side. There is no Span and no 
 - OpenFeign: Trace Type `http`, `span.kind` `CLIENT`, with the client attributes of [http.client](http.client.md): `http.request.method`, `url.full` (without user info and query), `server.address`, `server.port`, `http.response.status_code`, `http.request.resend_count` (redirects and retries of the HTTP client beneath), `error.type` (the exception class, or the status from 400 up).
 - `code.function.name`: the Feign interface and method, `<interface>.<method>` with the full class name, for example `com.example.UserApi.find`. The interface is the one the client was built for, also when the method is inherited. It is absent for a request the application built by hand and gave to a `feign.Client`.
 - `gateway.route.id`: the id of the Spring Cloud Gateway route that matched, on the `http` server Span of the request. A request that no route matched has none.
-- `stream.binding.name`: the name of the Spring Cloud Stream binding, for example `kafkaIn-in-0` or the output name given to `StreamBridge`. It is never the name of the destination, which the messaging Spans carry already.
+- `stream.binding.name`: the name of the Spring Cloud Stream binding, for example `kafkaIn-in-0` or the output name given to `StreamBridge`. This is not the destination, which the messaging Spans carry; the two names are equal when the binding has no `destination` of its own, as for a `StreamBridge` send to a dynamic destination without configuration.
 - The attribute is on the consumer Span of a delivered message, begun by group [kafka](kafka.md) (Trace Type `messaging`, the `process` Span of the listener) or [rabbit](rabbit.md) (the consumer Span of the listener); a batch consumer has it on the batch Span.
 - On the producer side it is on the Trace Type `integration` Span of the binder's outbound handler, which the publish Span of the Kafka or Rabbit client is beneath. That handler has no component name, so the Span has no `integration.endpoint`: the binding name identifies it.
 
@@ -74,7 +74,6 @@ groups begin, on the consumer and on the producer side. There is no Span and no 
 
 - File `templates/zabbix7/zorka_cloud.yaml`; templates `Zorka cloud` and `Zorka cloud active`; items with the totals of `gateway.route` and the discovery rule `gateway.route.discovery[]` with every statistic per route.
 - OpenFeign calls show in `templates/zabbix7/zorka_http_client.yaml`.
-- Spring Cloud Stream has no metric, so it needs no template.
 
 ## Limits
 
@@ -92,7 +91,7 @@ groups begin, on the consumer and on the producer side. There is no Span and no 
 - Spring Cloud Stream reactive functions: a `Flux` output has no outbound handler, so it gets no producer attribute.
 - Polled consumers (`PollableMessageSource`) get no attribute.
 - Binders other than Kafka and Rabbit are untested; they work if they are built on `AbstractMessageChannelBinder` with Spring Integration adapters. The Kafka Streams binder is not built that way.
-- The producer attribute needs Spring Integration's handler Span (`integration.instrument = yes`).
+- The producer attribute needs Spring Integration's handler Span, so the Module `spring/integration` and its group (`integration.instrument = yes`, the default), see [integration](integration.md). With the group off only the consumer attribute is left. With `modules.auto = no` list `spring/integration` in `modules` next to `spring/cloud`: without that Module the attribute lands on the Span around the send, for example the HTTP server Span.
 - With group `kafka` or `rabbit` off there is no listener Span, and the consumer attribute may be missing.
 - Stream's own retries, dead letter queues, binding states and binder health are not reported, and the application's Micrometer observation of Stream is neither used nor changed.
 - Unsupported backends: none; see `docs/UNSUPPORTED_BACKENDS.md`.

@@ -43,8 +43,7 @@ final class StreamBindings {
         if (key == null || name == null || name.isEmpty()) {
             return;
         }
-        names.put(key, name);
-        if (names.get(key) == null && warned.compareAndSet(false, true)) {
+        if (!names.put(key, name) && warned.compareAndSet(false, true)) {
             log.warn("More than {} Spring Cloud Stream bindings: the Spans of further ones get no binding name.", MAX);
         }
     }

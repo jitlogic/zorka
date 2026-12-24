@@ -39,7 +39,8 @@ public class CloudModule extends AgentModule {
         new FeignProbes(ctx, http).register(group);
         new GatewayProbes(ctx, http).register(group);
         if (tm.traceEnabled()) {
-            // the producer attribute belongs on the Span that Spring Integration's Module begins for the handler
+            // the producer attribute belongs on the Span that Spring Integration's Module begins for the handler; only
+            // the switch of its group is checked, not that the Module exists (docs/install/probes/cloud.md, Limits)
             new StreamProbes(ctx).register(group, ctx.group("integration").enabled());
         }
     }

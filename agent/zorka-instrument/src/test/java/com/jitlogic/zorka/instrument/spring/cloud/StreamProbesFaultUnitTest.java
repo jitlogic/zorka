@@ -1,12 +1,16 @@
 package com.jitlogic.zorka.instrument.spring.cloud;
 
+import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.core.spy.SpyDefinition;
+import com.jitlogic.zorka.instrument.test.support.FaultValues;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.springframework.messaging.MessageChannel;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
@@ -14,6 +18,8 @@ import static java.util.Arrays.asList;
 import static java.util.Collections.nCopies;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 /**
  * The Stream Probes through the fake binder with objects that throw or give nulls wherever only the agent reads them:
@@ -26,6 +32,13 @@ public class StreamProbesFaultUnitTest extends StreamTestBase {
     private static final List<Supplier<String>> NAMES = asList(HOSTILE, named(null), null);
 
     private final AtomicInteger received = new AtomicInteger();
+
+    /** An endpoint whose output channel throws on {@code toString}, {@code hashCode} and {@code equals}. */
+    public static final class HostileChannelEndpoint {
+        public Object getOutputChannel() {
+            return new FaultValues.HostileObject();
+        }
+    }
 
     @Before
     public void setUp() {
@@ -75,6 +88,33 @@ public class StreamProbesFaultUnitTest extends StreamTestBase {
 
         assertEquals(2, received.get());
         assertEquals(nCopies(2, null), bindingNames("http"));
+    }
+
+    @Test
+    public void lookupsOfForeignObjectsSetNothing() {
+        // something is bound, so that both lookup chains go on to read THIS
+        Object in = bindConsumer(channel(), named("in-0"), m -> received.incrementAndGet());
+        Object out = bindProducer(named("out-0"), publishing(m -> received.incrementAndGet()));
+
+        outer(() -> {
+            assertTrue("outside a trace the chains stop before THIS", f.agent().getTracerLib().inTrace());
+            for (String probe : asList("STREAM_CONSUME", "STREAM_PRODUCE")) {
+                for (Object thiz : asList(new Object(), new FaultValues.HostileObject(),
+                        new HostileChannelEndpoint())) {
+                    Map<String, Object> rec = new HashMap<String, Object>();
+                    rec.put("THIS", thiz);
+                    assertNull(probe + " " + thiz.getClass(), f.run(probe, rec, Spy.ON_ENTER));
+                }
+            }
+        });
+        outer(() -> {
+            deliver(in);
+            send(out);
+        });
+
+        assertEquals(2, received.get());
+        assertEquals(asList(null, "in-0"), bindingNames("http"));
+        assertEquals(asList("out-0"), bindingNames("integration"));
     }
 
     @Test
