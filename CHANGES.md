@@ -333,6 +333,9 @@ Zorka 3.0.0 (unreleased)
   `Tracer.traceBeginIfNone` begins a Span unless the method has one; `Tracer.traceErrorExpected` keeps an expected
   exception from marking the method's Span as an error, in the agent and in zico (`TRACE_END` flag 0x4000; an older
   zico still shows such a Span as failed);
+* zico no longer shows a nested Span too short to be sent on its own, and the calls inside it, as failed when nothing
+  failed, nor a call that returned before its method began a Span; this needs the 3.0 agent, data of older agents is
+  shown as before;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

@@ -146,8 +146,7 @@ public final class TraceGroupRules {
      */
     static void submit(ZorkaSubmitter<SymbolicRecord> output, TraceRecord record) {
         TraceMarker marker = record.getMarker();
-        if ((record.getException() != null || record.hasFlag(TraceRecord.EXCEPTION_PASS))
-                && !marker.hasFlag(TraceMarker.EXPECTED_ERROR)) {
+        if (record.hasUnexpectedException()) {
             marker.markFlags(TraceMarker.ERROR_MARK);
         }
         marker.markFlags(TraceMarker.SENT_MARK);

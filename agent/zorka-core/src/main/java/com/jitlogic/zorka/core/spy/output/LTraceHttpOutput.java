@@ -136,8 +136,30 @@ public class LTraceHttpOutput extends ZicoHttpOutput {
             ttdw.exception(++nExceptions, ref(se.getClassId()), ""+se.getMessage(), 0, stack, null);
         }
 
-        ttdw.traceEnd(0, tr.getTstop(), tr.getCalls(), tm != null ? tm.getFlags() : 0);
+        ttdw.traceEnd(0, tr.getTstop(), tr.getCalls(), wireFlags(tr));
     } // processTraceRecord()
+
+
+    /** Flags of a Span's marker that say something about the Span itself, not about each of its Method Calls. */
+    private static final int SPAN_MARKS = TraceMarker.ERROR_MARK | TraceMarker.SENT_MARK | TraceMarker.EXPECTED_ERROR;
+
+    /**
+     * The TRACE_END flags of a record: the flags of its marker without {@code DROP_INTERIM} (it only steers the tracer
+     * and is the Streaming Tracer's error bit on the wire), with the Span's marks only on the record that begins the
+     * Span. That record gets {@code ERROR_MARK} here too, as a Span too short to be sent on its own has none from
+     * {@code TraceGroupRules.submit}. The marker is not changed: other outputs and a resend read it again.
+     */
+    private static int wireFlags(TraceRecord tr) {
+        TraceMarker tm = tr.getMarker();
+        if (tm == null) {
+            return 0;
+        }
+        int flags = tm.getFlags() & ~TraceMarker.DROP_INTERIM;
+        if (!tr.hasFlag(TraceRecord.TRACE_BEGIN)) {
+            return flags & ~SPAN_MARKS;
+        }
+        return tr.hasUnexpectedException() ? flags | TraceMarker.ERROR_MARK : flags;
+    }
 
 
     private void resetState() {

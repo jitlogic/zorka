@@ -385,6 +385,16 @@ public class TraceRecord implements SymbolicRecord, Serializable {
         return null;
     }
 
+    /**
+     * @return true when an exception left this method, held here or by a child call ({@link #EXCEPTION_PASS}), and the
+     * marker does not say it is expected
+     */
+    public boolean hasUnexpectedException() {
+        return (exception != null || hasFlag(EXCEPTION_PASS))
+                && (marker == null || !marker.hasFlag(TraceMarker.EXPECTED_ERROR));
+    }
+
+
     public TraceMarker getMarker() {
         return marker;
     }
