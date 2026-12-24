@@ -31,6 +31,11 @@ import java.util.zip.GZIPOutputStream;
  *
  * <p>{@code recs}/{@code errors} come from two POST-wide counters snapshotted when a Method Call starts and
  * diffed at its TRACE_END, so each event costs O(1) whatever the nesting.
+ *
+ * <p>A nested Span is in the chunk of every Span around it that the Local Tracer sent. It is taken from the innermost
+ * such chunk only: a nested Span with {@code SENT_MARK} is left out here together with all Spans inside it. Each POST
+ * is judged by itself, so the order of the chunks does not matter; when the chunk of the nested Span is lost, it and
+ * the Spans inside it show only in the Call Trees of the Spans around it.
  */
 final class SpanIndexer implements TraceDataProcessor {
 
@@ -42,18 +47,20 @@ final class SpanIndexer implements TraceDataProcessor {
         final long startedBefore;
         final long withExceptionBefore;
         final int exceptionsBefore;
+        final int spansOutBefore;
         boolean holdsException;
         ExceptionInfo ownException;
         OpenSpan span;
 
         Frame(int startPos, long tstart, int methodId, long startedBefore, long withExceptionBefore,
-              int exceptionsBefore) {
+              int exceptionsBefore, int spansOutBefore) {
             this.startPos = startPos;
             this.tstart = tstart;
             this.methodId = methodId;
             this.startedBefore = startedBefore;
             this.withExceptionBefore = withExceptionBefore;
             this.exceptionsBefore = exceptionsBefore;
+            this.spansOutBefore = spansOutBefore;
         }
     }
 
@@ -132,7 +139,8 @@ final class SpanIndexer implements TraceDataProcessor {
 
     @Override
     public void traceStart(int pos, long tstart, int methodId) {
-        calls.push(new Frame(pos, tstart, methodId, started, withException, exceptionSeq.size()));
+        calls.push(new Frame(pos, tstart, methodId, started, withException, exceptionSeq.size(),
+                out.size()));
         started++;
     }
 
@@ -218,7 +226,9 @@ final class SpanIndexer implements TraceDataProcessor {
         OpenSpan s = spans.pop();
         boolean nested = !spans.isEmpty();
         if (nested && (flags & ErrorRule.SENT_MARK) != 0) {
-            return; // already submitted on its own
+            // Sent on its own, in a chunk that also holds the shorter Spans found inside it here.
+            out.subList(f.spansOutBefore, out.size()).clear();
+            return;
         }
 
         ExceptionInfo exception = f.ownException;

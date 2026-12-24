@@ -107,6 +107,23 @@ class SpanIndexingTest {
         assertThat(spans.get(0).recs()).isEqualTo(5);
     }
 
+    /** Agents before 3.0 write the flags of a Span on each of its Method Calls. */
+    @Test
+    void spansInsideANestedSpanWithSentMarkAreLeftToItsOwnChunkWhicheverComesFirst() {
+        Call inner = span("inner", "db").spanId(0x2222).flags(0x2108).child(
+                call("a").flags(0x2108).child(span("short", "db").spanId(0x3333).flags(0x0108)));
+        Call outer = span("outer", "http").spanId(0x1111).flags(0x2108).child(
+                span("before", "db").spanId(0x4444).flags(0x0108), inner,
+                span("after", "db").spanId(0x5555).flags(0x0108));
+
+        assertThat(index(outer)).extracting(Span::method).containsExactly("before", "after", "outer");
+        assertThat(store.spans().get(2).recs()).isEqualTo(6);
+
+        assertThat(index(inner)).extracting(Span::method)
+                .containsExactly("before", "after", "outer", "short", "inner");
+        assertThat(store.spans().get(3).parentId()).isEqualTo(0x2222);
+    }
+
     @Test
     void nestedSpanWithoutSentMarkIsEmittedFirstWithTheOuterSpanAsParent() {
         Call root = span("outer", "http").spanId(0x1111).child(
