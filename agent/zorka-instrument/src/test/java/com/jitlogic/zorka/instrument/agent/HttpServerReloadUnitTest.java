@@ -46,9 +46,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.fail;
 
 /**
- * An agent reload stops the built-in HTTP and HTTPS servers and starts them again with the new settings. The
- * {@code metrics} Module starts the {@code zorka.http} server (with TLS when {@code zorka.http.tls = yes}); no
- * Module starts the {@code zorka.https} one, so the tests ask the agent for it.
+ * An agent reload stops the built-in HTTP server and starts it again with the new settings. The {@code metrics}
+ * Module starts it, with TLS when {@code zorka.http.tls = yes}.
  */
 public class HttpServerReloadUnitTest {
 
@@ -58,7 +57,6 @@ public class HttpServerReloadUnitTest {
     private InstrumentFixture fixture;
 
     private int httpPort;
-    private int httpsPort;
     private SSLContext trust;
     private File keystore;
 
@@ -72,9 +70,6 @@ public class HttpServerReloadUnitTest {
         assertEquals("keytool", 0, keytool.waitFor());
         trust = trusting(keystore);
         httpPort = quietPort();
-        do {
-            httpsPort = quietPort();
-        } while (httpsPort == httpPort);
     }
 
     /**
@@ -107,11 +102,7 @@ public class HttpServerReloadUnitTest {
             .prop("prometheus", "yes")
             .prop("zorka.http", "yes")
             .prop("zorka.http.addr", "127.0.0.1")
-            .prop("zorka.http.port", String.valueOf(httpPort))
-            .prop("zorka.https", "yes")
-            .prop("zorka.https.addr", "127.0.0.1")
-            .prop("zorka.https.port", String.valueOf(httpsPort))
-            .prop("zorka.https.keystore", keystore.getPath());
+            .prop("zorka.http.port", String.valueOf(httpPort));
         for (int i = 0; i < extra.length; i += 2) {
             b.prop(extra[i], extra[i + 1]);
         }
@@ -231,51 +222,39 @@ public class HttpServerReloadUnitTest {
     }
 
     @Test(timeout = 60000)
-    public void httpsServerStartsAgainAfterReload() throws Exception {
+    public void reloadClosesConnectionsOfTheOldServer() throws Exception {
         start();
-        HttpService old = fixture.agent().getHttpsService();
-        assertEquals("no endpoint: nothing adds one", 404, get(httpsPort, true));
-
-        fixture.agent().reload();
-
-        assertNotListening(httpsPort);
-        assertNotSame(old, fixture.agent().getHttpsService());
-        assertEquals(404, get(httpsPort, true));
-        assertEquals("accept threads", 1, threads("ZORKA-https-http"));
+        assertReloadClosesConnection(false);
     }
 
     @Test(timeout = 60000)
-    public void reloadClosesConnectionsOfTheOldServers() throws Exception {
-        start();
-        fixture.agent().getHttpsService();
-        try (Socket plain = connect(httpPort, false); Socket tls = connect(httpsPort, true)) {
-            assertEquals(200, get(plain));
-            assertEquals(404, get(tls));
+    public void reloadClosesTlsConnectionsOfTheOldServer() throws Exception {
+        start("zorka.http.tls", "yes", "zorka.http.keystore", keystore.getPath());
+        assertReloadClosesConnection(true);
+    }
+
+    private void assertReloadClosesConnection(boolean tls) throws Exception {
+        try (Socket kept = connect(httpPort, tls)) {
+            assertEquals(200, get(kept));
 
             fixture.agent().reload();
 
             // A scraper that keeps its connection must be made to reconnect: the old server has no endpoints left.
-            assertClosed("http", plain);
-            assertClosed("https", tls);
+            assertClosed(tls ? "TLS" : "plain", kept);
         }
-        assertEquals(200, get(httpPort, false));
+        assertEquals(200, get(httpPort, tls));
     }
 
     @Test(timeout = 60000)
-    public void reloadThatSwitchesTheServersOffLeavesNoneListening() throws Exception {
+    public void reloadThatSwitchesTheServerOffLeavesNoneListening() throws Exception {
         start();
-        fixture.agent().getHttpsService();
         assertEquals(200, get(httpPort, false));
         fixture.agent().getConfig().setCfg("zorka.http", "no");
-        fixture.agent().getConfig().setCfg("zorka.https", "no");
 
         fixture.agent().reload();
 
         assertNull(fixture.agent().getHttpService());
-        assertNull(fixture.agent().getHttpsService());
         assertNotListening(httpPort);
-        assertNotListening(httpsPort);
         assertEquals(0, threads("ZORKA-http-http"));
-        assertEquals(0, threads("ZORKA-https-http"));
     }
 }

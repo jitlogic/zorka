@@ -20,11 +20,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.TreeSet;
 
 /**
- * Configuration of the removed BeanShell scripts. Each case gets one warning and is otherwise ignored; none counts
- * as a configuration error, so a reload with an old configuration still succeeds:
+ * Configuration of removed features: the BeanShell scripts and the separate {@code zorka.https} server. Each case
+ * gets one warning and is otherwise ignored; none counts as a configuration error, so a reload with an old
+ * configuration still succeeds:
  *
  * <ul>
  * <li>key {@code scripts} (use {@code modules}) or {@code scripts.auto} (use {@code modules.auto}), also when
@@ -32,7 +35,9 @@ import java.util.TreeSet;
  * <li>rule {@code auto.<prefix>} whose value is a script ({@code .bsh}): the rule is not used;</li>
  * <li>key {@code zorka.scripts.dir};</li>
  * <li>{@code .bsh} files under {@code zorka.scripts.dir} (if set) or {@code <zorka.home.dir>/scripts}: not
- * loaded.</li>
+ * loaded;</li>
+ * <li>keys {@code zorka.https} and {@code zorka.https.*} (use {@code zorka.http.tls}): one warning for all of them,
+ * naming the keys and not their values, which may be passwords.</li>
  * </ul>
  */
 public final class LegacyConfig {
@@ -45,6 +50,7 @@ public final class LegacyConfig {
     private static final String SCRIPTS_DIR_KEY = "zorka.scripts.dir";
     private static final String SCRIPTS_DIR_DEFAULT = "scripts";
     private static final String AUTO_PREFIX = "auto.";
+    private static final String HTTPS_KEY = "zorka.https";
 
     private LegacyConfig() {
     }
@@ -57,7 +63,7 @@ public final class LegacyConfig {
         return value != null && value.trim().endsWith(SCRIPT_SUFFIX);
     }
 
-    /** Logs one warning for each case of old script configuration in {@code config}. */
+    /** Logs one warning for each case of configuration of a removed feature in {@code config}. */
     public static void warn(AgentConfig config) {
         if (config.get(SCRIPTS_KEY) != null) {
             log.warn("Configuration key '" + SCRIPTS_KEY + "' is ignored: BeanShell scripts are no longer "
@@ -87,6 +93,22 @@ public final class LegacyConfig {
                 log.warn("Directory " + scripts.getPath() + " has " + n + " BeanShell script(s) (*" + SCRIPT_SUFFIX
                     + "): they are not loaded, BeanShell scripts are no longer supported.");
             }
+        }
+
+        warnHttps(config);
+    }
+
+    private static void warnHttps(AgentConfig config) {
+        List<String> keys = new ArrayList<String>();
+        for (String key : new TreeSet<String>(config.getProperties().stringPropertyNames())) {
+            if (key.equals(HTTPS_KEY) || key.startsWith(HTTPS_KEY + ".")) {
+                keys.add("'" + key + "'");
+            }
+        }
+        if (!keys.isEmpty()) {
+            log.warn("Configuration of the removed HTTPS server is ignored (" + ZorkaUtil.join(", ", keys)
+                + "): for TLS on the built-in HTTP server set 'zorka.http = yes' and 'zorka.http.tls = yes' with "
+                + "'zorka.http.keystore' and 'zorka.http.keystore.pass'.");
         }
     }
 

@@ -178,8 +178,6 @@ public class AgentInstance implements ZorkaService {
 
     private HttpService httpService;
 
-    private HttpService httpsService;
-
     private final ModuleManager moduleManager;
 
     /** Extensions: loaded at start, their catalogs read by every registry build after the built-in ones. */
@@ -663,19 +661,6 @@ public class AgentInstance implements ZorkaService {
         return httpService;
     }
 
-    /**
-     * Returns built-in HTTPS server. If zorka.http = no, will always return null.
-     */
-    public synchronized HttpService getHttpsService() {
-        if (httpsService == null && config.boolCfg("zorka.https", false)) {
-            httpsService = new HttpService("https",
-                    config.mapCfg("zorka.https", "tls", "yes"),
-                    getMainExecutor(), stats);
-            httpsService.start();
-        }
-        return httpsService;
-    }
-
 
     /**
      * With the tracer on, makes the JVM wait at its exit until the trace outputs have sent what they hold, 2 s at most:
@@ -766,11 +751,6 @@ public class AgentInstance implements ZorkaService {
         if (httpService != null) {
             httpService.shutdown();
             httpService = null;
-        }
-
-        if (httpsService != null) {
-            httpsService.shutdown();
-            httpsService = null;
         }
     }
 

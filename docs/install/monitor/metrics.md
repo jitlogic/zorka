@@ -394,6 +394,18 @@ prometheus = yes
 
 Metrics will be available at port 8641 of application server: `http://appsrv1.myapp.comm:8641/metrics`
 
+To serve them over TLS (the endpoint is then `https://appsrv1.myapp.comm:8641/metrics`), give the same HTTP server a
+key store:
+
+```
+zorka.http.tls = yes
+zorka.http.keystore = /path/to/keystore.jks
+zorka.http.keystore.pass = changeit
+```
+
+The agent has one built-in HTTP server. The settings `zorka.https` and `zorka.https.*` of a second one are removed (it
+never opened a port); a configuration that still has one of them gets one warning at start.
+
 
 
 ### Appendix A: Setting up InfluxDB

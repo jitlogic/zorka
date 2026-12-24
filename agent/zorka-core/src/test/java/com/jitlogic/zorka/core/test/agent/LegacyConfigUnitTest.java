@@ -43,8 +43,8 @@ import static com.jitlogic.zorka.core.test.support.CoreTestUtil.instantiate;
 import static org.junit.Assert.*;
 
 /**
- * Old (script) configuration: each case is warned about once, at start and at each restart, and nothing is loaded
- * from it; none counts as a configuration error.
+ * Configuration of removed features (scripts, the {@code zorka.https} server): each case is warned about once, at
+ * start and at each restart, and nothing is loaded or started from it; none counts as a configuration error.
  */
 public class LegacyConfigUnitTest extends ZorkaFixture {
 
@@ -113,7 +113,7 @@ public class LegacyConfigUnitTest extends ZorkaFixture {
 
     @Test
     public void currentConfigurationIsNotWarnedAbout() throws Exception {
-        start();
+        start("zorka.http", "no", "zorka.http.tls", "yes", "zorka.http.keystore", "keystore.jks");
         assertEquals(Collections.<String>emptyList(), warnings("ignored"));
         assertEquals(Collections.<String>emptyList(), warnings("not loaded"));
     }
@@ -187,6 +187,45 @@ public class LegacyConfigUnitTest extends ZorkaFixture {
 
         assertOneWarning(dir.getPath());
         assertTrue(warnings(home.getPath() + " ").isEmpty());
+    }
+
+    @Test
+    public void httpsKeysAreWarnedAboutOnceWithoutTheirValues() throws Exception {
+        start("zorka.https", "yes", "zorka.https.port", "8643", "zorka.https.keystore.pass", "s3cr3t-pass");
+
+        assertOneWarning("'zorka.https'");
+        String warning = warnings("'zorka.https'").get(0);
+        assertEquals(warning, 1, warnings("zorka.https").size());
+        assertTrue(warning, warning.contains("'zorka.https.keystore.pass'"));
+        assertTrue(warning, warning.contains("'zorka.https.port'"));
+        // zorka.http is off by default: with TLS alone no port opens.
+        assertTrue(warning, warning.contains("'zorka.http = yes'"));
+        assertTrue(warning, warning.contains("'zorka.http.tls = yes'"));
+        assertTrue(warning, warning.contains("'zorka.http.keystore'"));
+        for (MemoryTrapper.TrapperMessage m : trapper.getAll()) {
+            if (m.getLogLevel() == ZorkaLogLevel.WARN) {
+                assertFalse(m.getMsg(), m.getMsg().contains("s3cr3t-pass"));
+            }
+        }
+        assertEquals(0, configErrors());
+    }
+
+    @Test
+    public void anyHttpsKeyAloneIsWarnedAbout() throws Exception {
+        start("zorka.https.addr", "127.0.0.1");
+        assertOneWarning("'zorka.https.addr'");
+        assertTrue(warnings("'zorka.https.addr'").get(0).contains("'zorka.http.tls = yes'"));
+    }
+
+    @Test
+    public void restartWarnsAgainAboutHttpsKeys() throws Exception {
+        AgentInstance a = start("zorka.https", "no");
+        trapper.drain();
+
+        a.restart();
+
+        assertOneWarning("'zorka.https'");
+        assertEquals(0, AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS));
     }
 
     @Test

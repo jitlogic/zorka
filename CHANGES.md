@@ -38,6 +38,9 @@ Zorka 3.0.0 (unreleased)
   the counters of `AgentDiagnostics` after the removed `NAGIOS_*` ones are renumbered (down by three);
 * Nagios leftovers removed: the unused NRPE agent base class, the installation page and the Diagnostic MBean attributes
   `NagiosRequests`, `NagiosErrors` and `NagiosTime` (`zorka:type=ZorkaStats,name=Diagnostic`);
+* removed: the settings `zorka.https` and `zorka.https.*` of a second built-in server, which never opened a port; one
+  warning names the keys still configured; for TLS on `/metrics` use `zorka.http = yes` and `zorka.http.tls = yes` with
+  `zorka.http.keystore` and `zorka.http.keystore.pass`;
 * new `java -jar zorka.jar ext-check <jar>`: checks an Extension jar against the Policy Check;
 * Extensions: jars in `zorka.ext.dir` listed in `extensions` load in their own class loader after the Policy Check
   (`ext.<id>.policy = strict|warn`); their errors are contained, and an Extension reaching `ext.error.limit` errors is
