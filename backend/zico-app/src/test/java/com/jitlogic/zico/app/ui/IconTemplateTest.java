@@ -17,7 +17,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class IconTemplateTest {
 
     static final List<String> TYPES = List.of("http", "db", "messaging", "rpc", "graphql", "websocket", "job", "async",
-            "integration", "mail", "startup", "spring", "breaker");
+            "integration", "mail", "startup", "spring", "breaker", "app");
 
     private static final TemplateEngine ENGINE = TemplateEngine.createPrecompiled(ContentType.Html);
 
@@ -39,7 +39,7 @@ class IconTemplateTest {
             assertThat(b).as(type).isNotEmpty().isNotEqualTo(dflt);
             assertThat(seen.add(b)).as("%s differs from the others", type).isTrue();
         }
-        assertThat(seen).hasSize(13);
+        assertThat(seen).hasSize(14);
     }
 
     @ParameterizedTest

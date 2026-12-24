@@ -15,7 +15,7 @@ class UiPropertiesTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withUserConfiguration(WebConfig.class);
 
     private static final List<String> TYPES = List.of("http", "db", "messaging", "rpc", "graphql", "websocket", "job",
-            "async", "integration", "mail", "startup", "spring", "breaker");
+            "async", "integration", "mail", "startup", "spring", "breaker", "app");
 
     @Test
     void defaultsBindWithoutAnyZicoUiKey() {
@@ -36,19 +36,20 @@ class UiPropertiesTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-        "http|url.path,url.full",
-        "db|db.query.text,db.operation.name",
-        "messaging|messaging.destination.name,messaging.operation.name",
-        "rpc|rpc.method,rpc.service",
-        "graphql|graphql.operation.name,graphql.operation.type",
-        "websocket|url.path,messaging.destination.name",
-        "job|job.name",
-        "async|code.function.name",
-        "integration|integration.endpoint,integration.route",
-        "mail|mail.operation",
-        "startup|service.name",
-        "spring|code.function.name",
-        "breaker|breaker.name"})
+        "http|url.path,url.full,app.operation",
+        "db|db.query.text,db.operation.name,app.operation",
+        "messaging|messaging.destination.name,messaging.operation.name,app.operation",
+        "rpc|rpc.method,rpc.service,app.operation",
+        "graphql|graphql.operation.name,graphql.operation.type,app.operation",
+        "websocket|url.path,messaging.destination.name,app.operation",
+        "job|job.name,app.operation",
+        "async|code.function.name,app.operation",
+        "integration|integration.endpoint,integration.route,app.operation",
+        "mail|mail.operation,app.operation",
+        "startup|service.name,app.operation",
+        "spring|code.function.name,app.operation",
+        "breaker|breaker.name,app.operation",
+        "app|app.operation,code.function.name"})
     void renderListsAreThoseOfTheSpec(String type, String render) {
         runner.run(ctx -> assertThat(ctx.getBean(UiProperties.class).traceTypes().get(type).render())
                 .containsExactly(render.split(",")));
@@ -60,8 +61,9 @@ class UiPropertiesTest {
             UiProperties ui = ctx.getBean(UiProperties.class);
 
             assertThat(ui.traceTypes().get("http")).isEqualTo(new TraceType("http", List.of("http.path"), "http"));
-            assertThat(ui.traceTypes()).hasSize(13);
-            assertThat(ui.traceTypes().get("db").render()).containsExactly("db.query.text", "db.operation.name");
+            assertThat(ui.traceTypes()).hasSize(14);
+            assertThat(ui.traceTypes().get("db").render()).containsExactly("db.query.text", "db.operation.name",
+                    "app.operation");
         });
     }
 
@@ -78,7 +80,7 @@ class UiPropertiesTest {
                 .run(ctx -> {
                     UiProperties ui = ctx.getBean(UiProperties.class);
 
-                    assertThat(ui.traceTypes()).hasSize(14);
+                    assertThat(ui.traceTypes()).hasSize(15);
                     assertThat(ui.traceTypes().keySet()).last().isEqualTo("grpc");
                     assertThat(ui.traceTypes().get("grpc"))
                             .isEqualTo(new TraceType("grpc", List.of("rpc.method"), null));

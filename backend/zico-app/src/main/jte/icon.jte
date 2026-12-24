@@ -13,6 +13,7 @@
 @elseif("mail".equals(name))<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>
 @elseif("startup".equals(name))<path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/>
 @elseif("breaker".equals(name))<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>
+@elseif("app".equals(name))<path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/>
 @elseif("job".equals(name))<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>
 @elseif("search".equals(name))<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/>
 @elseif("sun".equals(name))<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>

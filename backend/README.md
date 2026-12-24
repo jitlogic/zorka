@@ -170,7 +170,7 @@ zico settings live under `zico.*`; sizes are written like `512MB` or `2GB`. Ever
 | `zico.dump.path` | `log/agent-dump.jsonl` | Raw Dump file, relative to the working directory; parent directories are created. No rotation. |
 | `zico.ui.page-size` | `50` | Spans per page of the Trace list, and default `limit` of `/api/spans` (1–1000). |
 | `zico.ui.filter-defs` | `component`, `local.service` | Console filter menus, one per attribute: list of `attr` and `description`, in menu order. A configured list replaces the default one. |
-| `zico.ui.trace-types` | 13 types, below | Trace Types by name: `component` (value of the Span attribute `component` that selects the type), `render` (list of attributes, comma-separated in a property: the first one the Span has is shown as its description; a single value binds as a one-element list and a configured list replaces the default one) and `icon`. Entries merge with the defaults field by field; new names are added. |
+| `zico.ui.trace-types` | 14 types, below | Trace Types by name: `component` (value of the Span attribute `component` that selects the type), `render` (list of attributes, comma-separated in a property: the first one the Span has is shown as its description; a single value binds as a one-element list and a configured list replaces the default one) and `icon`. Entries merge with the defaults field by field; new names are added. |
 
 The default `zico.ui` settings:
 
@@ -182,24 +182,27 @@ zico:
       - { attr: component, description: Component }
       - { attr: local.service, description: Service }
     trace-types:
-      http:        { component: http,        render: [url.path, url.full],                                     icon: http }
-      db:          { component: db,          render: [db.query.text, db.operation.name],                       icon: db }
-      messaging:   { component: messaging,   render: [messaging.destination.name, messaging.operation.name],   icon: messaging }
-      rpc:         { component: rpc,         render: [rpc.method, rpc.service],                                icon: rpc }
-      graphql:     { component: graphql,     render: [graphql.operation.name, graphql.operation.type],         icon: graphql }
-      websocket:   { component: websocket,   render: [url.path, messaging.destination.name],                   icon: websocket }
-      job:         { component: job,         render: [job.name],                                               icon: job }
-      async:       { component: async,       render: [code.function.name],                                     icon: async }
-      integration: { component: integration, render: [integration.endpoint, integration.route],               icon: integration }
-      mail:        { component: mail,        render: [mail.operation],                                         icon: mail }
-      startup:     { component: startup,     render: [service.name],                                           icon: startup }
-      spring:      { component: spring,      render: [code.function.name],                                     icon: spring }
-      breaker:     { component: breaker,     render: [breaker.name],                                           icon: breaker }
+      http:        { component: http,        render: [url.path, url.full, app.operation],                                    icon: http }
+      db:          { component: db,          render: [db.query.text, db.operation.name, app.operation],                      icon: db }
+      messaging:   { component: messaging,   render: [messaging.destination.name, messaging.operation.name, app.operation],  icon: messaging }
+      rpc:         { component: rpc,         render: [rpc.method, rpc.service, app.operation],                               icon: rpc }
+      graphql:     { component: graphql,     render: [graphql.operation.name, graphql.operation.type, app.operation],        icon: graphql }
+      websocket:   { component: websocket,   render: [url.path, messaging.destination.name, app.operation],                  icon: websocket }
+      job:         { component: job,         render: [job.name, app.operation],                                              icon: job }
+      async:       { component: async,       render: [code.function.name, app.operation],                                    icon: async }
+      integration: { component: integration, render: [integration.endpoint, integration.route, app.operation],               icon: integration }
+      mail:        { component: mail,        render: [mail.operation, app.operation],                                        icon: mail }
+      startup:     { component: startup,     render: [service.name, app.operation],                                          icon: startup }
+      spring:      { component: spring,      render: [code.function.name, app.operation],                                    icon: spring }
+      breaker:     { component: breaker,     render: [breaker.name, app.operation],                                          icon: breaker }
+      app:         { component: app,         render: [app.operation, code.function.name],                                    icon: app }
 ```
 
 A Span's description is the first attribute of `render` that the Span has, for the first Trace Type whose `component`
 equals the Span's `component` attribute; without one `class.method()`, else the attribute `call.method`, else
-`TRACE@(<time>)`. The old types `amqp`, `jms` and `ejb` (and `rest`, `soap`, `camel`) are not defaults any more: Spans
+`TRACE@(<time>)`. Every default type but `app` has `app.operation` as its last choice, so that a Span that has none of the
+attributes of its type, such as one of `@Trace(type = "job")`, shows its operation name; a configured `render` replaces
+that choice too. The old types `amqp`, `jms` and `ejb` (and `rest`, `soap`, `camel`) are not defaults any more: Spans
 that still carry them keep the default icon.
 
 Standard Spring Boot keys that apply as well:

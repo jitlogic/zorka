@@ -28,14 +28,14 @@ import java.util.List;
 
 import static org.junit.Assert.*;
 
-/** The 13 Trace Types of the Module API. */
+/** The 14 Trace Types of the Module API. */
 public class TraceTypesUnitTest {
 
     private static final List<String> EXPECTED = Arrays.asList("http", "db", "messaging", "rpc", "graphql",
-        "websocket", "job", "async", "integration", "mail", "startup", "spring", "breaker");
+        "websocket", "job", "async", "integration", "mail", "startup", "spring", "breaker", "app");
 
     @Test
-    public void testAllListsThirteenTypesInSpecOrder() {
+    public void testAllListsFourteenTypesInSpecOrder() {
         assertEquals(EXPECTED, TraceTypes.ALL);
     }
 
@@ -67,7 +67,7 @@ public class TraceTypesUnitTest {
             assertEquals(f.getName().toLowerCase(), f.get(null));
             values.add((String) f.get(null));
         }
-        assertEquals("exactly 13 String constants", 13, values.size());
+        assertEquals("exactly 14 String constants", 14, values.size());
         assertEquals(EXPECTED, TraceTypes.ALL);
         assertTrue(values.containsAll(EXPECTED));
     }
@@ -87,5 +87,6 @@ public class TraceTypesUnitTest {
         assertEquals("startup", TraceTypes.STARTUP);
         assertEquals("spring", TraceTypes.SPRING);
         assertEquals("breaker", TraceTypes.BREAKER);
+        assertEquals("app", TraceTypes.APP);
     }
 }

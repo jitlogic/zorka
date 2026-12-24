@@ -68,9 +68,17 @@ public final class TraceTypes {
     /** A circuit breaker, retry or concurrency limit; technology attribute {@code breaker.system}. */
     public static final String BREAKER = "breaker";
 
+    /**
+     * Business code of the application, the default Trace Type of {@code @Trace}; described by the attribute
+     * {@code app.operation}.
+     *
+     * @since 1.2
+     */
+    public static final String APP = "app";
+
     /** All Trace Types, unmodifiable, in the order of the constants above. */
     public static final List<String> ALL = Collections.unmodifiableList(Arrays.asList(
-        HTTP, DB, MESSAGING, RPC, GRAPHQL, WEBSOCKET, JOB, ASYNC, INTEGRATION, MAIL, STARTUP, SPRING, BREAKER));
+        HTTP, DB, MESSAGING, RPC, GRAPHQL, WEBSOCKET, JOB, ASYNC, INTEGRATION, MAIL, STARTUP, SPRING, BREAKER, APP));
 
     private TraceTypes() {
     }

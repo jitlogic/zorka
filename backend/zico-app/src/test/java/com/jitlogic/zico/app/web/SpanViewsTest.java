@@ -90,6 +90,26 @@ class SpanViewsTest {
     }
 
     @Test
+    void anAppSpanIsDescribedByItsOperationElseByTheFunctionName() {
+        SpanView v = views.of(span("com.example.A", "run", 0, 0,
+                Map.of("component", "app", "app.operation", "place order", "code.function.name", "A.run")));
+
+        assertThat(v.description()).isEqualTo("place order");
+        assertThat(v.icon()).isEqualTo("app");
+        assertThat(views.of(span("com.example.A", "run", 0, 0,
+                Map.of("component", "app", "code.function.name", "A.run"))).description()).isEqualTo("A.run");
+    }
+
+    @Test
+    void aSpanOfAnotherTypeFallsBackToItsOperation() {
+        assertThat(views.of(span("A", "b", 0, 0, Map.of("component", "job", "app.operation", "nightly report")))
+                .description()).isEqualTo("nightly report");
+        assertThat(views.of(span("A", "b", 0, 0,
+                Map.of("component", "job", "job.name", "ReportJob.run", "app.operation", "nightly report")))
+                .description()).isEqualTo("ReportJob.run");
+    }
+
+    @Test
     void withoutComponentTheDescriptionIsClassAndMethod() {
         SpanView v = views.of(only(DemoData.PLAIN_TRACE));
 

@@ -13,6 +13,7 @@ mail.operation
 mail.message.count
 breaker.system
 breaker.name
+app.operation
 zorka.links
 zorka.links.dropped
 job.group

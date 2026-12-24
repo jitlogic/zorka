@@ -434,7 +434,7 @@ attach attributes to the current trace.
   when it takes at least that many milliseconds.
 
 * The name of a trace is its Trace Type, one of the constants of `TraceTypes` (`HTTP`, `DB`, `MESSAGING`, `RPC`,
-  `GRAPHQL`, `WEBSOCKET`, `JOB`, `ASYNC`, `INTEGRATION`, `MAIL`, `STARTUP`, `SPRING`, `BREAKER`; `TraceTypes.ALL` lists
+  `GRAPHQL`, `WEBSOCKET`, `JOB`, `ASYNC`, `INTEGRATION`, `MAIL`, `STARTUP`, `SPRING`, `BREAKER`, `APP`; `TraceTypes.ALL` lists
   them). The technology is an attribute, not a type: `db.system.name`, `messaging.system`, `rpc.system`.
 
 * `attr(attrName, srcField)` attaches the record field `srcField` as the attribute `attrName`, like the sample's

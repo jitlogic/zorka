@@ -39,6 +39,9 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `breaker.name`: the name of the circuit breaker, shown by zico for Trace Type `breaker`.
 
+* `app.operation`: the name of a business operation, shown by zico for Trace Type `app`, and for a Span of any other
+  Trace Type that has none of the attributes of its type.
+
 * `zorka.links`: links of the Span to other traces, as `<traceId>-<spanId>` pairs separated by spaces, at most 16.
 
 * `zorka.links.dropped`: the number of links that did not fit under the limit of `zorka.links`.
@@ -636,7 +639,8 @@ RSocket.
 ## Trace Types
 
 A Trace Type is the category of a Span; the technology is an attribute (`db.system.name`, `messaging.system`,
-`rpc.system`, `job.system`, `breaker.system`). Modules use the constants of `TraceTypes`.
+`rpc.system`, `job.system`, `breaker.system`). Modules use the constants of `TraceTypes`. A Span that has none of the
+attributes its type is shown by, as listed below, is shown by its `app.operation`, if it has one.
 
 * `http`: an incoming or outgoing HTTP exchange; shown by `url.path`, else `url.full`.
 
@@ -663,3 +667,5 @@ A Trace Type is the category of a Span; the technology is an attribute (`db.syst
 * `spring`: framework-internal work of Spring; shown by `code.function.name`.
 
 * `breaker`: a circuit breaker, retry or concurrency limit; shown by `breaker.name`.
+
+* `app`: business code of the application; shown by `app.operation`, else `code.function.name`.

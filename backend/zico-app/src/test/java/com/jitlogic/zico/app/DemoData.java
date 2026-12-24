@@ -22,7 +22,7 @@ import java.util.Set;
  * <ol>
  * <li>{@code traces1.txt} (one H2 Span of 2020, {@code component=db}, {@code local.service=audit});</li>
  * <li>{@value #FILLER_COUNT} filler Spans, one Trace each, from {@link #T0} every 30 s; {@code component} cycles over
- * {@link #COMPONENTS} (the 13 built-in Trace Types and 3 others), {@code local.service} alternates between
+ * {@link #COMPONENTS} (the 14 built-in Trace Types and 3 others), {@code local.service} alternates between
  * {@code frontend} and {@code backend}, every 20th is in error;</li>
  * <li>the Call Tree Span {@link #TREE_SPAN} (Trace {@link #TREE_TRACE}, a {@code spring} Root Span of 1000 ms,
  * {@code backend}, 10 s before {@link #SPECIALS}): a 60+ % chain 7 levels deep ({@code OrderService.process} down to
@@ -45,9 +45,9 @@ public final class DemoData {
     public static final int FILLER_COUNT = 120;
     public static final int SPAN_COUNT = 1 + FILLER_COUNT + 1 + 4 + 1 + 3;
 
-    /** The 13 Trace Types in {@code TraceTypes.ALL} order, then names without an icon (the old {@code amqp}, {@code jms}). */
+    /** The 14 Trace Types in {@code TraceTypes.ALL} order, then names without an icon (the old {@code amqp}, {@code jms}). */
     public static final List<String> COMPONENTS = List.of("http", "db", "messaging", "rpc", "graphql", "websocket",
-            "job", "async", "integration", "mail", "startup", "spring", "breaker", "amqp", "jms", "kafka");
+            "job", "async", "integration", "mail", "startup", "spring", "breaker", "app", "amqp", "jms", "kafka");
 
     public static final String DIST_TRACE = "d15d15d15d15d15dd15d15d15d15d15d";
     public static final long DIST_ROOT_SPAN = 0x0d150001L;
@@ -169,6 +169,9 @@ public final class DemoData {
                 .attr("component", component)
                 .attr("local.service", i % 2 == 0 ? "frontend" : "backend")
                 .attr("call.method", "Service" + (i % 7) + ".op" + i);
+        if ("app".equals(component)) {
+            c.attr("app.operation", "operation " + i);
+        }
         if (i % 20 == 19) {
             c.error();
         }

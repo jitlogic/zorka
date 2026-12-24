@@ -353,11 +353,11 @@ class ApiControllerTest {
         assertThat(c.get("filterDefs").get(1).get("description").asString()).isEqualTo("Service");
         assertThat(names(c.get("traceTypes")))
                 .containsExactly("http", "db", "messaging", "rpc", "graphql", "websocket", "job", "async",
-                        "integration", "mail", "startup", "spring", "breaker");
+                        "integration", "mail", "startup", "spring", "breaker", "app");
         JsonNode db = c.get("traceTypes").get("db");
         assertThat(names(db)).containsExactly("component", "render", "icon");
         assertThat(db.get("render").isArray()).isTrue();
-        assertThat(texts(db.get("render"))).containsExactly("db.query.text", "db.operation.name");
+        assertThat(texts(db.get("render"))).containsExactly("db.query.text", "db.operation.name", "app.operation");
     }
 
     // --- admin
