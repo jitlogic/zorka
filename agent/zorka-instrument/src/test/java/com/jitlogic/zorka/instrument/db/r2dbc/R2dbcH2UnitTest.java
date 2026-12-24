@@ -19,6 +19,7 @@ package com.jitlogic.zorka.instrument.db.r2dbc;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -114,5 +115,26 @@ public class R2dbcH2UnitTest extends R2dbcTestBase {
         steps(s, "sql:DELETE FROM a", "execute", "execute-other:DELETE FROM b", "subscribe");
 
         assertEquals("DELETE FROM a", attr(onlySpan(null), "db.query.text"));
+    }
+
+    /** A statement is found again by its client: on one the agent could not remember it has no Span. */
+    @Test
+    public void aStatementOnAClientThatFindsNoPlaceIsCounted() {
+        restartLimited(1);
+        List<Object> held = new ArrayList<Object>();
+        held.add(open("h2"));
+        steps(held.get(0), "execute-other:DELETE FROM a");
+        collect(); // that statement, but not its connection and client
+        Object s = open("h2");
+        steps(s, "sql:DELETE FROM b"); // there is room for it: a refused one would not get as far as its client
+        long before = overflow();
+
+        steps(s, "execute");
+        assertEquals(1, overflow() - before);
+        steps(s, "subscribe");
+
+        assertEquals(0, spans().size());
+        assertEquals(0, calls());
+        assertEquals(1, held.size());
     }
 }

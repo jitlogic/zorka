@@ -16,7 +16,12 @@
  */
 package com.jitlogic.zorka.instrument.db.r2dbc;
 
+import com.jitlogic.zorka.api.AgentModule;
+import com.jitlogic.zorka.api.ModuleCatalog;
+import com.jitlogic.zorka.api.ModuleContext;
+import com.jitlogic.zorka.api.ProbeGroup;
 import com.jitlogic.zorka.common.ZorkaSubmitter;
+import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
 import com.jitlogic.zorka.common.tracedata.TraceMarker;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
@@ -26,11 +31,15 @@ import com.jitlogic.zorka.core.metrics.StoredMetric;
 import com.jitlogic.zorka.core.spy.MainSubmitter;
 import com.jitlogic.zorka.core.spy.SpyLib;
 import com.jitlogic.zorka.core.spy.TracerLib;
+import com.jitlogic.zorka.instrument.BuiltinModules;
+import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
 import com.jitlogic.zorka.instrument.test.support.TransformingLoader;
 import org.junit.After;
 import org.junit.Before;
 
+import java.lang.ref.ReferenceQueue;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -43,6 +52,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 
 /** Agent with Module {@code db/r2dbc} over the fakes of the drivers, r2dbc-pool and Spring, driven step by step. */
 public abstract class R2dbcTestBase {
@@ -55,21 +65,59 @@ public abstract class R2dbcTestBase {
     protected TransformingLoader app;
     protected final List<TraceRecord> out = Collections.synchronizedList(new ArrayList<TraceRecord>());
 
+    /** Module {@code db/r2dbc} whose maps hold only a few entries. */
+    static final class LimitedModule extends AgentModule {
+
+        final R2dbcSpans spans;
+
+        LimitedModule(ModuleContext ctx, int max) {
+            super(ctx);
+            ProbeGroup group = ctx.group("r2dbc");
+            spans = new R2dbcSpans(ctx, group, ctx.require(TracerModule.class).dtraceEnabled(), max);
+            new R2dbcSpiProbes(ctx, group, spans).register();
+            new SpringR2dbcProbes(ctx, group, spans).register();
+            new PostgresqlProbes(ctx, group, spans).register();
+            new H2Probes(ctx, group, spans).register();
+        }
+    }
+
     @Before
     public void startAgent() {
-        start(true);
+        start(null, true);
     }
 
     /** Restarts the agent, Module {@code metrics} included, with these properties ({@code key, value, …}). */
     protected void restart(boolean tracer, String... props) {
         stopAgent();
-        start(tracer, props);
+        start(null, tracer, props);
     }
 
-    private void start(boolean tracer, String... props) {
+    /** Restarts the agent, with the tracer and {@link LimitedModule}. @return its linking */
+    protected R2dbcSpans restartLimited(int max, String... props) {
+        stopAgent();
+        start(ModuleCatalog.of(
+            ModuleCatalog.entry("db/r2dbc", LimitedModule.class.getName(), ctx -> new LimitedModule(ctx, max)),
+            builtin("tracer"), builtin("metrics")), true, props);
+        return f.module(LimitedModule.class).spans;
+    }
+
+    private static ModuleCatalog.Entry builtin(String id) {
+        for (ModuleCatalog.Entry e : BuiltinModules.catalog().entries()) {
+            if (e.id().equals(id)) {
+                return e;
+            }
+        }
+        throw new AssertionError("no Module " + id);
+    }
+
+    /** @param catalog null for the built-in one */
+    private void start(ModuleCatalog catalog, boolean tracer, String... props) {
         out.clear();
         InstrumentFixture.Builder b = InstrumentFixture.builder().modules("db/r2dbc", "metrics").tracer(tracer).dtrace(tracer)
             .prop("tracer.min.trace.time", "0").prop("tracer.min.method.time", "0");
+        if (catalog != null) {
+            b.catalog(catalog);
+        }
         for (int i = 0; i < props.length; i += 2) {
             b.prop(props[i], props[i + 1]);
         }
@@ -203,6 +251,24 @@ public abstract class R2dbcTestBase {
             }
         }
         return ret;
+    }
+
+    /** One garbage collection, and time for the reference queues: a second one would hide what holds on for longer. */
+    protected static void collect() {
+        ReferenceQueue<Object> queue = new ReferenceQueue<Object>();
+        WeakReference<Object> canary = new WeakReference<Object>(new Object(), queue);
+        System.gc();
+        try {
+            assertSame("the canary is collected", canary, queue.remove(5000));
+            Thread.sleep(50);
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** What found no place, since the JVM started. */
+    protected static long overflow() {
+        return AgentDiagnostics.get(AgentDiagnostics.ASYNC_OVERFLOW);
     }
 
     protected long calls() {

@@ -16,21 +16,24 @@
  */
 package com.jitlogic.zorka.instrument.db.r2dbc;
 
-import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import org.junit.Test;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /** The Async Span of a statement on r2dbc-postgresql. */
@@ -143,77 +146,86 @@ public class R2dbcPostgresqlUnitTest extends R2dbcTestBase {
         }
     }
 
-    /** What the agent remembers must not depend on when the garbage collector runs. */
+    /**
+     * What the agent remembers must not depend on when the garbage collector runs: a request takes with it what it
+     * alone needed, so the maps have room for the second round of requests. They hold here just what a further
+     * subscription needs: three objects of a statement without parameters; one of another, and one more for the
+     * request that runs.
+     */
     @Test
     public void manyFinishedStatementsStillReferredToHaveEachItsSpan() {
-        int n = 6000;
-        for (String[] sql : new String[][] {{"sql:" + SELECT}, {"sql:" + SELECT_ONE, "bind:1"}}) {
-            restart(true);
-            List<Object> held = new ArrayList<Object>();
-            for (int i = 0; i < n; i++) {
-                Object s = open("pg-1.1");
-                held.add(s);
-                steps(s, sql);
-                steps(s, "execute", "subscribe", "ready");
-            }
-
-            assertEquals(n, spans().size());
-            assertEquals(n, calls());
-            assertEquals("what only a request needs is forgotten with it", 0, linking().links());
-            assertTrue("" + linking().executions(), linking().executions() <= (sql.length == 1 ? 3 * n : n));
-            assertEquals(n, held.size());
-        }
-    }
-
-    private R2dbcSpans linking() {
-        return f.module(R2dbcModule.class).spans();
-    }
-
-    @Test
-    public void everyWayARequestEndsForgetsIt() {
+        int n = 20;
         for (String[] end : new String[][] {{"ready"}, {"row", "cancel", "ready"}, {"error:42601", "ready"}, {"lost"}}) {
             for (String[] sql : new String[][] {{"sql:" + SELECT}, {"sql:" + SELECT_ONE, "bind:1"}}) {
-                restart(true);
-                Object s = open("pg-1.1");
-                steps(s, sql);
-                steps(s, "execute", "subscribe");
-                assertTrue(linking().links() > 0);
-                steps(s, end);
-
-                assertEquals(end[0], 0, linking().links());
-                assertEquals(1, spans().size());
+                String which = end[0] + " " + sql[0];
+                restartLimited(sql.length == 1 ? 3 * n : n + 1);
+                long before = overflow();
+                List<Object> held = new ArrayList<Object>();
+                for (int i = 0; i < n; i++) {
+                    Object s = open("pg-1.1");
+                    held.add(s);
+                    steps(s, sql);
+                    steps(s, "execute");
+                }
+                for (int round = 1; round <= 2; round++) {
+                    for (Object s : held) {
+                        steps(s, "subscribe");
+                        steps(s, end);
+                    }
+                    assertEquals(which, round * n, spans().size());
+                    assertEquals(which, round * n, calls());
+                }
+                assertEquals(which, before, overflow());
             }
         }
     }
 
     @Test
-    public void aStatementThatFindsNoPlaceIsCounted() throws Exception {
-        Map<String, Object> rec = new HashMap<String, Object>();
-        R2dbcSpans spans = linking();
-        startExecution(spans, rec, new Object());
-        List<Object> held = new ArrayList<Object>();
-        for (int i = 0; i < R2dbcSpans.MAX; i++) {
-            Object obj = new Object();
-            held.add(obj);
-            spans.assembled(obj);
-        }
-        spans.leave(R2dbcSpans.EXECUTION).process(rec);
-        long before = AgentDiagnostics.get(AgentDiagnostics.ASYNC_OVERFLOW);
+    public void aStatementThatFindsNoPlaceIsCounted() {
+        restartLimited(3);
+        Object held = open("pg-1.1"), refused = open("pg-1.1");
+        steps(held, "sql:" + SELECT, "execute", "subscribe", "ready");
+        assertEquals(1, spans().size());
+        long before = overflow();
 
-        steps(open("pg-1.1"), "sql:" + SELECT, "execute", "subscribe", "ready");
+        steps(refused, "sql:" + SELECT, "execute", "subscribe", "ready");
 
-        assertEquals(0, spans().size());
-        assertTrue(AgentDiagnostics.get(AgentDiagnostics.ASYNC_OVERFLOW) > before);
-        assertEquals(R2dbcSpans.MAX, held.size());
+        assertEquals(1, spans().size());
+        assertEquals(1, calls());
+        assertTrue(overflow() > before);
+        steps(held, "subscribe", "ready");
+        assertEquals("the first is still known", 2, spans().size());
+    }
+
+    /** Each connection and statement refused counts, not only what costs a Span. */
+    @Test
+    public void aRefusedConnectionIsCountedToo() {
+        R2dbcSpans spans = restartLimited(1);
+        spans.driver(madeUpDriver());
+        List<Object> held = Arrays.asList(new Object(), new Object(), new Object(), new Object());
+        Object statement = held.get(1), refused = held.get(3);
+        spans.created(held.get(0), statement, SELECT);
+        long before = overflow();
+
+        spans.created(held.get(2), refused, SELECT);
+
+        assertEquals("the connection and its statement", 2, overflow() - before);
+        assertNotNull(spans.statement(statement));
+        assertNull(spans.statement(refused));
+        assertEquals(4, held.size());
+    }
+
+    private static R2dbcDriver madeUpDriver() {
+        return new R2dbcDriver("java.lang.Object", "postgresql") {
+            @Override
+            void connection(Object connection, Map<String, Object> attrs) {
+            }
+        };
     }
 
     /** Leaves the frame of this thread with an execution of a made-up driver. */
     private static void startExecution(R2dbcSpans spans, Map<String, Object> rec, Object statement) {
-        spans.driver(new R2dbcDriver("java.lang.Object", "postgresql") {
-            @Override
-            void connection(Object connection, Map<String, Object> attrs) {
-            }
-        });
+        spans.driver(madeUpDriver());
         spans.created(new Object(), statement, SELECT);
         spans.execute(rec, statement);
     }
@@ -221,7 +233,7 @@ public class R2dbcPostgresqlUnitTest extends R2dbcTestBase {
     /** Step by step, since the time between the two halves of a begin is too short to hit. */
     @Test
     public void aCancelWhileTheSpanBeginsEndsItWithItsRequest() throws Exception {
-        R2dbcSpans spans = linking();
+        R2dbcSpans spans = restartLimited(10);
         Object statement = new Object(), flux = new Object(), subscriber = new Object(), request = new Object();
         Map<String, Object> rec = new HashMap<String, Object>();
         startExecution(spans, rec, statement);
@@ -240,6 +252,43 @@ public class R2dbcPostgresqlUnitTest extends R2dbcTestBase {
         spans.end().process(end);
 
         onlySpan("cancel");
+    }
+
+    /** The agent alone holds the function here: it must not get lost before the Span has its context, nor stay after. */
+    @Test
+    public void theFunctionIsHeldUntilTheSpanBegins() throws Exception {
+        R2dbcSpans spans = restartLimited(10);
+        Object statement = new Object(), factory = new Object(), subscriber = new Object(), request = new Object();
+        Map<String, Object> rec = new HashMap<String, Object>();
+        WeakReference<Object> function = new WeakReference<Object>(new Object());
+        spans.frame().function = function.get();
+        startExecution(spans, rec, statement);
+        spans.frame().function = null;
+        spans.owned(factory, SELECT);
+        spans.leave(R2dbcSpans.EXECUTION).process(rec);
+        spans.subscribe(rec, factory, subscriber);
+        collect();
+        assertNotNull("not begun yet", function.get());
+
+        Map<String, Object> begin = new HashMap<String, Object>();
+        assertTrue(spans.request(begin, request));
+        assertSame("for the begin", function.get(), begin.get(R2dbcSpans.PARENT));
+        spans.begin().process(begin);
+        spans.opened();
+        begin.clear();
+        spans.leave(R2dbcSpans.LINK).process(rec);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (function.get() != null && System.nanoTime() < deadline) {
+            collect();
+        }
+        assertNull("the Span is still open", function.get());
+        assertEquals(0, spans().size());
+
+        Map<String, Object> end = new HashMap<String, Object>();
+        assertTrue(spans.completed(end, request));
+        spans.end().process(end);
+        onlySpan("complete");
+        assertNotNull(spans.execution(factory));
     }
 
     @Test

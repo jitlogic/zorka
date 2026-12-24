@@ -87,7 +87,12 @@ final class R2dbcSpans {
     /** Record field of what a frame held before the Probe's method; present only when the Probe changed the frame. */
     private static final String SAVED = "R2DBC_SAVED";
 
-    /** Most entries of each map; what does not fit counts in {@code AsyncOverflow}, and its statement has no Span. */
+    /**
+     * Most entries of each map. Whatever does not fit counts in {@code AsyncOverflow}. A refused statement, driver
+     * object or H2 client costs the Span; a refused {@code ResultFunction} only the entity of its Span, whose
+     * {@link #API} is then {@code database_client}; a refused connection nothing, its attributes are read again for
+     * each statement.
+     */
     static final int MAX = 100000;
 
     /** A statement or batch of a driver. Used by one thread at a time, as statements are. */
@@ -126,7 +131,9 @@ final class R2dbcSpans {
         private final List<String> sql;
         private int bindings;
         /** The object with the caller's context, null for none. */
-        private final Object parent;
+        private final WeakReference<Object> parent;
+        /** Never read: keeps {@link #parent} from the garbage collector until {@link #releaseParent}. */
+        private volatile Object pin;
         private final Map<String, Object> spring;
         /** The SQL as the driver sends it, when it differs from the statement's. */
         private volatile String text;
@@ -144,17 +151,17 @@ final class R2dbcSpans {
             this.statement = statement;
             this.sql = new ArrayList<String>(statement.sql);
             this.bindings = statement.bindings;
-            this.parent = parent;
+            this.parent = new WeakReference<Object>(parent);
+            this.pin = parent;
             this.spring = spring;
         }
 
-        Object parent() {
-            return parent;
-        }
-
-        /** @return this execution, as it is now, without its {@link #parent} */
-        Execution withoutParent() {
-            return new Execution(statement, null, spring);
+        /**
+         * From now on the parent stays only as long as the application refers to it, and with it its place in the
+         * tracer's table: this execution may stay for one garbage collection more.
+         */
+        void releaseParent() {
+            pin = null;
         }
 
         boolean isBatch() {
@@ -204,7 +211,7 @@ final class R2dbcSpans {
 
         /** The attributes that do not depend on the SQL. */
         void context(Map<String, Object> rec) {
-            rec.put(PARENT, parent);
+            rec.put(PARENT, parent.get());
             rec.put(DbMetrics.SYSTEM, statement.driver.system());
             rec.putAll(statement.connection);
             rec.putAll(spring);
@@ -312,21 +319,34 @@ final class R2dbcSpans {
     };
 
     /** Attributes of each driver connection. */
-    private final WeakIdentityMap<Map<String, Object>> connections = new WeakIdentityMap<Map<String, Object>>(MAX);
-    private final WeakIdentityMap<StatementInfo> statements = new WeakIdentityMap<StatementInfo>(MAX);
+    private final WeakIdentityMap<Map<String, Object>> connections;
+    private final WeakIdentityMap<StatementInfo> statements;
     /** Attributes of the {@code ResultFunction}s made by an {@code R2dbcEntityTemplate} operation. */
-    private final WeakIdentityMap<Map<String, Object>> functions = new WeakIdentityMap<Map<String, Object>>(MAX);
+    private final WeakIdentityMap<Map<String, Object>> functions;
     /** By objects the driver makes while it assembles or subscribes to an execution. */
-    private final WeakIdentityMap<Execution> executions = new WeakIdentityMap<Execution>(MAX);
+    private final WeakIdentityMap<Execution> executions;
     /** By subscriber or request of the driver. */
-    private final WeakIdentityMap<Link> links = new WeakIdentityMap<Link>(MAX);
+    private final WeakIdentityMap<Link> links;
+    private final int max;
 
-    R2dbcSpans(ModuleContext ctx, ProbeGroup group, boolean dtrace) {
+    /** @param max most entries of each map, {@link #MAX} but in tests */
+    R2dbcSpans(ModuleContext ctx, ProbeGroup group, boolean dtrace, int max) {
         this.spy = ctx.spy();
         this.tracer = ctx.tracer();
         this.metric = DbMetrics.operations(group.metrics());
         this.agentAttrs = ctx.agentAttrs();
         this.dtrace = dtrace;
+        this.max = max;
+        this.connections = new WeakIdentityMap<Map<String, Object>>(max);
+        this.statements = new WeakIdentityMap<StatementInfo>(max);
+        this.functions = new WeakIdentityMap<Map<String, Object>>(max);
+        this.executions = new WeakIdentityMap<Execution>(max);
+        this.links = new WeakIdentityMap<Link>(max);
+    }
+
+    /** @return most entries of a map */
+    int limit() {
+        return max;
     }
 
     /** @return a processor that does the step and goes on */
@@ -367,22 +387,12 @@ final class R2dbcSpans {
     // Statements
 
     /** Remembers a value under a driver's object. @return false when the map is full, which is counted */
-    private static <V> boolean keep(WeakIdentityMap<V> map, Object key, V value) {
+    static <V> boolean keep(WeakIdentityMap<V> map, Object key, V value) {
         if (map.put(key, value)) {
             return true;
         }
         TracerModule.countAsyncOverflow();
         return false;
-    }
-
-    /** @return number of objects known to belong to an execution */
-    int executions() {
-        return executions.size();
-    }
-
-    /** @return number of objects known to belong to a subscription */
-    int links() {
-        return links.size();
     }
 
     void driver(R2dbcDriver driver) {
@@ -404,7 +414,7 @@ final class R2dbcSpans {
         if (attrs == null) {
             attrs = new HashMap<String, Object>();
             driver.connection(connection, attrs);
-            connections.put(connection, attrs);
+            keep(connections, connection, attrs);
         }
         keep(statements, statement, new StatementInfo(driver, attrs, sql));
     }
@@ -431,7 +441,7 @@ final class R2dbcSpans {
     void function(Object function) {
         Map<String, Object> entity = frame().entity;
         if (entity != null) {
-            functions.put(function, entity);
+            keep(functions, function, entity);
         }
     }
 
@@ -521,6 +531,7 @@ final class R2dbcSpans {
         link.key = new WeakReference<Object>(key);
         rec.put(KEY, key);
         execution.attributes(rec);
+        execution.releaseParent(); // the record holds it while the Span begins
         return true;
     }
 

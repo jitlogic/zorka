@@ -19,6 +19,12 @@ package com.jitlogic.zorka.instrument.db.r2dbc;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import org.junit.Test;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
@@ -131,5 +137,61 @@ public class R2dbcSpringUnitTest extends R2dbcTestBase {
         assertEquals("INSERT", attr(span, "db.operation.name"));
         assertNull(attr(span, "spring.data.entity.name"));
         assertEquals("database_client", attr(span, "spring.r2dbc.api"));
+    }
+
+    /** A template operation whose function finds no place loses its entity, not its Span. */
+    @Test
+    public void aRefusedFunctionIsCountedAndCostsOnlyTheEntity() {
+        R2dbcSpans spans = restartLimited(3);
+        List<Object> held = new ArrayList<Object>();
+        Map<String, Object> rec = new HashMap<String, Object>();
+        spans.enter(rec, R2dbcSpans.ENTITY_ATTRS, Collections.<String, Object>singletonMap("a", "b"));
+        for (int i = 0; i < 3; i++) {
+            Object function = new Object();
+            held.add(function);
+            spans.function(function);
+        }
+        spans.frame().entity = null;
+        long before = overflow();
+
+        Object s = open("pg-1.1");
+        steps(s, "select");
+        assertEquals(1, overflow() - before);
+        steps(s, "apply", "subscribe", "ready");
+
+        TraceRecord span = onlySpan("complete");
+        assertEquals("database_client", attr(span, "spring.r2dbc.api"));
+        assertNull(attr(span, "spring.data.entity.name"));
+        assertEquals("nothing else was refused", 1, overflow() - before);
+        assertEquals(3, held.size());
+    }
+
+    /** A finished statement gives its place in the tracer's table back at the first garbage collection, not later. */
+    @Test
+    public void oneCollectionFreesTheHandOffsOfFinishedStatements() {
+        int batch = 60;
+        for (String kind : new String[] {"pg-1.0", "pg-1.1"}) {
+            for (String sql : SQL) {
+                restartLimited(300, "tracer.async.max", "100");
+                long before = overflow();
+                for (int i = 1; i <= 6; i++) {
+                    finishedStatements(kind, sql, batch);
+                    String which = kind + " " + sql + " batch " + i;
+                    assertEquals(which, i * batch, spans().size());
+                    assertEquals(which, i * batch, calls());
+                    collect();
+                }
+                assertEquals(before, overflow());
+            }
+        }
+    }
+
+    /** In a method of its own, so that nothing refers to the sessions afterwards. */
+    private void finishedStatements(String kind, String sql, int n) {
+        for (int i = 0; i < n; i++) {
+            Object s = open(kind);
+            request(() -> steps(s, "fetch:" + sql)); // outside a Span there is nothing to hand off
+            steps(s, "apply", "subscribe", "ready");
+        }
     }
 }

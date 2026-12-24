@@ -28,9 +28,6 @@ import com.jitlogic.zorka.instrument.agent.TracerModule;
  */
 public class R2dbcModule extends AgentModule {
 
-    /** Null without the tracer. */
-    private final R2dbcSpans spans;
-
     public R2dbcModule(ModuleContext ctx) {
         super(ctx);
         ProbeGroup group = ctx.group("r2dbc");
@@ -38,17 +35,12 @@ public class R2dbcModule extends AgentModule {
         TracerModule tm = ctx.require(TracerModule.class);
         if (!tm.traceEnabled()) {
             ctx.log().info("R2DBC statement Probes need the tracer (tracer = yes): only the pool gauges are registered.");
-            spans = null;
             return;
         }
-        spans = new R2dbcSpans(ctx, group, tm.dtraceEnabled());
+        R2dbcSpans spans = new R2dbcSpans(ctx, group, tm.dtraceEnabled(), R2dbcSpans.MAX);
         new R2dbcSpiProbes(ctx, group, spans).register();
         new SpringR2dbcProbes(ctx, group, spans).register();
         new PostgresqlProbes(ctx, group, spans).register();
         new H2Probes(ctx, group, spans).register();
-    }
-
-    R2dbcSpans spans() {
-        return spans;
     }
 }
