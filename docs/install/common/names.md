@@ -117,6 +117,8 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `stream.binding.name`: the name of the Spring Cloud Stream binding a message goes through (`kafkaIn-in-0`, an output binding of `StreamBridge`), not the name of its destination: on the consumer Span of a message a binder delivers and on the `integration` Span of the binder's outbound handler (see `cloud`).
 
+* `gateway.route.id`: the id of the Spring Cloud Gateway route that matched a request, on its `http` server Span, and the label of `gateway.route.request.duration` (see `cloud`). It is no URI template, so it is never `http.route`.
+
 * `messaging.message.body`: the text of a message, captured with `jms.fetch.text`.
 
 * `messaging.jms.message.timestamp`: JMS: the time the message was handed to the provider (`JMSTimestamp`).
@@ -413,6 +415,8 @@ own and are not listed here.
 
 * `integration.gateway.timeouts`: the number of calls of Spring Integration gateways without a reply in time (`{timeout}`), by `integration.endpoint` (a counter; Zabbix family `integration.gateway`).
 
+* `gateway.route.request.duration`: the duration in seconds of the requests that matched a route of Spring Cloud Gateway (WebFlux or Server MVC), the whole server request as in `http.server.request.duration`, by `gateway.route.id` (Zabbix family `gateway.route`).
+
 * `mail.client.operation.duration`: the duration in seconds of outgoing mail sends (the outermost call of Spring's `MailSender` or of `Transport`), by `server.address` (absent when unknown) and `error.type` (the class of the thrown exception; Zabbix family `mail.client`).
 
 * `http.server.stream.duration`: the duration in seconds of streaming server responses, from the start of the stream to the request's terminal event, by `http.request.method`, `http.route` (`(unmatched)` without one) and `http.response.stream.close` (Zabbix family `http.server.stream`). Streaming requests are not in `http.server.request.duration`.
@@ -636,6 +640,8 @@ own and are not listed here.
 * `integration.poll`: `integration.poll.count[<endpoint>,empty|messages]` (metric `integration.poll.count`) and `integration.poll.discovery` (macros `{#ENDPOINT}`, `{#RESULT}`); template `zorka_integration.yaml`.
 
 * `integration.gateway`: `integration.gateway.count[<endpoint>]` (metric `integration.gateway.timeouts`) and `integration.gateway.discovery` (macro `{#ENDPOINT}`); template `zorka_integration.yaml`.
+
+* `gateway.route`: keys of `gateway.route.request.duration`: `gateway.route.calls|errors|time|max|avg1|avg5|avg15|threads[<route id>]` and `gateway.route.discovery` (macro `{#ID}`); template `zorka_cloud.yaml`.
 
 * `mail.client`: keys of `mail.client.operation.duration`: `mail.client.calls|errors|time|max|avg1|avg5|avg15|threads[<address>]` and `mail.client.discovery` (macro `{#ADDRESS}`); template `zorka_mail.yaml`.
 

@@ -2,6 +2,7 @@ group cloud optional=no enabled=yes
 group http.client optional=no enabled=yes
 group http.server optional=no enabled=yes
 group integration optional=no enabled=yes
+metric call gateway.route.request.duration unit=s zabbix=gateway.route labels=gateway.route.id group=cloud
 metric call http.client.request.duration unit=s zabbix=http.client labels=http.request.method,server.address,http.response.status_code group=http.client
 metric call http.server.request.duration unit=s zabbix=http.server labels=http.request.method,http.route,http.response.status_code group=http.server
 metric call http.server.stream.duration unit=s zabbix=http.server.stream labels=http.request.method,http.route,http.response.stream.close group=http.server
@@ -21,6 +22,23 @@ sdef FEIGN_CLIENT probe ERROR SpyReturnProbe(EX)
 sdef FEIGN_CLIENT probe ERROR SpyTimeProbe(T2)
 sdef FEIGN_CLIENT probe RETURN SpyReturnProbe(FEIGN_RSP)
 sdef FEIGN_CLIENT probe RETURN SpyTimeProbe(T2)
+sdef GATEWAY_MVC_ROUTE chain RETURN: custom
+sdef GATEWAY_MVC_ROUTE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef GATEWAY_MVC_ROUTE group cloud
+sdef GATEWAY_MVC_ROUTE match 500: org.springframework.cloud.gateway.server.mvc.handler.GatewayDelegatingRouterFunction/route  (Lorg/springframework/web/servlet/function/ServerRequest;)Ljava/util/Optional;, [a=0x0000,f=0x0019]
+sdef GATEWAY_MVC_ROUTE probe ENTER SpyTimeProbe(T1)
+sdef GATEWAY_MVC_ROUTE probe ERROR SpyTimeProbe(T2)
+sdef GATEWAY_MVC_ROUTE probe RETURN SpyArgProbe(THIS, 0)
+sdef GATEWAY_MVC_ROUTE probe RETURN SpyReturnProbe(RET)
+sdef GATEWAY_MVC_ROUTE probe RETURN SpyTimeProbe(T2)
+sdef GATEWAY_WEBFLUX_ROUTE chain ENTER: custom
+sdef GATEWAY_WEBFLUX_ROUTE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef GATEWAY_WEBFLUX_ROUTE group cloud
+sdef GATEWAY_WEBFLUX_ROUTE match 500: org.springframework.cloud.gateway.handler.FilteringWebHandler/handle  (Lorg/springframework/web/server/ServerWebExchange;)**, [a=0x0000,f=0x0019]
+sdef GATEWAY_WEBFLUX_ROUTE probe ENTER SpyArgProbe(EXCHANGE, 1)
+sdef GATEWAY_WEBFLUX_ROUTE probe ENTER SpyTimeProbe(T1)
+sdef GATEWAY_WEBFLUX_ROUTE probe ERROR SpyTimeProbe(T2)
+sdef GATEWAY_WEBFLUX_ROUTE probe RETURN SpyTimeProbe(T2)
 sdef SERVLET_HTTP chain ENTER: custom | custom
 sdef SERVLET_HTTP chain ERROR: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
 sdef SERVLET_HTTP chain RETURN: StringFormatProcessor{dstField="STATUS", expr="${RESP.status}", len=-1}
@@ -92,5 +110,6 @@ tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
 tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
 trigger feign
+trigger org.springframework.cloud.gateway
 trigger org.springframework.cloud.openfeign
 trigger org.springframework.cloud.stream

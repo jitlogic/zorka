@@ -300,9 +300,10 @@ rollback counts of each step, and job and step metrics (Probe Group `jobs`); Mod
 duration of each health contributor, as metrics (Probe Group `spring.lifecycle`); Module Trigger:
 `org.springframework.boot`; options: [spring.lifecycle](../probes/spring.lifecycle.md);
 
-* `spring/cloud` - Spring Cloud: OpenFeign client calls as `http` client Spans that name the Feign interface method, and
-the Spring Cloud Stream binding name on consumer and outbound handler Spans (Probe Group `cloud`), creates `http`; Module
-Triggers: `feign`, `org.springframework.cloud.openfeign`, `org.springframework.cloud.stream`;
+* `spring/cloud` - Spring Cloud: OpenFeign client calls as `http` client Spans that name the Feign interface method,
+the Spring Cloud Gateway route id on server Spans with a request metric per route, and the Spring Cloud Stream binding
+name on consumer and outbound handler Spans (Probe Group `cloud`), creates `http`; Module Triggers: `feign`,
+`org.springframework.cloud.openfeign`, `org.springframework.cloud.stream`, `org.springframework.cloud.gateway`;
 options: [cloud](../probes/cloud.md);
 
 * `spring/integration` - Spring Integration: message handlers, message-driven inbound adapters and gateways, pollers and

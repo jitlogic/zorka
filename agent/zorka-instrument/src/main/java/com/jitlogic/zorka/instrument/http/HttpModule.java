@@ -829,6 +829,27 @@ public class HttpModule extends AgentModule {
         }
     }
 
+    /** {@link #serverMetric(Object, CallMetric, String...)} for the request bound to the calling thread. */
+    public void serverMetric(CallMetric metric, String... labelValues) {
+        metric(boundServer.get(), metric, labelValues);
+    }
+
+    /**
+     * Registers one extra call metric on the open request under {@code key} (else the thread's); nothing without one.
+     * The request's terminal event records it once, whatever {@code http.stats} says and also for a streaming
+     * response: with the duration of the whole request and its {@code error.type}. A later call for the same request
+     * replaces the earlier one; an expired request records nothing.
+     */
+    public void serverMetric(Object key, CallMetric metric, String... labelValues) {
+        metric(request(key), metric, labelValues);
+    }
+
+    private static void metric(ServerRequest r, CallMetric metric, String[] labelValues) {
+        if (r != null && metric != null && !r.isClaimed()) {
+            r.metric = new ServerRequest.Metric(metric, labelValues);
+        }
+    }
+
     /** @return sets the route template ({@code http.route}) of the thread's request from {@code srcField} */
     public SpyProcessor serverRoute(final String srcField) {
         return rec -> {
@@ -1265,7 +1286,8 @@ public class HttpModule extends AgentModule {
 
     /**
      * The terminal event, once per request: status, error, keys, active requests and the request metric, or for a
-     * streaming response the stream attributes and the stream metric instead.
+     * streaming response the stream attributes and the stream metric instead; then the metric registered through
+     * {@link #serverMetric}, if any.
      *
      * @param outcome how an async request ended ({@code complete}, {@code timeout}, {@code abort}, {@code error});
      *                null: the {@value #ASYNC_OUTCOME} attribute set already, if any
@@ -1307,16 +1329,25 @@ public class HttpModule extends AgentModule {
             registry.remove(r);
         }
         activeRequests.decrement();
+        long duration = System.nanoTime() - r.start;
         HttpStream stream = r.stream;
         if (stream != null) {
             endStream(r, stream, errorType, outcome);
         } else if (serverDuration != null) {
-            serverDuration.record(System.nanoTime() - r.start, errorType, normMethod(r.method),
+            serverDuration.record(duration, errorType, normMethod(r.method),
                 r.route != null ? r.route : UNMATCHED_ROUTE, st);
         }
         if (rec != null && errorType != null) {
             rec.put(Spy.ERROR_TYPE, errorType);
             markRecordError.process(rec);
+        }
+        ServerRequest.Metric metric = r.metric;
+        if (metric != null) {
+            try {
+                metric.metric.record(duration, errorType, metric.labelValues);
+            } catch (RuntimeException e) {
+                // the metric of another Module never stops the end of the request
+            }
         }
         return true;
     }

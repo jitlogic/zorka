@@ -17,6 +17,8 @@
 
 package com.jitlogic.zorka.instrument.http;
 
+import com.jitlogic.zorka.api.CallMetric;
+
 import java.lang.ref.WeakReference;
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
@@ -70,6 +72,8 @@ final class ServerRequest extends RegistryEntry {
     volatile boolean aborted;
     /** Kept open past a first dispatch that threw, for the container's error dispatch (no async request). */
     volatile boolean errorPending;
+    /** Extra call metric the terminal event records ({@code HttpModule.serverMetric}); null when none. */
+    volatile Metric metric;
     private volatile WeakReference<Object> asyncKey;
     /** Stream state of a streaming response (STREAMING); null for an ordinary response. */
     volatile HttpStream stream;
@@ -86,6 +90,17 @@ final class ServerRequest extends RegistryEntry {
      * which no container redispatches (Decision 14).
      */
     volatile boolean containerAsync;
+
+    /** A call metric with its label values: one object, so a replacement is seen whole. */
+    static final class Metric {
+        final CallMetric metric;
+        final String[] labelValues;
+
+        Metric(CallMetric metric, String[] labelValues) {
+            this.metric = metric;
+            this.labelValues = labelValues;
+        }
+    }
 
     ServerRequest(long start, String method, boolean traced) {
         this.start = start;

@@ -1,0 +1,218 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix family gateway.route (Probe Group cloud).
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: fe5339a82564461e9b2724d040e748dd
+    template: Zorka cloud
+    name: Zorka cloud
+    description: 'Spring Cloud Gateway routes: Zabbix family gateway.route. Passive checks: link either this template or "Zorka cloud active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 01f69ae22c874e1088c287d2aff4f5c7
+      name: gateway.route calls
+      key: gateway.route.calls[]
+      history: 10d
+    - uuid: a9cea90b509a47f7a513d2a199a0f983
+      name: gateway.route errors
+      key: gateway.route.errors[]
+      history: 10d
+    - uuid: 38d5ee421e9f4dceaf1463d840a8a3ca
+      name: gateway.route total time
+      key: gateway.route.time[]
+      history: 10d
+      units: ms
+    - uuid: fc447cfd23184000bcd7cf8f8a0417e1
+      name: gateway.route max time
+      key: gateway.route.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: a50a7c5805f34215b8b0e64a24adebae
+      name: gateway.route average time (1 min)
+      key: gateway.route.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: d596166df84b4abc850ac6fbf76b60d1
+      name: gateway.route average time (5 min)
+      key: gateway.route.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 6a644c37cfc342b391ab1e8cc3d40031
+      name: gateway.route average time (15 min)
+      key: gateway.route.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 3244e253b38a4e5b9e647ba1d9f2ce1d
+      name: gateway.route peak threads
+      key: gateway.route.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: a5fc62b8067b41cb93e36b50576b7c43
+      name: gateway.route discovery
+      key: gateway.route.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of gateway.route: gateway.route.id.'
+      item_prototypes:
+      - uuid: 5c9bb6a35f8e4b33b1b17eb6acf84514
+        name: gateway.route calls {#ID}
+        key: gateway.route.calls[{#ID}]
+        history: 10d
+      - uuid: c1fcca22ee6643ba97c59c51b2492d8f
+        name: gateway.route errors {#ID}
+        key: gateway.route.errors[{#ID}]
+        history: 10d
+      - uuid: cb91910e6c124e39b1e291d5f0817522
+        name: gateway.route total time {#ID}
+        key: gateway.route.time[{#ID}]
+        history: 10d
+        units: ms
+      - uuid: c15484271d2c486cae2b1bcbb3018b82
+        name: gateway.route max time {#ID}
+        key: gateway.route.max[{#ID}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: e777ec804fea4666be968385846f0989
+        name: gateway.route average time (1 min) {#ID}
+        key: gateway.route.avg1[{#ID}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 9b82e687963848619f3aaa8a9aa750ee
+        name: gateway.route average time (5 min) {#ID}
+        key: gateway.route.avg5[{#ID}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 4d8eef574cf84fa09d2d53db15f6649f
+        name: gateway.route average time (15 min) {#ID}
+        key: gateway.route.avg15[{#ID}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 902f221a134045faa5a8a23e10192b2e
+        name: gateway.route peak threads {#ID}
+        key: gateway.route.threads[{#ID}]
+        history: 10d
+  - uuid: 304bfea9d6bf4c549cd2f2186a2b2f30
+    template: Zorka cloud active
+    name: Zorka cloud active
+    description: 'Spring Cloud Gateway routes: Zabbix family gateway.route. Active checks: link either this template or "Zorka cloud", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: b8906a0d342548b49852d1b062875b80
+      name: gateway.route calls
+      type: ZABBIX_ACTIVE
+      key: gateway.route.calls[]
+      history: 10d
+    - uuid: 18684ae3ee5042339215732f059b4fa0
+      name: gateway.route errors
+      type: ZABBIX_ACTIVE
+      key: gateway.route.errors[]
+      history: 10d
+    - uuid: 378342ea28f048bc81d41fef3db90829
+      name: gateway.route total time
+      type: ZABBIX_ACTIVE
+      key: gateway.route.time[]
+      history: 10d
+      units: ms
+    - uuid: 85386d4258214e7baf8fe849f3868462
+      name: gateway.route max time
+      type: ZABBIX_ACTIVE
+      key: gateway.route.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: e7f97807738f409b88d007d7a17deff3
+      name: gateway.route average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: gateway.route.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: c006e15857924e9faab34b6efd15c741
+      name: gateway.route average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: gateway.route.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: a07f928fa049492fbc49a862574800f3
+      name: gateway.route average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: gateway.route.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: f6d2ba901281499d8a69afd10a0b0f29
+      name: gateway.route peak threads
+      type: ZABBIX_ACTIVE
+      key: gateway.route.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: be168458a1414564bee840fc0b87a36c
+      name: gateway.route discovery
+      type: ZABBIX_ACTIVE
+      key: gateway.route.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of gateway.route: gateway.route.id.'
+      item_prototypes:
+      - uuid: 560912fa432b442da8605a5b8d5f366e
+        name: gateway.route calls {#ID}
+        type: ZABBIX_ACTIVE
+        key: gateway.route.calls[{#ID}]
+        history: 10d
+      - uuid: af7c837e610e4341acb185144c523348
+        name: gateway.route errors {#ID}
+        type: ZABBIX_ACTIVE
+        key: gateway.route.errors[{#ID}]
+        history: 10d
+      - uuid: d2b9bc1a322846f7a68af097a3d9cd9e
+        name: gateway.route total time {#ID}
+        type: ZABBIX_ACTIVE
+        key: gateway.route.time[{#ID}]
+        history: 10d
+        units: ms
+      - uuid: 73ceef86b5db4ab1b0c769ef9231bc4c
+        name: gateway.route max time {#ID}
+        type: ZABBIX_ACTIVE
+        key: gateway.route.max[{#ID}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: a446eb13f71d4769964771ef59720d05
+        name: gateway.route average time (1 min) {#ID}
+        type: ZABBIX_ACTIVE
+        key: gateway.route.avg1[{#ID}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 2b711b1e34244c1c978f29839634854c
+        name: gateway.route average time (5 min) {#ID}
+        type: ZABBIX_ACTIVE
+        key: gateway.route.avg5[{#ID}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: fb363a13707640b4b504b579cfede865
+        name: gateway.route average time (15 min) {#ID}
+        type: ZABBIX_ACTIVE
+        key: gateway.route.avg15[{#ID}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 6645f9b7e63745db857eed71c483f608
+        name: gateway.route peak threads {#ID}
+        type: ZABBIX_ACTIVE
+        key: gateway.route.threads[{#ID}]
+        history: 10d

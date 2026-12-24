@@ -1,7 +1,9 @@
 package com.example.webflux;
 
+import org.springframework.cloud.gateway.handler.FilteringWebHandler;
 import org.springframework.web.reactive.HandlerAdapter;
 import org.springframework.web.server.ServerWebExchange;
+import org.springframework.web.server.ServerWebExchangeDecorator;
 import org.springframework.web.server.WebHandler;
 
 import java.util.Map;
@@ -10,11 +12,28 @@ import java.util.Map;
  * Like Spring's {@code DispatcherHandler}: maps the path (one route given by the scenario, {@code {id}} the last
  * segment), puts the best matching pattern into the exchange ({@code PathPattern} for annotated endpoints, a
  * {@code String} for functional ones, as {@code RouterFunctionMapping} does), then runs the handler adapter; no
- * match is a 404 {@link StatusException}.
+ * match is a 404 {@link StatusException}. With {@code gateway} in the scenario it is Spring Cloud Gateway's mapping
+ * instead: the matched route ({@code gatewayRoute}, none when missing) goes into the exchange, no pattern does, and
+ * Gateway's handler gets a mutated exchange ({@code gatewayHostile}: its attributes cannot be read) and returns
+ * {@code gateway}.
  */
 public final class FakeDispatcher implements WebHandler {
 
     static final String BEST_MATCHING_PATTERN = "org.springframework.web.reactive.HandlerMapping.bestMatchingPattern";
+
+    static final String GATEWAY_ROUTE = "org.springframework.cloud.gateway.support.ServerWebExchangeUtils.gatewayRoute";
+
+    /** An exchange whose attributes cannot be read. */
+    private static final class HostileExchange extends ServerWebExchangeDecorator {
+        HostileExchange(ServerWebExchange delegate) {
+            super(delegate);
+        }
+
+        @Override
+        public <T> T getAttribute(String name) {
+            throw new IllegalStateException("getAttribute");
+        }
+    }
 
     private final Map<String, Object> spec;
     private final Map<String, Object> result;
@@ -28,6 +47,9 @@ public final class FakeDispatcher implements WebHandler {
     @Override
     public Object handle(ServerWebExchange exchange) {
         result.put("exchange", exchange);
+        if (spec.get("gateway") != null) {
+            return gateway(exchange);
+        }
         String route = (String) spec.get("route");
         String path = exchange.getRequest().getPath();
         String prefix = route != null ? route.substring(0, route.lastIndexOf('/') + 1) : null;
@@ -48,6 +70,17 @@ public final class FakeDispatcher implements WebHandler {
                 : new FakeHandlerMethod(new ItemsController(result), "item");
         }
         Object body = adapter.handle(exchange, handler);
+        result.put("body", body);
+        return body;
+    }
+
+    private Object gateway(ServerWebExchange exchange) {
+        if (spec.get("gatewayRoute") != null) {
+            exchange.getAttributes().put(GATEWAY_ROUTE, spec.get("gatewayRoute"));
+        }
+        Object body = new FilteringWebHandler(spec.get("gateway")).handle(
+            Boolean.TRUE.equals(spec.get("gatewayHostile")) ? new HostileExchange(exchange)
+                : new Actions.Mutated(exchange));
         result.put("body", body);
         return body;
     }

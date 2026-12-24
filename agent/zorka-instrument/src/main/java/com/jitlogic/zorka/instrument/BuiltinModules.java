@@ -173,7 +173,7 @@ public final class BuiltinModules {
             ModuleCatalog.entry("soap", "com.jitlogic.zorka.instrument.soap.SoapModule", ctx -> new SoapModule(ctx)),
             ModuleCatalog.entry("spring/async", "com.jitlogic.zorka.instrument.spring.async.AsyncModule", ctx -> new AsyncModule(ctx), "org.springframework.aop.interceptor", "org.springframework.scheduling.concurrent", "org.springframework.core.task"),
             ModuleCatalog.entry("spring/batch", "com.jitlogic.zorka.instrument.spring.batch.BatchModule", ctx -> new BatchModule(ctx), "org.springframework.batch"),
-            ModuleCatalog.entry("spring/cloud", "com.jitlogic.zorka.instrument.spring.cloud.CloudModule", ctx -> new CloudModule(ctx), "feign", "org.springframework.cloud.openfeign", "org.springframework.cloud.stream"),
+            ModuleCatalog.entry("spring/cloud", "com.jitlogic.zorka.instrument.spring.cloud.CloudModule", ctx -> new CloudModule(ctx), "feign", "org.springframework.cloud.openfeign", "org.springframework.cloud.stream", "org.springframework.cloud.gateway"),
             ModuleCatalog.entry("spring/integration", "com.jitlogic.zorka.instrument.spring.integration.IntegrationModule", ctx -> new IntegrationModule(ctx), "org.springframework.integration"),
             ModuleCatalog.entry("spring/lifecycle", "com.jitlogic.zorka.instrument.spring.lifecycle.SpringLifecycleModule", ctx -> new SpringLifecycleModule(ctx), "org.springframework.boot"),
             ModuleCatalog.entry("spring/resilience", "com.jitlogic.zorka.instrument.spring.resilience.SpringResilienceModule", ctx -> new SpringResilienceModule(ctx), "org.springframework.retry", "org.springframework.core.retry", "org.springframework.resilience"),

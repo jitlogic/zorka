@@ -24,9 +24,10 @@ import com.jitlogic.zorka.instrument.http.HttpModule;
 
 /**
  * Spring Cloud (Module {@code spring/cloud}, Probe Group {@code cloud}), one Probe class per library: every call of an
- * OpenFeign client is an {@code http} client Span that names the Feign interface method ({@link FeignProbes}), and the
- * Spans of messages that go through a Spring Cloud Stream binder name the binding ({@link StreamProbes}, only with the
- * tracer on).
+ * OpenFeign client is an {@code http} client Span that names the Feign interface method ({@link FeignProbes}), the
+ * server Span of a request through Spring Cloud Gateway names the route, which has a call metric
+ * ({@link GatewayProbes}), and the Spans of messages that go through a Spring Cloud Stream binder name the binding
+ * ({@link StreamProbes}, only with the tracer on).
  */
 public class CloudModule extends AgentModule {
 
@@ -36,6 +37,7 @@ public class CloudModule extends AgentModule {
         TracerModule tm = ctx.require(TracerModule.class);
         ProbeGroup group = ctx.group("cloud");
         new FeignProbes(ctx, http).register(group);
+        new GatewayProbes(ctx, http).register(group);
         if (tm.traceEnabled()) {
             // the producer attribute belongs on the Span that Spring Integration's Module begins for the handler
             new StreamProbes(ctx).register(group, ctx.group("integration").enabled());

@@ -34,7 +34,8 @@ public abstract class WebFluxTestBase {
     static final String[] PREFIXES = {"reactor.", "io.netty.", "org.springframework.web.server.",
         "org.springframework.web.reactive.", "org.springframework.http.server.", "com.example.webflux.",
         "com.example.http.ExtCalls", "com.example.http.TestServlet", "org.springframework.http.codec.",
-        "org.springframework.core.codec.", "org.springframework.http.ReactiveHttp"};
+        "org.springframework.core.codec.", "org.springframework.http.ReactiveHttp",
+        "org.springframework.cloud.gateway.handler."};
     static final String APP = "com.example.webflux.WebFluxScenarios";
 
     protected InstrumentFixture f;

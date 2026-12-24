@@ -205,6 +205,9 @@ Zorka 3.0.0 (unreleased)
 * Probe Group `cloud` adds the Spring Cloud Stream binding name (Stream 4.0.5 to 5.1.1, Kafka and Rabbit binders) as
   `stream.binding.name` to the consumer Span of a delivered message and to the `integration` Span of the binder's
   outbound handler;
+* Probe Group `cloud` adds the route of Spring Cloud Gateway (WebFlux 4.0.9 to 5.1.1, Server MVC 4.1.9 to 5.1.1) as
+  `gateway.route.id` to the server Span of the request, the metric `gateway.route.request.duration` by route id and the
+  Zabbix template `zorka_cloud.yaml`;
 * new Module `db/cassandra` with Probe Group `cassandra` (key `cassandra.instrument`, default yes): every CQL request of the
   Cassandra java-driver 4.15 to 4.19 (sync, async, reactive) is one `db` Span and one call of
   `db.client.operation.duration`, with the Spring Data Cassandra template method in `spring.data.operation`; bind values

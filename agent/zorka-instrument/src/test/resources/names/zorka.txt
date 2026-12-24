@@ -51,6 +51,7 @@ integration.redelivery.count
 integration.component.type
 integration.poll.result
 stream.binding.name
+gateway.route.id
 messaging.message.body
 messaging.jms.message.timestamp
 messaging.jms.message.delivery_mode
@@ -199,6 +200,7 @@ integration.route.duration
 integration.handler.duration
 integration.poll.count
 integration.gateway.timeouts
+gateway.route.request.duration
 mail.client.operation.duration
 http.server.stream.duration
 websocket.server.active_sessions
@@ -314,6 +316,7 @@ integration.route
 integration.handler
 integration.poll
 integration.gateway
+gateway.route
 mail.client
 messaging.pulsar.nacked
 messaging.pulsar.redelivered
