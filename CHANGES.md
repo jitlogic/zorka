@@ -270,6 +270,10 @@ Zorka 3.0.0 (unreleased)
   `spring.tx.completion.duration` of the commits and rollbacks of Spring's transaction managers, and
   `spring.tx.outcome` and `spring.tx.rollback_cause` on the Span a transaction ends in; new Zabbix template
   `zorka_spring_tx.yaml`;
+* new Module `mail` with Probe Group `mail` (key `mail.instrument`, default yes): every outgoing send through Spring's
+  `MailSender`/`JavaMailSender` or `Transport` of Jakarta Mail and Java Mail is one `mail` Span with the SMTP server and
+  the message count, and one call of `mail.client.operation.duration` per server; addresses, subjects and content are
+  never read; new Zabbix template `zorka_mail.yaml`;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

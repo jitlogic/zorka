@@ -1,0 +1,218 @@
+# Zorka agent templates for Zabbix 7.0: Zabbix family mail.client (Probe Group mail).
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    name: Templates/Applications
+  templates:
+  - uuid: b15fd4fb11fc4a3b9d46293faa214fd7
+    template: Zorka mail
+    name: Zorka mail
+    description: 'Outgoing mail per SMTP server: Zabbix family mail.client. Passive checks: link either this template or "Zorka mail active", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: b32d58e2a20b4dc7a856f4a55ab0ecd1
+      name: mail.client calls
+      key: mail.client.calls[]
+      history: 10d
+    - uuid: a2876d67ac1b4072ae170e9243353a28
+      name: mail.client errors
+      key: mail.client.errors[]
+      history: 10d
+    - uuid: 2289d557d9b74d01b8848978c20d8518
+      name: mail.client total time
+      key: mail.client.time[]
+      history: 10d
+      units: ms
+    - uuid: 4a4932b5dcd04e0aaa0864d1147c77f8
+      name: mail.client max time
+      key: mail.client.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: f21fdd3e73814bc6bd7fb479cff6909f
+      name: mail.client average time (1 min)
+      key: mail.client.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 8130406f2e8741bcb253b1cd5589243c
+      name: mail.client average time (5 min)
+      key: mail.client.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: bc64fca56a6f43198e4b2e0be671d970
+      name: mail.client average time (15 min)
+      key: mail.client.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 0e88525e1cd04d1b854ba47f12e08bb5
+      name: mail.client peak threads
+      key: mail.client.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: cc42c286cd9e4e9dadb9bf33ba16b30d
+      name: mail.client discovery
+      key: mail.client.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of mail.client: server.address.'
+      item_prototypes:
+      - uuid: 1f47203aba1f4b45a2362b3afc2eead5
+        name: mail.client calls {#ADDRESS}
+        key: mail.client.calls[{#ADDRESS}]
+        history: 10d
+      - uuid: 341af435e3a14b7ba49779b3a50aa4ed
+        name: mail.client errors {#ADDRESS}
+        key: mail.client.errors[{#ADDRESS}]
+        history: 10d
+      - uuid: c38b357539e7425f82cf3393a1d6a163
+        name: mail.client total time {#ADDRESS}
+        key: mail.client.time[{#ADDRESS}]
+        history: 10d
+        units: ms
+      - uuid: 314cb369596c4bc8bb8ea39339a1faa0
+        name: mail.client max time {#ADDRESS}
+        key: mail.client.max[{#ADDRESS}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 18885b9f4d6444fca5811f4f1b3f3382
+        name: mail.client average time (1 min) {#ADDRESS}
+        key: mail.client.avg1[{#ADDRESS}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: df9605d64fc044a1980bff1d33511061
+        name: mail.client average time (5 min) {#ADDRESS}
+        key: mail.client.avg5[{#ADDRESS}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 5ed187a5c24547db8e4a512600057f69
+        name: mail.client average time (15 min) {#ADDRESS}
+        key: mail.client.avg15[{#ADDRESS}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: b1ca4e607efd4da9b8c35127c496548a
+        name: mail.client peak threads {#ADDRESS}
+        key: mail.client.threads[{#ADDRESS}]
+        history: 10d
+  - uuid: 79504f937f434bd7a8ed7208d464c8f2
+    template: Zorka mail active
+    name: Zorka mail active
+    description: 'Outgoing mail per SMTP server: Zabbix family mail.client. Active checks: link either this template or "Zorka mail", never both.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 331858d4f7714aaa8004bac76fdd8df3
+      name: mail.client calls
+      type: ZABBIX_ACTIVE
+      key: mail.client.calls[]
+      history: 10d
+    - uuid: 11995bc6bdda4a2bad71420448bb5c67
+      name: mail.client errors
+      type: ZABBIX_ACTIVE
+      key: mail.client.errors[]
+      history: 10d
+    - uuid: e29937b15f3b470c8893135a25b2f5f5
+      name: mail.client total time
+      type: ZABBIX_ACTIVE
+      key: mail.client.time[]
+      history: 10d
+      units: ms
+    - uuid: 7da908d8fac943b98d1738c3a61418b9
+      name: mail.client max time
+      type: ZABBIX_ACTIVE
+      key: mail.client.max[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: d8ac7e7ed75448c485be311e15be4f05
+      name: mail.client average time (1 min)
+      type: ZABBIX_ACTIVE
+      key: mail.client.avg1[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 4fb60a376a6f484fbc1ecfddabaee528
+      name: mail.client average time (5 min)
+      type: ZABBIX_ACTIVE
+      key: mail.client.avg5[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: ca37897e18e545b3b1a35d23a05f7d5a
+      name: mail.client average time (15 min)
+      type: ZABBIX_ACTIVE
+      key: mail.client.avg15[]
+      history: 10d
+      value_type: FLOAT
+      units: ms
+    - uuid: 3df0cb4d671d4d33a97f257928ba4885
+      name: mail.client peak threads
+      type: ZABBIX_ACTIVE
+      key: mail.client.threads[]
+      history: 10d
+    discovery_rules:
+    - uuid: 488089abae274ba38c763ecfab7f711c
+      name: mail.client discovery
+      type: ZABBIX_ACTIVE
+      key: mail.client.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of mail.client: server.address.'
+      item_prototypes:
+      - uuid: 3ec3fa91db0b449cb1d0e9df88cc5bc0
+        name: mail.client calls {#ADDRESS}
+        type: ZABBIX_ACTIVE
+        key: mail.client.calls[{#ADDRESS}]
+        history: 10d
+      - uuid: 1271f582872249bb8e0bb49cd1199d3a
+        name: mail.client errors {#ADDRESS}
+        type: ZABBIX_ACTIVE
+        key: mail.client.errors[{#ADDRESS}]
+        history: 10d
+      - uuid: 3a51cf55d7d04afa9355dbe6f67fba54
+        name: mail.client total time {#ADDRESS}
+        type: ZABBIX_ACTIVE
+        key: mail.client.time[{#ADDRESS}]
+        history: 10d
+        units: ms
+      - uuid: 712ba71dcec54d7fa0cb06329cd9ce8d
+        name: mail.client max time {#ADDRESS}
+        type: ZABBIX_ACTIVE
+        key: mail.client.max[{#ADDRESS}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: d9ea461081824ffd9e9c4acc721cdc0a
+        name: mail.client average time (1 min) {#ADDRESS}
+        type: ZABBIX_ACTIVE
+        key: mail.client.avg1[{#ADDRESS}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 0b80aa1b3337498b99286bed70f799aa
+        name: mail.client average time (5 min) {#ADDRESS}
+        type: ZABBIX_ACTIVE
+        key: mail.client.avg5[{#ADDRESS}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 074c8f5aec9a464eaa3f0eb8a2015564
+        name: mail.client average time (15 min) {#ADDRESS}
+        type: ZABBIX_ACTIVE
+        key: mail.client.avg15[{#ADDRESS}]
+        history: 10d
+        value_type: FLOAT
+        units: ms
+      - uuid: 4489f4eba0c24e8c854554ee4d7d5740
+        name: mail.client peak threads {#ADDRESS}
+        type: ZABBIX_ACTIVE
+        key: mail.client.threads[{#ADDRESS}]
+        history: 10d

@@ -10,6 +10,7 @@ job.name
 integration.endpoint
 integration.route
 mail.operation
+mail.message.count
 breaker.system
 breaker.name
 zorka.links
@@ -142,6 +143,7 @@ netty.eventloop.pending_tasks
 netty.server.connection.count
 graphql.server.request.duration
 integration.route.duration
+mail.client.operation.duration
 http.server.stream.duration
 websocket.server.active_sessions
 http.client.connection.max
@@ -226,6 +228,7 @@ netty.eventloops
 netty.server.connections
 graphql.server
 integration.route
+mail.client
 messaging.pulsar.nacked
 messaging.pulsar.redelivered
 messaging.kafka.consumer.lag

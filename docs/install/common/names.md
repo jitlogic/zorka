@@ -33,6 +33,8 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `mail.operation`: what a mail Span does (send, receive), shown by zico for Trace Type `mail`.
 
+* `mail.message.count`: the number of messages of a send, on its `mail` Span: the length of the array given to the send, else 1 (see `mail`).
+
 * `breaker.system`: the library that provides a circuit breaker, retry or limit, the technology attribute of Trace Type `breaker`.
 
 * `breaker.name`: the name of the circuit breaker, shown by zico for Trace Type `breaker`.
@@ -295,6 +297,8 @@ RSocket.
 
 * `integration.route.duration`: the duration in seconds of exchanges in Apache Camel routes, from the entry into the first route to the completion of the exchange, by `integration.route` (the route id) and `error.type` (Zabbix family `integration.route`).
 
+* `mail.client.operation.duration`: the duration in seconds of outgoing mail sends (the outermost call of Spring's `MailSender` or of `Transport`), by `server.address` (absent when unknown) and `error.type` (the class of the thrown exception; Zabbix family `mail.client`).
+
 * `http.server.stream.duration`: the duration in seconds of streaming server responses, from the start of the stream to the request's terminal event, by `http.request.method`, `http.route` (`(unmatched)` without one) and `http.response.stream.close` (Zabbix family `http.server.stream`). Streaming requests are not in `http.server.request.duration`.
 
 * `security.authentication.duration`: the duration in seconds of Spring Security authentications (`AuthenticationManager.authenticate`, the outermost on a thread), by `security.authentication.mechanism`; failures are its errors with `error.type` = `security.authentication.failure_reason` (Zabbix family `security.authentication`).
@@ -456,6 +460,8 @@ RSocket.
 * `graphql.server`: keys of `graphql.server.request.duration`: `graphql.server.calls|errors|time|max|avg1|avg5|avg15|threads[<type>,<name>]` and `graphql.server.discovery` (macros `{#TYPE}`, `{#NAME}`); template `zorka_graphql.yaml`.
 
 * `integration.route`: keys of the durations of exchanges in Camel routes: `integration.route.calls|errors|time|max|avg1|avg5|avg15|threads[<route>]` and `integration.route.discovery` (macro `{#ROUTE}`); template `zorka_camel.yaml`.
+
+* `mail.client`: keys of `mail.client.operation.duration`: `mail.client.calls|errors|time|max|avg1|avg5|avg15|threads[<address>]` and `mail.client.discovery` (macro `{#ADDRESS}`); template `zorka_mail.yaml`.
 
 * `security.authentication`: keys of `security.authentication.duration`: `security.authentication.calls|errors|time|max|avg1|avg5|avg15|threads[<mechanism>]` and `security.authentication.discovery` (macro `{#MECHANISM}`); template `zorka_security.yaml`.
 

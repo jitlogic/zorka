@@ -121,6 +121,10 @@ and `libs/jersey`; Module Trigger: `com.sun.enterprise`; options: [Glassfish](..
 
 ### Web services, EJB and messaging
 
+* `mail` - outgoing mail through Spring's `MailSender`/`JavaMailSender` or `Transport` of Jakarta Mail and Java Mail: one
+`mail` Span per send and the metric `mail.client.operation.duration` per SMTP server (Probe Group `mail`); Module
+Triggers: `jakarta.mail`, `javax.mail`, `org.springframework.mail`; options: [mail](../probes/mail.md);
+
 * `ejb` - shared EJB monitoring: statistics and tracing; no Module Trigger, created by the EJB container Modules
 (`servers/*`) or listed in `modules`; options: [EJB](../probes/ejb.md);
 

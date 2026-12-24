@@ -1,0 +1,54 @@
+group mail optional=no enabled=yes
+metric call mail.client.operation.duration unit=s zabbix=mail.client labels=server.address group=mail
+requires tracer
+sdef MAIL_SPRING_SEND chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="mail"}, InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576}, TraceAttrProcessor{attrs={"mail.operation"="send"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"mail.message.count"="COUNT"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"server.address"="ADDRESS"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"server.port"="PORT"}, traceId="<null>", type=1}]}
+sdef MAIL_SPRING_SEND chain ERROR: custom
+sdef MAIL_SPRING_SEND chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["ADDRESS"], timeField="T"}
+sdef MAIL_SPRING_SEND group mail
+sdef MAIL_SPRING_SEND guard mail.send
+sdef MAIL_SPRING_SEND match 500: org.springframework.mail.MailSender/send  (**)**, [a=0x0001,f=0x100c]
+sdef MAIL_SPRING_SEND probe ENTER SpyArgProbe(MSG, 1)
+sdef MAIL_SPRING_SEND probe ENTER SpyArgProbe(SENDER, 0)
+sdef MAIL_SPRING_SEND probe ENTER SpyTimeProbe(T1)
+sdef MAIL_SPRING_SEND probe ERROR SpyReturnProbe(ERR)
+sdef MAIL_SPRING_SEND probe ERROR SpyTimeProbe(T2)
+sdef MAIL_SPRING_SEND probe RETURN SpyTimeProbe(T2)
+sdef MAIL_TRANSPORT_SEND chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="mail"}, InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576}, TraceAttrProcessor{attrs={"mail.operation"="send"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"mail.message.count"="COUNT"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"server.address"="ADDRESS"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"server.port"="PORT"}, traceId="<null>", type=1}]}
+sdef MAIL_TRANSPORT_SEND chain ERROR: custom
+sdef MAIL_TRANSPORT_SEND chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["ADDRESS"], timeField="T"}
+sdef MAIL_TRANSPORT_SEND group mail
+sdef MAIL_TRANSPORT_SEND guard mail.send
+sdef MAIL_TRANSPORT_SEND match 500: jakarta.mail.Transport/send  (**)**, [a=0x0001,f=0x0009]
+sdef MAIL_TRANSPORT_SEND match 500: javax.mail.Transport/send  (**)**, [a=0x0001,f=0x0009]
+sdef MAIL_TRANSPORT_SEND probe ENTER SpyArgProbe(MSG, 0)
+sdef MAIL_TRANSPORT_SEND probe ENTER SpyTimeProbe(T1)
+sdef MAIL_TRANSPORT_SEND probe ERROR SpyReturnProbe(ERR)
+sdef MAIL_TRANSPORT_SEND probe ERROR SpyTimeProbe(T2)
+sdef MAIL_TRANSPORT_SEND probe RETURN SpyTimeProbe(T2)
+sdef MAIL_TRANSPORT_SEND_MESSAGE chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[TraceBeginProcessor{componentAttr="component", flags=264, minimumTraceTime=1000000000L, threadIdAttr="thread.id", threadNameAttr="thread.name", traceName="mail"}, InjectContextProcessor{carrierField=null, logged=false, spanKind=1048576}, TraceAttrProcessor{attrs={"mail.operation"="send"}, traceId="<null>", type=2}, TraceAttrProcessor{attrs={"mail.message.count"="COUNT"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"server.address"="ADDRESS"}, traceId="<null>", type=1}, TraceAttrProcessor{attrs={"server.port"="PORT"}, traceId="<null>", type=1}]}
+sdef MAIL_TRANSPORT_SEND_MESSAGE chain ERROR: custom
+sdef MAIL_TRANSPORT_SEND_MESSAGE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"} | CallStatsProcessor{labelFields=["ADDRESS"], timeField="T"}
+sdef MAIL_TRANSPORT_SEND_MESSAGE group mail
+sdef MAIL_TRANSPORT_SEND_MESSAGE guard mail.send
+sdef MAIL_TRANSPORT_SEND_MESSAGE match 500: jakarta.mail.Transport/sendMessage  (**)**, [a=0x0001,f=0x1048]
+sdef MAIL_TRANSPORT_SEND_MESSAGE match 500: javax.mail.Transport/sendMessage  (**)**, [a=0x0001,f=0x1048]
+sdef MAIL_TRANSPORT_SEND_MESSAGE probe ENTER SpyArgProbe(TRANSPORT, 0)
+sdef MAIL_TRANSPORT_SEND_MESSAGE probe ENTER SpyTimeProbe(T1)
+sdef MAIL_TRANSPORT_SEND_MESSAGE probe ERROR SpyReturnProbe(ERR)
+sdef MAIL_TRANSPORT_SEND_MESSAGE probe ERROR SpyTimeProbe(T2)
+sdef MAIL_TRANSPORT_SEND_MESSAGE probe RETURN SpyTimeProbe(T2)
+tracer exclude 100: com.jitlogic.zorka.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *.Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: *Lambda*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: Proxy*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: com.sun.beans.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: java.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.misc.CarrierThread/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: jdk.internal.reflect.Generated*Accessor*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.awt.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.reflect.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer exclude 500: sun.security.*/*  (**)**, [a=0x0001,f=0x2009]
+tracer include 1000: */*  (**)**, [a=0x0001,f=0x0709]
+trigger jakarta.mail
+trigger javax.mail
+trigger org.springframework.mail
