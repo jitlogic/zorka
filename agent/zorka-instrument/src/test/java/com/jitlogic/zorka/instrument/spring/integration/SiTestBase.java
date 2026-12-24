@@ -49,7 +49,7 @@ public abstract class SiTestBase {
     protected void start(String... props) {
         InstrumentFixture.Builder b = InstrumentFixture.builder()
             .catalog(BuiltinModules.catalog(), TestModules.http())
-            .modules("spring/integration", "http", "test/http-ext", "metrics").tracer(true).dtrace(true)
+            .modules(modules()).tracer(true).dtrace(true)
             .prop("tracer.propagation", "w3c")
             .prop("tracer.min.trace.time", "0").prop("tracer.min.method.time", "0")
             .prop("metrics", "yes").prop("zorka.mbs.autoregister", "no");
@@ -65,8 +65,17 @@ public abstract class SiTestBase {
         });
         MainSubmitter.setTracer(f.agent().getTracer());
         MainSubmitter.setSubmitter(f.agent().getSubmitter());
-        app = new TransformingLoader(f.agent(), "org.springframework.integration.", "com.example.siapp.",
-            "com.example.http.");
+        app = new TransformingLoader(f.agent(), prefixes());
+    }
+
+    /** Modules of the agent, in the order they are created. */
+    protected String[] modules() {
+        return new String[]{"spring/integration", "http", "test/http-ext", "metrics"};
+    }
+
+    /** Packages of the classes {@link #app} loads and instruments. */
+    protected String[] prefixes() {
+        return new String[]{"org.springframework.integration.", "com.example.siapp.", "com.example.http."};
     }
 
     @After

@@ -19,18 +19,26 @@ package com.jitlogic.zorka.instrument.spring.cloud;
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.ProbeGroup;
+import com.jitlogic.zorka.instrument.agent.TracerModule;
 import com.jitlogic.zorka.instrument.http.HttpModule;
 
 /**
  * Spring Cloud (Module {@code spring/cloud}, Probe Group {@code cloud}), one Probe class per library: every call of an
- * OpenFeign client is an {@code http} client Span that names the Feign interface method ({@link FeignProbes}).
+ * OpenFeign client is an {@code http} client Span that names the Feign interface method ({@link FeignProbes}), and the
+ * Spans of messages that go through a Spring Cloud Stream binder name the binding ({@link StreamProbes}, only with the
+ * tracer on).
  */
 public class CloudModule extends AgentModule {
 
     public CloudModule(ModuleContext ctx) {
         super(ctx);
         HttpModule http = ctx.require(HttpModule.class);
+        TracerModule tm = ctx.require(TracerModule.class);
         ProbeGroup group = ctx.group("cloud");
         new FeignProbes(ctx, http).register(group);
+        if (tm.traceEnabled()) {
+            // the producer attribute belongs on the Span that Spring Integration's Module begins for the handler
+            new StreamProbes(ctx).register(group, ctx.group("integration").enabled());
+        }
     }
 }

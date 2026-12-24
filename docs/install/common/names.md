@@ -86,6 +86,8 @@ Attributes of a Span that are not OpenTelemetry names.
 
 * `integration.poll.result`: what a poll of a Spring Integration poller found, a label of `integration.poll.count`: `empty` or `messages`.
 
+* `stream.binding.name`: the name of the Spring Cloud Stream binding a message goes through (`kafkaIn-in-0`, an output binding of `StreamBridge`), not the name of its destination: on the consumer Span of a message a binder delivers and on the `integration` Span of the binder's outbound handler (see `cloud`).
+
 * `messaging.message.body`: the text of a message, captured with `jms.fetch.text`.
 
 * `messaging.jms.message.timestamp`: JMS: the time the message was handed to the provider (`JMSTimestamp`).

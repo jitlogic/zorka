@@ -36,6 +36,7 @@ camel.context.name
 integration.redelivery.count
 integration.component.type
 integration.poll.result
+stream.binding.name
 messaging.message.body
 messaging.jms.message.timestamp
 messaging.jms.message.delivery_mode

@@ -198,6 +198,9 @@ Zorka 3.0.0 (unreleased)
   `zorka_camel.yaml`; the Probe `CAMEL_PROCESSOR` is gone: processors are no Spans any more, they show in the Call Tree;
 * new Module `spring/cloud` with Probe Group `cloud` (key `cloud.instrument`, default yes): every call of an OpenFeign
   client is one `http` client Span with the Feign interface method in `code.function.name`, over any HTTP client;
+* Probe Group `cloud` adds the Spring Cloud Stream binding name (Stream 4.0.5 to 5.1.1, Kafka and Rabbit binders) as
+  `stream.binding.name` to the consumer Span of a delivered message and to the `integration` Span of the binder's
+  outbound handler;
 * new Module `db/cassandra` with Probe Group `cassandra` (key `cassandra.instrument`, default yes): every CQL request of the
   Cassandra java-driver 4.15 to 4.19 (sync, async, reactive) is one `db` Span and one call of
   `db.client.operation.duration`, with the Spring Data Cassandra template method in `spring.data.operation`; bind values
