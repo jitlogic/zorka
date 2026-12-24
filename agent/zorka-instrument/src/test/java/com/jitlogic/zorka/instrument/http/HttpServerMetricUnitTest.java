@@ -1,23 +1,15 @@
 package com.jitlogic.zorka.instrument.http;
 
 import com.jitlogic.zorka.api.CallMetric;
-import com.jitlogic.zorka.common.ZorkaSubmitter;
-import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
-import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.core.spy.SpyLib;
-import com.jitlogic.zorka.core.test.support.TestTaskScheduler;
-import com.jitlogic.zorka.core.util.TaskScheduler;
 import com.jitlogic.zorka.instrument.http.fake.FakeServlet;
 import com.jitlogic.zorka.instrument.http.fake.FakeServletRequest;
 import com.jitlogic.zorka.instrument.http.fake.HookResponse;
 import com.jitlogic.zorka.instrument.test.modules.HttpExtTestModule;
 import com.jitlogic.zorka.instrument.test.support.InjectedFault;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
-import org.junit.After;
-import org.junit.Before;
 import org.junit.Test;
 
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -31,7 +23,7 @@ import static org.junit.Assert.*;
  * {@link HttpModule#serverMetric}: a call metric of another Module, recorded once with the server request it was
  * registered on.
  */
-public class HttpServerMetricUnitTest {
+public class HttpServerMetricUnitTest extends HttpServerTestBase {
 
     /** A call metric that keeps its calls. */
     private static final class Calls implements CallMetric {
@@ -51,43 +43,11 @@ public class HttpServerMetricUnitTest {
         }
     }
 
-    private TaskScheduler savedScheduler;
-    private TestTaskScheduler taskScheduler;
-    private InstrumentFixture fixture;
-    private HttpModule http;
-    private final List<TraceRecord> out = Collections.synchronizedList(new ArrayList<TraceRecord>());
     private final Calls metric = new Calls();
 
-    @Before
-    public void setUp() {
-        savedScheduler = TaskScheduler.instance();
-        taskScheduler = TestTaskScheduler.instance();
-    }
-
-    @After
-    public void tearDown() throws Exception {
-        if (fixture != null) {
-            fixture.close();
-        }
-        Field instance = TaskScheduler.class.getDeclaredField("instance");
-        instance.setAccessible(true);
-        instance.set(null, savedScheduler);
-    }
-
-    private void start(String... props) {
-        InstrumentFixture.Builder b = InstrumentFixture.builder().tracer(true).modules("http")
-            .prop("tracer.min.trace.time", "0").prop("http.error.codes", "503");
-        for (int i = 0; i < props.length; i += 2) {
-            b.prop(props[i], props[i + 1]);
-        }
-        fixture = b.start();
-        http = fixture.module(HttpModule.class);
-        fixture.agent().getTracerLib().output(new ZorkaSubmitter<SymbolicRecord>() {
-            @Override
-            public boolean submit(SymbolicRecord obj) {
-                return out.add((TraceRecord) obj);
-            }
-        });
+    @Override
+    InstrumentFixture.Builder builder() {
+        return super.builder().prop("http.error.codes", "503");
     }
 
     /** A sync servlet request; {@code hook} runs on its thread while it is open. */

@@ -1,8 +1,6 @@
 package com.jitlogic.zorka.instrument.http;
 
-import com.jitlogic.zorka.common.ZorkaSubmitter;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
-import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.core.spy.SpyLib;
 import com.jitlogic.zorka.instrument.http.fake.FakeServlet;
@@ -10,12 +8,7 @@ import com.jitlogic.zorka.instrument.http.fake.FakeServletRequest;
 import com.jitlogic.zorka.instrument.http.fake.HookResponse;
 import com.jitlogic.zorka.instrument.test.modules.HttpExtTestModule;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
-import com.jitlogic.zorka.core.test.support.TestTaskScheduler;
-import com.jitlogic.zorka.core.util.TaskScheduler;
 import java.lang.ref.Reference;
-import java.lang.reflect.Field;
-import org.junit.After;
-import org.junit.Before;
 import org.junit.Test;
 
 import java.util.ArrayList;
@@ -36,30 +29,7 @@ import static org.junit.Assert.*;
  * through its stream key, and ended by the request's one terminal event, which writes the stream attributes and
  * records {@code http.server.stream.duration} instead of {@code http.server.request.duration}.
  */
-public class HttpStreamUnitTest {
-
-    private InstrumentFixture fixture;
-    private HttpModule http;
-    private final List<TraceRecord> out = Collections.synchronizedList(new ArrayList<TraceRecord>());
-
-    private TaskScheduler savedScheduler;
-    private TestTaskScheduler taskScheduler;
-
-    @Before
-    public void setUp() {
-        savedScheduler = TaskScheduler.instance();
-        taskScheduler = TestTaskScheduler.instance();
-    }
-
-    @After
-    public void tearDown() throws Exception {
-        if (fixture != null) {
-            fixture.close();
-        }
-        Field instance = TaskScheduler.class.getDeclaredField("instance");
-        instance.setAccessible(true);
-        instance.set(null, savedScheduler);
-    }
+public class HttpStreamUnitTest extends HttpServerTestBase {
 
     /** A scrape of the gauge, which sweeps the registries first. */
     private double active() {
@@ -67,20 +37,9 @@ public class HttpStreamUnitTest {
         return (Double) fixture.zabbix("http.server.active_requests.value");
     }
 
-    private void start(String... props) {
-        InstrumentFixture.Builder b = InstrumentFixture.builder().tracer(true).modules("http")
-            .prop("tracer.min.trace.time", "0").prop("http.error.codes", "503");
-        for (int i = 0; i < props.length; i += 2) {
-            b.prop(props[i], props[i + 1]);
-        }
-        fixture = b.start();
-        http = fixture.module(HttpModule.class);
-        fixture.agent().getTracerLib().output(new ZorkaSubmitter<SymbolicRecord>() {
-            @Override
-            public boolean submit(SymbolicRecord obj) {
-                return out.add((TraceRecord) obj);
-            }
-        });
+    @Override
+    InstrumentFixture.Builder builder() {
+        return super.builder().prop("http.error.codes", "503");
     }
 
     /** One servlet dispatch; the hook runs on the request thread while the request is open; its failure is thrown. */

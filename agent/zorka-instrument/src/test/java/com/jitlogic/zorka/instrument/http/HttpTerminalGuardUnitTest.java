@@ -1,24 +1,13 @@
 package com.jitlogic.zorka.instrument.http;
 
-import com.jitlogic.zorka.common.ZorkaSubmitter;
-import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.core.spy.SpyLib;
-import com.jitlogic.zorka.core.test.support.TestTaskScheduler;
-import com.jitlogic.zorka.core.util.TaskScheduler;
 import com.jitlogic.zorka.instrument.http.fake.FakeServlet;
 import com.jitlogic.zorka.instrument.http.fake.FakeServletRequest;
 import com.jitlogic.zorka.instrument.http.fake.FakeServletResponse;
-import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
-import org.junit.After;
-import org.junit.Before;
 import org.junit.Test;
 
-import java.lang.reflect.Field;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
@@ -33,45 +22,7 @@ import static org.junit.Assert.*;
  * The one-terminal-event guard of async server requests: concurrent {@code endServer}, the dispatch's
  * {@code serverEnd} after {@code serverAsync}, the flush to the key's Async Span, expiry.
  */
-public class HttpTerminalGuardUnitTest {
-
-    private TaskScheduler savedScheduler;
-    private TestTaskScheduler taskScheduler;
-    private InstrumentFixture fixture;
-    private HttpModule http;
-    private final List<TraceRecord> out = Collections.synchronizedList(new ArrayList<TraceRecord>());
-
-    @Before
-    public void setUp() {
-        savedScheduler = TaskScheduler.instance();
-        taskScheduler = TestTaskScheduler.instance();
-    }
-
-    @After
-    public void tearDown() throws Exception {
-        if (fixture != null) {
-            fixture.close();
-        }
-        Field instance = TaskScheduler.class.getDeclaredField("instance");
-        instance.setAccessible(true);
-        instance.set(null, savedScheduler);
-    }
-
-    private void start(String... props) {
-        InstrumentFixture.Builder b = InstrumentFixture.builder().tracer(true).modules("http")
-            .prop("tracer.min.trace.time", "0");
-        for (int i = 0; i < props.length; i += 2) {
-            b.prop(props[i], props[i + 1]);
-        }
-        fixture = b.start();
-        http = fixture.module(HttpModule.class);
-        fixture.agent().getTracerLib().output(new ZorkaSubmitter<SymbolicRecord>() {
-            @Override
-            public boolean submit(SymbolicRecord obj) {
-                return out.add((TraceRecord) obj);
-            }
-        });
-    }
+public class HttpTerminalGuardUnitTest extends HttpServerTestBase {
 
     private static Map<String, Object> rec() {
         Map<String, Object> rec = new HashMap<String, Object>();

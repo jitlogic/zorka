@@ -1,16 +1,10 @@
 package com.jitlogic.zorka.instrument.http;
 
 import com.jitlogic.zorka.api.CarrierAccess;
-import com.jitlogic.zorka.common.ZorkaSubmitter;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
-import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
-import com.jitlogic.zorka.core.test.support.TestTaskScheduler;
-import com.jitlogic.zorka.core.util.TaskScheduler;
 import com.jitlogic.zorka.instrument.test.modules.HttpExtTestModule;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
-import org.junit.After;
-import org.junit.Before;
 import org.junit.Test;
 import org.springframework.http.server.reactive.ReactorServerHttpRequest;
 import org.springframework.http.server.reactive.ReactorServerHttpResponse;
@@ -18,11 +12,7 @@ import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.ServerWebExchangeDecorator;
 import org.springframework.web.server.adapter.DefaultServerWebExchange;
 
-import java.lang.reflect.Field;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
@@ -37,17 +27,11 @@ import static org.junit.Assert.*;
  * {@code http} Async Span under its primary key, extra keys, exchange keys through decorators, and the outcome
  * attribute written only by the terminal event that won.
  */
-public class HttpAsyncServerUnitTest {
+public class HttpAsyncServerUnitTest extends HttpServerTestBase {
 
     private static final String T = "0af7651916cd43dd8448eb211c80319c";
     private static final String S = "b7ad6b7169203331";
     private static final CarrierAccess MAP = HttpExtTestModule.MAP_CARRIER;
-
-    private TaskScheduler savedScheduler;
-    private TestTaskScheduler taskScheduler;
-    private InstrumentFixture fixture;
-    private HttpModule http;
-    private final List<TraceRecord> out = Collections.synchronizedList(new ArrayList<TraceRecord>());
 
     /** A decorated exchange, as {@code exchange.mutate()} makes it. */
     static final class Mutated extends ServerWebExchangeDecorator {
@@ -56,36 +40,9 @@ public class HttpAsyncServerUnitTest {
         }
     }
 
-    @Before
-    public void setUp() {
-        savedScheduler = TaskScheduler.instance();
-        taskScheduler = TestTaskScheduler.instance();
-    }
-
-    @After
-    public void tearDown() throws Exception {
-        if (fixture != null) {
-            fixture.close();
-        }
-        Field instance = TaskScheduler.class.getDeclaredField("instance");
-        instance.setAccessible(true);
-        instance.set(null, savedScheduler);
-    }
-
-    private void start(String... props) {
-        InstrumentFixture.Builder b = InstrumentFixture.builder().tracer(true).dtrace(true).modules("http")
-            .prop("tracer.min.trace.time", "0").prop("tracer.propagation", "w3c");
-        for (int i = 0; i < props.length; i += 2) {
-            b.prop(props[i], props[i + 1]);
-        }
-        fixture = b.start();
-        http = fixture.module(HttpModule.class);
-        fixture.agent().getTracerLib().output(new ZorkaSubmitter<SymbolicRecord>() {
-            @Override
-            public boolean submit(SymbolicRecord obj) {
-                return out.add((TraceRecord) obj);
-            }
-        });
+    @Override
+    InstrumentFixture.Builder builder() {
+        return super.builder().dtrace(true).prop("tracer.propagation", "w3c");
     }
 
     /** Runs the processor form with the server fields of a request to {@code uri}; @return the key (the carrier) */
