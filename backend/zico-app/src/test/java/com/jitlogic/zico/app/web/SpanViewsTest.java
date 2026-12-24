@@ -101,7 +101,7 @@ class SpanViewsTest {
     }
 
     @Test
-    void aRepositorySpanIsDescribedByItsFunctionNameElseByItsOperationOrQuery() {
+    void aRepositorySpanIsDescribedByItsQueryTextElseByItsOperationElseByItsFunctionName() {
         String invoker = "org.springframework.data.repository.core.support.RepositoryMethodInvoker";
         Map<String, String> repo = Map.of("component", "db", "spring.data.repository.name", "OrderRepository",
                 "spring.data.repository.method", "findByStatus", "code.function.name", "OrderRepository.findByStatus");
