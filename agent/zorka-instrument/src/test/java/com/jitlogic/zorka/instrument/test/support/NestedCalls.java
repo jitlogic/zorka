@@ -1,6 +1,7 @@
 package com.jitlogic.zorka.instrument.test.support;
 
 import com.jitlogic.zorka.api.Spy;
+import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.common.tracedata.DTraceContext;
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
 import com.jitlogic.zorka.common.tracedata.TraceMarker;
@@ -13,6 +14,7 @@ import com.jitlogic.zorka.core.spy.SpyLib;
 import com.jitlogic.zorka.core.spy.SpyProbe;
 import com.jitlogic.zorka.core.spy.SpyReturnProbe;
 import com.jitlogic.zorka.core.spy.SpyTimeProbe;
+import com.jitlogic.zorka.core.spy.TracerLib;
 import com.jitlogic.zorka.core.spy.ltracer.LTraceHandler;
 import com.jitlogic.zorka.core.spy.ltracer.LTracer;
 
@@ -39,6 +41,9 @@ import java.util.Map;
  * {@code System.nanoTime()}, the return probe the body's result or, in the error stage, its exception.</p>
  */
 public final class NestedCalls {
+
+    /** The definition of the enclosing server Span of {@link #request}. */
+    private static final String REQUEST = "REQUEST";
 
     /** A frame that began a trace: the definition, the Trace Type, its attributes, flags and trace context. */
     public static final class Span {
@@ -126,6 +131,38 @@ public final class NestedCalls {
         }
         h.traceReturn(System.nanoTime());
         return ret;
+    }
+
+    /**
+     * Runs {@code body} inside an {@code http} server Span of the definition {@code REQUEST}, as a servlet would. The
+     * definition is registered by the first call, so only the tests that run requests get it.
+     *
+     * @param body what the request does
+     * @throws Throwable what the body throws
+     */
+    public void request(Body body) throws Throwable {
+        if (!fixture.sdefs().containsKey(REQUEST)) {
+            SpyLib spy = fixture.agent().getSpyLib();
+            TracerLib tracer = fixture.agent().getTracerLib();
+            spy.add(spy.instrument(REQUEST)
+                .onEnter(tracer.begin("http", 0), tracer.injectContext(Tracer.DFK_SERVER, null, null))
+                .include(spy.byMethod("com.example.fake.Servlet", "service")));
+        }
+        call(REQUEST, "com.example.fake.Servlet", "service", new Object[]{null}, body);
+    }
+
+    /**
+     * @param sdef name of a definition
+     * @return the first finished Span of that definition
+     * @throws AssertionError when no Span of it finished
+     */
+    public Span span(String sdef) {
+        for (Span s : spans) {
+            if (s.sdef.equals(sdef)) {
+                return s;
+            }
+        }
+        throw new AssertionError("no Span of " + sdef + " in " + spans);
     }
 
     private static Object[] values(SpyDefinition def, int stage, Object[] args, Object result) {

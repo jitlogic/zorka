@@ -237,6 +237,24 @@ public class SpringRabbitPublishUnitTest extends RabbitTestBase {
         }
     }
 
+    /**
+     * The publish fails in {@code basicPublish}, after {@code sendToRabbit} wrote the Span's context into the message:
+     * the error Span keeps that context, so its span id is the one the message carried.
+     */
+    @Test
+    public void aPublishFailingInBasicPublishKeepsTheContextWrittenIntoTheMessage() {
+        for (String via : new String[]{"send", "sendAndReceive"}) {
+            out.clear();
+
+            DTraceContext request = failingSendBelowARequest("java.lang.IllegalStateException",
+                "exchange", "ex", "routingKey", "rk", "via", via, "publishFails", true);
+
+            assertFailedProducerChild(request, "java.lang.IllegalStateException");
+            TraceRecord s = onlySpan("send");
+            assertEquals(traceparent(s), attr(s, "messaging.rabbitmq.message.header.traceparent"));
+        }
+    }
+
     @Test
     public void aFailedSendOutsideAnySpanIsARootWithAContext() {
         failingSend("org.springframework.amqp.AmqpConnectException",

@@ -2,7 +2,6 @@ package com.jitlogic.zorka.instrument.apache;
 
 import com.jitlogic.zorka.api.Tracer;
 import com.jitlogic.zorka.common.tracedata.DTraceContext;
-import com.jitlogic.zorka.core.spy.SpyLib;
 import com.jitlogic.zorka.core.spy.TracerLib;
 import com.jitlogic.zorka.core.spy.ltracer.LTraceHandler;
 import com.jitlogic.zorka.core.spy.ltracer.LTracer;
@@ -49,11 +48,6 @@ public class CxfServiceContextUnitTest {
             b.prop(props[i], props[i + 1]);
         }
         f = b.start();
-        SpyLib spy = f.agent().getSpyLib();
-        TracerLib tracer = f.agent().getTracerLib();
-        spy.add(spy.instrument("REQUEST")
-            .onEnter(tracer.begin("http", 0), tracer.injectContext(Tracer.DFK_SERVER, null, null))
-            .include(spy.byMethod("com.example.fake.Servlet", "service")));
         calls = new NestedCalls(f);
     }
 
@@ -78,19 +72,6 @@ public class CxfServiceContextUnitTest {
             new Object[]{null, message(probe)}, body);
     }
 
-    private void request(NestedCalls.Body body) throws Throwable {
-        calls.call("REQUEST", "com.example.fake.Servlet", "service", new Object[]{null}, body);
-    }
-
-    private NestedCalls.Span span(String sdef) {
-        for (NestedCalls.Span s : calls.spans()) {
-            if (s.sdef.equals(sdef)) {
-                return s;
-            }
-        }
-        throw new AssertionError("no Span of " + sdef + " in " + calls.spans());
-    }
-
     private LTraceHandler handler() {
         return ((LTracer) f.agent().getTracer()).getLtHandler();
     }
@@ -105,13 +86,13 @@ public class CxfServiceContextUnitTest {
         for (String probe : PROBES) {
             start(true);
 
-            request(() -> {
+            calls.request(() -> {
                 service(probe);
                 return null;
             });
 
-            SpanContexts.assertChild(span("REQUEST").context, span(probe).context);
-            assertServerKind(span(probe));
+            SpanContexts.assertChild(calls.span("REQUEST").context, calls.span(probe).context);
+            assertServerKind(calls.span(probe));
         }
     }
 
@@ -122,9 +103,9 @@ public class CxfServiceContextUnitTest {
 
             service(probe);
 
-            assertNotNull(probe, span(probe).context);
-            assertEquals(probe, 0, span(probe).context.getParentId());
-            assertServerKind(span(probe));
+            assertNotNull(probe, calls.span(probe).context);
+            assertEquals(probe, 0, calls.span(probe).context.getParentId());
+            assertServerKind(calls.span(probe));
         }
     }
 
@@ -133,13 +114,13 @@ public class CxfServiceContextUnitTest {
         for (String probe : PROBES) {
             start(false);
 
-            request(() -> {
+            calls.request(() -> {
                 service(probe);
                 return null;
             });
 
-            assertNull(probe, span(probe).context);
-            assertEquals(probe, "SERVER", span(probe).attrs.get("span.kind"));
+            assertNull(probe, calls.span(probe).context);
+            assertEquals(probe, "SERVER", calls.span(probe).attrs.get("span.kind"));
         }
     }
 
@@ -149,7 +130,7 @@ public class CxfServiceContextUnitTest {
         for (String probe : PROBES) {
             start(true, "soap.trace", "no");
 
-            request(() -> {
+            calls.request(() -> {
                 DTraceContext before = handler().getDTraceState();
                 long spanId = before.getSpanId();
                 int flags = before.getFlags();

@@ -16,7 +16,8 @@ import java.util.Map;
 /**
  * Fake of {@code com.rabbitmq.client.impl.AMQConnection}, and the broker: a publish to the default exchange is
  * delivered at once, on the publishing thread, to the consumer of the queue named by the routing key (if any);
- * every publish is recorded as the broker got it.
+ * every publish is recorded as the broker got it. With {@link #publishFails} set, a publish throws an
+ * {@code IOException} before it is recorded, as a broken connection does.
  */
 public class AMQConnection implements Connection {
 
@@ -47,6 +48,8 @@ public class AMQConnection implements Connection {
     }
 
     public final List<Wire> published = new ArrayList<Wire>();
+    /** Makes every publish fail with an {@code IOException}, as {@code basicPublish} of a broken connection does. */
+    public boolean publishFails;
     private final Map<String, Consumer> consumers = new HashMap<String, Consumer>();
     private final InetAddress address;
     private final int port;
@@ -95,6 +98,9 @@ public class AMQConnection implements Connection {
 
     void publish(final String exchange, final String routingKey, final AMQP.BasicProperties props,
                  final byte[] body) throws IOException {
+        if (publishFails) {
+            throw new IOException("publish failed");
+        }
         published.add(new Wire(exchange, routingKey, props, body));
         final Consumer c = "".equals(exchange) ? consumers.get(routingKey) : null;
         if (c == null) {

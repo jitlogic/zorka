@@ -79,13 +79,16 @@ public final class RabbitScenarios {
      *       {@code traceparent} (set by the application); {@code observation}: a header written before
      *       {@code sendToRabbit}; {@code observationTraceparent}: a {@code traceparent} written there;
      *       {@code modern}: the channel is amqp-client 5.37; {@code beforePublishFails}: the code that runs before
-     *       {@code sendToRabbit} throws an {@code IllegalStateException}</li>
+     *       {@code sendToRabbit} throws an {@code IllegalStateException}; {@code publishFails}: {@code basicPublish}
+     *       throws after {@code sendToRabbit} wrote the context, and the template rethrows it as an
+     *       {@code IllegalStateException}</li>
      * </ul>
      *
      * @return {@code published} (count) and {@code wire} (the headers as the broker got them)
      */
     public static Map<String, Object> templateSend(Map<String, Object> opts) {
         AMQConnection c = connection();
+        c.publishFails = on(opts, "publishFails");
         ChannelN ch = new ChannelN(c);
         ch.modern = on(opts, "modern");
         RabbitTemplate t = new RabbitTemplate(ch);

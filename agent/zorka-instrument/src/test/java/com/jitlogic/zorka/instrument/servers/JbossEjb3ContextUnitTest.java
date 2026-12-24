@@ -1,7 +1,6 @@
 package com.jitlogic.zorka.instrument.servers;
 
 import com.jitlogic.zorka.api.Tracer;
-import com.jitlogic.zorka.core.spy.SpyLib;
 import com.jitlogic.zorka.core.spy.TracerLib;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
 import com.jitlogic.zorka.instrument.test.support.NestedCalls;
@@ -33,11 +32,6 @@ public class JbossEjb3ContextUnitTest {
 
     private void start(boolean dtrace) {
         f = InstrumentFixture.builder().tracer(true).dtrace(dtrace).modules("jvm", "servers/jbossejb").start();
-        SpyLib spy = f.agent().getSpyLib();
-        TracerLib tracer = f.agent().getTracerLib();
-        spy.add(spy.instrument("REQUEST")
-            .onEnter(tracer.begin("http", 0), tracer.injectContext(Tracer.DFK_SERVER, null, null))
-            .include(spy.byMethod("com.example.fake.Servlet", "service")));
         calls = new NestedCalls(f);
     }
 
@@ -47,22 +41,9 @@ public class JbossEjb3ContextUnitTest {
             new Object[]{null, new Object(), String.class.getMethod("length"), args}, null);
     }
 
-    private void request(NestedCalls.Body body) throws Throwable {
-        calls.call("REQUEST", "com.example.fake.Servlet", "service", new Object[]{null}, body);
-    }
-
-    private NestedCalls.Span span(String sdef) {
-        for (NestedCalls.Span s : calls.spans()) {
-            if (s.sdef.equals(sdef)) {
-                return s;
-            }
-        }
-        throw new AssertionError("no Span of " + sdef + " in " + calls.spans());
-    }
-
     private void assertComponentChildOfRequest() {
-        NestedCalls.Span ejb = span("JBOSS_EJB3");
-        SpanContexts.assertChild(span("REQUEST").context, ejb.context);
+        NestedCalls.Span ejb = calls.span("JBOSS_EJB3");
+        SpanContexts.assertChild(calls.span("REQUEST").context, ejb.context);
         assertEquals("COMPONENT", ejb.attrs.get("span.kind"));
         assertEquals(Tracer.DFK_COMPONENT, ejb.context.getFlags() & TracerLib.DFK_MASK);
     }
@@ -71,7 +52,7 @@ public class JbossEjb3ContextUnitTest {
     public void theEjbSpanIsAComponentChildOfTheSpanAroundIt() throws Throwable {
         start(true);
 
-        request(() -> {
+        calls.request(() -> {
             ejbCall("arg0");
             return null;
         });
@@ -84,7 +65,7 @@ public class JbossEjb3ContextUnitTest {
         start(true);
         String header = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
 
-        request(() -> {
+        calls.request(() -> {
             ejbCall(Collections.singletonMap("traceparent", header), header);
             return null;
         });
@@ -98,22 +79,22 @@ public class JbossEjb3ContextUnitTest {
 
         ejbCall("arg0");
 
-        assertNotNull(span("JBOSS_EJB3").context);
-        assertEquals(0, span("JBOSS_EJB3").context.getParentId());
-        assertEquals("COMPONENT", span("JBOSS_EJB3").attrs.get("span.kind"));
+        assertNotNull(calls.span("JBOSS_EJB3").context);
+        assertEquals(0, calls.span("JBOSS_EJB3").context.getParentId());
+        assertEquals("COMPONENT", calls.span("JBOSS_EJB3").attrs.get("span.kind"));
     }
 
     @Test
     public void withoutDistributedTracingTheEjbSpanHasNoContextAndNoKind() throws Throwable {
         start(false);
 
-        request(() -> {
+        calls.request(() -> {
             ejbCall("arg0");
             return null;
         });
 
-        assertNull(span("JBOSS_EJB3").context);
-        assertNull(span("JBOSS_EJB3").attrs.get("span.kind"));
-        assertEquals("ejb", span("JBOSS_EJB3").attrs.get("rpc.system"));
+        assertNull(calls.span("JBOSS_EJB3").context);
+        assertNull(calls.span("JBOSS_EJB3").attrs.get("span.kind"));
+        assertEquals("ejb", calls.span("JBOSS_EJB3").attrs.get("rpc.system"));
     }
 }
