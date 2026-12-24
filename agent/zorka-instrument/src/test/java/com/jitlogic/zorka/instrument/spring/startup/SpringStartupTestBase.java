@@ -50,18 +50,11 @@ public abstract class SpringStartupTestBase {
     protected TransformingLoader app;
     private final List<TraceRecord> out = new ArrayList<TraceRecord>();
 
-    protected void start(String... props) {
-        startWith(new String[] {"spring/startup"}, props);
-    }
-
-    protected void startWith(String[] modules, String... props) {
-        InstrumentFixture.Builder b = InstrumentFixture.builder().modules(modules).tracer(true)
+    protected void start() {
+        f = InstrumentFixture.builder().modules("spring/startup").tracer(true)
             .prop("spring.startup.instrument", "yes").prop("agent.attrs.local.service", "startup-test")
-            .prop("tracer.min.trace.time", "600000").prop("tracer.min.method.time", "0");
-        for (int i = 0; i < props.length; i += 2) {
-            b.prop(props[i], props[i + 1]);
-        }
-        f = b.start();
+            .prop("tracer.min.trace.time", "600000").prop("tracer.min.method.time", "0")
+            .start();
         f.agent().getTracerLib().output(new ZorkaSubmitter<SymbolicRecord>() {
             @Override
             public boolean submit(SymbolicRecord obj) {

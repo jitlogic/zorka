@@ -40,8 +40,8 @@ public class SpringStartupModule extends AgentModule {
     private static final String GROUP = "spring.startup";
     private static final String APPLICATION = "org.springframework.boot.SpringApplication";
     /**
-     * Thrown to abandon a run on purpose ({@code SpringApplication.from}, AOT processing): not a failure. Such a run
-     * gives no Span, as the tracer marks every Span that ended with an exception as an error.
+     * Thrown to abandon a run on purpose (AOT processing): not a failure. Such a run gives no Span, as the tracer
+     * marks every Span that ended with an exception as an error.
      */
     private static final String ABANDONED = APPLICATION + "$AbandonedRunException";
 
@@ -81,11 +81,6 @@ public class SpringStartupModule extends AgentModule {
 
     private SpyProcessor failed() {
         return rec -> {
-            Object error = rec.get(ERR);
-            // not for an abandoned run: SUBMIT_TRACE would override the drop
-            if (error != null && !ABANDONED.equals(error.getClass().getName())) {
-                tracer.newFlags(Tracer.SUBMIT_TRACE | Tracer.ERROR_MARK);
-            }
             serviceName(rec, null);
             return rec;
         };

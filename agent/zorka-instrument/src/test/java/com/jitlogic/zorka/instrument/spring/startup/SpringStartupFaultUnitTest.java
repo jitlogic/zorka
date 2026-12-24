@@ -16,16 +16,11 @@
  */
 package com.jitlogic.zorka.instrument.spring.startup;
 
-import com.jitlogic.zorka.api.SpyDefArg;
-import com.jitlogic.zorka.api.SpyMatcher;
 import com.jitlogic.zorka.api.SpyProcessor;
-import com.jitlogic.zorka.core.spy.SpyDefinition;
 import com.jitlogic.zorka.core.spy.SpyLib;
 import org.junit.Test;
 
-import java.util.ArrayList;
 import java.util.Collections;
-import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
@@ -51,29 +46,6 @@ public class SpringStartupFaultUnitTest extends SpringStartupTestBase {
     }
 
     private final AtomicInteger faults = new AtomicInteger();
-
-    /** Registers the Probe again, with its processor number {@code at} (over all stages) replaced by a fault. */
-    private void startWithFault(int at, Fault fault) {
-        start();
-        SpyLib spy = f.agent().getSpyLib();
-        SpyDefinition sdef = f.sdefs().get(SDEF);
-        AtomicInteger position = new AtomicInteger();
-        SpyDefinition faulty = spy.instance(SDEF)
-            .onEnter(faulty(sdef, SpyLib.ON_ENTER, position, at, fault))
-            .onReturn(faulty(sdef, SpyLib.ON_RETURN, position, at, fault))
-            .onError(faulty(sdef, SpyLib.ON_ERROR, position, at, fault))
-            .onSubmit(faulty(sdef, SpyLib.ON_SUBMIT, position, at, fault))
-            .include(sdef.getMatcherSet().getMatchers().toArray(new SpyMatcher[0]));
-        spy.add(faulty.guard(sdef.getGuard()));
-    }
-
-    private static SpyDefArg[] faulty(SpyDefinition sdef, int stage, AtomicInteger position, int at, Fault fault) {
-        List<SpyDefArg> args = new ArrayList<SpyDefArg>(sdef.getProbes(stage));
-        for (SpyProcessor p : sdef.getProcessors(stage)) {
-            args.add(position.getAndIncrement() == at ? fault.of(p) : p);
-        }
-        return args.toArray(new SpyDefArg[0]);
-    }
 
     private int processors() {
         start();
@@ -105,7 +77,12 @@ public class SpringStartupFaultUnitTest extends SpringStartupTestBase {
         int count = processors();
         assertTrue(count > 0);
         for (int at = 0; at < count; at++) {
-            startWithFault(at, fault);
+            start();
+            // the Probe again, with its processor number `replaced`, counted over all stages, replaced by a fault
+            int replaced = at;
+            AtomicInteger position = new AtomicInteger();
+            f.agent().getSpyLib().add(f.sdefs().get(SDEF)
+                .mapProcessors(p -> position.getAndIncrement() == replaced ? fault.of(p) : p));
             faults.set(0);
             Object context = context(Collections.singletonMap("spring.application.name", "shop"));
 
@@ -156,7 +133,7 @@ public class SpringStartupFaultUnitTest extends SpringStartupTestBase {
 
     @Test
     public void unexpectedValuesLeaveTheCallsUnchanged() {
-        // a JDK class, the same in every agent of this test
+        // loaded outside the agent's TransformingLoader: the same class in every agent of this test
         Object main = SpringStartupFaultUnitTest.class;
 
         assertEquals("SpringStartupFaultUnitTest", serviceName(main, null));
