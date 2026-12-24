@@ -77,6 +77,263 @@ sdef R2DBC_H2_PREPARE probe ERROR SpyArgProbe(THIS, 0)
 sdef R2DBC_H2_PREPARE probe ERROR SpyReturnProbe(THROWN)
 sdef R2DBC_H2_PREPARE probe ERROR SpyTimeProbe(T2)
 sdef R2DBC_H2_PREPARE probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_MARIADB_BEGIN chain RETURN: custom | LogicalFilterProcessor{mode=0, processors=[AsyncBeginInProcessor{contextKeyField="R2DBC_PARENT", keyField="R2DBC_KEY", traceType="db"}, AsyncAttrProcessor{attrName="db.system.name", keyField="R2DBC_KEY", srcField="db.system.name"}, AsyncAttrProcessor{attrName="db.operation.name", keyField="R2DBC_KEY", srcField="db.operation.name"}, AsyncAttrProcessor{attrName="db.namespace", keyField="R2DBC_KEY", srcField="db.namespace"}, AsyncAttrProcessor{attrName="server.address", keyField="R2DBC_KEY", srcField="server.address"}, AsyncAttrProcessor{attrName="server.port", keyField="R2DBC_KEY", srcField="server.port"}, AsyncAttrProcessor{attrName="db.query.text", keyField="R2DBC_KEY", srcField="db.query.text"}, AsyncAttrProcessor{attrName="db.operation.batch.size", keyField="R2DBC_KEY", srcField="db.operation.batch.size"}, AsyncAttrProcessor{attrName="spring.r2dbc.api", keyField="R2DBC_KEY", srcField="spring.r2dbc.api"}, AsyncAttrProcessor{attrName="spring.data.entity.name", keyField="R2DBC_KEY", srcField="spring.data.entity.name"}, custom, AsyncInjectProcessor{carrierField=null, keyField="R2DBC_KEY", spanKind=1048576}]} | custom
+sdef R2DBC_MARIADB_BEGIN chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_MARIADB_BEGIN group r2dbc
+sdef R2DBC_MARIADB_BEGIN match 500: org.mariadb.r2dbc.client.Exchange/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef R2DBC_MARIADB_BEGIN probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_MARIADB_BEGIN probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_MARIADB_BEGIN probe RETURN SpyArgProbe(THIS, 0)
+sdef R2DBC_MARIADB_BEGIN probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_MARIADB_COMMAND chain ENTER: custom
+sdef R2DBC_MARIADB_COMMAND chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_MARIADB_COMMAND group r2dbc
+sdef R2DBC_MARIADB_COMMAND match 500: org.mariadb.r2dbc.client.SimpleClient/receive  (Lorg/mariadb/r2dbc/client/DecoderState;)**, [a=0x0000,f=0x0019]
+sdef R2DBC_MARIADB_COMMAND match 500: org.mariadb.r2dbc.client.SimpleClient/sendCommand  (Lorg/mariadb/r2dbc/message/ClientMessage;Lorg/mariadb/r2dbc/client/DecoderState;Ljava/lang/String;Z)**, [a=0x0000,f=0x0019]
+sdef R2DBC_MARIADB_COMMAND match 500: org.mariadb.r2dbc.client.SimpleClient/sendCommand  (Lorg/mariadb/r2dbc/message/client/PreparePacket;Lorg/mariadb/r2dbc/message/client/ExecutePacket;Z)**, [a=0x0000,f=0x0019]
+sdef R2DBC_MARIADB_COMMAND probe ENTER SpyArgProbe(REQUEST, 1)
+sdef R2DBC_MARIADB_COMMAND probe ENTER SpyArgProbe(THIS, 0)
+sdef R2DBC_MARIADB_COMMAND probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_MARIADB_COMMAND probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_MARIADB_COMMAND probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_MARIADB_END chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[AsyncAttrProcessor{attrName="zorka.db.async.outcome", keyField="R2DBC_KEY", srcField="zorka.db.async.outcome"}, AsyncAttrProcessor{attrName="db.response.status_code", keyField="R2DBC_KEY", srcField="db.response.status_code"}, AsyncAttrProcessor{attrName="error.type", keyField="R2DBC_KEY", srcField="error.type"}, AsyncGetProcessor{attrName="db.system.name", dstField="db.system.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.namespace", dstField="db.namespace", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.operation.name", dstField="db.operation.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="server.address", dstField="server.address", keyField="R2DBC_KEY"}, AsyncEndProcessor{errorField="R2DBC_ERR", keyField="R2DBC_KEY"}, custom]}
+sdef R2DBC_MARIADB_END chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_MARIADB_END group r2dbc
+sdef R2DBC_MARIADB_END match 500: org.mariadb.r2dbc.client.Exchange/emit  (Lorg/mariadb/r2dbc/message/ServerMessage;)**, [a=0x0000,f=0x0019]
+sdef R2DBC_MARIADB_END probe ENTER SpyArgProbe(MESSAGE, 1)
+sdef R2DBC_MARIADB_END probe ENTER SpyArgProbe(THIS, 0)
+sdef R2DBC_MARIADB_END probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_MARIADB_END probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_MARIADB_END probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_MARIADB_IO_ERROR chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[AsyncAttrProcessor{attrName="zorka.db.async.outcome", keyField="R2DBC_KEY", srcField="zorka.db.async.outcome"}, AsyncAttrProcessor{attrName="db.response.status_code", keyField="R2DBC_KEY", srcField="db.response.status_code"}, AsyncAttrProcessor{attrName="error.type", keyField="R2DBC_KEY", srcField="error.type"}, AsyncGetProcessor{attrName="db.system.name", dstField="db.system.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.namespace", dstField="db.namespace", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.operation.name", dstField="db.operation.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="server.address", dstField="server.address", keyField="R2DBC_KEY"}, AsyncEndProcessor{errorField="R2DBC_ERR", keyField="R2DBC_KEY"}, custom]}
+sdef R2DBC_MARIADB_IO_ERROR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_MARIADB_IO_ERROR group r2dbc
+sdef R2DBC_MARIADB_IO_ERROR match 500: org.mariadb.r2dbc.client.Exchange/onError  (Ljava/lang/Throwable;)V, [a=0x0000,f=0x0019]
+sdef R2DBC_MARIADB_IO_ERROR probe ENTER SpyArgProbe(CAUSE, 1)
+sdef R2DBC_MARIADB_IO_ERROR probe ENTER SpyArgProbe(THIS, 0)
+sdef R2DBC_MARIADB_IO_ERROR probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_MARIADB_IO_ERROR probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_MARIADB_IO_ERROR probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_MARIADB_PREPARE_ERROR chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[AsyncBeginInProcessor{contextKeyField="R2DBC_PARENT", keyField="R2DBC_KEY", traceType="db"}, AsyncAttrProcessor{attrName="db.system.name", keyField="R2DBC_KEY", srcField="db.system.name"}, AsyncAttrProcessor{attrName="db.operation.name", keyField="R2DBC_KEY", srcField="db.operation.name"}, AsyncAttrProcessor{attrName="db.namespace", keyField="R2DBC_KEY", srcField="db.namespace"}, AsyncAttrProcessor{attrName="server.address", keyField="R2DBC_KEY", srcField="server.address"}, AsyncAttrProcessor{attrName="server.port", keyField="R2DBC_KEY", srcField="server.port"}, AsyncAttrProcessor{attrName="db.query.text", keyField="R2DBC_KEY", srcField="db.query.text"}, AsyncAttrProcessor{attrName="db.operation.batch.size", keyField="R2DBC_KEY", srcField="db.operation.batch.size"}, AsyncAttrProcessor{attrName="spring.r2dbc.api", keyField="R2DBC_KEY", srcField="spring.r2dbc.api"}, AsyncAttrProcessor{attrName="spring.data.entity.name", keyField="R2DBC_KEY", srcField="spring.data.entity.name"}, custom, AsyncInjectProcessor{carrierField=null, keyField="R2DBC_KEY", spanKind=1048576}]} | custom | custom | LogicalFilterProcessor{mode=0, processors=[AsyncAttrProcessor{attrName="zorka.db.async.outcome", keyField="R2DBC_KEY", srcField="zorka.db.async.outcome"}, AsyncAttrProcessor{attrName="db.response.status_code", keyField="R2DBC_KEY", srcField="db.response.status_code"}, AsyncAttrProcessor{attrName="error.type", keyField="R2DBC_KEY", srcField="error.type"}, AsyncGetProcessor{attrName="db.system.name", dstField="db.system.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.namespace", dstField="db.namespace", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.operation.name", dstField="db.operation.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="server.address", dstField="server.address", keyField="R2DBC_KEY"}, AsyncEndProcessor{errorField="R2DBC_ERR", keyField="R2DBC_KEY"}, custom]}
+sdef R2DBC_MARIADB_PREPARE_ERROR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_MARIADB_PREPARE_ERROR group r2dbc
+sdef R2DBC_MARIADB_PREPARE_ERROR match 500: org.mariadb.r2dbc.client.Exchange/emit  (Lorg/mariadb/r2dbc/message/ServerMessage;)**, [a=0x0000,f=0x0019]
+sdef R2DBC_MARIADB_PREPARE_ERROR probe ENTER SpyArgProbe(MESSAGE, 1)
+sdef R2DBC_MARIADB_PREPARE_ERROR probe ENTER SpyArgProbe(THIS, 0)
+sdef R2DBC_MARIADB_PREPARE_ERROR probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_MARIADB_PREPARE_ERROR probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_MARIADB_PREPARE_ERROR probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_MSSQL_BEGIN chain RETURN: custom | LogicalFilterProcessor{mode=0, processors=[AsyncBeginInProcessor{contextKeyField="R2DBC_PARENT", keyField="R2DBC_KEY", traceType="db"}, AsyncAttrProcessor{attrName="db.system.name", keyField="R2DBC_KEY", srcField="db.system.name"}, AsyncAttrProcessor{attrName="db.operation.name", keyField="R2DBC_KEY", srcField="db.operation.name"}, AsyncAttrProcessor{attrName="db.namespace", keyField="R2DBC_KEY", srcField="db.namespace"}, AsyncAttrProcessor{attrName="server.address", keyField="R2DBC_KEY", srcField="server.address"}, AsyncAttrProcessor{attrName="server.port", keyField="R2DBC_KEY", srcField="server.port"}, AsyncAttrProcessor{attrName="db.query.text", keyField="R2DBC_KEY", srcField="db.query.text"}, AsyncAttrProcessor{attrName="db.operation.batch.size", keyField="R2DBC_KEY", srcField="db.operation.batch.size"}, AsyncAttrProcessor{attrName="spring.r2dbc.api", keyField="R2DBC_KEY", srcField="spring.r2dbc.api"}, AsyncAttrProcessor{attrName="spring.data.entity.name", keyField="R2DBC_KEY", srcField="spring.data.entity.name"}, custom, AsyncInjectProcessor{carrierField=null, keyField="R2DBC_KEY", spanKind=1048576}]} | custom
+sdef R2DBC_MSSQL_BEGIN chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_MSSQL_BEGIN group r2dbc
+sdef R2DBC_MSSQL_BEGIN match 500: io.r2dbc.mssql.util.FluxDiscardOnCancel$FluxDiscardOnCancelSubscriber/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef R2DBC_MSSQL_BEGIN probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_MSSQL_BEGIN probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_MSSQL_BEGIN probe RETURN SpyArgProbe(THIS, 0)
+sdef R2DBC_MSSQL_BEGIN probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_MSSQL_CANCEL chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[AsyncAttrProcessor{attrName="zorka.db.async.outcome", keyField="R2DBC_KEY", srcField="zorka.db.async.outcome"}, AsyncAttrProcessor{attrName="db.response.status_code", keyField="R2DBC_KEY", srcField="db.response.status_code"}, AsyncAttrProcessor{attrName="error.type", keyField="R2DBC_KEY", srcField="error.type"}, AsyncGetProcessor{attrName="db.system.name", dstField="db.system.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.namespace", dstField="db.namespace", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.operation.name", dstField="db.operation.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="server.address", dstField="server.address", keyField="R2DBC_KEY"}, AsyncEndProcessor{errorField="R2DBC_ERR", keyField="R2DBC_KEY"}, custom]}
+sdef R2DBC_MSSQL_CANCEL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_MSSQL_CANCEL group r2dbc
+sdef R2DBC_MSSQL_CANCEL match 500: io.r2dbc.mssql.util.FluxDiscardOnCancel$FluxDiscardOnCancelSubscriber/cancel  ()V, [a=0x0000,f=0x0019]
+sdef R2DBC_MSSQL_CANCEL probe ENTER SpyArgProbe(THIS, 0)
+sdef R2DBC_MSSQL_CANCEL probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_MSSQL_CANCEL probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_MSSQL_CANCEL probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_MSSQL_COMPLETE chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[AsyncAttrProcessor{attrName="zorka.db.async.outcome", keyField="R2DBC_KEY", srcField="zorka.db.async.outcome"}, AsyncAttrProcessor{attrName="db.response.status_code", keyField="R2DBC_KEY", srcField="db.response.status_code"}, AsyncAttrProcessor{attrName="error.type", keyField="R2DBC_KEY", srcField="error.type"}, AsyncGetProcessor{attrName="db.system.name", dstField="db.system.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.namespace", dstField="db.namespace", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.operation.name", dstField="db.operation.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="server.address", dstField="server.address", keyField="R2DBC_KEY"}, AsyncEndProcessor{errorField="R2DBC_ERR", keyField="R2DBC_KEY"}, custom]}
+sdef R2DBC_MSSQL_COMPLETE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_MSSQL_COMPLETE group r2dbc
+sdef R2DBC_MSSQL_COMPLETE match 500: io.r2dbc.mssql.util.FluxDiscardOnCancel$FluxDiscardOnCancelSubscriber/onComplete  ()V, [a=0x0000,f=0x0019]
+sdef R2DBC_MSSQL_COMPLETE probe ENTER SpyArgProbe(THIS, 0)
+sdef R2DBC_MSSQL_COMPLETE probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_MSSQL_COMPLETE probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_MSSQL_COMPLETE probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_MSSQL_CURSOR chain ENTER: custom
+sdef R2DBC_MSSQL_CURSOR chain ERROR: custom
+sdef R2DBC_MSSQL_CURSOR chain RETURN: custom
+sdef R2DBC_MSSQL_CURSOR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_MSSQL_CURSOR group r2dbc
+sdef R2DBC_MSSQL_CURSOR match 500: io.r2dbc.mssql.RpcQueryMessageFlow/exchange  (Lio/r2dbc/mssql/client/Client;Lio/r2dbc/mssql/codec/Codecs;Ljava/lang/String;I)**, [a=0x0000,f=0x0019]
+sdef R2DBC_MSSQL_CURSOR probe ENTER SpyArgProbe(CLIENT, 0)
+sdef R2DBC_MSSQL_CURSOR probe ENTER SpyArgProbe(SQL, 2)
+sdef R2DBC_MSSQL_CURSOR probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_MSSQL_CURSOR probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_MSSQL_CURSOR probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_MSSQL_CURSOR_COMPLETE chain ENTER: custom
+sdef R2DBC_MSSQL_CURSOR_COMPLETE chain ERROR: custom
+sdef R2DBC_MSSQL_CURSOR_COMPLETE chain RETURN: custom
+sdef R2DBC_MSSQL_CURSOR_COMPLETE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_MSSQL_CURSOR_COMPLETE group r2dbc
+sdef R2DBC_MSSQL_CURSOR_COMPLETE match 500: io.r2dbc.mssql.RpcQueryMessageFlow$OnCursorComplete/run  ()V, [a=0x0000,f=0x0019]
+sdef R2DBC_MSSQL_CURSOR_COMPLETE probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_MSSQL_CURSOR_COMPLETE probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_MSSQL_CURSOR_COMPLETE probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_MSSQL_ERROR chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[AsyncAttrProcessor{attrName="zorka.db.async.outcome", keyField="R2DBC_KEY", srcField="zorka.db.async.outcome"}, AsyncAttrProcessor{attrName="db.response.status_code", keyField="R2DBC_KEY", srcField="db.response.status_code"}, AsyncAttrProcessor{attrName="error.type", keyField="R2DBC_KEY", srcField="error.type"}, AsyncGetProcessor{attrName="db.system.name", dstField="db.system.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.namespace", dstField="db.namespace", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.operation.name", dstField="db.operation.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="server.address", dstField="server.address", keyField="R2DBC_KEY"}, AsyncEndProcessor{errorField="R2DBC_ERR", keyField="R2DBC_KEY"}, custom]}
+sdef R2DBC_MSSQL_ERROR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_MSSQL_ERROR group r2dbc
+sdef R2DBC_MSSQL_ERROR match 500: io.r2dbc.mssql.util.FluxDiscardOnCancel$FluxDiscardOnCancelSubscriber/onNext  (Ljava/lang/Object;)V, [a=0x0000,f=0x0019]
+sdef R2DBC_MSSQL_ERROR probe ENTER SpyArgProbe(MESSAGE, 1)
+sdef R2DBC_MSSQL_ERROR probe ENTER SpyArgProbe(THIS, 0)
+sdef R2DBC_MSSQL_ERROR probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_MSSQL_ERROR probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_MSSQL_ERROR probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_MSSQL_EXCHANGE chain ENTER: custom
+sdef R2DBC_MSSQL_EXCHANGE chain ERROR: custom
+sdef R2DBC_MSSQL_EXCHANGE chain RETURN: custom
+sdef R2DBC_MSSQL_EXCHANGE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_MSSQL_EXCHANGE group r2dbc
+sdef R2DBC_MSSQL_EXCHANGE match 500: io.r2dbc.mssql.QueryMessageFlow/exchange  (Lio/r2dbc/mssql/client/Client;Ljava/lang/String;)**, [a=0x0000,f=0x0019]
+sdef R2DBC_MSSQL_EXCHANGE match 500: io.r2dbc.mssql.RpcQueryMessageFlow/exchange  (Lio/r2dbc/mssql/client/Client;Ljava/lang/String;Lio/r2dbc/mssql/Binding;)**, [a=0x0000,f=0x0019]
+sdef R2DBC_MSSQL_EXCHANGE probe ENTER SpyArgProbe(CLIENT, 0)
+sdef R2DBC_MSSQL_EXCHANGE probe ENTER SpyArgProbe(SQL, 1)
+sdef R2DBC_MSSQL_EXCHANGE probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_MSSQL_EXCHANGE probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_MSSQL_EXCHANGE probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_MSSQL_FLUX chain RETURN: custom
+sdef R2DBC_MSSQL_FLUX chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_MSSQL_FLUX group r2dbc
+sdef R2DBC_MSSQL_FLUX match 500: io.r2dbc.mssql.util.FluxDiscardOnCancel/<init>  (**)**, [a=0x0000,f=0x0019]
+sdef R2DBC_MSSQL_FLUX probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_MSSQL_FLUX probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_MSSQL_FLUX probe RETURN SpyArgProbe(THIS, 0)
+sdef R2DBC_MSSQL_FLUX probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_MSSQL_IO_ERROR chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[AsyncAttrProcessor{attrName="zorka.db.async.outcome", keyField="R2DBC_KEY", srcField="zorka.db.async.outcome"}, AsyncAttrProcessor{attrName="db.response.status_code", keyField="R2DBC_KEY", srcField="db.response.status_code"}, AsyncAttrProcessor{attrName="error.type", keyField="R2DBC_KEY", srcField="error.type"}, AsyncGetProcessor{attrName="db.system.name", dstField="db.system.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.namespace", dstField="db.namespace", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.operation.name", dstField="db.operation.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="server.address", dstField="server.address", keyField="R2DBC_KEY"}, AsyncEndProcessor{errorField="R2DBC_ERR", keyField="R2DBC_KEY"}, custom]}
+sdef R2DBC_MSSQL_IO_ERROR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_MSSQL_IO_ERROR group r2dbc
+sdef R2DBC_MSSQL_IO_ERROR match 500: io.r2dbc.mssql.util.FluxDiscardOnCancel$FluxDiscardOnCancelSubscriber/onError  (Ljava/lang/Throwable;)V, [a=0x0000,f=0x0019]
+sdef R2DBC_MSSQL_IO_ERROR probe ENTER SpyArgProbe(CAUSE, 1)
+sdef R2DBC_MSSQL_IO_ERROR probe ENTER SpyArgProbe(THIS, 0)
+sdef R2DBC_MSSQL_IO_ERROR probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_MSSQL_IO_ERROR probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_MSSQL_IO_ERROR probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_MSSQL_OPTIONS chain RETURN: custom
+sdef R2DBC_MSSQL_OPTIONS chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_MSSQL_OPTIONS group r2dbc
+sdef R2DBC_MSSQL_OPTIONS match 500: io.r2dbc.mssql.MssqlConnectionConfiguration/toConnectionOptions  (**)**, [a=0x0000,f=0x0019]
+sdef R2DBC_MSSQL_OPTIONS probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_MSSQL_OPTIONS probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_MSSQL_OPTIONS probe RETURN SpyArgProbe(THIS, 0)
+sdef R2DBC_MSSQL_OPTIONS probe RETURN SpyReturnProbe(OPTIONS)
+sdef R2DBC_MSSQL_OPTIONS probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_MSSQL_PREPARED chain ENTER: custom
+sdef R2DBC_MSSQL_PREPARED chain ERROR: custom
+sdef R2DBC_MSSQL_PREPARED chain RETURN: custom
+sdef R2DBC_MSSQL_PREPARED chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_MSSQL_PREPARED group r2dbc
+sdef R2DBC_MSSQL_PREPARED match 500: io.r2dbc.mssql.RpcQueryMessageFlow/exchange  (Lio/r2dbc/mssql/PreparedStatementCache;Lio/r2dbc/mssql/client/Client;Lio/r2dbc/mssql/codec/Codecs;Ljava/lang/String;Lio/r2dbc/mssql/Binding;I)**, [a=0x0000,f=0x0019]
+sdef R2DBC_MSSQL_PREPARED probe ENTER SpyArgProbe(CLIENT, 1)
+sdef R2DBC_MSSQL_PREPARED probe ENTER SpyArgProbe(SQL, 3)
+sdef R2DBC_MSSQL_PREPARED probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_MSSQL_PREPARED probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_MSSQL_PREPARED probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_MSSQL_SUBSCRIBE chain ENTER: custom
+sdef R2DBC_MSSQL_SUBSCRIBE chain ERROR: custom
+sdef R2DBC_MSSQL_SUBSCRIBE chain RETURN: custom
+sdef R2DBC_MSSQL_SUBSCRIBE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_MSSQL_SUBSCRIBE group r2dbc
+sdef R2DBC_MSSQL_SUBSCRIBE match 500: io.r2dbc.mssql.util.FluxDiscardOnCancel/subscribe  (Lreactor/core/CoreSubscriber;)V, [a=0x0000,f=0x0019]
+sdef R2DBC_MSSQL_SUBSCRIBE probe ENTER SpyArgProbe(SUBSCRIBER, 1)
+sdef R2DBC_MSSQL_SUBSCRIBE probe ENTER SpyArgProbe(THIS, 0)
+sdef R2DBC_MSSQL_SUBSCRIBE probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_MSSQL_SUBSCRIBE probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_MSSQL_SUBSCRIBE probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_MYSQL_BEGIN chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[AsyncBeginInProcessor{contextKeyField="R2DBC_PARENT", keyField="R2DBC_KEY", traceType="db"}, AsyncAttrProcessor{attrName="db.system.name", keyField="R2DBC_KEY", srcField="db.system.name"}, AsyncAttrProcessor{attrName="db.operation.name", keyField="R2DBC_KEY", srcField="db.operation.name"}, AsyncAttrProcessor{attrName="db.namespace", keyField="R2DBC_KEY", srcField="db.namespace"}, AsyncAttrProcessor{attrName="server.address", keyField="R2DBC_KEY", srcField="server.address"}, AsyncAttrProcessor{attrName="server.port", keyField="R2DBC_KEY", srcField="server.port"}, AsyncAttrProcessor{attrName="db.query.text", keyField="R2DBC_KEY", srcField="db.query.text"}, AsyncAttrProcessor{attrName="db.operation.batch.size", keyField="R2DBC_KEY", srcField="db.operation.batch.size"}, AsyncAttrProcessor{attrName="spring.r2dbc.api", keyField="R2DBC_KEY", srcField="spring.r2dbc.api"}, AsyncAttrProcessor{attrName="spring.data.entity.name", keyField="R2DBC_KEY", srcField="spring.data.entity.name"}, custom, AsyncInjectProcessor{carrierField=null, keyField="R2DBC_KEY", spanKind=1048576}]} | custom
+sdef R2DBC_MYSQL_BEGIN chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_MYSQL_BEGIN group r2dbc
+sdef R2DBC_MYSQL_BEGIN match 500: io.asyncer.r2dbc.mysql.client.ReactorNettyClient/exchange  (Lio/asyncer/r2dbc/mysql/client/FluxExchangeable;**)**, [a=0x0000,f=0x0019]
+sdef R2DBC_MYSQL_BEGIN probe ENTER SpyArgProbe(EXCHANGEABLE, 1)
+sdef R2DBC_MYSQL_BEGIN probe ENTER SpyArgProbe(THIS, 0)
+sdef R2DBC_MYSQL_BEGIN probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_MYSQL_BEGIN probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_MYSQL_BEGIN probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_MYSQL_CANCEL chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[AsyncAttrProcessor{attrName="zorka.db.async.outcome", keyField="R2DBC_KEY", srcField="zorka.db.async.outcome"}, AsyncAttrProcessor{attrName="db.response.status_code", keyField="R2DBC_KEY", srcField="db.response.status_code"}, AsyncAttrProcessor{attrName="error.type", keyField="R2DBC_KEY", srcField="error.type"}, AsyncGetProcessor{attrName="db.system.name", dstField="db.system.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.namespace", dstField="db.namespace", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.operation.name", dstField="db.operation.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="server.address", dstField="server.address", keyField="R2DBC_KEY"}, AsyncEndProcessor{errorField="R2DBC_ERR", keyField="R2DBC_KEY"}, custom]}
+sdef R2DBC_MYSQL_CANCEL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_MYSQL_CANCEL group r2dbc
+sdef R2DBC_MYSQL_CANCEL match 500: io.asyncer.r2dbc.mysql.internal.util.DiscardOnCancelSubscriber/cancel  ()V, [a=0x0000,f=0x0019]
+sdef R2DBC_MYSQL_CANCEL probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_MYSQL_CANCEL probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_MYSQL_CANCEL probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_MYSQL_CANCEL_QUEUED chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[AsyncAttrProcessor{attrName="zorka.db.async.outcome", keyField="R2DBC_KEY", srcField="zorka.db.async.outcome"}, AsyncAttrProcessor{attrName="db.response.status_code", keyField="R2DBC_KEY", srcField="db.response.status_code"}, AsyncAttrProcessor{attrName="error.type", keyField="R2DBC_KEY", srcField="error.type"}, AsyncGetProcessor{attrName="db.system.name", dstField="db.system.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.namespace", dstField="db.namespace", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.operation.name", dstField="db.operation.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="server.address", dstField="server.address", keyField="R2DBC_KEY"}, AsyncEndProcessor{errorField="R2DBC_ERR", keyField="R2DBC_KEY"}, custom]}
+sdef R2DBC_MYSQL_CANCEL_QUEUED chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_MYSQL_CANCEL_QUEUED group r2dbc
+sdef R2DBC_MYSQL_CANCEL_QUEUED match 500: io.asyncer.r2dbc.mysql.client.RequestTask/cancel0  ()V, [a=0x0000,f=0x0019]
+sdef R2DBC_MYSQL_CANCEL_QUEUED probe ENTER SpyArgProbe(THIS, 0)
+sdef R2DBC_MYSQL_CANCEL_QUEUED probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_MYSQL_CANCEL_QUEUED probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_MYSQL_CANCEL_QUEUED probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_MYSQL_COMPLETE chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[AsyncAttrProcessor{attrName="zorka.db.async.outcome", keyField="R2DBC_KEY", srcField="zorka.db.async.outcome"}, AsyncAttrProcessor{attrName="db.response.status_code", keyField="R2DBC_KEY", srcField="db.response.status_code"}, AsyncAttrProcessor{attrName="error.type", keyField="R2DBC_KEY", srcField="error.type"}, AsyncGetProcessor{attrName="db.system.name", dstField="db.system.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.namespace", dstField="db.namespace", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.operation.name", dstField="db.operation.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="server.address", dstField="server.address", keyField="R2DBC_KEY"}, AsyncEndProcessor{errorField="R2DBC_ERR", keyField="R2DBC_KEY"}, custom]}
+sdef R2DBC_MYSQL_COMPLETE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_MYSQL_COMPLETE group r2dbc
+sdef R2DBC_MYSQL_COMPLETE match 500: io.asyncer.r2dbc.mysql.client.RequestQueue/run  ()V, [a=0x0000,f=0x0019]
+sdef R2DBC_MYSQL_COMPLETE probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_MYSQL_COMPLETE probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_MYSQL_COMPLETE probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_MYSQL_DISPOSE chain ENTER: custom
+sdef R2DBC_MYSQL_DISPOSE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_MYSQL_DISPOSE group r2dbc
+sdef R2DBC_MYSQL_DISPOSE match 500: io.asyncer.r2dbc.mysql.MultiQueryExchangeable/dispose  ()V, [a=0x0000,f=0x0019]
+sdef R2DBC_MYSQL_DISPOSE match 500: io.asyncer.r2dbc.mysql.PrepareExchangeable/dispose  ()V, [a=0x0000,f=0x0019]
+sdef R2DBC_MYSQL_DISPOSE match 500: io.asyncer.r2dbc.mysql.SimpleQueryExchangeable/dispose  ()V, [a=0x0000,f=0x0019]
+sdef R2DBC_MYSQL_DISPOSE match 500: io.asyncer.r2dbc.mysql.TextQueryExchangeable/dispose  ()V, [a=0x0000,f=0x0019]
+sdef R2DBC_MYSQL_DISPOSE probe ENTER SpyArgProbe(THIS, 0)
+sdef R2DBC_MYSQL_DISPOSE probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_MYSQL_DISPOSE probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_MYSQL_DISPOSE probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_MYSQL_ERROR chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[AsyncAttrProcessor{attrName="zorka.db.async.outcome", keyField="R2DBC_KEY", srcField="zorka.db.async.outcome"}, AsyncAttrProcessor{attrName="db.response.status_code", keyField="R2DBC_KEY", srcField="db.response.status_code"}, AsyncAttrProcessor{attrName="error.type", keyField="R2DBC_KEY", srcField="error.type"}, AsyncGetProcessor{attrName="db.system.name", dstField="db.system.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.namespace", dstField="db.namespace", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.operation.name", dstField="db.operation.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="server.address", dstField="server.address", keyField="R2DBC_KEY"}, AsyncEndProcessor{errorField="R2DBC_ERR", keyField="R2DBC_KEY"}, custom]}
+sdef R2DBC_MYSQL_ERROR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_MYSQL_ERROR group r2dbc
+sdef R2DBC_MYSQL_ERROR match 500: io.asyncer.r2dbc.mysql.BaseFluxExchangeable/accept  (Lio/asyncer/r2dbc/mysql/message/server/ServerMessage;Lreactor/core/publisher/SynchronousSink;)V, [a=0x0000,f=0x0019]
+sdef R2DBC_MYSQL_ERROR match 500: io.asyncer.r2dbc.mysql.PrepareExchangeable/accept  (Lio/asyncer/r2dbc/mysql/message/server/ServerMessage;Lreactor/core/publisher/SynchronousSink;)V, [a=0x0000,f=0x0019]
+sdef R2DBC_MYSQL_ERROR probe ENTER SpyArgProbe(MESSAGE, 1)
+sdef R2DBC_MYSQL_ERROR probe ENTER SpyArgProbe(THIS, 0)
+sdef R2DBC_MYSQL_ERROR probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_MYSQL_ERROR probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_MYSQL_ERROR probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_MYSQL_LOST chain ENTER: custom
+sdef R2DBC_MYSQL_LOST chain ERROR: custom
+sdef R2DBC_MYSQL_LOST chain RETURN: custom
+sdef R2DBC_MYSQL_LOST chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_MYSQL_LOST group r2dbc
+sdef R2DBC_MYSQL_LOST match 500: io.asyncer.r2dbc.mysql.client.ReactorNettyClient/drainError  (Lio/r2dbc/spi/R2dbcException;)V, [a=0x0000,f=0x0019]
+sdef R2DBC_MYSQL_LOST match 500: io.asyncer.r2dbc.mysql.client.RequestTask/cancel  (Ljava/lang/Throwable;)V, [a=0x0000,f=0x0019]
+sdef R2DBC_MYSQL_LOST probe ENTER SpyArgProbe(CAUSE, 1)
+sdef R2DBC_MYSQL_LOST probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_MYSQL_LOST probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_MYSQL_LOST probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_ORACLE_BEGIN chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[AsyncBeginInProcessor{contextKeyField="R2DBC_PARENT", keyField="R2DBC_KEY", traceType="db"}, AsyncAttrProcessor{attrName="db.system.name", keyField="R2DBC_KEY", srcField="db.system.name"}, AsyncAttrProcessor{attrName="db.operation.name", keyField="R2DBC_KEY", srcField="db.operation.name"}, AsyncAttrProcessor{attrName="db.namespace", keyField="R2DBC_KEY", srcField="db.namespace"}, AsyncAttrProcessor{attrName="server.address", keyField="R2DBC_KEY", srcField="server.address"}, AsyncAttrProcessor{attrName="server.port", keyField="R2DBC_KEY", srcField="server.port"}, AsyncAttrProcessor{attrName="db.query.text", keyField="R2DBC_KEY", srcField="db.query.text"}, AsyncAttrProcessor{attrName="db.operation.batch.size", keyField="R2DBC_KEY", srcField="db.operation.batch.size"}, AsyncAttrProcessor{attrName="spring.r2dbc.api", keyField="R2DBC_KEY", srcField="spring.r2dbc.api"}, AsyncAttrProcessor{attrName="spring.data.entity.name", keyField="R2DBC_KEY", srcField="spring.data.entity.name"}, custom, AsyncInjectProcessor{carrierField=null, keyField="R2DBC_KEY", spanKind=1048576}]} | custom
+sdef R2DBC_ORACLE_BEGIN chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_ORACLE_BEGIN group r2dbc
+sdef R2DBC_ORACLE_BEGIN match 500: oracle.r2dbc.impl.OracleStatementImpl$JdbcStatement/execute  ()**, [a=0x0000,f=0x0019]
+sdef R2DBC_ORACLE_BEGIN probe ENTER SpyArgProbe(THIS, 0)
+sdef R2DBC_ORACLE_BEGIN probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_ORACLE_BEGIN probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_ORACLE_BEGIN probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_ORACLE_CLOSE chain ENTER: custom | LogicalFilterProcessor{mode=0, processors=[AsyncAttrProcessor{attrName="zorka.db.async.outcome", keyField="R2DBC_KEY", srcField="zorka.db.async.outcome"}, AsyncAttrProcessor{attrName="db.response.status_code", keyField="R2DBC_KEY", srcField="db.response.status_code"}, AsyncAttrProcessor{attrName="error.type", keyField="R2DBC_KEY", srcField="error.type"}, AsyncGetProcessor{attrName="db.system.name", dstField="db.system.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.namespace", dstField="db.namespace", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="db.operation.name", dstField="db.operation.name", keyField="R2DBC_KEY"}, AsyncGetProcessor{attrName="server.address", dstField="server.address", keyField="R2DBC_KEY"}, AsyncEndProcessor{errorField="R2DBC_ERR", keyField="R2DBC_KEY"}, custom]}
+sdef R2DBC_ORACLE_CLOSE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_ORACLE_CLOSE group r2dbc
+sdef R2DBC_ORACLE_CLOSE match 500: oracle.jdbc.driver.OracleCallableStatementWrapper/close  ()V, [a=0x0000,f=0x0019]
+sdef R2DBC_ORACLE_CLOSE match 500: oracle.jdbc.driver.OraclePreparedStatementWrapper/close  ()V, [a=0x0000,f=0x0019]
+sdef R2DBC_ORACLE_CLOSE probe ENTER SpyArgProbe(THIS, 0)
+sdef R2DBC_ORACLE_CLOSE probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_ORACLE_CLOSE probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_ORACLE_CLOSE probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_ORACLE_ERROR chain RETURN: custom
+sdef R2DBC_ORACLE_ERROR chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_ORACLE_ERROR group r2dbc
+sdef R2DBC_ORACLE_ERROR match 500: oracle.r2dbc.impl.OracleResultImpl$ErrorResult/<init>  (Lio/r2dbc/spi/R2dbcException;)**, [a=0x0000,f=0x0019]
+sdef R2DBC_ORACLE_ERROR probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_ORACLE_ERROR probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_ORACLE_ERROR probe RETURN SpyArgProbe(CAUSE, 1)
+sdef R2DBC_ORACLE_ERROR probe RETURN SpyTimeProbe(T2)
+sdef R2DBC_ORACLE_INTERNAL chain ENTER: custom
+sdef R2DBC_ORACLE_INTERNAL chain ERROR: custom
+sdef R2DBC_ORACLE_INTERNAL chain RETURN: custom
+sdef R2DBC_ORACLE_INTERNAL chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef R2DBC_ORACLE_INTERNAL group r2dbc
+sdef R2DBC_ORACLE_INTERNAL match 500: oracle.r2dbc.impl.OracleConnectionImpl/beginTransaction  (Lio/r2dbc/spi/TransactionDefinition;)**, [a=0x0000,f=0x0019]
+sdef R2DBC_ORACLE_INTERNAL match 500: oracle.r2dbc.impl.OracleConnectionImpl/createSavepoint|rollbackTransactionToSavepoint|setTransactionIsolationLevel  (**)**, [a=0x0000,f=0x0019]
+sdef R2DBC_ORACLE_INTERNAL probe ENTER SpyTimeProbe(T1)
+sdef R2DBC_ORACLE_INTERNAL probe ERROR SpyTimeProbe(T2)
+sdef R2DBC_ORACLE_INTERNAL probe RETURN SpyTimeProbe(T2)
 sdef R2DBC_PG_BEGIN chain RETURN: custom | LogicalFilterProcessor{mode=0, processors=[AsyncBeginInProcessor{contextKeyField="R2DBC_PARENT", keyField="R2DBC_KEY", traceType="db"}, AsyncAttrProcessor{attrName="db.system.name", keyField="R2DBC_KEY", srcField="db.system.name"}, AsyncAttrProcessor{attrName="db.operation.name", keyField="R2DBC_KEY", srcField="db.operation.name"}, AsyncAttrProcessor{attrName="db.namespace", keyField="R2DBC_KEY", srcField="db.namespace"}, AsyncAttrProcessor{attrName="server.address", keyField="R2DBC_KEY", srcField="server.address"}, AsyncAttrProcessor{attrName="server.port", keyField="R2DBC_KEY", srcField="server.port"}, AsyncAttrProcessor{attrName="db.query.text", keyField="R2DBC_KEY", srcField="db.query.text"}, AsyncAttrProcessor{attrName="db.operation.batch.size", keyField="R2DBC_KEY", srcField="db.operation.batch.size"}, AsyncAttrProcessor{attrName="spring.r2dbc.api", keyField="R2DBC_KEY", srcField="spring.r2dbc.api"}, AsyncAttrProcessor{attrName="spring.data.entity.name", keyField="R2DBC_KEY", srcField="spring.data.entity.name"}, custom, AsyncInjectProcessor{carrierField=null, keyField="R2DBC_KEY", spanKind=1048576}]} | custom
 sdef R2DBC_PG_BEGIN chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef R2DBC_PG_BEGIN group r2dbc

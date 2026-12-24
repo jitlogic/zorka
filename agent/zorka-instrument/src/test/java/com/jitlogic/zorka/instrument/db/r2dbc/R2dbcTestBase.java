@@ -73,10 +73,7 @@ public abstract class R2dbcTestBase {
             super(ctx);
             ProbeGroup group = ctx.group("r2dbc");
             spans = new R2dbcSpans(ctx, group, ctx.require(TracerModule.class).dtraceEnabled(), max);
-            new R2dbcSpiProbes(ctx, group, spans).register();
-            new SpringR2dbcProbes(ctx, group, spans).register();
-            new PostgresqlProbes(ctx, group, spans).register();
-            new H2Probes(ctx, group, spans).register();
+            R2dbcModule.statements(ctx, group, spans);
         }
     }
 
@@ -133,7 +130,7 @@ public abstract class R2dbcTestBase {
         MainSubmitter.setSubmitter(f.agent().getSubmitter());
         MainSubmitter.setTracer(f.agent().getTracer());
         app = new TransformingLoader(f.agent(), "io.r2dbc.", "org.h2.", "com.example.r2dbcapp.",
-            "org.springframework.r2dbc.", "org.springframework.data.");
+            "org.springframework.r2dbc.", "org.springframework.data.", "io.asyncer.", "org.mariadb.", "oracle.");
     }
 
     @After

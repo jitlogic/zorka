@@ -1,6 +1,9 @@
 package com.example.r2dbcapp;
 
+import io.asyncer.r2dbc.mysql.MySqlConnection;
+import io.asyncer.r2dbc.mysql.MySqlSimpleConnection;
 import io.r2dbc.h2.H2Connection;
+import io.r2dbc.mssql.MssqlConnection;
 import io.r2dbc.pool.ConnectionPool;
 import io.r2dbc.pool.ConnectionPoolConfiguration;
 import io.r2dbc.pool.PooledConnection;
@@ -14,6 +17,8 @@ import io.r2dbc.spi.Batch;
 import io.r2dbc.spi.Connection;
 import io.r2dbc.spi.Result;
 import io.r2dbc.spi.Statement;
+import oracle.r2dbc.impl.OracleConnectionImpl;
+import org.mariadb.r2dbc.MariadbConnection;
 import org.reactivestreams.Publisher;
 import org.reactivestreams.Subscription;
 import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
@@ -23,6 +28,9 @@ import org.springframework.r2dbc.core.DatabaseClient;
 import reactor.core.CoreSubscriber;
 import reactor.core.publisher.Flux;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -39,6 +47,21 @@ public final class R2dbcScenarios {
     public static final class Item {
     }
 
+    /** What the driver of the session opened last has made: statement, publisher, result. */
+    private static final List<Object> MADE = Collections.synchronizedList(new ArrayList<Object>());
+
+    /** The fakes pass here what they give to the application. */
+    public static <T> T made(T obj) {
+        MADE.add(obj);
+        return obj;
+    }
+
+    /** A fake connection whose server the test plays. */
+    public interface Server {
+        /** @return false for a step of the application */
+        boolean server(String step);
+    }
+
     /** One connection, the statement made last and what its subscriber saw. */
     private static final class Session {
         private final ReactorNettyClient client = new ReactorNettyClient();
@@ -49,13 +72,51 @@ public final class R2dbcScenarios {
         private Function<Connection, Flux<Result>> function;
         private Supplier<Function<Connection, Flux<Result>>> deferred;
         private Publisher<? extends Result> publisher;
+        private Object result;
         private Subscription subscription;
         private Subscription rows;
         private final StringBuilder seen = new StringBuilder();
 
         Session(String kind) {
-            driver = kind.equals("h2") ? new H2Connection() : new PostgresqlConnection(client, kind.equals("pg-1.1"));
+            driver = driver(kind, client);
             connection = new PooledConnection(driver);
+        }
+
+        private static Connection driver(String kind, ReactorNettyClient client) {
+            switch (kind) {
+                case "h2":
+                    return new H2Connection();
+                case "mysql-1.0":
+                    return new MySqlConnection(false);
+                case "mysql-1.0-prepare":
+                    return new MySqlConnection(true);
+                case "mysql-1.4":
+                    return new MySqlSimpleConnection(false);
+                case "mysql-1.4-prepare":
+                    return new MySqlSimpleConnection(true);
+                case "mariadb":
+                    return new MariadbConnection("");
+                case "mariadb-failover":
+                    return new MariadbConnection("failover");
+                case "mariadb-multi":
+                    return new MariadbConnection("multi");
+                case "mariadb-prepare":
+                    return new MariadbConnection("prepare");
+                case "mssql":
+                    return new MssqlConnection(true, "");
+                case "mssql-1.0.7":
+                    return new MssqlConnection(false, "");
+                case "mssql-cursor":
+                    return new MssqlConnection(false, "cursor");
+                case "mssql-prepared":
+                    return new MssqlConnection(true, "prepared");
+                case "oracle":
+                    return new OracleConnectionImpl("");
+                case "oracle-call":
+                    return new OracleConnectionImpl("call");
+                default:
+                    return new PostgresqlConnection(client, kind.equals("pg-1.1"));
+            }
         }
 
         private void saw(String what) {
@@ -73,6 +134,7 @@ public final class R2dbcScenarios {
                 @Override
                 public void onNext(Object result) {
                     saw("result");
+                    Session.this.result = result;
                     Result r = (Result) result;
                     subscribe((Flux<?>) (segments ? r.flatMap() : r.map()), new Signals() {
                         @Override
@@ -115,6 +177,9 @@ public final class R2dbcScenarios {
         }
 
         private void step(String step) {
+            if (driver instanceof Server && ((Server) driver).server(step)) {
+                return;
+            }
             int colon = step.indexOf(':');
             String arg = colon < 0 ? null : step.substring(colon + 1);
             switch (colon < 0 ? step : step.substring(0, colon)) {
@@ -239,8 +304,14 @@ public final class R2dbcScenarios {
         }
     }
 
-    /** @param kind {@code h2}, or {@code pg-1.0} and {@code pg-1.1} for the version families of r2dbc-postgresql */
+    /**
+     * @param kind the driver and its version family: {@code h2}, {@code pg-1.0}, {@code pg-1.1}, {@code mysql-1.0},
+     *             {@code mysql-1.4} (with {@code -prepare}: server-prepared), {@code mariadb} (with {@code -failover},
+     *             {@code -multi}, {@code -prepare}), {@code mssql} (with {@code -1.0.7}, {@code -cursor},
+     *             {@code -prepared}), {@code oracle} (with {@code -call})
+     */
     public static Object open(String kind) {
+        MADE.clear();
         return new Session(kind);
     }
 
@@ -250,6 +321,12 @@ public final class R2dbcScenarios {
             ((Session) session).step(step);
         }
         return ((Session) session).seen.toString();
+    }
+
+    /** @return the statement, the publisher and the result the application holds, and what the driver has made */
+    public static Object[][] heldAndMade(Object session) {
+        Session s = (Session) session;
+        return new Object[][] {{s.statement, s.publisher, s.result}, MADE.toArray()};
     }
 
     /** One request of the application: a Span of the tests' own Probe. */

@@ -103,12 +103,6 @@ final class PostgresqlProbes {
         beginAndEnd();
     }
 
-    private static void put(Map<String, Object> attrs, String name, Object value) {
-        if (value instanceof String || value instanceof Integer) {
-            attrs.put(name, value);
-        }
-    }
-
     /** What the driver asks the server on a new connection, through its own {@code createStatement}. */
     private void ownStatements() {
         group.add(spy.instrument("R2DBC_PG_INTERNAL")
@@ -153,7 +147,7 @@ final class PostgresqlProbes {
             // the constructor itself, not the synthetic one the compiler adds for the outer class
             spy.instrument("R2DBC_PG_BEGIN")
                 .onReturn(spy.fetchArg(THIS, 0), when(rec -> spans.request(rec, rec.get(THIS))), spans.begin(),
-                    step(rec -> spans.opened()))
+                    step(rec -> spans.opened(rec.get(THIS))))
                 .include(spy.byMethod(0, CONVERSATION, "<init>", null, "java.util.function.Predicate",
                     "reactor.core.publisher.FluxSink", Spy.SM_NOARGS)),
 
@@ -168,7 +162,8 @@ final class PostgresqlProbes {
                     Spy.SM_NOARGS)),
 
             spy.instrument("R2DBC_PG_IO_ERROR")
-                .onEnter(spy.fetchArg(THIS, 0), spy.fetchArg(CAUSE, 1), when(this::connectionLost), spans.end())
+                .onEnter(spy.fetchArg(THIS, 0), spy.fetchArg(CAUSE, 1), when(rec ->
+                    spans.failed(rec, rec.get(THIS), rec.get(CAUSE))), spans.end())
                 .include(spy.byMethod(0, CONVERSATION, "onError", "void", "Throwable", Spy.SM_NOARGS)),
 
             // called for every message of an extended query, so for every row: the first check has to be cheap
@@ -192,15 +187,6 @@ final class PostgresqlProbes {
             execution.requestPerBinding(); // not inside execute(): called when a binding's result is consumed
         }
         spans.enter(rec, EXECUTION, execution);
-    }
-
-    private boolean connectionLost(Map<String, Object> rec) {
-        if (!spans.failed(rec, rec.get(THIS))) {
-            return false;
-        }
-        Object cause = rec.get(CAUSE);
-        R2dbcSpans.error(rec, cause instanceof Throwable ? (Throwable) cause : null);
-        return true;
     }
 
     private boolean serverError(Map<String, Object> rec, Object code) {

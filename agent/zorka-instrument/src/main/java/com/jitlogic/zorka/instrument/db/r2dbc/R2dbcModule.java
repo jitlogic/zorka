@@ -37,10 +37,18 @@ public class R2dbcModule extends AgentModule {
             ctx.log().info("R2DBC statement Probes need the tracer (tracer = yes): only the pool gauges are registered.");
             return;
         }
-        R2dbcSpans spans = new R2dbcSpans(ctx, group, tm.dtraceEnabled(), R2dbcSpans.MAX);
+        statements(ctx, group, new R2dbcSpans(ctx, group, tm.dtraceEnabled(), R2dbcSpans.MAX));
+    }
+
+    /** Registers the statement Probes. */
+    static void statements(ModuleContext ctx, ProbeGroup group, R2dbcSpans spans) {
         new R2dbcSpiProbes(ctx, group, spans).register();
         new SpringR2dbcProbes(ctx, group, spans).register();
         new PostgresqlProbes(ctx, group, spans).register();
         new H2Probes(ctx, group, spans).register();
+        new MysqlProbes(ctx, group, spans).register();
+        new MariadbProbes(ctx, group, spans).register();
+        new MssqlProbes(ctx, group, spans).register();
+        new OracleProbes(ctx, group, spans).register();
     }
 }

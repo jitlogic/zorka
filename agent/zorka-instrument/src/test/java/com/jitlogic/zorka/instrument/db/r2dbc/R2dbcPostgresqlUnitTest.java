@@ -244,6 +244,25 @@ public class R2dbcPostgresqlUnitTest extends R2dbcTestBase {
         spans.execute(rec, statement);
     }
 
+    /** The copy that one statement of a batch is sent as, bound to its request without a subscription. */
+    @Test
+    public void aStatementSentAloneOfARefusedExecutionHasNoSpan() {
+        R2dbcSpans spans = restartLimited(1);
+        Object statement = new Object(), flux = new Object();
+        List<Object> fillers = new ArrayList<Object>(Arrays.asList(new Object()));
+        Map<String, Object> rec = new HashMap<String, Object>();
+        startExecution(spans, rec, statement);
+        spans.assembled(fillers.get(0));
+        spans.assembled(new Object()); // refused
+
+        fillers.clear();
+        collect();
+        spans.assembled(flux, SELECT);
+        assertNotNull(spans.execution(flux));
+
+        assertFalse(spans.request(new HashMap<String, Object>(), new Object(), spans.execution(flux)));
+    }
+
     /** Step by step, since room cannot be made in the middle of one {@code execute()}. */
     @Test
     public void aRefusedFactoryCostsTheSpanThoughALaterObjectFindsRoom() {
@@ -334,7 +353,7 @@ public class R2dbcPostgresqlUnitTest extends R2dbcTestBase {
         assertTrue(spans.request(begin, request));
         assertFalse("not begun yet", spans.cancelled(new HashMap<String, Object>(), subscriber));
         spans.begin().process(begin);
-        spans.opened();
+        spans.opened(request);
         spans.leave(R2dbcSpans.LINK).process(rec);
         Map<String, Object> end = new HashMap<String, Object>();
         assertTrue(spans.completed(end, request));
@@ -363,7 +382,7 @@ public class R2dbcPostgresqlUnitTest extends R2dbcTestBase {
         assertTrue(spans.request(begin, request));
         assertSame("for the begin", function.get(), begin.get(R2dbcSpans.PARENT));
         spans.begin().process(begin);
-        spans.opened();
+        spans.opened(request);
         begin.clear();
         spans.leave(R2dbcSpans.LINK).process(rec);
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);

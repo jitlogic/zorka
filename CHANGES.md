@@ -353,6 +353,8 @@ Zorka 3.0.0 (unreleased)
   1.0 and 1.1 and r2dbc-h2 1.0 and 1.1 is one `db` Span in the trace of the `DatabaseClient` caller and one call of
   `db.client.operation.duration`; `zorka.db.async.outcome` tells a cancelled result from a complete one; r2dbc-pool
   connections used, idle, maximum and pending are `db.client.connection.*`;
+* `r2dbc` also traces and counts the statements of r2dbc-mysql 1.0.6 to 1.4, r2dbc-mariadb 1.1 to 1.4, r2dbc-mssql 1.0
+  and oracle-r2dbc 1.0 to 1.3 (limits on the `r2dbc` page);
 * new `Tracer.asyncBeginIn`: begins an Async Span whose parent is the context bound to a hand-off key;
 * new Probe Group `resilience` (Module `spring/resilience`, key `resilience.instrument`, default yes): every operation
   retried by spring-retry 2.0.4 to 2.0.13 or by the retry of Spring Framework 7 is counted (`retry.calls`,

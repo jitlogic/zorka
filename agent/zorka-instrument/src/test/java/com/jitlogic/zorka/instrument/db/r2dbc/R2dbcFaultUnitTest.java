@@ -27,6 +27,7 @@ import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -38,13 +39,15 @@ public class R2dbcFaultUnitTest extends R2dbcTestBase {
     private static final int[][] SEQUENCES = {
         {SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_SUBMIT}, {SpyLib.ON_ENTER, SpyLib.ON_ERROR, SpyLib.ON_SUBMIT}};
 
+    private static final String[] DRIVERS = {"mysql-1.4", "mariadb", "mssql", "oracle"};
+
     private void runAllChainsWith(Object value) {
         for (Map.Entry<String, SpyDefinition> e : f.sdefs().entrySet()) {
             if (e.getKey().startsWith("R2DBC_")) {
                 for (int[] stages : SEQUENCES) {
                     Map<String, Object> rec = new HashMap<String, Object>();
                     for (String field : new String[] {"THIS", "SQL", "STATEMENT", "FACTORY", "SUBSCRIBER", "MESSAGE",
-                        "CAUSE", "COMMAND", "THROWN", "ENTITY", "POOL_CONFIG"}) {
+                        "CAUSE", "COMMAND", "THROWN", "ENTITY", "POOL_CONFIG", "CLIENT", "OPTIONS", "EXCHANGEABLE", "REQUEST"}) {
                         rec.put(field, value);
                     }
                     rec.put("T", 1000L);
@@ -77,7 +80,29 @@ public class R2dbcFaultUnitTest extends R2dbcTestBase {
             assertEquals("result row complete",
                 steps(s, "sql:SELECT 1", "execute", "subscribe", "row", "ready"));
             assertNull(attr(onlySpan("complete"), "spring.data.entity.name"));
+            int spans = 1;
+            for (String kind : DRIVERS) {
+                steps(open(kind), "sql:SELECT 1", "execute", "subscribe", "done");
+                assertEquals(kind, ++spans, spans().size());
+                assertEquals(kind, "complete", attr(spans().get(spans - 1), "zorka.db.async.outcome"));
+            }
             assertEquals(errors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        }
+    }
+
+    /** No Probe wraps or replaces a statement, a publisher or a result of the driver. */
+    @Test
+    public void theApplicationGetsTheDriversOwnObjects() {
+        for (String kind : new String[] {"mysql-1.0", "mysql-1.0-prepare", "mysql-1.4", "mysql-1.4-prepare", "mariadb",
+            "mariadb-failover", "mariadb-prepare", "mssql", "mssql-1.0.7", "mssql-cursor", "oracle", "oracle-call"}) {
+            Object s = open(kind);
+            steps(s, "sql:SELECT 1", "execute", "subscribe", "done");
+
+            Object[][] objects = (Object[][]) app.call(APP, "heldAndMade", s);
+            assertEquals(kind, 3, objects[1].length);
+            for (int i = 0; i < 3; i++) {
+                assertSame(kind, objects[1][i], objects[0][i]);
+            }
         }
     }
 

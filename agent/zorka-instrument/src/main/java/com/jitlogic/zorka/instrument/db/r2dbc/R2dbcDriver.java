@@ -50,6 +50,13 @@ abstract class R2dbcDriver {
      */
     abstract void connection(Object connection, Map<String, Object> attrs);
 
+    /** Puts an attribute of a connection that the driver tells; nothing for any other object. */
+    static void put(Map<String, Object> attrs, String name, Object value) {
+        if (value instanceof String || value instanceof Integer) {
+            attrs.put(name, value);
+        }
+    }
+
     /** Called on entry of {@code execute} of a statement or batch the driver made; nothing by default. */
     void executing(Object statement, R2dbcSpans.Execution execution) {
     }

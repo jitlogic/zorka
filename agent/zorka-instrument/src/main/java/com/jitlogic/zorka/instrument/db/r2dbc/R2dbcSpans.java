@@ -29,8 +29,10 @@ import com.jitlogic.zorka.instrument.db.DbOperations;
 import com.jitlogic.zorka.instrument.db.WeakIdentityMap;
 
 import java.lang.ref.WeakReference;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,6 +42,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 
 /**
  * The driver-independent part of the R2DBC Spans: how a statement reaches the object that stands for its request in
@@ -88,14 +91,20 @@ final class R2dbcSpans {
     private static final String SAVED = "R2DBC_SAVED";
 
     /**
-     * Most entries of each map. Whatever does not fit counts in {@code AsyncOverflow}. A refused statement or H2 client
+     * Most entries of each map. Whatever does not fit counts in {@code AsyncOverflow}. A refused statement or client
      * costs the Span, and so does any one refused object of an execution: with only some of them known, its error or
      * cancel could be missed, so no Span begins. When that happens to a later binding while the Span is open, the Span
      * still ends with an error of the server, else it may expire or miss a cancel. A refused {@code ResultFunction}
-     * costs only the entity of its Span, whose {@link #API} is then {@code database_client}; a refused connection
-     * nothing, its attributes are read again for each statement.
+     * costs only the entity of its Span, whose {@link #API} is then {@code database_client}; a refused SQL Server
+     * address only the address; a refused connection nothing, its attributes are read again for each statement.
      */
     static final int MAX = 100000;
+
+    /** The latest executions kept per client: those assembled together and subscribed to one after the other. */
+    private static final int RECENT = 16;
+
+    /** A parameter marker, named or not: a driver may send {@code ?} where the statement has {@code :id}. */
+    private static final Pattern MARKER = Pattern.compile("[?:]\\w+");
 
     /** A statement or batch of a driver. Used by one thread at a time, as statements are. */
     static final class StatementInfo {
@@ -200,6 +209,46 @@ final class R2dbcSpans {
             return false;
         }
 
+        /** @return true when a request of {@code sent} can be one of this execution */
+        boolean sends(String sent) {
+            return sends(sent, 0) || sends(unmarked(sent), 1) || sends(sent, 2);
+        }
+
+        /**
+         * @param sent the SQL of one request, {@link #unmarked} for pass 1; null for a batch that the driver sends
+         *             statement by statement
+         * @param pass 0 for the SQL of a statement as it is, 1 with rewritten markers, 2 with something appended
+         */
+        private boolean sends(String sent, int pass) {
+            if (sent == null) {
+                return statement.batch;
+            }
+            if (pass == 0) {
+                return hasStatement(sent);
+            }
+            for (String s : sql) {
+                if (pass == 1 ? unmarked(s).equals(sent) : sent.startsWith(s)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** @return the execution of one request: of one statement of a batch when that is sent alone */
+        private Execution sent(String sent) {
+            StatementInfo of = statement.batch && sql.contains(sent)
+                ? new StatementInfo(statement.driver, statement.connection, sent) : statement;
+            Execution ret = new Execution(of, parent.get(), spring);
+            if (of == statement) {
+                ret.bindings = bindings;
+            }
+            if (of != statement || !statement.batch) {
+                ret.text = sent; // a batch sent whole is told as its statements
+            }
+            ret.refused = refused;
+            return ret;
+        }
+
         /** The attributes of a Span over the whole execution, each in the record field of its name. */
         private void attributes(Map<String, Object> rec) {
             int size = statement.batch ? sql.size() : bindings;
@@ -268,6 +317,10 @@ final class R2dbcSpans {
         StatementInfo adding;
         /** True while the driver makes statements for itself. */
         Boolean internal;
+        /** What one method of a driver leaves for another that follows it on the thread; each takes its own type. */
+        Object pending;
+        /** What holds while a method of a driver runs; each reads its own type. */
+        Object scope;
     }
 
     /** One slot of a {@link Frame}. */
@@ -307,6 +360,11 @@ final class R2dbcSpans {
         f.internal = v;
         return old;
     };
+    static final Slot<Object> SCOPE = (f, v) -> {
+        Object old = f.scope;
+        f.scope = v;
+        return old;
+    };
 
     private final Spy spy;
     private final Tracer tracer;
@@ -332,6 +390,8 @@ final class R2dbcSpans {
     /** By subscriber or request of the driver. */
     private final WeakIdentityMap<Link> links;
     private final int max;
+    /** The latest first, by the object of the driver that sends the SQL of a connection. */
+    private final WeakIdentityMap<Deque<Execution>> clients;
 
     /** @param max most entries of each map, {@link #MAX} but in tests */
     R2dbcSpans(ModuleContext ctx, ProbeGroup group, boolean dtrace, int max) {
@@ -346,6 +406,7 @@ final class R2dbcSpans {
         this.functions = new WeakIdentityMap<Map<String, Object>>(max);
         this.executions = new WeakIdentityMap<Execution>(max);
         this.links = new WeakIdentityMap<Link>(max);
+        this.clients = new WeakIdentityMap<Deque<Execution>>(max);
     }
 
     /** @return most entries of a map */
@@ -439,6 +500,56 @@ final class R2dbcSpans {
         info.driver.executing(statement, execution);
     }
 
+    // Executions found by their SQL
+
+    /** Keeps an execution under the object that will send its SQL, among the latest ones of that object. */
+    void keepRecent(Object client, Execution execution) {
+        if (client == null) {
+            return;
+        }
+        execution.releaseParent(); // a connection lives long
+        Deque<Execution> recent = clients.get(client);
+        if (recent == null) {
+            recent = new ArrayDeque<Execution>();
+            if (!keep(clients, client, recent)) {
+                return;
+            }
+        }
+        synchronized (recent) {
+            recent.addFirst(execution);
+            if (recent.size() > RECENT) {
+                recent.removeLast();
+            }
+        }
+    }
+
+    /**
+     * @param sql       what the client sends, null for the latest batch of one sent statement by statement
+     * @param rewritten true when the driver may send more than a statement's SQL (other markers, a suffix, a batch
+     *                  joined into one)
+     * @return the latest remembered execution that sends it, as it is sent, or null
+     */
+    Execution recent(Object client, String sql, boolean rewritten) {
+        Deque<Execution> recent = clients.get(client);
+        if (recent != null) {
+            synchronized (recent) {
+                for (int pass = 0; pass <= (rewritten ? 2 : 0); pass++) {
+                    String sent = pass == 1 && sql != null ? unmarked(sql) : sql;
+                    for (Execution e : recent) {
+                        if (e.sends(sent, pass)) {
+                            return e.sent(sql);
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static String unmarked(String sql) {
+        return MARKER.matcher(sql).replaceAll("?");
+    }
+
     // Spring
 
     /** Attributes of the Spans under a {@code ResultFunction} that is made now. */
@@ -464,6 +575,14 @@ final class R2dbcSpans {
         remember(obj, frame().execution);
     }
 
+    /** As {@link #assembled}, for the object that sends one statement of the batch this thread executes. */
+    void assembled(Object obj, String sql) {
+        Execution execution = frame().execution;
+        if (execution != null) {
+            keep(executions, obj, execution.sent(sql));
+        }
+    }
+
     /** As {@link #assembled}, for the one object that lives as long as the execution; {@code sql} is what it sends. */
     void owned(Object owner, String sql) {
         Execution execution = frame().execution;
@@ -474,7 +593,8 @@ final class R2dbcSpans {
         }
     }
 
-    private void remember(Object obj, Execution execution) {
+    /** Remembers an execution under an object the driver made for it. */
+    void remember(Object obj, Execution execution) {
         if (!keep(executions, obj, execution)) {
             execution.refused = true;
         }
@@ -527,7 +647,7 @@ final class R2dbcSpans {
      * Binds a request the driver makes to the subscription running on this thread.
      *
      * @return true when the Span begins with it: the record then has its key and attributes, for {@link #begin()},
-     *         and {@link #opened} has to follow
+     *         and {@link #opened} of the request has to follow
      */
     boolean request(Map<String, Object> rec, Object request) {
         Link link = frame().link;
@@ -550,12 +670,40 @@ final class R2dbcSpans {
         return true;
     }
 
-    /** The Span of the thread's subscription has begun and can end from now on. */
-    void opened() {
-        Link link = frame().link;
+    /**
+     * As {@link #request(Map, Object)}, for a request whose execution is known without a subscription; after
+     * {@link #begin()}, {@link #opened} has to follow.
+     */
+    boolean request(Map<String, Object> rec, Object request, Execution execution) {
+        Link link = execution != null && !execution.refused && request != null ? new Link(execution) : null;
+        if (link == null || !keep(links, request, link)) {
+            return false;
+        }
+        link.begun.set(true);
+        link.key = new WeakReference<Object>(request);
+        rec.put(KEY, request);
+        execution.attributes(rec);
+        execution.releaseParent();
+        return true;
+    }
+
+    /** The Span of a request has begun and can end from now on. */
+    void opened(Object request) {
+        Link link = links.get(request);
         if (link != null) {
             link.open = true;
         }
+    }
+
+    /** @return true when the execution of a request can have sent {@code sql} */
+    boolean sends(Object request, String sql) {
+        Link link = links.get(request);
+        return link != null && link.execution.sends(sql);
+    }
+
+    /** @return the link of a request whose Span has begun, or null */
+    Link link(Object request) {
+        return links.get(request);
     }
 
     /**
@@ -569,9 +717,22 @@ final class R2dbcSpans {
         return ended(rec, link, link.cancelled ? CANCEL : COMPLETE);
     }
 
-    /** A request has failed without an answer. @return true when the Span ends with it, as {@link #ended} */
-    boolean failed(Map<String, Object> rec, Object request) {
-        return ended(rec, finished(request), ERROR);
+    /**
+     * A request has failed.
+     *
+     * @param error the exception, or the code the server answered with
+     * @return true when the Span ends with it, as {@link #ended}
+     */
+    boolean failed(Map<String, Object> rec, Object request, Object error) {
+        if (!ended(rec, finished(request), ERROR)) {
+            return false;
+        }
+        if (error instanceof Throwable) {
+            error(rec, (Throwable) error);
+        } else {
+            error(rec, error);
+        }
+        return true;
     }
 
     /**

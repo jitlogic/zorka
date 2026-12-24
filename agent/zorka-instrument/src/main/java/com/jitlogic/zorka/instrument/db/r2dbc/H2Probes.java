@@ -23,10 +23,7 @@ import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.instrument.db.DbMetrics;
 import com.jitlogic.zorka.instrument.db.DbOperations;
-import com.jitlogic.zorka.instrument.db.WeakIdentityMap;
 
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.Map;
 
 import static com.jitlogic.zorka.instrument.db.r2dbc.R2dbcSpans.step;
@@ -44,9 +41,6 @@ import static com.jitlogic.zorka.instrument.db.r2dbc.R2dbcSpans.when;
  */
 final class H2Probes {
 
-    /** The latest executions kept per client: those assembled together and subscribed to one after the other. */
-    private static final int RECENT = 16;
-
     private static final String CLIENT_CLASS = "io.r2dbc.h2.client.SessionClient";
     private static final String COMMAND_CLASS = "org.h2.command.CommandInterface";
 
@@ -59,15 +53,12 @@ final class H2Probes {
     private final Dyn dyn;
     private final ProbeGroup group;
     private final R2dbcSpans spans;
-    /** The latest first, by {@code SessionClient}. */
-    private final WeakIdentityMap<Deque<R2dbcSpans.Execution>> clients;
 
     H2Probes(ModuleContext ctx, ProbeGroup group, R2dbcSpans spans) {
         this.spy = ctx.spy();
         this.dyn = ctx.dyn();
         this.group = group;
         this.spans = spans;
-        this.clients = new WeakIdentityMap<Deque<R2dbcSpans.Execution>>(spans.limit());
     }
 
     void register() {
@@ -83,7 +74,7 @@ final class H2Probes {
 
             @Override
             void executing(Object statement, R2dbcSpans.Execution execution) {
-                remember(dyn.field(statement, "client"), execution);
+                spans.keepRecent(dyn.field(statement, "client"), execution);
             }
         });
         group.add(
@@ -104,40 +95,6 @@ final class H2Probes {
                     Spy.SM_NOARGS)));
     }
 
-    private void remember(Object client, R2dbcSpans.Execution execution) {
-        if (client == null) {
-            return;
-        }
-        execution.releaseParent(); // a connection lives long
-        Deque<R2dbcSpans.Execution> recent = clients.get(client);
-        if (recent == null) {
-            recent = new ArrayDeque<R2dbcSpans.Execution>();
-            if (!R2dbcSpans.keep(clients, client, recent)) {
-                return;
-            }
-        }
-        synchronized (recent) {
-            recent.addFirst(execution);
-            if (recent.size() > RECENT) {
-                recent.removeLast();
-            }
-        }
-    }
-
-    private R2dbcSpans.Execution recent(Object client, String sql) {
-        Deque<R2dbcSpans.Execution> recent = sql != null ? clients.get(client) : null;
-        if (recent != null) {
-            synchronized (recent) {
-                for (R2dbcSpans.Execution e : recent) {
-                    if (e.hasStatement(sql)) {
-                        return e;
-                    }
-                }
-            }
-        }
-        return null;
-    }
-
     private SpyProcessor command() {
         return rec -> describe(rec, dyn.field(rec.get(COMMAND), "sql"));
     }
@@ -149,7 +106,7 @@ final class H2Probes {
     /** The key and the attributes of the Span, or no Span when the application did not execute this SQL. */
     private Map<String, Object> describe(Map<String, Object> rec, Object sql) {
         String text = sql instanceof String ? (String) sql : null;
-        R2dbcSpans.Execution execution = recent(rec.get(THIS), text);
+        R2dbcSpans.Execution execution = text != null ? spans.recent(rec.get(THIS), text, false) : null;
         if (execution == null) {
             return null;
         }
