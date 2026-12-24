@@ -616,6 +616,7 @@ sun.nio.ch|ServerSocketChannelImpl|translateReadyOps|(IILsun/nio/ch/SelectionKey
 sun.nio.ch|SocketAdaptor|shutdownInput|()V
 sun.nio.ch|Util$2|size|()I
 sun.management|LazyCompositeData|getLong|(Ljavax/management/openmbean/CompositeData;Ljava/lang/String;)J
+sun.management|LazyCompositeData|getString|(Ljavax/management/openmbean/CompositeData;Ljava/lang/String;)Ljava/lang/String;
 sun.management|MappedMXBeanType$BasicMXBeanType|toJavaTypeData|(Ljava/lang/Object;)Ljava/lang/Object;
 sun.management|MappedMXBeanType$BasicMXBeanType|toOpenTypeData|(Ljava/lang/Object;)Ljava/lang/Object;
 sun.management|MappedMXBeanType$CompositeDataMXBeanType|toJavaTypeData|(Ljava/lang/Object;)Ljava/lang/Object;
