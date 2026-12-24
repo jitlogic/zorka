@@ -267,6 +267,8 @@ RSocket.
 
 * `job.system=quartz`: `job.system` of a Quartz job.
 
+* `job.system=spring.scheduling`: `job.system` of a run of a Spring `@Scheduled` method.
+
 * `breaker.system=hystrix`: `breaker.system` of a Hystrix command.
 
 * `db.system.name=ldap`: the value of `db.system.name` on `db` Spans and metrics of LDAP calls (OpenTelemetry has no name for LDAP).
@@ -310,6 +312,8 @@ RSocket.
 * `jvm.thread.started`: the number of threads the JVM has started since it began, a counter (OpenTelemetry has no metric for it; `jvm.thread.count` is the current number).
 
 * `job.duration`: the duration in seconds of jobs, by `job.system` and `job.name` (Zabbix family `job`).
+
+* `job.last_success.time`: when the last run of a job without an error ended, in seconds since 1970-01-01 UTC, by `job.system` and `job.name` (a gauge; Zabbix family `job.last_success.time`).
 
 * `jaxrs.server.request.duration`: the duration of a JAX-RS (Jersey, CXF REST) server request in seconds, per HTTP method; a histogram with an error count.
 
@@ -459,7 +463,9 @@ RSocket.
 
 * `rpc.client`: the same keys for `rpc.client.duration` (labels `rpc.system`, `rpc.service`, `rpc.method`).
 
-* `job`: keys of `job.duration`: `job.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<job>]`, `job.discovery`.
+* `job`: keys of `job.duration`: `job.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<job>]`, `job.discovery` (macros `{#SYSTEM}`, `{#NAME}`); template `zorka_jobs.yaml`.
+
+* `job.last_success.time`: `job.last_success.time.value[<system>,<job>]` (metric `job.last_success.time`) and `job.last_success.time.discovery` (macros `{#SYSTEM}`, `{#NAME}`); template `zorka_jobs.yaml`.
 
 * `db.client`: keys of the metric `db.client.operation.duration`, labels `db.system.name`, `db.namespace`, `db.operation.name`, `db.collection.name`, `server.address` (`db.client.calls|errors|time|max|avg1|avg5|avg15|threads[<system>,<namespace>,<operation>,<collection>,<server>]`, `db.client.discovery` with macros `{#DB_SYSTEM_NAME}`, `{#DB_NAMESPACE}`, `{#DB_OPERATION_NAME}`, `{#DB_COLLECTION_NAME}`, `{#SERVER_ADDRESS}`); empty or missing arguments mean any; template `zorka_db.yaml`.
 

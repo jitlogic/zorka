@@ -231,6 +231,9 @@ Zorka 3.0.0 (unreleased)
   (`executor.rejected`), by `executor.name`; new Zabbix template `zorka_async.yaml`;
 * new Probe Group `logging` (Module `logging`, key `logging.instrument`, default yes): the counter `logging.events` of the
   log events Logback and Log4j2 dispatch, by level, each event once; new Zabbix template `zorka_logging.yaml`;
+* new Probe Group `jobs` (Module `spring/scheduling`, key `jobs.instrument`, default yes): every run of a Spring
+  `@Scheduled` method, reactive ones included, is one `job` Span and one call of `job.duration`, and sets the new gauge
+  `job.last_success.time`; the Zabbix template `zorka_libs-quartz.yaml` is now `zorka_jobs.yaml` and has both families;
 * new Probe Group `cache` (Module `db/cache`, key `cache.instrument`, default yes): requests by result (`cache.requests`:
   `hit`, `miss`) and writes by operation (`cache.operations`: `put`, `evict`, `clear`) of every Spring `Cache`
   (`@Cacheable` and direct calls), per cache, with `cache.name` and `cache.result` on the current Span; keys and values

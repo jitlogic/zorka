@@ -38,7 +38,7 @@ descriptors, agent ping and version; with triggers;
 (`http.server`, `http.server.active_requests`), `zorka_http_client.yaml` (`http.client`), `zorka_http_codec.yaml` (`http.server.request.body.codec`, `http.server.response.body.codec`, `http.client.request.body.codec`), `zorka_db.yaml` (`db.client` and the other shared database families), `zorka_messaging.yaml` (`messaging.client`, `messaging.process`, `messaging.sent`, `messaging.consumed`),
 `zorka_ejb.yaml`, `zorka_grpc.yaml` (`rpc.client`, and the gRPC series of `rpc.server` under the discovery key
 `rpc.server.discovery[grpc]`), `zorka_rsocket.yaml` (the RSocket series of `rpc.client` and `rpc.server`, under
-`rpc.client.discovery[rsocket]` and `rpc.server.discovery[rsocket]`), `zorka_soap.yaml`, `zorka_jaxrs.yaml`, `zorka_libs-quartz.yaml`,
+`rpc.client.discovery[rsocket]` and `rpc.server.discovery[rsocket]`), `zorka_soap.yaml`, `zorka_jaxrs.yaml`, `zorka_jobs.yaml` (`job`, `job.last_success.time`),
 `zorka_kafka.yaml` (`messaging.kafka.consumer.lag`, `messaging.kafka.consumer.rebalances`, `messaging.kafka.failed_attempts`, `messaging.kafka.dlt`), `zorka_websocket.yaml` (`websocket.sessions`), `zorka_ai.yaml` (`gen_ai.client.operation`, `gen_ai.client.token`); each
 family has its totals items (`<family>.calls[]`, ...) and a discovery rule `<family>.discovery[]` with one item
 prototype per statistic (see [Metrics](metrics.md));

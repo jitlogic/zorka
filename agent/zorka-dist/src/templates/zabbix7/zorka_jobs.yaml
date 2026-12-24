@@ -1,4 +1,4 @@
-# Zorka agent templates for Zabbix 7.0: Zabbix families job.
+# Zorka agent templates for Zabbix 7.0: Probe Group jobs, Zabbix families job and job.last_success.time.
 zabbix_export:
   version: '7.0'
   template_groups:
@@ -6,9 +6,9 @@ zabbix_export:
     name: Templates/Applications
   templates:
   - uuid: 9be54f3438a04220b46c70e6978de6a4
-    template: Zorka libs-quartz
-    name: Zorka libs-quartz
-    description: 'Zabbix families job. Passive checks: link either this template or "Zorka libs-quartz active", never both.'
+    template: Zorka jobs
+    name: Zorka jobs
+    description: 'Scheduled and batch jobs (Probe Group jobs): Zabbix families job and job.last_success.time. Passive checks: link either this template or "Zorka jobs active", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -53,6 +53,12 @@ zabbix_export:
       name: job peak threads
       key: job.threads[]
       history: 10d
+    - uuid: 9c9ca93a2dc74e05b639094c4f0aa405
+      name: job.last_success.time sum of all jobs
+      key: job.last_success.time.value[]
+      history: 10d
+      value_type: FLOAT
+      description: 'The sum of the times of all jobs, which says nothing: use the items of each job.'
     discovery_rules:
     - uuid: 87f85af2ccd54a3384e3a4a7b8950c17
       name: job discovery
@@ -102,10 +108,24 @@ zabbix_export:
         name: job peak threads {#SYSTEM} {#NAME}
         key: job.threads[{#SYSTEM},{#NAME}]
         history: 10d
+    - uuid: 086069ca59764a8885915c8eefbb0b9e
+      name: job.last_success.time discovery
+      key: job.last_success.time.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of job.last_success.time: job.system, job.name.'
+      item_prototypes:
+      - uuid: b7c66cd9d1ea48e6982cad0b4ba2dfb9
+        name: job.last_success.time {#SYSTEM} {#NAME}
+        key: job.last_success.time.value[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: unixtime
+        description: 'End of the last run of the job without an error.'
   - uuid: e4783ca5251d4a8cac1c5a82dcb078f1
-    template: Zorka libs-quartz active
-    name: Zorka libs-quartz active
-    description: 'Zabbix families job. Active checks: link either this template or "Zorka libs-quartz", never both.'
+    template: Zorka jobs active
+    name: Zorka jobs active
+    description: 'Scheduled and batch jobs (Probe Group jobs): Zabbix families job and job.last_success.time. Active checks: link either this template or "Zorka jobs", never both.'
     groups:
     - name: Templates/Applications
     items:
@@ -158,6 +178,13 @@ zabbix_export:
       type: ZABBIX_ACTIVE
       key: job.threads[]
       history: 10d
+    - uuid: 55cf661e46cf42dbaf76084ae14c346b
+      name: job.last_success.time sum of all jobs
+      type: ZABBIX_ACTIVE
+      key: job.last_success.time.value[]
+      history: 10d
+      value_type: FLOAT
+      description: 'The sum of the times of all jobs, which says nothing: use the items of each job.'
     discovery_rules:
     - uuid: 3e978f5c9a784fbd874f6f27cd09ea1d
       name: job discovery
@@ -216,3 +243,19 @@ zabbix_export:
         type: ZABBIX_ACTIVE
         key: job.threads[{#SYSTEM},{#NAME}]
         history: 10d
+    - uuid: ceac6512ff0441e5aacf59d80719ef93
+      name: job.last_success.time discovery
+      type: ZABBIX_ACTIVE
+      key: job.last_success.time.discovery[]
+      delay: 1h
+      lifetime: 7d
+      description: 'Label value sets of job.last_success.time: job.system, job.name.'
+      item_prototypes:
+      - uuid: 32e7d2068f3a4a5baaf64698624b5151
+        name: job.last_success.time {#SYSTEM} {#NAME}
+        type: ZABBIX_ACTIVE
+        key: job.last_success.time.value[{#SYSTEM},{#NAME}]
+        history: 10d
+        value_type: FLOAT
+        units: unixtime
+        description: 'End of the last run of the job without an error.'

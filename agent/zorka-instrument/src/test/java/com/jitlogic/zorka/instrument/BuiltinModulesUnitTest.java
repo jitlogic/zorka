@@ -66,6 +66,21 @@ public class BuiltinModulesUnitTest {
         assertFalse(fires(logging, "org.slf4j.LoggerFactory"));
     }
 
+    @Test
+    public void schedulingTriggerFiresOnTheClassesOfBothFormsOfScheduled() {
+        ModuleCatalog.Entry scheduling = null;
+        for (ModuleCatalog.Entry e : BuiltinModules.catalog().entries()) {
+            if ("spring/scheduling".equals(e.id())) {
+                scheduling = e;
+            }
+        }
+        assertNotNull("spring/scheduling must be in the built-in catalog", scheduling);
+
+        assertTrue(fires(scheduling, "org.springframework.scheduling.support.ScheduledMethodRunnable"));
+        assertTrue(fires(scheduling, "org.springframework.scheduling.annotation.ScheduledAnnotationReactiveSupport"));
+        assertFalse(fires(scheduling, "org.springframework.cache.Cache"));
+    }
+
     // Same test as ModuleRegistry.probe: a class matches an entry when one of its triggers is a prefix of the class name.
     private static boolean fires(ModuleCatalog.Entry entry, String className) {
         for (String prefix : entry.triggers()) {

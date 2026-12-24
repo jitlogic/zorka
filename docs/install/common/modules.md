@@ -274,6 +274,10 @@ on any executor and on virtual threads, gauges of Spring's thread pools and a co
 `async`); Module Triggers: `org.springframework.aop.interceptor`, `org.springframework.scheduling.concurrent`,
 `org.springframework.core.task`; options: [async](../probes/async.md);
 
+* `spring/scheduling` - runs of Spring `@Scheduled` methods (Spring Framework 6.0 to 7.1), reactive ones included, as `job`
+Spans, with their duration, errors and last success (Probe Group `jobs`); Module Trigger: `org.springframework.scheduling`;
+options: [jobs](../probes/jobs.md);
+
 * `spring/cloud` - Spring Cloud: OpenFeign client calls as `http` client Spans that name the Feign interface method (Probe
 Group `cloud`), creates `http`; Module Triggers: `feign`, `org.springframework.cloud.openfeign`;
 options: [cloud](../probes/cloud.md);

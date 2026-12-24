@@ -128,6 +128,7 @@ network.protocol.name=rabbitmq-stream
 rpc.system=ejb
 rpc.system=rsocket
 job.system=quartz
+job.system=spring.scheduling
 breaker.system=hystrix
 db.system.name=ldap
 db.system.name=sap.ase
@@ -149,6 +150,7 @@ retry.system=spring.framework
 [metrics]
 jvm.thread.started
 job.duration
+job.last_success.time
 zorka.tag.duration
 jaxrs.server.request.duration
 soap.server.request.duration
@@ -223,6 +225,7 @@ messaging.consumed
 rpc.server
 rpc.client
 job
+job.last_success.time
 db.client
 db.client.returned_rows
 db.client.connection
