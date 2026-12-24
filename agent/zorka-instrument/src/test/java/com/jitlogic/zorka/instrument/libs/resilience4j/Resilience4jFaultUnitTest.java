@@ -12,10 +12,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.UnaryOperator;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -27,6 +29,7 @@ public class Resilience4jFaultUnitTest extends BreakerTestBase {
 
     private static final String HYSTRIX = "com.example.hystrixapp.HystrixScenarios";
     private static final String LIMITERS = "com.example.breakerapp.LimiterScenarios";
+    private static final String COROUTINES = "com.example.breakerapp.CoroutineScenarios";
 
     private final AtomicInteger faults = new AtomicInteger();
 
@@ -83,7 +86,7 @@ public class Resilience4jFaultUnitTest extends BreakerTestBase {
                 sdefs.add(f.sdefs().get(name));
             }
         }
-        assertEquals(15, sdefs.size());
+        assertEquals(18, sdefs.size());
         for (SpyDefinition sdef : sdefs) {
             spy.add(spy.instance(sdef.getName())
                 .onEnter(args(sdef, SpyLib.ON_ENTER, entry))
@@ -152,6 +155,7 @@ public class Resilience4jFaultUnitTest extends BreakerTestBase {
             assertThrowsSame(failure, () -> call("retried", retry, failing));
             assertEquals("again", call("retried", retry, (Callable<Object>) () -> "again"));
 
+            assertCoroutinesUnchanged(failure);
             assertLimitersUnchanged();
 
             assertEquals("done", hystrix(done, false, null));
@@ -166,6 +170,41 @@ public class Resilience4jFaultUnitTest extends BreakerTestBase {
         }
         call("traced", calls);
         assertIdle();
+    }
+
+    /** Suspend calls and flows: resumed with a value and with a failure, cancelled, done at once and refused. */
+    private void assertCoroutinesUnchanged(IllegalStateException failure) {
+        Object breaker = call("breaker", "coroutine", 10);
+        assertEquals("done", resume(suspended(breaker), "done"));
+        assertSame(failure, resume(suspended(breaker), failure));
+        CancellationException cancelled = new CancellationException();
+        assertSame(cancelled, resume(suspended(breaker), cancelled));
+        app.call(COROUTINES, "launch", breaker, (Callable<Object>) () -> "done");
+        assertThrowsSame(failure, () -> app.call(COROUTINES, "launch", breaker, (Callable<Object>) () -> {
+            throw failure;
+        }));
+        app.call(COROUTINES, "complete", collected(breaker), null);
+        app.call(COROUTINES, "complete", collected(breaker), failure);
+        app.call(COROUTINES, "complete", collected(breaker), cancelled);
+        app.call(COROUTINES, "collect", breaker, (Callable<Object>) () -> "done");
+        assertThrowsSame(failure, () -> app.call(COROUTINES, "collect", breaker, (Callable<Object>) () -> {
+            throw failure;
+        }));
+        call("transition", breaker, "open");
+        assertRejected(() -> suspended(breaker));
+        assertRejected(() -> collected(breaker));
+    }
+
+    private Object suspended(Object breaker) {
+        return app.call(COROUTINES, "launch", breaker, (Callable<Object>) () -> "suspend");
+    }
+
+    private Object collected(Object breaker) {
+        return app.call(COROUTINES, "collect", breaker, (Callable<Object>) () -> "suspend");
+    }
+
+    private Object resume(Object coroutine, Object result) {
+        return app.call(COROUTINES, "resume", coroutine, result);
     }
 
     /** A permitted and a refused call of each limiter. */

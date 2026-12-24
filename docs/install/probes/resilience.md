@@ -35,7 +35,7 @@ Without automatic loading list them in `modules`.
 
 - Library spring-retry 2.0.4 to 2.0.13, managed on the Boot lines 3.0 to 3.5 and paired with the version table on 4.x.
 - Library Spring Framework 7.0 and later (`spring-core`, `spring-context`), Boot 4.0 and later; `@ConcurrencyLimit` from 7.0.4 on.
-- Library Resilience4j 2.0.2 to 2.4.0 (`resilience4j-circuitbreaker`, `resilience4j-retry`, `resilience4j-bulkhead`, `resilience4j-ratelimiter`), paired with the version table on every line; called directly, through `@CircuitBreaker` and `@Retry`, or through Spring Cloud CircuitBreaker.
+- Library Resilience4j 2.0.2 to 2.4.0 (`resilience4j-circuitbreaker`, `resilience4j-retry`, `resilience4j-bulkhead`, `resilience4j-ratelimiter`, and `resilience4j-kotlin` for the coroutine calls of a circuit breaker), paired with the version table on every line; called directly, through `@CircuitBreaker` and `@Retry`, or through Spring Cloud CircuitBreaker.
 - Library Hystrix 1.x: no Boot 3 or 4 line manages or pairs it, so it has no end-to-end tests.
 
 ## Probes
@@ -44,12 +44,15 @@ Without automatic loading list them in `modules`.
 - Probe `FW_RETRY_EXECUTE`: hooks `org.springframework.core.retry.RetryTemplate#execute(Retryable)`; one operation, `success` when it returns and `exhausted` when it throws, named after the `Retryable`.
 - Probe `FW_RETRY_COUNT`: hooks `org.springframework.core.retry.RetryTemplate$MutableRetryState#increaseRetryCount()`, which the template calls before each retry; counts the retries of the running operation.
 - Probe `R4J_CB_INIT`: hooks the constructors of `io.github.resilience4j.circuitbreaker.internal.CircuitBreakerStateMachine`; tracks the breaker for the gauge `breaker.state`.
-- Probe `R4J_CB_ACQUIRE`: hooks `CircuitBreakerStateMachine#acquirePermission()`, which every synchronous decorator calls first; begins the `breaker` Span when it returns. When it throws, the call was `rejected`: the Span begins and ends at once.
+- Probe `R4J_CB_ACQUIRE`: hooks `CircuitBreakerStateMachine#acquirePermission()`, which every synchronous decorator calls first; begins the `breaker` Span when it returns, unless the permission is a coroutine's (see `R4J_CB_SUSPEND`). When it throws, the call was `rejected`: the Span begins and ends at once.
 - Probe `R4J_CB_TRY_ACQUIRE`: hooks `CircuitBreakerStateMachine#tryAcquirePermission()`, the first call of the asynchronous decorators; counts a refusal as `rejected`.
 - Probe `R4J_CB_SUCCESS`: hooks `CircuitBreakerStateMachine#onSuccess(long, TimeUnit)`; counts a `success` and ends the Span.
 - Probe `R4J_CB_ERROR`: hooks `CircuitBreakerStateMachine#onError(long, TimeUnit, Throwable)`; counts an `error` and ends the Span with the exception. Exceptions the breaker is told to ignore are errors too: the caller got them.
 - Probe `R4J_CB_RESULT`: hooks `CircuitBreakerStateMachine#onResult(long, TimeUnit, Object)`; a result the breaker records as a failure is an `error`.
 - Probe `R4J_CB_TRANSITION`: hooks the `transitionTo…State` methods and `reset()` of `CircuitBreakerStateMachine`, which the breaker calls for its own transitions too; counts each call that changed the state.
+- Probe `R4J_CB_SUSPEND`: hooks `CircuitBreakerKt#executeSuspendFunction(CircuitBreaker, Function2, Function1, Continuation)` of `resilience4j-kotlin` (package `io.github.resilience4j.kotlin.circuitbreaker`), in which every suspend function and decorator ends and which a resumption enters again; keeps the permission and the outcome of the coroutine apart from the other calls of the thread.
+- Probe `R4J_CB_FLOW`: the same for `invokeSuspend(Object)` of `FlowCircuitBreakerKt$circuitBreaker$1`, which asks for the permission of `Flow<T>.circuitBreaker(…)`.
+- Probe `R4J_CB_FLOW_END`: the same for `invokeSuspend(Object)` of `FlowCircuitBreakerKt$circuitBreaker$1$source$1`, which tells the breaker the outcome of the flow.
 - Probe `R4J_RETRY_COMPLETE`: hooks `io.github.resilience4j.retry.internal.RetryImpl$ContextImpl#onComplete()`; records an operation that ends with a result: `success`, or `exhausted` when every attempt gave a result to be retried.
 - Probe `R4J_RETRY_ERROR`: hooks `onError(Exception)` and `onRuntimeError(RuntimeException)` of the same class; records an operation that ends with an exception, `exhausted`.
 - Probe `FW_LIMIT_INIT`: hooks the constructor of `org.springframework.resilience.annotation.ConcurrencyLimitBeanPostProcessor$ResilienceConcurrencyThrottleInterceptor`, the throttle of one `@ConcurrencyLimit`; tracks it for the gauge `concurrency_limit.in_progress`.
@@ -110,12 +113,14 @@ Without automatic loading list them in `modules`.
 - A subclass of spring-retry's `RetryTemplate` that overrides `close` without calling it, and other implementations of Spring Framework's `RetryOperations`, are not covered.
 - Resilience4j circuit breaker calls through `CompletionStage`, `Future` and Reactor decorators are counted but have no `breaker` Span: their outcome may come on another thread. Reactor and `CompletionStage` retries are not covered.
 - The outcome of such a call can end the `breaker` Span of another call of the same breaker on that thread: when it completes inside a synchronous call, or on a pooled thread where an earlier call threw a `java.lang.Error`. The counters stay right.
-- The `breaker` Spans of coroutine calls (`executeSuspendFunction` and the `Flow` operator of `resilience4j-kotlin`) are unreliable: a coroutine may resume on another thread, so a Span can get the outcome, error and duration of another call of the same breaker, or none and be dropped. The counters stay right.
+- Coroutine calls of `resilience4j-kotlin` (`executeSuspendFunction`, `decorateSuspendFunction` and the `Flow` operator) are counted but have no `breaker` Span, also when they do not suspend; a refused one is a `rejected` Span. Their outcome does not end the Span of another call, and a synchronous call inside the block or the flow keeps its own.
+- One exception: a synchronous call of the same breaker inside the block of `executeSuspendFunction` that throws a `java.lang.Error` has no outcome of its own. When the coroutine ends before it next suspends, its outcome ends the Span of that call.
+- While a coroutine call asks for its permission, Resilience4j may run event consumers on the same thread (`onStateTransition` when an open breaker turns half-open, `onCallNotPermitted`). The first permitted synchronous circuit breaker call of such a consumer, of any breaker, has no `breaker` Span. If the coroutine call is then permitted, it begins one itself, which ends with its own outcome or is dropped, never with the outcome of another call. The counters stay right.
 - An event consumer that changes the state of the same Resilience4j breaker again during a transition distorts `breaker.transitions`: the first change is not counted, and the last state may be counted twice. Changes of other breakers are counted.
-- A Resilience4j call that throws a `java.lang.Error` has no outcome in the library: it is not counted, and its Span is dropped.
+- A synchronous Resilience4j call that throws a `java.lang.Error` has no outcome in the library: it is not counted, and its Span is dropped.
 - `breaker.state` on a Span is the state before the call, so the first trial call after the wait of an open breaker shows `open`.
 - Resilience4j breakers of the same name in several registries are `name`, `name#2`, … in the gauge, but share the counters.
-- More than 8 Resilience4j calls open inside each other on one thread: the outermost ones have no Span; they are counted.
+- More than 8 Resilience4j calls open inside each other on one thread (running coroutine code counts as one): the outermost ones have no Span; they are counted.
 - A fallback around a Resilience4j `Retry` or `CircuitBreaker` (`fallbackMethod`, `Decorators.withFallback`, Spring Cloud CircuitBreaker) runs outside it and does not change the outcome.
 - `@ConcurrencyLimit` needs Spring Framework 7.0.4 or later: the throttles of 7.0.0 to 7.0.3 carry no name. Reactive methods and the concurrency limit of executors (`SimpleAsyncTaskExecutor`, `SyncTaskExecutor`) are not covered.
 - The wait of `@ConcurrencyLimit` includes taking the throttle's lock; a wait that is interrupted ends as `rejected` only if the limit is still reached when the thread wakes, else the call is `permitted`. A method with an unbounded limit (`-1`) is `permitted` with a wait of about 0, and its `concurrency_limit.in_progress` stays 0.

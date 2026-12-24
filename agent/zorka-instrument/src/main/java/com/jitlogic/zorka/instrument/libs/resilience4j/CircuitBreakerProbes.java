@@ -40,8 +40,14 @@ import java.util.Map;
  * the caller's thread, so a protected call is an Async Span between the two. The two meet in {@link BreakerCalls}.
  *
  * <p>An outcome is matched by thread and breaker only. The coroutine functions of {@code resilience4j-kotlin} ask for
- * permission in the same way but may suspend and resume on another thread, so their Spans can get the outcome of
- * another call of the breaker, or none. The metrics do not depend on the match.</p>
+ * permission in the same way but may suspend and resume on another thread, so their calls get no Span: each time
+ * their code runs, in the first run and in every resumption, a frame of {@link BreakerCalls} keeps their permission
+ * and outcome apart from the other calls of the thread. A refused one has its {@code rejected} Span. Left over: a
+ * synchronous call of the same breaker inside the block of {@code executeSuspendFunction} that throws an
+ * {@code Error} stays open above the frame, and the coroutine's outcome ends its Span. And the frame takes the first
+ * permission that returns: a synchronous call in an event consumer that runs before the coroutine has its own (of a
+ * state transition) loses its Span, and the coroutine call begins one, which ends with its own outcome or is
+ * dropped. The metrics do not depend on the match.</p>
  *
  * <p>The first processor of each stage does all the work that has a state. It leaves the key of the call's Span in
  * {@code KEY}, or none, and the Span processors after it do nothing without one. Outcomes are taken at entry, before
@@ -54,11 +60,21 @@ final class CircuitBreakerProbes {
 
     private static final String TIME_UNIT = "java.util.concurrent.TimeUnit";
 
+    private static final String INTERFACE = "io.github.resilience4j.circuitbreaker.CircuitBreaker";
+    /** The class {@code CircuitBreaker.kt} of resilience4j-kotlin is compiled to. */
+    private static final String SUSPEND = "io.github.resilience4j.kotlin.circuitbreaker.CircuitBreakerKt";
+    /** The block of the flow that {@code Flow<T>.circuitBreaker(…)} returns, as compiled. */
+    private static final String FLOW =
+        "io.github.resilience4j.kotlin.circuitbreaker.FlowCircuitBreakerKt$circuitBreaker$1";
+    /** Its {@code onCompletion} block, which tells the breaker the outcome. */
+    private static final String FLOW_END = FLOW + "$source$1";
+
     private static final String THIS = "THIS";
     private static final String KEY = "KEY";
     private static final String ERR = "ERR";
     private static final String PERMITTED = "PERMITTED";
     private static final String PREVIOUS = "PREVIOUS";
+    private static final String FRAME = "FRAME";
     private static final String ERROR_TYPE = "error.type";
 
     private final ModuleContext ctx;
@@ -127,6 +143,61 @@ final class CircuitBreakerProbes {
                 .onReturn(changed())
                 .include(spy.byMethod(Spy.AC_PUBLIC, BREAKER, "~transitionTo.*", "void"),
                     spy.byMethod(Spy.AC_PUBLIC, BREAKER, "reset", "void", Spy.SM_NOARGS)));
+        // without Spans no call is recorded, so there is nothing to keep apart
+        if (trace) {
+            registerCoroutines();
+        }
+    }
+
+    /**
+     * The methods in which the code of a coroutine call runs and reaches the breaker: a frame of {@link BreakerCalls}
+     * from the entry of each to its exit.
+     */
+    private void registerCoroutines() {
+        group.add(
+            // static, so argument 0 is the breaker; a resumption calls it again, with null
+            spy.instrument("R4J_CB_SUSPEND")
+                .onEnter(spy.fetchArg(THIS, 0), enterSuspend())
+                .onReturn(leave())
+                .onError(leave())
+                .include(spy.byMethod(Spy.AC_PUBLIC, SUSPEND, "executeSuspendFunction", "java.lang.Object",
+                    INTERFACE, "kotlin.jvm.functions.Function2", "kotlin.jvm.functions.Function1",
+                    "kotlin.coroutines.Continuation")),
+
+            spy.instrument("R4J_CB_FLOW")
+                .onEnter(enterFrame(true))
+                .onReturn(leave())
+                .onError(leave())
+                .include(spy.byMethod(Spy.AC_PUBLIC, FLOW, "invokeSuspend", "java.lang.Object", "java.lang.Object")),
+
+            spy.instrument("R4J_CB_FLOW_END")
+                .onEnter(enterFrame(false))
+                .onReturn(leave())
+                .onError(leave())
+                .include(spy.byMethod(Spy.AC_PUBLIC, FLOW_END, "invokeSuspend", "java.lang.Object",
+                    "java.lang.Object")));
+    }
+
+    /** @param asks true when the code is going to ask for a permission of its own */
+    private SpyProcessor enterFrame(boolean asks) {
+        return rec -> {
+            rec.put(FRAME, open.enter(asks));
+            return rec;
+        };
+    }
+
+    private SpyProcessor enterSuspend() {
+        return rec -> {
+            rec.put(FRAME, open.enter(rec.get(THIS) != null));
+            return rec;
+        };
+    }
+
+    private SpyProcessor leave() {
+        return rec -> {
+            open.leave(rec.get(FRAME));
+            return rec;
+        };
     }
 
     private SpyProcessor state() {

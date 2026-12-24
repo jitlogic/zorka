@@ -16,6 +16,8 @@ public interface CircuitBreaker {
 
     void onResult(long duration, TimeUnit unit, Object result);
 
+    void releasePermission();
+
     State getState();
 
     String getName();

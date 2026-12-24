@@ -111,4 +111,94 @@ public class BreakerCallsUnitTest {
         assertTrue(calls.endResult(a, none));
         assertTrue(calls.idle());
     }
+
+    @Test
+    public void thePermissionAFrameAsksForHasNoEntryAndTheNextOneHas() {
+        Object frame = calls.enter(true);
+        assertNull(calls.push(a));
+        Object entry = calls.push(a);
+        assertNotNull(entry);
+        assertSame(entry, calls.pop(a));
+        calls.leave(frame);
+        assertTrue(calls.idle());
+    }
+
+    @Test
+    public void inAFrameThatDoesNotAskTheFirstPermissionHasAnEntry() {
+        Object frame = calls.enter(false);
+        assertNotNull(calls.push(a));
+        calls.leave(frame);
+        assertTrue(calls.idle());
+    }
+
+    @Test
+    public void anOutcomeInAFrameDoesNotSeeTheEntriesBelowIt() {
+        Object below = calls.push(a);
+        Object frame = calls.enter(true);
+        assertNull(calls.push(a));
+        assertNull(calls.pop(a));
+        calls.leave(frame);
+        assertSame(below, calls.pop(a));
+        assertTrue(calls.idle());
+    }
+
+    @Test
+    public void leavingAFrameDropsWhatIsLeftAboveIt() {
+        Object below = calls.push(a);
+        Object frame = calls.enter(false);
+        calls.push(a);
+        calls.push(b);
+        calls.leave(frame);
+        assertNull(calls.pop(b));
+        assertSame(below, calls.pop(a));
+        assertTrue(calls.idle());
+    }
+
+    @Test
+    public void nestedFramesAreLeftOneByOne() {
+        Object outer = calls.enter(true);
+        assertNull(calls.push(a));
+        Object between = calls.push(a);
+        Object inner = calls.enter(false);
+        assertNull(calls.pop(a));
+        calls.leave(inner);
+        assertSame(between, calls.pop(a));
+        assertNull(calls.pop(a));
+        calls.leave(outer);
+        assertTrue(calls.idle());
+    }
+
+    @Test
+    public void aFramePushedOutByNewerCallsTakesThemAllWithIt() {
+        calls.push(b);
+        Object frame = calls.enter(false);
+        for (int i = 0; i < 8; i++) {
+            calls.push(a);
+        }
+        calls.leave(frame);
+        assertNull(calls.pop(a));
+        assertNull(calls.pop(b));
+        assertTrue(calls.idle());
+    }
+
+    @Test
+    public void leavingNoFrameDoesNothing() {
+        Object entry = calls.push(a);
+        calls.leave(null);
+        calls.leave("not a frame");
+        calls.leave(entry);
+        assertSame(entry, calls.pop(a));
+        calls.leave(null);
+        assertTrue(calls.idle());
+    }
+
+    @Test
+    public void aFrameLeftDuringAResultKeepsTheThreadUntilTheResultEnds() {
+        Object frame = calls.enter(false);
+        Object previous = calls.beginResult(a);
+        calls.leave(frame);
+        assertFalse(calls.idle());
+        assertTrue(calls.endResult(a, previous));
+        assertTrue(calls.idle());
+    }
 }

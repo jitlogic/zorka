@@ -64,6 +64,11 @@ public final class CircuitBreakerStateMachine implements CircuitBreaker {
         }
     }
 
+    /** A permitted call that ends without an outcome; nothing to give back here. */
+    @Override
+    public void releasePermission() {
+    }
+
     @Override
     public State getState() {
         return stateReference.get().state;
