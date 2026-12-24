@@ -46,7 +46,7 @@ result are not part of its time.
 - Attribute `db.operation.batch.size`: the number of statements of a batch.
 - Attribute `db.namespace`: the keyspace of the statement, else that of the prepared statement's first column, else that of the session.
 - Attribute `db.collection.name`: the table, for bound statements only, from the prepared statement's columns.
-- Attributes `server.address` and `server.port`: the node that answered, or that failed last; absent when no node was reached (no node available, client timeout).
+- Attributes `server.address` and `server.port`: the node that answered, or whose error ended the request; absent when the driver names none (all nodes failed or unavailable, client timeout).
 - Attribute `cassandra.consistency.level`: the consistency level in lower case (`local_quorum`), when it is set on the statement itself.
 - Attribute `spring.data.operation`: the template method the request was made in, for example `insert` or `selectOneById`.
 - Attribute `error.type`: the class name of the exception, on a failed request.
@@ -65,7 +65,8 @@ result are not part of its time.
 
 - No Spans for the preparation of statements, for the driver's own queries (control connection, schema, `USE`), for DSE graph and continuous paging requests, and none per attempt: retries and speculative executions are inside the Span of their request. Each further page of a result is a request of its own.
 - The table is known for bound statements only: it is never parsed from the CQL of a simple statement, and a batch has none.
-- No `spring.data.operation` for the reactive templates (`ReactiveCassandraOperations`), the fluent API and `CassandraBatchOperations.execute`, which make their requests after the template method has returned.
+- No `spring.data.operation` for the reactive templates (`ReactiveCassandraOperations`), which make their requests after the template method has returned.
+- For the fluent API (`query(…)`, `insert(…)`, `update(…)`, `delete(…)` with a class) and `CassandraBatchOperations.execute`, `spring.data.operation` is the `CqlTemplate` method that makes the request (`query`, `queryForStream`, `queryForResultSet`), not the name of the operation called.
 - No `server.address` for nodes behind an SNI proxy (cloud secure connect bundles).
 - A request that the application cancels, or that is open when its session is closed, has no end the agent sees: its Span is dropped after `tracer.async.timeout` (counted in the diagnostic `AsyncExpired`) and the request is not counted.
 - No `RequestTracker` is registered, the driver's own Micrometer and Dropwizard metrics are not read, and there are no pool metrics.

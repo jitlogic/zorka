@@ -63,17 +63,18 @@ final class CassandraStatements {
             rec.put(DbMetrics.NAMESPACE, identifier(sessionKeyspace));
             return;
         }
+        Object prepared = bound ? dyn.call(statement, "getPreparedStatement") : null;
         if (batch) {
             rec.put(DbMetrics.OPERATION, batchOperation(statement));
             rec.put(BATCH_SIZE, dyn.call(statement, "size"));
         } else {
-            String text = text(statement);
+            String text = query(bound ? prepared : statement);
             rec.put(TEXT, text);
             rec.put(DbMetrics.OPERATION, DbOperations.of(text));
         }
         String keyspace = identifier(dyn.call(statement, "getKeyspace"));
         if (bound) {
-            Object column = firstColumn(dyn.call(statement, "getPreparedStatement"));
+            Object column = firstColumn(prepared);
             rec.put(DbMetrics.COLLECTION, identifier(dyn.call(column, "getTable")));
             if (keyspace == null) {
                 keyspace = identifier(dyn.call(column, "getKeyspace"));
@@ -129,11 +130,15 @@ final class CassandraStatements {
         return values;
     }
 
-    /** The CQL of a simple or bound statement, or null. */
-    private String text(Object statement) {
-        Object query = dyn.call(BOUND.is(statement) ? dyn.call(statement, "getPreparedStatement") : statement,
-            "getQuery");
+    /** The CQL of a simple statement or of a prepared statement, or null. */
+    private String query(Object source) {
+        Object query = dyn.call(source, "getQuery");
         return query instanceof String ? (String) query : null;
+    }
+
+    /** The CQL of a child of a batch: a bound statement's prepared statement, else the child itself. */
+    private String text(Object child) {
+        return query(BOUND.is(child) ? dyn.call(child, "getPreparedStatement") : child);
     }
 
     /** {@code BATCH <op>} when every child has the same operation, else {@code BATCH}. */

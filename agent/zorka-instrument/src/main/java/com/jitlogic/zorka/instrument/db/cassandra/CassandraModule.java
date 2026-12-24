@@ -26,11 +26,8 @@ import com.jitlogic.zorka.api.ModuleContext;
  */
 public class CassandraModule extends AgentModule {
 
-    final CassandraProbes probes;
-
     public CassandraModule(ModuleContext ctx) {
         super(ctx);
-        probes = new CassandraProbes(ctx, ctx.group("cassandra"));
-        probes.register();
+        new CassandraProbes(ctx, ctx.group("cassandra")).register();
     }
 }
