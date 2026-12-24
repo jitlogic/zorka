@@ -615,3 +615,14 @@ sun.nio.ch|ServerSocketChannelImpl|translateAndSetReadyOps|(ILsun/nio/ch/Selecti
 sun.nio.ch|ServerSocketChannelImpl|translateReadyOps|(IILsun/nio/ch/SelectionKeyImpl;)Z
 sun.nio.ch|SocketAdaptor|shutdownInput|()V
 sun.nio.ch|Util$2|size|()I
+sun.management|LazyCompositeData|getLong|(Ljavax/management/openmbean/CompositeData;Ljava/lang/String;)J
+sun.management|MappedMXBeanType$BasicMXBeanType|toJavaTypeData|(Ljava/lang/Object;)Ljava/lang/Object;
+sun.management|MappedMXBeanType$BasicMXBeanType|toOpenTypeData|(Ljava/lang/Object;)Ljava/lang/Object;
+sun.management|MappedMXBeanType$CompositeDataMXBeanType|toJavaTypeData|(Ljava/lang/Object;)Ljava/lang/Object;
+sun.management|MappedMXBeanType$CompositeDataMXBeanType|toOpenTypeData|(Ljava/lang/Object;)Ljava/lang/Object;
+sun.management|MemoryUsageCompositeData|getCommitted|(Ljavax/management/openmbean/CompositeData;)J
+sun.management|MemoryUsageCompositeData|getInit|(Ljavax/management/openmbean/CompositeData;)J
+sun.management|MemoryUsageCompositeData|getMax|(Ljavax/management/openmbean/CompositeData;)J
+sun.management|MemoryUsageCompositeData|getUsed|(Ljavax/management/openmbean/CompositeData;)J
+sun.management|MemoryUsageCompositeData|toCompositeData|(Ljava/lang/management/MemoryUsage;)Ljavax/management/openmbean/CompositeData;
+sun.management|MemoryUsageCompositeData|validateCompositeData|(Ljavax/management/openmbean/CompositeData;)V

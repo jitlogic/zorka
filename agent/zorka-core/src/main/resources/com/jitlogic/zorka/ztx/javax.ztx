@@ -317,3 +317,5 @@ javax.xml.transform
   run|()Ljava/lang/Object;
  TransformerFactory
   newInstance|()Ljavax/xml/transform/TransformerFactory;
+javax.management.openmbean|CompositeDataSupport|getAll|([Ljava/lang/String;)[Ljava/lang/Object;
+javax.management.openmbean|TabularDataSupport|put|(Ljavax/management/openmbean/CompositeData;)V

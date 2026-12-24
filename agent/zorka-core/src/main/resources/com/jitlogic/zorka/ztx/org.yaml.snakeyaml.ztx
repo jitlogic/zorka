@@ -1,0 +1,5 @@
+org.yaml.snakeyaml.reader|StreamReader|isPrintable|(I)Z
+org.yaml.snakeyaml.reader|StreamReader|peek|(I)I
+org.yaml.snakeyaml.scanner|Constant|has|(I)Z
+org.yaml.snakeyaml.scanner|ScannerImpl|checkToken|(Lorg/yaml/snakeyaml/tokens/Token$ID;)Z
+org.yaml.snakeyaml.scanner|ScannerImpl|checkToken|([Lorg/yaml/snakeyaml/tokens/Token$ID;)Z

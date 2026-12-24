@@ -35,6 +35,7 @@ graphql.ztx
 groovyjarjarantlr.ztx
 groovyjarjarasm.ztx
 groovy.ztx
+io.github.resilience4j.ztx
 io.jsonwebtoken.ztx
 io.lettuce.ztx
 io.micrometer.ztx
@@ -95,6 +96,7 @@ org.terracotta.ztx
 org.xml.sax.ztx
 org.ztx
 org.xnio.ztx
+org.yaml.snakeyaml.ztx
 reactor.core.ztx
 reactor.netty.ztx
 reactor.util.ztx

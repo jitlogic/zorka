@@ -1,0 +1,11 @@
+io.github.resilience4j.circuitbreaker|CircuitBreakerConfig$TransitionCheckResult|noTransition|()Lio/github/resilience4j/circuitbreaker/CircuitBreakerConfig$TransitionCheckResult;
+io.github.resilience4j.circuitbreaker.internal|CircuitBreakerMetrics|onSuccess|(JLjava/util/concurrent/TimeUnit;)Lio/github/resilience4j/circuitbreaker/internal/CircuitBreakerMetrics$Result;
+io.github.resilience4j.circuitbreaker.internal|CircuitBreakerMetrics$Result|hasExceededThresholds|(Lio/github/resilience4j/circuitbreaker/internal/CircuitBreakerMetrics$Result;)Z
+io.github.resilience4j.circuitbreaker.internal|CircuitBreakerMetrics$Result|hasFailureRateExceededThreshold|(Lio/github/resilience4j/circuitbreaker/internal/CircuitBreakerMetrics$Result;)Z
+io.github.resilience4j.circuitbreaker.internal|CircuitBreakerMetrics$Result|hasSlowCallRateExceededThreshold|(Lio/github/resilience4j/circuitbreaker/internal/CircuitBreakerMetrics$Result;)Z
+io.github.resilience4j.circuitbreaker.internal|CircuitBreakerStateMachine$ClosedState|acquirePermission|()V
+io.github.resilience4j.circuitbreaker.internal|CircuitBreakerStateMachine$ClosedState|handlePossibleTransition|(Lio/github/resilience4j/circuitbreaker/CircuitBreakerConfig$TransitionCheckResult;)V
+io.github.resilience4j.circuitbreaker.internal|CircuitBreakerStateMachine$ClosedState|onSuccess|(JLjava/util/concurrent/TimeUnit;)V
+io.github.resilience4j.core.functions|Either|left|(Ljava/lang/Object;)Lio/github/resilience4j/core/functions/Either;
+io.github.resilience4j.core.metrics|AbstractAggregation|record|(JLjava/util/concurrent/TimeUnit;Lio/github/resilience4j/core/metrics/Metrics$Outcome;)V
+io.github.resilience4j.core.metrics|FixedSizeSlidingWindowMetrics|record|(JLjava/util/concurrent/TimeUnit;Lio/github/resilience4j/core/metrics/Metrics$Outcome;)Lio/github/resilience4j/core/metrics/Snapshot;
