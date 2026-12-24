@@ -71,3 +71,9 @@ reply in time is an error. Module `spring/integration` registers the group; its 
 - A flow that copies the headers of an inbound message to an outbound adapter also forwards its `traceparent`: a trace header already there is never overwritten, so the publish Span of the client links to it instead of writing its own, and the consumer continues the forwarded context.
 - The tracer records the message of an exception, which can quote a payload; `tracer.exception.message.exclude` leaves the messages of exception classes out.
 - Unsupported backends: none; see `docs/UNSUPPORTED_BACKENDS.md`.
+
+## See also
+
+- [Probe Group mail](mail.md)
+- [Probe Group camel](camel.md)
+- [Probe Group cloud](cloud.md)

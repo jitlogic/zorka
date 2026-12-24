@@ -59,3 +59,9 @@ the messages are never read. Module `mail` registers it; its Module Triggers are
 - Not recorded: the phases of a send, message sizes, SMTP status codes and the failures of single messages of a batch. `testConnection()` and `connect` alone are no Spans.
 - Receiving mail (IMAP and POP3 stores and folders, mail inbound adapters) is not covered.
 - Unsupported backends: none; see `docs/UNSUPPORTED_BACKENDS.md`.
+
+## See also
+
+- [Probe Group integration](integration.md)
+- [Probe Group camel](camel.md)
+- [Probe Group cloud](cloud.md)

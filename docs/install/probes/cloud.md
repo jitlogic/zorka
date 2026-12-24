@@ -95,3 +95,9 @@ groups begin, on the consumer and on the producer side.
 - With group `kafka` or `rabbit` off there is no listener Span, and the consumer attribute may be missing.
 - Stream's own retries, dead letter queues, binding states and binder health are not reported, and the application's Micrometer observation of Stream is neither used nor changed.
 - Unsupported backends: none; see `docs/UNSUPPORTED_BACKENDS.md`.
+
+## See also
+
+- [Probe Group integration](integration.md)
+- [Probe Group mail](mail.md)
+- [Probe Group camel](camel.md)
