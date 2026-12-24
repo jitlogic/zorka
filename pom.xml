@@ -16,6 +16,7 @@
         <module>shared</module>
         <module>agent</module>
         <module>backend</module>
+        <module>samples/annotated-orders-app</module>
     </modules>
 
 </project>

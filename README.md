@@ -16,6 +16,7 @@ Repository layout
 | `agent/` | the Zorka agent modules (Java 8 bytecode) and the distribution |
 | `shared/` | libraries shared by agent and backend: `zorka-slf4j`, `zorka-common` |
 | `backend/` | zico, the trace collector and web console, see [backend/README.md](backend/README.md) |
+| `samples/` | sample applications: [annotated-orders-app](samples/annotated-orders-app/README.md) |
 | `docs/dev/` | developer documentation, e.g. [docs/dev/files-format.md](docs/dev/files-format.md) |
 
 Build
@@ -43,4 +44,5 @@ for another place; Python 3 standard library only). To install the collector, se
 License
 -------
 
-GNU General Public License v3.0, see [COPYING](COPYING).
+GNU General Public License v3.0, see [COPYING](COPYING). `agent/zorka-annotations`, which is compiled into applications, is
+under the Apache License 2.0, see [its LICENSE](agent/zorka-annotations/LICENSE).

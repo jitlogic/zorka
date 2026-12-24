@@ -1,0 +1,6 @@
+spring:
+  application:
+    name: annotated-orders-app
+
+orders:
+  report-interval: 60000

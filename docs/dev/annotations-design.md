@@ -1,0 +1,155 @@
+# Application annotations: design
+
+Status: **accepted 2026-12-24**, not implemented yet. For application developers see the [guide](../ANNOTATIONS_GUIDE.md) and the
+[reference](../ANNOTATIONS_REF.md); they define the behaviour. This document covers the agent side.
+
+## Overview
+
+Application developers mark methods with annotations from `agent/zorka-annotations`. When a class is loaded, core finds the
+annotations in its bytecode and passes them as plain data to the built-in Module `annotations`. The Module returns ordinary
+spy definitions, built with the same API as every other Module.
+
+```
+class loading -> core: does the class mention the annotation package?   no -> nothing more happens
+                    | yes
+                    v
+                 core: reads annotations and parameter names of its methods
+                    v
+                 Module: checks them, returns spy definitions per method
+                    v
+                 core: instruments these methods as usual
+```
+
+## The library
+
+- Annotations and two enums; Java 8 bytecode, no dependencies, Apache-2.0 (the agent is GPLv3, this jar is compiled into
+  other people's applications).
+- `CLASS` retention: the annotations are in the class file but never loaded. The application runs without the jar.
+- Defaults of members are not in the application's class file. The Module keeps its own copy, and a unit test compares it
+  with the library.
+
+## Changes outside the Module
+
+Everything else is built from the existing API. These changes can't be avoided:
+
+| Change | Why |
+|---|---|
+| Core: annotation callback, Extension API 1.2 | `Spy.byMethodAnnotation` passes neither annotation values nor parameter annotations. With class pattern `**` it also rewrites every loaded class and registers a `SpyContext` per method, because method annotations are read after that decision. |
+| Tracer: a Span with an expected exception | `TraceGroupRules.submit` marks a Span failed whenever an exception escaped it, so `@Failure(ignore)` could not work for Spans. A Module gets a call that marks the current exception as expected. |
+| Wire flag and zico: the same exception | zico's `ErrorRule` also counts any exception held by the Span's Method Call. A new `TRACE_END` flag, set by the call above, makes it leave the Span out; the exception itself is still shown. |
+| Tracer: begin a Span unless the frame has one | Another Module may have begun a Span on the same method; `traceBegin` then logs an error on every call. The new form tells the Module instead. |
+| `TraceTypes.APP` and zico | No Trace Type fits business code. zico shows `app.operation` for it, and as the last choice for the other types. |
+
+### Annotation callback
+
+```java
+// Spy
+void onAnnotations(String annotationPackage, AnnotationHandler handler);
+
+public interface AnnotationHandler {
+    /** Called once per method with a body, while its class is loaded. An empty list leaves the method alone. */
+    List<SpyDefinition> instrument(AnnotatedMethod method);
+}
+
+public interface AnnotatedMethod {
+    String className();
+    String methodName();
+    String descriptor();
+    int access();
+    List<AnnotationData> classAnnotations();
+    List<AnnotationData> annotations();
+    List<AnnotationData> parameterAnnotations(int parameter);
+    /** Null where the class file has no name. */
+    String parameterName(int parameter);
+}
+
+public interface AnnotationData {
+    String type();
+    /** Only members present in the class file. Enums, classes: names; nested annotations: AnnotationData. */
+    Map<String, Object> values();
+}
+```
+
+- **Gate.** Core searches the class file for the package's descriptor prefix. Only a class that has it is parsed once more
+  (`SKIP_FRAMES`), before the transforming pass, for annotations and parameter names. Names come from `MethodParameters`, else
+  from `LocalVariableTable`.
+- **Generated methods.** Bridge and synthetic methods are skipped: javac copies annotations to bridge methods, so calls would be
+  counted twice.
+- **Matching.** Returned definitions apply to exactly that method and carry no matchers. They are added after those of other
+  Modules and are not registered by name, so they trigger no retransformation.
+- **Lifetime.** Definitions are kept per class loader (weakly), class and method, so that retransforming a class reuses them.
+  They go when the Module stops. When a class loader is collected, its definitions and their `SpyContext`s, which the
+  transformer holds strongly, are removed too.
+- **Safety.** An exception in the handler is logged and leaves the class to the other definitions. No class is loaded and no
+  annotation type is resolved.
+
+## The Module
+
+Package `com.jitlogic.zorka.instrument.annotations`, id `annotations`. `InitModule` creates it at start: a Module Trigger
+can't, as annotation classes are never loaded.
+
+One spy definition per method, whatever the number of annotations:
+
+| Stage | Work |
+|---|---|
+| enter | Fetch only the parameters that are used. Read entry values. Write `SPAN` values, begin the Span if `@Trace.when` allows, write `TRACE` values. |
+| return, error | Fetch the result or the exception if it is used or `@Failure` needs it. |
+| submit | Decide the outcome. Write the remaining attributes, mark the Span failed or the exception expected, update each metric. |
+
+- Each output is isolated: a failure in one never stops another, and nothing reaches the application.
+- A method with only `@TracePoint` gets an empty definition: the tracer already traces methods with a definition.
+- `SPAN` values are written before the Span begins, because later `Tracer.attr` finds the method's own Span. That is why
+  they can't use the result on a method with `@Trace`.
+- When the frame already has a Span of another Module, that Span gets `app.operation` and all attributes.
+- A failed outcome sets only `ERROR_MARK`, not `SUBMIT_TRACE` as `Tracer.markError()` does, so short calls are dropped
+  whether they failed or not.
+- `@Counter.add` is rounded, as `CounterMetric.add` takes a `long`; a `double` counter would be another core change.
+- Metric handles are declared once per name and shared between methods.
+- Distinct label values are counted per metric label in a bounded set, below `metrics.series.max`.
+
+### Text
+
+`expr`, `@Trace.value` and `@Failure.type` use the existing formatter (`Spy.format`, which is `RecordTemplate`) unchanged. It
+was checked by running it on about 50 cases:
+
+| Finding | Consequence |
+|---|---|
+| A failing getter, a missing field and a throwing `toString()` never raise an exception | safe to use on application objects |
+| An unknown first name gives `null` silently, also `${ x }` with spaces | the Module checks names when the class is loaded and warns |
+| `${x~abc}` throws at every call | the Module checks the length when the class is loaded |
+| A missing value gives the text `null` | kept, documented; a value using `result` is skipped when the method threw |
+| The result is always text | attributes without `expr` and conditions read raw values instead |
+| Private fields are readable | documented with a warning about secrets |
+| No escape for `${`, no `}` in a default, arrays shown as type and hash | documented limits |
+
+Extending the formatter was rejected: it would change the DSL of every Module.
+
+### Conditions and numbers
+
+One small evaluator in the Module (tokenizer, precedence parser, tree of nodes), parsed once when the class is loaded. Operands
+are read through `Dyn.get`, which follows the same rules as the formatter and keeps types. No scripting and no generated code.
+
+## Differences from the preliminary design
+
+- Values are recorded where they are: `@Attr` on the parameter replaces `@Arg` + `@Bind` + `@TraceAttr` + `@Label`.
+- `@Bind`, `@Arg`, `@Context` and `@Guard` are gone.
+- `@Trace` takes the operation name; the category is optional.
+- Existing formatter and getters instead of a new language limited to public fields.
+- Conditions with arithmetic, `||` and parentheses instead of a conjunction of tests.
+- Labels need no allowlist: distinct values are limited by the agent.
+- `on = Outcome...` and `@Failure(ignore)` for the common cases.
+
+## Limits of the first version
+
+- Only the local tracer is supported for Spans and attributes; metrics work with any.
+- Asynchronous results are not followed, values are not passed between methods, and nested calls of the same metric are each
+  counted.
+- There is no check at compile time.
+
+## Tests
+
+- Module and core: unit tests on compiled classes, covering overloads, static methods, `long` parameters before the annotated
+  one, bridge methods, missing names, retransformation, two class loaders, and every reported mistake.
+- A class without annotations comes out of the transformer unchanged.
+- e2e: `annotated-orders-app` with the agent; Spans in zico, metrics in Prometheus and Zabbix, same responses as without it.
+- Overhead: a perf scenario, tuned first and measured afterwards.
