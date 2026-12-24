@@ -76,7 +76,9 @@ test.otherapp
 
 There are two forms: one-liners containing package, class, method and signature separated using `|` character.
 Second is a multiline form prefixed by space characters that is useful when there are many classes in the same package,
-many methods in the same class or many variants of the same method. Normally it is not recommended to edit those files
+many methods in the same class or many variants of the same method. An entry excludes only the method it names, with
+that signature: the other methods of the class are still traced. To exclude a whole class or package use the
+`tracer.exclude` setting (see section Manual tuning below). Normally it is not recommended to edit those files
 manually: generating `_log.ztx` on real workloads and moving exclusions to appropriate files using ztx manipulation tool
 embedded in `zorka.jar`:
 
@@ -213,7 +215,7 @@ are traces that have 4100 or 4120 records.
 Now with agent configured in such way, it's time to restart application (or reload agent configuration with `zorka.reload[]`)
 and do some test once again. After spotting suspect traces in collector, right click on such trace and select `Method call stats`
 from context menu. Method call histogram wil show up with most frequently called methods on the beginning of it. First
-administrator should do is to look if those classes are already excluded in some `.ztx` file embedded in zorka agent.
+administrator should do is to look if those methods are already excluded in some `.ztx` file embedded in zorka agent.
 If so, nothing more can be done there. If not, exclusions for monitored application should be added using `tracer.exclude`
 setting in `zorka.properties`, for example:
 
@@ -225,7 +227,7 @@ section Trace exclusion files above) or provided by an Extension. When excluding
 it is important to not overshoot as exclusions create 'blind spots' in
 tracing: no errors nor performance information will be extracted from non-instrumented classes.
 
-JDK dynamic proxies (`$ProxyN` classes in any package, e.g. `jdk.proxy2.$Proxy17`) and generated reflection accessors (`jdk.internal.reflect.GeneratedMethodAccessorN` and similar) are excluded by default: their numbers change from run to run, so they are not listed in `.ztx` files. `tracer.include` can bring them back.
+JDK dynamic proxies (`$ProxyN` classes in any package, e.g. `jdk.proxy2.$Proxy17`) and generated reflection accessors (`jdk.internal.reflect.GeneratedMethodAccessorN` and similar) are excluded by default: their numbers change from run to run, so they are not listed in `.ztx` files. `tracer.include` can bring them back. `jdk.internal.misc.CarrierThread` is excluded by default too, as a whole class: tracing it can deadlock virtual threads.
 
 __Note:__ when excluding classes from commonly known libraries or frameworks it is strongly recommended to report such cases as bugs
 in [Zorka issue tracker on Github](https://github.com/jitlogic/zorka/issues), to these can be incorporated into future versions of agent.

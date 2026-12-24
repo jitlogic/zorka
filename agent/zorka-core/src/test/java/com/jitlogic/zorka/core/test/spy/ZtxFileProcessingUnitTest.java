@@ -76,7 +76,7 @@ public class ZtxFileProcessingUnitTest {
     public void excludedMethodsAreNotRegistered() {
         ZtxMatcherSet zms = new ZtxMatcherSet(new File("src/test/resources/tuner"), ztxLog, registry, true, true);
 
-        assertFalse(zms.classMatch("test.myapp.SomeClass"));
+        assertTrue(zms.classMatch("test.myapp.SomeClass"));
         assertFalse(zms.methodMatch("test.myapp.SomeClass", null, null, null, 1, "myMethod", "()V", null));
         assertTrue(zms.methodMatch("test.myapp.SomeClass", null, null, null, 1, "tracedMethod", "()V", null));
 
@@ -96,7 +96,7 @@ public class ZtxFileProcessingUnitTest {
         assertTrue(zms.isExcluded(mid));
         assertFalse(zms.isExcluded(other));
         assertFalse("unknown id", zms.isExcluded(1000));
-        assertFalse(zms.classMatch("test.myapp.SomeClass1"));
+        assertTrue(zms.classMatch("test.myapp.SomeClass1"));
 
         zms.clear();
         assertFalse(zms.isExcluded(mid));
@@ -147,8 +147,13 @@ public class ZtxFileProcessingUnitTest {
                 new File("src/test/resources/tuner"),
                 ztxLog, registry, true, true);
 
-        assertFalse("Class is present in exclusions", zms.classMatch("test.myapp.SomeClass"));
-        assertTrue("Class is absent in exclusions", zms.classMatch("test.myapp.SomeClass1"));
+        // classMatch goes first: it loads the .ztx file of the package
+        assertTrue("Class with an excluded method is not traced", zms.classMatch("test.myapp.SomeClass"));
+        assertFalse("Excluded method is traced",
+                zms.methodMatch("test.myapp.SomeClass", null, null, null, 1, "myMethod", "()V", null));
+        assertTrue("Other method of the same class is not traced",
+                zms.methodMatch("test.myapp.SomeClass", null, null, null, 1, "tracedMethod", "()V", null));
+        assertTrue("Class without entries is not traced", zms.classMatch("test.myapp.SomeClass1"));
     }
 
     @Test
@@ -169,7 +174,9 @@ public class ZtxFileProcessingUnitTest {
         assertFalse("_*.ztx file is loaded at construction",
                 zms.methodMatch("com.example.ztxlocal.Local", null, null, null, 1, "run", "()V", null));
 
-        assertFalse("tuner file was loaded", zms.classMatch("org.springframework.ztxprobe.Excluded"));
+        assertTrue(zms.classMatch("org.springframework.ztxprobe.Excluded"));
+        assertFalse("tuner file was not loaded",
+                zms.methodMatch("org.springframework.ztxprobe.Excluded", null, null, null, 1, "run", "()V", null));
         assertTrue("embedded file was not loaded",
                 zms.methodMatch("org.springframework.aop.TrueClassFilter", null, null, null, 1,
                         "matches", "(Ljava/lang/Class;)Z", null));
@@ -192,6 +199,7 @@ public class ZtxFileProcessingUnitTest {
         assertTrue(zms.methodMatch("test.myapp.SomeClass1", null, null, null, 1, "someMethod", "()V", null));
         zms.add("test.myapp.SomeClass1", "someMethod", "()V");
         assertFalse(zms.methodMatch("test.myapp.SomeClass1", null, null, null, 1, "someMethod", "()V", null));
+        assertTrue(zms.methodMatch("test.myapp.SomeClass1", null, null, null, 1, "otherMethod", "()V", null));
         assertTrue(ztxLog.length() > 0);
     }
 

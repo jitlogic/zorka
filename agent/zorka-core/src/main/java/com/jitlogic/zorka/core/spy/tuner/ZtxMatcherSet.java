@@ -33,11 +33,10 @@ public class ZtxMatcherSet implements SpyMatcherSet {
     private final static Logger log = LoggerFactory.getLogger(ZtxMatcherSet.class);
 
     /**
-     * Excluded methods (class, method, signature) and the classes that have any. Kept apart from the symbol registry:
+     * Excluded methods (class, method, signature). Kept apart from the symbol registry:
      * most of them are never instrumented, so their names would only take memory there.
      */
     private final NameHashSet methods = new NameHashSet();
-    private final NameHashSet classes = new NameHashSet();
 
     private SymbolRegistry registry;
 
@@ -46,7 +45,7 @@ public class ZtxMatcherSet implements SpyMatcherSet {
     private final AbstractZtxReader reader = new AbstractZtxReader() {
         @Override
         public void add(String p, String c, String m, String s) {
-            exclude(p.length() > 0 ? p + "." + c : c, m, s);
+            methods.add(p.length() > 0 ? p + "." + c : c, m, s);
         }
     };
 
@@ -58,6 +57,8 @@ public class ZtxMatcherSet implements SpyMatcherSet {
     /**
      * Default tracer exclusions, the one list used by the agent (TracerModule). Numbered classes (JDK proxies,
      * generated reflection accessors) are masks here, not .ztx entries: their numbers differ from run to run.
+     * CarrierThread is here because the whole class must stay out (.ztx entries exclude only the methods they name):
+     * a carrier thread runs it while its virtual thread is not yet unmounted, and tracer code there may deadlock.
      */
     public final static List<String> INITIAL_EXCLUSIONS = Collections.unmodifiableList(Arrays.asList(
             "100:com.jitlogic.zorka.**",
@@ -69,7 +70,8 @@ public class ZtxMatcherSet implements SpyMatcherSet {
             "$Proxy*",
             "**.$Proxy*",
             "**$$Lambda$**",
-            "jdk.internal.reflect.Generated*Accessor*"
+            "jdk.internal.reflect.Generated*Accessor*",
+            "jdk.internal.misc.CarrierThread"
     ));
 
     public ZtxMatcherSet(File ztxDir, File ztxLog, SymbolRegistry registry, boolean initExcl, boolean scanZtx) {
@@ -103,11 +105,9 @@ public class ZtxMatcherSet implements SpyMatcherSet {
     public boolean classMatch(String className) {
         if (!patternMatcherSet.classMatch(className)) return false;
 
-        synchronized (this) {
-            if (classes.contains(className)) return false;
-            probe(className);
-            return !classes.contains(className);
-        }
+        // loads the .ztx files of the package; their entries exclude methods, not the class
+        probe(className);
+        return true;
     }
 
     @Override
@@ -130,7 +130,6 @@ public class ZtxMatcherSet implements SpyMatcherSet {
     @Override
     public synchronized void clear() {
         methods.clear();
-        classes.clear();
         patternMatcherSet.clear();
     }
 
@@ -251,7 +250,7 @@ public class ZtxMatcherSet implements SpyMatcherSet {
 
     public synchronized void add(String className, String methodName, String methodSignature) {
         if (!methods.contains(className, methodName, methodSignature)) {
-            exclude(className, methodName, methodSignature);
+            methods.add(className, methodName, methodSignature);
 
             OutputStream os = null;
 
@@ -276,11 +275,6 @@ public class ZtxMatcherSet implements SpyMatcherSet {
                 }
             }
         }
-    }
-
-    private void exclude(String className, String methodName, String methodSignature) {
-        methods.add(className, methodName, methodSignature);
-        classes.add(className);
     }
 
     /** @return true when the method with this id in the symbol registry is excluded */

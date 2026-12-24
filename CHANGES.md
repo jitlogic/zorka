@@ -174,6 +174,8 @@ Zorka 3.0.0 (unreleased)
   1048576, so threads on which no Span begins were tuned late or never;
 * tracer tuner with `tracer.type=streaming`: the tuner got call times 65536 times too long, so hot short methods were
   never excluded;
+* a `.ztx` entry (embedded, in `tuner/`, or written by the tuner) excludes only the method it names; it took the whole
+  class out of the tracer, so more methods are traced now;
 * installation docs: the audit and traps pages and the slow/error log settings of the HTTP, SQL, EJB, JMS and SOAP
   pages were removed; no agent code implements audit logs, traps or slow/error logs;
 * less agent CPU per traced call: cached member lookups of `Dyn` and `${...}` build no key string, trace and span ids
