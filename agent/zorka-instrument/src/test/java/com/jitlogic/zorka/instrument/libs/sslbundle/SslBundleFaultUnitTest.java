@@ -9,6 +9,7 @@ import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
 import org.junit.After;
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +28,11 @@ public class SslBundleFaultUnitTest {
 
     private final GaugeScrape scrape = new GaugeScrape();
     private InstrumentFixture f;
+    /**
+     * The bundles this test registers. The Module holds a registered bundle weakly; a real registry holds its bundles
+     * strongly, so this test does too, or a GC before the first collection cycle would drop the series.
+     */
+    private final List<Object> registry = new ArrayList<Object>();
 
     @After
     public void tearDown() throws Exception {
@@ -37,6 +43,7 @@ public class SslBundleFaultUnitTest {
     }
 
     private void registered(Object name, Object bundle) {
+        registry.add(bundle);
         Map<String, Object> rec = new HashMap<String, Object>();
         rec.put("NAME", name);
         rec.put("BUNDLE", bundle);
@@ -76,6 +83,9 @@ public class SslBundleFaultUnitTest {
         registered("failing", Bundle.of(failing));
         registered("sound", Bundle.of(new Entries().chain("a", cert(20))));
 
+        // A GC between the registrations and the first cycle must not drop a series: with the holds above it cannot.
+        // It runs in every execution, so a lost hold fails here at once, not on the rare run where a GC happens to land.
+        System.gc();
         scrape.cycle();
         scrape.cycle();
 

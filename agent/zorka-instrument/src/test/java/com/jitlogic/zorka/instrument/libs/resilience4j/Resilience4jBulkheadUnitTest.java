@@ -61,9 +61,10 @@ public class Resilience4jBulkheadUnitTest extends LimiterTestBase {
     @Test
     public void aBulkheadMadeByChainedConstructorsIsTrackedOnce() {
         start();
-        limiter("bulkhead", "chained");
+        Object bulkhead = limiter("bulkhead", "chained");
         assertEquals(1, GaugeScrape.containing(scrape.collected(), "bulkhead_available_permits{").size());
         assertEquals(1, available(BULKHEAD, "chained"), 0);
+        assertEquals(true, limiter("tryAcquire", bulkhead));
     }
 
     @Test

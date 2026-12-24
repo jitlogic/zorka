@@ -103,8 +103,9 @@ public class Resilience4jRateLimiterUnitTest extends LimiterTestBase {
     @Test
     public void aLimiterMadeByChainedConstructorsIsTrackedOnce() {
         start();
-        limiter("atomicRateLimiter", "chained");
+        Object limiter = limiter("atomicRateLimiter", "chained");
         assertEquals(1, GaugeScrape.containing(scrape.collected(), "ratelimiter_available_permits{").size());
+        assertEquals(true, limiter("permit", limiter));
     }
 
     @Test

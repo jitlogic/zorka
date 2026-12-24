@@ -10,6 +10,7 @@ import org.junit.Assume;
 import org.junit.Test;
 
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,8 +47,20 @@ public class SslBundleModuleUnitTest {
         scrape.attach(f);
     }
 
-    /** {@code registerBundle} or {@code updateBundle} returned. */
+    /**
+     * The bundles this test registers. The Module holds a registered bundle weakly; a real registry holds its bundles
+     * strongly, so {@link #registered} holds them here too.
+     */
+    private final List<Object> registry = new ArrayList<Object>();
+
+    /** {@code registerBundle} or {@code updateBundle} returned; the test keeps the bundle, as a registry does. */
     private void registered(Object name, Object bundle) {
+        registry.add(bundle);
+        registeredWeakly(name, bundle);
+    }
+
+    /** As {@link #registered}, but the test keeps no reference: the bundle may be collected (for {@code aCollectedBundleLosesItsSeries} only). */
+    private void registeredWeakly(Object name, Object bundle) {
         Map<String, Object> rec = new HashMap<String, Object>();
         rec.put("NAME", name);
         rec.put("BUNDLE", bundle);
@@ -186,7 +199,7 @@ public class SslBundleModuleUnitTest {
     public void aCollectedBundleLosesItsSeries() {
         start();
         Object[] held = {Bundle.of(new Entries().chain("a", cert(10)))};
-        registered("gone", held[0]);
+        registeredWeakly("gone", held[0]);
         WeakReference<Object> ref = new WeakReference<Object>(held[0]);
         Bundle kept = Bundle.of(new Entries().chain("a", cert(20)));
         registered("kept", kept);
