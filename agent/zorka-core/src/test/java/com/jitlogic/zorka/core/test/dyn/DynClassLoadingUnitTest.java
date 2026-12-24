@@ -273,6 +273,196 @@ public class DynClassLoadingUnitTest {
         assertTrue(warnings.toString(), warnings.isEmpty());
     }
 
+    private static Object newPartial(RecordingClassLoader loader) throws Exception {
+        loader.define("fake.Fine", fineBytes());
+        return loader.define("fake.Partial", partialBytes()).getDeclaredConstructor().newInstance();
+    }
+
+    @Test
+    public void testGettersOfReadableSupertypesAreReadOnAClassWithMissingTypes() throws Exception {
+        Object partial = newPartial(new RecordingClassLoader(getClass().getClassLoader(), "missing.Type"));
+
+        for (int i = 0; i < 3; i++) {
+            assertEquals("partial", dyn.get(partial, "label"));
+            assertEquals("fine", dyn.get(partial, "bar"));
+        }
+
+        assertTrue(warnings.toString(), warnings.isEmpty());
+    }
+
+    @Test
+    public void testPropertyOfNoReadableSupertypeGivesOneWarning() throws Exception {
+        Object partial = newPartial(new RecordingClassLoader(getClass().getClassLoader(), "missing.Type"));
+
+        for (int i = 0; i < 3; i++) {
+            assertNull(dyn.get(partial, "size"));
+        }
+
+        assertEquals(warnings.toString(), 1, warnings.size());
+        assertTrue(warnings.get(0), warnings.get(0).contains("fake.Partial"));
+    }
+
+    @Test
+    public void testGetterOfNoReadableSupertypeGivesOneWarning() throws Exception {
+        Object partial = newPartial(new RecordingClassLoader(getClass().getClassLoader(), "missing.Type"));
+
+        for (int i = 0; i < 3; i++) {
+            assertNull(dyn.get(partial, "size()"));
+        }
+
+        assertEquals(warnings.toString(), 1, warnings.size());
+        assertTrue(warnings.get(0), warnings.get(0).contains("fake.Partial"));
+    }
+
+    @Test
+    public void testPropertyOfAClassReceiverWithMissingTypesGivesOneWarning() throws Exception {
+        Class<?> partial = newPartial(new RecordingClassLoader(getClass().getClassLoader(), "missing.Type")).getClass();
+
+        for (int i = 0; i < 3; i++) {
+            assertNull(dyn.get(partial, "size"));
+        }
+
+        assertEquals(warnings.toString(), 1, warnings.size());
+        assertTrue(warnings.get(0), warnings.get(0).contains("fake.Partial"));
+    }
+
+    /** A subclass of fake.Partial with a public constructor and, when {@code bar} is given, {@code public String bar()}. */
+    private static byte[] partialSubclassBytes(String name, int access, String bar) {
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        cw.visit(Opcodes.V1_8, access | Opcodes.ACC_SUPER, name, null, "fake/Partial", null);
+
+        MethodVisitor init = cw.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "()V", null, null);
+        init.visitCode();
+        init.visitVarInsn(Opcodes.ALOAD, 0);
+        init.visitMethodInsn(Opcodes.INVOKESPECIAL, "fake/Partial", "<init>", "()V", false);
+        init.visitInsn(Opcodes.RETURN);
+        init.visitMaxs(0, 0);
+        init.visitEnd();
+
+        if (bar != null) {
+            MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PUBLIC, "bar", "()Ljava/lang/String;", null, null);
+            mv.visitCode();
+            mv.visitLdcInsn(bar);
+            mv.visitInsn(Opcodes.ARETURN);
+            mv.visitMaxs(0, 0);
+            mv.visitEnd();
+        }
+
+        cw.visitEnd();
+        return cw.toByteArray();
+    }
+
+    @Test
+    public void testGettersAreReadBelowAClassWithMissingTypes() throws Exception {
+        RecordingClassLoader loader = new RecordingClassLoader(getClass().getClassLoader(), "missing.Type");
+        newPartial(loader);
+        Object leaf = loader.define("fake.Leaf", partialSubclassBytes("fake/Leaf", Opcodes.ACC_PUBLIC, null))
+                .getDeclaredConstructor().newInstance();
+
+        for (int i = 0; i < 3; i++) {
+            assertEquals("partial", dyn.get(leaf, "label"));
+            assertEquals("fine", dyn.get(leaf, "bar"));
+        }
+
+        assertTrue(warnings.toString(), warnings.isEmpty());
+    }
+
+    @Test
+    public void testGetterOfANonPublicClassBelowAClassWithMissingTypesIsRead() throws Exception {
+        RecordingClassLoader loader = new RecordingClassLoader(getClass().getClassLoader(), "missing.Type");
+        newPartial(loader);
+        java.lang.reflect.Constructor<?> constructor = loader
+                .define("fake.Hidden", partialSubclassBytes("fake/Hidden", 0, "hidden")).getDeclaredConstructor();
+        constructor.setAccessible(true);
+        Object hidden = constructor.newInstance();
+
+        for (int i = 0; i < 3; i++) {
+            assertEquals("hidden", dyn.get(hidden, "bar"));
+        }
+
+        assertTrue(warnings.toString(), warnings.isEmpty());
+    }
+
+    /**
+     * public class {name} extends {superName} { private missing.Type size; public void foo(missing.Type) }: neither the
+     * methods nor the fields can be listed.
+     */
+    private static byte[] unlistableBytes(String name, String superName) {
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        cw.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC | Opcodes.ACC_SUPER, name, null, superName, null);
+
+        cw.visitField(Opcodes.ACC_PRIVATE, "size", "Lmissing/Type;", null, null).visitEnd();
+
+        MethodVisitor init = cw.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "()V", null, null);
+        init.visitCode();
+        init.visitVarInsn(Opcodes.ALOAD, 0);
+        init.visitMethodInsn(Opcodes.INVOKESPECIAL, superName, "<init>", "()V", false);
+        init.visitInsn(Opcodes.RETURN);
+        init.visitMaxs(0, 0);
+        init.visitEnd();
+
+        MethodVisitor foo = cw.visitMethod(Opcodes.ACC_PUBLIC, "foo", "(Lmissing/Type;)V", null, null);
+        foo.visitCode();
+        foo.visitInsn(Opcodes.RETURN);
+        foo.visitMaxs(0, 0);
+        foo.visitEnd();
+
+        cw.visitEnd();
+        return cw.toByteArray();
+    }
+
+    private static Object newBoth() throws Exception {
+        RecordingClassLoader loader = new RecordingClassLoader(
+                DynClassLoadingUnitTest.class.getClassLoader(), "missing.Type");
+        loader.define("fake.Fine", fineBytes());
+        return loader.define("fake.Both", unlistableBytes("fake/Both", "fake/Fine"))
+                .getDeclaredConstructor().newInstance();
+    }
+
+    @Test
+    public void testPropertyWithAFieldOfTheMissingTypeGivesOneWarning() throws Exception {
+        Object both = newBoth();
+
+        for (int i = 0; i < 3; i++) {
+            assertNull(dyn.get(both, "size"));
+        }
+
+        assertEquals(warnings.toString(), 1, warnings.size());
+        assertTrue(warnings.get(0), warnings.get(0).contains("fake.Both"));
+    }
+
+    @Test
+    public void testPropertyOfAClassReceiverWithAFieldOfTheMissingTypeGivesOneWarning() throws Exception {
+        Class<?> both = newBoth().getClass();
+
+        for (int i = 0; i < 3; i++) {
+            assertNull(dyn.get(both, "size"));
+        }
+
+        assertEquals(warnings.toString(), 1, warnings.size());
+        assertTrue(warnings.get(0), warnings.get(0).contains("fake.Both"));
+    }
+
+    public static class WithStatic {
+        public static String kind() {
+            return "static";
+        }
+    }
+
+    @Test
+    public void testStaticGetterOfAReadableSuperclassIsReadOnAClassWithMissingTypes() throws Exception {
+        RecordingClassLoader loader = new RecordingClassLoader(getClass().getClassLoader(), "missing.Type");
+        Object heir = loader
+                .define("fake.Heir", unlistableBytes("fake/Heir", WithStatic.class.getName().replace('.', '/')))
+                .getDeclaredConstructor().newInstance();
+
+        for (int i = 0; i < 3; i++) {
+            assertEquals("static", dyn.get(heir, "kind"));
+        }
+
+        assertTrue(warnings.toString(), warnings.isEmpty());
+    }
+
     @Test
     public void testClassWithResolvableSignaturesWorksThroughTheSameLoader() throws Exception {
         RecordingClassLoader loader = new RecordingClassLoader(getClass().getClassLoader(), "missing.Type");

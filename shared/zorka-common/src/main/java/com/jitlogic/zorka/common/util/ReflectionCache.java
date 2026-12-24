@@ -113,6 +113,7 @@ public final class ReflectionCache {
     private static final class Members {
         private final ConcurrentHashMap<String, Entry> getters = new ConcurrentHashMap<String, Entry>();
         private final ConcurrentHashMap<String, Entry> properties = new ConcurrentHashMap<String, Entry>();
+        private final ConcurrentHashMap<String, Entry> classProperties = new ConcurrentHashMap<String, Entry>();
         /** Whether the class is a J2EE {@code Stats}; null until asked. A benign race: every thread finds the same. */
         private volatile Boolean j2eeStats;
         private final ConcurrentHashMap<String, Entry> fields = new ConcurrentHashMap<String, Entry>();
@@ -191,12 +192,24 @@ public final class ReflectionCache {
 
     /**
      * The getter of property {@code name}: the first usable of {@code getName}, {@code isName} and {@code name}, each
-     * found (and warned about) as by {@link #getter}. A miss when none is usable.
+     * found as by {@link #getter}. When none is usable the reason is {@link Reason#LINKAGE} if a getter could not be
+     * looked up, else {@link Reason#MISSING} (also for an inaccessible getter, which is reported by its own entry).
+     * The property is reported at most once.
      */
     public Entry property(Class<?> clazz, String name) {
         ConcurrentHashMap<String, Entry> known = members.get(clazz).properties;
         Entry e = known.get(name);
-        return e != null ? e : publish(known, name, findProperty(clazz, name));
+        return e != null ? e : publish(known, name, findProperty(name, clazz));
+    }
+
+    /**
+     * {@link #property} for the class {@code c} as the receiver: each of the three names is looked up on
+     * {@link Class} and then on {@code c} itself.
+     */
+    Entry classProperty(Class<?> c, String name) {
+        ConcurrentHashMap<String, Entry> known = members.get(c).classProperties;
+        Entry e = known.get(name);
+        return e != null ? e : publish(known, name, findProperty(name, Class.class, c));
     }
 
     /** True when the class implements {@code javax.management.j2ee.statistics.Stats}. */
@@ -215,6 +228,23 @@ public final class ReflectionCache {
         ConcurrentHashMap<String, Entry> known = members.get(clazz).fields;
         Entry e = known.get(name);
         return e != null ? e : publish(known, name, findField(clazz, name, false));
+    }
+
+    /**
+     * {@link #field} for the field step of a property read whose getter lookup has been reported already: a failure
+     * of the field lookup is cached without a warning of its own.
+     */
+    Entry fieldOfReportedProperty(Class<?> clazz, String name) {
+        ConcurrentHashMap<String, Entry> known = members.get(clazz).fields;
+        Entry e = known.get(name);
+        if (e != null) {
+            return e;
+        }
+        Entry found = findField(clazz, name, false);
+        if (found.reason == Reason.LINKAGE || found.reason == Reason.INACCESSIBLE) {
+            found.warned.set(true);
+        }
+        return publish(known, name, found);
     }
 
     // ---- Dyn family -------------------------------------------------------------------------------------------
@@ -336,29 +366,52 @@ public final class ReflectionCache {
         return out;
     }
 
-    private Entry findProperty(Class<?> clazz, String name) {
+    /** The first usable getter of the property: each name in turn, on each of {@code owners} in turn. */
+    private Entry findProperty(String name, Class<?>... owners) {
         String cap = name.substring(0, 1).toUpperCase() + name.substring(1);
-        Entry e = getter(clazz, "get" + cap);
-        if (!e.usable()) {
-            e = getter(clazz, "is" + cap);
+        Entry unread = null;
+        boolean warned = false;
+        for (String getter : new String[]{"get" + cap, "is" + cap, name}) {
+            for (Class<?> owner : owners) {
+                ConcurrentHashMap<String, Entry> known = members.get(owner).getters;
+                Entry e = known.get(getter);
+                if (e == null) {
+                    e = findGetter(owner, getter);
+                    if (e.reason != Reason.LINKAGE) { // else one warning for the property, not one per name
+                        e = publish(known, getter, e);
+                    }
+                }
+                if (e.usable()) {
+                    return e;
+                }
+                if (e.reason == Reason.LINKAGE && unread == null) {
+                    unread = e;
+                }
+                warned |= e.reason == Reason.INACCESSIBLE;
+            }
         }
-        if (!e.usable()) {
-            e = getter(clazz, name);
+        if (unread == null) {
+            return miss();
         }
-        return e.usable() ? e : miss();
+        if (warned) { // by an inaccessible getter: the property gets no second warning
+            unread.warned.set(true);
+        }
+        return unread;
     }
 
+    /**
+     * A class whose methods cannot be listed (see {@link #findMethods}) is left out, the receiver's class included;
+     * the lookup fails only when no other class or interface has the method.
+     */
     private Entry findGetter(Class<?> clazz, String name) {
         Method m;
         try {
-            m = clazz.getMethod(name);
-        } catch (NoSuchMethodException e) {
-            m = staticOfInterface(clazz, name);
-            if (m == null) {
-                return miss();
-            }
+            m = publicMethod(clazz, name);
         } catch (LinkageError e) {
             return linkage(clazz, "method " + name + "()", e);
+        }
+        if (m == null) {
+            return miss();
         }
         if (!open(m) && !Modifier.isStatic(m.getModifiers())) {
             try {
@@ -371,7 +424,7 @@ public final class ReflectionCache {
                         if (open(alt) && !Modifier.isStatic(alt.getModifiers())) {
                             return new Entry(new Method[]{alt}, null, null, null);
                         }
-                    } catch (NoSuchMethodException e) {
+                    } catch (NoSuchMethodException | LinkageError e) {
                         // try the next supertype
                     }
                 }
@@ -387,6 +440,42 @@ public final class ReflectionCache {
             }
         }
         return new Entry(new Method[]{m}, null, null, null);
+    }
+
+    /**
+     * {@link Class#getMethod}, static methods of interfaces included; null on a miss. When the methods of
+     * {@code clazz} cannot be listed, the method of a supertype: an instance method if there is one, else a static one.
+     *
+     * @throws LinkageError when the methods of {@code clazz} cannot be listed and no readable supertype has the method
+     */
+    private static Method publicMethod(Class<?> clazz, String name) {
+        try {
+            return clazz.getMethod(name);
+        } catch (NoSuchMethodException e) {
+            return staticOfInterface(clazz, name);
+        } catch (LinkageError unread) {
+            Method staticOne = null;
+            for (Class<?> t : supertypes(clazz)) {
+                if (t == clazz) {
+                    continue;
+                }
+                try {
+                    Method m = t.getMethod(name);
+                    if (!Modifier.isStatic(m.getModifiers())) {
+                        return m;
+                    }
+                    if (staticOne == null) {
+                        staticOne = m;
+                    }
+                } catch (NoSuchMethodException | LinkageError e) {
+                    // try the next supertype
+                }
+            }
+            if (staticOne == null) {
+                throw unread;
+            }
+            return staticOne;
+        }
     }
 
     /** Static no-arg method of an implemented interface (not inherited by {@code getMethod}), or null. */

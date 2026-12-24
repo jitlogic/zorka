@@ -129,7 +129,7 @@ public final class ObjectInspector {
 
         if (key instanceof String && key.toString().startsWith(".")) {
             // Explicit field accesses for attributes starting with '.'
-            return fetchFieldVal(cache, obj, key.toString().substring(1));
+            return fetchFieldVal(cache, obj, key.toString().substring(1), false);
         }
 
         if (obj instanceof Throwable && STACK_TRACE_KEY.equals(key)) {
@@ -188,31 +188,17 @@ public final class ObjectInspector {
                 return null;
             }
 
-            Method method;
-
-            if (obj instanceof Class) {
-                // each name is looked up on java.lang.Class and then on the class itself
-                String cap = name.substring(0, 1).toUpperCase() + name.substring(1);
-
-                method = findGetter(cache, obj, "get" + cap);
-
-                if (method == null) {
-                    method = findGetter(cache, obj, "is" + cap);
-                }
-
-                if (method == null) {
-                    method = findGetter(cache, obj, name);
-                }
-            } else {
-                ReflectionCache.Entry e = cache.property(obj.getClass(), name);
-                method = e.usable() ? e.method() : null;
-            }
+            ReflectionCache.Entry e = obj instanceof Class
+                    ? cache.classProperty((Class<?>) obj, name)
+                    : cache.property(obj.getClass(), name);
+            Method method = e.usable() ? e.method() : null;
 
             if (method != null) {
                 return fetchViaMethod(obj, method);
             }
 
-            return fetchFieldVal(cache, obj, name);
+            // LINKAGE: the property has been reported, its field must not add a second warning
+            return fetchFieldVal(cache, obj, name, e.reason() == ReflectionCache.Reason.LINKAGE);
         }
 
         return null;
@@ -383,21 +369,28 @@ public final class ObjectInspector {
     /**
      * Fetches attribute value by accessing field directly.
      *
-     * @param obj  source object
-     * @param name field name
+     * @param obj      source object
+     * @param name     field name
+     * @param reported whether a warning about this read has been given, so that a failed lookup adds none
      * @return obtained value
      */
-    private static Object fetchFieldVal(ReflectionCache cache, Object obj, String name) {
+    private static Object fetchFieldVal(ReflectionCache cache, Object obj, String name, boolean reported) {
         try {
             name = name.startsWith(".") ? name.substring(1) : name;
-            ReflectionCache.Entry e = cache.field(obj.getClass(), name);
+            ReflectionCache.Entry e = fieldEntry(cache, obj.getClass(), name, reported);
             if (!e.usable() && obj instanceof Class) {
-                e = cache.field((Class<?>) obj, name);
+                e = fieldEntry(cache, (Class<?>) obj, name, reported);
             }
             return e.usable() ? e.field().get(obj) : null;
         } catch (Exception e) {
             return null;
         }
+    }
+
+
+    private static ReflectionCache.Entry fieldEntry(ReflectionCache cache, Class<?> clazz, String name,
+                                                    boolean reported) {
+        return reported ? cache.fieldOfReportedProperty(clazz, name) : cache.field(clazz, name);
     }
 
 
