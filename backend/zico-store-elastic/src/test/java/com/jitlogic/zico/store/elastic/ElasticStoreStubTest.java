@@ -177,16 +177,18 @@ class ElasticStoreStubTest {
         ElasticStore s = store(10, 10, Duration.ofMillis(10));
         s.start();
         try {
-            // one deadline for all calls: a GC or scheduling pause cannot reach it,
-            // waiting for the silent endpoint (30 s) exceeds it
+            // deadlines over many calls, not per call: a GC or scheduling pause cannot reach them. 5 s catches an add()
+            // that waits for the silent endpoint (30 s), 1 s one that waits about 11 ms or more on the full queue
             assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
                 for (int i = 0; i < 10; i++) {
                     s.add(span(i));
                 }
                 arrived.await();
-                for (int i = 10; i < 110; i++) {
-                    s.add(span(i));
-                }
+                assertTimeoutPreemptively(Duration.ofSeconds(1), () -> {
+                    for (int i = 10; i < 110; i++) {
+                        s.add(span(i));
+                    }
+                });
             });
             assertThat(bulkDocs).hasSize(1);
             assertThat(s.droppedSpans()).isGreaterThanOrEqualTo(90);
