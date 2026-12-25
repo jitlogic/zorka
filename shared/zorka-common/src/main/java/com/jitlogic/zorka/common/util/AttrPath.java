@@ -27,7 +27,8 @@ import java.util.Map;
 /**
  * A chain of attributes prepared once, for callers that read it on every call: {@link #read(Object)} answers as
  * {@link ObjectInspector#get(ReflectionCache, Object, Object...)} does, with the same warnings, but each step finds its
- * getter or field once per receiver class. Safe for several threads; keeps no receiver class alive.
+ * getter or field once per receiver class. A step on a {@link Class} object is the exception: its members depend on the
+ * object, so they are looked up by name on each read. Safe for several threads; keeps no receiver class alive.
  */
 public final class AttrPath {
 

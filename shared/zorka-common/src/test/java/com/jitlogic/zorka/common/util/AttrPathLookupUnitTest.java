@@ -20,6 +20,7 @@ import org.junit.Test;
 import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.TimeZone;
 
 import static org.junit.Assert.*;
 
@@ -128,6 +129,17 @@ public class AttrPathLookupUnitTest {
         String expected = String.valueOf(count);
         once(expected, in, "count");
         assertEquals(warnings.toString(), count == null ? 1 : 0, warnings.size());
+    }
+
+    @Test
+    public void testInaccessibleGetterIsLookedUpAndReportedOnce() {
+        // isDirty() of a JDK-internal class: public, but inaccessible on JDK 16 and later; so is the field behind it
+        TimeZone zone = TimeZone.getTimeZone("UTC");
+        assertEquals(ReflectionCache.Reason.INACCESSIBLE,
+                new ReflectionCache(w -> { }).property(zone.getClass(), "dirty").reason());
+        once("null", zone, "dirty");
+        assertEquals(warnings.toString(), 1, warnings.size());
+        assertTrue(warnings.get(0), warnings.get(0).contains("isDirty()"));
     }
 
     @Test

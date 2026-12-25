@@ -150,7 +150,8 @@ Extending the formatter was rejected: it would change the DSL of every Module.
 ### Conditions and numbers
 
 One small evaluator in the Module (tokenizer, precedence parser, tree of nodes), parsed once when the class is loaded. Operands
-are read through `Dyn.get`, which follows the same rules as the formatter and keeps types. No scripting and no generated code.
+are read through `Dyn.pathView` handles made when the class is loaded, which follow the same rules as the formatter and keep
+types. No scripting and no generated code.
 
 ## Differences from the first draft
 
