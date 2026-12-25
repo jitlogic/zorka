@@ -16,6 +16,7 @@
 package com.jitlogic.zorka.common.test;
 
 import com.jitlogic.zorka.common.test.support.*;
+import com.jitlogic.zorka.common.util.AttrPath;
 import com.jitlogic.zorka.common.util.JmxObject;
 import com.jitlogic.zorka.common.util.ObjectInspector;
 import com.jitlogic.zorka.common.util.ReflectionCache;
@@ -794,6 +795,73 @@ public class ObjectInspectorUnitTest extends CommonFixture {
         }
     }
 
-    // TODO tests for tabular data
+    /** A row with one column "a" holding the value. */
+    private static javax.management.openmbean.CompositeData tabularRow(String value)
+            throws javax.management.openmbean.OpenDataException {
+        javax.management.openmbean.CompositeType type = new javax.management.openmbean.CompositeType("t", "t",
+                new String[]{"a"}, new String[]{"a"},
+                new javax.management.openmbean.OpenType<?>[]{javax.management.openmbean.SimpleType.STRING});
+        return new javax.management.openmbean.CompositeDataSupport(type, new String[]{"a"}, new Object[]{value});
+    }
+
+    /**
+     * A TabularData with one index value "a" and the given row for it. It is not a Map (TabularDataSupport is one, and
+     * takes the Map branch of getAttr), so the tests reach the TabularData branch. Any other key gives no row; a key
+     * with the wrong number of parts throws InvalidKeyException, as the JDK table does.
+     */
+    private static javax.management.openmbean.TabularData oneRowTable(final javax.management.openmbean.CompositeData row) {
+        java.lang.reflect.InvocationHandler handler = new java.lang.reflect.InvocationHandler() {
+            @Override
+            public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
+                switch (method.getName()) {
+                    case "get":
+                        Object[] keys = (Object[]) args[0];
+                        if (keys.length != 1) {
+                            throw new javax.management.openmbean.InvalidKeyException("wrong number of parts: " + keys.length);
+                        }
+                        return "a".equals(keys[0]) ? row : null;
+                    case "equals":
+                        return proxy == args[0];
+                    case "hashCode":
+                        return System.identityHashCode(proxy);
+                    case "toString":
+                        return "one-row table";
+                    default:
+                        throw new UnsupportedOperationException(method.getName());
+                }
+            }
+        };
+        return (javax.management.openmbean.TabularData) java.lang.reflect.Proxy.newProxyInstance(
+                ObjectInspectorUnitTest.class.getClassLoader(),
+                new Class<?>[]{javax.management.openmbean.TabularData.class}, handler);
+    }
+
+    @Test
+    public void testGetAttrOfTabularDataWithoutRowIsNull() throws Exception {
+        javax.management.openmbean.TabularData table = oneRowTable(tabularRow("v"));
+        assertNull(ObjectInspector.getAttr(table, "b"));
+        assertNull(ObjectInspector.get(table, "b"));
+        assertNull(AttrPath.of("b").read(table));
+    }
+
+    @Test
+    public void testGetAttrOfTabularDataWithRowGivesRow() throws Exception {
+        javax.management.openmbean.CompositeData row = tabularRow("v");
+        javax.management.openmbean.TabularData table = oneRowTable(row);
+        assertEquals(row, ObjectInspector.getAttr(table, "a"));
+        assertEquals("v", ObjectInspector.get(table, "a", "a"));
+        assertEquals(row, AttrPath.of("a").read(table));
+    }
+
+    @Test
+    public void testGetAttrOfTabularDataWithMistypedKeyStillThrows() throws Exception {
+        javax.management.openmbean.TabularData table = oneRowTable(tabularRow("v"));
+        try {
+            ObjectInspector.getAttr(table, "a,b");
+            fail("a key with the wrong number of parts must reach the caller as an exception");
+        } catch (javax.management.openmbean.InvalidKeyException e) {
+            // expected: a wrong key is not a missing row
+        }
+    }
 
 }

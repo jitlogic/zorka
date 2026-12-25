@@ -166,7 +166,7 @@ public final class ObjectInspector {
             return ((CompositeData) obj).get("" + key);
         } else if (obj instanceof TabularData) {
             String[] keys = key.toString().split("\\,");
-            obj = ((TabularData) obj).get(keys);
+            return ((TabularData) obj).get(keys);
         } else if (obj instanceof ZorkaStats) {
             return ((ZorkaStats) obj).getStatistic(key.toString());
         } else if (cache.isJ2eeStats(obj.getClass())) {
