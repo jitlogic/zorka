@@ -983,6 +983,7 @@ public class ObjectInspectorUnitTest extends CommonFixture {
         assertRow("va", table, new Object[]{"a"});
         assertNoRow(table, "nosuch");
         assertNoRow(table, null);
+        assertNoRow(table, new Object[0]);
         assertWrongKey(table, "a,b");
         assertWrongKey(table, "a,");
         assertWrongKey(table, ",");

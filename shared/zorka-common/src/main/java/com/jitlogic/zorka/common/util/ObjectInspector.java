@@ -161,6 +161,9 @@ public final class ObjectInspector {
                 return null;
             }
             Object[] keys = key instanceof Object[] ? (Object[]) key : key.toString().split(",", -1);
+            if (keys.length == 0) {
+                return null;   // an empty key names no row (the JDK table would throw NullPointerException)
+            }
             return ((TabularData) obj).get(keys);
         } else if (obj instanceof Map<?, ?>) {
             try {
