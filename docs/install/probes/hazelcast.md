@@ -46,7 +46,7 @@ The Module is created by its Module Trigger `com.hazelcast.client`, or listed in
 ## Metrics
 
 - Metric `db.client.operation.duration` (seconds, per operation; shared with JDBC, LDAP and the other data stores): Prometheus `db_client_operation_duration_seconds` with labels `db_system_name` (`hazelcast`), `db_operation_name`, `db_collection_name` (the map name) and `error_type` for failed operations.
-- Zabbix keys `db.client.calls[hazelcast,,{operation},{map}]`, `db.client.errors`, `db.client.time`, `db.client.max`, `db.client.avg1`, `db.client.avg5`, `db.client.avg15` and `db.client.threads` with the same arguments, the totals `db.client.calls[hazelcast]` and `db.client.errors[hazelcast]`, and `db.client.discovery[]`, LLD macros `{#DB_SYSTEM_NAME}`, `{#DB_NAMESPACE}`, `{#DB_OPERATION_NAME}`, `{#DB_COLLECTION_NAME}`, `{#SERVER_ADDRESS}`; missing trailing arguments mean any.
+- Zabbix keys `db.client.calls[hazelcast,,{operation},{map}]`, `db.client.errors`, `db.client.time`, `db.client.max`, `db.client.avg1`, `db.client.avg5`, `db.client.avg15` and `db.client.threads` with the same arguments, the totals `db.client.calls[hazelcast]` and `db.client.errors[hazelcast]`, and `db.client.discovery[]`, LLD macros `{#DB_SYSTEM_NAME}`, `{#DB_NAMESPACE}`, `{#DB_OPERATION_NAME}`, `{#DB_COLLECTION_NAME}`, `{#SERVER_ADDRESS}`; missing trailing arguments mean any. `db.client.threads` is not measured for this group and reads 0.
 
 ## Template
 

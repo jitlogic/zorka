@@ -48,7 +48,7 @@ The Module is created by its Module Triggers `jakarta.persistence`, `javax.persi
 
 ## Metrics
 
-- Metric `hibernate.flush.duration` (a call metric, seconds, with `error.type`), label `jpa.persistence_unit.name` (the session factory's name, else its `hibernate.persistenceUnitName` property; absent without both): Prometheus `hibernate_flush_duration_seconds_count` and `hibernate_flush_duration_seconds_sum`; Zabbix keys `hibernate.flush.calls[{#NAME}]` (also `errors`, `time`, `max`, `avg1`, `avg5`, `avg15`, `threads`) and `hibernate.flush.discovery`.
+- Metric `hibernate.flush.duration` (a call metric, seconds, with `error.type`), label `jpa.persistence_unit.name` (the session factory's name, else its `hibernate.persistenceUnitName` property; absent without both): Prometheus `hibernate_flush_duration_seconds_count` and `hibernate_flush_duration_seconds_sum`; Zabbix keys `hibernate.flush.calls[{#NAME}]` (also `errors`, `time`, `max`, `avg1`, `avg5`, `avg15`, `threads`) and `hibernate.flush.discovery`. `hibernate.flush.threads` is not measured for this group and reads 0.
 - Metric `jpa.lock.failures` (failures, a counter), label `jpa.lock.failure_kind` (`optimistic`, `pessimistic`, `timeout`): Prometheus `jpa_lock_failures_total`; Zabbix keys `jpa.lock.failures.count[{#FAILURE_KIND}]` and `jpa.lock.failures.discovery`.
 
 ## Template

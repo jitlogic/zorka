@@ -39,7 +39,7 @@ created by the Modules of the frameworks.
 
 ## Metrics
 
-- Metric `jaxrs.server.request.duration` (Apache CXF only; Jersey requests are in `http.server.request.duration`; seconds, per HTTP method): Prometheus `jaxrs_server_request_duration_seconds` with labels `http_request_method` (and `error_type` for failed requests); Zabbix keys `jaxrs.server.calls[{#METHOD}]`, `jaxrs.server.errors`, `jaxrs.server.time`, `jaxrs.server.max`, `jaxrs.server.avg1`, `jaxrs.server.avg5`, `jaxrs.server.avg15`, `jaxrs.server.threads` and `jaxrs.server.discovery`, LLD macro `{#METHOD}`.
+- Metric `jaxrs.server.request.duration` (Apache CXF only; Jersey requests are in `http.server.request.duration`; seconds, per HTTP method): Prometheus `jaxrs_server_request_duration_seconds` with labels `http_request_method` (and `error_type` for failed requests); Zabbix keys `jaxrs.server.calls[{#METHOD}]`, `jaxrs.server.errors`, `jaxrs.server.time`, `jaxrs.server.max`, `jaxrs.server.avg1`, `jaxrs.server.avg5`, `jaxrs.server.avg15`, `jaxrs.server.threads` and `jaxrs.server.discovery`, LLD macro `{#METHOD}`. `jaxrs.server.threads` is not measured for this group and reads 0.
 
 ## Template
 

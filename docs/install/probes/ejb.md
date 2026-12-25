@@ -38,7 +38,7 @@ is listed in `modules`, for example `modules = init, ejb, servers/jbossejb`.
 
 ## Metrics
 
-- Metric `rpc.server.duration` (seconds, per call): Prometheus `rpc_server_duration_seconds` with labels `rpc_system`, `rpc_service`, `rpc_method` (and `error_type` for failed calls); Zabbix keys `rpc.server.calls[{#SYSTEM},{#SERVICE},{#METHOD}]`, `rpc.server.errors`, `rpc.server.time`, `rpc.server.max`, `rpc.server.avg1`, `rpc.server.avg5`, `rpc.server.avg15`, `rpc.server.threads` and `rpc.server.discovery`, LLD macros `{#SYSTEM}`, `{#SERVICE}`, `{#METHOD}`.
+- Metric `rpc.server.duration` (seconds, per call): Prometheus `rpc_server_duration_seconds` with labels `rpc_system`, `rpc_service`, `rpc_method` (and `error_type` for failed calls); Zabbix keys `rpc.server.calls[{#SYSTEM},{#SERVICE},{#METHOD}]`, `rpc.server.errors`, `rpc.server.time`, `rpc.server.max`, `rpc.server.avg1`, `rpc.server.avg5`, `rpc.server.avg15`, `rpc.server.threads` and `rpc.server.discovery`, LLD macros `{#SYSTEM}`, `{#SERVICE}`, `{#METHOD}`. `rpc.server.threads` is not measured for this group and reads 0.
 - Metric `zorka.tag.duration` (seconds, only with `ejb.tags`): Prometheus `zorka_tag_duration_seconds` with labels `zorka_tag_group` and `zorka_tag`; Zabbix keys `zorka.tag.calls[{#GROUP},{#TAG}]` and the other `zorka.tag` keys, LLD macros `{#GROUP}`, `{#TAG}`. The group name `ejb` is the value of `zorka.tag.group`.
 
 ## Template

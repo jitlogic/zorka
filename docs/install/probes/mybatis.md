@@ -41,7 +41,7 @@ The Module is created by its Module Trigger `org.apache.ibatis`, or listed in `m
 
 The label is bounded by the statements that the mappers declare, and `metrics.series.max` caps the series.
 
-- Metric `mybatis.statement.duration` (a call metric, unit `s`), label `mybatis.statement.id`: the time of the `Executor` call, with the mapping of the result and also when the result comes from a MyBatis cache; a failed call has `error.type`, the class of the exception as the executor threw it. Prometheus `mybatis_statement_duration_seconds` (`_count`, `_sum`) with label `mybatis_statement_id`; Zabbix keys `mybatis.statement.calls|errors|time|max|avg1|avg5|avg15|threads[{#ID}]` and `mybatis.statement.discovery`.
+- Metric `mybatis.statement.duration` (a call metric, unit `s`), label `mybatis.statement.id`: the time of the `Executor` call, with the mapping of the result and also when the result comes from a MyBatis cache; a failed call has `error.type`, the class of the exception as the executor threw it. Prometheus `mybatis_statement_duration_seconds` (`_count`, `_sum`) with label `mybatis_statement_id`; Zabbix keys `mybatis.statement.calls|errors|time|max|avg1|avg5|avg15|threads[{#ID}]` and `mybatis.statement.discovery`. `mybatis.statement.threads` is not measured for this group and reads 0.
 
 ## Template
 

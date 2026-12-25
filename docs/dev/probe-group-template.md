@@ -38,6 +38,7 @@ with double underscores inside code spans.
 ## Metrics
 
 - For each metric give its OpenTelemetry name, its Prometheus name with labels, and its Zabbix family keys and LLD macros.
+- A call metric also has the Zabbix key `{family}.threads` (peak calls in flight). Unless the Probe has `callEnter`, write: "`{family}.threads` is not measured for this group and reads 0."
 - Metric `{otel.metric.name}`: Prometheus `{prometheus_metric_name}` with labels `{label}`; Zabbix keys `{zabbix.key[{macro}]}`, LLD macros `{#MACRO}`.
 
 ## Template

@@ -44,7 +44,7 @@ The Module is created by its Module Triggers `org.springframework.transaction`, 
 
 ## Metrics
 
-- Metric `spring.tx.completion.duration` (a call metric, seconds, with `error.type`), label `spring.tx.outcome` (`commit`, `rollback`): Prometheus `spring_tx_completion_duration_seconds_count` and `spring_tx_completion_duration_seconds_sum`; Zabbix keys `spring.tx.completion.calls[{#OUTCOME}]` (also `errors`, `time`, `max`, `avg1`, `avg5`, `avg15`, `threads`) and `spring.tx.completion.discovery`.
+- Metric `spring.tx.completion.duration` (a call metric, seconds, with `error.type`), label `spring.tx.outcome` (`commit`, `rollback`): Prometheus `spring_tx_completion_duration_seconds_count` and `spring_tx_completion_duration_seconds_sum`; Zabbix keys `spring.tx.completion.calls[{#OUTCOME}]` (also `errors`, `time`, `max`, `avg1`, `avg5`, `avg15`, `threads`) and `spring.tx.completion.discovery`. `spring.tx.completion.threads` is not measured for this group and reads 0.
 
 ## Template
 

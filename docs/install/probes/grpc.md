@@ -42,8 +42,8 @@ clients as well as hand-wired ones.
 
 ## Metrics
 
-- Metric `rpc.server.duration` (seconds, one per server call, shared with the group `ejb`): Prometheus `rpc_server_duration_seconds` with labels `rpc_system` (`grpc`), `rpc_service`, `rpc_method` (and `error_type`, the code name, for errors); Zabbix keys `rpc.server.calls[{#SYSTEM},{#SERVICE},{#METHOD}]`, `rpc.server.errors`, `rpc.server.time`, `rpc.server.max`, `rpc.server.avg1`, `rpc.server.avg5`, `rpc.server.avg15`, `rpc.server.threads` and `rpc.server.discovery`, LLD macros `{#SYSTEM}`, `{#SERVICE}`, `{#METHOD}`.
-- Metric `rpc.client.duration` (seconds, one per client call): Prometheus `rpc_client_duration_seconds` with the same labels; Zabbix keys `rpc.client.calls[{#SYSTEM},{#SERVICE},{#METHOD}]`, `rpc.client.errors`, `rpc.client.time`, `rpc.client.max`, `rpc.client.avg1`, `rpc.client.avg5`, `rpc.client.avg15`, `rpc.client.threads` and `rpc.client.discovery`, the same LLD macros.
+- Metric `rpc.server.duration` (seconds, one per server call, shared with the group `ejb`): Prometheus `rpc_server_duration_seconds` with labels `rpc_system` (`grpc`), `rpc_service`, `rpc_method` (and `error_type`, the code name, for errors); Zabbix keys `rpc.server.calls[{#SYSTEM},{#SERVICE},{#METHOD}]`, `rpc.server.errors`, `rpc.server.time`, `rpc.server.max`, `rpc.server.avg1`, `rpc.server.avg5`, `rpc.server.avg15`, `rpc.server.threads` and `rpc.server.discovery`, LLD macros `{#SYSTEM}`, `{#SERVICE}`, `{#METHOD}`. `rpc.server.threads` is not measured for this group and reads 0.
+- Metric `rpc.client.duration` (seconds, one per client call): Prometheus `rpc_client_duration_seconds` with the same labels; Zabbix keys `rpc.client.calls[{#SYSTEM},{#SERVICE},{#METHOD}]`, `rpc.client.errors`, `rpc.client.time`, `rpc.client.max`, `rpc.client.avg1`, `rpc.client.avg5`, `rpc.client.avg15`, `rpc.client.threads` and `rpc.client.discovery`, the same LLD macros. `rpc.client.threads` is not measured for this group and reads 0.
 - Each call is counted once, at the event that ended its Span, with the Span's duration.
 
 ## Template

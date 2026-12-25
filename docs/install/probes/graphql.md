@@ -40,7 +40,7 @@ scenarios run GraphQL over servlet HTTP.
 ## Metrics
 
 - Metric `graphql.server.request.duration` (seconds, one per execution, with the Span's duration): Prometheus `graphql_server_request_duration_seconds` with labels `graphql_operation_type` and `graphql_operation_name` (and `error_type`, as on the Span, for executions with errors). An unnamed operation, and an execution with no operation selected (a document that does not parse or validate), has the name `(anonymous)`; the type label is absent when no operation was selected.
-- Zabbix keys `graphql.server.calls[{#TYPE},{#NAME}]`, `graphql.server.errors`, `graphql.server.time`, `graphql.server.max`, `graphql.server.avg1`, `graphql.server.avg5`, `graphql.server.avg15`, `graphql.server.threads` with the same arguments, and `graphql.server.discovery`, LLD macros `{#TYPE}`, `{#NAME}`; missing arguments sum all series (`graphql.server.calls[]` counts every execution).
+- Zabbix keys `graphql.server.calls[{#TYPE},{#NAME}]`, `graphql.server.errors`, `graphql.server.time`, `graphql.server.max`, `graphql.server.avg1`, `graphql.server.avg5`, `graphql.server.avg15`, `graphql.server.threads` with the same arguments, and `graphql.server.discovery`, LLD macros `{#TYPE}`, `{#NAME}`; missing arguments sum all series (`graphql.server.calls[]` counts every execution). `graphql.server.threads` is not measured for this group and reads 0.
 - Operation names come from the client's document, so the number of series is bounded only by `metrics.series.max`; executions beyond it are counted in the overflow series (`otel.metric.overflow=true`).
 
 ## Template

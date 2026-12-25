@@ -48,7 +48,7 @@ is created by the Modules of the frameworks.
 
 ## Metrics
 
-- Metric `soap.server.request.duration` (seconds, per service and method; Spring WS feeds it with the `rpc.service` and `rpc.method` of the endpoint, one call per `EndpointAdapter.invoke`, also without a server Span): Prometheus `soap_server_request_duration_seconds` with labels `rpc_service`, `rpc_method` (and `error_type` for failed calls); Zabbix keys `soap.server.calls[{#SERVICE},{#METHOD}]`, `soap.server.errors`, `soap.server.time`, `soap.server.max`, `soap.server.avg1`, `soap.server.avg5`, `soap.server.avg15`, `soap.server.threads` and `soap.server.discovery`, LLD macros `{#SERVICE}`, `{#METHOD}`. The key `soap.discovery` is gone; use `soap.server.discovery`.
+- Metric `soap.server.request.duration` (seconds, per service and method; Spring WS feeds it with the `rpc.service` and `rpc.method` of the endpoint, one call per `EndpointAdapter.invoke`, also without a server Span): Prometheus `soap_server_request_duration_seconds` with labels `rpc_service`, `rpc_method` (and `error_type` for failed calls); Zabbix keys `soap.server.calls[{#SERVICE},{#METHOD}]`, `soap.server.errors`, `soap.server.time`, `soap.server.max`, `soap.server.avg1`, `soap.server.avg5`, `soap.server.avg15`, `soap.server.threads` and `soap.server.discovery`, LLD macros `{#SERVICE}`, `{#METHOD}`. The key `soap.discovery` is gone; use `soap.server.discovery`. `soap.server.threads` is not measured for this group and reads 0.
 
 ## Template
 

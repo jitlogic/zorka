@@ -63,7 +63,7 @@ application loads one of these libraries (or list it in `modules`).
 ## Metrics
 
 - Metric `db.client.operation.duration` (seconds, one per request; shared with the Probe Group `jdbc`): Prometheus `db_client_operation_duration_seconds` (`_count`, `_sum`, `_bucket`) with labels `db_system_name` (`elasticsearch`), `db_namespace`, `db_operation_name`, `db_collection_name`, `server_address` and `error_type`; the metric's labels are `db.system.name`, `db.namespace`, `db.operation.name`, `db.collection.name`, `server.address`, in this order.
-- Zabbix keys `db.client.calls[elasticsearch,{namespace},{operation},{collection},{server}]`, `db.client.errors`, `db.client.time`, `db.client.max`, `db.client.avg1`, `db.client.avg5`, `db.client.avg15`, `db.client.threads` with the same arguments, and `db.client.discovery[]`; empty or missing arguments mean any: `db.client.calls[elasticsearch]` counts every request, `db.client.calls[elasticsearch,,search]` the searches.
+- Zabbix keys `db.client.calls[elasticsearch,{namespace},{operation},{collection},{server}]`, `db.client.errors`, `db.client.time`, `db.client.max`, `db.client.avg1`, `db.client.avg5`, `db.client.avg15`, `db.client.threads` with the same arguments, and `db.client.discovery[]`; empty or missing arguments mean any: `db.client.calls[elasticsearch]` counts every request, `db.client.calls[elasticsearch,,search]` the searches. `db.client.threads` is not measured for this group and reads 0.
 
 ## Template
 
