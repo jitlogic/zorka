@@ -325,8 +325,14 @@ public class ZorkaConfig {
 
     public static int parseInt(String val, Integer defVal, String msg) {
         if (val != null && val.matches("\\d+")) {
-            return Integer.parseInt(val);
-        } else if (defVal != null) {
+            try {
+                return Integer.parseInt(val);
+            } catch (NumberFormatException e) {
+                // All digits, but too large for an int: same as a value that is not a number.
+            }
+        }
+
+        if (defVal != null) {
             return defVal;
         } else {
             throw new ZorkaConfigException("Cannot parse " + msg, val);

@@ -24,6 +24,8 @@ Zorka 3.0.0 (unreleased)
   as it is (it was lost or raised an error); a backslash doubled to work around this now stays doubled;
 * the default in `${name:default}` is everything after the first colon, so a URL, a `host:port` or a Windows path
   can be a default (it was cut at its second colon), and it may be empty (this raised an error);
+* an integer setting too large for an int (e.g. `99999999999`) gets its default, as a value that is not a number does,
+  instead of raising an error (e.g. `tracer.net.http.timeout`, `tracer.net.http.retries`);
 * agent Modules replace the BSH scripts: `init`, `jvm`, `zabbix`, `tracer`, `metrics`, `http`, `sql`, `jdbc/*`, `libs/*`,
   `apache/*`, `servers/*` and the rest of the built-in catalog, created by Module Triggers (class name prefixes) or by
   `modules`; the default configuration is `modules = init` and `modules.auto = yes`; `docs/install/common/modules.md`

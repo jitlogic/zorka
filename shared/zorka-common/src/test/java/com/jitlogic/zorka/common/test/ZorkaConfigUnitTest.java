@@ -16,6 +16,7 @@
 package com.jitlogic.zorka.common.test;
 
 import com.jitlogic.zorka.common.util.ZorkaConfig;
+import com.jitlogic.zorka.common.util.ZorkaConfigException;
 import org.junit.Test;
 
 import java.util.Properties;
@@ -25,7 +26,8 @@ import static org.junit.Assert.assertEquals;
 /**
  * Substitution of ${...} references in configuration values: a '$' or a backslash in the
  * substituted value or default is taken literally, and the default is everything after
- * the first colon (it may contain colons and may be empty).
+ * the first colon (it may contain colons and may be empty). Integer settings (parseInt) that
+ * do not fit in an int get the default, the same as values that are not numbers.
  */
 public class ZorkaConfigUnitTest {
 
@@ -124,5 +126,55 @@ public class ZorkaConfigUnitTest {
     @Test
     public void testEmptyDefaultOfSetProperty() {
         assertGet("${&home:}/log", "H/log");
+    }
+
+    @Test
+    public void testParseIntTooLargeGetsDefault() {
+        assertEquals(5, ZorkaConfig.parseInt("99999999999", 5, "test.key"));
+    }
+
+    @Test
+    public void testParseIntJustAboveMaxGetsDefault() {
+        assertEquals(5, ZorkaConfig.parseInt("2147483648", 5, "test.key"));
+    }
+
+    @Test(expected = ZorkaConfigException.class)
+    public void testParseIntTooLargeWithoutDefaultThrows() {
+        ZorkaConfig.parseInt("99999999999", null, "test.key");
+    }
+
+    @Test
+    public void testParseIntMaxValueKept() {
+        assertEquals(Integer.MAX_VALUE, ZorkaConfig.parseInt("2147483647", 5, "test.key"));
+    }
+
+    @Test
+    public void testParseIntZeroKept() {
+        assertEquals(0, ZorkaConfig.parseInt("0", 5, "test.key"));
+    }
+
+    @Test
+    public void testParseIntValueWithDefaultKept() {
+        assertEquals(10, ZorkaConfig.parseInt("10", 5, "test.key"));
+    }
+
+    @Test
+    public void testParseIntNullGetsDefault() {
+        assertEquals(5, ZorkaConfig.parseInt(null, 5, "test.key"));
+    }
+
+    @Test
+    public void testParseIntNonNumberGetsDefault() {
+        assertEquals(5, ZorkaConfig.parseInt("abc", 5, "test.key"));
+    }
+
+    @Test
+    public void testParseIntNegativeGetsDefault() {
+        assertEquals(5, ZorkaConfig.parseInt("-1", 5, "test.key"));
+    }
+
+    @Test
+    public void testParseIntLeadingZerosFitGetsValue() {
+        assertEquals(5, ZorkaConfig.parseInt("00000000005", 7, "test.key"));
     }
 }
