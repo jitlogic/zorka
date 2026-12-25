@@ -15,6 +15,7 @@ import io.lettuce.core.protocol.RedisCommand;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.FutureTask;
 
 /**
  * Commands through the Lettuce fakes; the tests reach them through {@code TransformingLoader.call} with JDK types
@@ -40,8 +41,20 @@ public final class LettuceScenarios {
         return new StatefulRedisClusterConnectionImpl();
     }
 
+    /**
+     * A master/replica connection: the connectors of {@code MasterReplica} make it, not {@code RedisClient}, and leave
+     * its database at 0 whatever that of the node connections.
+     */
+    public static Object masterReplica() {
+        return new StatefulRedisConnectionImpl(0);
+    }
+
     public static void tracing(Object connection) {
         ((RedisChannelHandler) connection).tracing = true;
+    }
+
+    public static void multi(Object connection) {
+        ((RedisChannelHandler) connection).multi = true;
     }
 
     /** The reply arrives inside {@code write}. */
@@ -86,6 +99,19 @@ public final class LettuceScenarios {
         ((StatefulRedisConnectionImpl) connection).dispatch(list);
     }
 
+    /**
+     * As {@code MasterReplicaChannelWriter} while the node connects: the {@code index}-th written command of
+     * {@code connection} is dispatched on {@code node} from a second thread.
+     */
+    public static void handOn(Object connection, int index, Object node) throws Exception {
+        onOtherThread(() -> dispatch(node, written(connection, index)));
+    }
+
+    /** As {@link #handOn}, every written command in one collection. */
+    public static void handOnAll(Object connection, Object node) throws Exception {
+        onOtherThread(() -> dispatchAll(node, ((RedisChannelHandler) connection).written));
+    }
+
     private static RedisCommand written(Object connection, int index) {
         return ((RedisChannelHandler) connection).written.get(index);
     }
@@ -93,6 +119,20 @@ public final class LettuceScenarios {
     /** The channel completes the outermost wrapper of the {@code index}-th written command. */
     public static void reply(Object connection, int index) {
         written(connection, index).complete();
+    }
+
+    /** As {@link #reply}, on a thread of its own, as the client's I/O thread does. */
+    public static void replyOnOtherThread(Object connection, int index) throws Exception {
+        onOtherThread(() -> reply(connection, index));
+    }
+
+    /** Runs the work on a second thread and joins it; what it throws there is thrown here. */
+    private static void onOtherThread(Runnable work) throws Exception {
+        FutureTask<Void> task = new FutureTask<Void>(work, null);
+        Thread io = new Thread(task, "lettuce-nioEventLoop-1");
+        io.start();
+        io.join();
+        task.get();
     }
 
     public static void replyError(Object connection, int index, String message) {

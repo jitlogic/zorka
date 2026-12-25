@@ -82,6 +82,81 @@ public class LettuceProbesUnitTest extends RedisTestBase {
     }
 
     @Test
+    public void aReplyOnAnotherThreadEndsTheSpanOnce() {
+        start();
+        Object connection = connect();
+        call("tracing", connection);
+        send(connection, "GET");
+        call("replyOnOtherThread", connection, 0);
+        assertEquals("ended on the completing thread", calls("[redis, 2, GET, null, cache-1]", 1), series());
+        call("reply", connection, 0);
+
+        assertFalse(isError(only()));
+        assertEquals(calls("[redis, 2, GET, null, cache-1]", 1), series());
+        assertNoSpyErrors();
+    }
+
+    @Test
+    public void aCommandHandedOnToAMasterReplicaNodeIsOneSpan() {
+        start();
+        Object connection = call("masterReplica");
+        call("tracing", connection);
+        Object node = connect();
+        send(connection, "GET");
+        call("handOn", connection, 0, node);
+        call("reply", node, 0);
+
+        assertEquals(map("db.system.name", "redis", "db.operation.name", "GET", "db.namespace", "0"), attrs(only()));
+        assertEquals(calls("[redis, 0, GET, null, null]", 1), series());
+        assertNoSpyErrors();
+    }
+
+    @Test
+    public void aCollectionHandedOnToAMasterReplicaNodeIsOneSpanPerCommand() {
+        start();
+        Object connection = call("masterReplica");
+        call("tracing", connection);
+        Object node = connect();
+        call("dispatchAll", connection, Arrays.asList(call("command", "SET"), call("command", "GET")));
+        call("handOnAll", connection, node);
+        call("reply", node, 0);
+        call("reply", node, 1);
+
+        assertEquals(2, spans().size());
+        assertEquals(calls("[redis, 0, SET, null, null]", 1, "[redis, 0, GET, null, null]", 1), series());
+        assertNoSpyErrors();
+    }
+
+    @Test
+    public void aPlainCommandHandedOnKeepsTheAttributesOfItsFirstDispatch() {
+        start();
+        Object connection = call("masterReplica");
+        Object node = connect();
+        send(connection, "GET");
+        call("handOn", connection, 0, node);
+        call("reply", node, 0);
+
+        assertEquals(map("db.system.name", "redis", "db.operation.name", "GET", "db.namespace", "0"), attrs(only()));
+        assertEquals(calls("[redis, 0, GET, null, null]", 1), series());
+        assertNoSpyErrors();
+    }
+
+    @Test
+    public void aCommandOfATransactionHandedOnToAMasterReplicaNodeIsOneSpan() {
+        start();
+        Object connection = call("masterReplica");
+        call("multi", connection);
+        Object node = connect();
+        send(connection, "SET");
+        call("handOn", connection, 0, node);
+        call("reply", node, 0);
+
+        assertEquals(map("db.system.name", "redis", "db.operation.name", "SET", "db.namespace", "0"), attrs(only()));
+        assertEquals(calls("[redis, 0, SET, null, null]", 1), series());
+        assertNoSpyErrors();
+    }
+
+    @Test
     public void anErrorReplyThatEndsThroughCompleteIsAnError() {
         start();
         Object connection = connect();

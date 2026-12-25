@@ -61,6 +61,10 @@ import java.util.concurrent.atomic.AtomicInteger;
  * <p>A pool is named by the {@code name} of its JMX registration ({@code pool}, {@code pool1}, …), else
  * {@code jedis-<n>} in the order of construction. Pools whose names can no longer be kept are {@code jedis-other}, so
  * that a pool never gets a new label with every borrow.</p>
+ *
+ * <p>The names differ from those of {@code db/jdbc} ({@code PoolNames}) only past that limit: {@code PoolNames} gives a
+ * further pool no name, here it is {@code jedis-other}, so that the wait time and timeouts of such pools still have a
+ * series. Hence a helper of this class's own.</p>
  */
 final class JedisProbes {
 

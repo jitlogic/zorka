@@ -42,7 +42,8 @@ import java.util.Map;
  * Probes of Lettuce 6.2 to 7.8. The sync, async and reactive APIs, Pub/Sub connections and Spring's
  * {@code LettuceConnection} all hand their commands to {@code dispatch} of a connection; the command handed to the
  * outermost one is the key of the command's {@code db} Async Span. Every wrapper's completion reaches that object, on
- * whatever thread it happens.
+ * whatever thread it happens. A master/replica connection hands the command on to {@code dispatch} of a node's
+ * connection, on another thread while that one connects: that begins no second Span.
  *
  * <ul>
  *   <li>{@code LETTUCE_CONNECT}: {@code RedisClient.connectStatefulAsync}: keeps host and port of the connection.</li>
@@ -73,6 +74,8 @@ final class LettuceProbes {
     private static final String METHOD = "METHOD";
 
     private static final TypeCheck STATEFUL = TypeCheck.of(CORE + "StatefulRedisConnectionImpl");
+    private static final TypeCheck TRACED = TypeCheck.of(CORE + "protocol.TracedCommand");
+    private static final TypeCheck TRANSACTIONAL = TypeCheck.of(CORE + "protocol.TransactionalCommand");
 
     private final Spy spy;
     private final Tracer tracer;
@@ -193,7 +196,12 @@ final class LettuceProbes {
     }
 
     private void begin(Object connection, Object command, Map<String, Object> rec) {
-        if (command == null) {
+        // a command seen here again, handed on by a master/replica connection: a TracedCommand, the client's tracing
+        // wrapper, and a TransactionalCommand, its wrapper of a command queued after MULTI, are made inside dispatch,
+        // so it was dispatched before; a plain command is the one of the open Span, which must not take the attributes
+        // of the node's connection
+        if (command == null || TRACED.is(command) || TRANSACTIONAL.is(command)
+            || tracer.asyncSpanGet(command, DbMetrics.OPERATION) != null) {
             return;
         }
         tracer.asyncSpanBegin(TraceTypes.DB, command);
