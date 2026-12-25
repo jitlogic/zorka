@@ -16,7 +16,7 @@ import static org.junit.Assert.assertEquals;
  */
 public class JdbcSqliteParamsRowsUnitTest extends JdbcDispatchBase {
 
-    /** Every setter sqlite-jdbc supports and the value it is given. */
+    /** The setters the agent hooks by name in sqlite-jdbc ({@code JDBC_PARAM_SET}) and the value each is given. */
     private static final Object[][] SETTERS = {
         {"setString", String.class, "s"}, {"setInt", int.class, 1},
         {"setLong", long.class, 2L}, {"setShort", short.class, (short) 3}, {"setByte", byte.class, (byte) 4},
