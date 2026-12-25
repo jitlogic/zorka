@@ -213,6 +213,28 @@ public class ZabbixActiveUnitTest {
     }
 
     @Test
+    public void testDecodeFramedReplyWithNegativeLengthIsNull() throws Exception {
+        byte[] reply = frame("abc");
+        reply[12] = (byte) 0x80; // top bit of the 8-byte length set
+
+        assertNull(ZabbixUtils.decode(new ByteArrayInputStream(reply)));
+    }
+
+    @Test
+    public void testDecodeFramedReplyWithAllOnesLengthIsNull() throws Exception {
+        byte[] reply = frame("abc");
+        Arrays.fill(reply, 5, 13, (byte) 0xff);
+
+        assertNull(ZabbixUtils.decode(new ByteArrayInputStream(reply)));
+    }
+
+    @Test
+    public void testDecodeDropsOneTrailingNewline() throws Exception {
+        assertEquals("abc", ZabbixUtils.decode(new ByteArrayInputStream(frame("abc\n"))));
+        assertEquals("abcdef\n", ZabbixUtils.decode(new ByteArrayInputStream("abcdef\n\n".getBytes(StandardCharsets.UTF_8))));
+    }
+
+    @Test
     public void testRequestWithNonAsciiKeyIsWrittenAsUtf8() {
         // the emoji takes 4 bytes in UTF-8 and 2 chars in Java
         String request = "{\"request\":\"agent data\",\"data\":[{\"key\":\"czujnik-zażółć\",\"value\":\"😀\"}]}";

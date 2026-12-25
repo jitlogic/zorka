@@ -20,6 +20,7 @@ package com.jitlogic.zorka.core.test.integ;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -66,6 +67,26 @@ public class ZabbixAgentUnitTest {
 		// Check if header and length field is really honoured
 		InputStream is1 = mkIS("ZBXD", 1, 0x0b, 0,0,0,0,0,0,0, "system.loadxxx");
 		assertEquals("system.load", ZabbixRequestHandler.decode(is1));
+	}
+
+	@Test
+	public void testDecodeFramedRequestWithNegativeLengthIsNull() throws Exception {
+		byte[] request = frame("abc");
+		request[12] = (byte) 0x80; // top bit of the 8-byte length set
+		assertNull(ZabbixRequestHandler.decode(new ByteArrayInputStream(request)));
+
+		byte[] allOnes = frame("abc");
+		Arrays.fill(allOnes, 5, 13, (byte) 0xff);
+		assertNull(ZabbixRequestHandler.decode(new ByteArrayInputStream(allOnes)));
+	}
+
+	@Test
+	public void testDecodeFramedRequestWithCutLengthFieldIsNull() throws Exception {
+		byte[] request = frame("abc");
+		for (int n = 0; n <= 7; n++) {
+			byte[] cut = Arrays.copyOf(request, 5 + n);
+			assertNull("length field cut after " + n + " bytes", ZabbixRequestHandler.decode(new ByteArrayInputStream(cut)));
+		}
 	}
 
 

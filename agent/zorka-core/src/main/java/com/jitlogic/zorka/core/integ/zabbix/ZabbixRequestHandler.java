@@ -93,7 +93,8 @@ public class ZabbixRequestHandler implements ZorkaRequestHandler {
 
 
     /**
-     * Receives and decodes zabbix request
+     * Receives and decodes zabbix request. null is returned for a framed request that is cut (in the length field or
+     * the body) or whose declared length is negative or over the maximum request length.
      *
      * @param in input stream (from connection socket)
      * @return query string
@@ -122,9 +123,13 @@ public class ZabbixRequestHandler implements ZorkaRequestHandler {
                 if (hasHdr) {
                     pos = 0;
                     for (int i = 0; i < 8; i++) {
-                        len |= ((long) in.read()) << (i * 8);
+                        int c = in.read();
+                        if (c == -1) {
+                            return null;
+                        }
+                        len |= ((long) c) << (i * 8);
                     }
-                    if (len > MAX_REQUEST_LENGTH) return null;
+                    if (len < 0 || len > MAX_REQUEST_LENGTH) return null;
                     while (pos < len) {
                         int x = in.read(buf, pos, (int)(len-pos));
                         if (x > 0) {
