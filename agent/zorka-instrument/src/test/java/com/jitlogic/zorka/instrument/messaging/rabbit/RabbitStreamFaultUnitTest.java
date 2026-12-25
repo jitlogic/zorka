@@ -2,9 +2,9 @@ package com.jitlogic.zorka.instrument.messaging.rabbit;
 
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
-import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.core.dyn.DynImpl;
+import com.jitlogic.zorka.instrument.test.support.ProcessorFaults;
 import com.rabbitmq.stream.Message;
 import com.rabbitmq.stream.Properties;
 import org.junit.Test;
@@ -210,8 +210,6 @@ public class RabbitStreamFaultUnitTest extends RabbitStreamTestBase {
     @SuppressWarnings("unchecked")
     @Test
     public void hostileMessagesLeaveTheSendAndTheDeliveryUnchanged() {
-        long spyErrors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
-
         Map<String, Object> pub = publish(opts("path", "client", "hostile", true));
         Map<String, Object> con = consume(opts("hostile", true));
 
@@ -232,6 +230,6 @@ public class RabbitStreamFaultUnitTest extends RabbitStreamTestBase {
         assertEquals("s1", attr(root, "messaging.destination.name"));
         assertNull(attr(root, "messaging.message.id"));
         assertEquals(Collections.singletonMap("[rabbitmq, process, s1, null]", 1L), series(CONSUMED));
-        assertEquals(spyErrors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        ProcessorFaults.assertNone(f);
     }
 }

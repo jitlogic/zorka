@@ -1,6 +1,5 @@
 package com.jitlogic.zorka.instrument.test.support;
 
-import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.core.spy.SpyLib;
 import com.jitlogic.zorka.core.spy.plugins.InjectContextProcessor;
 import org.slf4j.impl.ZorkaLogLevel;
@@ -30,7 +29,6 @@ public final class ReadOnlyCarriers {
      */
     public static void assertSkipped(InstrumentFixture fixture, String probe, Supplier<Map<String, Object>> records,
                                      IntSupplier writes) {
-        long errors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
         try (LogCapture log = LogCapture.start()) {
             fixture.run(probe, records.get(), SpyLib.ON_ENTER);
             if (fixture.traceAttrs().get("span.kind") == null) {
@@ -42,7 +40,7 @@ public final class ReadOnlyCarriers {
             check(probe + ": debug lines of InjectContextProcessor", 1,
                 log.lines(ZorkaLogLevel.DEBUG, InjectContextProcessor.class.getSimpleName()).size());
             check(probe + ": warnings", Collections.emptyList(), log.lines(ZorkaLogLevel.WARN));
-            check(probe + ": SPY_ERRORS", errors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+            ProcessorFaults.assertNone(fixture);
         }
     }
 

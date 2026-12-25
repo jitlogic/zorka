@@ -16,11 +16,11 @@
  */
 package com.jitlogic.zorka.instrument.db.jdbc;
 
-import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.core.spy.MainSubmitter;
 import com.jitlogic.zorka.instrument.BuiltinModules;
 import com.jitlogic.zorka.instrument.test.support.GaugeScrape;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
+import com.jitlogic.zorka.instrument.test.support.ProcessorFaults;
 import com.jitlogic.zorka.instrument.test.support.TransformingLoader;
 import org.junit.After;
 
@@ -28,7 +28,6 @@ import java.util.List;
 
 import static com.jitlogic.zorka.instrument.test.support.GaugeScrape.containing;
 import static com.jitlogic.zorka.instrument.test.support.GaugeScrape.sample;
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -40,7 +39,6 @@ public abstract class JdbcPoolTestBase {
     private final GaugeScrape gauges = new GaugeScrape();
     protected InstrumentFixture f;
     protected TransformingLoader app;
-    private long spyErrors;
 
     protected void start(String... props) {
         start(true, props);
@@ -62,7 +60,6 @@ public abstract class JdbcPoolTestBase {
         app = new TransformingLoader(f.agent(), "com.jitlogic.zorka.instrument.db.jdbc.fake.", "com.zaxxer.hikari.",
             "org.apache.commons.dbcp2.", "org.apache.commons.pool2.", "org.apache.tomcat.jdbc.pool.",
             "oracle.ucp.", "org.vibur.dbcp.");
-        spyErrors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
     }
 
     @After
@@ -151,7 +148,8 @@ public abstract class JdbcPoolTestBase {
         return sum("db_client_connection_timeouts_total", name);
     }
 
+    /** No processor of the Module threw since the start. */
     protected void assertNoSpyErrors() {
-        assertEquals(spyErrors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        ProcessorFaults.assertNone(f);
     }
 }

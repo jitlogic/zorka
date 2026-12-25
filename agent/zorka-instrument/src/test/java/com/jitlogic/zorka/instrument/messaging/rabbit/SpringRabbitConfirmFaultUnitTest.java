@@ -3,9 +3,9 @@ package com.jitlogic.zorka.instrument.messaging.rabbit;
 import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
-import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.core.dyn.DynImpl;
 import com.jitlogic.zorka.instrument.messaging.MessagingMetrics;
+import com.jitlogic.zorka.instrument.test.support.ProcessorFaults;
 import org.junit.Before;
 import org.junit.Test;
 import org.springframework.amqp.rabbit.connection.CorrelationData;
@@ -203,8 +203,6 @@ public class SpringRabbitConfirmFaultUnitTest extends RabbitTestBase {
     @SuppressWarnings("unchecked")
     @Test
     public void aConfirmWithoutPendingConfirmAndANullReturnLeaveTheCallsUnchanged() {
-        long spyErrors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
-
         Map<String, Object> r = (Map<String, Object>) app.call("com.example.rabbitapp.RabbitConfirmScenarios",
             "confirm", opts("routingKey", "q", "faults", true, "confirmCallback", true));
 
@@ -216,6 +214,6 @@ public class SpringRabbitConfirmFaultUnitTest extends RabbitTestBase {
         assertEquals(1, spans("settle").size());
         assertEquals(Collections.singletonMap("[ack]", 1L), series(SpringRabbitConfirmUnitTest.CONFIRMS));
         assertTrue(series(SpringRabbitConfirmUnitTest.RETURNS).isEmpty());
-        assertEquals(spyErrors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        ProcessorFaults.assertNone(f);
     }
 }

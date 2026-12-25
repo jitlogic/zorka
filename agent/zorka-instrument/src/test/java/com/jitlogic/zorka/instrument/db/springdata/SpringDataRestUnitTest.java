@@ -2,9 +2,9 @@ package com.jitlogic.zorka.instrument.db.springdata;
 
 import com.example.http.mvc.MvcRequest;
 import com.example.http.mvc.MvcResponse;
-import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.instrument.test.support.HttpDispatchFixture;
+import com.jitlogic.zorka.instrument.test.support.ProcessorFaults;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -34,12 +34,10 @@ public class SpringDataRestUnitTest {
     }
 
     private HttpDispatchFixture f;
-    private long spyErrors;
 
     @Before
     public void setUp() {
         f = HttpDispatchFixture.start(new String[]{"http", "db/springdata"});
-        spyErrors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
     }
 
     @After
@@ -63,7 +61,7 @@ public class SpringDataRestUnitTest {
         ((jakarta.servlet.Servlet) servlet).service(new MvcRequest("GET", "/books/1"), new MvcResponse());
         List<TraceRecord> spans = f.spans();
         assertEquals(1, spans.size());
-        assertEquals(spyErrors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        ProcessorFaults.assertNone(f.fixture());
         return f.attrs(spans.get(0));
     }
 
@@ -98,6 +96,6 @@ public class SpringDataRestUnitTest {
         assertSame(resolved, resolve(resolved));
         assertNull(resolve(null));
         assertEquals(0, f.spans().size());
-        assertEquals(spyErrors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        ProcessorFaults.assertNone(f.fixture());
     }
 }

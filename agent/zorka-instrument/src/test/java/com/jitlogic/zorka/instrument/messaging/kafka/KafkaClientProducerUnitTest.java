@@ -1,7 +1,7 @@
 package com.jitlogic.zorka.instrument.messaging.kafka;
 
-import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
+import com.jitlogic.zorka.instrument.test.support.ProcessorFaults;
 import org.junit.Test;
 
 import java.util.Collections;
@@ -166,8 +166,6 @@ public class KafkaClientProducerUnitTest extends KafkaTestBase {
 
     @Test
     public void aResentRecordLinksToTheFirstSpanWithoutWritingOrThrowing() {
-        long errors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
-
         Map<String, Object> r = run("resend", true);
 
         assertEquals(2, r.get("completed"));
@@ -178,7 +176,7 @@ public class KafkaClientProducerUnitTest extends KafkaTestBase {
         assertEquals(Collections.singletonList(traceparent(first)), r.get("traceparent"));
         assertEquals(ctx(first).getTraceIdHex() + "-" + ctx(first).getSpanIdHex(), attr(second, "zorka.links"));
         assertEquals("e2e_seq and one traceparent", 2, r.get("writes"));
-        assertEquals(errors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        ProcessorFaults.assertNone(f);
         assertEquals(Collections.singletonMap("[kafka, send, orders, null, null]", 2L), series(SENT));
     }
 
@@ -194,14 +192,12 @@ public class KafkaClientProducerUnitTest extends KafkaTestBase {
 
     @Test
     public void readOnlyHeadersAreSkippedWithoutAnExceptionAndTheSendGoesOn() {
-        long errors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
-
         Map<String, Object> r = run("sendReadOnly");
 
         assertEquals(1, r.get("completed"));
         assertEquals(Collections.emptyList(), r.get("traceparent"));
         assertEquals("one failed write attempt", 1, r.get("writes"));
         assertEquals("PRODUCER", attr(onlySpan("send"), "span.kind"));
-        assertEquals(errors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        ProcessorFaults.assertNone(f);
     }
 }

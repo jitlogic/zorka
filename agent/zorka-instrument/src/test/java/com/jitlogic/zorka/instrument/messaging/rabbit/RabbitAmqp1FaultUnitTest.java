@@ -2,10 +2,10 @@ package com.jitlogic.zorka.instrument.messaging.rabbit;
 
 import com.jitlogic.zorka.api.Spy;
 import com.jitlogic.zorka.api.SpyProcessor;
-import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.core.dyn.DynImpl;
 import com.jitlogic.zorka.instrument.messaging.MessagingMetrics;
+import com.jitlogic.zorka.instrument.test.support.ProcessorFaults;
 import org.junit.Test;
 
 import java.util.ArrayList;
@@ -111,8 +111,6 @@ public class RabbitAmqp1FaultUnitTest extends RabbitTestBase {
     @SuppressWarnings("unchecked")
     @Test
     public void hostileMessagesLeaveThePublishAndTheHandlerUnchanged() {
-        long spyErrors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
-
         Map<String, Object> pub = (Map<String, Object>) app.call(AMQP1, "publish",
             opts("address", "/queues/q", "hostile", true));
         Map<String, Object> con = (Map<String, Object>) app.call(AMQP1, "consume",
@@ -134,7 +132,7 @@ public class RabbitAmqp1FaultUnitTest extends RabbitTestBase {
         assertEquals("accepted", attr(root, "messaging.amqp.disposition"));
         assertEquals(Collections.singletonMap("[rabbitmq, send, q, null, null]", 1L), series(SENT));
         assertEquals(Collections.singletonMap("[rabbitmq, process, q, null]", 1L), series(CONSUMED));
-        assertEquals(spyErrors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        ProcessorFaults.assertNone(f);
     }
 
     @Test

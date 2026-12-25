@@ -1,6 +1,6 @@
 package com.jitlogic.zorka.instrument.libs.webflux;
 
-import com.jitlogic.zorka.common.stats.AgentDiagnostics;
+import com.jitlogic.zorka.instrument.test.support.ProcessorFaults;
 import org.junit.Test;
 
 import java.util.Map;
@@ -17,7 +17,6 @@ public class WebFluxFaultUnitTest extends WebFluxTestBase {
     @Test
     public void hostileHeadersAndPatternLeaveTheRequestUnchangedAndEndItsSpanOnce() {
         start();
-        long spyErrors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
 
         Map<String, Object> r = serve("uri", "/webflux/items/4", "route", "/webflux/items/{id}", "action", "ok",
             "hostile", true);
@@ -29,7 +28,7 @@ public class WebFluxFaultUnitTest extends WebFluxTestBase {
         assertNull(a.get("http.route"));
         assertNull(a.get("user_agent.original"));
         assertEquals("com.example.webflux.ItemsController.item", a.get("code.function.name"));
-        assertEquals(spyErrors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        ProcessorFaults.assertNone(f);
         assertEquals(1L, calls("GET,(unmatched),200"));
     }
 }

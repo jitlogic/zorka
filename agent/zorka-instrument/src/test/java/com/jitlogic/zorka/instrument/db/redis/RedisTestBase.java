@@ -1,7 +1,6 @@
 package com.jitlogic.zorka.instrument.db.redis;
 
 import com.jitlogic.zorka.common.ZorkaSubmitter;
-import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.SymbolicException;
 import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
 import com.jitlogic.zorka.common.tracedata.TraceMarker;
@@ -12,6 +11,7 @@ import com.jitlogic.zorka.core.metrics.StoredMetric;
 import com.jitlogic.zorka.core.spy.ltracer.LTracer;
 import com.jitlogic.zorka.core.spy.MainSubmitter;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
+import com.jitlogic.zorka.instrument.test.support.ProcessorFaults;
 import com.jitlogic.zorka.instrument.test.support.TransformingLoader;
 import org.junit.After;
 
@@ -36,7 +36,6 @@ public abstract class RedisTestBase {
     protected InstrumentFixture f;
     protected TransformingLoader app;
     protected final List<TraceRecord> out = Collections.synchronizedList(new ArrayList<TraceRecord>());
-    private long spyErrors;
 
     /** Starts the agent with these properties (key, value pairs) on top of the base's. */
     protected void start(String... props) {
@@ -61,7 +60,6 @@ public abstract class RedisTestBase {
         MainSubmitter.setSubmitter(f.agent().getSubmitter());
         app = new TransformingLoader(f.agent(), first, "io.lettuce.", "redis.clients.", "org.apache.commons.pool2.",
             "org.springframework.data.redis.", "com.example.redisapp.");
-        spyErrors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
     }
 
     /** For a test that needs more of the agent than the Module. */
@@ -188,8 +186,8 @@ public abstract class RedisTestBase {
         }
     }
 
-    /** No processor of the Module failed into the agent's guard since the start. */
+    /** No processor of the Module threw since the start. */
     protected void assertNoSpyErrors() {
-        assertEquals(spyErrors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        ProcessorFaults.assertNone(f);
     }
 }

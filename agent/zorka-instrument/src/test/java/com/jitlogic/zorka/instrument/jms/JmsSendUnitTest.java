@@ -1,13 +1,13 @@
 package com.jitlogic.zorka.instrument.jms;
 
 import com.jitlogic.zorka.api.TraceTypes;
-import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.DTraceContext;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.instrument.jms.fake.FakeMessage;
 import com.jitlogic.zorka.instrument.jms.fake.FakeMessageProducer;
 import com.jitlogic.zorka.instrument.jms.fake.FakeProducer;
 import com.jitlogic.zorka.instrument.messaging.MessagingDestinations;
+import com.jitlogic.zorka.instrument.test.support.ProcessorFaults;
 import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -166,11 +166,10 @@ public class JmsSendUnitTest {
     public void aMessageThatCannotBeWrittenIsSentUnchangedWithoutAgentError() {
         for (FakeMessage msg : new FakeMessage[]{new FakeMessage().readOnly(), new FakeMessage().rejectDashes()}) {
             start("tracer.propagation", "zipkin");
-            long errors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
             Object ret = sendTo(f.queue("orders"), msg);
 
             assertNull(ret);
-            assertEquals(errors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+            ProcessorFaults.assertNone(f.fixture);
             assertEquals(f.describe(), 1, f.spans("send").size());
             assertEquals(1L, f.zabbix("messaging.sent.count[jms,send,orders]"));
         }

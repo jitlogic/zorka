@@ -1,13 +1,13 @@
 package com.jitlogic.zorka.instrument.messaging.pulsar;
 
 import com.jitlogic.zorka.common.ZorkaSubmitter;
-import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.DTraceContext;
 import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
 import com.jitlogic.zorka.common.tracedata.TraceMarker;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.core.spy.MainSubmitter;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
+import com.jitlogic.zorka.instrument.test.support.ProcessorFaults;
 import com.jitlogic.zorka.instrument.test.support.TransformingLoader;
 import org.junit.After;
 
@@ -17,7 +17,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.Assert.assertEquals;
 
 /**
  * Base of the {@code messaging/pulsar} tests that drive real instrumented calls through the fakes: an agent with the
@@ -33,7 +32,6 @@ public abstract class PulsarTestBase {
     protected InstrumentFixture f;
     protected TransformingLoader app;
     protected final List<TraceRecord> out = Collections.synchronizedList(new ArrayList<TraceRecord>());
-    private long spyErrors;
 
     /** Starts the agent with these properties (key, value pairs) on top of the base's. */
     protected void start(String... props) {
@@ -52,7 +50,6 @@ public abstract class PulsarTestBase {
         });
         MainSubmitter.setSubmitter(f.agent().getSubmitter());
         app = new TransformingLoader(f.agent(), PulsarFixture.PREFIXES);
-        spyErrors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
     }
 
     @After
@@ -140,9 +137,9 @@ public abstract class PulsarTestBase {
         return v instanceof Number ? ((Number) v).longValue() : 0L;
     }
 
-    /** No processor of the Module failed into the agent's guard since the start. */
+    /** No processor of the Module threw since the start. */
     protected void assertNoSpyErrors() {
-        assertEquals(spyErrors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        ProcessorFaults.assertNone(f);
     }
 
     protected String describe(List<TraceRecord> recs) {

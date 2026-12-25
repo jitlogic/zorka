@@ -18,12 +18,12 @@ package com.jitlogic.zorka.instrument.db.jdbc;
 
 import com.jitlogic.zorka.api.ModuleCatalog;
 import com.jitlogic.zorka.common.ZorkaSubmitter;
-import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
 import com.jitlogic.zorka.core.spy.MainSubmitter;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
 import com.jitlogic.zorka.instrument.test.support.LogCapture;
+import com.jitlogic.zorka.instrument.test.support.ProcessorFaults;
 import com.jitlogic.zorka.instrument.test.support.TransformingLoader;
 import org.junit.After;
 
@@ -47,7 +47,6 @@ public abstract class JdbcDispatchBase {
     protected TransformingLoader app;
     protected LogCapture log;
     protected final List<TraceRecord> out = Collections.synchronizedList(new ArrayList<TraceRecord>());
-    private long spyErrors;
 
     protected void start(ModuleCatalog catalog, String... props) {
         log = LogCapture.start();
@@ -66,7 +65,6 @@ public abstract class JdbcDispatchBase {
         });
         MainSubmitter.setSubmitter(f.agent().getSubmitter());
         app = new TransformingLoader(f.agent(), prefixes());
-        spyErrors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
     }
 
     /** Further settings of the fixture, for subclasses. */
@@ -160,8 +158,9 @@ public abstract class JdbcDispatchBase {
         return ((Number) f.zabbix("db.client.calls[]")).longValue();
     }
 
+    /** No processor of the Module threw since the start. */
     protected void assertNoSpyErrors() {
-        assertEquals(spyErrors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        ProcessorFaults.assertNone(f);
     }
 
     /** @return the recorded Spans with their attributes, one per line */

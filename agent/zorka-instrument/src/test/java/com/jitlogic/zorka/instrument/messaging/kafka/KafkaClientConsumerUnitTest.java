@@ -1,9 +1,9 @@
 package com.jitlogic.zorka.instrument.messaging.kafka;
 
-import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.instrument.BuiltinModules;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
+import com.jitlogic.zorka.instrument.test.support.ProcessorFaults;
 import com.jitlogic.zorka.instrument.test.support.SpanContexts;
 import org.junit.Test;
 
@@ -104,14 +104,12 @@ public class KafkaClientConsumerUnitTest extends KafkaTestBase {
 
     @Test
     public void aRecordsMapThatThrowsLeavesThePollResultIntact() {
-        long errors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
-
         Map<String, Object> r = run("pollHostile");
 
         assertEquals(true, r.get("same"));
         assertEquals(Collections.emptyMap(), series(CONSUMED));
         assertEquals(Collections.singletonMap("[kafka, poll, null, billing]", 1L), series(OPERATION));
-        assertEquals(errors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        ProcessorFaults.assertNone(f);
     }
 
     @Test

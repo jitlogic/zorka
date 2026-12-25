@@ -1,7 +1,7 @@
 package com.jitlogic.zorka.instrument.messaging.amqp;
 
-import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
+import com.jitlogic.zorka.instrument.test.support.ProcessorFaults;
 import org.junit.Test;
 
 import java.util.Map;
@@ -18,8 +18,6 @@ public class AmqpFaultUnitTest extends AmqpTestBase {
 
     @Test
     public void throwingGettersOfMessageSenderTrackerAndDeliveryLeaveTheCallsUnchanged() {
-        long spyErrors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
-
         Map<String, Object> r = run("hostile");
 
         assertEquals("ClientTracker", r.get("tracker"));
@@ -33,6 +31,6 @@ public class AmqpFaultUnitTest extends AmqpTestBase {
         assertFalse(isError(settle));
         TraceRecord root = only("process");
         assertNull(attr(root, "messaging.amqp.disposition"));
-        assertEquals(spyErrors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        ProcessorFaults.assertNone(f);
     }
 }

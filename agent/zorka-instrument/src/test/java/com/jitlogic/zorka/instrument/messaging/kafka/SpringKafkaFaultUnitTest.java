@@ -17,7 +17,7 @@
 package com.jitlogic.zorka.instrument.messaging.kafka;
 
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
-import com.jitlogic.zorka.common.stats.AgentDiagnostics;
+import com.jitlogic.zorka.instrument.test.support.ProcessorFaults;
 import org.junit.Test;
 
 import java.util.Collections;
@@ -32,9 +32,8 @@ import static org.junit.Assert.assertNull;
 public class SpringKafkaFaultUnitTest extends SpringKafkaTestBase {
 
     private Map<String, Object> hostile(String kind) {
-        long errors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
         Map<String, Object> r = spring("hostile", "kind", kind);
-        assertEquals("no Probe failure for " + kind, errors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        ProcessorFaults.assertNone(f);
         assertFalse("outcome slot cleared after " + kind, slotActive());
         return r;
     }

@@ -16,10 +16,10 @@
  */
 package com.jitlogic.zorka.instrument.db.r2dbc;
 
-import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.core.spy.SpyDefinition;
 import com.jitlogic.zorka.core.spy.SpyLib;
+import com.jitlogic.zorka.instrument.test.support.ProcessorFaults;
 import org.junit.Test;
 
 import java.util.HashMap;
@@ -72,7 +72,6 @@ public class R2dbcFaultUnitTest extends R2dbcTestBase {
         };
         for (Object value : new Object[] {null, "text", 1, hostile}) {
             restart(true);
-            long errors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
             runAllChainsWith(value);
             assertEquals(0, spans().size());
 
@@ -86,7 +85,7 @@ public class R2dbcFaultUnitTest extends R2dbcTestBase {
                 assertEquals(kind, ++spans, spans().size());
                 assertEquals(kind, "complete", attr(spans().get(spans - 1), "zorka.db.async.outcome"));
             }
-            assertEquals(errors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+            ProcessorFaults.assertNone(f);
         }
     }
 

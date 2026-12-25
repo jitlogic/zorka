@@ -4,6 +4,7 @@ import com.example.siapp.OrderGateway;
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.core.spy.SpyDefinition;
 import com.jitlogic.zorka.core.spy.SpyLib;
+import com.jitlogic.zorka.instrument.test.support.ProcessorFaults;
 import org.aopalliance.intercept.MethodInvocation;
 import org.junit.After;
 import org.junit.Before;
@@ -43,11 +44,7 @@ public class SiFaultUnitTest extends SiTestBase {
 
     @After
     public void noProcessorThrew() {
-        for (SpyDefinition sdef : f.sdefs().values()) {
-            if (sdef.getFaults() != null) {
-                assertEquals(sdef.getName(), 0L, sdef.getFaults().errors());
-            }
-        }
+        ProcessorFaults.assertNone(f);
     }
 
     private static Message<Object> messageOf(Supplier<MessageHeaders> headers) {

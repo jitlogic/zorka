@@ -1,8 +1,8 @@
 package com.jitlogic.zorka.instrument.libs.rsocket;
 
-import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
+import com.jitlogic.zorka.instrument.test.support.ProcessorFaults;
 import com.jitlogic.zorka.instrument.test.support.TransformingLoader;
 import org.junit.Test;
 
@@ -87,7 +87,6 @@ public class RSocketModuleFaultUnitTest extends RSocketTestBase {
 
     @Test
     public void everyInteractionGivesWhatItGivesWithoutTheAgent() {
-        long spyErrors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
         try (InstrumentFixture plain = InstrumentFixture.builder().tracer(false).start()) {
             for (Object[] a : REQUESTS) {
                 TransformingLoader base = new TransformingLoader(plain.agent(), RSocketFixture.PREFIXES);
@@ -116,7 +115,7 @@ public class RSocketModuleFaultUnitTest extends RSocketTestBase {
                     String.valueOf(call(instrumented, "respond", a)));
             }
         }
-        assertEquals(spyErrors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        ProcessorFaults.assertNone(f);
     }
 
     @Test

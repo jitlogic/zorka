@@ -1,13 +1,13 @@
 package com.jitlogic.zorka.instrument.db;
 
 import com.jitlogic.zorka.common.ZorkaSubmitter;
-import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.SymbolicException;
 import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
 import com.jitlogic.zorka.common.tracedata.TraceMarker;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.core.spy.MainSubmitter;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
+import com.jitlogic.zorka.instrument.test.support.ProcessorFaults;
 import com.jitlogic.zorka.instrument.test.support.TransformingLoader;
 import org.junit.After;
 
@@ -35,7 +35,6 @@ public abstract class MapTestBase {
     protected InstrumentFixture f;
     protected TransformingLoader app;
     protected final List<TraceRecord> out = Collections.synchronizedList(new ArrayList<TraceRecord>());
-    private long spyErrors;
 
     protected void start(String module, TransformingLoaderFactory loader, String... props) {
         InstrumentFixture.Builder b = InstrumentFixture.builder().modules(module).tracer(true).dtrace(true)
@@ -52,7 +51,6 @@ public abstract class MapTestBase {
         });
         MainSubmitter.setSubmitter(f.agent().getSubmitter());
         app = loader.loader(f);
-        spyErrors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
     }
 
     @After
@@ -113,9 +111,9 @@ public abstract class MapTestBase {
         assertFalse(text, text.contains("s3cret"));
     }
 
-    /** No processor of the Module failed into the agent's guard since the start. */
+    /** No processor of the Module threw since the start. */
     protected void assertNoSpyErrors() {
-        assertEquals(spyErrors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        ProcessorFaults.assertNone(f);
     }
 
     /** The records with their attributes and exceptions, the Method Calls inside them included. */

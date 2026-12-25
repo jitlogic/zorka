@@ -2,6 +2,7 @@ package com.jitlogic.zorka.instrument.libs.graphql;
 
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
+import com.jitlogic.zorka.instrument.test.support.ProcessorFaults;
 import org.junit.Test;
 
 import java.util.Map;
@@ -176,7 +177,6 @@ public class GraphQlModuleUnitTest extends GraphQlTestBase {
     @Test
     public void hostileOperationAndErrorsLeaveTheCallsUnchangedAndEndTheSpan() {
         start();
-        long spyErrors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
 
         Map<String, Object> r = run("query", "Hostile", "hostileOperation,hostileError", "INTERNAL_ERROR");
 
@@ -189,14 +189,13 @@ public class GraphQlModuleUnitTest extends GraphQlTestBase {
         assertTrue(isError(span));
         assertEquals("_OTHER", attr(span, "error.type"));
         assertEquals(2L, attrLong(span, "graphql.operation.error_count"));
-        assertEquals(spyErrors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        ProcessorFaults.assertNone(f);
         assertEquals(1.0, count(scrape(), ANONYMOUS, errorType("_OTHER")), 0);
     }
 
     @Test
     public void aResultWhoseErrorsCannotBeReadIsASuccess() {
         start();
-        long spyErrors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
 
         Map<String, Object> r = run("query", "GetBook", "hostileResult");
 
@@ -204,7 +203,7 @@ public class GraphQlModuleUnitTest extends GraphQlTestBase {
         TraceRecord span = onlySpan("graphql");
         assertFalse(isError(span));
         assertEquals("GetBook", attr(span, "graphql.operation.name"));
-        assertEquals(spyErrors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        ProcessorFaults.assertNone(f);
         assertEquals(1L, zabbix("graphql.server.calls[query,GetBook]"));
     }
 

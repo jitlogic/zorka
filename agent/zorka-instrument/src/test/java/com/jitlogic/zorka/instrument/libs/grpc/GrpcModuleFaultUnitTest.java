@@ -1,7 +1,7 @@
 package com.jitlogic.zorka.instrument.libs.grpc;
 
-import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
+import com.jitlogic.zorka.instrument.test.support.ProcessorFaults;
 import org.junit.Test;
 
 import java.util.Collections;
@@ -21,8 +21,6 @@ public class GrpcModuleFaultUnitTest extends GrpcTestBase {
 
     @Test
     public void hostileMetadataDescriptorAndStatusLeaveTheCallsUnchangedAndEndBothSpans() {
-        long spyErrors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
-
         Map<String, Object> r = run("hostileCalls");
 
         assertEquals(Collections.singletonList("echo hello"), r.get("server"));
@@ -34,7 +32,7 @@ public class GrpcModuleFaultUnitTest extends GrpcTestBase {
             assertNull(attr(s, "rpc.service"));
             assertEquals("grpc", attr(s, "rpc.system"));
         }
-        assertEquals(spyErrors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        ProcessorFaults.assertNone(f);
         assertEquals(1L, zabbix("rpc.server.calls[]"));
         assertEquals(1L, zabbix("rpc.client.calls[]"));
     }

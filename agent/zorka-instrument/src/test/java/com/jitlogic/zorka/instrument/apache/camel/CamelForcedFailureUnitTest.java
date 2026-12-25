@@ -1,6 +1,6 @@
 package com.jitlogic.zorka.instrument.apache.camel;
 
-import com.jitlogic.zorka.core.spy.SpyDefinition;
+import com.jitlogic.zorka.instrument.test.support.ProcessorFaults;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -30,11 +30,7 @@ public class CamelForcedFailureUnitTest extends CamelTestBase {
 
     @After
     public void noProcessorThrew() {
-        for (SpyDefinition sdef : f.sdefs().values()) {
-            if (sdef.getFaults() != null) {
-                assertEquals(sdef.getName(), 0L, sdef.getFaults().errors());
-            }
-        }
+        ProcessorFaults.assertNone(f);
     }
 
     @Test

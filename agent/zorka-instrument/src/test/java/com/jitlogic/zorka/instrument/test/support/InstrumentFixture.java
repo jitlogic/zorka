@@ -188,6 +188,7 @@ public final class InstrumentFixture implements AutoCloseable {
     private final File home;
     private final AgentInstance agent;
     private final long configErrorsBefore;
+    private final long spyErrorsBefore;
     private final Set<ObjectName> zorkaMBeansBefore;
     private boolean closed;
     private Map<String, Object> traceAttrs = Collections.emptyMap();
@@ -199,6 +200,7 @@ public final class InstrumentFixture implements AutoCloseable {
         AgentConfig.persistent = false;
         SpyClassLookup.INSTANCE = new SpyClassLookup();
         this.configErrorsBefore = AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS);
+        this.spyErrorsBefore = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
         this.zorkaMBeansBefore = platformZorkaMBeans();
         AgentConfig config = new AgentConfig(props);
         this.agent = new AgentInstance(config, instrumentation != null
@@ -371,6 +373,14 @@ public final class InstrumentFixture implements AutoCloseable {
     /** @return {@code CONFIG_ERRORS} counted since the fixture started */
     public long configErrors() {
         return AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS) - configErrorsBefore;
+    }
+
+    /**
+     * @return {@code SPY_ERRORS} counted since the fixture started: errors that escaped the dispatch. It does not
+     * count what a Module's processor throws; use {@link ProcessorFaults} to show that no processor threw
+     */
+    public long spyErrors() {
+        return AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS) - spyErrorsBefore;
     }
 
     /** Stops the agent (the Module Registry stops Modules in reverse creation order) and deletes the temp home. */

@@ -2,9 +2,9 @@ package com.jitlogic.zorka.instrument.spring.cloud;
 
 import com.example.http.TestRequest;
 import com.example.http.TestResponse;
-import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.instrument.libs.webflux.WebFluxTestBase;
 import com.jitlogic.zorka.instrument.test.support.HttpDispatchFixture;
+import com.jitlogic.zorka.instrument.test.support.ProcessorFaults;
 import org.junit.Test;
 import org.springframework.cloud.gateway.route.Route;
 import org.springframework.web.servlet.function.HandlerFunction;
@@ -69,7 +69,6 @@ public class GatewayProbesFaultUnitTest extends WebFluxTestBase {
     @Test
     public void webFluxRoutesThatCannotBeReadLeaveTheCallAlone() {
         startWith(new String[]{"http", "libs/webflux", "spring/cloud"});
-        long spyErrors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
 
         assertUnchanged("gatewayRoute", new Route("echo"), "gatewayHostile", true);
         assertUnchanged("gatewayRoute", new HostileRoute());
@@ -79,26 +78,22 @@ public class GatewayProbesFaultUnitTest extends WebFluxTestBase {
 
         assertEquals(0L, ((Number) f.zabbix("gateway.route.calls[]")).longValue());
         assertEquals(5L, calls(""));
-        assertEquals(spyErrors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        ProcessorFaults.assertNone(f);
     }
 
     @Test
     public void webFluxRouteWhoseIdThrowsAnErrorLeavesTheCallAlone() {
         startWith(new String[]{"http", "libs/webflux", "spring/cloud"});
-        long spyErrors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
 
         assertUnchanged("gatewayRoute", new FailingRoute());
 
         assertEquals(0L, ((Number) f.zabbix("gateway.route.calls[]")).longValue());
-        assertEquals(spyErrors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
-        // what a processor of a Module throws is counted here, not in SPY_ERRORS
-        assertEquals(0L, f.sdefs().get("GATEWAY_WEBFLUX_ROUTE").getFaults().errors());
+        ProcessorFaults.assertNone(f);
     }
 
     @Test
     public void mvcRoutesThatCannotBeReadLeaveTheCallAlone() {
         try (HttpDispatchFixture mvc = HttpDispatchFixture.start(new String[]{"http", "spring/cloud"})) {
-            long spyErrors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
             HandlerFunction<Object> handler = r -> "proxied";
             Optional<HandlerFunction<Object>> found = Optional.of(handler);
             IllegalStateException boom = new IllegalStateException("predicate");
@@ -122,7 +117,7 @@ public class GatewayProbesFaultUnitTest extends WebFluxTestBase {
             assertEquals(1, mvc.spans().size());
             assertFalse(mvc.attrs(mvc.spans().get(0)).containsKey("gateway.route.id"));
             assertEquals(0L, ((Number) mvc.zabbix("gateway.route.calls[]")).longValue());
-            assertEquals(spyErrors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+            ProcessorFaults.assertNone(mvc.fixture());
         }
     }
 

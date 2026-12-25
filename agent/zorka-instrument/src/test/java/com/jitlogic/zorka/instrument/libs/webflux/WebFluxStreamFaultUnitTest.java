@@ -1,6 +1,6 @@
 package com.jitlogic.zorka.instrument.libs.webflux;
 
-import com.jitlogic.zorka.common.stats.AgentDiagnostics;
+import com.jitlogic.zorka.instrument.test.support.ProcessorFaults;
 import org.junit.Test;
 
 import java.util.Map;
@@ -18,7 +18,6 @@ public class WebFluxStreamFaultUnitTest extends WebFluxTestBase {
     @SuppressWarnings("unchecked")
     public void hostileStreamObjectsLeaveTheResultsUnchanged() throws Exception {
         start();
-        long spyErrors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
         Class<?> enc = app.loadClass("com.example.webflux.HostileStream$HostileEncoder");
 
         Map<String, Object> r = (Map<String, Object>) app.call("com.example.webflux.StreamScenarios", "hostile");
@@ -32,6 +31,6 @@ public class WebFluxStreamFaultUnitTest extends WebFluxTestBase {
         assertEquals(2L, a.get("http.response.stream.events"));
         assertEquals(0L, a.get("http.response.stream.size"));
         assertEquals(1L, ((Number) f.zabbix("http.server.stream.calls[]")).longValue());
-        assertEquals(spyErrors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        ProcessorFaults.assertNone(f);
     }
 }

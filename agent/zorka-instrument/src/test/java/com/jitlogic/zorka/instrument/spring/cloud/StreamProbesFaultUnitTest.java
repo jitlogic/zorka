@@ -1,8 +1,8 @@
 package com.jitlogic.zorka.instrument.spring.cloud;
 
 import com.jitlogic.zorka.api.Spy;
-import com.jitlogic.zorka.core.spy.SpyDefinition;
 import com.jitlogic.zorka.instrument.test.support.FaultValues;
+import com.jitlogic.zorka.instrument.test.support.ProcessorFaults;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -47,11 +47,7 @@ public class StreamProbesFaultUnitTest extends StreamTestBase {
 
     @After
     public void noProcessorThrew() {
-        for (SpyDefinition sdef : f.sdefs().values()) {
-            if (sdef.getFaults() != null) {
-                assertEquals(sdef.getName(), 0L, sdef.getFaults().errors());
-            }
-        }
+        ProcessorFaults.assertNone(f);
     }
 
     @Test

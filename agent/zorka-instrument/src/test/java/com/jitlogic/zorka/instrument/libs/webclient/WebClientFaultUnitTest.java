@@ -1,6 +1,6 @@
 package com.jitlogic.zorka.instrument.libs.webclient;
 
-import com.jitlogic.zorka.common.stats.AgentDiagnostics;
+import com.jitlogic.zorka.instrument.test.support.ProcessorFaults;
 import org.junit.Test;
 
 import java.io.IOException;
@@ -24,7 +24,6 @@ public class WebClientFaultUnitTest extends WebClientTestBase {
     @Test
     public void aHostileRequestLeavesWriteToUnchangedAndTheSpanEndsOnce() {
         start();
-        long spyErrors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
         Map<String, Object> flow = webClient("GET", "http://svc/a", null);
 
         Object ret = call("hostileWrite", flow);
@@ -33,7 +32,7 @@ public class WebClientFaultUnitTest extends WebClientTestBase {
 
         assertNotNull("writeTo returned its commit", ret);
         assertEquals("200", attrs(onlyClientSpan()).get("http.response.status_code"));
-        assertEquals(spyErrors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        ProcessorFaults.assertNone(f);
         assertEquals(1L, clientCalls(""));
     }
 

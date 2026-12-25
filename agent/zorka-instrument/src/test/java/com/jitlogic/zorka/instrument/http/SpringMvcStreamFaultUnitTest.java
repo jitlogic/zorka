@@ -2,9 +2,9 @@ package com.jitlogic.zorka.instrument.http;
 
 import com.example.http.mvc.MvcRequest;
 import com.example.http.mvc.MvcResponse;
-import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.instrument.test.support.InjectedFault;
+import com.jitlogic.zorka.instrument.test.support.ProcessorFaults;
 import org.junit.Test;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter.DataWithMediaType;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter.Handler;
@@ -88,7 +88,6 @@ public class SpringMvcStreamFaultUnitTest extends SpringMvcTestBase {
 
     @Test
     public void hostilePartsAndAFailingHandlerLeaveSendAndInitializeUnchanged() {
-        final long spyErrors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
         final Object emitter = f.instantiate("org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter");
         final FailingHandler h = new FailingHandler(1);
         final Set<DataWithMediaType> parts = new LinkedHashSet<DataWithMediaType>();
@@ -117,13 +116,12 @@ public class SpringMvcStreamFaultUnitTest extends SpringMvcTestBase {
         assertEquals("disconnect", a.get("http.response.stream.close"));
         HttpModule http = f.fixture().module(HttpModule.class);
         assertEquals(0L, http.activeRequests());
-        assertEquals(spyErrors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        ProcessorFaults.assertNone(f.fixture());
     }
 
     /** {@code send(Object, MediaType)} with text whose reads fail and a handler failing the write. */
     @Test
     public void hostileObjectAndAFailingWriteLeaveSendOfAnObjectUnchanged() {
-        final long spyErrors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
         final Object emitter = f.instantiate("org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter");
         final FailingHandler h = new FailingHandler(2);
         final HostileText text = new HostileText();
@@ -146,6 +144,6 @@ public class SpringMvcStreamFaultUnitTest extends SpringMvcTestBase {
         assertEquals(2L, a.get("http.response.stream.events"));
         assertEquals(0L, a.get("http.response.stream.size"));
         assertEquals("disconnect", a.get("http.response.stream.close"));
-        assertEquals(spyErrors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        ProcessorFaults.assertNone(f.fixture());
     }
 }
