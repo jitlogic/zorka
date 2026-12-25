@@ -28,7 +28,9 @@ import static org.junit.Assert.assertTrue;
  * created with tracer and distributed tracing on. A golden file may start with {@code prop <key> = <value>} lines,
  * applied to the agent before the Module is created.
  *
- * <p>With {@code -Dmodules.golden.update=true} the files are rewritten (keeping their {@code prop} lines) instead.</p>
+ * <p>A file is compared line by line, in order, with what an update would write: the {@code prop} lines, then the
+ * sorted lines of the snapshot. After a hand edit or a merge conflict, run the update:
+ * {@code -Dmodules.golden.update=true} rewrites the files that differ (keeping their {@code prop} lines) instead.</p>
  */
 public class ModuleGoldenUnitTest {
 
@@ -45,35 +47,28 @@ public class ModuleGoldenUnitTest {
             ModuleCatalog.Entry e = run.entry();
             ids.add(e.id());
             File file = new File(root, e.id() + ".txt");
-            List<String> expected = new ArrayList<String>();
             boolean exists = file.isFile();
-            if (exists) {
-                for (String line : Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)) {
-                    if (!line.startsWith(PROP) && !line.trim().isEmpty()) {
-                        expected.add(line);
-                    }
-                }
+            List<String> golden = exists
+                ? Files.readAllLines(file.toPath(), StandardCharsets.UTF_8) : Collections.<String>emptyList();
+            List<String> written = new ArrayList<String>();
+            for (Map.Entry<String, String> p : run.fileProps().entrySet()) {
+                written.add(PROP + p.getKey() + " = " + p.getValue());
             }
-            List<String> actual;
             try {
-                actual = render(run);
+                written.addAll(render(run));
             } catch (RuntimeException | Error ex) {
                 failures.append(e.id()).append(": ").append(ex).append('\n');
                 continue;
             }
             if (update) {
-                List<String> out = new ArrayList<String>();
-                for (Map.Entry<String, String> p : run.fileProps().entrySet()) {
-                    out.add(PROP + p.getKey() + " = " + p.getValue());
+                if (!exists || !golden.equals(written)) {
+                    file.getParentFile().mkdirs();
+                    Files.write(file.toPath(), written, StandardCharsets.UTF_8);
                 }
-                out.addAll(actual);
-                file.getParentFile().mkdirs();
-                Files.write(file.toPath(), out, StandardCharsets.UTF_8);
             } else if (!exists) {
                 failures.append(e.id()).append(": no golden file ").append(file).append('\n');
             } else {
-                Collections.sort(expected);
-                List<String> diff = ModuleSnapshot.diff(expected, actual);
+                List<String> diff = ModuleSnapshot.goldenDiff(golden, written);
                 if (!diff.isEmpty()) {
                     failures.append(e.id()).append(": differs from ").append(file).append(" (- golden, + now):\n");
                     for (String d : diff) {

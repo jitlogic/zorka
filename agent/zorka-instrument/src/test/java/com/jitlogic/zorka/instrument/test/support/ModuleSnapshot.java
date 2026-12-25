@@ -127,6 +127,25 @@ public final class ModuleSnapshot {
     }
 
     /**
+     * @param file    all lines of a golden file
+     * @param written the lines an update would write
+     * @return empty when both lists are equal; else their {@link #diff}, or, when only the order differs, one line
+     *         naming the first line of the file that is out of place
+     */
+    public static List<String> goldenDiff(List<String> file, List<String> written) {
+        List<String> out = diff(file, written);
+        if (out.isEmpty()) {
+            for (int i = 0; i < file.size(); i++) {
+                if (!file.get(i).equals(written.get(i))) {
+                    return Collections.singletonList("only the order differs from what an update writes, first at line "
+                        + (i + 1) + ": " + file.get(i) + " (run the test with -Dmodules.golden.update=true)");
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
      * @return {@code - <line>} for each line only in {@code expected}, then {@code + <line>} for each line only in
      *         {@code actual} (a line the sides have n and m times is reported |n-m| times), each group sorted
      */

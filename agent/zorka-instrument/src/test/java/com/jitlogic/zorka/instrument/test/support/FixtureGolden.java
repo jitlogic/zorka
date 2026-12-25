@@ -17,7 +17,9 @@ import static org.junit.Assert.assertTrue;
 /**
  * Golden cases of fixture Modules: what the Modules register per configuration is compared with
  * {@code src/test/resources/fixtures/<dir>/<case>.txt}, in the format of the golden files (leading
- * {@code prop <key> = <value>} lines configure the agent; {@code -Dmodules.golden.update=true} rewrites the files).
+ * {@code prop <key> = <value>} lines configure the agent). A file is compared line by line, in order, with what an
+ * update would write; after a hand edit or a merge conflict, run the update: {@code -Dmodules.golden.update=true}
+ * rewrites the files that differ.
  */
 public final class FixtureGolden {
 
@@ -37,15 +39,12 @@ public final class FixtureGolden {
     public static void check(String dir, ModuleCatalog catalog, String name, String modules,
                              Consumer<InstrumentFixture> more) throws IOException {
         File file = new File(root(dir), name + ".txt");
-        List<String> expected = new ArrayList<String>();
+        List<String> golden = file.isFile()
+            ? Files.readAllLines(file.toPath(), StandardCharsets.UTF_8) : Collections.<String>emptyList();
         List<String> props = new ArrayList<String>();
-        if (file.isFile()) {
-            for (String line : Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)) {
-                if (line.startsWith(PROP)) {
-                    props.add(line);
-                } else if (!line.trim().isEmpty()) {
-                    expected.add(line);
-                }
+        for (String line : golden) {
+            if (line.startsWith(PROP)) {
+                props.add(line);
             }
         }
         InstrumentFixture.Builder b = InstrumentFixture.builder().catalog(catalog).modules(modules.split(","));
@@ -61,18 +60,18 @@ public final class FixtureGolden {
                     first = e;
                 }
             }
-            List<String> actual = ModuleSnapshot.lines(f, first);
+            List<String> written = new ArrayList<String>(props);
+            written.addAll(ModuleSnapshot.lines(f, first));
             if (Boolean.parseBoolean(System.getProperty("modules.golden.update", "false"))) {
-                List<String> out = new ArrayList<String>(props);
-                out.addAll(actual);
-                file.getParentFile().mkdirs();
-                Files.write(file.toPath(), out, StandardCharsets.UTF_8);
+                if (!file.isFile() || !golden.equals(written)) {
+                    file.getParentFile().mkdirs();
+                    Files.write(file.toPath(), written, StandardCharsets.UTF_8);
+                }
             } else {
                 assertTrue(file + " missing", file.isFile());
-                Collections.sort(expected);
-                assertEquals(name + " differs from its fixture file (- file, + now): "
-                    + ModuleSnapshot.diff(expected, actual), Collections.<String>emptyList(),
-                    ModuleSnapshot.diff(expected, actual));
+                List<String> diff = ModuleSnapshot.goldenDiff(golden, written);
+                assertEquals(name + " differs from its fixture file (- file, + now): " + diff,
+                    Collections.<String>emptyList(), diff);
             }
             more.accept(f);
         }
