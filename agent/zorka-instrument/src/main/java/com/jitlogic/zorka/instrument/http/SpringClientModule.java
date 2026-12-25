@@ -20,6 +20,7 @@ package com.jitlogic.zorka.instrument.http;
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.CarrierAccess;
 import com.jitlogic.zorka.api.Dyn;
+import com.jitlogic.zorka.api.DynView;
 import com.jitlogic.zorka.api.ModuleConfig;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
@@ -119,6 +120,9 @@ public class SpringClientModule extends AgentModule {
      * Framework 6) or {@code getStatusCode().value()}.
      */
     private static SpyProcessor response(final Dyn dyn, final boolean headers) {
+        final DynView<Object> rawStatus = dyn.pathView("rawStatusCode");
+        final DynView<Object> status = dyn.pathView("statusCode", "value");
+        final DynView<Object> respHeaders = dyn.pathView("headers");
         return rec -> {
             Object resp = rec.get(HttpModule.F_RESP);
             if (resp != null && resp.getClass().getName().endsWith(".BufferingClientHttpResponseWrapper")) {
@@ -127,15 +131,15 @@ public class SpringClientModule extends AgentModule {
             if (resp == null || resp.getClass().getName().endsWith(".SimpleClientHttpResponse")) {
                 return rec;
             }
-            Object st = dyn.get(resp, "rawStatusCode");
+            Object st = rawStatus.of(resp);
             if (st == null) {
-                st = dyn.get(resp, "statusCode", "value");
+                st = status.of(resp);
             }
             if (st != null) {
                 rec.put(HttpModule.F_STATUS, st.toString());
             }
             if (headers) {
-                rec.put("HDR_IN", dyn.get(resp, "headers"));
+                rec.put("HDR_IN", respHeaders.of(resp));
             }
             return rec;
         };

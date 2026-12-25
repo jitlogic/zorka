@@ -19,6 +19,7 @@ package com.jitlogic.zorka.instrument.servers;
 
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.Dyn;
+import com.jitlogic.zorka.api.DynView;
 import com.jitlogic.zorka.api.GaugeSet;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.Spy;
@@ -205,14 +206,16 @@ public class JettyModule extends AgentModule {
     private void jetty12(HttpModule http, Spy spy, Tracer tracer, final Dyn dyn) {
         AsyncProbe started = rec -> Boolean.TRUE.equals(
             dyn.call(dyn.call(rec.get("THIS"), "getServletRequestState"), "isAsyncStarted"));
+        final DynView<Object> request = dyn.pathView("servletContextRequest", "servletApiRequest");
+        final DynView<Object> response = dyn.pathView("servletContextResponse");
         SpyProcessor channelKey = rec -> {
             Object ch = rec.get("THIS");
-            Object req = dyn.get(ch, "servletContextRequest", "servletApiRequest");
+            Object req = request.of(ch);
             if (req != null) {
                 rec.put(F_REQ, req);
                 rec.put(KEY, req);
             }
-            Object resp = dyn.get(ch, "servletContextResponse");
+            Object resp = response.of(ch);
             if (resp != null) {
                 rec.put(F_RESP, resp);
             }

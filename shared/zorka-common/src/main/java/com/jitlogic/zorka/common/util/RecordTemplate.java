@@ -16,13 +16,15 @@
 package com.jitlogic.zorka.common.util;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 
 /**
  * A template of {@link ObjectInspector#substitute(String, Map)} parsed once, for callers that render the same text on
- * every call: {@link #render(Map)} gives what {@code substitute} gives, without a regex. Immutable.
+ * every call: {@link #render(Map)} gives what {@code substitute} gives, without a regex and without looking up the
+ * attributes by name on each call (see {@link AttrPath}). Safe for several threads.
  */
 public final class RecordTemplate {
 
@@ -96,12 +98,15 @@ public final class RecordTemplate {
     /** One {@code ${a.b|c~len:default}}. */
     private static final class Expression {
 
-        private final String[][] alternatives;
+        /** Per alternative the record key, and the attributes read from its value. */
+        private final String[] keys;
+        private final AttrPath[] paths;
         private final String def;
         private final Integer len;
 
-        private Expression(String[][] alternatives, String def, Integer len) {
-            this.alternatives = alternatives;
+        private Expression(String[] keys, AttrPath[] paths, String def, Integer len) {
+            this.keys = keys;
+            this.paths = paths;
             this.def = def;
             this.len = len;
         }
@@ -121,26 +126,23 @@ public final class RecordTemplate {
                 len = Integer.parseInt(s[1]);
             }
             String[] exps = expr.split("\\|");
-            String[][] alternatives = new String[exps.length][];
+            String[] keys = new String[exps.length];
+            AttrPath[] paths = new AttrPath[exps.length];
             for (int i = 0; i < exps.length; i++) {
-                alternatives[i] = exps[i].split("\\.");
-                if (alternatives[i].length == 0) {
+                String[] segs = exps[i].split("\\.");
+                if (segs.length == 0) {
                     throw new IllegalArgumentException("No attribute name in: " + exps[i]);
                 }
+                keys[i] = segs[0];
+                paths[i] = AttrPath.of((Object[]) Arrays.copyOfRange(segs, 1, segs.length));
             }
-            return new Expression(alternatives, def, len);
+            return new Expression(keys, paths, def, len);
         }
 
         private String eval(Map<String, Object> record) {
             Object val = null;
-            for (String[] segs : alternatives) {
-                val = record.get(segs[0]);
-                for (int i = 1; i < segs.length; i++) {
-                    val = ObjectInspector.getAttr(val, segs[i]);
-                }
-                if (val != null) {
-                    break;
-                }
+            for (int i = 0; i < keys.length && val == null; i++) {
+                val = paths[i].read(record.get(keys[i]));
             }
             String s = ZorkaUtil.castString(val != null ? val : def);
             // length() is taken with no limit too: a toString() that returns null throws here, as in substitute

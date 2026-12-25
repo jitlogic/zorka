@@ -17,6 +17,8 @@
 package com.jitlogic.zorka.core.test.dyn;
 
 import com.jitlogic.zorka.api.DynView;
+import com.jitlogic.zorka.common.util.AttrPath;
+import com.jitlogic.zorka.common.util.PerClass;
 import com.jitlogic.zorka.common.util.ReflectionCache;
 import com.jitlogic.zorka.core.dyn.DynImpl;
 import com.jitlogic.zorka.core.spy.plugins.AttrCopyProcessor;
@@ -223,6 +225,34 @@ public class DynClassLoadingUnitTest {
         assertNull(field.of(new FineToo()));
     }
 
+    /** The same for paths, which the processors of the Modules hold, whether a step found a member or not. */
+    @Test
+    public void testLoaderIsCollectableWhilePathsThatCachedItAreHeld() throws Exception {
+        AttrPath bar = AttrPath.of("bar");
+        AttrPath absent = AttrPath.of("absent");
+        WeakReference<ClassLoader> ref = readInThrowawayLoader(bar, absent);
+
+        for (int i = 0; i < 20 && ref.get() != null; i++) {
+            System.gc();
+            Thread.sleep(50);
+        }
+
+        assertNull("the receiver's loader is still reachable from a path", ref.get());
+        // the paths still work
+        assertEquals("fine", bar.read(new FineToo()));
+        assertNull(absent.read(new FineToo()));
+    }
+
+    private WeakReference<ClassLoader> readInThrowawayLoader(AttrPath bar, AttrPath absent) throws Exception {
+        RecordingClassLoader loader = new RecordingClassLoader(getClass().getClassLoader());
+        Object target = loader.define("fake.Fine", fineBytes()).getDeclaredConstructor().newInstance();
+        for (int i = 0; i < 2; i++) {
+            assertEquals("fine", bar.read(target));
+            assertNull(absent.read(target));
+        }
+        return new WeakReference<ClassLoader>(loader);
+    }
+
     public static class FineToo {
         public String bar() {
             return "fine";
@@ -331,6 +361,22 @@ public class DynClassLoadingUnitTest {
 
         for (int i = 0; i < 3; i++) {
             assertNull(dyn.get(partial, "size"));
+        }
+
+        assertEquals(warnings.toString(), 1, warnings.size());
+        assertTrue(warnings.get(0), warnings.get(0).contains("fake.Partial"));
+    }
+
+    @Test
+    public void testPathViewOfNoReadableSupertypeGivesTheOneWarningOfGet() throws Exception {
+        Object partial = newPartial(new RecordingClassLoader(getClass().getClassLoader(), "missing.Type"));
+        DynView<Object> size = dyn.pathView("size");
+        DynView<Object> label = dyn.pathView("label");
+
+        for (int i = 0; i < 3; i++) {
+            assertNull(size.of(partial));
+            assertNull(dyn.get(partial, "size"));
+            assertEquals("partial", label.of(partial));
         }
 
         assertEquals(warnings.toString(), 1, warnings.size());
@@ -588,7 +634,7 @@ public class DynClassLoadingUnitTest {
         return found;
     }
 
-    /** Class lookups by name found in the whole {@code com/jitlogic/zorka/core/dyn} directory and in ReflectionCache. */
+    /** Class lookups by name found in the whole {@code com/jitlogic/zorka/core/dyn} directory, in ReflectionCache, PerClass and AttrPath. */
     private static List<String> scanDynClasses() throws Exception {
         List<String> found = new ArrayList<String>();
 
@@ -608,6 +654,9 @@ public class DynClassLoadingUnitTest {
         Set<String> seen = new HashSet<String>();
         found.addAll(scanWithNested(ReflectionCache.class, seen));
         assertTrue("scan covers the nested classes of ReflectionCache: " + seen, seen.size() > 1);
+
+        found.addAll(scanWithNested(PerClass.class, seen));
+        found.addAll(scanWithNested(AttrPath.class, seen));
 
         seen.clear();
         found.addAll(scanWithNested(AttrCopyProcessor.class, seen));

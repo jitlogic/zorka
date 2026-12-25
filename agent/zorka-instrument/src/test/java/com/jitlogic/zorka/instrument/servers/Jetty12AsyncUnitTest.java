@@ -9,6 +9,7 @@ import org.junit.runners.Parameterized;
 
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Map;
 
 import static org.junit.Assert.*;
 
@@ -48,12 +49,16 @@ public class Jetty12AsyncUnitTest extends ServletAsyncContract {
         final Object state;
 
         Channel(AsyncRequest req) {
+            this(req, req.getResponse());
+        }
+
+        Channel(AsyncRequest req, Object response) {
             super(req);
             channel = f.instantiate(pkg + "ServletChannel", servlet(() -> {
                 if (body != null) {
                     body.run();
                 }
-            }), req, req.getResponse());
+            }), req, response);
             state = f.instantiate(pkg + "ServletChannelState", channel, req);
         }
 
@@ -117,6 +122,34 @@ public class Jetty12AsyncUnitTest extends ServletAsyncContract {
     @Override
     protected Exchange exchange(AsyncRequest req) {
         return new Channel(req);
+    }
+
+    @Test
+    public void requestAndResponseOfTheChannelGiveTheAttributes() throws Exception {
+        for (int i = 0; i < 3; i++) { // the first request resolves the getters, the next ones reuse them
+            f.clear();
+            Exchange x = exchange(new AsyncRequest("PUT", "/items/" + i, 201 + i));
+            x.dispatch(null);
+            x.terminal(null);
+
+            Map<String, Object> attrs = f.attrs(oneHttpSpan());
+            assertEquals("PUT", attrs.get("http.request.method"));
+            assertEquals("/items/" + i, attrs.get("url.path"));
+            assertEquals(String.valueOf(201 + i), attrs.get("http.response.status_code"));
+        }
+    }
+
+    @Test
+    public void channelWithoutAResponseKeepsItsSpan() throws Exception {
+        Channel x = new Channel(request("/noresponse"), null);
+        x.dispatch(null);
+        x.terminal(null);
+
+        Map<String, Object> attrs = f.attrs(oneHttpSpan());
+        assertEquals("GET", attrs.get("http.request.method"));
+        assertEquals("/noresponse", attrs.get("url.path"));
+        assertEquals(1L, calls(""));
+        assertEquals(0.0, active(), 0.0);
     }
 
     @Test

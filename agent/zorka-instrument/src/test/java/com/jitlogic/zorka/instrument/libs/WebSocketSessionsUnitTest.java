@@ -82,6 +82,11 @@ public class WebSocketSessionsUnitTest {
         public DynView<Object> fieldView(String name) {
             return obj -> null;
         }
+
+        @Override
+        public DynView<Object> pathView(String... path) {
+            return obj -> null;
+        }
     };
 
     @Test
@@ -141,6 +146,11 @@ public class WebSocketSessionsUnitTest {
 
             @Override
             public DynView<Object> fieldView(String name) {
+                return obj -> null;
+            }
+
+            @Override
+            public DynView<Object> pathView(String... path) {
                 return obj -> null;
             }
         };

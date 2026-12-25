@@ -50,7 +50,7 @@ public final class ObjectInspector {
     private static final Logger log = LoggerFactory.getLogger(ObjectInspector.class);
 
     /** Lookups of the static methods; warnings (inaccessible members) go to the log. */
-    private static final ReflectionCache CACHE = new ReflectionCache(new Consumer<String>() {
+    static final ReflectionCache CACHE = new ReflectionCache(new Consumer<String>() {
         @Override
         public void accept(String msg) {
             log.warn(msg);
@@ -361,7 +361,7 @@ public final class ObjectInspector {
      * @param method target method (method object), already accessible; null gives null
      * @return result of calling target method
      */
-    private static Object fetchViaMethod(Object obj, Method method) {
+    static Object fetchViaMethod(Object obj, Method method) {
         if (method != null) {
             try {
                 return method.invoke(Modifier.isStatic(method.getModifiers()) ? null : obj);
@@ -388,7 +388,17 @@ public final class ObjectInspector {
             if (!e.usable() && obj instanceof Class) {
                 e = fieldEntry(cache, (Class<?>) obj, name, reported);
             }
-            return e.usable() ? e.field().get(obj) : null;
+            return e.usable() ? fetchViaField(obj, e.field()) : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+
+    /** Value of the field (already accessible); null when it cannot be read. */
+    static Object fetchViaField(Object obj, Field field) {
+        try {
+            return field.get(obj);
         } catch (Exception e) {
             return null;
         }

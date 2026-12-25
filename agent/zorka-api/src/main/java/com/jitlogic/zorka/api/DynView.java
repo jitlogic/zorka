@@ -18,9 +18,10 @@
 package com.jitlogic.zorka.api;
 
 /**
- * A handle that reads application objects one way, made once by {@link Dyn#view} or {@link Dyn#fieldView} and kept in a
- * final field of a processor on a hot path. Safe for use by several threads. It remembers the class of the objects it
- * is given, without keeping that class or its class loader alive, so it is fastest when they are mostly of one class.
+ * A handle that reads application objects one way, made once by {@link Dyn#view}, {@link Dyn#fieldView} or
+ * {@link Dyn#pathView} and kept in a final field of a processor on a hot path. Safe for use by several threads. It
+ * remembers the class of the objects it is given, without keeping that class or its class loader alive, so it is fastest
+ * when they are mostly of one class.
  *
  * @param <T> what the handle answers with
  * @since 1.2
@@ -29,7 +30,7 @@ public interface DynView<T> {
 
     /**
      * @param obj application object
-     * @return its view, or the value of its field; {@code null} for a null {@code obj}
+     * @return its view, or the value of its field or path; {@code null} for a null {@code obj}
      */
     T of(Object obj);
 }

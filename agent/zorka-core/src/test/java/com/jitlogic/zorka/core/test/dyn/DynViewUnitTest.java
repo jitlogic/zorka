@@ -36,8 +36,8 @@ import java.util.concurrent.Future;
 import static org.junit.Assert.*;
 
 /**
- * Handles of {@code Dyn.view} and {@code Dyn.fieldView}: they answer as {@code as} and {@code field} do, whatever
- * classes come in turn.
+ * Handles of {@code Dyn.view}, {@code Dyn.fieldView} and {@code Dyn.pathView}: they answer as {@code as},
+ * {@code field} and {@code get} do, whatever classes come in turn.
  */
 public class DynViewUnitTest {
 
@@ -89,6 +89,22 @@ public class DynViewUnitTest {
 
     static class OtherTitled {
         private final Object title = 7;
+    }
+
+    public static class Shelf {
+        private final Object book;
+
+        Shelf(Object book) {
+            this.book = book;
+        }
+
+        public Object getBook() {
+            return book;
+        }
+
+        public Object getTorn() {
+            throw new IllegalStateException("torn");
+        }
     }
 
     private void assertWarnings(int expected) {
@@ -270,5 +286,43 @@ public class DynViewUnitTest {
         assertTrue(warnings.toString(), warnings.get(0).contains("absent"));
         assertNull(dyn.fieldView(null).of(new Dog()));
         assertWarnings(1);
+    }
+
+    // ---- pathView ---------------------------------------------------------------------------------------------
+
+    @Test
+    public void testPathViewFollowsThePath() {
+        DynView<Object> title = dyn.pathView("book", "title");
+
+        for (int i = 0; i < MANY; i++) {
+            assertEquals("t" + i, title.of(new Shelf(new Titled("t" + i)))); // a getter, then a field
+            assertEquals(7, title.of(new Shelf(new OtherTitled())));
+            assertEquals("map", title.of(new Shelf(Collections.singletonMap("title", "map"))));
+        }
+        assertWarnings(0);
+    }
+
+    @Test
+    public void testMissesOfAPathViewAreSilentAsOfGet() {
+        Object[] objects = {null, new Shelf(null), new Shelf(new Dog()), new Dog()};
+        for (String[] path : new String[][]{{"book", "title"}, {"absent"}, {"torn"}, {"torn", "title"}, {"absent()"}}) {
+            DynView<Object> view = dyn.pathView(path);
+            for (int i = 0; i < 3; i++) {
+                for (Object obj : objects) {
+                    assertEquals(dyn.get(obj, path), view.of(obj));
+                }
+            }
+        }
+        assertNull(dyn.pathView("book", "title").of(new Shelf(new Dog())));
+        assertWarnings(0);
+    }
+
+    @Test
+    public void testPathViewWithoutAPathGivesTheObject() {
+        Object obj = new Dog();
+
+        assertSame(obj, dyn.pathView().of(obj));
+        assertSame(obj, dyn.pathView((String[]) null).of(obj));
+        assertNull(dyn.pathView((String[]) null).of(null));
     }
 }

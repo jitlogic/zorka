@@ -16,7 +16,7 @@
  */
 package com.jitlogic.zorka.core.spy.plugins;
 
-import com.jitlogic.zorka.common.util.ObjectInspector;
+import com.jitlogic.zorka.common.util.AttrPath;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.api.SpyProcessor;
 import org.slf4j.Logger;
@@ -26,7 +26,7 @@ import java.util.Map;
 
 /**
  * Recursively fetches object attribute according to predefined attribute chain
- * using ObjectInspector.get() method.
+ * with the semantics of ObjectInspector.get().
  *
  * @author rafal.lewczuk@jitlogic.com
  */
@@ -53,6 +53,11 @@ public class GetterProcessor implements SpyProcessor {
     private Object[] attrChain;
 
     /**
+     * Reads the attribute chain
+     */
+    private final AttrPath path;
+
+    /**
      * Creates new getter processor.
      *
      * @param srcField  source field
@@ -63,12 +68,13 @@ public class GetterProcessor implements SpyProcessor {
         this.srcField = srcField;
         this.dstField = dstField;
         this.attrChain = attrChain;
+        this.path = AttrPath.of(attrChain);
     }
 
 
     @Override
     public Map<String, Object> process(Map<String, Object> record) {
-        Object val = ObjectInspector.get(record.get(srcField), attrChain);
+        Object val = path.read(record.get(srcField));
 
         if (log.isDebugEnabled()) {
             log.debug("Final result: '" + ZorkaUtil.castString(val) + "' stored to slot " + dstField);

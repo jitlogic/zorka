@@ -153,6 +153,41 @@ public class RecordTemplateUnitTest {
         assertEquals("<none>", t.render(rec()));
     }
 
+    public static class Ok {
+        public int getStatus() {
+            return 200;
+        }
+    }
+
+    public static class Failed {
+        private final String status = "500";
+
+        public Object getCause() {
+            return new Ok();
+        }
+    }
+
+    @Test
+    public void testOneTemplateOverReceiversOfDifferentClasses() {
+        String text = "${RESP.status}/${RESP.cause.status|ALT.status:none}";
+        RecordTemplate t = RecordTemplate.of(text);
+        Object[][] cases = {
+                {rec("RESP", new Ok()), "200/none"},
+                {rec("RESP", new Failed()), "500/200"},
+                {rec("RESP", ZorkaUtil.map("status", "404"), "ALT", new Failed()), "404/500"},
+                {rec("RESP", "text", "ALT", new Ok()), "null/200"},
+                {rec(), "null/none"},
+        };
+        for (int i = 0; i < 50; i++) {
+            for (Object[] c : cases) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> r = (Map<String, Object>) c[0];
+                assertEquals(c[1], t.render(r));
+                assertEquals(c[1], ObjectInspector.substitute(text, r));
+            }
+        }
+    }
+
     @Test
     public void testConstantAndSingleFieldAreNotCopied() {
         String constant = "messaging.system";

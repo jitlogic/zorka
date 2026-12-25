@@ -18,7 +18,9 @@ package com.jitlogic.zorka.core.dyn;
 
 import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.api.DynView;
+import com.jitlogic.zorka.common.util.AttrPath;
 import com.jitlogic.zorka.common.util.ObjectInspector;
+import com.jitlogic.zorka.common.util.PerClass;
 import com.jitlogic.zorka.common.util.ReflectionCache;
 import com.jitlogic.zorka.common.util.ThrowableUtil;
 import org.slf4j.Logger;
@@ -278,7 +280,7 @@ public final class DynImpl implements Dyn {
         FieldView(final String name) {
             super(new PerClass.Table<ReflectionCache.Entry>() {
                 @Override
-                ReflectionCache.Entry find(Class<?> receiver) {
+                protected ReflectionCache.Entry find(Class<?> receiver) {
                     return cache.instanceField(receiver, name);
                 }
             });
@@ -312,6 +314,21 @@ public final class DynImpl implements Dyn {
         } catch (Exception | LinkageError ex) {
             return null; // like a miss of ${...}: silent
         }
+    }
+
+    @Override
+    public DynView<Object> pathView(String... path) {
+        if (path == null) {
+            return obj -> obj; // as get
+        }
+        final AttrPath attrs = AttrPath.of(cache, (Object[]) path);
+        return obj -> {
+            try {
+                return attrs.read(obj);
+            } catch (Exception | LinkageError ex) {
+                return null; // as get
+            }
+        };
     }
 
     @Override
@@ -448,7 +465,7 @@ public final class DynImpl implements Dyn {
         }
 
         @Override
-        GlueFactory find(Class<?> receiver) {
+        protected GlueFactory find(Class<?> receiver) {
             if (glueMaker != null) {
                 try {
                     return glueMaker.build(DynImpl.this, iface, receiver);

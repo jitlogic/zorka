@@ -119,4 +119,13 @@ public interface Dyn {
      * @since 1.2
      */
     DynView<Object> fieldView(String name);
+
+    /**
+     * A handle for {@link #get} with one path: {@code pathView(path).of(obj)} answers as {@code get(obj, path)} does,
+     * silent about misses too.
+     *
+     * @param path path of fields, getters, map keys and indexes
+     * @since 1.2
+     */
+    DynView<Object> pathView(String... path);
 }

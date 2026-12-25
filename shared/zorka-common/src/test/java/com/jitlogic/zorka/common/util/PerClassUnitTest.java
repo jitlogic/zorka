@@ -16,7 +16,7 @@
 
 
 
-package com.jitlogic.zorka.core.dyn;
+package com.jitlogic.zorka.common.util;
 
 import org.junit.Test;
 
@@ -33,7 +33,7 @@ public class PerClassUnitTest {
         Names() {
             super(new PerClass.Table<String>() {
                 @Override
-                String find(Class<?> receiver) {
+                protected String find(Class<?> receiver) {
                     return receiver.getName();
                 }
             });

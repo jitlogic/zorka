@@ -29,9 +29,8 @@ next segment is one step on the value reached so far:
 * a segment that ends with `()` calls the method of that name (`size()`), a segment that starts with `.` reads the
   field of that name (`.value`).
 
-A missing key, member or `null` on the way gives `null`. An index out of range throws in `spy.get`, `spy.format` and
-`Tracer.formatAttr` (in an Extension Module it counts as an error of the Extension, which can trip it), while `Dyn.get`
-and `AttrCopy` give `null`. These lookups are cached for each class and member.
+A missing key or member, an index out of range or a `null` on the way gives `null`. These lookups are cached for each
+class and member.
 
 ```java
 spy.format("URI", "${REQ.requestURI}")
@@ -183,7 +182,7 @@ SampleRequest req = request.of(rec.get("REQ"));
 `of(obj)` answers as `as(Iface.class, obj)` does. The handle checks the interface when it is made, so a bad interface
 fails there, and it remembers the class of the last object, so it is fastest when the objects are mostly of one class.
 It is safe for use by several threads and does not keep an undeployed application in memory. `Dyn.fieldView(name)` is
-the same for `Dyn.field`. Handles exist since Extension API 1.2.
+the same for `Dyn.field`, and `Dyn.pathView(path...)` for `Dyn.get`: silent about misses. Handles exist since Extension API 1.2.
 
 Fallback: when no glue can be generated for a receiver class, `as` logs one warning ("Cannot generate glue ...,
 using a proxy") and returns a `java.lang.reflect.Proxy` that forwards each call through `Dyn.call`. The Module works,
@@ -198,7 +197,9 @@ more slowly. The interface stays the same.
 
 * Several calls on the same object: `Dyn.as`.
 
-* Code that runs for every request: a handle made once with `Dyn.view` (or `Dyn.fieldView` for a private field).
+* Code that runs for every request: a handle made once with `Dyn.view` (or `Dyn.fieldView` for a private
+  field, `Dyn.pathView` for a path). The paths of `spy.get`, `spy.format` and `Tracer.formatAttr` need none: they are
+  prepared when the processor is made.
 
 Whatever you choose, application objects are reached only through `Dyn`, paths and `AttrCopy`; a Module never casts
 to an application type, never uses `Class.forName` and never calls reflection of its own. See

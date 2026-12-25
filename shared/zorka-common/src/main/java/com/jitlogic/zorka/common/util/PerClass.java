@@ -15,20 +15,20 @@
  */
 
 
-package com.jitlogic.zorka.core.dyn;
+package com.jitlogic.zorka.common.util;
 
 import java.lang.ref.WeakReference;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * What Dyn found out about one receiver class, for one purpose. Kept alive by the {@link ClassValue} entry of that
+ * What was found out about one receiver class, for one purpose. Kept alive by the {@link ClassValue} entry of that
  * class only, so it goes away with the class; everything else refers to it through {@link #ref}.
  */
-final class PerClass<V> {
+public final class PerClass<V> {
 
-    final Class<?> receiver;
+    public final Class<?> receiver;
 
-    final V value;
+    public final V value;
 
     final WeakReference<PerClass<V>> ref;
 
@@ -39,9 +39,9 @@ final class PerClass<V> {
     }
 
     /** The {@link PerClass} of every receiver class, each made once. */
-    abstract static class Table<V> extends ClassValue<PerClass<V>> {
+    public abstract static class Table<V> extends ClassValue<PerClass<V>> {
 
-        abstract V find(Class<?> receiver);
+        protected abstract V find(Class<?> receiver);
 
         @Override
         protected final PerClass<V> computeValue(Class<?> receiver) {
@@ -57,7 +57,7 @@ final class PerClass<V> {
      * fields of {@link PerClass} are final, and a thread that sees the reference before its referent reads null, which
      * is a miss.</p>
      */
-    abstract static class Cached<V> {
+    public abstract static class Cached<V> {
 
         /**
          * After so many changes only one miss in {@link #MISSES_PER_CHANGE} changes the cached class while it is
@@ -75,18 +75,18 @@ final class PerClass<V> {
         /** Racy: a lost update only allows a few changes more. */
         private int changes;
 
-        Cached(Table<V> table) {
+        protected Cached(Table<V> table) {
             this.table = table;
         }
 
         /** The entry of {@code receiver} if it is the cached class, else null. */
-        final PerClass<V> cached(Class<?> receiver) {
+        protected final PerClass<V> cached(Class<?> receiver) {
             PerClass<V> p = last.get();
             return p != null && p.receiver == receiver ? p : null;
         }
 
         /** The entry of {@code receiver} after a miss of {@link #cached}. */
-        final PerClass<V> lookup(Class<?> receiver) {
+        protected final PerClass<V> lookup(Class<?> receiver) {
             PerClass<V> p = table.get(receiver);
             if (changes < MAX_CHANGES || last.get() == null
                     || ThreadLocalRandom.current().nextInt(MISSES_PER_CHANGE) == 0) {
