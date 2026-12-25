@@ -222,3 +222,9 @@ org.aspectj.weaver|ReferenceType|hasAnnotation|(Lorg/aspectj/weaver/UnresolvedTy
 org.aspectj.weaver.reflect|ReflectionBasedResolvedMemberImpl|hasAnnotation|(Lorg/aspectj/weaver/UnresolvedType;)Z
 org.aspectj.weaver.patterns|ExactAnnotationTypePattern|matches|(Lorg/aspectj/weaver/AnnotatedElement;[Lorg/aspectj/weaver/ResolvedType;)Lorg/aspectj/util/FuzzyBoolean;
 org.aspectj.weaver.patterns|ExactAnnotationTypePattern|matches|(Lorg/aspectj/weaver/AnnotatedElement;)Lorg/aspectj/util/FuzzyBoolean;
+org.aspectj.apache.bcel.classfile|AttributeUtils|getSourceFileAttribute|([Lorg/aspectj/apache/bcel/classfile/Attribute;)Lorg/aspectj/apache/bcel/classfile/SourceFile;
+org.aspectj.apache.bcel.classfile.annotation|AnnotationGen|addElementNameValuePair|(Lorg/aspectj/apache/bcel/classfile/annotation/NameValuePair;)V
+org.aspectj.apache.bcel.classfile.annotation|ElementValue|readElementValue|(Ljava/io/DataInputStream;Lorg/aspectj/apache/bcel/classfile/ConstantPool;)Lorg/aspectj/apache/bcel/classfile/annotation/ElementValue;
+org.aspectj.apache.bcel.util|ClassLoaderRepository$SoftHashMap|clear|()V
+org.aspectj.util|FuzzyBoolean$MaybeFuzzyBoolean|or|(Lorg/aspectj/util/FuzzyBoolean;)Lorg/aspectj/util/FuzzyBoolean;
+org.aspectj.weaver.patterns|AnnotationPointcut|fastMatch|(Lorg/aspectj/weaver/patterns/FastMatchInfo;)Lorg/aspectj/util/FuzzyBoolean;

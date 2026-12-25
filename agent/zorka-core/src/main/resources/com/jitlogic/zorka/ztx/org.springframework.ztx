@@ -2128,3 +2128,7 @@ org.springframework.asm|MethodWriter|visitMaxs|(II)V
 org.springframework.cglib.core|CodeEmitter|checkcast|(Lorg/springframework/asm/Type;)V
 org.springframework.cglib.core|CodeEmitter|getfield|(Ljava/lang/String;)V
 org.springframework.cglib.core|MethodInfoTransformer|transform|(Ljava/lang/Object;)Ljava/lang/Object;
+org.springframework.aop.aspectj.annotation|BeanFactoryAspectJAdvisorsBuilder|buildAspectJAdvisors|()Ljava/util/List;
+org.springframework.aop.framework.autoproxy|BeanFactoryAdvisorRetrievalHelper|findAdvisorBeans|()Ljava/util/List;
+org.springframework.core|MethodClassKey|compareTo|(Lorg/springframework/core/MethodClassKey;)I
+org.springframework.util|ReflectionUtils|doWithLocalFields|(Ljava/lang/Class;Lorg/springframework/util/ReflectionUtils$FieldCallback;)V
