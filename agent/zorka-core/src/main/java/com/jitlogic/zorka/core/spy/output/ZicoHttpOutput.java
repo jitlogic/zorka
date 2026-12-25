@@ -116,7 +116,8 @@ public abstract class ZicoHttpOutput extends ZorkaAsyncThread<SymbolicRecord> {
      * zico answers 401 when it does not know the session (it was restarted, or the session expired). It never sends 412,
      * which is handled alike.
      *
-     * @throws CborResendException for the first 401 of a record ({@link #sessionExpired}) and for every 412: a new
+     * @throws CborResendException for the first 401 of a record ({@link #sessionExpired}), when retries are configured
+     * ({@code retries > 0}; with none, the record is not sent again, so the 401 is an error), and for every 412: a new
      * session has to be started and the record sent again; {@code isRefused()} tells whether zico surely stored nothing
      * of the request, by the same rule as {@link RefusedException}. A second 401 of the same record is no expired session
      * (e.g. a proxy in front of zico that wants credentials) and throws as any other 4xx does: RefusedException, or
@@ -150,7 +151,7 @@ public abstract class ZicoHttpOutput extends ZorkaAsyncThread<SymbolicRecord> {
                     + ": " + new String(body, 0, bodyLength, Charset.defaultCharset()));
             }
             boolean refused = res.getStatus() >= 400 && res.getStatus() <= 500 && req.getSends() <= 1;
-            boolean firstUnauthorized = res.getStatus() == 401 && !sessionExpired;
+            boolean firstUnauthorized = res.getStatus() == 401 && !sessionExpired && retries > 0;
             if (firstUnauthorized) {
                 sessionExpired = true;
             }

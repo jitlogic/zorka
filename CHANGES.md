@@ -407,7 +407,8 @@ Zorka 3.0.0 (unreleased)
   through, together with the short Spans inside it; it showed only in the Call Tree there, and still does when a try
   ended without a clear answer (e.g. a read timeout), as zico may have stored the Span already;
 * the agent logs a session unknown to zico (HTTP 401, e.g. after a restart of zico) as one info line, no longer as an
-  error with a stack trace; a second 401 for the same record is still an error;
+  error with a stack trace; a second 401 for the same record, or any 401 with `tracer.net.http.retries = 0`, is still an
+  error;
 * the Call Tree shows an exception that passed through several calls as an error of the call that threw it (and of the calls
   that begin a Span it left), no longer of every other call on its way, and the number of errors of a Span no longer counts
   those other calls; a Span an exception left shows that exception, not one it caught before; this needs the 3.0 agent;

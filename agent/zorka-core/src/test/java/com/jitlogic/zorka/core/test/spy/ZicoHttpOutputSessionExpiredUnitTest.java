@@ -22,18 +22,17 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 
 /**
  * zico answers 401 when it does not know the session (it was restarted, or the session expired): for the first 401 of a
  * record the output throws {@link CborResendException} (not a generic runtime exception), and the trace outputs log it at
  * info level, without a stack trace, and send the record again. A later 401 of the same record is no expired session and
- * is logged as an error. zico never sends 412, which is handled as the first 401 is, every time.
+ * is logged as an error, and so is the first one when no retry is configured ({@code tracer.net.http.retries = 0}: the
+ * record is not sent again). zico never sends 412, which is handled as the first 401 is, every time.
  */
 public class ZicoHttpOutputSessionExpiredUnitTest {
 
@@ -199,6 +198,34 @@ public class ZicoHttpOutputSessionExpiredUnitTest {
         assertEquals("stack traces on info lines", 0, log.thrown(ZorkaLogLevel.INFO, "Session expired").size());
         assertEquals("error lines", 0, log.lines(ZorkaLogLevel.ERROR, "").size());
         assertEquals("trace requests", 2, traces.size());
+    }
+
+    private static void assertLoggedAsErrorOnly(MetricLogCapture log) {
+        assertEquals("info lines", 0, log.lines(ZorkaLogLevel.INFO, "Session expired").size());
+        assertEquals("error lines", 1, log.lines(ZorkaLogLevel.ERROR, "Error sending trace record").size());
+        assertEquals("stack traces on error lines", 1,
+                log.thrown(ZorkaLogLevel.ERROR, "Error sending trace record").size());
+    }
+
+    @Test
+    public void ltraceOutputLogsA401WithoutRetriesAsAnError() throws Exception {
+        SymbolRegistry reg = new SymbolRegistry();
+        LTraceHttpOutput output = new LTraceHttpOutput(new ZorkaConfig(new Properties()), conf(0), reg,
+                replying(401, 1));
+        try (MetricLogCapture log = new MetricLogCapture()) {
+            output.submit(trace(reg));
+            assertLoggedAsErrorOnly(log);
+        }
+    }
+
+    @Test
+    public void straceOutputLogsA401WithoutRetriesAsAnError() throws Exception {
+        STraceHttpOutput output = new STraceHttpOutput(new ZorkaConfig(new Properties()), conf(0), new SymbolRegistry(),
+                replying(401, 1));
+        try (MetricLogCapture log = new MetricLogCapture()) {
+            output.submit(new STraceBufChunk(0));
+            assertLoggedAsErrorOnly(log);
+        }
     }
 
     @Test
