@@ -81,7 +81,7 @@ runs inside `commit` or `executeBatch`.
 
 - Metric `db.client.operation.duration` (seconds, per operation; shared with LDAP and the data stores): Prometheus `db_client_operation_duration_seconds` with labels `db_system_name`, `db_namespace` (absent when longer than 64 characters), `db_operation_name`, `server_address` and `error_type` for failed calls; `db_collection_name` is not set for SQL.
 - Its Zabbix keys: `db.client.calls[{system},{namespace},{operation},,{server}]`, `db.client.errors`, `db.client.time`, `db.client.max`, `db.client.avg1`, `db.client.avg5`, `db.client.avg15` and `db.client.threads` with the same arguments, and `db.client.discovery[]`, LLD macros `{#DB_SYSTEM_NAME}`, `{#DB_NAMESPACE}`, `{#DB_OPERATION_NAME}`, `{#DB_COLLECTION_NAME}`, `{#SERVER_ADDRESS}`; missing trailing arguments mean any, for example `db.client.calls[postgresql,shop]`. `db.client.threads` is not measured for this group and reads 0.
-- Metric `zorka.tag.duration` (only with `sql.tags = yes`): labels `zorka_tag_group` (`sql`) and `zorka_tag`; Zabbix keys `zorka.tag.calls[sql,{tag}]` and the other `zorka.tag.*` keys.
+- Metric `zorka.tag.duration` (only with `sql.tags = yes`): labels `zorka_tag_group` (`sql`) and `zorka_tag`; Zabbix keys `zorka.tag.calls[sql,{tag}]` and the other `zorka.tag.*` keys. `zorka.tag.threads` is not measured for this group and reads 0.
 
 ## Template
 
