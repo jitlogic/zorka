@@ -4,3 +4,5 @@ spring:
 
 orders:
   report-interval: 60000
+  # milliseconds that storing or finding an order takes, to stand in for a database
+  storage-delay: 0

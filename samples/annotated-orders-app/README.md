@@ -26,7 +26,8 @@ tracer.max.trace.records = 100000
 tracer.distributed = yes
 ```
 
-The report job runs every minute; add `--orders.report-interval=1000` after the jar to see it every second.
+The report job runs every minute; add `--orders.report-interval=1000` after the jar to see it every second. Orders are
+kept in memory; `--orders.storage-delay=5` makes storing and finding one take 5 ms, as a database would.
 
 - Traces are in [zico](../../docs/install/monitor/zico3.md), which has to run at `http://127.0.0.1:8640`, where the agent
   sends them by default.

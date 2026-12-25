@@ -1992,6 +1992,8 @@ org.apache.coyote|AbstractProcessor|recycle|()V
 org.apache.tomcat.util.net|NioEndpoint$PollerEvent|reset|(Lorg/apache/tomcat/util/net/NioEndpoint$NioSocketWrapper;I)V
 org.apache.tomcat.util.net|SocketWrapperBase|takeCurrentProcessor|()Ljava/lang/Object;
 org.apache.tomcat.util.threads|TaskQueue|poll|(JLjava/util/concurrent/TimeUnit;)Ljava/lang/Object;
+org.apache.tomcat.util.threads|TaskQueue|take|()Ljava/lang/Object;
+org.apache.tomcat.util.threads|TaskQueue|take|()Ljava/lang/Runnable;
 org.apache.tomcat.util.threads|ThreadPoolExecutor$Worker|lock|()V
 org.apache.tomcat.util.threads|ThreadPoolExecutor$Worker|unlock|()V
 org.apache.tomcat.util.net|NioEndpoint$Poller|add|(Lorg/apache/tomcat/util/net/NioEndpoint$NioSocketWrapper;I)V
