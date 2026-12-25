@@ -105,7 +105,7 @@ class ResentNestedSpanTest extends LocalTracerSupport {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {401, 429, 500})
+    @ValueSource(ints = {401, 412, 429, 500})
     void spanStoredBeforeTheConnectionWasCutIsNotStoredAgainWhenTheClientsResendIsRefused(int status) {
         replies.addAll(List.of(STORE_AND_CUT, status, status));
 

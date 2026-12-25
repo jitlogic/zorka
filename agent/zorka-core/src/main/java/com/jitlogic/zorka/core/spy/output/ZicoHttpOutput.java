@@ -16,6 +16,7 @@
 
 package com.jitlogic.zorka.core.spy.output;
 
+import com.jitlogic.zorka.common.cbor.CborResendException;
 import com.jitlogic.zorka.common.http.HttpException;
 import com.jitlogic.zorka.common.http.HttpHandler;
 import com.jitlogic.zorka.common.http.HttpMessage;
@@ -109,6 +110,8 @@ public abstract class ZicoHttpOutput extends ZorkaAsyncThread<SymbolicRecord> {
     /**
      * Sends one request.
      *
+     * @throws CborResendException for 412: zico's session has expired; {@code isRefused()} tells whether zico surely
+     * stored nothing of the request, by the same rule as {@link RefusedException}
      * @throws RefusedException when nothing was sent (no connection), or when the request was sent once and the reply is
      * one that zico gives only when it stored nothing: 4xx, and 500 (the store failed, and it stores all Spans of a
      * chunk or none). Any other 5xx is that of a proxy, which may have lost zico's own reply. After a request that the
@@ -137,8 +140,11 @@ public abstract class ZicoHttpOutput extends ZorkaAsyncThread<SymbolicRecord> {
                 log.trace("ERROR at send(): uri=" + uri + ", status=" + res.getStatus() + ", data=" + ZorkaUtil.hex(body, bodyLength)
                     + ": " + new String(body, 0, bodyLength, Charset.defaultCharset()));
             }
-            String msg = res.getStatus() == 412 ? "Resend." : "Server error: " + res.getStatus() + " " + uri;
             boolean refused = res.getStatus() >= 400 && res.getStatus() <= 500 && req.getSends() <= 1;
+            if (res.getStatus() == 412) {
+                throw new CborResendException("Resend.", refused);
+            }
+            String msg = "Server error: " + res.getStatus() + " " + uri;
             throw refused ? new RefusedException(msg, null) : new ZorkaRuntimeException(msg);
         }
     }

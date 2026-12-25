@@ -16,5 +16,25 @@
 
 package com.jitlogic.zorka.common.cbor;
 
+/**
+ * zico answered that the session has expired (HTTP 412): the request must be sent again, after a new session is started.
+ */
 public class CborResendException extends RuntimeException {
+
+    private final boolean refused;
+
+    /**
+     * @param msg the message
+     * @param refused true when zico has surely not stored what the request held: the request was sent once and the reply
+     *                says nothing was stored
+     */
+    public CborResendException(String msg, boolean refused) {
+        super(msg);
+        this.refused = refused;
+    }
+
+    /** @return true when zico has surely not stored what the request held */
+    public boolean isRefused() {
+        return refused;
+    }
 }

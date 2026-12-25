@@ -271,6 +271,7 @@ public class LTraceHttpOutput extends ZicoHttpOutput {
                 return true;
 
             } catch (CborResendException e) {
+                maybeStored |= sendingTrace && !e.isRefused();
                 log.info("Session expired. Reauthenticating ...");
                 resetState();
             } catch (Exception e) {
