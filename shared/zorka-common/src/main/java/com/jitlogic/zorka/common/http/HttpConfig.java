@@ -105,16 +105,16 @@ public class HttpConfig {
     }
 
     /**
-     * @return milliseconds one read from the server may block, and writing one request may take, 0 = no limit; used by
-     * {@link HttpClient} only
+     * @return milliseconds one read from the server may block, and writing one request, or closing a TLS connection,
+     * may take, 0 = no limit; used by {@link HttpClient} only
      */
     public int getReadTimeout() {
         return readTimeout;
     }
 
     /**
-     * @param readTimeout milliseconds one read from the server may block, and writing one request may take, 0 = no limit;
-     * used by {@link HttpClient} only
+     * @param readTimeout milliseconds one read from the server may block, and writing one request, or closing a TLS
+     * connection, may take, 0 = no limit; used by {@link HttpClient} only
      */
     public void setReadTimeout(int readTimeout) {
         this.readTimeout = readTimeout;

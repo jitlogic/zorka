@@ -169,10 +169,19 @@ public class HttpClient implements HttpHandler, Closeable {
     }
 
 
+    /** Closes the connection; over TLS with {@code close_notify}, unless writing that takes longer than the read timeout. */
     @Override
     public void close() {
-        ZorkaUtil.close(socket); // closes the TCP socket too
-        ZorkaUtil.close(tcp);    // there is no other if TLS could not be put on it
+        if (socket != tcp) {
+            // TLS: closing it writes close_notify, which blocks while the server does not read.
+            try {
+                WriteTimeout.limit(tcp, config.getReadTimeout(), () -> ZorkaUtil.close(socket));
+            } catch (IOException e) {
+                // Not passed on: handle() closes after a complete answer, which is to be returned.
+                log.debug("Closed the connection to {}:{} without close_notify", addr, port, e);
+            }
+        }
+        ZorkaUtil.close(tcp); // all there is without TLS, or if TLS could not be put on it
         socket = null;
         tcp = null;
         output = null;
