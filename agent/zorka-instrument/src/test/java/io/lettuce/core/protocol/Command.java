@@ -8,6 +8,7 @@ public class Command implements RedisCommand {
     private final ProtocolKeyword type;
     private final CommandOutput output = new CommandOutput();
     private final String[] args;
+    private volatile boolean done;
 
     public Command(ProtocolKeyword type, String... args) {
         this.type = type;
@@ -25,15 +26,23 @@ public class Command implements RedisCommand {
 
     @Override
     public void complete() {
+        done = true;
     }
 
     @Override
     public boolean completeExceptionally(Throwable t) {
+        done = true;
         return true;
     }
 
     @Override
     public void cancel() {
+        done = true;
+    }
+
+    @Override
+    public boolean isDone() {
+        return done;
     }
 
     @Override

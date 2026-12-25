@@ -31,6 +31,8 @@ public final class RedisViews {
         Keyword getType();
 
         Output getOutput();
+
+        boolean isDone();
     }
 
     /** Lettuce {@code ProtocolKeyword}. */

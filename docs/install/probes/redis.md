@@ -42,6 +42,7 @@ and send no command.
 - Probe `LETTUCE_CONNECT`: hooks the private `io.lettuce.core.RedisClient#connectStatefulAsync`; keeps the host and port of the connection.
 - Probes `LETTUCE_DISPATCH` and `LETTUCE_DISPATCH_ALL`: hook `io.lettuce.core.RedisChannelHandler#dispatch` of one command and of a collection, and the same methods of its subclasses; begin one Span per command. Only the outermost call counts (re-entry guard `redis`). The sync, async and reactive APIs, Pub/Sub connections and the `LettuceConnection` of Spring Data Redis all go through them.
 - Probes `LETTUCE_COMPLETE` and `LETTUCE_COMPLETE_ERROR`: hook `complete`, `cancel` and `completeExceptionally` of every `io.lettuce.core.protocol.RedisCommand`; end the Span and count the command, with the error reply or the client's exception. Only the first end of a command counts.
+- Probe `LETTUCE_CANCEL_REACTIVE`: hooks `cancel` of `io.lettuce.core.RedisPublisher$RedisSubscription`, the subscription of the reactive API; ends the Span and counts the command, because this cancel does not reach the command the Span belongs to.
 - Probe `JEDIS_COMMAND`: hooks the public `redis.clients.jedis.Connection#executeCommand`, through which `Jedis`, `UnifiedJedis`, `JedisPooled` and `RedisClient` send their commands.
 - Probe `JEDIS_DIRECT`: hooks the methods of `redis.clients.jedis.Jedis` that send by themselves: `ping`, `select`, `publish`, `watch`, `unwatch`, `flushDB`, `flushAll`, `dbSize`, `info` and `echo`.
 - Probe `JEDIS_TX`: hooks `exec` and `discard` of `redis.clients.jedis.Transaction` and `TransactionBase`: one Span for the transaction.
@@ -93,7 +94,7 @@ and send no command.
 - No `db.namespace` for Jedis: a connection does not keep its database index.
 - Lettuce cluster connections have neither `server.address` nor `db.namespace`. Master/replica and Sentinel connections have no `server.address` and `server.port`. A data connection that `RedisClient` makes through Sentinel keeps the `db.namespace` of its URI. A master/replica connection (`MasterReplica`, `readFrom` in Spring Data Redis) has no `db.namespace`, in Spans and metrics, also with Sentinel and after a `SELECT`, because each of its nodes has a connection, and a database, of its own. The pipeline Span of Spring Data Redis has no `server.address`.
 - Lettuce commands beyond `tracer.async.max` open ones, as in a very wide pipeline, are neither traced nor counted. A command without reply for `tracer.async.timeout` loses its Span.
-- A Lettuce command that is cancelled is counted without `error.type`.
+- A Lettuce command that is cancelled is counted without `error.type`, also a sync call that times out (the client cancels its command) and a reactive command that is timed out or cancelled by its subscriber (also by an operator such as `take(1)`); its Span ends at the cancel.
 - A Lettuce command that a reactive error handler (a fallback, `retry()`) sends while the client is still refusing another one in the same call (connection closed, request queue full, disconnected with commands rejected) is neither traced nor counted.
 - A Jedis pool that checks its idle connections makes a `PING` Span for each check.
 - A stream listener given as a lambda or a method reference has no Span: the JVM does not let an agent instrument its class.

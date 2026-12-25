@@ -43,7 +43,7 @@ public class RedisFaultUnitTest extends RedisTestBase {
                 own.add(sdef);
             }
         }
-        assertEquals(15, own.size());
+        assertEquals(16, own.size());
         stopAgent();
 
         start("redis.instrument", "no");
@@ -66,6 +66,9 @@ public class RedisFaultUnitTest extends RedisTestBase {
         app.call(LETTUCE, "dispatchAll", connection, Arrays.asList(app.call(LETTUCE, "command", "SET")));
         app.call(LETTUCE, "cancel", connection, 1);
         app.call(LETTUCE, "fail", connection, 1, new IllegalStateException("closed"));
+        Object subscription = app.call(LETTUCE, "subscription", "GET");
+        app.call(LETTUCE, "subscribe", connection, subscription);
+        app.call(LETTUCE, "cancelSubscription", subscription);
 
         Object jedis = app.call(JEDIS, "jedis", "cache-2", 6381);
         assertEquals("OK", app.call(JEDIS, "execute", jedis, "object", "GET"));

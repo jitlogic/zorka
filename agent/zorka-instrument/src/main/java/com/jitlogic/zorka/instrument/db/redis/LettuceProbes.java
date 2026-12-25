@@ -52,6 +52,8 @@ import java.util.Map;
  *   <li>{@code LETTUCE_COMPLETE}: {@code complete} and {@code cancel} of every command class. An error reply ends a
  *       command through {@code complete}, with the error in its output.</li>
  *   <li>{@code LETTUCE_COMPLETE_ERROR}: {@code completeExceptionally}, the client's own failures.</li>
+ *   <li>{@code LETTUCE_CANCEL_REACTIVE}: {@code cancel} of a reactive subscription. It cancels only the inner
+ *       command, which is no key: ends the Span of the wrapper that was dispatched.</li>
  * </ul>
  *
  * <p>The completion Probes have no guard: a completion may run inside another command's dispatch. Only the first end
@@ -109,7 +111,7 @@ final class LettuceProbes {
     }
 
     void register(ProbeGroup group) {
-        group.add(connect(), dispatch(), dispatchAll(), complete(), completeError());
+        group.add(connect(), dispatch(), dispatchAll(), complete(), completeError(), cancelReactive());
     }
 
     private SpyDefinition connect() {
@@ -160,6 +162,21 @@ final class LettuceProbes {
             .onEnter(spy.fetchArg(THIS, 0), spy.fetchArg(ERR, 1), failedCommand());
     }
 
+    private SpyDefinition cancelReactive() {
+        return spy.instrument("LETTUCE_CANCEL_REACTIVE")
+            .include(spy.byMethod(0, CORE + "RedisPublisher$RedisSubscription", "cancel", null, Spy.SM_NOARGS))
+            .onEnter(spy.fetchArg(THIS, 0))
+            // at return the command is done, so a hand-on at the same time begins no second Span
+            .onReturn(cancelledSubscription());
+    }
+
+    private SpyProcessor cancelledSubscription() {
+        return rec -> {
+            end(dyn.field(rec.get(THIS), "subscriptionCommand"), null, null, null);
+            return rec;
+        };
+    }
+
     private SpyProcessor connected() {
         return rec -> {
             RedisViews.RedisUri uri = dyn.as(RedisViews.RedisUri.class, rec.get(URI));
@@ -208,11 +225,16 @@ final class LettuceProbes {
             || tracer.asyncSpanGet(command, DbMetrics.OPERATION) != null) {
             return;
         }
+        // a command cancelled or timed out before this hand-on: the client writes it no more, so nothing would end
+        // the Span
+        RedisViews.LettuceCommand view = dyn.as(RedisViews.LettuceCommand.class, command);
+        if (view.isDone()) {
+            return;
+        }
         tracer.asyncSpanBegin(TraceTypes.DB, command);
         rec.put(KEY, command);
         agentAttrs.process(rec);
         tracer.asyncSpanAttr(command, DbMetrics.SYSTEM, DbSystems.REDIS);
-        RedisViews.LettuceCommand view = dyn.as(RedisViews.LettuceCommand.class, command);
         RedisViews.Keyword type = view.getType();
         tracer.asyncSpanAttr(command, DbMetrics.OPERATION, RedisCalls.operation(type != null ? type.name() : null));
         Server server = servers.get(connection);

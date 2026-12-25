@@ -169,6 +169,97 @@ public class LettuceProbesUnitTest extends RedisTestBase {
     }
 
     @Test
+    public void aCommandCancelledBeforeItsNodeConnectsIsOneSpan() {
+        start();
+        Object connection = call("masterReplica");
+        Object node = connect();
+        Object command = send(connection, "GET");
+        call("cancelFuture", command);
+        call("handOn", connection, 0, node);
+
+        assertNull(attr(only(), "error.type"));
+        assertEquals(calls("[redis, null, GET, null, null]", 1), series());
+        assertEquals("open Spans", 0, openSpans());
+        assertNoSpyErrors();
+    }
+
+    @Test
+    public void aCommandTimedOutBeforeItsNodeConnectsIsOneSpan() {
+        start();
+        Object connection = call("masterReplica");
+        Object node = connect();
+        send(connection, "GET");
+        String timeout = "io.lettuce.core.RedisCommandTimeoutException";
+        call("fail", connection, 0, newError(timeout, "Command timed out"));
+        call("handOn", connection, 0, node);
+
+        assertEquals(timeout, attr(only(), "error.type"));
+        assertEquals(calls("[redis, null, GET, null, null] " + timeout, 1), series());
+        assertEquals("open Spans", 0, openSpans());
+        assertNoSpyErrors();
+    }
+
+    @Test
+    public void aCancelledCommandOfAHandedOnCollectionIsOneSpan() {
+        start();
+        Object connection = call("masterReplica");
+        Object node = connect();
+        Object cancelled = call("command", "SET");
+        call("dispatchAll", connection, Arrays.asList(cancelled, call("command", "GET")));
+        call("cancelFuture", cancelled);
+        call("handOnAll", connection, node);
+        call("reply", node, 1);
+
+        assertEquals(2, spans().size());
+        assertEquals(calls("[redis, null, SET, null, null]", 1, "[redis, null, GET, null, null]", 1), series());
+        assertEquals("open Spans", 0, openSpans());
+        assertNoSpyErrors();
+    }
+
+    @Test
+    public void aReactiveCommandCancelledBeforeItsNodeConnectsIsOneSpan() {
+        reactiveCancelBeforeTheHandOn(false);
+    }
+
+    @Test
+    public void aTracedReactiveCommandCancelledBeforeItsNodeConnectsIsOneSpan() {
+        reactiveCancelBeforeTheHandOn(true);
+    }
+
+    private void reactiveCancelBeforeTheHandOn(boolean tracing) {
+        start();
+        Object connection = call("masterReplica");
+        if (tracing) {
+            call("tracing", connection);
+        }
+        Object node = connect();
+        Object subscription = call("subscription", "GET");
+        call("subscribe", connection, subscription);
+        call("cancelSubscription", subscription);
+        call("handOn", connection, 0, node);
+
+        assertNull(attr(only(), "error.type"));
+        assertEquals(calls("[redis, null, GET, null, null]", 1), series());
+        assertEquals("open Spans", 0, openSpans());
+        assertNoSpyErrors();
+    }
+
+    @Test
+    public void aReactiveCancelAfterTheReplyCountsNothing() {
+        start();
+        Object connection = connect();
+        Object subscription = call("subscription", "GET");
+        call("subscribe", connection, subscription);
+        call("reply", connection, 0);
+        call("cancelSubscription", subscription);
+
+        assertFalse(isError(only()));
+        assertEquals(calls("[redis, 2, GET, null, cache-1]", 1), series());
+        assertEquals("open Spans", 0, openSpans());
+        assertNoSpyErrors();
+    }
+
+    @Test
     public void anErrorReplyThatEndsThroughCompleteIsAnError() {
         start();
         Object connection = connect();

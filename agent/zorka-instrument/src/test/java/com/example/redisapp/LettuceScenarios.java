@@ -2,6 +2,7 @@ package com.example.redisapp;
 
 import io.lettuce.core.RedisChannelHandler;
 import io.lettuce.core.RedisClient;
+import io.lettuce.core.RedisPublisher;
 import io.lettuce.core.RedisURI;
 import io.lettuce.core.StatefulRedisConnectionImpl;
 import io.lettuce.core.cluster.StatefulRedisClusterConnectionImpl;
@@ -93,6 +94,20 @@ public final class LettuceScenarios {
     /** The API-level command of the reactive API: a wrapper. */
     public static Object reactive(String keyword) {
         return new CommandWrapper(new Command(CommandType.valueOf(keyword), KEY, VALUE));
+    }
+
+    /** A subscription of the reactive API, nothing dispatched yet. */
+    public static Object subscription(String keyword) {
+        return new RedisPublisher.RedisSubscription(new Command(CommandType.valueOf(keyword), KEY, VALUE));
+    }
+
+    public static void subscribe(Object connection, Object subscription) {
+        dispatch(connection, ((RedisPublisher.RedisSubscription) subscription).getSubscriptionCommand());
+    }
+
+    /** The subscriber cancels, as a timeout of the application does. */
+    public static void cancelSubscription(Object subscription) {
+        ((RedisPublisher.RedisSubscription) subscription).cancel();
     }
 
     public static Object dispatch(Object connection, Object command) {

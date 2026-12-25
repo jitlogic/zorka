@@ -32,6 +32,11 @@ public class CommandWrapper implements RedisCommand {
     }
 
     @Override
+    public boolean isDone() {
+        return command.isDone();
+    }
+
+    @Override
     public ProtocolKeyword getType() {
         return command.getType();
     }

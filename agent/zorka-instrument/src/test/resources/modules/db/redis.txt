@@ -91,6 +91,14 @@ sdef JEDIS_TX probe ENTER SpyTimeProbe(T1)
 sdef JEDIS_TX probe ERROR SpyReturnProbe(ERR)
 sdef JEDIS_TX probe ERROR SpyTimeProbe(T2)
 sdef JEDIS_TX probe RETURN SpyTimeProbe(T2)
+sdef LETTUCE_CANCEL_REACTIVE chain RETURN: custom
+sdef LETTUCE_CANCEL_REACTIVE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
+sdef LETTUCE_CANCEL_REACTIVE group redis
+sdef LETTUCE_CANCEL_REACTIVE match 500: io.lettuce.core.RedisPublisher$RedisSubscription/cancel  ()**, [a=0x0000,f=0x0019]
+sdef LETTUCE_CANCEL_REACTIVE probe ENTER SpyArgProbe(THIS, 0)
+sdef LETTUCE_CANCEL_REACTIVE probe ENTER SpyTimeProbe(T1)
+sdef LETTUCE_CANCEL_REACTIVE probe ERROR SpyTimeProbe(T2)
+sdef LETTUCE_CANCEL_REACTIVE probe RETURN SpyTimeProbe(T2)
 sdef LETTUCE_COMPLETE chain ENTER: GetterProcessor{attrChain=["methodName"], dstField="METHOD", srcField=".CTX"} | custom
 sdef LETTUCE_COMPLETE chain SUBMIT: TimeDiffProcessor{rslt="T", tstart="T1", tstop="T2"}
 sdef LETTUCE_COMPLETE group redis

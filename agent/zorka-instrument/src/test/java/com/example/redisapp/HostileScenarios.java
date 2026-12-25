@@ -30,6 +30,11 @@ public final class HostileScenarios {
             public CommandOutput getOutput() {
                 throw new IllegalStateException("output");
             }
+
+            @Override
+            public boolean isDone() {
+                throw new IllegalStateException("done");
+            }
         };
     }
 

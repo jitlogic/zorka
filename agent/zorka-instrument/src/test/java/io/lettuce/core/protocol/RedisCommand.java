@@ -12,5 +12,8 @@ public interface RedisCommand {
 
     void cancel();
 
+    /** Completed, failed or cancelled: the client writes such a command no more. */
+    boolean isDone();
+
     ProtocolKeyword getType();
 }

@@ -9,6 +9,7 @@ import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.core.metrics.CallCell;
 import com.jitlogic.zorka.core.metrics.Series;
 import com.jitlogic.zorka.core.metrics.StoredMetric;
+import com.jitlogic.zorka.core.spy.ltracer.LTracer;
 import com.jitlogic.zorka.core.spy.MainSubmitter;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
 import com.jitlogic.zorka.instrument.test.support.TransformingLoader;
@@ -99,6 +100,11 @@ public abstract class RedisTestBase {
         for (int i = 0; i < r.numChildren(); i++) {
             collect(r.getChild(i), r.getMarker(), into);
         }
+    }
+
+    /** Async Spans begun and not ended; they are in no {@link #spans()}. */
+    protected int openSpans() {
+        return ((LTracer) f.agent().getTracer()).getAsyncTable().size();
     }
 
     protected TraceRecord only() {
