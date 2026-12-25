@@ -106,7 +106,7 @@ final class TaskProbes {
                         return rec;
                     }) : null)
             .onError(spy.fetchError(ERR), (SpyProcessor) rec -> {
-                if (open.take(rec.get(THIS)) != null) {
+                if (open.remove(rec.get(THIS)) != null) {
                     tracer.asyncSpanEnd(rec.get(THIS), rec.get(ERR));
                 }
                 return rec;
@@ -120,7 +120,7 @@ final class TaskProbes {
             Object task = rec.get(THIS);
             Object thrown = rec.get(ERR);
             boolean ended = Boolean.FALSE.equals(rec.get(FIN0)) && Boolean.TRUE.equals(dyn.get(task, "finished"));
-            if ((ended || thrown != null) && open.take(task) != null) {
+            if ((ended || thrown != null) && open.remove(task) != null) {
                 end(duration, task, thrown);
             }
             return rec;

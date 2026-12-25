@@ -96,29 +96,14 @@ public class WeakIdentityMapUnitTest {
     }
 
     @Test
-    public void takeRemovesAndReturnsTheValueOnce() {
-        WeakIdentityMap<String> map = new WeakIdentityMap<String>(1);
-        String a = new String("k");
-        map.put(a, "A");
-        assertNull(map.take(new String("k")));
-        assertNull(map.take(null));
-        assertEquals("A", map.take(a));
-        assertNull(map.take(a));
-        assertNull(map.get(a));
-        assertEquals(0, map.size());
-        map.put(new Object(), "B");
-        assertEquals("the place is free again", 1, map.size());
-    }
-
-    @Test
-    public void aTakenKeyCollectedLaterIsNotCountedTwice() throws Exception {
+    public void aRemovedKeyCollectedLaterIsNotCountedTwice() throws Exception {
         WeakIdentityMap<String> map = new WeakIdentityMap<String>(1000);
         List<WeakReference<Object>> refs = new ArrayList<WeakReference<Object>>();
         for (int i = 0; i < 100; i++) {
             Object k = new Object();
             refs.add(new WeakReference<Object>(k));
             map.put(k, "v");
-            assertEquals("v", map.take(k));
+            assertEquals("v", map.remove(k));
         }
         Object live = new Object();
         long deadline = System.nanoTime() + 5000000000L;
@@ -181,15 +166,18 @@ public class WeakIdentityMapUnitTest {
     @Test
     public void removeGivesTheValueOnce() {
         WeakIdentityMap<String> map = new WeakIdentityMap<String>(1);
-        Object key = new Object(), other = new Object();
+        String key = new String("k");
+        Object other = new Object();
         map.put(key, "a");
         assertNull(map.remove(other));
+        assertNull(map.remove(new String("k")));
         assertNull(map.remove(null));
         assertEquals("a", map.remove(key));
         assertNull(map.remove(key));
         assertNull(map.get(key));
         assertEquals(0, map.size());
         map.put(other, "b");
+        assertEquals(1, map.size());
         assertEquals("the room is free again", "b", map.get(other));
     }
 }

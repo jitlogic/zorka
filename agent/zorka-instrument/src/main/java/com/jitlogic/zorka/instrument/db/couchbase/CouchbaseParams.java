@@ -105,7 +105,7 @@ final class CouchbaseParams {
     Map<String, Object> attributes(Map<String, Object> rec) {
         try {
             Object request = rec.get(REQ);
-            DbParams.Values values = held.take(request);
+            DbParams.Values values = held.remove(request);
             if (values != null) {
                 values.forEach((name, value) -> tracer.asyncSpanAttr(request, name, value));
             }

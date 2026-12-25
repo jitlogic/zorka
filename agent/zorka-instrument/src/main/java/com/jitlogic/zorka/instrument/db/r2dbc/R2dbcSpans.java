@@ -749,14 +749,14 @@ final class R2dbcSpans {
 
     /** Forgets a request that is over, with all that was known for it alone. @return its link, or null */
     private Link finished(Object request) {
-        Link link = links.take(request);
+        Link link = links.remove(request);
         if (link != null) {
             WeakReference<Object> ref;
             while ((ref = link.transients.poll()) != null) {
                 Object obj = ref.get();
-                links.take(obj);
+                links.remove(obj);
                 if (link.execution.deferred) {
-                    executions.take(obj);
+                    executions.remove(obj);
                 }
             }
         }
