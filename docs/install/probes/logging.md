@@ -39,7 +39,7 @@ in `modules`, for example `modules = init, logging`.
 
 ## Metrics
 
-- Metric `logging.events` (a counter of events), label `logging.level`: Prometheus `logging_events_total`; Zabbix keys `logging.events.count[<level>]`, `logging.events.count[]` for all levels, and `logging.events.discovery` (macro `{#LEVEL}`), which the template does not use.
+- Metric `logging.events` (a counter of events), label `logging.level`: Prometheus `logging_events_total`; Zabbix keys `logging.events.count[<level>]`, `logging.events.count[]` for all levels, and the statistic `discovery` of the family (macro `{#LEVEL}`), which the template does not use.
 - A level has a series from its first event.
 
 ## Template
