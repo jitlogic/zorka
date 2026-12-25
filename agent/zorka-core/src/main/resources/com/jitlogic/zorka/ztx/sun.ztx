@@ -628,3 +628,6 @@ sun.management|MemoryUsageCompositeData|getUsed|(Ljavax/management/openmbean/Com
 sun.management|MemoryUsageCompositeData|toCompositeData|(Ljava/lang/management/MemoryUsage;)Ljavax/management/openmbean/CompositeData;
 sun.management|MemoryUsageCompositeData|validateCompositeData|(Ljavax/management/openmbean/CompositeData;)V
 sun.misc|Unsafe|getShort|(J)S
+sun.net.httpserver|LeftOverInputStream|close|()V
+sun.net.httpserver|Request|readLine|()Ljava/lang/String;
+sun.net.httpserver|Request$ReadStream|available|()I

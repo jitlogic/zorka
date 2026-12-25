@@ -1263,3 +1263,5 @@ com.sun.xml.ws.util.xml
   getTextCharacters|(I[CII)I
   next|()I
 com.sun.org.apache.xpath.internal.compiler|OpMap|getOp|(I)I
+com.sun.net.httpserver|Headers|of|(Ljava/util/Map;)Lcom/sun/net/httpserver/Headers;
+com.sun.net.httpserver|Headers|putAll|(Ljava/util/Map;)V

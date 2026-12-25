@@ -523,3 +523,6 @@ com.fasterxml.jackson.databind.cfg|MapperConfigBase|findMixInClassFor|(Ljava/lan
 com.fasterxml.jackson.databind.introspect|AnnotationIntrospectorPair|findReferenceType|(Lcom/fasterxml/jackson/databind/introspect/AnnotatedMember;)Lcom/fasterxml/jackson/databind/AnnotationIntrospector$ReferenceProperty;
 com.fasterxml.jackson.databind.introspect|AnnotationIntrospectorPair|findWrapperName|(Lcom/fasterxml/jackson/databind/introspect/Annotated;)Lcom/fasterxml/jackson/databind/PropertyName;
 com.fasterxml.jackson.databind.util|ClassUtil|isJDKClass|(Ljava/lang/Class;)Z
+com.fasterxml.jackson.databind|PropertyName|construct|(Ljava/lang/String;)Lcom/fasterxml/jackson/databind/PropertyName;
+com.fasterxml.jackson.databind.introspect|JacksonAnnotationIntrospector|findPropertyAccess|(Lcom/fasterxml/jackson/databind/introspect/Annotated;)Lcom/fasterxml/jackson/annotation/JsonProperty$Access;
+com.fasterxml.jackson.databind.introspect|POJOPropertyBuilder$5|withMember|(Lcom/fasterxml/jackson/databind/introspect/AnnotatedMember;)Lcom/fasterxml/jackson/annotation/JsonProperty$Access;

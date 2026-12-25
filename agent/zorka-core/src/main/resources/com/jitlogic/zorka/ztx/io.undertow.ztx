@@ -202,3 +202,7 @@ io.undertow.servlet.handlers|FilterHandler|handleRequest|(Lio/undertow/server/Ht
 io.undertow.servlet.handlers.security|ServletSecurityRoleHandler|handleRequest|(Lio/undertow/server/HttpServerExchange;)V
 io.undertow.servlet.core|ManagedFilter|doFilter|(Ljakarta/servlet/ServletRequest;Ljakarta/servlet/ServletResponse;Ljakarta/servlet/FilterChain;)V
 io.undertow.util|DateUtils$2|run|()V
+io.undertow.channels|DetachableStreamSourceChannel|awaitReadable|()V
+io.undertow.conduits|FixedLengthStreamSourceConduit|awaitReadable|()V
+io.undertow.conduits|ReadDataStreamSourceConduit|awaitReadable|()V
+io.undertow.server|HttpServerExchange$ReadDispatchChannel|awaitReadable|()V

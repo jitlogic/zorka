@@ -63,3 +63,7 @@ org.xnio|XnioWorker|execute|(Ljava/lang/Runnable;)V
 org.xnio.conduits|ReadReadyHandler$ChannelListenerHandler|readReady|()V
 org.xnio|ChannelListeners$10|handleEvent|(Lorg/xnio/channels/AcceptingChannel;)V
 org.xnio|ChannelListeners$10|handleEvent|(Ljava/nio/channels/Channel;)V
+org.xnio.conduits|AbstractSourceConduit|awaitReadable|()V
+org.xnio.conduits|ConduitStreamSourceChannel|awaitReadable|()V
+org.xnio.nio|NioSocketConduit|awaitReadable|()V
+org.xnio.nio|SelectorUtils|await|(Lorg/xnio/nio/NioXnio;Ljava/nio/channels/SelectableChannel;I)V

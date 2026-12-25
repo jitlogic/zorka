@@ -31,3 +31,5 @@ graphql|Assert|assertNotNull|(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Ob
 graphql|Assert|assertTrue|(ZLjava/lang/String;)V
 graphql.com.google.common.collect|ImmutableCollection|toArray|()[Ljava/lang/Object;
 graphql.util|DefaultTraverserContext|getVarFromParents|(Ljava/lang/Class;)Ljava/lang/Object;
+graphql.schema|SchemaElementChildrenContainer$Builder|children|(Ljava/lang/String;Ljava/util/Collection;)Lgraphql/schema/SchemaElementChildrenContainer$Builder;
+graphql.schema|GraphQLTypeVisitorStub|visitGraphQLNonNull|(Lgraphql/schema/GraphQLNonNull;Lgraphql/util/TraverserContext;)Lgraphql/util/TraversalControl;

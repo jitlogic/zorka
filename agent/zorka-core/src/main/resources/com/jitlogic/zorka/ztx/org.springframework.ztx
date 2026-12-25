@@ -2348,3 +2348,9 @@ org.springframework.boot.loader.jar|JarFile$JarEntryEnumeration|nextElement|()Lj
 org.springframework.data.repository.core.support|DefaultRepositoryInformation|isCustomMethod|(Ljava/lang/reflect/Method;)Z
 org.springframework.cache.interceptor|CacheOperationSourcePointcut|matches|(Ljava/lang/reflect/Method;Ljava/lang/Class;)Z
 org.springframework.core.annotation|AnnotatedElementUtils|findAllMergedAnnotations|(Ljava/lang/reflect/AnnotatedElement;Ljava/util/Set;)Ljava/util/Set;
+org.springframework.util|Assert|noNullElements|(Ljava/util/Collection;Ljava/lang/String;)V
+org.springframework.util|Assert|notEmpty|(Ljava/util/Collection;Ljava/lang/String;)V
+org.springframework.util|ClassUtils|toClassArray|(Ljava/util/Collection;)[Ljava/lang/Class;
+org.springframework.boot.loader.jar|NestedJarFile|getEntry|(Ljava/lang/String;)Ljava/util/jar/JarEntry;
+org.springframework.util|ClassUtils|getUserClass|(Ljava/lang/Object;)Ljava/lang/Class;
+org.springframework.boot.loader.net.protocol.jar|UrlNestedJarFile|getEntry|(Ljava/lang/String;)Ljava/util/zip/ZipEntry;

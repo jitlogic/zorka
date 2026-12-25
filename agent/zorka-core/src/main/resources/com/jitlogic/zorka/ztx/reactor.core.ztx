@@ -629,3 +629,11 @@ reactor.core.publisher|SinksSpecs$DefaultSinksSpecs|unicast|()Lreactor/core/publ
 reactor.core.publisher|SinksSpecs$UnicastSpecImpl|onBackpressureBuffer|(Ljava/util/Queue;)Lreactor/core/publisher/Sinks$Many;
 reactor.core.scheduler|DelegateServiceScheduler|schedule|(Ljava/lang/Runnable;)Lreactor/core/Disposable;
 reactor.core.publisher|FluxMap$MapConditionalSubscriber|onNext|(Ljava/lang/Object;)V
+reactor.core.publisher|Mono|delayElement|(Ljava/time/Duration;)Lreactor/core/publisher/Mono;
+reactor.core.publisher|Mono|delayElement|(Ljava/time/Duration;Lreactor/core/scheduler/Scheduler;)Lreactor/core/publisher/Mono;
+reactor.core.publisher|MonoDelayElement|subscribeOrReturn|(Lreactor/core/CoreSubscriber;)Lreactor/core/CoreSubscriber;
+reactor.core.publisher|MonoDelayElement$DelayElementSubscriber|actual|()Lreactor/core/CoreSubscriber;
+reactor.core.publisher|MonoDelayElement$DelayElementSubscriber|onComplete|()V
+reactor.core.publisher|MonoDelayElement$DelayElementSubscriber|onSubscribe|(Lorg/reactivestreams/Subscription;)V
+reactor.core.publisher|MonoDelayElement$DelayElementSubscriber|request|(J)V
+reactor.core.publisher|FluxMapFuseable$MapFuseableConditionalSubscriber|cancel|()V

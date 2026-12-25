@@ -51,6 +51,7 @@ jdk.internal.ztx
 jodd.ztx
 jrockit.ztx
 jxl.ztx
+kotlin.ztx
 net.arnx.ztx
 net.bytebuddy.ztx
 net.bull.javamelody.ztx
