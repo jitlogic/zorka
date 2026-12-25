@@ -81,34 +81,31 @@ public class ZabbixRequestHandler implements ZorkaRequestHandler {
 
 
     /**
-     * Zabbix header length
-     */
-    private static final int HDR_LEN = 13;
-
-
-    /**
-     * Maximum request length
+     * Maximum request length in bytes, framed or plain-text
      */
     private static final int MAX_REQUEST_LENGTH = 1024;
 
 
     /**
      * Receives and decodes zabbix request. null is returned for a framed request that is cut (in the length field or
-     * the body) or whose declared length is negative or over the maximum request length.
+     * the body) or whose declared length is negative or over the maximum request length. A plain-text request (without
+     * the "ZBXD\x01" header) ends at the first newline or at the end of the stream. It may be up to 1024 bytes long, not
+     * counting the newline, which is kept in the returned string; null is returned for a longer one.
      *
      * @param in input stream (from connection socket)
      * @return query string
      * @throws IOException if I/O error occurs
      */
     public static String decode(InputStream in) throws IOException {
-        byte[] buf = new byte[MAX_REQUEST_LENGTH + HDR_LEN];
+        byte[] buf = new byte[MAX_REQUEST_LENGTH + 1]; // + 1: the newline of a plain-text request
         int pos = 0;
 
         long len = 0;
 
         boolean hasHdr = true;
 
-        for (int b = in.read(); b != -1 && pos < buf.length; b = in.read()) {
+        for (int b = in.read(); b != -1; b = in.read()) {
+            if (b != 0x0a && pos == MAX_REQUEST_LENGTH) return null;
             buf[pos++] = (byte) b;
             if (b == 0x0a) {
                 break;

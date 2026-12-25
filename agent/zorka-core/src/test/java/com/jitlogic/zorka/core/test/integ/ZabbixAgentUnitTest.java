@@ -102,6 +102,32 @@ public class ZabbixAgentUnitTest {
 		assertEquals("t.str[czujnik-zażółć😀]\n", ZabbixRequestHandler.decode(is));
 	}
 
+	private static String plainText(int length) {
+		char[] chars = new char[length];
+		Arrays.fill(chars, 'a');
+		return new String(chars);
+	}
+
+	@Test
+	public void testPlainTextRequestOverLimitIsRejectedNotCut() throws Exception {
+		assertNull(ZabbixRequestHandler.decode(new ByteArrayInputStream((plainText(1025) + "\n").getBytes(StandardCharsets.UTF_8))));
+		assertNull(ZabbixRequestHandler.decode(new ByteArrayInputStream(plainText(1025).getBytes(StandardCharsets.UTF_8))));
+	}
+
+	@Test
+	public void testLongPlainTextRequestIsRejectedNotCut() throws Exception {
+		String req = "system.run[" + plainText(2000 - 12) + "]"; // 2000 bytes, not counting the newline
+		assertNull(ZabbixRequestHandler.decode(new ByteArrayInputStream((req + "\n").getBytes(StandardCharsets.UTF_8))));
+		assertNull(ZabbixRequestHandler.decode(new ByteArrayInputStream(req.getBytes(StandardCharsets.UTF_8))));
+	}
+
+	@Test
+	public void testPlainTextRequestAtLimitIsDecodedInFull() throws Exception {
+		String req = plainText(1024);
+		assertEquals(req + "\n", ZabbixRequestHandler.decode(new ByteArrayInputStream((req + "\n").getBytes(StandardCharsets.UTF_8))));
+		assertEquals(req, ZabbixRequestHandler.decode(new ByteArrayInputStream(req.getBytes(StandardCharsets.UTF_8))));
+	}
+
 
 	// The reply tests call the handler directly: an echoed argument would pass even with both conversions broken.
 
