@@ -38,6 +38,11 @@ be passed as a part of `-javaagent:...` clause or as `-Dzorka.home.dir=<zorka-ho
 
 For instructions specific to particular application servers, see links in Quickstarts section on the left.
 
+### Java versions
+
+The agent runs on Java 8 to 25. JDK 25 to 25.0.2 can lose the wake-up of a virtual thread (JDK-8369227), with or
+without the agent: requests then hang. Use JDK 25.0.3 or later for applications that use virtual threads.
+
 
 ### Main configuration file (zorka.properties)
 

@@ -427,6 +427,11 @@ Zorka 3.0.0 (unreleased)
   an application marks with the annotations of the new library `zorka-annotations` (`@Trace`, `@TracePoint`, `@Attr`, `@Timed`,
   `@Counter`, `@Gauge`, `@Failure`); new keys `annotations.instrument`, `annotations.exclude`,
   `annotations.label.values.max` and `annotations.text.max`; mistakes in annotations are reported once in the agent log;
+* application requests on virtual threads no longer hang in the agent's hand-over of a finished trace on JDK 25 to
+  25.0.2 (JDK-8369227: a virtual thread can miss its wake-up after a timed park): the queues between application
+  threads and agent threads take no lock on the application's side, and a virtual thread that finds the queue full
+  drops the record at once instead of waiting up to 1 ms (platform threads still wait); the queue
+  of `SpyLib.asyncCollector` takes no lock either;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

@@ -27,7 +27,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -81,9 +80,7 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
      * Counts its items for {@link #drain}, here because subclasses use the queue directly. An item is pending from
      * before it is queued until the cycle that took it has processed and flushed it.
      */
-    private static final class CountingQueue<T> extends ArrayBlockingQueue<T> {
-
-        private static final long serialVersionUID = 1L;
+    private static final class CountingQueue<T> extends BoundedQueue<T> {
 
         final AtomicLong pending = new AtomicLong();
         final AtomicLong processed = new AtomicLong();
@@ -292,8 +289,8 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
      * Submits object to a queue.
      *
      * @param obj object to be submitted
-     * @return true when the object was queued (or processed directly); false when the queue stayed full for 1 ms or
-     * the submit failed: the object is lost and the caller counts it
+     * @return true when the object was queued (or processed directly); false when the queue was full (on a platform
+     * thread: stayed full for 1 ms) or the submit failed: the object is lost and the caller counts it
      */
     public boolean submit(T obj) {
 
@@ -303,15 +300,7 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
 
         try {
             if (qlen > 0) {
-                try {
-                    return submitQueue.offer(obj, 1, TimeUnit.MILLISECONDS);
-                } catch (InterruptedException e) {
-                    // The caller is an application thread: give it its interrupt flag back
-                    // and do not drop the record because of it (plain offer ignores the flag).
-                    Thread.currentThread().interrupt();
-                    log.debug("Caller interrupted while submitting [{}], retrying without wait", name);
-                    return submitQueue.offer(obj);
-                }
+                return enqueue(obj);
             } else {
                 process(Collections.singletonList(obj));
                 return true;
@@ -319,6 +308,30 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
         } catch (Exception e) {
             log.error("Error submitting item [" + name + "]", e);
             return false;
+        }
+    }
+
+    /**
+     * Puts an object into the submit queue. With the queue full, a platform thread waits up to 1 ms for room. A virtual
+     * thread never waits: on JDK 25 it may miss the wake-up of a later wait of its own (JDK-8369227).
+     *
+     * @return false when there was no room
+     */
+    protected final boolean enqueue(T obj) {
+        if (submitQueue.offer(obj)) {
+            return true;
+        }
+        if (VirtualThreads.isCurrent()) {
+            return false;
+        }
+        try {
+            return submitQueue.offer(obj, 1, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            // The caller is an application thread: give it its interrupt flag back
+            // and do not drop the record because of it (plain offer ignores the flag).
+            Thread.currentThread().interrupt();
+            log.debug("Caller interrupted while submitting [{}], retrying without wait", name);
+            return submitQueue.offer(obj);
         }
     }
 

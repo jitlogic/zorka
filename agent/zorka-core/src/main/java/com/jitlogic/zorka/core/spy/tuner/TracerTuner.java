@@ -347,10 +347,10 @@ public class TracerTuner extends ZorkaAsyncThread<TraceTuningStats> {
     }
 
     /**
-     * Hands stats to the tuner and returns fresh or recycled stats for the next trace. Waits up to the submit timeout
-     * (1 ms) when the queue is full; then the stats are dropped and counted as {@code TunerDrops}. The returned stats
-     * are a fresh or recycled instance either way. The tuner thread processes queued stats in batches, see
-     * {@link #runCycle}.
+     * Hands stats to the tuner and returns fresh or recycled stats for the next trace. With the queue full, a platform
+     * thread waits up to 1 ms for room, a virtual thread not at all (see {@link #submit}); then the stats are dropped and
+     * counted as {@code TunerDrops}. The returned stats are a fresh or recycled instance either way. The tuner thread
+     * processes queued stats in batches, see {@link #runCycle}.
      */
     public TraceTuningStats exchange(TraceTuningStats stats) {
 

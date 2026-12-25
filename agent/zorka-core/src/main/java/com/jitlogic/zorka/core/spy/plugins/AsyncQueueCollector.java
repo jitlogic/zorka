@@ -16,6 +16,7 @@
 package com.jitlogic.zorka.core.spy.plugins;
 
 import com.jitlogic.zorka.common.util.AgentThread;
+import com.jitlogic.zorka.common.util.BoundedQueue;
 import com.jitlogic.zorka.common.util.ThrowableUtil;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.core.spy.SpyContext;
@@ -25,7 +26,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Map;
-import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -69,7 +69,7 @@ public class AsyncQueueCollector implements SpyProcessor, Runnable {
     /**
      * Processing queue
      */
-    private BlockingQueue<Map<String, Object>> procQueue = new ArrayBlockingQueue<Map<String, Object>>(128);
+    private BlockingQueue<Map<String, Object>> procQueue = new BoundedQueue<Map<String, Object>>(128);
 
     /**
      * Records attributes to be copied

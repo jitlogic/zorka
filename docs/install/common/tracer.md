@@ -276,9 +276,10 @@ Controlling trace submission to network collector:
  * `tracer.net.pass = changeme` - passphrase used to authenticate agent in the collector;
 
  * `tracer.net.http.qlen = 4096` - length of the queue of trace records that wait for the thread sending them to the
-   collector (zico). A record that finds it full is dropped, counted in `TracesDropped` and warned about in the agent
-   log once a minute. Raise it for bursty asynchronous traffic; lower it to cut the memory cost below. The agent logs
-   the effective value at startup (`Trace output queue length (tracer.net.http.qlen): N`). The queue costs memory:
+   collector (zico). A record that finds it full is dropped (at once on a virtual thread, after waiting up to 1 ms for
+   room on a platform thread), counted in `TracesDropped` and warned about in the agent log once a minute. Raise it
+   for bursty asynchronous traffic; lower it to cut the memory cost below. The agent logs the effective value at startup
+   (`Trace output queue length (tracer.net.http.qlen): N`). The queue costs memory:
 
    - each queued trace holds all its records in heap until it is sent, so a queue that stays full (a burst, or zico
      unreachable) costs queue length × trace size;

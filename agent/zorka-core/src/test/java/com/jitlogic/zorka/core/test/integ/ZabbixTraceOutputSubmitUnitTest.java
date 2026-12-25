@@ -6,7 +6,13 @@ import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixTraceOutput;
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Test;
+
+import java.lang.reflect.Method;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -73,6 +79,38 @@ public class ZabbixTraceOutputSubmitUnitTest {
         assertEquals(1, out.getSubmitQueue().size());
         assertFalse(Thread.currentThread().isInterrupted());
         assertEquals(before, dropped());
+    }
+
+    /** A virtual thread may miss the wake-up after a timed wait (JDK-8369227), so it gets none. */
+    @Test(timeout = 60000)
+    public void virtualThreadDoesNotWaitForAFullQueueAndCountsEachDrop() throws Exception {
+        Method startVirtual = null;
+        try {
+            startVirtual = Thread.class.getMethod("startVirtualThread", Runnable.class);
+        } catch (NoSuchMethodException e) {
+            Assume.assumeNoException("no virtual threads before JDK 21", e);
+        }
+        ZabbixTraceOutput out = output(1);
+        assertTrue(out.submit(new TraceRecord()));
+        long before = dropped();
+        AtomicInteger refused = new AtomicInteger();
+        AtomicLong nanos = new AtomicLong();
+
+        Runnable task = () -> {
+            long t0 = System.nanoTime();
+            for (int i = 0; i < 2000; i++) {
+                if (!out.submit(new TraceRecord())) {
+                    refused.incrementAndGet();
+                }
+            }
+            nanos.set(System.nanoTime() - t0);
+        };
+        ((Thread) startVirtual.invoke(null, task)).join();
+
+        assertEquals(2000, refused.get());
+        assertEquals(before + 2000, dropped());
+        long ms = TimeUnit.NANOSECONDS.toMillis(nanos.get());
+        assertTrue(ms + " ms: 1 ms for each would be 2000", ms < 2000);
     }
 
     /** With no queue every finished trace would throw a NullPointerException on the application thread. */

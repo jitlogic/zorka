@@ -25,7 +25,6 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.*;
@@ -135,16 +134,7 @@ public class ZabbixTraceOutput extends ZorkaAsyncThread<SymbolicRecord> implemen
 
 	@Override
 	public boolean submit(SymbolicRecord obj) {
-		boolean submitted = false;
-		try {
-			submitted = submitQueue.offer(obj, 1, TimeUnit.MILLISECONDS);
-		} catch (InterruptedException e) {
-			// The caller is an application thread: give it its interrupt flag back
-			// and do not drop the record because of it (plain offer ignores the flag).
-			Thread.currentThread().interrupt();
-			log.debug("Caller interrupted while submitting, retrying without wait");
-			submitted = submitQueue.offer(obj);
-		}
+		boolean submitted = enqueue(obj);
 
 		if (!submitted) {
 			AgentDiagnostics.inc(AgentDiagnostics.ZICO_PACKETS_DROPPED);
