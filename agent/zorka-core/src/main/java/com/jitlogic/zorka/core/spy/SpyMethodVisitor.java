@@ -20,6 +20,7 @@ package com.jitlogic.zorka.core.spy;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
 import com.jitlogic.zorka.common.tracedata.SymbolicMethod;
+import com.jitlogic.zorka.core.spy.tuner.ZtxMatcherSet;
 import org.objectweb.asm.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -141,6 +142,9 @@ public class SpyMethodVisitor extends MethodVisitor {
      */
     private SymbolRegistry symbolRegistry;
 
+    /** Told of every traced method whether it stays traced for a Probe. */
+    private final ZtxMatcherSet tracerMatcherSet;
+
     /**
      * True if the tracer matcher set matched this method.
      */
@@ -185,17 +189,19 @@ public class SpyMethodVisitor extends MethodVisitor {
      * @param ctxs            spy contexts interested in receiving data from this visitor
      * @param origMaxLocals   maxLocals of the original method; only used if any context has a return probe
      * @param mv              method visitor (next in processing chain)
+     * @param tracerMatcherSet matcher set of the tracer
      * @param tracerMatched   tracer matcher set matched this method (decided without method annotations)
      * @param traceSpyMethods spy-instrumented methods are traced: trace if any context matches once annotations are known
      */
-    public SpyMethodVisitor(boolean matches, SymbolRegistry symbolRegistry, boolean tracerMatched, boolean traceSpyMethods,
-                            String className, List<String> superclasses, List<String> allSuperclasses,
+    public SpyMethodVisitor(boolean matches, SymbolRegistry symbolRegistry, ZtxMatcherSet tracerMatcherSet,
+                            boolean tracerMatched, boolean traceSpyMethods, String className, List<String> superclasses, List<String> allSuperclasses,
                             List<String> classAnnotations, List<String> classInterfaces, List<String> allInterfaces,
                             int access, String methodName, String methodSignature,
                             List<SpyContext> ctxs, int origMaxLocals, MethodVisitor mv) {
         super(Opcodes.ASM9, mv);
         this.matches = matches;
         this.symbolRegistry = symbolRegistry;
+        this.tracerMatcherSet = tracerMatcherSet;
         this.tracerMatched = tracerMatched;
         this.traceSpyMethods = traceSpyMethods;
         this.className = className;
@@ -303,7 +309,8 @@ public class SpyMethodVisitor extends MethodVisitor {
             anyCtxMatches |= ctxMatch;
         }
 
-        tracing = symbolRegistry != null && (tracerMatched || (traceSpyMethods && anyCtxMatches));
+        boolean probeTraced = traceSpyMethods && anyCtxMatches;
+        tracing = symbolRegistry != null && (tracerMatched || probeTraced);
 
         // Emit trace probe if required
         if (tracing) {
@@ -311,7 +318,8 @@ public class SpyMethodVisitor extends MethodVisitor {
             stackDelta = max(stackDelta, emitTraceEnter(
                     symbolRegistry.symbolId(className),
                     symbolRegistry.symbolId(methodName),
-                    symbolRegistry.symbolId(methodSignature)));
+                    symbolRegistry.symbolId(methodSignature),
+                    probeTraced));
         }
 
 
@@ -510,11 +518,13 @@ public class SpyMethodVisitor extends MethodVisitor {
      * @param classId     class name (symbol ID)
      * @param methodId    method name (symbol ID)
      * @param signatureId method signature (symbolID)
+     * @param probeTraced the method stays traced for a Probe
      * @return number of JVM stack slots consumed
      */
-    private int emitTraceEnter(int classId, int methodId, int signatureId) {
+    private int emitTraceEnter(int classId, int methodId, int signatureId, boolean probeTraced) {
 
         int mid = symbolRegistry.methodId(new SymbolicMethod(classId, methodId, signatureId));
+        tracerMatcherSet.setProbeTraced(mid, probeTraced);
 
         emitLoadInt(mid);
 

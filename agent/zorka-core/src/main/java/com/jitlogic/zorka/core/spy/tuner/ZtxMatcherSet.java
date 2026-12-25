@@ -38,6 +38,9 @@ public class ZtxMatcherSet implements SpyMatcherSet {
      */
     private final NameHashSet methods = new NameHashSet();
 
+    /** Ids of the methods that stay traced for a Probe, see {@link #setProbeTraced}. */
+    private final Set<Integer> probeTraced = ConcurrentHashMap.newKeySet();
+
     private SymbolRegistry registry;
 
     private volatile PatternMatcherSet patternMatcherSet;
@@ -282,6 +285,24 @@ public class ZtxMatcherSet implements SpyMatcherSet {
         SymbolicMethod sm = registry.methodDef(mid);
         return sm != null && methods.contains(registry.symbolName(sm.getClassId()),
                 registry.symbolName(sm.getMethodId()), registry.symbolName(sm.getSignatureId()));
+    }
+
+    /**
+     * Records whether the method with this id in the symbol registry stays traced because a Probe matches it, so that
+     * excluding it would not change its bytecode. Set by every transform that traces the method; the last one wins.
+     * {@link #clear} keeps it, as it describes the instrumented code and not the matchers.
+     */
+    public void setProbeTraced(int mid, boolean traced) {
+        if (traced) {
+            probeTraced.add(mid);
+        } else {
+            probeTraced.remove(mid);
+        }
+    }
+
+    /** @return true when the method with this id stays traced for a Probe, see {@link #setProbeTraced} */
+    public boolean isProbeTraced(int mid) {
+        return probeTraced.contains(mid);
     }
 
     public List<SpyMatcher> getMatchers() {

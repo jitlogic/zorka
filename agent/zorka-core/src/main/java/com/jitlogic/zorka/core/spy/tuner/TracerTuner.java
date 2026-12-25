@@ -143,7 +143,8 @@ public class TracerTuner extends ZorkaAsyncThread<TraceTuningStats> {
 
     /**
      * Excludes methods from the top of the rank list and reinstruments their classes. Only methods ranked above
-     * {@code tracer.tuner.min.rank} and not excluded yet are excluded. It stops after the method with which the ranks
+     * {@code tracer.tuner.min.rank} and not excluded yet are excluded, and none that stays traced for a Probe
+     * ({@link ZtxMatcherSet#isProbeTraced}). It stops after the method with which the ranks
      * of the methods excluded exceed {@code tracer.tuner.max.ratio} percent of the calls of the last cycle. The items
      * looked at leave the rank list.
      *
@@ -166,7 +167,8 @@ public class TracerTuner extends ZorkaAsyncThread<TraceTuningStats> {
             RankItem ri = rankList.get(scanned++);
             int mid = ri.getMid();
             SymbolicMethod cms = registry.methodDef(mid);
-            if (cms != null && ri.getRank() > minMethodRank && !tracerMatcherSet.isExcluded(mid)) {
+            if (cms != null && ri.getRank() > minMethodRank && !tracerMatcherSet.isExcluded(mid)
+                    && !tracerMatcherSet.isProbeTraced(mid)) {
                 String className = registry.symbolName(cms.getClassId());
                 String methodName = registry.symbolName(cms.getMethodId());
                 String methodSignature = registry.symbolName(cms.getSignatureId());
@@ -204,7 +206,8 @@ public class TracerTuner extends ZorkaAsyncThread<TraceTuningStats> {
 
         for (int i = 0; i < ranks.length; i++) {
             int r = ranks[i];
-            if (r > 0) heap.add(i, r);
+            // Methods traced for a Probe cannot be excluded: they would only take places on the rank list.
+            if (r > 0 && !tracerMatcherSet.isProbeTraced(i)) heap.add(i, r);
             if (trace) {
                 log.trace(i + "| RANK: r=" + r + ": " + registry.methodXDesc(i));
             }

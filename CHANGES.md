@@ -224,6 +224,8 @@ Zorka 3.0.0 (unreleased)
   never excluded;
 * a `.ztx` entry (embedded, in `tuner/`, or written by the tuner) excludes only the method it names; it took the whole
   class out of the tracer, so more methods are traced now;
+* tracer tuner: it no longer ranks, excludes or writes to `_log.ztx` methods that have a Probe, which stay traced
+  anyway; its first cycles retransformed their classes without any effect;
 * installation docs: the audit and traps pages and the slow/error log settings of the HTTP, SQL, EJB, JMS and SOAP
   pages were removed; no agent code implements audit logs, traps or slow/error logs;
 * less agent CPU per traced call: cached member lookups of `Dyn` and `${...}` build no key string, trace and span ids

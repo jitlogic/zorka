@@ -267,8 +267,8 @@ public class SpyClassVisitor extends ClassVisitor {
         if (ctxs.size() > 0 || tracerMatched) {
             bytecodeWasModified = true;
             // Method annotations are not known yet: SpyMethodVisitor makes the final trace decision in its prolog.
-            return new SpyMethodVisitor(m, symbolRegistry, tracerMatched, traceSpyMethods, className, superclasses,
-                    allSuperclasses, classAnnotations, classInterfaces, allInterfaces, access, methodName, methodDesc,
+            return new SpyMethodVisitor(m, symbolRegistry, tracer.getMatcherSet(), tracerMatched, traceSpyMethods,
+                    className, superclasses, allSuperclasses, classAnnotations, classInterfaces, allInterfaces, access, methodName, methodDesc,
                     ctxs, hasReturnProbe(ctxs) ? originalMaxLocals(methodName, methodDesc) : 0, mv);
         }
 

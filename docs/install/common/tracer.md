@@ -147,6 +147,9 @@ excludes one method. The remaining methods wait for the next cycles, which rank 
 when the total number of calls registered since the last cycle is at least `tracer.tuner.min.calls`. Tuning cycles are
 activated when new data comes and time since last exceeds `tracer.tuner.interval` milliseconds.
 
+A method with a Probe is always traced (with the tracer on), whatever the tracer exclusions say. The tuner therefore
+neither ranks nor excludes such methods, so they are not on its rank list or in `_log.ztx`.
+
 
 ### Manual tuning
 
