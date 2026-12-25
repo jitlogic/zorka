@@ -485,7 +485,7 @@ different.
 | the first active context wins, the next may register when it closes | tracing point 14 | oldest active, others wait |
 | one volatile read per place without a consumer | tracing § 10, point 16 | `SpanConsumer` slot |
 | propagation decided at run time instead of at the Modules' start | tracing point 9 | in the Embedded Agent `TracerModule.dtraceEnabled()` answers true while the tracer is on; the injection and extraction processors of `zorka-core` read the `SpanConsumer` slot. No other Module changes; the instrumentation packages may not import `zorka-core` |
-| direct Zipkin output off beside an active Adapter | tracing point 15 | expected output `spans` is known before `TracerModule` creates outputs (§ 5) |
+| direct Zipkin output off beside an active Adapter, in every trace mode | tracing point 15 | the output takes no Span while a service `spans` is registered, in either state; one warning (§ 5) |
 | `agd` and `trc` as `byte[]`, with session, trace id, reset; in order; one thread | zico spec, points 9–12 | `traces` |
 | traces from before the bean exists | PROTO-JAR § For DESIGN-ZICO | queue of 256 records |
 | a new session after a context restart, or on request | PROTO-JAR § For DESIGN-ZICO | new session per consumer, the answer `false` asks for one |
@@ -898,6 +898,9 @@ known then:
 
 - `spans` as the only output makes a tracer that instruments only trace points (`spring-embed-tracing.md`, point 12). The Agent
   has all it needs in this table before `TracerModule` runs.
+- **Zipkin** (`tracer.output.zipkin`) is off while a service `spans` is registered, with the state `ACTIVE` or `IDS_ONLY`, so in
+  all three trace modes, with one warning (`spring-embed-tracing.md`, point 15). The registration comes only after the start, so
+  at the start the output is expected as the table says.
 - `metrics` starts the Module `metrics` and the JVM metrics without a native output. `zorka.metrics=false` wins.
 - The expected outputs are no Agent keys. `EmbeddedAgent` puts the set of the request into a field of `AgentConfig`, empty in the
   Standalone Agent, and `InitModule`, `MetricsModule` and `TracerModule` ask it. So a user can neither set nor hide one, and the
@@ -905,10 +908,10 @@ known then:
 
 **An expected output that never comes** (a tracing library that turns out to be a no-op, a failing bean): at
 `ApplicationReadyEvent` the Adapter calls `ready` with the services it has registered. `spans` in state `IDS_ONLY` is not an
-output. When no output of traces is left, the tracer **stops recording for the rest of the JVM**, with one message. Woven classes
-stay as they are. `LTracer` gets a flag that `TraceHandler.enable()` and the places that begin or resume a Span read. These run
-inside a Probe anyway, so `traceEnter` and `traceReturn` get no new check. If `ApplicationReadyEvent` never comes, nothing is
-stopped; all queues are bounded.
+output, nor is Zipkin while `spans` is registered. When no output of traces is left, the tracer **stops recording for the rest of
+the JVM**, with one message. Woven classes stay as they are. `LTracer` gets a flag that `TraceHandler.enable()` and the places
+that begin or resume a Span read. These run inside a Probe anyway, so `traceEnter` and `traceReturn` get no new check. If
+`ApplicationReadyEvent` never comes, nothing is stopped; all queues are bounded.
 
 Requests may already run at that moment. So with the flag set:
 
