@@ -74,6 +74,10 @@ final class LettuceProbes {
     private static final String METHOD = "METHOD";
 
     private static final TypeCheck STATEFUL = TypeCheck.of(CORE + "StatefulRedisConnectionImpl");
+    private static final TypeCheck MASTER_REPLICA =
+        TypeCheck.of(CORE + "masterreplica.StatefulRedisMasterReplicaConnectionImpl");
+    private static final TypeCheck CLUSTER_PUBSUB =
+        TypeCheck.of(CORE + "cluster.StatefulRedisClusterPubSubConnectionImpl");
     private static final TypeCheck TRACED = TypeCheck.of(CORE + "protocol.TracedCommand");
     private static final TypeCheck TRANSACTIONAL = TypeCheck.of(CORE + "protocol.TransactionalCommand");
 
@@ -216,8 +220,10 @@ final class LettuceProbes {
             tracer.asyncSpanAttr(command, DbMetrics.SERVER, server.host);
             tracer.asyncSpanAttr(command, RedisCalls.PORT, server.port);
         }
-        // cluster and sentinel connections have no database
-        if (STATEFUL.is(connection)) {
+        // cluster and sentinel connections have no database. A master/replica connection has none of its own: its
+        // nodes' connections have the database, the outer one says 0, or after a SELECT what only the master's
+        // connection uses
+        if (STATEFUL.is(connection) && !MASTER_REPLICA.is(connection) && !CLUSTER_PUBSUB.is(connection)) {
             Object db = dyn.field(dyn.field(connection, "state"), "db");
             if (db != null) {
                 tracer.asyncSpanAttr(command, DbMetrics.NAMESPACE, db.toString());

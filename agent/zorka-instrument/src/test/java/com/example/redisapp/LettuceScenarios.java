@@ -5,6 +5,8 @@ import io.lettuce.core.RedisClient;
 import io.lettuce.core.RedisURI;
 import io.lettuce.core.StatefulRedisConnectionImpl;
 import io.lettuce.core.cluster.StatefulRedisClusterConnectionImpl;
+import io.lettuce.core.cluster.StatefulRedisClusterPubSubConnectionImpl;
+import io.lettuce.core.masterreplica.StatefulRedisMasterReplicaConnectionImpl;
 import io.lettuce.core.protocol.AsyncCommand;
 import io.lettuce.core.protocol.Command;
 import io.lettuce.core.protocol.CommandType;
@@ -41,12 +43,21 @@ public final class LettuceScenarios {
         return new StatefulRedisClusterConnectionImpl();
     }
 
+    public static Object clusterPubSub() {
+        return new StatefulRedisClusterPubSubConnectionImpl();
+    }
+
     /**
      * A master/replica connection: the connectors of {@code MasterReplica} make it, not {@code RedisClient}, and leave
      * its database at 0 whatever that of the node connections.
      */
     public static Object masterReplica() {
-        return new StatefulRedisConnectionImpl(0);
+        return new StatefulRedisMasterReplicaConnectionImpl(0);
+    }
+
+    /** As {@link #masterReplica}, after a {@code SELECT} on it: only its master node is in that database. */
+    public static Object masterReplicaAfterSelect(int db) {
+        return new StatefulRedisMasterReplicaConnectionImpl(db);
     }
 
     public static void tracing(Object connection) {

@@ -106,8 +106,8 @@ public class LettuceProbesUnitTest extends RedisTestBase {
         call("handOn", connection, 0, node);
         call("reply", node, 0);
 
-        assertEquals(map("db.system.name", "redis", "db.operation.name", "GET", "db.namespace", "0"), attrs(only()));
-        assertEquals(calls("[redis, 0, GET, null, null]", 1), series());
+        assertEquals(map("db.system.name", "redis", "db.operation.name", "GET"), attrs(only()));
+        assertEquals(calls("[redis, null, GET, null, null]", 1), series());
         assertNoSpyErrors();
     }
 
@@ -123,7 +123,7 @@ public class LettuceProbesUnitTest extends RedisTestBase {
         call("reply", node, 1);
 
         assertEquals(2, spans().size());
-        assertEquals(calls("[redis, 0, SET, null, null]", 1, "[redis, 0, GET, null, null]", 1), series());
+        assertEquals(calls("[redis, null, SET, null, null]", 1, "[redis, null, GET, null, null]", 1), series());
         assertNoSpyErrors();
     }
 
@@ -136,8 +136,8 @@ public class LettuceProbesUnitTest extends RedisTestBase {
         call("handOn", connection, 0, node);
         call("reply", node, 0);
 
-        assertEquals(map("db.system.name", "redis", "db.operation.name", "GET", "db.namespace", "0"), attrs(only()));
-        assertEquals(calls("[redis, 0, GET, null, null]", 1), series());
+        assertEquals(map("db.system.name", "redis", "db.operation.name", "GET"), attrs(only()));
+        assertEquals(calls("[redis, null, GET, null, null]", 1), series());
         assertNoSpyErrors();
     }
 
@@ -151,8 +151,20 @@ public class LettuceProbesUnitTest extends RedisTestBase {
         call("handOn", connection, 0, node);
         call("reply", node, 0);
 
-        assertEquals(map("db.system.name", "redis", "db.operation.name", "SET", "db.namespace", "0"), attrs(only()));
-        assertEquals(calls("[redis, 0, SET, null, null]", 1), series());
+        assertEquals(map("db.system.name", "redis", "db.operation.name", "SET"), attrs(only()));
+        assertEquals(calls("[redis, null, SET, null, null]", 1), series());
+        assertNoSpyErrors();
+    }
+
+    @Test
+    public void aMasterReplicaConnectionHasNoDatabaseAlsoAfterSelect() {
+        start();
+        Object connection = call("masterReplicaAfterSelect", 5);
+        send(connection, "GET");
+        call("reply", connection, 0);
+
+        assertEquals(map("db.system.name", "redis", "db.operation.name", "GET"), attrs(only()));
+        assertEquals(calls("[redis, null, GET, null, null]", 1), series());
         assertNoSpyErrors();
     }
 
@@ -307,6 +319,18 @@ public class LettuceProbesUnitTest extends RedisTestBase {
             assertEquals(calls("[redis, null, GET, null, null]", 2), series());
             assertEquals(new ArrayList<String>(), log.lines(ZorkaLogLevel.WARN));
         }
+    }
+
+    @Test
+    public void aClusterPubSubConnectionHasNoDatabase() {
+        start();
+        Object connection = call("clusterPubSub");
+        send(connection, "GET");
+        call("reply", connection, 0);
+
+        assertEquals(map("db.system.name", "redis", "db.operation.name", "GET"), attrs(only()));
+        assertEquals(calls("[redis, null, GET, null, null]", 1), series());
+        assertNoSpyErrors();
     }
 
     @Test
