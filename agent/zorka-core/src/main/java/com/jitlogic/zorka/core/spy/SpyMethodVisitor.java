@@ -172,7 +172,10 @@ public class SpyMethodVisitor extends MethodVisitor {
 
     private boolean prologEmitted = false;
 
-    /** Objects created by {@code new} in a constructor's arguments of {@code this(…)}/{@code super(…)}, not yet initialized. */
+    /**
+     * Objects created by {@code new} in a constructor's arguments of {@code this(…)}/{@code super(…)}, not yet
+     * initialized.
+     */
     private int pendingNew = 0;
 
     private boolean streamingTracer = false;
@@ -191,10 +194,12 @@ public class SpyMethodVisitor extends MethodVisitor {
      * @param mv              method visitor (next in processing chain)
      * @param tracerMatcherSet matcher set of the tracer
      * @param tracerMatched   tracer matcher set matched this method (decided without method annotations)
-     * @param traceSpyMethods spy-instrumented methods are traced: trace if any context matches once annotations are known
+     * @param traceSpyMethods spy-instrumented methods are traced: trace if any context matches once annotations
+     *                        are known
      */
     public SpyMethodVisitor(boolean matches, SymbolRegistry symbolRegistry, ZtxMatcherSet tracerMatcherSet,
-                            boolean tracerMatched, boolean traceSpyMethods, String className, List<String> superclasses, List<String> allSuperclasses,
+                            boolean tracerMatched, boolean traceSpyMethods, String className,
+                            List<String> superclasses, List<String> allSuperclasses,
                             List<String> classAnnotations, List<String> classInterfaces, List<String> allInterfaces,
                             int access, String methodName, String methodSignature,
                             List<SpyContext> ctxs, int origMaxLocals, MethodVisitor mv) {

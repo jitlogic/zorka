@@ -135,7 +135,8 @@ public class SpyClassVisitor extends ClassVisitor {
 
     private static boolean hasTransitiveMatcher(SpyMatcherSet matcherSet) {
         for (SpyMatcher matcher : matcherSet.getMatchers()) {
-            if (matcher.hasFlags(SpyMatcher.RECURSIVE) && matcher.hasFlags(SpyMatcher.BY_SUPERCLASS | SpyMatcher.BY_INTERFACE)) {
+            if (matcher.hasFlags(SpyMatcher.RECURSIVE)
+                    && matcher.hasFlags(SpyMatcher.BY_SUPERCLASS | SpyMatcher.BY_INTERFACE)) {
                 return true;
             }
         }
@@ -255,7 +256,8 @@ public class SpyClassVisitor extends ClassVisitor {
         }
 
         for (Map<String, List<SpyDefinition>> defs : annotationDefinitions) {
-            for (SpyDefinition sdef : defs.getOrDefault(methodName + methodDesc, Collections.<SpyDefinition>emptyList())) {
+            for (SpyDefinition sdef : defs.getOrDefault(methodName + methodDesc,
+                    Collections.<SpyDefinition>emptyList())) {
                 addContext(ctxs, sdef, access, methodName, methodDesc);
             }
         }
@@ -268,19 +270,22 @@ public class SpyClassVisitor extends ClassVisitor {
             bytecodeWasModified = true;
             // Method annotations are not known yet: SpyMethodVisitor makes the final trace decision in its prolog.
             return new SpyMethodVisitor(m, symbolRegistry, tracer.getMatcherSet(), tracerMatched, traceSpyMethods,
-                    className, superclasses, allSuperclasses, classAnnotations, classInterfaces, allInterfaces, access, methodName, methodDesc,
-                    ctxs, hasReturnProbe(ctxs) ? originalMaxLocals(methodName, methodDesc) : 0, mv);
+                    className, superclasses, allSuperclasses, classAnnotations, classInterfaces, allInterfaces,
+                    access, methodName, methodDesc, ctxs,
+                    hasReturnProbe(ctxs) ? originalMaxLocals(methodName, methodDesc) : 0, mv);
         }
 
         return mv;
     }
 
-    private void addContext(List<SpyContext> ctxs, SpyDefinition sdef, int access, String methodName, String methodDesc) {
+    private void addContext(List<SpyContext> ctxs, SpyDefinition sdef, int access, String methodName,
+                            String methodDesc) {
         if (sdef.getLastArgIndex() > lastArgIndex(access, methodDesc)) {
             log.error("Cannot instrument method " + className + "." + methodName
                 + "(). SpyDef " + sdef.getName() + " refers to argument(s) beyond method argument list.");
         } else {
-            log.info("Instrumenting method for " + sdef.getName() + ": " + className + "." + methodName + " " + methodDesc);
+            log.info("Instrumenting method for " + sdef.getName() + ": " + className + "." + methodName
+                + " " + methodDesc);
             ctxs.add(transformer.lookup(
                 new SpyContext(sdef, className, methodName, methodDesc, access)));
         }

@@ -1,6 +1,5 @@
 package com.jitlogic.zorka.core.test.tracer;
 
-import com.jitlogic.zorka.common.tracedata.SymbolicMethod;
 import com.jitlogic.zorka.core.spy.RealSpyRetransformer;
 import com.jitlogic.zorka.core.spy.SpyDefinition;
 import com.jitlogic.zorka.core.spy.SpyMatcher;
@@ -123,9 +122,9 @@ public class TunerProbeMethodUnitTest extends BytecodeInstrumentationFixture {
         invoke(obj, PROBED);
         invoke(obj, PLAIN);
         assertEquals(Arrays.asList("traceEnter", "traceReturn"), traceBuilder.listAttr("action"));
+        int traced = traceBuilder.<Integer>get(0, "mid");
+        assertEquals(TCLASS1 + "." + PROBED + "()", symbols.methodDesc(traced));
         assertEquals(Integer.valueOf(probed), traceBuilder.get(0, "mid"));
-        SymbolicMethod method = symbols.methodDef(probed);
-        assertEquals(PROBED, symbols.symbolName(method.getMethodId()));
     }
 
     @Test
