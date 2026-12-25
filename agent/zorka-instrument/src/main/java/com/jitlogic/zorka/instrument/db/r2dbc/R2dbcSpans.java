@@ -662,11 +662,7 @@ final class R2dbcSpans {
         }
         Execution execution = link.execution;
         Object owner = execution.requests > 1 && execution.owner != null ? execution.owner.get() : null;
-        Object key = owner != null ? owner : request;
-        link.key = new WeakReference<Object>(key);
-        rec.put(KEY, key);
-        execution.attributes(rec);
-        execution.releaseParent(); // the record holds it while the Span begins
+        beginning(rec, link, owner != null ? owner : request);
         return true;
     }
 
@@ -679,12 +675,16 @@ final class R2dbcSpans {
         if (link == null || !keep(links, request, link)) {
             return false;
         }
-        link.begun.set(true);
-        link.key = new WeakReference<Object>(request);
-        rec.put(KEY, request);
-        execution.attributes(rec);
-        execution.releaseParent();
+        beginning(rec, link, request);
         return true;
+    }
+
+    /** Puts into the record what the Span of a link begins with: its key and attributes. */
+    private void beginning(Map<String, Object> rec, Link link, Object key) {
+        link.key = new WeakReference<Object>(key);
+        rec.put(KEY, key);
+        link.execution.attributes(rec);
+        link.execution.releaseParent(); // the record holds it while the Span begins
     }
 
     /** The Span of a request has begun and can end from now on. */

@@ -19,14 +19,6 @@ public class R2dbcMssqlUnitTest extends R2dbcDriverTestBase {
         {"mssql-cursor", "sql:" + ALL}, {"mssql", "sql:" + ONE, "bind:secret"},
         {"mssql-prepared", "sql:" + ONE, "bind:secret"}};
 
-    private Object subscribed(String kind, String... sql) {
-        restart(true);
-        Object s = open(kind);
-        steps(s, sql);
-        steps(s, "execute", "subscribe");
-        return s;
-    }
-
     private Object subscribed(String[] flow) {
         return subscribed(flow[0], java.util.Arrays.copyOfRange(flow, 1, flow.length));
     }

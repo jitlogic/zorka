@@ -14,7 +14,7 @@ import java.util.function.Consumer;
 
 /** Fake of the driver's connection; the test plays the server. */
 public final class OracleConnectionImpl implements Connection, R2dbcScenarios.Server {
-    /** The statements waiting for the server, which answers with null or an SQLSTATE. */
+    /** The statements waiting for the server, which answers with null, an SQLSTATE or {@code row}. */
     final Queue<Consumer<String>> server = new ArrayDeque<Consumer<String>>();
     final String mode;
 
@@ -44,6 +44,8 @@ public final class OracleConnectionImpl implements Connection, R2dbcScenarios.Se
             server.poll().accept(null);
         } else if (step.startsWith("error:")) {
             server.poll().accept(step.substring(6));
+        } else if (step.equals("row")) {
+            server.peek().accept("row"); // the statement stays open and waits on
         } else if (step.equals("stray")) {
             OracleResultImpl.createErrorResult(new R2dbcException("other", "99999", "SELECT other"));
         } else if (step.equals("internal")) {

@@ -9,8 +9,17 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-/** What the Spans of every driver's fake have to show for an error. */
+/** What the tests of the drivers' fakes share: running a statement, and what its Span has to show for an error. */
 public abstract class R2dbcDriverTestBase extends R2dbcTestBase {
+
+    /** Restarts the agent and runs a statement on a new session of {@code kind} up to its subscription. */
+    protected Object subscribed(String kind, String... sql) {
+        restart(true);
+        Object s = open(kind);
+        steps(s, sql);
+        steps(s, "execute", "subscribe");
+        return s;
+    }
 
     /** The one Span, of an error the server answered with, and the one call of it. */
     protected TraceRecord serverError(String code) {

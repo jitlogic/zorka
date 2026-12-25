@@ -18,14 +18,6 @@ public class R2dbcMysqlUnitTest extends R2dbcDriverTestBase {
     private static final String SELECT = "SELECT * FROM item WHERE id = ?id";
     private static final String ALL = "SELECT * FROM item";
 
-    private Object subscribed(String kind, String... sql) {
-        restart(true);
-        Object s = open(kind);
-        steps(s, sql);
-        steps(s, "execute", "subscribe");
-        return s;
-    }
-
     private Object selecting(String kind) {
         return subscribed(kind, "sql:" + SELECT, "bind:secret");
     }

@@ -78,6 +78,10 @@ final class OracleStatementImpl implements Statement {
                         }
                     });
                     connection.server.add(error -> {
+                        if ("row".equals(error)) {
+                            actual.onNext(R2dbcScenarios.made(OracleResultImpl.createRows()));
+                            return;
+                        }
                         actual.onNext(R2dbcScenarios.made(error == null ? OracleResultImpl.createRows()
                             : added ? OracleResultImpl.createBatchUpdateErrorResult(new R2dbcException("failed", error, null))
                             : OracleResultImpl.createErrorResult(new R2dbcException("failed", error, sql))));

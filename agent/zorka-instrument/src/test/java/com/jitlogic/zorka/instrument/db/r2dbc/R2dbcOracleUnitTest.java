@@ -13,14 +13,6 @@ public class R2dbcOracleUnitTest extends R2dbcDriverTestBase {
 
     private static final String ALL = "SELECT * FROM item";
 
-    private Object subscribed(String kind, String... sql) {
-        restart(true);
-        Object s = open(kind);
-        steps(s, sql);
-        steps(s, "execute", "subscribe");
-        return s;
-    }
-
     @Test
     public void aStatementIsOneSpanUntilItsJdbcStatementCloses() {
         for (String kind : new String[] {"oracle", "oracle-call"}) {
@@ -34,6 +26,20 @@ public class R2dbcOracleUnitTest extends R2dbcDriverTestBase {
             assertEquals("SELECT", attr(span, "db.operation.name"));
             assertNull(attr(span, "db.namespace"));
             assertNull(attr(span, "server.address"));
+        }
+    }
+
+    /** oracle-r2dbc 1.0.0 never closes the statement of a cancelled row stream; 1.1+ closes it after the cancel. */
+    @Test
+    public void aCancelledRowStreamHasItsSpanOnlyWhenItsStatementCloses() {
+        for (String kind : new String[] {"oracle", "oracle-call"}) {
+            Object s = subscribed(kind, "sql:" + ALL);
+            io(s, "row", "cancel");
+            assertEquals(0, spans().size());
+            assertEquals(0, calls());
+
+            io(s, "done");
+            onlySpan("complete");
         }
     }
 

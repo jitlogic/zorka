@@ -33,7 +33,11 @@ class OracleResultImpl implements Result {
 
     @Override
     public Flux<Object> map() {
-        return Flux.just((Object) "row").<Object>handle((row, sink) -> {
+        // create, not just: the application needs a subscription to cancel
+        return Flux.<Object>create(rows -> {
+            rows.next("row");
+            rows.complete();
+        }).<Object>handle((row, sink) -> {
             if (error != null) {
                 sink.error(error);
             } else {

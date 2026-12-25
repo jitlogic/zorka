@@ -16,14 +16,6 @@ public class R2dbcMariadbUnitTest extends R2dbcDriverTestBase {
     /** A statement without parameters has its SQL on the exchange, one with them on the message's parser. */
     private static final String[][] STATEMENTS = {{"sql:" + ALL}, {"sql:" + ONE, "bind:secret"}};
 
-    private Object subscribed(String kind, String... sql) {
-        restart(true);
-        Object s = open(kind);
-        steps(s, sql);
-        steps(s, "execute", "subscribe");
-        return s;
-    }
-
     @Test
     public void aStatementIsOneSpanUntilItsResponseIsComplete() {
         for (String[] sql : STATEMENTS) {
