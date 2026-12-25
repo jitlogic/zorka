@@ -44,6 +44,9 @@ public abstract class ZicoHttpOutput extends ZorkaAsyncThread<SymbolicRecord> {
 
     protected boolean isClean = true;
 
+    /** The record being sent has already had a 401. Cleared by the subclass before the first try of each record. */
+    protected boolean sessionExpired;
+
     protected String submitTraceUrl, submitAgentUrl;
 
     protected int retries;
@@ -109,9 +112,15 @@ public abstract class ZicoHttpOutput extends ZorkaAsyncThread<SymbolicRecord> {
 
     /**
      * Sends one request.
+     * <p/>
+     * zico answers 401 when it does not know the session (it was restarted, or the session expired). It never sends 412,
+     * which is handled alike.
      *
-     * @throws CborResendException for 412: zico's session has expired; {@code isRefused()} tells whether zico surely
-     * stored nothing of the request, by the same rule as {@link RefusedException}
+     * @throws CborResendException for the first 401 of a record ({@link #sessionExpired}) and for every 412: a new
+     * session has to be started and the record sent again; {@code isRefused()} tells whether zico surely stored nothing
+     * of the request, by the same rule as {@link RefusedException}. A second 401 of the same record is no expired session
+     * (e.g. a proxy in front of zico that wants credentials) and throws as any other 4xx does: RefusedException, or
+     * ZorkaRuntimeException when the HTTP client sent the request again by itself, with {@code Server error: 401 <uri>}
      * @throws RefusedException when nothing was sent (no connection), or when the request was sent once and the reply is
      * one that zico gives only when it stored nothing: 4xx, and 500 (the store failed, and it stores all Spans of a
      * chunk or none). Any other 5xx is that of a proxy, which may have lost zico's own reply. After a request that the
@@ -141,7 +150,11 @@ public abstract class ZicoHttpOutput extends ZorkaAsyncThread<SymbolicRecord> {
                     + ": " + new String(body, 0, bodyLength, Charset.defaultCharset()));
             }
             boolean refused = res.getStatus() >= 400 && res.getStatus() <= 500 && req.getSends() <= 1;
-            if (res.getStatus() == 412) {
+            boolean firstUnauthorized = res.getStatus() == 401 && !sessionExpired;
+            if (firstUnauthorized) {
+                sessionExpired = true;
+            }
+            if (firstUnauthorized || res.getStatus() == 412) {
                 throw new CborResendException("Resend.", refused);
             }
             String msg = "Server error: " + res.getStatus() + " " + uri;

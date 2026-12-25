@@ -17,7 +17,8 @@
 package com.jitlogic.zorka.common.cbor;
 
 /**
- * zico answered that the session has expired (HTTP 412): the request must be sent again, after a new session is started.
+ * The collector does not know the session: the request must be sent again, after a new session is started. zico answers
+ * HTTP 401 then; it never sends 412, which is handled alike.
  */
 public class CborResendException extends RuntimeException {
 

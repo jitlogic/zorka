@@ -52,6 +52,7 @@ public class STraceHttpOutput extends ZicoHttpOutput {
     protected void process(List<SymbolicRecord> obj) {
         for (SymbolicRecord sr : obj) {
             long rt = retryTime;
+            sessionExpired = false;
             for (int i = 0; i < retries+1; i++) {
                 STraceBufChunk chunk = (STraceBufChunk) sr;
                 try {

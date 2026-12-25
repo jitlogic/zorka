@@ -233,6 +233,7 @@ public class LTraceHttpOutput extends ZicoHttpOutput {
     private boolean sendRecord(SymbolicRecord sr) {
         boolean maybeStored = false;
         long rt = retryTime;
+        sessionExpired = false;
         for (int i = 0; i < retries+1; i++) {
             boolean sendingTrace = false;
             try {
