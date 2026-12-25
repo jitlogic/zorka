@@ -1,7 +1,6 @@
 package com.jitlogic.zorka.instrument.spring.task;
 
 import com.jitlogic.zorka.api.SpyProcessor;
-import com.jitlogic.zorka.instrument.test.support.WrappedProbes;
 import org.junit.Test;
 
 import java.util.ArrayList;
@@ -70,7 +69,7 @@ public class TaskFaultUnitTest extends TaskTestBase {
             do {
                 start("zorka.log.exceptions", "no");
                 faults = 0;
-                WrappedProbes.replace(f, probe, only(number, wrap));
+                f.agent().getSpyLib().add(f.sdefs().get(probe).mapProcessors(only(number, wrap)));
                 assertTasksUnchanged();
                 assertTrue(probe + " processor " + number, faults > 0);
                 stopAgent();

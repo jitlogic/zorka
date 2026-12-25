@@ -1,7 +1,8 @@
 package com.jitlogic.zorka.instrument.spring.resilience;
 
 import com.jitlogic.zorka.api.SpyProcessor;
-import com.jitlogic.zorka.instrument.test.support.WrappedProbes;
+import com.jitlogic.zorka.core.spy.SpyDefinition;
+import com.jitlogic.zorka.core.spy.SpyLib;
 import org.junit.Test;
 
 import java.util.ArrayList;
@@ -30,11 +31,10 @@ public class ResilienceFaultUnitTest extends RetryTestBase {
     };
 
     /**
-     * Registers every Probe of the Module again, with its processors replaced by what {@code entry} and
-     * {@code exit} make of those of a stage.
+     * Registers every Probe of the Module again, with each of its processors replaced by what {@code entry} makes at
+     * ENTER and {@code exit} at the other stages.
      */
-    private void startWithProcessors(UnaryOperator<List<SpyProcessor>> entry,
-                                     UnaryOperator<List<SpyProcessor>> exit) {
+    private void startWithProcessors(UnaryOperator<SpyProcessor> entry, UnaryOperator<SpyProcessor> exit) {
         start();
         List<String> names = new ArrayList<String>();
         for (String name : f.sdefs().keySet()) {
@@ -44,15 +44,22 @@ public class ResilienceFaultUnitTest extends RetryTestBase {
         }
         assertEquals(3, names.size());
         for (String name : names) {
-            WrappedProbes.replace(f, name, entry, exit);
+            SpyDefinition sdef = f.sdefs().get(name);
+            f.agent().getSpyLib().add(sdef.mapProcessors(
+                p -> sdef.getProcessors(SpyLib.ON_ENTER).contains(p) ? entry.apply(p) : exit.apply(p)));
         }
     }
 
-    private static UnaryOperator<List<SpyProcessor>> each(UnaryOperator<SpyProcessor> wrap) {
-        return processors -> {
-            processors.replaceAll(wrap);
-            return processors;
-        };
+    /** Whether the processor is the first of its stage. */
+    private boolean first(SpyProcessor processor) {
+        for (SpyDefinition sdef : f.sdefs().values()) {
+            for (int stage : new int[]{SpyLib.ON_ENTER, SpyLib.ON_RETURN, SpyLib.ON_ERROR, SpyLib.ON_SUBMIT}) {
+                if (sdef.getProcessors(stage).indexOf(processor) == 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private void assertThrowsSame(Throwable expected, Callable<Object> call) {
@@ -101,7 +108,7 @@ public class ResilienceFaultUnitTest extends RetryTestBase {
 
     @Test
     public void processorsThatThrowLeaveTheCallsUnchanged() {
-        startWithProcessors(each(p -> throwing), each(p -> throwing));
+        startWithProcessors(p -> throwing, p -> throwing);
         assertCallsUnchanged();
         assertTrue(faults.get() > 0);
         assertStackEmpty();
@@ -109,7 +116,7 @@ public class ResilienceFaultUnitTest extends RetryTestBase {
 
     @Test
     public void processorsThatReturnNullLeaveTheCallsUnchanged() {
-        startWithProcessors(each(p -> returningNull), each(p -> returningNull));
+        startWithProcessors(p -> returningNull, p -> returningNull);
         assertCallsUnchanged();
         assertTrue(faults.get() > 0);
         assertStackEmpty();
@@ -118,7 +125,7 @@ public class ResilienceFaultUnitTest extends RetryTestBase {
     @Test
     public void processorsThatFailAfterTheirWorkLeaveTheStackEmpty() {
         UnaryOperator<SpyProcessor> failingAfter = p -> rec -> throwing.process(p.process(rec));
-        startWithProcessors(each(failingAfter), each(failingAfter));
+        startWithProcessors(failingAfter, failingAfter);
         assertCallsUnchanged();
         assertTrue(faults.get() > 0);
         assertStackEmpty();
@@ -127,7 +134,7 @@ public class ResilienceFaultUnitTest extends RetryTestBase {
     @Test
     public void exitProcessorsThatDropTheRecordAfterTheirWorkLeaveTheStackEmpty() {
         // at entry a dropped record has no exit: the Module's entry processors never return null
-        startWithProcessors(each(p -> p), each(p -> rec -> returningNull.process(p.process(rec))));
+        startWithProcessors(p -> p, p -> rec -> returningNull.process(p.process(rec)));
         assertCallsUnchanged();
         assertTrue(faults.get() > 0);
         assertStackEmpty();
@@ -136,12 +143,7 @@ public class ResilienceFaultUnitTest extends RetryTestBase {
     @Test
     public void exitProcessorsAfterTheFirstThatThrowLeaveTheStackEmpty() {
         // the frame is popped first
-        startWithProcessors(each(p -> p), processors -> {
-            for (int i = 1; i < processors.size(); i++) {
-                processors.set(i, throwing);
-            }
-            return processors;
-        });
+        startWithProcessors(p -> p, p -> first(p) ? p : throwing);
         assertCallsUnchanged();
         assertTrue(faults.get() > 0);
         assertStackEmpty();

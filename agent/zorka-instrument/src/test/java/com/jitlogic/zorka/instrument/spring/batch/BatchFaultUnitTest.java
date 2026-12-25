@@ -2,7 +2,6 @@ package com.jitlogic.zorka.instrument.spring.batch;
 
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.instrument.test.support.GaugeScrape;
-import com.jitlogic.zorka.instrument.test.support.WrappedProbes;
 import org.junit.Test;
 
 import java.util.Collections;
@@ -65,7 +64,7 @@ public class BatchFaultUnitTest extends BatchTestBase {
             do {
                 start("zorka.log.exceptions", "no");
                 faults = 0;
-                WrappedProbes.replace(f, probe, only(number, wrap));
+                f.agent().getSpyLib().add(f.sdefs().get(probe).mapProcessors(only(number, wrap)));
                 assertRunsUnchanged();
                 assertTrue(probe + " processor " + number, faults > 0);
                 stopAgent();

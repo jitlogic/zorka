@@ -17,7 +17,6 @@
 package com.jitlogic.zorka.instrument.spring.scheduling;
 
 import com.jitlogic.zorka.api.SpyProcessor;
-import com.jitlogic.zorka.instrument.test.support.WrappedProbes;
 import org.junit.Test;
 
 import java.lang.reflect.Method;
@@ -82,7 +81,7 @@ public class SchedulingFaultUnitTest extends SchedulingTestBase {
         for (String probe : PROBES) {
             start("zorka.log.exceptions", "no");
             faults = 0;
-            WrappedProbes.replace(f, probe, wrap);
+            f.agent().getSpyLib().add(f.sdefs().get(probe).mapProcessors(wrap));
             assertRunsUnchanged();
             assertTrue(probe, faults > 0);
             stopAgent();

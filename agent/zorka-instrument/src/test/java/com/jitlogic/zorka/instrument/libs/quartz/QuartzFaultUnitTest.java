@@ -17,7 +17,6 @@
 package com.jitlogic.zorka.instrument.libs.quartz;
 
 import com.jitlogic.zorka.api.SpyProcessor;
-import com.jitlogic.zorka.instrument.test.support.WrappedProbes;
 import org.junit.Test;
 
 import java.util.Arrays;
@@ -73,7 +72,7 @@ public class QuartzFaultUnitTest extends QuartzTestBase {
         for (String probe : PROBES) {
             start("zorka.log.exceptions", "no");
             faults = 0;
-            WrappedProbes.replace(f, probe, wrap);
+            f.agent().getSpyLib().add(f.sdefs().get(probe).mapProcessors(wrap));
             assertCallsUnchanged();
             assertTrue(probe, faults > 0);
             stopAgent();
@@ -109,7 +108,7 @@ public class QuartzFaultUnitTest extends QuartzTestBase {
     public void timesThatAreNoDatesGiveNoDelay() {
         start();
         Set<String> replaced = new HashSet<>();
-        WrappedProbes.replace(f, "QUARTZ_JOB_EXECUTE", p -> rec -> {
+        f.agent().getSpyLib().add(f.sdefs().get("QUARTZ_JOB_EXECUTE").mapProcessors(p -> rec -> {
             Map<String, Object> r = p.process(rec);
             for (String field : new String[] {"FIRED", "PLANNED"}) {
                 if (r != null && r.containsKey(field)) {
@@ -118,7 +117,7 @@ public class QuartzFaultUnitTest extends QuartzTestBase {
                 }
             }
             return r;
-        });
+        }));
 
         execute("plain", "j1", FIRED, PLANNED, () -> ran++);
 

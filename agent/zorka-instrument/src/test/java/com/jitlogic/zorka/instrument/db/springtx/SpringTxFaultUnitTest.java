@@ -1,7 +1,8 @@
 package com.jitlogic.zorka.instrument.db.springtx;
 
 import com.jitlogic.zorka.api.SpyProcessor;
-import com.jitlogic.zorka.instrument.test.support.WrappedProbes;
+import com.jitlogic.zorka.core.spy.SpyDefinition;
+import com.jitlogic.zorka.core.spy.SpyLib;
 import org.junit.Test;
 
 import java.util.concurrent.atomic.AtomicInteger;
@@ -35,7 +36,9 @@ public class SpringTxFaultUnitTest extends SpringTxTestBase {
         start();
         assertEquals(4, probes().size());
         for (String name : probes()) {
-            WrappedProbes.replaceByStage(f, name, entry, exit);
+            SpyDefinition sdef = f.sdefs().get(name);
+            f.agent().getSpyLib().add(sdef.mapProcessors(
+                p -> sdef.getProcessors(SpyLib.ON_ENTER).contains(p) ? entry.apply(p) : exit.apply(p)));
         }
     }
 
