@@ -14,8 +14,9 @@ import java.util.Map;
  * {@code String} for functional ones, as {@code RouterFunctionMapping} does), then runs the handler adapter; no
  * match is a 404 {@link StatusException}. With {@code gateway} in the scenario it is Spring Cloud Gateway's mapping
  * instead: the matched route ({@code gatewayRoute}, none when missing) goes into the exchange, no pattern does, and
- * Gateway's handler gets a mutated exchange ({@code gatewayHostile}: its attributes cannot be read) and returns
- * {@code gateway}.
+ * Gateway's handler gets a mutated exchange ({@code gatewayHostile}: its attributes cannot be read; {@code gatewayFailing}:
+ * its attributes read, but {@code getDelegate()} throws an Error, as the unwrapping of {@code http.webExchange} meets it)
+ * and returns {@code gateway}.
  */
 public final class FakeDispatcher implements WebHandler {
 
@@ -32,6 +33,18 @@ public final class FakeDispatcher implements WebHandler {
         @Override
         public <T> T getAttribute(String name) {
             throw new IllegalStateException("getAttribute");
+        }
+    }
+
+    /** An exchange whose attributes read, but whose {@code getDelegate()} throws an Error that is no LinkageError. */
+    private static final class FailingExchange extends ServerWebExchangeDecorator {
+        FailingExchange(ServerWebExchange delegate) {
+            super(delegate);
+        }
+
+        @Override
+        public ServerWebExchange getDelegate() {
+            throw new AssertionError("getDelegate");
         }
     }
 
@@ -80,6 +93,7 @@ public final class FakeDispatcher implements WebHandler {
         }
         Object body = new FilteringWebHandler(spec.get("gateway")).handle(
             Boolean.TRUE.equals(spec.get("gatewayHostile")) ? new HostileExchange(exchange)
+                : Boolean.TRUE.equals(spec.get("gatewayFailing")) ? new FailingExchange(exchange)
                 : new Actions.Mutated(exchange));
         result.put("body", body);
         return body;

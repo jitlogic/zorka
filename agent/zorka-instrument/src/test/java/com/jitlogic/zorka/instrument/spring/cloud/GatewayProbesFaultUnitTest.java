@@ -17,9 +17,10 @@ import static org.junit.Assert.*;
 
 /**
  * Failures inside the gateway Probes, forced by accessors that throw or return something else on every path they read:
- * the gateway call returns the same object, the request ends once, and nothing reaches the processor guard. The
- * fault-injection kit ({@code FaultInjectionUnitTest}) covers every processor with nulls, wrong types and hostile
- * objects.
+ * the gateway call returns the same object, the request ends once, and nothing reaches the processor guard. The one
+ * exception is an Error from an {@code http.*} call: it is no failure of the route, so the Module counts it in its
+ * faults and it reaches the processor guard. The fault-injection kit ({@code FaultInjectionUnitTest}) covers every
+ * processor with nulls, wrong types and hostile objects.
  */
 public class GatewayProbesFaultUnitTest extends WebFluxTestBase {
 
@@ -89,6 +90,16 @@ public class GatewayProbesFaultUnitTest extends WebFluxTestBase {
 
         assertEquals(0L, ((Number) f.zabbix("gateway.route.calls[]")).longValue());
         ProcessorFaults.assertNone(f);
+    }
+
+    @Test
+    public void webFluxErrorFromAnHttpCallIsCountedAsAFault() {
+        startWith(new String[]{"http", "libs/webflux", "spring/cloud"});
+
+        assertUnchanged("gatewayRoute", new Route("echo"), "gatewayFailing", true);
+
+        assertEquals(0L, ((Number) f.zabbix("gateway.route.calls[]")).longValue());
+        assertEquals(1L, f.sdefs().get("GATEWAY_WEBFLUX_ROUTE").getFaults().errors());
     }
 
     @Test

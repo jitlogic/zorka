@@ -85,17 +85,26 @@ final class GatewayProbes {
                 Object exchange = rec.get(EXCHANGE);
                 ExchangeView view = dyn.as(ExchangeView.class, exchange);
                 GatewayRouteView route = view != null ? routeView.of(view.getAttribute(ROUTE_ATTR)) : null;
-                Object id = route != null ? route.getId() : null;
+                Object id = route != null ? idOf(route) : null;
                 if (id instanceof String) {
                     Object key = http.webExchange(exchange);
                     http.setServerAttr(key, ATTR, id);
                     http.serverMetric(key, duration, (String) id);
                 }
-            } catch (Throwable e) {
-                // a route that cannot be read is missing; a view lets the Errors of the application through
+            } catch (RuntimeException e) {
+                // a route that cannot be read is missing
             }
             return rec;
         };
+    }
+
+    /** The id of the route, or null when it cannot be read; a view lets the Errors of the application through. */
+    private static Object idOf(GatewayRouteView route) {
+        try {
+            return route.getId();
+        } catch (Throwable e) {
+            return null;
+        }
     }
 
     private SpyProcessor mvcRoute(CallMetric duration) {
