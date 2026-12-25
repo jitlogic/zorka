@@ -48,7 +48,7 @@ in `modules`, for example `modules = init, logging`.
 
 ## Limits
 
-- Not counted: events below the level of the logger, events a Logback TurboFilter or a Log4j2 filter of the context or of a logger config denies, and events that an all-async logger of Log4j2 (context selector `AsyncLoggerContextSelector`) discards at a full queue, because such a logger dispatches on its background thread.
+- Not counted: events below the level of the logger, events a Logback TurboFilter or a Log4j2 filter of the context or of a logger config denies, and events that an all-async logger of Log4j2 (context selector `AsyncLoggerContextSelector` or `BasicAsyncLoggerContextSelector`) discards at a full queue, because such a logger dispatches on its background thread.
 - Counted although no appender may write them: events that appender filters drop later, and events that an async logger config of Log4j2 (`<AsyncLogger>` or `<AsyncRoot>` in its configuration) discards at a full queue, because they are counted before they are queued.
 - While one event is dispatched, no other event of the same thread is counted: what appender code logs, also into the other backend, is left out. So an event bridged from one backend into the other by an appender counts once.
 - JUL, the Log4j API and other logging APIs are counted only when they are bridged into Logback or Log4j2 (`jul-to-slf4j`, `log4j-to-slf4j`, `log4j-jul`), at the level the bridge gives them: `log4j-to-slf4j` turns `FATAL` into `error`. Other logging backends are not covered.
