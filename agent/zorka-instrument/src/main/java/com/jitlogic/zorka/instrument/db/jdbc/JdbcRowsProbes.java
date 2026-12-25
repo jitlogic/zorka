@@ -51,6 +51,12 @@ final class JdbcRowsProbes {
     private static final TypeCheck RESULT_SET = TypeCheck.of(RESULT_SET_TYPE);
 
     private static final String RETURNED_ROWS = "db.response.returned_rows";
+    /**
+     * sqlite-jdbc declares {@code next} in this class, which names no {@code java.sql} interface, only its subclass
+     * does (and declares {@code close}): hooked by name, or without a pool a fetch ends with no rows counted. Its
+     * {@code getResultSet} is in {@link JdbcProbes#SQLITE_STATEMENT}, another such class.
+     */
+    private static final String SQLITE_RESULT_SET = "org.sqlite.jdbc3.JDBC3ResultSet";
 
     /** An open fetch. It refers to no result set, the key it is held by. */
     private static final class Fetch {
@@ -91,11 +97,12 @@ final class JdbcRowsProbes {
             spy.instrument("JDBC_ROWS_OPEN").guard("jdbc.rows.open")
                 .onEnter(spy.fetchArg("THIS", 0))
                 .onReturn(spy.fetchRetVal("RET"), (SpyProcessor) this::handedOut)
-                .include(method("java.sql.Statement", "getResultSet")),
+                .include(method("java.sql.Statement", "getResultSet"),
+                    classMethod(JdbcProbes.SQLITE_STATEMENT, "getResultSet")),
             spy.instrument("JDBC_ROWS_NEXT").guard("jdbc.rows.next")
                 .onEnter(spy.fetchArg("THIS", 0))
                 .onReturn(spy.fetchRetVal("RET"), (SpyProcessor) this::next)
-                .include(method(RESULT_SET_TYPE, "next")),
+                .include(method(RESULT_SET_TYPE, "next"), classMethod(SQLITE_RESULT_SET, "next")),
             spy.instrument("JDBC_ROWS_CLOSE").guard("jdbc.rows.close")
                 .onEnter(spy.fetchArg("THIS", 0), (SpyProcessor) this::closed)
                 .include(method(RESULT_SET_TYPE, "close")));
@@ -106,6 +113,10 @@ final class JdbcRowsProbes {
 
     private SpyMatcher method(String iface, String name) {
         return spy.byAnyInterfaceAndMethod(Spy.AC_PUBLIC, iface, name, null, Spy.SM_NOARGS);
+    }
+
+    private SpyMatcher classMethod(String className, String name) {
+        return spy.byMethod(Spy.AC_PUBLIC, className, name, null, Spy.SM_NOARGS);
     }
 
     /** A driver may ask itself for the result set inside an execution: that is not the earlier execution's. */

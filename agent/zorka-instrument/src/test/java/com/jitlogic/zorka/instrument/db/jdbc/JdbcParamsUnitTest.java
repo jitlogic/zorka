@@ -23,7 +23,6 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 
 import static org.junit.Assert.assertEquals;
 
@@ -45,20 +44,6 @@ public class JdbcParamsUnitTest extends JdbcDispatchBase {
 
     private void set(Object statement, String method, Object key, Class<?> type, Object value) {
         params("set", statement, method, key, type, value);
-    }
-
-    /** @return the parameter attributes of a Span by key */
-    private Map<String, Object> values(TraceRecord r) {
-        Map<String, Object> ret = new TreeMap<String, Object>();
-        if (r.getAttrs() != null) {
-            for (Map.Entry<Integer, Object> e : r.getAttrs().entrySet()) {
-                String name = f.symbols().symbolName(e.getKey());
-                if (name.startsWith("db.query.parameter.")) {
-                    ret.put(name.substring("db.query.parameter.".length()), e.getValue());
-                }
-            }
-        }
-        return ret;
     }
 
     /** @return the parameter attributes of the one Span since the last call */

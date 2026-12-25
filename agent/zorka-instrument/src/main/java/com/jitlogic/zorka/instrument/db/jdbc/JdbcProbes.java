@@ -38,12 +38,13 @@ import java.util.Map;
 
 /**
  * Probes of the group {@code jdbc}, over {@code java.sql} and {@code javax.sql} interfaces, so any driver and any pool
- * is covered; by class name are hooked only two classes that declare such a method without the interface
+ * is covered; by class name these Probes hook only two classes that declare such a method without the interface
  * ({@link #SQLITE_STATEMENT} and Tomcat JDBC's {@code DataSourceProxy}) and {@link #SQLITE_CONFIG}, whose statements
- * are not to be seen. The Span Probes ({@code JDBC_EXEC*}, {@code JDBC_TX}) share the re-entry guard {@code jdbc}: the
- * outermost call of a thread (usually on the pool's proxy) is the one Span and the one call of
- * {@code db.client.operation.duration}. The others only keep {@link JdbcStatements}: connection data is read when a
- * connection is returned and SQL when a statement is, so an execution costs one lookup.
+ * are not to be seen ({@link JdbcParamsProbes} and {@link JdbcRowsProbes} hook further ones of sqlite-jdbc). The
+ * Span Probes ({@code JDBC_EXEC*}, {@code JDBC_TX}) share the re-entry guard {@code jdbc}: the outermost call of a
+ * thread (usually on the pool's proxy) is the one Span and the one call of {@code db.client.operation.duration}. The
+ * others only keep {@link JdbcStatements}: connection data is read when a connection is returned and SQL when a
+ * statement is, so an execution costs one lookup.
  *
  * <p>Record fields of the Span Probes: {@code THIS}, {@code SQL} (text or null), {@code STMT}
  * ({@link StatementInfo}; null on {@code JDBC_TX}), {@code JDBC_TX} ({@code Boolean.TRUE}, on {@code JDBC_TX} only),
@@ -62,7 +63,7 @@ final class JdbcProbes {
      * names no {@code java.sql} interface, only its subclass does: hooked by name, or a statement without a pool
      * around it is not seen.
      */
-    private static final String SQLITE_STATEMENT = "org.sqlite.jdbc3.JDBC3Statement";
+    static final String SQLITE_STATEMENT = "org.sqlite.jdbc3.JDBC3Statement";
     /**
      * Its {@code apply} sets a new connection up with {@code PRAGMA}s through {@link #SQLITE_STATEMENT}, one of which
      * is the key of an encrypted database.

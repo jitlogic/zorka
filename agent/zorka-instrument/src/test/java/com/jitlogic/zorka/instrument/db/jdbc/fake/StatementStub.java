@@ -22,7 +22,7 @@ import java.sql.SQLException;
  * Every method of {@code java.sql.CallableStatement}, failing: what the fakes do not override. It does not name it,
  * so that the jdbc Probes leave these methods alone.
  */
-abstract class StatementStub {
+public abstract class StatementStub {
 
     private static UnsupportedOperationException stub() {
         return new UnsupportedOperationException("not faked");

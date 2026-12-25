@@ -11,7 +11,7 @@ doc-idx-3: 42
 
 The Probe Group `jdbc` (Module `jdbc`) traces and counts SQL calls of any JDBC driver behind any connection pool: one
 `db` Span and one call of the metric `db.client.operation.duration` per statement execution, batch, commit and rollback.
-The Probes hook the interfaces of `java.sql` and `javax.sql`, not the classes of single drivers, except for two classes
+The Probes hook the interfaces of `java.sql` and `javax.sql`, not the classes of single drivers, except for a few classes
 of sqlite-jdbc (see Probes below). The Module is created by its Module Triggers when classes of `java.sql`, `javax.sql`,
 a driver or a pool are loaded, or listed in `modules`, for example `modules = init, jdbc`.
 
@@ -52,6 +52,7 @@ runs inside `commit` or `executeBatch`.
 - Probe `JDBC_PARAM_NULL` (only with `sql.params = yes`): hooks `setNull(parameter, sqlType)` of both interfaces; remembers a null.
 - Probe `JDBC_PARAM_CLEAR` (only with `sql.params = yes`): hooks `java.sql.PreparedStatement#clearParameters` and `#addBatch()`; forgets the values.
 - Class `org.sqlite.jdbc3.JDBC3Statement` of sqlite-jdbc declares the `execute` methods with SQL, `executeBatch`, `addBatch(String)` and `clearBatch` but implements no `java.sql` interface, so `JDBC_EXEC_SQL`, `JDBC_EXEC_BATCH`, `JDBC_ADD_BATCH_SQL` and `JDBC_CLEAR_BATCH` hook it by name too.
+- Class `org.sqlite.jdbc3.JDBC3PreparedStatement` of sqlite-jdbc declares the setters (all but `setNString`), `setNull`, `clearParameters` and `addBatch()` but does not implement `java.sql.PreparedStatement`, so `JDBC_PARAM_SET`, `JDBC_PARAM_NULL` and `JDBC_PARAM_CLEAR` hook it by name too.
 - Probe `JDBC_SQLITE_SETUP`: hooks `org.sqlite.SQLiteConfig#apply` of sqlite-jdbc, which sets a new connection up with `PRAGMA` statements, the key of an encrypted database among them; the statements inside have no Span, no metric and their text is not recorded.
 
 ## Trace Types and attributes

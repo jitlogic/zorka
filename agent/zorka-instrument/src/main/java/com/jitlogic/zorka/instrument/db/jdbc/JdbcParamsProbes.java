@@ -44,6 +44,12 @@ final class JdbcParamsProbes {
 
     private static final String PREPARED = "java.sql.PreparedStatement";
     private static final String CALLABLE = "java.sql.CallableStatement";
+    /**
+     * sqlite-jdbc declares its setters (all but {@code setNString}), {@code clearParameters} and {@code addBatch} in
+     * this class, which does not name {@code PreparedStatement}, only its subclass does: hooked by name, or a
+     * statement without a pool around it records no value.
+     */
+    private static final String SQLITE_PREPARED = "org.sqlite.jdbc3.JDBC3PreparedStatement";
 
     /** Setters and the type of their value argument. No pattern: {@code setFetchSize} and its like must not match. */
     private static final String[][] SETTERS = {
@@ -67,6 +73,9 @@ final class JdbcParamsProbes {
         for (String[] s : SETTERS) {
             setters.add(method(PREPARED, s[0], "int", s[1]));
             setters.add(method(CALLABLE, s[0], "java.lang.String", s[1]));
+            if (!"setNString".equals(s[0])) {
+                setters.add(sqliteMethod(s[0], "int", s[1]));
+            }
         }
         group.add(
             probe("JDBC_PARAM_SET", this::set, spy.fetchArg("THIS", 0), spy.fetchArg("KEY", 1),
@@ -74,19 +83,30 @@ final class JdbcParamsProbes {
                 .include(setters.toArray(new SpyMatcher[0])),
             probe("JDBC_PARAM_NULL", this::setNull, spy.fetchArg("THIS", 0), spy.fetchArg("KEY", 1))
                 .include(method(PREPARED, "setNull", "int", "int"),
-                    method(CALLABLE, "setNull", "java.lang.String", "int")),
+                    method(CALLABLE, "setNull", "java.lang.String", "int"),
+                    sqliteMethod("setNull", "int", "int")),
             probe("JDBC_PARAM_CLEAR", this::clear, spy.fetchArg("THIS", 0))
-                .include(method(PREPARED, "clearParameters"), method(PREPARED, "addBatch")));
+                .include(method(PREPARED, "clearParameters"), method(PREPARED, "addBatch"),
+                    sqliteMethod("clearParameters"), sqliteMethod("addBatch")));
 
         spanEnter.add(this::copy);
     }
 
-    /** Exactly these argument types: without the end marker the list would be a prefix. */
     private SpyMatcher method(String iface, String name, String... types) {
+        return spy.byAnyInterfaceAndMethod(Spy.AC_PUBLIC, iface, name, null, exactly(types));
+    }
+
+    /** {@link #method} of {@link #SQLITE_PREPARED}, by its name. */
+    private SpyMatcher sqliteMethod(String name, String... types) {
+        return spy.byMethod(Spy.AC_PUBLIC, SQLITE_PREPARED, name, null, exactly(types));
+    }
+
+    /** Exactly these argument types: without the end marker the list would be a prefix. */
+    private static String[] exactly(String[] types) {
         String[] args = new String[types.length + 1];
         System.arraycopy(types, 0, args, 0, types.length);
         args[types.length] = Spy.SM_NOARGS;
-        return spy.byAnyInterfaceAndMethod(Spy.AC_PUBLIC, iface, name, null, args);
+        return args;
     }
 
     private SpyDefinition probe(String name, SpyProcessor done, SpyDefArg... fetch) {

@@ -30,7 +30,6 @@ import static org.junit.Assert.assertTrue;
 public class JdbcRowsUnitTest extends JdbcDispatchBase {
 
     private static final String SQL = "SELECT a FROM t WHERE b = ?";
-    private static final String ROWS = "db.response.returned_rows";
     private static final int ALL = Integer.MAX_VALUE;
 
     private Object source;
@@ -57,36 +56,6 @@ public class JdbcRowsUnitTest extends JdbcDispatchBase {
 
     private Object prepare() {
         return app.call(PACKAGE + "ParamsScenarios", "prepare", new Object[]{connection, SQL});
-    }
-
-    /** @return the rows of each fetch Span recorded */
-    private List<Object> fetched() {
-        List<Object> ret = new ArrayList<Object>();
-        for (TraceRecord r : fetchSpans()) {
-            ret.add(((Number) attr(r, ROWS)).longValue());
-        }
-        return ret;
-    }
-
-    private List<TraceRecord> fetchSpans() {
-        List<TraceRecord> ret = new ArrayList<TraceRecord>();
-        synchronized (out) {
-            for (TraceRecord r : out) {
-                collect(r, ret);
-            }
-        }
-        return ret;
-    }
-
-    private void collect(TraceRecord r, List<TraceRecord> into) {
-        if (attr(r, ROWS) != null) {
-            into.add(r);
-        }
-        if (r.getChildren() != null) {
-            for (TraceRecord c : r.getChildren()) {
-                collect(c, into);
-            }
-        }
     }
 
     /** @return the rows counter of the database; 0 while the agent has no such series */

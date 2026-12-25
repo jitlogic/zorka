@@ -31,6 +31,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 import static org.junit.Assert.assertEquals;
 
@@ -39,6 +40,8 @@ public abstract class JdbcDispatchBase {
 
     protected static final String PACKAGE = "com.jitlogic.zorka.instrument.db.jdbc.fake.";
     protected static final String URL = "jdbc:postgresql://u:secret@db1:5432/app?password=secret";
+    /** The attribute of a fetch Span. */
+    protected static final String ROWS = "db.response.returned_rows";
 
     protected InstrumentFixture f;
     protected TransformingLoader app;
@@ -107,6 +110,50 @@ public abstract class JdbcDispatchBase {
         assertEquals(describe(), 1, out.size());
         Object v = attr(out.get(0), name);
         return v instanceof Integer ? Long.valueOf((Integer) v) : v;
+    }
+
+    /** @return the parameter attributes of a Span by key */
+    protected Map<String, Object> values(TraceRecord r) {
+        Map<String, Object> ret = new TreeMap<String, Object>();
+        if (r.getAttrs() != null) {
+            for (Map.Entry<Integer, Object> e : r.getAttrs().entrySet()) {
+                String name = f.symbols().symbolName(e.getKey());
+                if (name.startsWith("db.query.parameter.")) {
+                    ret.put(name.substring("db.query.parameter.".length()), e.getValue());
+                }
+            }
+        }
+        return ret;
+    }
+
+    /** @return the rows of each fetch Span recorded */
+    protected List<Object> fetched() {
+        List<Object> ret = new ArrayList<Object>();
+        for (TraceRecord r : fetchSpans()) {
+            ret.add(((Number) attr(r, ROWS)).longValue());
+        }
+        return ret;
+    }
+
+    protected List<TraceRecord> fetchSpans() {
+        List<TraceRecord> ret = new ArrayList<TraceRecord>();
+        synchronized (out) {
+            for (TraceRecord r : out) {
+                collect(r, ret);
+            }
+        }
+        return ret;
+    }
+
+    private void collect(TraceRecord r, List<TraceRecord> into) {
+        if (attr(r, ROWS) != null) {
+            into.add(r);
+        }
+        if (r.getChildren() != null) {
+            for (TraceRecord c : r.getChildren()) {
+                collect(c, into);
+            }
+        }
     }
 
     protected long calls() {

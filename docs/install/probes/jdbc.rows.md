@@ -24,7 +24,7 @@ data it uses.
 ## Libraries and Boot lines
 
 - Any JDBC driver and any pool that implements the `java.sql` interfaces, on JDK 8 to 25; these packages have no `jakarta` twin.
-- Boot lines 3.0 to 4.2: the hooks are matched in PostgreSQL JDBC and H2 on every managed and paired version (Probe Coverage Check).
+- Boot lines 3.0 to 4.2: the hooks are matched in PostgreSQL JDBC, H2 and SQLite on every managed and paired version (Probe Coverage Check).
 - Behind a pool that wraps result sets (HikariCP does), the result set counted is the pool's, the one the application holds.
 
 ## Probes
@@ -33,6 +33,7 @@ data it uses.
 - Probe `JDBC_ROWS_NEXT`: hooks `java.sql.ResultSet#next`; counts a row when it returns true, ends the fetch when it returns false.
 - Probe `JDBC_ROWS_CLOSE`: hooks `java.sql.ResultSet#close`; ends the fetch of a result set that was not read to its end.
 - The execution Probes of `jdbc` start the fetch of a result set that an execution returns (`executeQuery`).
+- sqlite-jdbc declares `next` and `getResultSet` in classes that implement no `java.sql` interface, so `JDBC_ROWS_NEXT` hooks `org.sqlite.jdbc3.JDBC3ResultSet#next` and `JDBC_ROWS_OPEN` hooks `org.sqlite.jdbc3.JDBC3Statement#getResultSet` by name too.
 
 ## Trace Types and attributes
 
@@ -52,8 +53,8 @@ data it uses.
 ## Limits
 
 - Only rows read by `next()` count: not those reached by `absolute`, `relative`, `previous`, `first` or `last`. There is no time to the first row and no Span per row.
-- A result set that is neither read to its end nor closed gives no Span and no rows: it is dropped after `tracer.async.timeout`, or when it is garbage collected. Closing its statement or connection does not end it.
-- Result sets of `getGeneratedKeys` and OUT cursors of a `CallableStatement` are not counted. Those of `DatabaseMetaData` are counted only without a pool that wraps result sets (HikariCP wraps them), and there only where the driver gets them by an ordinary `executeQuery` of its own.
+- A result set that is neither read to its end nor closed gives no Span and no rows: it is dropped after `tracer.async.timeout`, or when it is garbage collected. Closing its statement or connection ends it only if that calls `close()` on the result set itself (without a pool, closing a statement of sqlite-jdbc does).
+- Result sets of `getGeneratedKeys` and OUT cursors of a `CallableStatement` are not counted, except the `getGeneratedKeys` result sets of sqlite-jdbc 3.39 to 3.42 without a pool, which that driver reads by an `executeQuery` of its own (3.43 does not support the call, 3.45 and later read the keys inside the execution). Those of `DatabaseMetaData` are counted only without a pool that wraps result sets (HikariCP wraps them), and there only where the driver gets them by an ordinary `executeQuery` of its own.
 - A driver that returns the same result set object for the next execution while the earlier one was not ended continues its count.
 - `getResultSet()` called again after the rows were read starts another fetch, with no rows.
 - At most 100,000 open result sets are remembered; rows of those beyond it are not counted.
