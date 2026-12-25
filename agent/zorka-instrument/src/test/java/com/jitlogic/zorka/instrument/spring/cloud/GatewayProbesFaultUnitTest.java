@@ -30,6 +30,13 @@ public class GatewayProbesFaultUnitTest extends WebFluxTestBase {
         }
     }
 
+    /** A route whose {@code getId} throws an Error that is no {@code LinkageError}. */
+    public static final class FailingRoute {
+        public Object getId() {
+            throw new AssertionError("getId");
+        }
+    }
+
     private static final class HostileRoute extends Route {
         HostileRoute() {
             super(null);
@@ -73,6 +80,19 @@ public class GatewayProbesFaultUnitTest extends WebFluxTestBase {
         assertEquals(0L, ((Number) f.zabbix("gateway.route.calls[]")).longValue());
         assertEquals(5L, calls(""));
         assertEquals(spyErrors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+    }
+
+    @Test
+    public void webFluxRouteWhoseIdThrowsAnErrorLeavesTheCallAlone() {
+        startWith(new String[]{"http", "libs/webflux", "spring/cloud"});
+        long spyErrors = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
+
+        assertUnchanged("gatewayRoute", new FailingRoute());
+
+        assertEquals(0L, ((Number) f.zabbix("gateway.route.calls[]")).longValue());
+        assertEquals(spyErrors, AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS));
+        // what a processor of a Module throws is counted here, not in SPY_ERRORS
+        assertEquals(0L, f.sdefs().get("GATEWAY_WEBFLUX_ROUTE").getFaults().errors());
     }
 
     @Test

@@ -1,7 +1,9 @@
 package com.jitlogic.zorka.instrument.spring.integration;
 
 import com.example.siapp.OrderGateway;
+import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.core.spy.SpyDefinition;
+import com.jitlogic.zorka.core.spy.SpyLib;
 import org.aopalliance.intercept.MethodInvocation;
 import org.junit.After;
 import org.junit.Before;
@@ -13,6 +15,8 @@ import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -87,6 +91,66 @@ public class SiFaultUnitTest extends SiTestBase {
 
         assertEquals(2, metric("integration.gateway.count[]"));
         spans().forEach(s -> assertEquals("reply_timeout", attr(s, "error.type")));
+    }
+
+    /** A gateway whose type cannot be read. */
+    public static final class ThrowingGateway {
+        public Class<?> getObjectType() {
+            throw new IllegalStateException("getObjectType");
+        }
+    }
+
+    /** A gateway whose type fails with an Error that is no {@code LinkageError}. */
+    public static final class FailingGateway {
+        public Class<?> getObjectType() {
+            throw new AssertionError("getObjectType");
+        }
+    }
+
+    /** A gateway without a type. */
+    public static final class UntypedGateway {
+        public Class<?> getObjectType() {
+            return null;
+        }
+    }
+
+    /** A gateway whose type is no class. */
+    public static final class NamedTypeGateway {
+        public String getObjectType() {
+            return OrderGateway.class.getName();
+        }
+    }
+
+    /**
+     * Registers {@code SI_GATEWAY} again, so that its first processor, the one that reads the method, sees the object in
+     * {@code gateway} instead of the proxy factory. Takes effect on classes loaded afterwards.
+     */
+    private void readGatewayFrom(AtomicReference<Object> gateway) {
+        SpyDefinition sdef = f.sdefs().get("SI_GATEWAY");
+        SpyProcessor method = sdef.getProcessors(SpyLib.ON_ENTER).get(0);
+        f.agent().getSpyLib().add(sdef.mapProcessors(p -> p != method ? p : rec -> {
+            Object proxy = rec.get(SiObjects.THIS);
+            rec.put(SiObjects.THIS, gateway.get());
+            Map<String, Object> ret = p.process(rec);
+            ret.put(SiObjects.THIS, proxy);
+            return ret;
+        }));
+    }
+
+    @Test
+    public void aGatewayWhoseTypeCannotBeReadIsNamedByTheClassThatDeclaresTheMethod() {
+        AtomicReference<Object> gateway = new AtomicReference<>();
+        readGatewayFrom(gateway);
+        Object reply = new Object();
+
+        for (Object o : new Object[]{new Object(), new ThrowingGateway(), new FailingGateway(), new UntypedGateway(),
+            new NamedTypeGateway()}) {
+            gateway.set(o);
+            assertSame(reply, invoke("cancel", () -> reply));
+        }
+
+        assertEquals(5, spans().size());
+        spans().forEach(s -> assertEquals("com.example.siapp.BaseGateway.cancel", attr(s, "code.function.name")));
     }
 
     @Test

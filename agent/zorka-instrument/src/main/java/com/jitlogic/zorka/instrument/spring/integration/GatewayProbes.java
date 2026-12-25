@@ -17,6 +17,7 @@
 package com.jitlogic.zorka.instrument.spring.integration;
 
 import com.jitlogic.zorka.api.Dyn;
+import com.jitlogic.zorka.api.DynView;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.ProbeGroup;
 import com.jitlogic.zorka.api.Spy;
@@ -45,12 +46,14 @@ final class GatewayProbes {
     private final Dyn dyn;
     private final Tracer tracer;
     private final SiObjects objects;
+    private final DynView<SiGatewayView> gatewayView;
 
     GatewayProbes(ModuleContext ctx, SiObjects objects) {
         this.spy = ctx.spy();
         this.dyn = ctx.dyn();
         this.tracer = ctx.tracer();
         this.objects = objects;
+        this.gatewayView = dyn.view(SiGatewayView.class);
     }
 
     void register(ProbeGroup group) {
@@ -77,15 +80,27 @@ final class GatewayProbes {
                     if (method.getReturnType() != void.class) {
                         rec.put(HAS_REPLY, Boolean.TRUE);
                     }
-                    Object type = dyn.call(rec.get(SiObjects.THIS), "getObjectType");
-                    rec.put(FUNCTION, HandlerNames.of(
-                        type instanceof Class ? (Class<?>) type : method.getDeclaringClass(), method));
+                    rec.put(FUNCTION, HandlerNames.of(namingClass(rec.get(SiObjects.THIS), method), method));
                 }
             } catch (Throwable e) {
                 // never into the application
             }
             return rec;
         };
+    }
+
+    /** The gateway interface of the proxy factory; the class that declares the method when that cannot be read. */
+    private Class<?> namingClass(Object factory, Method method) {
+        try {
+            SiGatewayView view = gatewayView.of(factory);
+            Object type = view != null ? view.getObjectType() : null;
+            if (type instanceof Class) {
+                return (Class<?>) type;
+            }
+        } catch (Throwable e) {
+            // as without a type; a view lets the Errors of the application through
+        }
+        return method.getDeclaringClass();
     }
 
     private SpyProcessor replied() {

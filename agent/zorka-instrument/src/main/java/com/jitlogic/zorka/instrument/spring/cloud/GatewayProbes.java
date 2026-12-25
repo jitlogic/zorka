@@ -18,6 +18,7 @@ package com.jitlogic.zorka.instrument.spring.cloud;
 
 import com.jitlogic.zorka.api.CallMetric;
 import com.jitlogic.zorka.api.Dyn;
+import com.jitlogic.zorka.api.DynView;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.ProbeGroup;
 import com.jitlogic.zorka.api.Spy;
@@ -54,11 +55,15 @@ final class GatewayProbes {
     private final Spy spy;
     private final Dyn dyn;
     private final HttpModule http;
+    private final DynView<GatewayRouteView> routeView;
+    private final DynView<Object> routeId;
 
     GatewayProbes(ModuleContext ctx, HttpModule http) {
         this.spy = ctx.spy();
         this.dyn = ctx.dyn();
         this.http = http;
+        this.routeView = dyn.view(GatewayRouteView.class);
+        this.routeId = dyn.fieldView("routeId");
     }
 
     void register(ProbeGroup group) {
@@ -79,14 +84,15 @@ final class GatewayProbes {
             try {
                 Object exchange = rec.get(EXCHANGE);
                 ExchangeView view = dyn.as(ExchangeView.class, exchange);
-                Object id = view != null ? dyn.call(view.getAttribute(ROUTE_ATTR), "getId") : null;
+                GatewayRouteView route = view != null ? routeView.of(view.getAttribute(ROUTE_ATTR)) : null;
+                Object id = route != null ? route.getId() : null;
                 if (id instanceof String) {
                     Object key = http.webExchange(exchange);
                     http.setServerAttr(key, ATTR, id);
                     http.serverMetric(key, duration, (String) id);
                 }
-            } catch (RuntimeException e) {
-                // a route that cannot be read is missing
+            } catch (Throwable e) {
+                // a route that cannot be read is missing; a view lets the Errors of the application through
             }
             return rec;
         };
@@ -97,7 +103,7 @@ final class GatewayProbes {
             try {
                 Object ret = rec.get(RET);
                 Object id = ret instanceof Optional && ((Optional<?>) ret).isPresent()
-                    ? dyn.field(rec.get(THIS), "routeId") : null;
+                    ? routeId.of(rec.get(THIS)) : null;
                 if (id instanceof String) {
                     http.setServerAttr(ATTR, id);
                     http.serverMetric(duration, (String) id);
