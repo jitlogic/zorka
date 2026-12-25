@@ -396,7 +396,7 @@ footer {
 /* --- Trace list */
 
 .c-time { width: 120px; }
-.c-dur { width: 15%; }
+.c-dur { width: 17%; }
 .c-ic { width: 30px; }
 .c-svc { width: 13%; }
 
@@ -621,7 +621,8 @@ button.copy:hover {
 .tree-bar {
     display: flex;
     align-items: center;
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 6px;
     margin-bottom: 6px;
 }
 
@@ -643,7 +644,9 @@ button.copy:hover {
 }
 
 .tree-find {
-    width: 180px;
+    flex: 99 1 90px;
+    min-width: 0;
+    max-width: 180px;
 }
 
 .t .r {
@@ -727,6 +730,10 @@ table.tree tr.cd .exc {
 }
 
 /* Method stats */
+
+.stats .r {
+    padding-left: 2px;
+}
 
 .stats th a {
     color: inherit;
