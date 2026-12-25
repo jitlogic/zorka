@@ -6,7 +6,6 @@ import org.junit.Test;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.TreeMap;
 
 import static java.util.Arrays.asList;
 import static org.junit.Assert.assertEquals;
@@ -17,9 +16,9 @@ import static org.junit.Assert.assertEquals;
  */
 public class JdbcSqliteParamsRowsUnitTest extends JdbcDispatchBase {
 
-    /** Every setter and the value it is given. */
+    /** Every setter sqlite-jdbc supports and the value it is given. */
     private static final Object[][] SETTERS = {
-        {"setString", String.class, "s"}, {"setNString", String.class, "n"}, {"setInt", int.class, 1},
+        {"setString", String.class, "s"}, {"setInt", int.class, 1},
         {"setLong", long.class, 2L}, {"setShort", short.class, (short) 3}, {"setByte", byte.class, (byte) 4},
         {"setBoolean", boolean.class, true}, {"setDouble", double.class, 1.5d}, {"setFloat", float.class, 2.5f},
         {"setBigDecimal", java.math.BigDecimal.class, new java.math.BigDecimal("12.30")},
@@ -66,16 +65,16 @@ public class JdbcSqliteParamsRowsUnitTest extends JdbcDispatchBase {
         return ((Number) f.zabbix("db.client.returned_rows.count[other_sql,]")).longValue();
     }
 
-    /** @return the value expected of each setter's parameter */
+    /** @return the value expected of each setter's parameter, by name of the setter */
     private static Map<String, Object> allValues() {
-        Map<String, Object> ret = new TreeMap<String, Object>();
+        Map<String, Object> ret = new LinkedHashMap<String, Object>();
         for (int i = 0; i < SETTERS.length; i++) {
-            ret.put(String.valueOf(i), String.valueOf(SETTERS[i][2]));
+            ret.put((String) SETTERS[i][0], String.valueOf(SETTERS[i][2]));
         }
         return ret;
     }
 
-    /** @return the values on the one Span since the last call, by name of the setter that bound each */
+    /** @return the values on the one Span since the last call, by 0-based index of the parameter */
     private Map<String, Object> byParameter() {
         assertEquals(describe(), 1, out.size());
         Map<String, Object> ret = values(out.get(0));
@@ -83,6 +82,7 @@ public class JdbcSqliteParamsRowsUnitTest extends JdbcDispatchBase {
         return ret;
     }
 
+    /** @return the values of {@code byIndex}, re-keyed by the name of the setter that bound each */
     private Map<String, Object> named(Map<String, Object> byIndex) {
         Map<String, Object> ret = new LinkedHashMap<String, Object>();
         for (int i = 0; i < SETTERS.length; i++) {
@@ -97,7 +97,7 @@ public class JdbcSqliteParamsRowsUnitTest extends JdbcDispatchBase {
         setAll(statement);
         params("execute", statement);
         Map<String, Object> got = byParameter();
-        assertEquals(named(allValues()), named(got));
+        assertEquals(allValues(), named(got));
         assertEquals(SETTERS.length, got.size());
         assertNoSpyErrors();
     }
@@ -130,7 +130,7 @@ public class JdbcSqliteParamsRowsUnitTest extends JdbcDispatchBase {
         Object statement = sqlite("pooled", driver);
         setAll(statement);
         params("execute", statement);
-        assertEquals(named(allValues()), named(byParameter()));
+        assertEquals(allValues(), named(byParameter()));
 
         // the driver's statement got the values from the pool's setters, and recorded nothing of its own
         params("execute", driver);
