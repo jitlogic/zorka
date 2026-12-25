@@ -367,6 +367,9 @@ Graphite metrics are sent via TCP using graphite text format. Available options:
 
 * `graphite.chunk.size = 4096` - limits amount of data sent by individual requests; 
 
+* `graphite.timeout = 30000` - milliseconds sending one chunk may take, when Graphite stops reading; the chunk is then
+dropped and the connection closed; 0 = no limit;
+
 
 ### Prometheus Push Gateway
 

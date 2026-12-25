@@ -287,8 +287,9 @@ Controlling trace submission to network collector:
      traces of an 8-thread burst were dropped), or record fewer methods per trace;
 
  * `tracer.net.http.timeout = 60000` - milliseconds the agent waits for data from the collector (zico) before it gives
-   up the request and closes the connection; the record is then tried again as after any other error
-   (`tracer.net.http.retries`); 0 waits without a limit;
+   up the request and closes the connection; it also limits how long sending one request may take, when zico stops
+   reading; the record is then tried again as after any other error (`tracer.net.http.retries`); 0 waits without a
+   limit;
 
 The following tunable parameters alter global behavior for tracer:
 

@@ -19,6 +19,7 @@ package com.jitlogic.zorka.common.http;
 import com.jitlogic.zorka.common.stats.MethodCallStatistic;
 import com.jitlogic.zorka.common.stats.MethodCallStatistics;
 import com.jitlogic.zorka.common.util.TlsContextBuilder;
+import com.jitlogic.zorka.common.util.WriteTimeout;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
 import com.jitlogic.zorka.common.util.ZorkaRuntimeException;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
@@ -26,6 +27,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.net.SocketFactory;
+import javax.net.ssl.SSLSocketFactory;
 import java.io.BufferedOutputStream;
 import java.io.Closeable;
 import java.io.FilterInputStream;
@@ -53,6 +55,9 @@ public class HttpClient implements HttpHandler, Closeable {
     private InetAddress addr;
     private String host;
 
+    /** The TCP connection. */
+    private Socket tcp;
+    /** What is read and written: {@link #tcp}, or TLS over it. */
     private Socket socket;
     private BufferedOutputStream output;
 
@@ -60,7 +65,8 @@ public class HttpClient implements HttpHandler, Closeable {
 
     private HttpConfig config;
 
-    private SocketFactory socketFactory;
+    /** Null without TLS. */
+    private SSLSocketFactory sslFactory;
 
     private MethodCallStatistic evtConnects, evtCalls;
 
@@ -87,10 +93,8 @@ public class HttpClient implements HttpHandler, Closeable {
 
         this.baseUri = m.group(4) != null ? m.group(4) : "/";
 
-        if (!tls) {
-            socketFactory = SocketFactory.getDefault();
-        } else {
-            socketFactory = config.getSslContext().getSocketFactory();
+        if (tls) {
+            sslFactory = config.getSslContext().getSocketFactory();
         }
     }
 
@@ -100,8 +104,9 @@ public class HttpClient implements HttpHandler, Closeable {
      * attempts in all, only if no byte of the response was read (the write failed, or the connection ended before the
      * answer, as a kept-alive one closed by the peer does). After the first byte the server has most likely handled the
      * request, so it is not sent again. Neither is it after a read timeout ({@link HttpConfig#getReadTimeout()}): a
-     * request that was written may have been handled although nothing was answered. A failed connect ends the call at
-     * once.
+     * request that was written may have been handled although nothing was answered. The same limit applies to writing
+     * the request, as a server that stops reading blocks the write: the connection is closed then, and the request is
+     * not sent again either. A failed connect ends the call at once.
      * <p/>
      * {@link HttpMessage#getSends()} of the request tells how many attempts wrote it, or began to.
      *
@@ -120,8 +125,7 @@ public class HttpClient implements HttpHandler, Closeable {
             ResponseStream input = null;
             try {
                 req.countSend();
-                new HttpEncoder(config, baseUri, output).handle(req);
-                output.flush();
+                write(req);
                 input = new ResponseStream(socket.getInputStream());
                 HttpDecoder decoder = new HttpDecoder(input, config);
                 HttpMessage msg = decoder.decodeResponse(req.getMethod());
@@ -135,6 +139,8 @@ public class HttpClient implements HttpHandler, Closeable {
                 return msg;
             } catch (Exception e1) {
                 e = e1;
+                // TCP first: closing a TLS socket writes to it, which blocks while the server does not read.
+                ZorkaUtil.close(tcp);
                 close();
                 // In both cases the server has, or may have, handled the request.
                 if (input != null && input.started || isTimeout(e1)) break;
@@ -142,6 +148,15 @@ public class HttpClient implements HttpHandler, Closeable {
         }
 
         throw new HttpException("Error executing HTTP call", e);
+    }
+
+
+    /** Writes one request within the time limit; over TLS the handshake, on the first write, included. */
+    private void write(HttpMessage req) throws IOException {
+        WriteTimeout.limit(tcp, config.getReadTimeout(), () -> {
+            new HttpEncoder(config, baseUri, output).handle(req);
+            output.flush();
+        });
     }
 
 
@@ -156,19 +171,21 @@ public class HttpClient implements HttpHandler, Closeable {
 
     @Override
     public void close() {
-        if (socket != null) {
-            ZorkaUtil.close(socket);
-            socket = null;
-            output = null;
-        }
+        ZorkaUtil.close(socket); // closes the TCP socket too
+        ZorkaUtil.close(tcp);    // there is no other if TLS could not be put on it
+        socket = null;
+        tcp = null;
+        output = null;
     }
 
 
     private void connect() {
         try {
-            socket = socketFactory.createSocket(addr, port);
+            tcp = SocketFactory.getDefault().createSocket(addr, port);
             // Before the first write: it also covers the TLS handshake.
-            socket.setSoTimeout(config.getReadTimeout());
+            tcp.setSoTimeout(config.getReadTimeout());
+            // TLS over a socket kept here: only closing that one ends a blocked write.
+            socket = sslFactory != null ? sslFactory.createSocket(tcp, host, port, true) : tcp;
             output = new BufferedOutputStream(socket.getOutputStream());
             evtConnects.logCall();
         } catch (IOException e) {

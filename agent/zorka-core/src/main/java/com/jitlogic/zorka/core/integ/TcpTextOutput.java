@@ -18,6 +18,7 @@ package com.jitlogic.zorka.core.integ;
 
 import com.jitlogic.zorka.common.tracedata.PerfTextChunk;
 import com.jitlogic.zorka.common.util.ZorkaAsyncThread;
+import com.jitlogic.zorka.common.util.WriteTimeout;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -81,10 +82,12 @@ public class TcpTextOutput extends ZorkaAsyncThread<PerfTextChunk> {
             Socket socket = null;
             try {
                 socket = new Socket(host, port);
-                socket.setSoTimeout(timeout);
                 OutputStream os = socket.getOutputStream();
-                os.write(msg.getData());
-                os.flush();
+                // Nothing is read: the limit is for a server that stops reading, which would block the write.
+                WriteTimeout.limit(socket, timeout, () -> {
+                    os.write(msg.getData());
+                    os.flush();
+                });
                 // TODO AgentDiagnostics.inc(true, AgentDiagnostics.COUNTER_ID);
             } catch (IOException e) {
                 log.error("Error sending data to {}:{}", host, port, e);
