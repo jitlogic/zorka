@@ -28,12 +28,7 @@ import org.junit.ClassRule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-import javax.net.ssl.KeyManager;
 import javax.net.ssl.SSLContext;
-import javax.net.ssl.SSLContextSpi;
-import javax.net.ssl.SSLEngine;
-import javax.net.ssl.SSLServerSocketFactory;
-import javax.net.ssl.SSLSessionContext;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
 import javax.net.ssl.TrustManager;
@@ -48,7 +43,6 @@ import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
-import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
@@ -277,7 +271,7 @@ public class HttpClientWriteTimeoutUnitTest {
     @Test(timeout = 15000)
     public void returnsTheAnswerWhenClosingTlsBlocks() throws Exception {
         tls = true;
-        clientSslContext = new BlockingCloseContext(clientContext);
+        clientSslContext = new BlockingCloseFactory(clientContext.getSocketFactory()).context(clientContext);
         HttpClient client = client(2000, startServer(Script.ANSWER_AND_CLOSE));
 
         HttpMessage response = client.handle(HttpMessage.GET("/"));
@@ -298,63 +292,8 @@ public class HttpClientWriteTimeoutUnitTest {
         assertEquals("first byte after the answer", Integer.valueOf(21), afterAnswer.poll(5, TimeUnit.SECONDS));
     }
 
-    /**
-     * A context whose sockets are TLS ones with a {@code close()} that waits until the TCP socket underneath is closed,
-     * as {@code SSLSocket.close()} does on a full send buffer. A real buffer cannot be filled that way reliably.
-     */
-    private static final class BlockingCloseContext extends SSLContext {
-
-        private BlockingCloseContext(SSLContext real) {
-            super(new BlockingCloseSpi(real.getSocketFactory()), real.getProvider(), real.getProtocol());
-        }
-    }
-
-    private static final class BlockingCloseSpi extends SSLContextSpi {
-
-        private final SSLSocketFactory factory;
-
-        private BlockingCloseSpi(SSLSocketFactory real) {
-            this.factory = new BlockingCloseFactory(real);
-        }
-
-        @Override
-        protected SSLSocketFactory engineGetSocketFactory() {
-            return factory;
-        }
-
-        @Override
-        protected void engineInit(KeyManager[] km, TrustManager[] tm, SecureRandom random) {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        protected SSLServerSocketFactory engineGetServerSocketFactory() {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        protected SSLEngine engineCreateSSLEngine() {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        protected SSLEngine engineCreateSSLEngine(String host, int port) {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        protected SSLSessionContext engineGetServerSessionContext() {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        protected SSLSessionContext engineGetClientSessionContext() {
-            throw new UnsupportedOperationException();
-        }
-    }
-
     /** Layers TLS over a connected socket, which is all {@link HttpClient} asks for. */
-    private static final class BlockingCloseFactory extends SSLSocketFactory {
+    private static final class BlockingCloseFactory extends LayeringSocketFactory {
 
         private final SSLSocketFactory real;
 
@@ -366,38 +305,12 @@ public class HttpClientWriteTimeoutUnitTest {
         public Socket createSocket(Socket tcp, String host, int port, boolean autoClose) throws IOException {
             return new BlockingCloseSocket(tcp, real.createSocket(tcp, host, port, autoClose));
         }
-
-        @Override
-        public String[] getDefaultCipherSuites() {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public String[] getSupportedCipherSuites() {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public Socket createSocket(String host, int port) {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public Socket createSocket(String host, int port, InetAddress localHost, int localPort) {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public Socket createSocket(InetAddress host, int port) {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public Socket createSocket(InetAddress address, int port, InetAddress localAddress, int localPort) {
-            throw new UnsupportedOperationException();
-        }
     }
 
+    /**
+     * A TLS socket whose {@code close()} waits until the TCP socket underneath is closed, as {@code SSLSocket.close()}
+     * does on a full send buffer. A real buffer cannot be filled that way reliably.
+     */
     private static final class BlockingCloseSocket extends Socket {
 
         private final Socket tcp;

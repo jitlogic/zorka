@@ -171,8 +171,8 @@ Zorka 3.0.0 (unreleased)
   no effect;
 * the agent's HTTP client and the Graphite output also give up a server that accepts the connection and stops reading
   (the output sent nothing more): sending one request may take as long as the wait for an answer, sending one Graphite
-  message `graphite.timeout` (default 30 s), which had no effect; closing a TLS connection after an answer has the same
-  limit (the answer is not lost);
+  message `graphite.timeout` (default 30 s), which had no effect; closing a TLS connection after an answer may take as
+  long as the wait for an answer, too (the answer is not lost);
 * zico no longer stores a trace twice when the agent sends it again after a lost reply (the same trace id and Span ids
   as the last trace stored for that agent session);
 * zico's files Store no longer keeps part of a trace whose write failed (e.g. disk full), which was stored again when the

@@ -15,12 +15,7 @@ import org.slf4j.impl.ZorkaLogLevel;
 import org.slf4j.impl.ZorkaLoggerFactory;
 import org.slf4j.impl.ZorkaTrapper;
 
-import javax.net.ssl.KeyManager;
 import javax.net.ssl.SSLContext;
-import javax.net.ssl.SSLContextSpi;
-import javax.net.ssl.SSLEngine;
-import javax.net.ssl.SSLServerSocketFactory;
-import javax.net.ssl.SSLSessionContext;
 import javax.net.ssl.SSLSocketFactory;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
@@ -33,7 +28,6 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
-import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -153,91 +147,14 @@ public class HttpServerStopClientsUnitTest {
     private static SSLContext heldBack(final SSLContext context, final CountDownLatch accepted,
                                        final Semaphore release) {
         final SSLSocketFactory real = context.getSocketFactory();
-        final SSLSocketFactory held = new SSLSocketFactory() {
-            private void hold() {
-                accepted.countDown();
-                release.acquireUninterruptibly(); // stop() interrupts the accept thread
-            }
-
+        return new LayeringSocketFactory() {
             @Override
             public Socket createSocket(Socket s, String host, int port, boolean autoClose) throws IOException {
-                hold();
+                accepted.countDown();
+                release.acquireUninterruptibly(); // stop() interrupts the accept thread
                 return real.createSocket(s, host, port, autoClose);
             }
-
-            @Override
-            public Socket createSocket(Socket s, InputStream consumed, boolean autoClose) throws IOException {
-                hold();
-                return real.createSocket(s, consumed, autoClose);
-            }
-
-            @Override
-            public String[] getDefaultCipherSuites() {
-                return real.getDefaultCipherSuites();
-            }
-
-            @Override
-            public String[] getSupportedCipherSuites() {
-                return real.getSupportedCipherSuites();
-            }
-
-            @Override
-            public Socket createSocket(String host, int port) {
-                throw new UnsupportedOperationException();
-            }
-
-            @Override
-            public Socket createSocket(String host, int port, InetAddress localHost, int localPort) {
-                throw new UnsupportedOperationException();
-            }
-
-            @Override
-            public Socket createSocket(InetAddress host, int port) {
-                throw new UnsupportedOperationException();
-            }
-
-            @Override
-            public Socket createSocket(InetAddress address, int port, InetAddress localAddress, int localPort) {
-                throw new UnsupportedOperationException();
-            }
-        };
-        SSLContextSpi spi = new SSLContextSpi() {
-            @Override
-            protected void engineInit(KeyManager[] km, TrustManager[] tm, SecureRandom random) {
-            }
-
-            @Override
-            protected SSLSocketFactory engineGetSocketFactory() {
-                return held;
-            }
-
-            @Override
-            protected SSLServerSocketFactory engineGetServerSocketFactory() {
-                return context.getServerSocketFactory();
-            }
-
-            @Override
-            protected SSLEngine engineCreateSSLEngine() {
-                return context.createSSLEngine();
-            }
-
-            @Override
-            protected SSLEngine engineCreateSSLEngine(String host, int port) {
-                return context.createSSLEngine(host, port);
-            }
-
-            @Override
-            protected SSLSessionContext engineGetServerSessionContext() {
-                return context.getServerSessionContext();
-            }
-
-            @Override
-            protected SSLSessionContext engineGetClientSessionContext() {
-                return context.getClientSessionContext();
-            }
-        };
-        return new SSLContext(spi, context.getProvider(), context.getProtocol()) {
-        };
+        }.context(context);
     }
 
     @Test(timeout = 30000)
