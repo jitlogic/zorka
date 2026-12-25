@@ -18,11 +18,12 @@ final class MethodProbe {
 
     /** An attribute of the method in the Call Tree, or of its own Span. */
     static final class TraceAttr {
-        final String name;
+        final int id;
         final Value value;
 
-        TraceAttr(String name, Value value) {
-            this.name = name;
+        /** @param id {@link Tracer#attrId} of the name */
+        TraceAttr(int id, Value value) {
+            this.id = id;
             this.value = value;
         }
     }
@@ -39,12 +40,30 @@ final class MethodProbe {
         }
     }
 
+    /** {@link Tracer#attrId} of the attributes that a Span of {@code @Trace} gets under fixed names. */
+    static final class SpanIds {
+        final int component;
+        final int operation;
+        final int threadId;
+        final int threadName;
+        final int errorType;
+
+        SpanIds(Tracer tracer) {
+            this.component = tracer.attrId("component");
+            this.operation = tracer.attrId("app.operation");
+            this.threadId = tracer.attrId("thread.id");
+            this.threadName = tracer.attrId("thread.name");
+            this.errorType = tracer.attrId("error.type");
+        }
+    }
+
     /** The Span of {@code @Trace}. */
     static final class SpanRule {
         final String type;
         final long minNanos;
         final Value when;
         final Value operation;
+        final SpanIds ids;
         final SpyProcessor[] common;
 
         /**
@@ -52,11 +71,12 @@ final class MethodProbe {
          * @param when     condition, null for always
          * @param common   what every Span of the agent also gets, run on a record of its own
          */
-        SpanRule(String type, long minNanos, Value when, Value operation, SpyProcessor[] common) {
+        SpanRule(String type, long minNanos, Value when, Value operation, SpanIds ids, SpyProcessor[] common) {
             this.type = type;
             this.minNanos = minNanos;
             this.when = when;
             this.operation = operation;
+            this.ids = ids;
             this.common = common;
         }
     }
@@ -174,11 +194,11 @@ final class MethodProbe {
                 call.ownSpan = true;
                 call.inTrace = true;
                 if (call.began) {
-                    tracer.newAttr("component", span.type);
+                    tracer.newAttrById(span.ids.component, span.type);
                 }
                 Object operation = span.operation.get(call, record);
                 if (operation != null) {
-                    tracer.newAttr("app.operation", operation);
+                    tracer.newAttrById(span.ids.operation, operation);
                 }
                 if (call.began) {
                     describeSpan();
@@ -192,8 +212,8 @@ final class MethodProbe {
     /** Gives a Span begun here what {@link Tracer#begin} and the Probes of other Modules give theirs. */
     private void describeSpan() {
         Thread t = Thread.currentThread();
-        tracer.newAttr("thread.id", Long.toString(t.getId()));
-        tracer.newAttr("thread.name", t.getName());
+        tracer.newAttrById(span.ids.threadId, Long.toString(t.getId()));
+        tracer.newAttrById(span.ids.threadName, t.getName());
         // not the record of the call: the tracer's fields could replace a parameter of that name
         Map<String, Object> own = new HashMap<String, Object>(4);
         for (SpyProcessor p : span.common) {
@@ -216,7 +236,7 @@ final class MethodProbe {
                 }
             } else if (errorType != null) {
                 tracer.newFlags(Tracer.ERROR_MARK); // not SUBMIT_TRACE: a short call is dropped, failed or not
-                tracer.newAttr("error.type", errorType);
+                tracer.newAttrById(span.ids.errorType, errorType);
             }
         } catch (Throwable e) {
             // the metrics still count the call
@@ -253,7 +273,7 @@ final class MethodProbe {
                 try {
                     Object value = a.value.get(call, record);
                     if (value != null) {
-                        tracer.newAttr(a.name, value);
+                        tracer.newAttrById(a.id, value);
                     }
                 } catch (Throwable e) {
                     // only this one

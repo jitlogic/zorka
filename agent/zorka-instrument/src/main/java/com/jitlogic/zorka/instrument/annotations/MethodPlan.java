@@ -146,7 +146,7 @@ final class MethodPlan {
         }
         long ms = m.number("minDurationMs");
         span = new MethodProbe.SpanRule(type, ms < 0 ? -1 : TimeUnit.MILLISECONDS.toNanos(ms), condition, operation,
-            planner.spanCommon);
+            planner.spanIds, planner.spanCommon);
     }
 
     private void failure(Members m) {
@@ -187,7 +187,7 @@ final class MethodPlan {
             spanAttrs.add(new MethodProbe.SpanAttr(planner.tracer.attr(name, MethodProbe.SPAN_FIELD), value));
         }
         if (to.contains("TRACE")) {
-            traceAttrs.add(new MethodProbe.TraceAttr(name, value));
+            traceAttrs.add(new MethodProbe.TraceAttr(planner.tracer.attrId(name), value));
         }
         if (to.contains("METRICS")) {
             labels.put(name, new MetricOutput.LabelSource(value, m.texts("allow")));

@@ -92,18 +92,21 @@ public final class AttrPath {
             if (r.field != null) {
                 return ObjectInspector.fetchViaField(obj, r.field);
             }
-            return ObjectInspector.getAttr(cache, obj, key);
+            return r == Read.MISSING ? null : ObjectInspector.getAttr(cache, obj, key);
         }
     }
 
     /**
-     * How a step reads the objects of one class: by a method, by a field, or in the {@link #GENERAL} way. It is kept by
-     * that class, so it must not refer to the step or the cache.
+     * How a step reads the objects of one class: by a method, by a field, not at all ({@link #MISSING}) or in the
+     * {@link #GENERAL} way. It is kept by that class, so it must not refer to the step or the cache.
      */
     private static final class Read {
 
         /** {@link ObjectInspector#getAttr(ReflectionCache, Object, Object)} on every read. */
         static final Read GENERAL = new Read(null, null);
+
+        /** Null on every read: no such member, or one that cannot be used and has been reported. */
+        static final Read MISSING = new Read(null, null);
 
         final Method method;
         final Field field;
@@ -115,26 +118,29 @@ public final class AttrPath {
     }
 
     /**
-     * The member that {@code getAttr} would read, looked up in its order. Whatever has no usable member (a miss, a
-     * member that has been reported) and every receiver that is asked in another way is left to {@code getAttr}.
+     * The member that {@code getAttr} would read, looked up in its order. A receiver that is asked in another way
+     * is left to {@code getAttr}.
      */
     private static Read resolve(ReflectionCache cache, Class<?> c, Object key) {
         if (!(key instanceof String) || c == Class.class) {
             return Read.GENERAL;
         }
         String name = (String) key;
+        if (name.startsWith("..")) {
+            return Read.GENERAL; // getAttr drops both dots
+        }
         if (name.endsWith("()")) {
             return byMethod(cache.getter(c, name.substring(0, name.length() - 2)));
         }
         if (name.startsWith(".")) {
-            return byField(cache, c, name.substring(1));
+            return byField(cache, c, name.substring(1), false);
         }
         if (name.isEmpty() || answersForItself(cache, c, name)) {
             return Read.GENERAL;
         }
         ReflectionCache.Entry e = cache.property(c, name);
-        // any other reason: the property has been reported, its field must not add a second warning
-        return e.reason() == ReflectionCache.Reason.MISSING ? byField(cache, c, name) : byMethod(e);
+        // not MISSING: the property has been reported, its field must not add a second warning
+        return e.usable() ? byMethod(e) : byField(cache, c, name, e.reason() != ReflectionCache.Reason.MISSING);
     }
 
     /** True for the receivers whose attributes {@code getAttr} does not read from their members. */
@@ -151,15 +157,15 @@ public final class AttrPath {
     }
 
     private static Read byMethod(ReflectionCache.Entry e) {
-        return e.usable() ? new Read(e.method(), null) : Read.GENERAL;
+        return e.usable() ? new Read(e.method(), null) : Read.MISSING;
     }
 
-    private static Read byField(ReflectionCache cache, Class<?> c, String name) {
+    private static Read byField(ReflectionCache cache, Class<?> c, String name, boolean reported) {
         try {
-            ReflectionCache.Entry e = cache.field(c, name);
-            return e.usable() ? new Read(null, e.field()) : Read.GENERAL;
+            ReflectionCache.Entry e = reported ? cache.fieldOfReportedProperty(c, name) : cache.field(c, name);
+            return e.usable() ? new Read(null, e.field()) : Read.MISSING;
         } catch (RuntimeException e) {
-            return Read.GENERAL; // getAttr gives null for a field lookup that throws
+            return Read.MISSING; // as getAttr
         }
     }
 }

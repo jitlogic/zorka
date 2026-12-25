@@ -396,8 +396,8 @@ Zorka 3.0.0 (unreleased)
   those of spring-retry are;
 * Hystrix (`libs/hystrix`) belongs to Probe Group `resilience` and obeys `resilience.instrument`; its `breaker` Spans get
   `breaker.state` and `breaker.outcome`, and its commands are counted in `breaker.calls`;
-* Extension API 1.2: `Dyn.view`, `Dyn.fieldView` and `Dyn.pathView` make handles for `Dyn.as`, `Dyn.field` and `Dyn.get`
-  on hot paths;
+* Extension API 1.2: `Dyn.view`, `Dyn.fieldView` and `Dyn.pathView` make handles for `Dyn.as`, `Dyn.field` and `Dyn.get` on
+  hot paths; `Tracer.attrId` and `Tracer.newAttrById` save the lookup of an attribute name on every call;
   `Spy.onAnnotations` passes the annotations of one package, with their values, and the parameter names of each method
   to a handler that returns spy definitions for it; `Spy.instance` creates a definition without probes;
   `Tracer.traceBeginIfNone` begins a Span unless the method has one; `Tracer.traceErrorExpected` keeps an expected

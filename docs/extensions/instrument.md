@@ -529,6 +529,10 @@ request or response header: it attaches the first value as an attribute and copi
 record. `link(traceId, spanId)` adds a link to the current Span (see Trace headers). These are for the code of your
 own processors, not for the stage declarations.
 
+`newAttr` looks its name up on every call. When the name is fixed, ask for its id once with `attrId(attrName)`, keep it in
+a final field and call `newAttrById(attrId, value)`. An id is valid only for the `Tracer` that gave it. Both are new in
+API 1.2.
+
 Two more calls are new in API 1.2. Both act on the current method, which must be traced:
 
 * `traceBeginIfNone(name, minimumTraceTime)` is `traceBegin` for a method on which another Module may have begun a Span:

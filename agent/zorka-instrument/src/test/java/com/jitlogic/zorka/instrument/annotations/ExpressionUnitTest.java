@@ -4,6 +4,7 @@ import com.jitlogic.zorka.api.Dyn;
 import com.jitlogic.zorka.core.dyn.DynImpl;
 import org.junit.Test;
 
+import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
@@ -61,6 +62,23 @@ public class ExpressionUnitTest {
         for (String text : texts) {
             assertEquals(text, expected, parse(text).test(RECORD));
         }
+    }
+
+    /** Paths are looked up when the expression is made; a call only reads them. */
+    @Test
+    public void pathsAreBoundOnce() {
+        List<String> used = new ArrayList<String>();
+        Dyn recording = (Dyn) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{Dyn.class},
+            (proxy, method, args) -> {
+                used.add(method.getName());
+                return method.invoke(dyn, args);
+            });
+        Expression e = Expression.parse("${s.length()} == 3 && ${self.none|e.name()} == 'PAID' && ${t}", KNOWN, recording);
+        assertEquals(Arrays.asList("pathView", "pathView", "pathView"), used);
+        for (int i = 0; i < 3; i++) {
+            assertTrue(e.test(RECORD));
+        }
+        assertEquals(3, used.size());
     }
 
     // ---- comparisons and literals -----------------------------------------------------------------------------

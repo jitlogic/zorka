@@ -202,6 +202,8 @@ Your application still gets the same result or exception.
 - **Annotations cost a little on every call**, about 0.02 ms of CPU time per annotated call in our sample application. That
   hardly matters in a method that queries a database: with 1 to 10 ms of simulated database time per request and CPU to
   spare, requests were less than 1 % slower. But don't annotate tiny methods that run thousands of times per request.
+- **The annotations of a `synchronized` method are evaluated while its lock is held.** Keep them few when many threads wait
+  for that lock.
 - **Annotations are not inherited.** Annotate the method that runs, not the interface or the overridden method.
 - **Calls inside a class count too.** Unlike Spring's proxies, the agent sees `this.place(...)` and private methods.
 - **Code shrinkers** such as ProGuard must keep `RuntimeInvisibleAnnotations` and `RuntimeInvisibleParameterAnnotations`.

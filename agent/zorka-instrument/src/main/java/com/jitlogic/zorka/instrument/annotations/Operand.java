@@ -17,9 +17,12 @@
 package com.jitlogic.zorka.instrument.annotations;
 
 import com.jitlogic.zorka.api.Dyn;
+import com.jitlogic.zorka.api.DynView;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -163,24 +166,48 @@ final class Operand {
         return end;
     }
 
-    /** The value of the first alternative that has one, else the default, else null. */
-    Object value(Map<String, Object> record, Dyn dyn) {
-        Object value = null;
-        for (int i = 0; i < names.length && value == null; i++) {
-            value = record.get(names[i]);
-            if (value != null && paths[i].length > 0) {
-                value = dyn.get(value, paths[i]);
+    /** The operand on the records of calls. */
+    Reader bind(Dyn dyn) {
+        List<DynView<Object>> views = new ArrayList<DynView<Object>>();
+        for (String[] path : paths) {
+            views.add(path.length > 0 ? dyn.pathView(path) : null);
+        }
+        return new Reader(this, views);
+    }
+
+    /** Reads the value of an operand from records. Immutable. */
+    static final class Reader {
+
+        private final Operand operand;
+
+        /** Per alternative: the way from its value in the record, null when it is that value. */
+        private final DynView<Object>[] views;
+
+        @SuppressWarnings("unchecked")
+        private Reader(Operand operand, List<DynView<Object>> views) {
+            this.operand = operand;
+            this.views = views.toArray(new DynView[0]);
+        }
+
+        /** The value of the first alternative that has one, else the default, else null. */
+        Object value(Map<String, Object> record) {
+            Object value = null;
+            for (int i = 0; i < views.length && value == null; i++) {
+                value = record.get(operand.names[i]);
+                if (value != null && views[i] != null) {
+                    value = views[i].of(value);
+                }
             }
-        }
-        if (value == null) {
-            return def;
-        }
-        if (limit >= 0 && value instanceof CharSequence) {
-            String s = value.toString();
-            if (s.length() > limit) {
-                return s.substring(0, limit);
+            if (value == null) {
+                return operand.def;
             }
+            if (operand.limit >= 0 && value instanceof CharSequence) {
+                String s = value.toString();
+                if (s.length() > operand.limit) {
+                    return s.substring(0, operand.limit);
+                }
+            }
+            return value;
         }
-        return value;
     }
 }

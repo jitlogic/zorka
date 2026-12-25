@@ -402,17 +402,12 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
         newAttrById(symbolRegistry.symbolId(attrName), value);
     }
 
-    /**
-     * Id of an attribute name, for a processor whose names are fixed when it is built: it asks once and uses the
-     * {@code ...ById} methods on every call.
-     *
-     * @return the id, 0 for a null name
-     */
+    @Override
     public int attrId(String attrName) {
         return symbolRegistry.symbolId(attrName);
     }
 
-    /** {@link #newAttr} with the attribute given by its {@link #attrId}. */
+    @Override
     public void newAttrById(int attrId, Object value) {
         tracer.getHandler().newAttr(-1, attrId, value);
     }

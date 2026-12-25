@@ -16,6 +16,7 @@
 
 package com.jitlogic.zorka.core.test.dyn;
 
+import com.jitlogic.zorka.api.DynView;
 import com.jitlogic.zorka.core.dyn.DynImpl;
 import org.junit.Before;
 import org.junit.Rule;
@@ -201,6 +202,26 @@ public class DynClosedModuleUnitTest {
         }
 
         assertOneWarning("getSize()", "closed.Whole");
+    }
+
+    @Test
+    public void testHandlesOfAPathWarnOnceTogetherWithGet() throws Exception {
+        Object two = instance("closed.Two");
+        DynView<Object> one = dyn.pathView("size");
+        DynView<Object> other = dyn.pathView("size");
+
+        for (int i = 0; i < 3; i++) {
+            assertEquals("value", one.of(two));
+            assertEquals("value", other.of(two));
+            assertEquals("value", dyn.get(two, "size"));
+        }
+        assertOneWarning("getSize()", "closed.Two");
+
+        warnings.clear();
+        for (int i = 0; i < 3; i++) {
+            assertNull(one.of(instance("closed.Three")));
+        }
+        assertOneWarning("getSize()", "closed.Three");
     }
 
     @Test

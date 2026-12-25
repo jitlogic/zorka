@@ -44,8 +44,10 @@ import java.util.function.Consumer;
  * {@link ObjectInspector} (public methods without arguments, static ones included; fields up the superclass chain),
  * {@link #methods} and {@link #instanceField} follow {@code Dyn} (instance methods by name and arity, possibly
  * several candidates). Entries hold no reference to the cache, its {@link ClassValue} or the sink.</p>
+ *
+ * <p>Not final only for tests that count its lookups.</p>
  */
-public final class ReflectionCache {
+public class ReflectionCache {
 
     /** Why an entry has no usable member. */
     public enum Reason {

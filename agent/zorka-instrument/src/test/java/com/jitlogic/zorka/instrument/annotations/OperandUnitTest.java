@@ -82,7 +82,7 @@ public class OperandUnitTest {
     }
 
     private Object value(String template, Map<String, Object> record) {
-        return Operand.parse(template, 0, KNOWN).value(record, dyn);
+        return Operand.parse(template, 0, KNOWN).bind(dyn).value(record);
     }
 
     @Test

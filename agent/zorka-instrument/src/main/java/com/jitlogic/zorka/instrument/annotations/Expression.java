@@ -37,12 +37,10 @@ final class Expression {
 
     private final Node root;
     private final Set<String> names;
-    private final Dyn dyn;
 
-    private Expression(Node root, Set<String> names, Dyn dyn) {
+    private Expression(Node root, Set<String> names) {
         this.root = root;
         this.names = names;
-        this.dyn = dyn;
     }
 
     /**
@@ -50,14 +48,14 @@ final class Expression {
      * @throws IllegalArgumentException with a message for the warning
      */
     static Expression parse(String text, Set<String> knownNames, Dyn dyn) {
-        Parser parser = new Parser(text, knownNames);
+        Parser parser = new Parser(text, knownNames, dyn);
         Node root;
         try {
             root = parser.parse();
         } catch (StackOverflowError e) {
             throw parser.error("nested too deeply");
         }
-        return new Expression(root, Collections.unmodifiableSet(parser.names), dyn);
+        return new Expression(root, Collections.unmodifiableSet(parser.names));
     }
 
     /**
@@ -101,7 +99,7 @@ final class Expression {
     /** The value on a record; null when it is missing or cannot be had. */
     private Object evaluate(Map<String, Object> record) {
         try {
-            return root.eval(record, dyn);
+            return root.eval(record);
         } catch (Throwable e) {
             // application code runs here: toString, equals, Number and CharSequence methods
             return null;
@@ -115,14 +113,16 @@ final class Expression {
 
         private final String text;
         private final Set<String> knownNames;
+        private final Dyn dyn;
         private final Set<String> names = new HashSet<String>();
 
         /** Index of the next character. */
         private int at;
 
-        Parser(String text, Set<String> knownNames) {
+        Parser(String text, Set<String> knownNames, Dyn dyn) {
             this.text = text;
             this.knownNames = knownNames;
+            this.dyn = dyn;
         }
 
         Node parse() {
@@ -224,7 +224,7 @@ final class Expression {
                 Operand operand = Operand.parse(text, at, knownNames);
                 operand.addNamesTo(names);
                 at = operand.end();
-                return new Value(operand);
+                return new Value(operand.bind(dyn));
             }
             if (eat("(")) {
                 Node node = or();
@@ -295,7 +295,7 @@ final class Expression {
 
     /** A missing value is null; a number is a Long or a Double. */
     private abstract static class Node {
-        abstract Object eval(Map<String, Object> record, Dyn dyn);
+        abstract Object eval(Map<String, Object> record);
     }
 
     private static final class Literal extends Node {
@@ -310,22 +310,22 @@ final class Expression {
         }
 
         @Override
-        Object eval(Map<String, Object> record, Dyn dyn) {
+        Object eval(Map<String, Object> record) {
             return value;
         }
     }
 
     private static final class Value extends Node {
 
-        private final Operand operand;
+        private final Operand.Reader operand;
 
-        Value(Operand operand) {
+        Value(Operand.Reader operand) {
             this.operand = operand;
         }
 
         @Override
-        Object eval(Map<String, Object> record, Dyn dyn) {
-            Object value = operand.value(record, dyn);
+        Object eval(Map<String, Object> record) {
+            Object value = operand.value(record);
             return value instanceof Number ? normalize((Number) value) : value;
         }
     }
@@ -354,13 +354,13 @@ final class Expression {
         }
 
         @Override
-        Object eval(Map<String, Object> record, Dyn dyn) {
+        Object eval(Map<String, Object> record) {
             if (left == Literal.NULL || right == Literal.NULL) {
                 Node other = left == Literal.NULL ? right : left;
-                return (other.eval(record, dyn) == null) == wanted;
+                return (other.eval(record) == null) == wanted;
             }
-            Object a = left.eval(record, dyn);
-            Object b = right.eval(record, dyn);
+            Object a = left.eval(record);
+            Object b = right.eval(record);
             return a != null && b != null && equal(a, b) == wanted;
         }
 
@@ -405,9 +405,9 @@ final class Expression {
         }
 
         @Override
-        Object eval(Map<String, Object> record, Dyn dyn) {
-            Object a = left.eval(record, dyn);
-            Object b = right.eval(record, dyn);
+        Object eval(Map<String, Object> record) {
+            Object a = left.eval(record);
+            Object b = right.eval(record);
             if (!(a instanceof Number && b instanceof Number)) {
                 return false;
             }
@@ -438,9 +438,9 @@ final class Expression {
         }
 
         @Override
-        Object eval(Map<String, Object> record, Dyn dyn) {
-            boolean first = Boolean.TRUE.equals(left.eval(record, dyn));
-            return first == or ? or : Boolean.TRUE.equals(right.eval(record, dyn));
+        Object eval(Map<String, Object> record) {
+            boolean first = Boolean.TRUE.equals(left.eval(record));
+            return first == or ? or : Boolean.TRUE.equals(right.eval(record));
         }
     }
 
@@ -454,8 +454,8 @@ final class Expression {
         }
 
         @Override
-        Object eval(Map<String, Object> record, Dyn dyn) {
-            return Boolean.FALSE.equals(operand.eval(record, dyn));
+        Object eval(Map<String, Object> record) {
+            return Boolean.FALSE.equals(operand.eval(record));
         }
     }
 
@@ -468,8 +468,8 @@ final class Expression {
         }
 
         @Override
-        Object eval(Map<String, Object> record, Dyn dyn) {
-            Object value = operand.eval(record, dyn);
+        Object eval(Map<String, Object> record) {
+            Object value = operand.eval(record);
             if (value instanceof Long) {
                 return -(Long) value;
             }
@@ -491,9 +491,9 @@ final class Expression {
         }
 
         @Override
-        Object eval(Map<String, Object> record, Dyn dyn) {
-            Object a = left.eval(record, dyn);
-            Object b = right.eval(record, dyn);
+        Object eval(Map<String, Object> record) {
+            Object a = left.eval(record);
+            Object b = right.eval(record);
             if (!(a instanceof Number && b instanceof Number)) {
                 return null;
             }

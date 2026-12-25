@@ -315,6 +315,22 @@ public interface Tracer {
     void newAttr(String attrName, Object value);
 
     /**
+     * Id of an attribute name for {@link #newAttrById}. A processor whose names are fixed asks once, when it is built,
+     * and saves the lookup of the name on every call. The id is valid only for the {@code Tracer} that gave it.
+     *
+     * @return the id, 0 for a null name
+     * @since 1.2
+     */
+    int attrId(String attrName);
+
+    /**
+     * {@link #newAttr} with the attribute given by its {@link #attrId}.
+     *
+     * @since 1.2
+     */
+    void newAttrById(int attrId, Object value);
+
+    /**
      * Adds a link to the current Span: a reference to a Span of another trace (a message producer, a batch member).
      * Ignored without a current Span, and for a null or empty id.
      *

@@ -40,6 +40,8 @@ final class MethodPlanner implements AnnotationHandler {
     /** Longest text of an attribute or label. */
     final int textMax;
 
+    final MethodProbe.SpanIds spanIds;
+
     /**
      * What each Span of {@code @Trace} gets besides its own attributes: those of the agent and, with distributed
      * tracing, a context, which makes it a child of the Span around it.
@@ -65,6 +67,7 @@ final class MethodPlanner implements AnnotationHandler {
         }
         this.tracing = tracing;
         this.textMax = Math.max(0, ctx.config().intValue("annotations.text.max", 1024));
+        this.spanIds = new MethodProbe.SpanIds(tracer);
         SpyProcessor agent = tracer.formatAttrs(ctx.agentAttrs());
         this.spanCommon = dtrace
             ? new SpyProcessor[]{agent, tracer.injectContext(Tracer.DFK_COMPONENT, null, null)}
