@@ -395,9 +395,9 @@ footer {
 
 /* --- Trace list */
 
-.c-time { width: max(9%, 96px); }
+.c-time { width: 120px; }
 .c-dur { width: 15%; }
-.c-ic { width: 4%; }
+.c-ic { width: 30px; }
 .c-svc { width: 11%; }
 
 td.c-time {
@@ -542,7 +542,7 @@ tr.more td {
 
 .attrs {
     display: grid;
-    grid-template-columns: 150px minmax(0, 1fr);
+    grid-template-columns: fit-content(55%) minmax(0, 1fr);
     gap: 3px 12px;
 }
 
@@ -554,6 +554,7 @@ tr.more td {
 
 .attrs .k {
     color: var(--mu);
+    min-width: 150px;
     overflow-wrap: anywhere;
 }
 
