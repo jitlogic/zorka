@@ -61,8 +61,17 @@ public final class AttrPath {
      */
     public Object read(Object obj) {
         Object cur = obj;
+        boolean table = false;
         for (int i = 0; i < steps.length && cur != null; i++) {
-            cur = steps[i].read(cur);
+            table |= cur instanceof TabularData;
+            try {
+                cur = steps[i].read(cur);
+            } catch (IllegalArgumentException e) {   // as ObjectInspector.get
+                if (!table) {
+                    throw e;
+                }
+                return ObjectInspector.missing(cur, steps[i].key, e);
+            }
         }
         return cur;
     }

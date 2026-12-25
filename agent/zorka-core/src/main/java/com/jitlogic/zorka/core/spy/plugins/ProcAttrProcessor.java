@@ -40,11 +40,7 @@ public class ProcAttrProcessor implements SpyProcessor {
     @Override
     public Map<String, Object> process(Map<String, Object> rec) {
 
-        Object o = ObjectInspector.get(rec.get(src));
-
-        for (String p : path) {
-            o = ObjectInspector.getAttr(o, p);
-        }
+        Object o = ObjectInspector.get(rec.get(src), (Object[]) path);
 
         if (o == null) {
             if (0 != (flags & PA_WARN_ON_NULL))

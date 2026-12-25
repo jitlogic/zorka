@@ -18,11 +18,16 @@ package com.jitlogic.zorka.core.test.agent;
 import com.jitlogic.zorka.common.util.ObjectInspector;
 import com.jitlogic.zorka.core.UtilLib;
 import com.jitlogic.zorka.core.util.ObjectDumper;
+import com.jitlogic.zorka.core.test.support.TableJmx;
 import com.jitlogic.zorka.core.test.support.ZorkaFixture;
 
 import org.junit.Test;
 
+import javax.management.openmbean.InvalidKeyException;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -117,6 +122,42 @@ public class ZorkaLibUnitTest extends ZorkaFixture {
         assertEquals("Hello world", zorka.jmxc("test", "test:type=ZorkaLib,name=test1", "someOp", ""));
         assertEquals("Hello borg", zorka.jmxc("test", "test:type=ZorkaLib,name=test1", "someOp", "T", "borg"));
         assertEquals("Hello J23", zorka.jmxc("test", "test:type=ZorkaLib,name=test1", "someOp", "Ti", "J", "23"));
+    }
+
+    @Test
+    public void testJmxListGivesNullForATableKeyOrColumnThatIsNotThere() throws Exception {
+        TableJmx.registerTables(testMbs);
+
+        List<Object> values = zorka.jmxList(Arrays.<Object>asList("test", "test:type=Table,*", "Table", "a", "v"));
+
+        assertEquals(4, values.size());
+        assertEquals(1, Collections.frequency(values, "va"));
+        assertEquals(3, Collections.frequency(values, null));
+        assertNull(zorka.jmx("test", "test:type=Table,name=twoParts", "Table", "a", "v"));
+        assertNull(zorka.jmx("test", "test:type=Table,name=noColumn", "Table", "a", "v"));
+    }
+
+    @Test
+    public void testJmxListRestoresContextClassLoader() throws Exception {
+        TableJmx.registerTables(testMbs);
+        ClassLoader before = Thread.currentThread().getContextClassLoader();
+        mBeanServerRegistry.register("loaded", testMbs, new URLClassLoader(new URL[0]));
+        try {
+            String one = "test:type=Table,name=one";
+            assertEquals(Arrays.<Object>asList("va"),
+                    zorka.jmxList(Arrays.<Object>asList("loaded", one, "Row", "v")));
+            assertSame(before, Thread.currentThread().getContextClassLoader());
+
+            try {
+                zorka.jmxList(Arrays.<Object>asList("loaded", one, "Row", "nosuch"));
+                fail("a CompositeData below no table still throws for a column it does not have");
+            } catch (InvalidKeyException e) {
+                assertSame(before, Thread.currentThread().getContextClassLoader());
+            }
+        } finally {
+            Thread.currentThread().setContextClassLoader(before);
+            mBeanServerRegistry.unregister("loaded");
+        }
     }
 
     @Test

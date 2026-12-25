@@ -20,6 +20,7 @@ import com.jitlogic.zorka.common.test.support.TestJmx;
 import com.jitlogic.zorka.core.perfmon.QueryDef;
 import com.jitlogic.zorka.core.perfmon.QueryLister;
 import com.jitlogic.zorka.core.perfmon.QueryResult;
+import com.jitlogic.zorka.core.test.support.TableJmx;
 import com.jitlogic.zorka.core.test.support.ZorkaFixture;
 
 import com.jitlogic.zorka.common.util.ZorkaUtil;
@@ -28,7 +29,9 @@ import org.junit.Before;
 import org.junit.Test;
 
 import javax.management.ObjectName;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public class JmxQueryUnitTest extends ZorkaFixture {
@@ -149,6 +152,40 @@ public class JmxQueryUnitTest extends ZorkaFixture {
         Assert.assertEquals(3, results.size());
         Assert.assertEquals(5, results.get(0).getValue());
         Assert.assertEquals(7, results.get(2).getValue());
+    }
+
+
+    @Test
+    public void testTableKeysAndColumnsThatAreNotThereGiveNullAndKeepTheOtherResults() throws Exception {
+        TableJmx.registerTables(testMbs);
+        QueryLister lister = new QueryLister(mBeanServerRegistry,
+                new QueryDef("test", "test:type=Table,*", "name").get("Table").get("a").get("v"));
+
+        Map<Object, Object> values = new HashMap<Object, Object>();
+        for (QueryResult result : lister.list()) {
+            values.put(result.getAttr("name"), result.getValue());
+        }
+
+        Assert.assertEquals(
+                ZorkaUtil.<Object, Object>map("one", "va", "twoParts", null, "noColumn", null, "intIndex", null),
+                values);
+    }
+
+
+    @Test
+    public void testPatternSegmentOverTablesGivesNullForRowNamesThatAreNoKeys() throws Exception {
+        TableJmx.registerTables(testMbs);
+        QueryLister lister = new QueryLister(mBeanServerRegistry,
+                new QueryDef("test", "test:type=Table,*", "name").get("Table").listAs("*", "Key"));
+
+        Map<Object, Object> keys = new HashMap<Object, Object>();
+        for (QueryResult result : lister.list()) {
+            keys.put(result.getAttr("name"), result.getAttr("Key"));
+            Assert.assertNull(result.getValue());
+        }
+
+        Assert.assertEquals(ZorkaUtil.<Object, Object>map(
+                "one", "[a]", "twoParts", "[a, b]", "noColumn", "[a]", "intIndex", "[7]"), keys);
     }
 
 

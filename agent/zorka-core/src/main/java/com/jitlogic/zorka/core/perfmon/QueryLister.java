@@ -174,7 +174,14 @@ public class QueryLister {
      */
     private List<QueryResult> refineResults(List<QueryResult> input, QuerySegment seg) {
         for (QueryResult res : input) {
-            res.setValue(ObjectInspector.get(res.getValue(), seg.getAttr()));
+            Object value = null;
+            try {
+                value = ObjectInspector.get(res.getValue(), seg.getAttr());
+            } catch (IllegalArgumentException e) {
+                // a column a CompositeData does not have; one segment is read here, so get cannot see a table above it
+                log.debug("No attribute '" + seg.getAttr() + "' for a result of " + query, e);
+            }
+            res.setValue(value);
             if (seg.getName() != null) {
                 res.setAttr(seg.getName(), seg.shouldFetchValue() ? res.getValue() : seg.getAttr());
             }

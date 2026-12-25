@@ -19,6 +19,7 @@ import com.jitlogic.zorka.common.test.support.*;
 import com.jitlogic.zorka.common.util.AttrPath;
 import com.jitlogic.zorka.common.util.JmxObject;
 import com.jitlogic.zorka.common.util.ObjectInspector;
+import com.jitlogic.zorka.common.util.RecordTemplate;
 import com.jitlogic.zorka.common.util.ReflectionCache;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
@@ -805,9 +806,9 @@ public class ObjectInspectorUnitTest extends CommonFixture {
     }
 
     /**
-     * A TabularData with one index value "a" and the given row for it. It is not a Map (TabularDataSupport is one, and
-     * takes the Map branch of getAttr), so the tests reach the TabularData branch. Any other key gives no row; a key
-     * with the wrong number of parts throws InvalidKeyException, as the JDK table does.
+     * A TabularData with one index value "a" and the given row for it, which is not a Map (the JDK's
+     * TabularDataSupport is one). Any other key gives no row; a key with the wrong number of parts throws
+     * InvalidKeyException, as the JDK table does.
      */
     private static javax.management.openmbean.TabularData oneRowTable(final javax.management.openmbean.CompositeData row) {
         java.lang.reflect.InvocationHandler handler = new java.lang.reflect.InvocationHandler() {
@@ -862,6 +863,161 @@ public class ObjectInspectorUnitTest extends CommonFixture {
         } catch (javax.management.openmbean.InvalidKeyException e) {
             // expected: a wrong key is not a missing row
         }
+    }
+
+    /** A row with a column "a" and a column "nested" that is itself a CompositeData with a column "a". */
+    private static javax.management.openmbean.CompositeData nestedRow()
+            throws javax.management.openmbean.OpenDataException {
+        javax.management.openmbean.CompositeData nested = tabularRow("n");
+        javax.management.openmbean.CompositeType type = new javax.management.openmbean.CompositeType("r", "r",
+                new String[]{"a", "nested"}, new String[]{"a", "nested"},
+                new javax.management.openmbean.OpenType<?>[]{javax.management.openmbean.SimpleType.STRING,
+                        nested.getCompositeType()});
+        return new javax.management.openmbean.CompositeDataSupport(type, new String[]{"a", "nested"},
+                new Object[]{"v", nested});
+    }
+
+    /** Paths below a table that lead nowhere: unknown column, unknown column deeper down, key of the wrong shape. */
+    private static final String[][] LOST_IN_TABLE = {{"a", "nosuch"}, {"a", "nested", "nosuch"}, {"a", ""},
+            {"a,b"}, {"a,b", "a"}};
+
+    @Test
+    public void testPathPassingTabularDataGivesNullWhereItLeadsNowhere() throws Exception {
+        javax.management.openmbean.TabularData table = oneRowTable(nestedRow());
+        assertEquals("n", ObjectInspector.get(table, "a", "nested", "a"));
+        for (String[] path : LOST_IN_TABLE) {
+            assertNull(Arrays.toString(path), ObjectInspector.get(table, (Object[]) path));
+            assertNull(Arrays.toString(path), AttrPath.of((Object[]) path).read(table));
+        }
+        // the table need not be the first object of the path
+        assertNull(ObjectInspector.get(ZorkaUtil.map("t", table), "t", "a", "nosuch"));
+        assertNull(AttrPath.of("t", "a", "nosuch").read(ZorkaUtil.map("t", table)));
+    }
+
+    @Test
+    public void testTemplatesUseDefaultWhereAPathBelowTabularDataLeadsNowhere() throws Exception {
+        Map<String, Object> record = ZorkaUtil.map("X", oneRowTable(nestedRow()));
+        Object[] values = {oneRowTable(nestedRow())};
+        for (String attrs : new String[]{"a.nosuch", "a.nested.nosuch", "a,b", "a,b.a"}) {
+            assertEquals(attrs, "def", ObjectInspector.substitute("${X." + attrs + ":def}", record));
+            assertEquals(attrs, "def", ObjectInspector.substitute("${0." + attrs + ":def}", values));
+            assertEquals(attrs, "def", RecordTemplate.of("${X." + attrs + ":def}").render(record));
+        }
+    }
+
+    @Test
+    public void testPathPassingNoTabularDataStillThrows() throws Exception {
+        javax.management.openmbean.CompositeData row = nestedRow();
+        for (String[] path : new String[][]{{"nosuch"}, {"nested", "nosuch"}, {""}}) {
+            try {
+                ObjectInspector.get(row, (Object[]) path);
+                fail("expected an exception for " + Arrays.toString(path));
+            } catch (IllegalArgumentException e) {
+                // expected: behaves as before
+            }
+            try {
+                AttrPath.of((Object[]) path).read(row);
+                fail("expected an exception from AttrPath for " + Arrays.toString(path));
+            } catch (IllegalArgumentException e) {
+                // expected: as ObjectInspector.get
+            }
+        }
+    }
+
+    /**
+     * A JDK table with the index columns k0, k1, ... of the given types and one more column "v", one row per given set
+     * of values.
+     */
+    private static javax.management.openmbean.TabularDataSupport jdkTable(
+            javax.management.openmbean.OpenType<?>[] indexTypes, Object[]... rows)
+            throws javax.management.openmbean.OpenDataException {
+        String[] index = new String[indexTypes.length];
+        String[] names = new String[indexTypes.length + 1];
+        javax.management.openmbean.OpenType<?>[] types =
+                Arrays.copyOf(indexTypes, names.length, javax.management.openmbean.OpenType[].class);
+        for (int i = 0; i < index.length; i++) {
+            index[i] = names[i] = "k" + i;
+        }
+        names[index.length] = "v";
+        types[index.length] = javax.management.openmbean.SimpleType.STRING;
+        javax.management.openmbean.CompositeType rowType =
+                new javax.management.openmbean.CompositeType("row", "row", names, names, types);
+        javax.management.openmbean.TabularDataSupport table = new javax.management.openmbean.TabularDataSupport(
+                new javax.management.openmbean.TabularType("table", "table", rowType, index));
+        for (Object[] row : rows) {
+            table.put(new javax.management.openmbean.CompositeDataSupport(rowType, names, row));
+        }
+        return table;
+    }
+
+    private static void assertWrongKey(Object table, Object key) {
+        try {
+            ObjectInspector.getAttr(table, key);
+            fail("expected InvalidKeyException for " + key);
+        } catch (javax.management.openmbean.InvalidKeyException e) {
+            // expected: a wrong key is not a missing row
+        }
+        assertNull(AttrPath.of(key).read(table));
+        assertNull(ObjectInspector.get(table, key));
+    }
+
+    private static void assertRow(String expected, Object table, Object key) {
+        Object row = ObjectInspector.getAttr(table, key);
+        assertTrue("no row for " + key, row instanceof javax.management.openmbean.CompositeData);
+        assertEquals(expected, ((javax.management.openmbean.CompositeData) row).get("v"));
+        assertEquals(expected, ObjectInspector.get(table, key, "v"));
+        assertEquals(expected, AttrPath.of(key, "v").read(table));
+    }
+
+    private static void assertNoRow(Object table, Object key) {
+        assertNull(ObjectInspector.getAttr(table, key));
+        assertNull(ObjectInspector.get(table, key, "v"));
+        assertNull(AttrPath.of(key, "v").read(table));
+    }
+
+    @Test
+    public void testJdkTableWithStringIndexGivesRows() throws Exception {
+        Object table = jdkTable(new javax.management.openmbean.OpenType<?>[]{
+                javax.management.openmbean.SimpleType.STRING}, new Object[]{"a", "va"});
+        assertRow("va", table, "a");
+        assertRow("va", table, new Object[]{"a"});
+        assertNoRow(table, "nosuch");
+        assertNoRow(table, null);
+        assertWrongKey(table, "a,b");
+        assertWrongKey(table, "a,");
+        assertWrongKey(table, ",");
+    }
+
+    @Test
+    public void testJdkTableWithIntegerIndexTakesOnlyKeysOfThatType() throws Exception {
+        Object table = jdkTable(new javax.management.openmbean.OpenType<?>[]{
+                javax.management.openmbean.SimpleType.INTEGER}, new Object[]{7, "seven"});
+        assertRow("seven", table, new Object[]{7});
+        assertWrongKey(table, "7");
+        assertWrongKey(table, 7);
+    }
+
+    @Test
+    public void testJdkTableWithTwoPartIndexSplitsKeyAtCommas() throws Exception {
+        Object table = jdkTable(new javax.management.openmbean.OpenType<?>[]{
+                        javax.management.openmbean.SimpleType.STRING, javax.management.openmbean.SimpleType.STRING},
+                new Object[]{"x", "y", "xy"}, new Object[]{"x", "", "x-empty"});
+        assertRow("xy", table, "x,y");
+        assertRow("x-empty", table, "x,");
+        assertNoRow(table, "x,z");
+        assertWrongKey(table, "x");
+        assertWrongKey(table, "x,y,z");
+    }
+
+    @Test
+    public void testMapThatIsNoTableAnswersAsBefore() {
+        Map<Object, Object> map = new HashMap<Object, Object>();
+        map.put("a,b", "joined");
+        map.put(7, "seven");
+        assertEquals("joined", ObjectInspector.getAttr(map, "a,b"));
+        assertEquals("seven", ObjectInspector.getAttr(map, 7));
+        assertNull(ObjectInspector.getAttr(map, "7"));
+        assertNull(ObjectInspector.getAttr(map, "nosuch"));
     }
 
 }

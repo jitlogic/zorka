@@ -75,7 +75,8 @@ public final class ObjectInspector {
      * @param obj  source object
      * @param keys chain of attribute names
      * @param <T>  result type
-     * @return final result
+     * @return final result; null also for an attribute that a {@link CompositeData} does not have, when the chain has
+     * passed a {@link TabularData} before it (such a row or column is just not there)
      */
     public static <T> T get(Object obj, Object... keys) {
         return get(CACHE, obj, keys);
@@ -87,9 +88,18 @@ public final class ObjectInspector {
      */
     public static <T> T get(ReflectionCache cache, Object obj, Object... keys) {
         Object cur = obj;
+        boolean table = false;
 
         for (Object key : keys) {
-            cur = getAttr(cache, cur, key);
+            table |= cur instanceof TabularData;
+            try {
+                cur = getAttr(cache, cur, key);
+            } catch (IllegalArgumentException e) {   // InvalidKeyException included
+                if (!table) {
+                    throw e;
+                }
+                return (T) missing(cur, key, e);
+            }
         }
 
         return (T) cur;
@@ -104,6 +114,8 @@ public final class ObjectInspector {
      * @param obj object subjected
      * @param key attribute identified (name, index, etc. - depending on object type)
      * @return attribute value or null if no matching attribute has been found
+     * @throws javax.management.openmbean.InvalidKeyException for a column a {@link CompositeData} does not have, and
+     * for a key that does not fit the index of a {@link TabularData} (its parts, separated by commas, are strings)
      */
     public static Object getAttr(Object obj, Object key) {
         return getAttr(CACHE, obj, key);
@@ -143,7 +155,14 @@ public final class ObjectInspector {
             }
         }
 
-        if (obj instanceof Map<?, ?>) {
+        if (obj instanceof TabularData) {
+            // ahead of Map: the JDK's TabularDataSupport is both, and as a Map it takes only an Object[] key
+            if (key == null) {
+                return null;
+            }
+            Object[] keys = key instanceof Object[] ? (Object[]) key : key.toString().split(",", -1);
+            return ((TabularData) obj).get(keys);
+        } else if (obj instanceof Map<?, ?>) {
             try {
                 return ((Map<?, ?>) obj).get(key);
             } catch (RuntimeException e) {
@@ -164,9 +183,6 @@ public final class ObjectInspector {
             }
         } else if (obj instanceof CompositeData) {
             return ((CompositeData) obj).get("" + key);
-        } else if (obj instanceof TabularData) {
-            String[] keys = key.toString().split("\\,");
-            return ((TabularData) obj).get(keys);
         } else if (obj instanceof ZorkaStats) {
             return ((ZorkaStats) obj).getStatistic(key.toString());
         } else if (cache.isJ2eeStats(obj.getClass())) {
@@ -206,7 +222,7 @@ public final class ObjectInspector {
     }
 
     /** The container could not answer for the key: the attribute is missing (null), the cause only goes to the debug log. */
-    private static Object missing(Object obj, Object key, RuntimeException e) {
+    static Object missing(Object obj, Object key, RuntimeException e) {
         if (log.isDebugEnabled()) {
             try {
                 log.debug("No attribute '" + key + "' of " + obj.getClass().getName() + ": " + e);
@@ -491,9 +507,7 @@ public final class ObjectInspector {
             for (String exp : expr.split("\\|")) {
                 String[] segs = exp.split("\\.");
                 val = record.get(segs[0]);
-                for (int i = 1; i < segs.length; i++) {
-                    val = getAttr(val, segs[i]);
-                }
+                val = get(val, (Object[]) Arrays.copyOfRange(segs, 1, segs.length));
                 if (val != null) break;
             }
             val = val != null ? val : def;
@@ -585,9 +599,7 @@ public final class ObjectInspector {
             for (String exp : expr.split("\\|")) {
                 String[] segs = exp.split("\\.");
                 val = vals[Integer.parseInt(segs[0])];
-                for (int i = 1; i < segs.length; i++) {
-                    val = getAttr(val, segs[i]);
-                }
+                val = get(val, (Object[]) Arrays.copyOfRange(segs, 1, segs.length));
                 if (val != null) break;
             }
             val = val != null ? val : def;

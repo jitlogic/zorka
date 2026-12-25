@@ -17,6 +17,7 @@ package com.jitlogic.zorka.core.test.spy;
 
 import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
+import com.jitlogic.zorka.common.util.ObjectInspector;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.core.spy.TracerLib;
 import com.jitlogic.zorka.core.spy.ltracer.LTraceHandler;
@@ -30,6 +31,13 @@ import org.slf4j.impl.ZorkaLogLevel;
 import org.slf4j.impl.ZorkaLoggerFactory;
 import org.slf4j.impl.ZorkaTrapper;
 
+import javax.management.openmbean.CompositeData;
+import javax.management.openmbean.CompositeDataSupport;
+import javax.management.openmbean.CompositeType;
+import javax.management.openmbean.OpenType;
+import javax.management.openmbean.SimpleType;
+import javax.management.openmbean.TabularData;
+import java.lang.reflect.Proxy;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -64,6 +72,20 @@ public class ProcAttrProcessorUnitTest extends ZorkaFixture {
         } finally {
             ZorkaLoggerFactory.getInstance().swapTrapper(oldTrapper);
         }
+    }
+
+
+    /** As {@link ObjectInspector#get} does: what a path below a table does not find is not there. */
+    @Test
+    public void columnMissingBelowATableIsNoValue() throws Exception {
+        CompositeData row = new CompositeDataSupport(new CompositeType("t", "t", new String[]{"a"},
+                new String[]{"a"}, new OpenType<?>[]{SimpleType.STRING}), new String[]{"a"}, new Object[]{"v"});
+        // answers every get with the row
+        TabularData table = (TabularData) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{TabularData.class}, (proxy, method, args) -> row);
+        Map<String, Object> record = ZorkaUtil.map("L", table);
+
+        assertSame(record, new ProcAttrProcessor(null, 0, "x.", "L", "k", "nosuch").process(record));
     }
 
 

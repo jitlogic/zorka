@@ -146,23 +146,26 @@ public class ZorkaLib implements ZorkaService {
             if (cl1 != null) {
                 Thread.currentThread().setContextClassLoader(cl1);
             }
-            for (ObjectName name : names) {
-                Object obj = null;
-                try {
-                    obj = conn.getAttribute(name, args.get(2).toString());
-                } catch (AttributeNotFoundException e) {
-                    log.error("Object '{}|{}' has no attribute '{}'.", conname, name, args.get(2), e);
-                } catch (Exception e) {
-                    log.error("Error getting attribute '{}' from '{}|{}'", args.get(2), conname, name,  e);
-                }
+            try {
+                for (ObjectName name : names) {
+                    Object obj = null;
+                    try {
+                        obj = conn.getAttribute(name, args.get(2).toString());
+                    } catch (AttributeNotFoundException e) {
+                        log.error("Object '{}|{}' has no attribute '{}'.", conname, name, args.get(2), e);
+                    } catch (Exception e) {
+                        log.error("Error getting attribute '{}' from '{}|{}'", args.get(2), conname, name,  e);
+                    }
 
-                if (args.size() > 3) {
-                    obj = ObjectInspector.get(obj, args.subList(3, args.size()).toArray(new Object[0]));
+                    if (args.size() > 3) {
+                        obj = ObjectInspector.get(obj, args.subList(3, args.size()).toArray(new Object[0]));
+                    }
+                    objs.add(obj);
                 }
-                objs.add(obj);
-            }
-            if (cl1 != null) {
-                Thread.currentThread().setContextClassLoader(cl0);
+            } finally {
+                if (cl1 != null) {
+                    Thread.currentThread().setContextClassLoader(cl0);
+                }
             }
         }
         return objs;

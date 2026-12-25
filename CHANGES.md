@@ -95,6 +95,9 @@ Zorka 3.0.0 (unreleased)
   HTTP multi template; a unit test resolves every item key of the remaining templates against the Module keys;
 * `${...}` paths and attribute lookups no longer fail on inaccessible members on JDK 16+ (null and one warning) and
   cache their lookups;
+* lookups on a JMX table (`TabularData`, e.g. `SystemProperties` of `java.lang:type=Runtime`) give the row for its key
+  and then its columns (they gave null, or an error when a table that is not a `Map` had no such row); a row or column
+  that is not there gives null and no longer costs a query its other results;
 * Modules `init`, `jvm`, `zabbix`, `tracer` and `metrics` stop what they start (Zabbix listeners, hiccup meter,
   thread monitor, tracer and metrics outputs, `/metrics`) on reload: no more duplicates after `zorka.reload[]`;
 * metrics outputs carry `local.pid` and `local.host` labels (drop them with `metrics.attr.exclude`);
