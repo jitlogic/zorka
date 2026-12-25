@@ -10,7 +10,7 @@
     <button type="button" class="tree-expand">Expand all</button>
 </div>
 <table class="t tree mono" data-tree>
-    <colgroup><col style="width:14%"><col style="width:8%"><col></colgroup>
+    <colgroup><col style="width:72px"><col style="width:48px"><col></colgroup>
     <thead><tr><th class="r">Time</th><th class="r">%</th><th>Method</th></tr></thead>
     <tbody>
     @for(var t : body.rows())<tr data-d="${t.row().depth()}" data-p="${t.pct()}"><td class="r">${t.row().duration()}</td><td class="r ${t.row().heat().cssClass()}">${t.row().pctText()}</td><td class="mcell ${t.row().error() ? "err" : ""}" style="padding-left:${t.indent()}px">@if(t.row().hasChildren())<button type="button" class="tg" aria-label="Toggle">▾</button>@else<span class="tg"></span>@endif<span class="m" data-detail="${t.hasDetail() ? "" : null}">${t.row().method()}</span>@if(t.hasDetail()) <span class="dot" title="has attributes or an exception"></span>@endif</td></tr>
