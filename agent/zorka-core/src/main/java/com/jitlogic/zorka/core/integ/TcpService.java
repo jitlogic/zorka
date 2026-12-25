@@ -26,23 +26,43 @@ import com.jitlogic.zorka.common.util.ZorkaUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.net.ServerSocketFactory;
 import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Executor;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadPoolExecutor;
 
+/**
+ * Listens on a TCP port and runs a session for each accepted connection on a shared pool. The accept thread also closes
+ * the connections whose client takes too long to send its request or to take its answer: each holds a pool thread.
+ */
 public class TcpService implements Runnable, ZorkaService {
 
     private static final Logger log = LoggerFactory.getLogger(TcpService.class);
+
+    /** How often connections are checked, in milliseconds. */
+    volatile int checkInterval = 1000;
+
+    /** Time for a request to arrive, TLS handshake included, in milliseconds: the largest Timeout of a Zabbix server. */
+    volatile long readLimit = 30000;
+
+    /** The same while work waits for a pool thread: the default Timeout of a Zabbix server. */
+    volatile long busyReadLimit = 3000;
+
+    /** Time from the request to the end of its answer, in milliseconds; the key may have to wait for a pool thread. */
+    volatile long answerLimit;
 
     private int listenPort;
     private InetAddress listenAddr;
@@ -52,11 +72,15 @@ public class TcpService implements Runnable, ZorkaService {
 
     private String prefix;
     private ZorkaConfig config;
-    private Executor executor;
+    private ThreadPoolExecutor executor;
     private TcpSessionFactory sessionFactory;
 
     private ServerSocket socket;
-    private volatile ServerSocketFactory socketFactory = null;
+    /** Null without TLS. */
+    private volatile SSLSocketFactory socketFactory = null;
+
+    /** The accepted connections that have not ended, and ended ones until the next check. */
+    private final Set<Connection> connections = ConcurrentHashMap.newKeySet();
 
     private volatile Thread thread;
     private volatile boolean running = false;
@@ -66,14 +90,19 @@ public class TcpService implements Runnable, ZorkaService {
     private volatile Map<String, InetAddress> serverAddrs = Collections.emptyMap();
 
 
-    public TcpService(ZorkaConfig config, Executor executor, TcpSessionFactory sessionFactory,
-                      String prefix, String defaultAddr, int defaultPort) {
+    /**
+     * @param executor      runs the sessions; its queue tells whether work waits for a thread
+     * @param answerTimeout time a request may take to be evaluated, in milliseconds
+     */
+    public TcpService(ZorkaConfig config, ThreadPoolExecutor executor, TcpSessionFactory sessionFactory,
+                      String prefix, String defaultAddr, int defaultPort, long answerTimeout) {
         this.prefix = prefix;
         this.config = config;
         this.executor = executor;
         this.sessionFactory = sessionFactory;
         this.defaultAddr = defaultAddr;
         this.defaultPort = defaultPort;
+        this.answerLimit = answerTimeout + 30000; // 30 s to wait for a pool thread and to be sent
     }
 
 
@@ -116,11 +145,11 @@ public class TcpService implements Runnable, ZorkaService {
         serverAddrs = resolved;
         allowedAddrs = Collections.unmodifiableList(new ArrayList<InetAddress>(resolved.values()));
 
-        ServerSocketFactory factory = null; // plain text
+        SSLSocketFactory factory = null; // plain text
         if (config.boolCfg(prefix + ".tls", false)) {
             SSLContext ctx = TlsContextBuilder.fromMap("tls.", config.mapCfg(prefix));
             if (ctx != null) {
-                factory = ctx.getServerSocketFactory();
+                factory = ctx.getSocketFactory();
             } else {
                 log.warn("TLS context not created. Switching back to plain text.");
             }
@@ -142,7 +171,8 @@ public class TcpService implements Runnable, ZorkaService {
     public synchronized void start() {
         if (!running) {
             try {
-                socket = createSocket();
+                // Plain, TLS or not: TLS is put on top of each accepted socket, see execute().
+                socket = new ServerSocket(listenPort, 0, listenAddr);
                 running = true;
                 thread = new AgentThread(this);
                 thread.setName("ZORKA-" + prefix + "-main");
@@ -155,15 +185,10 @@ public class TcpService implements Runnable, ZorkaService {
         }
     }
 
-    private ServerSocket createSocket() throws IOException {
-        return socketFactory != null
-                ? socketFactory.createServerSocket(listenPort, 0, listenAddr)
-                : new ServerSocket(listenPort, 0, listenAddr);
-    }
-
-
     /**
      * Closes the socket and stops agent thread. A thread that doesn't end within a second is left to end by itself.
+     * Closes the connections whose request has not arrived. The others get their answers: one of them may be the
+     * request for the reload that calls this method.
      */
     public synchronized void stop() {
         if (running) {
@@ -191,6 +216,12 @@ public class TcpService implements Runnable, ZorkaService {
                             prefix);
                 }
             }
+            // A connection the accept thread adds from now on is closed by execute(), which sees the socket closed.
+            for (Connection connection : connections) {
+                if (connection.phase != Phase.ANSWERING) {
+                    connection.abort();
+                }
+            }
         }
     }
 
@@ -212,21 +243,21 @@ public class TcpService implements Runnable, ZorkaService {
     public void run() {
         // Own reference: a thread that outlives stop() must not accept on the socket of a later start().
         ServerSocket s = socket;
+        SSLSocketFactory tls = socketFactory;
         while (running && s != null && !s.isClosed()) {
             Socket sock = null;
             try {
+                closeStuckConnections();
+                s.setSoTimeout(connections.isEmpty() ? 0 : checkInterval);
                 sock = s.accept();
                 if (!allowedAddr(sock)) {
                     log.warn("Illegal '{}' connection attempt from '{}'.", prefix, sock.getInetAddress());
                     sock.close();
                 } else {
-                    Runnable r = sessionFactory.getSession(sock);
-                    if (r != null) {
-                        executor.execute(r);
-                    } else {
-                        ZorkaUtil.close(sock);
-                    }
+                    execute(s, sock, tls);
                 }
+            } catch (SocketTimeoutException e) {
+                // no new connection: time to check the open ones
             } catch (Exception e) {
                 if (running && !s.isClosed()) {
                     log.error("Error occured when handling {} connection", prefix, e);
@@ -234,6 +265,118 @@ public class TcpService implements Runnable, ZorkaService {
                 // no session took the connection over (e.g. the pool rejected it)
                 ZorkaUtil.close(sock);
             }
+        }
+    }
+
+
+    /**
+     * Hands an accepted connection to the executor. With TLS the session speaks through a TLS socket layered over the TCP
+     * socket: closing a TLS socket can wait for its blocked writer, closing the TCP socket under it never waits.
+     */
+    private void execute(ServerSocket s, Socket tcp, SSLSocketFactory tls) throws IOException {
+        Socket sock = tcp;
+        if (tls != null) {
+            // closing it closes the TCP socket too
+            SSLSocket ssl = (SSLSocket) tls.createSocket(tcp, tcp.getInetAddress().getHostAddress(), tcp.getPort(), true);
+            ssl.setUseClientMode(false);
+            sock = ssl;
+        }
+        Connection connection = new Connection(tcp);
+        connection.session = sessionFactory.getSession(sock, connection::received);
+        if (connection.session == null) {
+            ZorkaUtil.close(tcp);
+            return;
+        }
+        connections.add(connection);
+        if (s.isClosed()) {
+            // stop() may have closed the connections already; added first, so that one of the two sees the other
+            connection.abort();
+        }
+        executor.execute(connection); // when rejected, run() closes the socket and the next check drops the connection
+    }
+
+
+    /** Closes the connections that are over their limit and drops the ended ones. */
+    private void closeStuckConnections() {
+        if (connections.isEmpty()) {
+            return;
+        }
+        long reading = executor.getQueue().isEmpty() ? readLimit : busyReadLimit;
+        for (Connection connection : connections) {
+            Phase phase = connection.phase; // before since, which is set first
+            if (connection.tcp.isClosed()) {
+                connections.remove(connection);
+            } else if (phase != Phase.QUEUED) {
+                long limit = phase == Phase.READING ? reading : answerLimit;
+                if ((System.nanoTime() - connection.since) / 1000000L > limit) {
+                    log.warn("Closing '{}' connection from {}: {} within {} ms.", prefix,
+                            connection.tcp.getRemoteSocketAddress(),
+                            phase == Phase.READING ? "no complete request" : "request not evaluated or answer not taken", limit);
+                    connection.abort();
+                }
+            }
+        }
+    }
+
+
+    private enum Phase {
+        /** Waits for a pool thread: no limit. */
+        QUEUED,
+        /** A pool thread waits for the client's request. */
+        READING,
+        /** The request is evaluated and its answer sent, maybe on another thread. */
+        ANSWERING
+    }
+
+
+    /** An accepted connection with its session. */
+    private class Connection implements Runnable {
+
+        private final Socket tcp;
+        private Runnable session;
+
+        private volatile Phase phase = Phase.QUEUED;
+
+        /** Start of the phase ({@code System.nanoTime()}); set before it. */
+        private volatile long since;
+
+        private volatile boolean aborted;
+
+        Connection(Socket tcp) {
+            this.tcp = tcp;
+        }
+
+        @Override
+        public void run() {
+            enter(Phase.READING);
+            try {
+                session.run();
+            } catch (Throwable e) {
+                if (aborted) {
+                    log.debug("Session of a closed '{}' connection ended", prefix, e);
+                } else {
+                    log.error("Error handling '{}' connection from {}", prefix, tcp.getRemoteSocketAddress(), e);
+                }
+                ZorkaUtil.close(tcp);
+            } finally {
+                received();
+            }
+        }
+
+        void received() {
+            if (phase == Phase.READING) {
+                enter(Phase.ANSWERING);
+            }
+        }
+
+        private void enter(Phase next) {
+            since = System.nanoTime();
+            phase = next;
+        }
+
+        void abort() {
+            aborted = true;
+            ZorkaUtil.close(tcp);
         }
     }
 

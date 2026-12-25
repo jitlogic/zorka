@@ -88,7 +88,7 @@ public class AgentInstance implements ZorkaService {
     /**
      * Handles accepted connections.
      */
-    private Executor connExecutor;
+    private ThreadPoolExecutor connExecutor;
 
     /**
      * Runs Zabbix requests (called from connection handlers).
@@ -339,7 +339,7 @@ public class AgentInstance implements ZorkaService {
     }
 
 
-    private synchronized Executor getConnExecutor() {
+    private synchronized ThreadPoolExecutor getConnExecutor() {
         if (connExecutor == null) {
             int rt = config.intCfg(ZORKA_REQ_THREADS_PROP, ZORKA_REQ_THREADS_DEFV);
             connExecutor = new ThreadPoolExecutor(rt, rt, 1000, TimeUnit.MILLISECONDS,
@@ -517,7 +517,7 @@ public class AgentInstance implements ZorkaService {
     public synchronized TcpService getZabbixAgentService() {
         if (zabbixAgentService == null) {
             zabbixAgentService = new TcpService(config, getConnExecutor(), getZabbixAgentConnectionHandler(),
-                    "zabbix", "127.0.0.1", 10055);
+                    "zabbix", "127.0.0.1", 10055, getZabbixKeyDispatcher().getTimeout());
         }
         return zabbixAgentService;
     }

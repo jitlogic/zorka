@@ -125,6 +125,10 @@ Zorka 3.0.0 (unreleased)
   or taken nothing for a second, the longest first, and the others wait for a thread (`zorka.req.queue` of them, and
   `zorka.req.threads` more). It closes a connection after about 30 s without a request, with an unfinished one or with
   a response the client has not taken;
+* the passive Zabbix agent closes a connection whose request does not arrive whole within 30 s (3 s while other requests
+  wait for a thread): `zorka.req.threads` such connections stopped every Zabbix key for as long as they stayed open. From
+  then on it has `zorka.req.timeout` + 30 s to wait for a thread, evaluate the key and have its answer taken, or it is
+  closed as well. A reload closes connections still without a request;
 * the agent's HTTP server (e.g. Prometheus `/metrics`) sent malformed responses after the first one on a kept-alive
   connection (a 404 had no `Content-Length` and never ended its headers, so clients waited for the read timeout);
   every response on a connection is complete now, and a 404 has its reason phrase;

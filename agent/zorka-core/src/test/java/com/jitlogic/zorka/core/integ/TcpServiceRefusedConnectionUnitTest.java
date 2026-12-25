@@ -46,7 +46,7 @@ public class TcpServiceRefusedConnectionUnitTest {
         props.setProperty("zabbix.listen.addr", "127.0.0.1");
         props.setProperty("zabbix.listen.port", "0");
         props.setProperty("zabbix.server.addr", "127.0.0.3");
-        TcpService service = new TcpService(new ZorkaConfig(props), null, null, "zabbix", "127.0.0.1", 10055);
+        TcpService service = new TcpService(new ZorkaConfig(props), null, null, "zabbix", "127.0.0.1", 10055, 10000);
 
         MemoryTrapper trapper = new MemoryTrapper();
         ZorkaTrapper oldTrapper = ZorkaLoggerFactory.getInstance().swapTrapper(trapper);

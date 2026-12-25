@@ -91,7 +91,10 @@ protocol on some address:port); zabbix protocol is the only one supported at the
 * `zabbix.listen.port = 10055` - port zabbix agent will listen on;
 
 * `zabbix.server.addr = 127.0.0.1` - zabbix server address; agent will accept connections only from this server; multiple
-addresses separated by comma can be added here ([the active agent](zabbixactive.md) talks to one of them);
+addresses separated by comma can be added here ([the active agent](zabbixactive.md) talks to one of them); the agent closes
+a connection whose request does not arrive whole within 30 seconds, or within 3 seconds when all request threads
+(`zorka.req.threads`) are taken and other requests wait. A request that has arrived has `zorka.req.timeout` plus 30 seconds
+to wait for a free thread, to be evaluated and to have its answer taken, otherwise its connection is closed too;
 
 * `zabbix.server.port = 10051` - port of the zabbix server, used by the active agent;
 

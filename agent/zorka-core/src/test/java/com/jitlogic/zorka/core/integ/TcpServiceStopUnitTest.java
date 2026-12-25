@@ -26,8 +26,8 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.Properties;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -41,7 +41,7 @@ public class TcpServiceStopUnitTest {
 
     private static final String THREAD_NAME = "ZORKA-stoptest-main";
 
-    private final ExecutorService executor = Executors.newCachedThreadPool();
+    private final ThreadPoolExecutor executor = (ThreadPoolExecutor) Executors.newCachedThreadPool();
 
     private TcpService service;
 
@@ -80,13 +80,13 @@ public class TcpServiceStopUnitTest {
 
         service = service(new GreetingSessions() {
             @Override
-            public Runnable getSession(Socket socket) {
+            public Runnable getSession(Socket socket, Runnable received) {
                 if (first.getAndSet(false)) {
                     busy.set(Thread.currentThread());
                     entered.countDown();
                     awaitUninterruptibly(release);
                 }
-                return super.getSession(socket);
+                return super.getSession(socket, received);
             }
         });
         service.restart();
@@ -130,13 +130,13 @@ public class TcpServiceStopUnitTest {
         props.setProperty("stoptest.listen.addr", "127.0.0.1");
         props.setProperty("stoptest.listen.port", "0");
         props.setProperty("stoptest.server.addr", "127.0.0.1");
-        return new TcpService(new ZorkaConfig(props), executor, sessions, "stoptest", "127.0.0.1", 10055);
+        return new TcpService(new ZorkaConfig(props), executor, sessions, "stoptest", "127.0.0.1", 10055, 10000);
     }
 
     /** Sessions that send one byte and close the connection. */
     private static class GreetingSessions implements TcpSessionFactory {
         @Override
-        public Runnable getSession(final Socket socket) {
+        public Runnable getSession(final Socket socket, Runnable received) {
             return new Runnable() {
                 @Override
                 public void run() {

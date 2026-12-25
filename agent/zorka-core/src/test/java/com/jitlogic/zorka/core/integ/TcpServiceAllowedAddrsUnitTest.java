@@ -41,7 +41,7 @@ public class TcpServiceAllowedAddrsUnitTest {
         Properties props = new Properties();
         props.setProperty("zabbix.server.addr", "127.0.0.1");
         config = new ZorkaConfig(props);
-        service = new TcpService(config, null, null, "zabbix", "127.0.0.1", 10055);
+        service = new TcpService(config, null, null, "zabbix", "127.0.0.1", 10055, 10000);
     }
 
     private static InetAddress ip(String literal) throws Exception {

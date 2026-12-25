@@ -45,8 +45,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadPoolExecutor;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
@@ -61,7 +61,7 @@ public class TcpServiceReloadUnitTest {
     @Rule
     public TemporaryFolder tmp = new TemporaryFolder();
 
-    private final ExecutorService executor = Executors.newCachedThreadPool();
+    private final ThreadPoolExecutor executor = (ThreadPoolExecutor) Executors.newCachedThreadPool();
 
     private final Properties props = new Properties();
 
@@ -113,7 +113,7 @@ public class TcpServiceReloadUnitTest {
                 return super.mapCfg(key, defVals);
             }
         };
-        service = new TcpService(config, executor, new GreetingSessions(), "reload", "127.0.0.1", 10055) {
+        service = new TcpService(config, executor, new GreetingSessions(), "reload", "127.0.0.1", 10055, 10000) {
             @Override
             InetAddress resolve(String host) throws UnknownHostException {
                 if (names.containsKey(host)) {
@@ -297,7 +297,7 @@ public class TcpServiceReloadUnitTest {
     /** Sessions that send one byte and close the connection. */
     private static class GreetingSessions implements TcpSessionFactory {
         @Override
-        public Runnable getSession(final Socket socket) {
+        public Runnable getSession(final Socket socket, Runnable received) {
             return new Runnable() {
                 @Override
                 public void run() {

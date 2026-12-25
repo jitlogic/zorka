@@ -52,6 +52,11 @@ public class ZabbixKeyDispatcher {
         this.timeout = timeout;
     }
 
+    /** @return request timeout in milliseconds */
+    public long getTimeout() {
+        return timeout;
+    }
+
     /**
      * Answers a request through the callback: the result; {@code null} when the request prefix rejects it; an
      * error, a {@link ZabbixKeyException} when the request is wrong.

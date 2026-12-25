@@ -21,6 +21,12 @@ import java.net.Socket;
 
 public interface TcpSessionFactory {
 
-    Runnable getSession(Socket socket);
+    /**
+     * @param socket   accepted connection
+     * @param received to be run by the session when it has read the request, before anything answers it: from then on
+     *                 the connection waits for the agent, not for its client
+     * @return the session, which reads the request and answers it or has it answered; null to refuse the connection
+     */
+    Runnable getSession(Socket socket, Runnable received);
 
 }

@@ -5,9 +5,12 @@ import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
 import org.junit.After;
 import org.junit.Test;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -57,6 +60,41 @@ public class ZabbixModuleReloadUnitTest {
 
         assertEquals("errors after restart", 1, configErrors());
         assertTrue("listener restarted by the Module", connects(port, 2000));
+    }
+
+    @Test(timeout = 60000)
+    public void reloadOverThePortAnswersAndClosesASilentConnection() throws Exception {
+        int port = AgentModulesLifecycleUnitTest.freePort();
+        fixture = InstrumentFixture.builder().modules("zabbix")
+            .prop("zabbix", "yes")
+            .prop("zabbix.listen.addr", "127.0.0.1")
+            .prop("zabbix.listen.port", String.valueOf(port))
+            .prop("zorka.req.timeout", "60000")
+            .start();
+
+        try (Socket silent = new Socket("127.0.0.1", port); Socket reload = new Socket("127.0.0.1", port)) {
+            reload.getOutputStream().write("zorka.reload[]\n".getBytes(StandardCharsets.UTF_8));
+
+            assertEquals("answer to the reload", "OK", answer(reload));
+            silent.setSoTimeout(20000); // under the 30 s after which it would be closed anyway
+            assertEquals("silent connection closed", -1, silent.getInputStream().read());
+        }
+        try (Socket ping = new Socket("127.0.0.1", port)) {
+            ping.getOutputStream().write("agent.ping\n".getBytes(StandardCharsets.UTF_8));
+            assertEquals("key after the reload", "1", answer(ping));
+        }
+    }
+
+    /** What a passive check gets, without the header. */
+    private static String answer(Socket s) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        InputStream in = s.getInputStream();
+        for (int b = in.read(); b != -1; b = in.read()) {
+            out.write(b);
+        }
+        String answer = new String(out.toByteArray(), StandardCharsets.UTF_8);
+        assertTrue("no Zabbix answer: '" + answer + "'", answer.startsWith("ZBXD\1"));
+        return answer.substring(13);
     }
 
     @Test(timeout = 30000)

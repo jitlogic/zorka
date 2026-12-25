@@ -19,15 +19,12 @@ package com.jitlogic.zorka.core.integ.zabbix;
 
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.core.integ.TcpSessionFactory;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.Socket;
 
 public class ZabbixConnectionHandler implements TcpSessionFactory {
-
-    private static final Logger log = LoggerFactory.getLogger(ZabbixConnectionHandler.class);
 
     private final ZabbixKeyDispatcher dispatcher;
 
@@ -35,27 +32,28 @@ public class ZabbixConnectionHandler implements TcpSessionFactory {
         this.dispatcher = dispatcher;
     }
 
-    private void handleRequest(Socket socket) {
+    private void handleRequest(Socket socket, Runnable received) {
         try {
             ZabbixRequestHandler zch = new ZabbixRequestHandler(socket);
             String req = zch.getReq();
+            received.run();
             if (req != null) {
                 dispatcher.dispatch(req, zch);
             } else {
                 zch.handleResult(null);
             }
         } catch (IOException e) {
-            log.error("Error handling Zabbix Agent request", e);
             ZorkaUtil.close(socket);
+            throw new UncheckedIOException(e);
         }
     }
 
     @Override
-    public Runnable getSession(final Socket socket) {
+    public Runnable getSession(final Socket socket, final Runnable received) {
         return new Runnable() {
             @Override
             public void run() {
-                handleRequest(socket);
+                handleRequest(socket, received);
             }
         };
     }

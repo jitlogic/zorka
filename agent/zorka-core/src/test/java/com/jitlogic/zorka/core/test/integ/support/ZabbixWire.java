@@ -69,7 +69,7 @@ public final class ZabbixWire {
      */
     public static byte[] reply(ZabbixKeyDispatcher dispatcher, String request) throws Exception {
         FakeSocket socket = new FakeSocket(new ByteArrayInputStream(frame(request)));
-        new ZabbixConnectionHandler(dispatcher).getSession(socket).run();
+        new ZabbixConnectionHandler(dispatcher).getSession(socket, () -> { }).run();
         return socket.out.toByteArray();
     }
 }
