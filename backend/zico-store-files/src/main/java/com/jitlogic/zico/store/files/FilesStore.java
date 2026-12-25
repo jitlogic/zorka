@@ -40,7 +40,8 @@ import org.slf4j.LoggerFactory;
  * {@link TraceStore} on JSON Lines segment files ({@code docs/dev/files-format.md}).
  *
  * <p>{@link #addAll} ({@link #add}: one Span) writes one line per Span, all of them under one lock with one flush, and
- * stores all its Spans or none: after a failed write the segment is closed and cut back to its length before the call.
+ * stores all its Spans or none: after a failed write the segment is closed and cut back to its length before the call,
+ * or deleted if it held no Span, so writes that keep failing (a full disk) do not pile up empty segments.
  * Limits:
  * <ul>
  * <li>a crash of the JVM in the middle of a write can leave the first Spans;</li>
@@ -70,6 +71,7 @@ public final class FilesStore implements TraceStore {
     // Writer state, guarded by this.
     private Segment current;
     private OutputStream out;
+    private OutputStream file; // the file stream below out; the same stream without compression
     private long currentBytes;
     private long lastSeq;
     private long lastRetentionMs;
@@ -357,23 +359,34 @@ public final class FilesStore implements TraceStore {
         }
         long seq = lastSeq + 1;
         Path path = dir.resolve(Segments.name(clock.instant(), seq, config.compress()));
-        OutputStream file = segmentOut.apply(Files.newOutputStream(path, StandardOpenOption.CREATE_NEW,
+        Segment segment = new Segment(path, seq, config.compress() == Compression.GZIP);
+        OutputStream opened = segmentOut.apply(Files.newOutputStream(path, StandardOpenOption.CREATE_NEW,
                 StandardOpenOption.APPEND));
         try {
-            out = config.compress() == Compression.GZIP ? new GZIPOutputStream(file, 8192, true) : file;
-        } catch (IOException e) {
-            file.close();
+            out = segment.gzip() ? new GZIPOutputStream(opened, 8192, true) : opened;
+        } catch (IOException | RuntimeException | Error e) { // no room for the gzip header
+            try {
+                opened.close();
+            } catch (IOException closing) {
+                e.addSuppressed(closing);
+            }
+            delete(segment, "its first write failed");
             throw e;
         }
+        file = opened;
         lastSeq = seq;
-        current = new Segment(path, seq, config.compress() == Compression.GZIP);
+        current = segment;
         currentBytes = 0;
         lineCounts.put(path, 0L);
     }
 
-    /** Writes and flushes {@code lines} to the current segment; if that fails, none of them stays in it. */
+    /**
+     * Writes and flushes {@code lines} to the current segment; if that fails, none of them stays in it, and a segment
+     * without earlier Spans is deleted.
+     */
     private void write(List<byte[]> lines) throws IOException {
-        Path segment = current.path();
+        Segment segment = current;
+        boolean empty = currentBytes == 0;
         long length = Segments.size(current);
         try {
             for (byte[] line : lines) {
@@ -385,7 +398,10 @@ public final class FilesStore implements TraceStore {
             try {
                 finishSegmentQuietly();
             } finally {
-                cutBack(segment, length, e);
+                cutBack(segment.path(), length, e); // first: if deleting fails, at least no Span stays
+                if (empty) {
+                    delete(segment, "its first write failed");
+                }
             }
             throw e;
         }
@@ -404,12 +420,14 @@ public final class FilesStore implements TraceStore {
         if (out == null) {
             return;
         }
-        try {
+        // GZIPOutputStream.close() leaves the file open when it cannot write the rest of the data.
+        try (OutputStream closedToo = file) {
             out.close();
         } catch (IOException e) {
             throw new UncheckedIOException("cannot close segment " + current.path(), e);
         } finally {
             out = null;
+            file = null;
             current = null;
         }
     }

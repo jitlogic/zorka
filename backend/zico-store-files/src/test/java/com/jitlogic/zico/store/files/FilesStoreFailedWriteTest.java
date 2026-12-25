@@ -61,6 +61,8 @@ class FilesStoreFailedWriteTest {
     private long free = Long.MAX_VALUE;
     /** Whether the disk has room again once a write has failed. */
     private boolean freedAfterFailure;
+    /** Segment files opened and not closed. */
+    private int openFiles;
     /** Run when a write does not fit, before it fails with {@code IOException}. */
     private Runnable onFull = () -> {
     };
@@ -103,8 +105,8 @@ class FilesStoreFailedWriteTest {
                     .containsExactlyElementsOf(before.stream().map(Span::spanId).toList());
             assertThat(s.spanCounts(List.of(trace.traceId()))).isEmpty();
             assertThat(s.status().spanCount()).isEqualTo(before.size());
-            // Nothing of the trace is on disk; a new gzip segment holds its 10-byte header.
-            assertThat(bytesIn(store)).isEqualTo(!earlier && compress == Compression.GZIP ? 10 : length);
+            // Nothing of the trace is on disk.
+            assertThat(bytesIn(store)).isEqualTo(length);
 
             free = Long.MAX_VALUE;
             assertThat(sessions.submitTrc(SESSION, trace.traceId(), trace.trc())).isEqualTo(IngestResult.accepted(3));
@@ -115,6 +117,29 @@ class FilesStoreFailedWriteTest {
             assertThat(ro.search(ALL).spans()).extracting(Span::spanId)
                     .containsExactlyElementsOf(after.stream().map(Span::spanId).toList());
         }
+        assertThat(warnings()).isEmpty();
+    }
+
+    // Agents resend while the disk stays full: each failure used to leave one more segment, and gzip an open file.
+    @ParameterizedTest(name = "{0}, {1} bytes free")
+    @CsvSource({"NONE, 0", "NONE, 100", "GZIP, 0", "GZIP, 5", "GZIP, 10", "GZIP, 100"})
+    void writesThatKeepFailingLeaveNoSegmentAndNoOpenFile(Compression compress, long room) throws Exception {
+        try (FilesStore s = open(dir, compress)) {
+            for (int i = 0; i < 5; i++) {
+                free = room;
+                assertThatThrownBy(() -> s.addAll(traceSpans)).isInstanceOf(UncheckedIOException.class)
+                        .hasRootCauseMessage("No space left on device");
+            }
+            assertThat(openFiles).isZero();
+            assertThat(segmentsIn(dir)).isZero();
+            assertThat(s.status().spanCount()).isZero();
+
+            free = Long.MAX_VALUE;
+            s.addAll(traceSpans);
+            assertThat(segmentsIn(dir)).isEqualTo(1);
+            assertThat(s.search(ALL).spans()).hasSize(3);
+        }
+        assertThat(openFiles).isZero();
         assertThat(warnings()).isEmpty();
     }
 
@@ -228,6 +253,10 @@ class FilesStoreFailedWriteTest {
         }
     }
 
+    private static long segmentsIn(Path store) {
+        return Segments.list(store).size();
+    }
+
     private List<String> warnings() {
         return logs.list.stream().filter(e -> e.getLevel() == Level.WARN).map(ILoggingEvent::getFormattedMessage)
                 .toList();
@@ -236,8 +265,20 @@ class FilesStoreFailedWriteTest {
     /** The file stream of a segment on the simulated disk: what does not fit any more is not written. */
     private class Disk extends FilterOutputStream {
 
+        private boolean closed;
+
         Disk(OutputStream out) {
             super(out);
+            openFiles++;
+        }
+
+        @Override
+        public void close() throws IOException {
+            if (!closed) {
+                closed = true;
+                openFiles--;
+            }
+            super.close();
         }
 
         @Override

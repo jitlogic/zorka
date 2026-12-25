@@ -8,6 +8,7 @@ This document is the format, version 1. The CLI reads the same files.
 - Name: `spans-<yyyyMMdd-HHmmss>-<seq>.jsonl`, or `.jsonl.gz` when written with `compress: gzip`.
   - The timestamp is the segment's creation time in UTC.
   - `seq` has at least 6 digits, zero-padded; each new segment takes one more than the highest in the directory.
+    Numbers can have gaps: the number of a segment deleted after a failed write is not used again while zico runs.
   - Segments are ordered by `seq`. Files whose name does not match are ignored.
   - Compression is decided by the extension, so a directory may mix plain and gzip segments.
 - One Span per line, UTF-8, compact JSON, `\n` after every line. Lines are in arrival order; the newest Span is the
@@ -15,7 +16,8 @@ This document is the format, version 1. The CLI reads the same files.
 - The Spans of one trace are written together and then flushed. A gzip segment is written with sync flushes, so it is
   readable before its trailer is written.
 - After a failed write the segment is closed and cut back to its length before the trace, so none of the trace's Spans
-  stays in it (a gzip segment may then lack its trailer).
+  stays in it (a gzip segment may then lack its trailer). A segment that held no Span before, or whose gzip header
+  cannot be written, is deleted.
 - A new segment starts after a restart, after a rotation, after a failed write, or when the uncompressed bytes of the
   current one reach `segment-size`.
 - Retention deletes whole segments, oldest first: beyond `max-size` (on-disk bytes of all segments) and, when

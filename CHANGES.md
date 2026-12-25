@@ -177,6 +177,8 @@ Zorka 3.0.0 (unreleased)
   as the last trace stored for that agent session);
 * zico's files Store no longer keeps part of a trace whose write failed (e.g. disk full), which was stored again when the
   agent sent the trace again, and it runs retention after a failed write too, so that a full disk can clear;
+* a failed write of zico's files Store no longer leaves an empty segment behind (one more for each trace sent again
+  while the disk was full), nor, with `compress: gzip`, an open file;
 * Modules `http`, `apache/catalina` and `apache/tomcat`: generic servlets record `STATUS`/`USER` (status, user and error
   marking work), `REDIRECT` is set, outgoing catalina headers keep their first value, `http.headers.include`/`.maxlen`
   apply; `http.sla` is gone;
