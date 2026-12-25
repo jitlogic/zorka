@@ -13,6 +13,7 @@ com.ibm.ztx
 com.jaspersoft.ztx
 com.liferay.ztx
 com.lowagie.ztx
+com.mongodb.ztx
 com.opensymphony.ztx
 com.querydsl.ztx
 com.rabbitmq.ztx
@@ -40,6 +41,7 @@ io.jsonwebtoken.ztx
 io.lettuce.ztx
 io.micrometer.ztx
 io.netty.ztx
+io.r2dbc.ztx
 io.smallrye.common.ztx
 io.undertow.ztx
 jakarta.ztx
@@ -50,6 +52,7 @@ jodd.ztx
 jrockit.ztx
 jxl.ztx
 net.arnx.ztx
+net.bytebuddy.ztx
 net.bull.javamelody.ztx
 net.htmlparser.ztx
 net.java.ao.ztx
@@ -59,6 +62,7 @@ oracle.jrockit.ztx
 oracle.net.ztx
 org.ajax4jsf.ztx
 org.alfresco.ztx
+org.antlr.ztx
 org.apache.activemq.ztx
 org.apache.commons.ztx
 org.apache.felix.ztx
@@ -68,6 +72,7 @@ org.apache.pdfbox.ztx
 org.apache.xerces.ztx
 org.apache.ztx
 org.aspectj.ztx
+org.bson.ztx
 org.codehaus.ztx
 org.dom4j.ztx
 org.eclipse.gemini.ztx
@@ -99,6 +104,7 @@ org.xnio.ztx
 org.yaml.snakeyaml.ztx
 reactor.core.ztx
 reactor.netty.ztx
+reactor.pool.ztx
 reactor.util.ztx
 scala.ztx
 serp.ztx

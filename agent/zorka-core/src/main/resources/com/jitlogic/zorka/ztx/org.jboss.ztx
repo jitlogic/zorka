@@ -731,3 +731,14 @@ org.jboss.logging|Logger|logf|(Ljava/lang/String;Lorg/jboss/logging/Logger$Level
 org.jboss.logging|Logger|tracef|(Ljava/lang/String;ILjava/lang/Object;)V
 org.jboss.threads|ContextHandler$1|captureContext|()Ljava/lang/Object;
 org.jboss.threads|EnhancedQueueExecutor|execute|(Ljava/lang/Runnable;)V
+org.jboss.logging|DelegatingBasicLogger|debug|(Ljava/lang/Object;)V
+org.jboss.logging|DelegatingBasicLogger|debugf|(Ljava/lang/String;ILjava/lang/Object;)V
+org.jboss.logging|DelegatingBasicLogger|trace|(Ljava/lang/Object;)V
+org.jboss.logging|DelegatingBasicLogger|tracef|(Ljava/lang/String;I)V
+org.jboss.logging|Logger|debug|(Ljava/lang/Object;)V
+org.jboss.logging|Logger|debug|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Throwable;)V
+org.jboss.logging|Logger|debugf|(Ljava/lang/String;IILjava/lang/Object;)V
+org.jboss.logging|Logger|logv|(Ljava/lang/String;Lorg/jboss/logging/Logger$Level;Ljava/lang/Throwable;Ljava/lang/String;Ljava/lang/Object;)V
+org.jboss.logging|Logger|trace|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Throwable;)V
+org.jboss.logging|Logger|tracef|(Ljava/lang/String;I)V
+org.jboss.logging|Logger|tracev|(Ljava/lang/String;Ljava/lang/Object;)V

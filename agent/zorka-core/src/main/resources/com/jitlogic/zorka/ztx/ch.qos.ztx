@@ -103,3 +103,5 @@ ch.qos.logback.core.util|ReentryGuard$ReentryGuardImpl|lock|()V
 ch.qos.logback.core.util|ReentryGuard$ReentryGuardImpl|unlock|()V
 ch.qos.logback.core.util|StringUtil|isNullOrEmpty|(Ljava/lang/String;)Z
 ch.qos.logback.core.util|StringUtil|notNullNorEmpty|(Ljava/lang/String;)Z
+ch.qos.logback.classic|Logger|debug|(Ljava/lang/String;)V
+ch.qos.logback.classic|Logger|debug|(Ljava/lang/String;[Ljava/lang/Object;)V

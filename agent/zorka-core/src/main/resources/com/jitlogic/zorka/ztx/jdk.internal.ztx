@@ -14,3 +14,8 @@ jdk.internal.org.objectweb.asm
 jdk.internal.org.objectweb.asm|ClassReader|readUnsignedShort|(I)I
 jdk.internal.reflect|ByteVectorImpl|add|(B)V
 jdk.internal.reflect|ClassFileAssembler|emitByte|(B)V
+jdk.internal.reflect|UnsafeObjectFieldAccessorImpl|get|(Ljava/lang/Object;)Ljava/lang/Object;
+jdk.internal.icu.impl|NormalizerImpl$UTF16Plus|isLeadSurrogate|(I)Z
+jdk.internal.icu.util|CodePointTrie$Fast16|get|(I)I
+jdk.internal.icu.impl|NormalizerImpl|getNorm16|(I)I
+jdk.internal.icu.impl|NormalizerImpl|getDecomposition|(I)Ljava/lang/String;

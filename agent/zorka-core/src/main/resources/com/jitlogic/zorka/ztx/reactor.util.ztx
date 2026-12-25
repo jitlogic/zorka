@@ -30,3 +30,13 @@ reactor.util.concurrent|SpscArrayQueue|poll|()Ljava/lang/Object;
 reactor.util.concurrent|SpscLinkedArrayQueue|poll|()Ljava/lang/Object;
 reactor.util.context|Context3|hasKey|(Ljava/lang/Object;)Z
 reactor.util.context|Context3|putAllInto|(Lreactor/util/context/Context;)Lreactor/util/context/Context;
+reactor.util|Loggers$Slf4JLogger|debug|(Ljava/lang/String;)V
+reactor.util|Loggers$Slf4JLogger|debug|(Ljava/lang/String;[Ljava/lang/Object;)V
+reactor.util.concurrent|MpscLinkedQueue|poll|()Ljava/lang/Object;
+reactor.util.concurrent|MpscLinkedQueue$LinkedQueueNode|lvNext|()Lreactor/util/concurrent/MpscLinkedQueue$LinkedQueueNode;
+reactor.util.concurrent|MpscLinkedQueue$LinkedQueueNode|spValue|(Ljava/lang/Object;)V
+reactor.util.concurrent|Queues|small|()Ljava/util/function/Supplier;
+reactor.util.concurrent|Queues|unbounded|()Ljava/util/function/Supplier;
+reactor.util.concurrent|Queues|unboundedMultiproducer|()Ljava/util/function/Supplier;
+reactor.util.concurrent|SpscArrayQueue|peek|()Ljava/lang/Object;
+reactor.util.concurrent|SpscLinkedArrayQueue|offer|(Ljava/lang/Object;)Z

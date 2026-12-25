@@ -627,3 +627,4 @@ sun.management|MemoryUsageCompositeData|getMax|(Ljavax/management/openmbean/Comp
 sun.management|MemoryUsageCompositeData|getUsed|(Ljavax/management/openmbean/CompositeData;)J
 sun.management|MemoryUsageCompositeData|toCompositeData|(Ljava/lang/management/MemoryUsage;)Ljavax/management/openmbean/CompositeData;
 sun.management|MemoryUsageCompositeData|validateCompositeData|(Ljavax/management/openmbean/CompositeData;)V
+sun.misc|Unsafe|getShort|(J)S

@@ -330,3 +330,5 @@ org.apache.commons.logging.impl|Slf4jLogFactory|getInstance|(Ljava/lang/String;)
 org.apache.commons.logging|LogAdapter$Slf4jAdapter|createLocationAwareLog|(Ljava/lang/String;)Lorg/apache/commons/logging/Log;
 org.apache.commons.logging|LogAdapter|createLog|(Ljava/lang/String;)Lorg/apache/commons/logging/Log;
 org.apache.commons.logging.impl|Slf4jLogFactory|getInstance|(Ljava/lang/Class;)Lorg/apache/commons/logging/Log;
+org.apache.commons.logging|LogAdapter$Slf4jLocationAwareLog|debug|(Ljava/lang/Object;)V
+org.apache.commons.logging.impl|Slf4jLogFactory$Slf4jLocationAwareLog|debug|(Ljava/lang/Object;)V
