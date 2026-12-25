@@ -2,6 +2,7 @@ package com.jitlogic.zico.store.elastic;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import com.jitlogic.zico.collector.Span;
 import com.jitlogic.zico.store.elastic.client.ElasticClient;
@@ -166,21 +167,28 @@ class ElasticStoreStubTest {
 
     @Test
     void addNeverBlocksWhenBulkDoesNotAnswer() throws Exception {
+        CountDownLatch arrived = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
         bulk = (docs, call) -> {
+            arrived.countDown();
             release.await(30, TimeUnit.SECONDS);
             return created(docs);
         };
         ElasticStore s = store(10, 10, Duration.ofMillis(10));
         s.start();
         try {
-            long slowest = 0;
-            for (int i = 0; i < 110; i++) {
-                long t0 = System.nanoTime();
-                s.add(span(i));
-                slowest = Math.max(slowest, System.nanoTime() - t0);
-            }
-            assertThat(Duration.ofNanos(slowest)).isLessThan(Duration.ofMillis(10));
+            // one deadline for all calls: a GC or scheduling pause cannot reach it,
+            // waiting for the silent endpoint (30 s) exceeds it
+            assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+                for (int i = 0; i < 10; i++) {
+                    s.add(span(i));
+                }
+                arrived.await();
+                for (int i = 10; i < 110; i++) {
+                    s.add(span(i));
+                }
+            });
+            assertThat(bulkDocs).hasSize(1);
             assertThat(s.droppedSpans()).isGreaterThanOrEqualTo(90);
         } finally {
             release.countDown();
