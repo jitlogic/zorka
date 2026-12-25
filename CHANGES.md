@@ -65,8 +65,9 @@ Zorka 3.0.0 (unreleased)
   that accepts the connection and never answers is given up after 30 s, both for active checks and for sending results
   (they stay queued for the next run); results dropped from a full cache while the sender waits for its reply no longer
   make it discard results it never sent;
-* a Zabbix active check reply without the `ZBXD` header is read in full, up to `zabbix.active.message.size` (it used to
-  be cut to its first 5 bytes);
+* a Zabbix server reply without the `ZBXD` header, to an active check request or to agent data (sent results), is read in
+  full, up to `zabbix.active.message.size` (it used to be cut to its first 5 bytes, so results that such a server had
+  accepted stayed queued and were sent again);
 * active Zabbix item update intervals with a time suffix (`30s`, `5m`, `2h`, `1d`, `1w`) are read; an item without a
   key or a usable interval is skipped with a warning (it used to keep the items after it from being scheduled); an empty
   item `{}` is skipped too and no longer drops the whole reply;

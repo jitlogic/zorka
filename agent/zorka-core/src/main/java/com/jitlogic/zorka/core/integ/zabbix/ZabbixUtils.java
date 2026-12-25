@@ -126,9 +126,12 @@ public final class ZabbixUtils {
 	
 
 	/**
-	 * Receives and decodes zabbix request. A framed message is read to its declared length. A message without the
-	 * "ZBXD\x01" header is read to the end of the stream. Returns null when the message is cut or longer than the
-	 * maximum request length.
+	 * Receives and decodes zabbix request. A framed message is read to its declared length; null is returned when it
+	 * is cut or longer than the maximum request length. A message without the "ZBXD\x01" header is read to the end of
+	 * the stream and returned in full, up to the maximum request length. The end of the stream is its only end mark,
+	 * so one that is cut after its first 5 bytes is returned as it is, and null is returned only when it is longer
+	 * than the maximum request length. With or without the header, null is returned when the stream ends before the
+	 * first 5 bytes are read.
 	 *
 	 * @param in input stream (from connection socket)
 	 * @return query string
