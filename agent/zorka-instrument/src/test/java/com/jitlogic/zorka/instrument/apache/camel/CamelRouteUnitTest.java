@@ -166,6 +166,7 @@ public class CamelRouteUnitTest extends CamelTestBase {
         for (TraceRecord r : emitted()) {
             assertNull("no header becomes an attribute", attr(r, "b3"));
         }
+        assertRecorded(3, 0);
     }
 
     @Test
@@ -189,6 +190,7 @@ public class CamelRouteUnitTest extends CamelTestBase {
         assertEquals(ctx(outer).getTraceIdHex(), ctx(r).getTraceIdHex());
         assertEquals(ctx(outer).getSpanIdHex(), ctx(r).getParentIdHex());
         assertNotEquals(TRACE_ID, ctx(r).getTraceIdHex());
+        assertRecorded(1, 0);
     }
 
     @Test

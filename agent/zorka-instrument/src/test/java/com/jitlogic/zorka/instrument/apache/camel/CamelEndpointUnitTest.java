@@ -38,6 +38,7 @@ public class CamelEndpointUnitTest extends CamelTestBase {
                 }
             }
         }
+        assertRecorded(1, 0);
     }
 
     @Test
@@ -52,6 +53,7 @@ public class CamelEndpointUnitTest extends CamelTestBase {
         start();
         send("seda", "");
         assertEquals("seda", attr(only(sends()), "integration.endpoint"));
+        assertRecorded(1, 0);
     }
 
     @Test
@@ -59,6 +61,7 @@ public class CamelEndpointUnitTest extends CamelTestBase {
         start();
         send("wrap", "");
         assertEquals("com.example.camelapp.WrappingProducer.process", attr(only(sends()), "code.function.name"));
+        assertRecorded(1, 0);
     }
 
     @Test

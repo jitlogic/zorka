@@ -70,7 +70,7 @@ public class CamelForcedFailureUnitTest extends CamelTestBase {
 
     @Test
     public void nullsAreLeftOut() {
-        assertNull(send("work,thread:5,http", "nulls"));
+        assertNull(send("work,thread:50,http", "nulls"));
 
         assertEquals(0, routes().size());
         assertEquals(1, sends().size());

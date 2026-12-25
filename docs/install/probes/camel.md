@@ -34,7 +34,7 @@ so it is created when the application loads Camel (or list it in `modules`).
 ## Trace Types and attributes
 
 - Trace Type `integration`. Route Span: `integration.route` (the route id), `camel.context.name`, `integration.redelivery.count` (redeliveries of Camel's error handler, when above 0), `span.kind` `CONSUMER` with distributed tracing; when the exchange failed, `error.type` (the class of its exception) and the error mark.
-- Endpoint Span: `integration.endpoint` (the scheme of the endpoint's URI such as `http`, `direct` or `seda`; `unknown` without a valid one), `code.function.name` (the producer class and `process`); `error.type` and the error mark when the send threw or left an exception on the exchange. The URI itself, its host, path, query and user info are never recorded as an attribute.
+- Endpoint Span: `integration.endpoint` (the scheme of the endpoint's URI such as `http`, `direct` or `seda`; `unknown` without a valid one), `code.function.name` (the producer class and `process`), `span.kind` `CLIENT` with distributed tracing; `error.type` and the error mark when the send threw or left an exception on the exchange. The URI itself, its host, path, query and user info are never recorded as an attribute.
 - Both carry the agent attributes (`agent.attrs.*`, e.g. `local.service`, `host.name`, `process.pid`). Names are described in `install/common/names.md`.
 - A route Span that starts a trace continues the context in the headers of the exchange's message (`traceparent`, `b3`, `x-b3-*`, `uber-trace-id`, as text or bytes). Inside another Span (a servlet request, a listener) it is a child of that Span and the headers are ignored.
 
