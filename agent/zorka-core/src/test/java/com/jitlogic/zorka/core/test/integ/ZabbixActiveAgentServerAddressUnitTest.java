@@ -3,6 +3,8 @@ package com.jitlogic.zorka.core.test.integ;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixActiveAgent;
+import com.jitlogic.zorka.core.integ.zabbix.ZabbixActiveSenderTask;
+import com.jitlogic.zorka.core.integ.zabbix.ZabbixActiveTask;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyDispatcher;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixKeyRegistry;
 import com.jitlogic.zorka.core.test.integ.support.FakeZabbixActiveServer;
@@ -27,12 +29,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -279,6 +285,69 @@ public class ZabbixActiveAgentServerAddressUnitTest {
         assertTrue("the server is asked once its name resolves", second.awaitReplies(WAIT));
         assertFalse("the local address is still asked", first.awaitReplies(1500));
         assertNotNull("results sent to the server", second.awaitItem(OTHER_KEY, WAIT));
+    }
+
+    /**
+     * Holds back the first run of the sender, as a busy host does, until an item is evaluated meanwhile. A run that
+     * has begun is not stopped by the cancel of its task.
+     */
+    private static class SlowSenderScheduler extends ScheduledThreadPoolExecutor {
+        final CountDownLatch begun = new CountDownLatch(1);
+        final CountDownLatch evaluated = new CountDownLatch(1);
+        final CountDownLatch finished = new CountDownLatch(1);
+
+        SlowSenderScheduler() {
+            super(2);
+        }
+
+        @Override
+        public ScheduledFuture<?> scheduleAtFixedRate(Runnable task, long delay, long period, TimeUnit unit) {
+            Runnable run = task instanceof ZabbixActiveSenderTask ? () -> send(task)
+                : task instanceof ZabbixActiveTask ? () -> evaluate(task) : task;
+            return super.scheduleAtFixedRate(run, delay, period, unit);
+        }
+
+        private void send(Runnable sender) {
+            boolean first = begun.getCount() > 0;
+            begun.countDown();
+            if (first) {
+                long deadline = System.currentTimeMillis() + WAIT;
+                while (evaluated.getCount() > 0 && System.currentTimeMillis() < deadline) {
+                    try {
+                        evaluated.await(50, TimeUnit.MILLISECONDS);
+                    } catch (InterruptedException e) {
+                        // the cancel: the run goes on
+                    }
+                }
+            }
+            sender.run();
+            if (first) {
+                finished.countDown();
+            }
+        }
+
+        private void evaluate(Runnable item) {
+            item.run();
+            if (begun.getCount() == 0) {
+                evaluated.countDown();
+            }
+        }
+    }
+
+    @Test(timeout = 30000)
+    public void senderRunThatOutlivesTheChangeOfTheAddressTakesNoResultsOfTheNewServer() throws Exception {
+        scheduler.shutdownNow();
+        SlowSenderScheduler slow = new SlowSenderScheduler();
+        scheduler = slow;
+        props.setProperty("zabbix.server.addr", one() + ",zbx.test:" + second.port());
+        start();
+        assertTrue("sender runs", slow.begun.await(WAIT, TimeUnit.MILLISECONDS));
+
+        names.put("zbx.test", "127.0.0.1");
+
+        assertTrue("run of the old sender ends", slow.finished.await(2 * WAIT, TimeUnit.MILLISECONDS));
+        assertNull("result of the new server sent to the old one", first.awaitItem(OTHER_KEY, 0));
+        assertNotNull("result sent to the new server", second.awaitItem(OTHER_KEY, WAIT));
     }
 
     @Test(timeout = 30000)

@@ -51,6 +51,9 @@ public class ZabbixActiveSenderTask implements Runnable {
 
 	private ZorkaConfig config;
 
+	/** Set once the agent talks to another server: what enters the queue from then on is not for this one. */
+	private volatile boolean retired;
+
 	public ZabbixActiveSenderTask(InetAddress serverAddr, int serverPort,
 								  ConcurrentLinkedQueue<ActiveCheckResult> responseQueue,
 								  int maxBatchSize, int readTimeout, ZorkaConfig config){
@@ -60,6 +63,11 @@ public class ZabbixActiveSenderTask implements Runnable {
 		this.maxBatchSize = maxBatchSize;
 		this.readTimeout = readTimeout;
 		this.config = config;
+	}
+
+	/** Called before results for another server can enter the queue; a cancel does not stop a run that has begun. */
+	void retire() {
+		retired = true;
 	}
 
 	@Override
@@ -78,6 +86,12 @@ public class ZabbixActiveSenderTask implements Runnable {
 			Iterator<ActiveCheckResult> iterator = responseQueue.iterator();
 			while (results.size() < maxBatchSize && iterator.hasNext()) {
 				results.add(iterator.next());
+			}
+
+			/* after the copy, not before: not retired yet means that all of the copy was there before the change */
+			if (retired) {
+				log.debug("ZabbixActiveSender retired, leaving {} items to its successor", results.size());
+				return;
 			}
 
 			log.debug("ZabbixActiveSender {} items cached", results.size());

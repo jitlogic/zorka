@@ -98,6 +98,7 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 	private ScheduledExecutorService scheduler;
 	private HashMap<ActiveCheckQueryItem, ScheduledFuture<?>> runningTasks;
 	private ConcurrentLinkedQueue<ActiveCheckResult> resultsQueue;
+	private ZabbixActiveSenderTask sender;
 	private ScheduledFuture<?> senderTask;
 	private ScheduledFuture<?> cleanerTask;
 
@@ -648,6 +649,7 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 			return;
 		}
 		if (senderTask != null) {
+			sender.retire(); // the cancel does not stop a run that has begun
 			senderTask.cancel(true);
 		}
 		if (cleanerTask != null) {
@@ -655,7 +657,7 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 		}
 		ServerAddress used = server;
 		if (used != null) {
-			ZabbixActiveSenderTask sender = new ZabbixActiveSenderTask(used.addr, used.port, resultsQueue, maxBatchSize,
+			sender = new ZabbixActiveSenderTask(used.addr, used.port, resultsQueue, maxBatchSize,
 				readTimeout(), config);
 			senderTask = scheduler.scheduleAtFixedRate(sender, senderInterval, senderInterval, TimeUnit.SECONDS);
 		}
