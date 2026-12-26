@@ -9,7 +9,8 @@ import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
 import com.jitlogic.zorka.common.tracedata.SymbolicMethod;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
 import com.jitlogic.zorka.core.spy.ltracer.LTraceHandler;
-import com.jitlogic.zorka.core.spy.output.LTraceHttpOutput;
+import com.jitlogic.zorka.core.spy.output.HttpTraceTransport;
+import com.jitlogic.zorka.core.spy.output.LTraceOutput;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Map;
@@ -28,7 +29,7 @@ abstract class LocalTracerSupport {
             new AgentSessions(store, new AgentSessionsConfig(Duration.ofMinutes(15)), Clock.systemUTC());
 
     final SymbolRegistry symbols = new SymbolRegistry();
-    final LTraceHttpOutput output;
+    final LTraceOutput output;
     LTraceHandler tracer;
 
     LocalTracerSupport() {
@@ -37,7 +38,8 @@ abstract class LocalTracerSupport {
 
     /** @param conf configuration of the agent's HTTP output; with {@code http.qlen} 0 it sends on the caller's thread */
     LocalTracerSupport(Map<String, String> conf) {
-        output = new LTraceHttpOutput(new ZorkaConfig(new Properties()), conf, symbols, this::exchange);
+        output = new LTraceOutput(new ZorkaConfig(new Properties()), conf, symbols,
+                new HttpTraceTransport(this::exchange));
         tracer = new LTraceHandler(output, symbols, null);
     }
 

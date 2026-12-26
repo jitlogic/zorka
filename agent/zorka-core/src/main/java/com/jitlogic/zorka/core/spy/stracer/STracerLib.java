@@ -25,6 +25,7 @@ import com.jitlogic.zorka.common.util.ZorkaAsyncThread;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
 import com.jitlogic.zorka.core.spy.Tracer;
 import com.jitlogic.zorka.core.spy.TracerLib;
+import com.jitlogic.zorka.core.spy.output.HttpTraceTransport;
 import com.jitlogic.zorka.core.spy.output.STraceHttpOutput;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,7 +45,8 @@ public class STracerLib extends TracerLib {
 
 
     public ZorkaAsyncThread<SymbolicRecord> toCbor(Map<String, String> config) {
-        return new STraceHttpOutput(this.config, config, symbolRegistry, HttpClient.fromMap(config, stats));
+        return new STraceHttpOutput(this.config, config, symbolRegistry,
+                new HttpTraceTransport(HttpClient.fromMap(config, stats)));
     }
 
 

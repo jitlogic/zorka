@@ -171,7 +171,8 @@ Embedded zico, or one beside today's hierarchy: it would repeat the queue, sessi
   the prototype).
 
   For each block the transport answers with **two values that do not depend on each other**: the result, and whether the block is
-  surely not stored.
+  surely not stored. An answer also says whether it was taken for the expired session (over HTTP: a 401, never a 412), so the
+  output counts one such answer for a record.
 
   | Result | HTTP | Bridge | The output then |
   |---|---|---|---|
@@ -185,7 +186,7 @@ Embedded zico, or one beside today's hierarchy: it would repeat the queue, sessi
   | yes | nothing was sent, or the request was sent once and answered with 4xx (401 and 412 included) or 500, as today | the service was not called, or it answered `false` |
   | no | everything else, also a 401 after the HTTP client had sent the request again by itself | an exception, see below |
 
-  - The output marks a Span as unsent only when no attempt to send its trace can have stored it, as `LTraceHttpOutput.sendRecord`
+  - The output marks a Span as unsent only when no attempt to send its trace can have stored it, as `LTraceOutput.sendRecord`
     does today. Then the Span goes with the chunk of the Span around it.
   - With each block the output says whether a 401 may still count as an expired session: only the first of a record, and only when
     there are retries, as today. Any other 401 is "failed".
@@ -1158,7 +1159,7 @@ Embedded zico has its own limit. The library prints the added size; a test in `P
 | `LTraceHandler`, `LTracer`, `TraceGroupRules`, `AsyncTable`, `HandOff` and the processors of tracing § 11 | read the `SpanConsumer` slot; quiet thread | tracing payloads | one volatile read per Span and place. Hot path: `AGENT-CORE` shows the cost |
 | `LTracer`, `TraceHandler`, `LTraceHandler` | stop flag; empties the handler | expected output that never comes | never set |
 | `AgentConfig` | set of expected outputs | tracer and metrics are decided before a bean exists | empty |
-| `ZicoHttpOutput`, `LTraceHttpOutput`, `STraceHttpOutput` | the first two renamed `ZicoOutput` and `LTraceOutput`, as they no longer always use HTTP; sending, its answers and its log lines go to `TraceTransport` and `HttpTraceTransport`; ids shared when told to | the same bytes and rules in memory, without a copy | same bytes, ids, requests, retries, "unsent" marks and messages |
+| `ZicoHttpOutput`, `LTraceHttpOutput`, `STraceHttpOutput` | the first two renamed `ZicoOutput` and `LTraceOutput`, as they no longer always use HTTP; sending, its answers and its log lines go to `TraceTransport` and `HttpTraceTransport`, whose answer replaces `CborResendException`; ids shared when told to | the same bytes and rules in memory, without a copy | same bytes, ids, requests, retries, "unsent" marks and messages (only the class names in the log lines follow) |
 | `TraceMarker` | "unsent" per output, set under the marker's lock; ids for encoders | two outputs to zico | one output to zico: "unsent" as today, the ids are never set |
 | `ZorkaAsyncThread` | survives an `Error` | an `Error` of a consumer ends the output today | **improves**: the output survives there too |
 | `ZorkaAsyncThread` | takes an item only when one is there and data can be taken; `drain` asks for the latter too | records that wait for a consumer must not hold up the exit | always yes: same |

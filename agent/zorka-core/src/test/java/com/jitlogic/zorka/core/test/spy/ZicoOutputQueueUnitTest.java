@@ -7,7 +7,8 @@ import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
 import com.jitlogic.zorka.common.tracedata.TraceMarker;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
-import com.jitlogic.zorka.core.spy.output.LTraceHttpOutput;
+import com.jitlogic.zorka.core.spy.output.HttpTraceTransport;
+import com.jitlogic.zorka.core.spy.output.LTraceOutput;
 import com.jitlogic.zorka.core.test.metrics.MetricLogCapture;
 import org.junit.Test;
 import org.slf4j.impl.ZorkaLogLevel;
@@ -21,18 +22,18 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 /** The trace output names the queue setting that takes effect ({@code tracer.net.http.qlen}) and its value in the log. */
-public class ZicoHttpOutputQueueUnitTest {
+public class ZicoOutputQueueUnitTest {
 
     private final SymbolRegistry reg = new SymbolRegistry();
 
-    private LTraceHttpOutput unstartedOutput(Map<String, String> conf) {
+    private LTraceOutput unstartedOutput(Map<String, String> conf) {
         HttpHandler ok = new HttpHandler() {
             @Override
             public HttpMessage handle(HttpMessage message) {
                 return null; // never called: the output is not started
             }
         };
-        return new LTraceHttpOutput(new ZorkaConfig(new Properties()), conf, reg, ok);
+        return new LTraceOutput(new ZorkaConfig(new Properties()), conf, reg, new HttpTraceTransport(ok));
     }
 
     private SymbolicRecord ltrace() {
@@ -44,7 +45,7 @@ public class ZicoHttpOutputQueueUnitTest {
         return tr;
     }
 
-    private int accepted(LTraceHttpOutput out, int max) {
+    private int accepted(LTraceOutput out, int max) {
         int n = 0;
         while (n < max && out.submit(ltrace())) {
             n++;
@@ -57,7 +58,7 @@ public class ZicoHttpOutputQueueUnitTest {
         Map<String, String> conf = new HashMap<String, String>();
         conf.put("http.qlen", "256");
         try (MetricLogCapture log = new MetricLogCapture()) {
-            LTraceHttpOutput out = unstartedOutput(conf);
+            LTraceOutput out = unstartedOutput(conf);
             List<String> info = log.lines(ZorkaLogLevel.INFO, "tracer.net.http.qlen");
             assertEquals(1, info.size());
             assertTrue(info.get(0), info.get(0).contains("256"));
@@ -69,7 +70,7 @@ public class ZicoHttpOutputQueueUnitTest {
     @Test
     public void testDefaultLengthIsLogged() {
         try (MetricLogCapture log = new MetricLogCapture()) {
-            LTraceHttpOutput out = unstartedOutput(new HashMap<String, String>());
+            LTraceOutput out = unstartedOutput(new HashMap<String, String>());
             List<String> info = log.lines(ZorkaLogLevel.INFO, "tracer.net.http.qlen");
             assertEquals(1, info.size());
             assertTrue(info.get(0), info.get(0).contains("4096"));
@@ -83,7 +84,7 @@ public class ZicoHttpOutputQueueUnitTest {
         Map<String, String> conf = new HashMap<String, String>();
         conf.put("http.qlen", "abc");
         try (MetricLogCapture log = new MetricLogCapture()) {
-            LTraceHttpOutput out = unstartedOutput(conf);
+            LTraceOutput out = unstartedOutput(conf);
             List<String> warn = log.lines(ZorkaLogLevel.WARN, "tracer.net.http.qlen");
             assertEquals(1, warn.size());
             assertTrue(warn.get(0), warn.get(0).contains("abc"));

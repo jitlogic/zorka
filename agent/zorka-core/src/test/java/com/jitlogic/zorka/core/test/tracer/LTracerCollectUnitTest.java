@@ -7,7 +7,8 @@ import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
 import com.jitlogic.zorka.common.tracedata.TraceMarker;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.core.spy.ltracer.TraceHandler;
-import com.jitlogic.zorka.core.spy.output.LTraceHttpOutput;
+import com.jitlogic.zorka.core.spy.output.HttpTraceTransport;
+import com.jitlogic.zorka.core.spy.output.LTraceOutput;
 import com.jitlogic.zorka.core.test.support.ZorkaFixture;
 import org.junit.Before;
 import org.junit.Test;
@@ -41,7 +42,8 @@ public class LTracerCollectUnitTest extends ZorkaFixture {
         collectorRegistry = new SymbolRegistry();
         collectorStore = new MemoryChunkStore();
         collector = new Collector(collectorStore, false);
-        output = new LTraceHttpOutput(config, HTTP_CONF, symbols, new CollectorLocalClient(collector));
+        output = new LTraceOutput(config, HTTP_CONF, symbols,
+                new HttpTraceTransport(new CollectorLocalClient(collector)));
     }
 
     @Test

@@ -11,7 +11,8 @@ import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.common.util.ZorkaAsyncThread;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixTraceOutput;
-import com.jitlogic.zorka.core.spy.output.LTraceHttpOutput;
+import com.jitlogic.zorka.core.spy.output.HttpTraceTransport;
+import com.jitlogic.zorka.core.spy.output.LTraceOutput;
 import com.jitlogic.zorka.core.spy.output.STraceHttpOutput;
 import com.jitlogic.zorka.core.spy.stracer.STraceBufChunk;
 import org.junit.After;
@@ -119,10 +120,10 @@ public class TraceOutputInterruptUnitTest {
         ZorkaConfig cfg = new ZorkaConfig(new Properties());
         SymbolicRecord rec;
         if (ltrace) {
-            output = new LTraceHttpOutput(cfg, conf(16), reg, ep);
+            output = new LTraceOutput(cfg, conf(16), reg, new HttpTraceTransport(ep));
             rec = ltrace(reg);
         } else {
-            output = new STraceHttpOutput(cfg, conf(16), reg, ep);
+            output = new STraceHttpOutput(cfg, conf(16), reg, new HttpTraceTransport(ep));
             rec = strace();
         }
         output.start();
@@ -144,10 +145,10 @@ public class TraceOutputInterruptUnitTest {
         ZorkaConfig cfg = new ZorkaConfig(new Properties());
         final SymbolicRecord rec;
         if (ltrace) {
-            output = new LTraceHttpOutput(cfg, conf(0), reg, ep);
+            output = new LTraceOutput(cfg, conf(0), reg, new HttpTraceTransport(ep));
             rec = ltrace(reg);
         } else {
-            output = new STraceHttpOutput(cfg, conf(0), reg, ep);
+            output = new STraceHttpOutput(cfg, conf(0), reg, new HttpTraceTransport(ep));
             rec = strace();
         }
         final ZorkaAsyncThread<SymbolicRecord> out = output;

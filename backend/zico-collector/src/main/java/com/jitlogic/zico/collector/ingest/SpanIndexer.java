@@ -36,7 +36,7 @@ import java.util.zip.GZIPOutputStream;
  * such chunk only: a nested Span with {@code SENT_MARK} is left out here together with all Spans inside it. Each POST
  * is judged by itself, so the order of the chunks does not matter. When the agent knows that the chunk of the nested
  * Span was lost, it writes no {@code SENT_MARK} for that Span in the chunks around it, so the Span is stored from there
- * (when it does: class comment of the agent's {@code LTraceHttpOutput}). With the mark, a lost Span and the Spans inside
+ * (when it does: class comment of the agent's {@code LTraceOutput}). With the mark, a lost Span and the Spans inside
  * it show only in the Call Trees of the Spans around it.
  */
 final class SpanIndexer implements TraceDataProcessor {

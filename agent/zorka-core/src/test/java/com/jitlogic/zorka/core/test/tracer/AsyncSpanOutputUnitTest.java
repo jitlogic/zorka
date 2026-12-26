@@ -23,7 +23,8 @@ import com.jitlogic.zorka.common.http.HttpHandler;
 import com.jitlogic.zorka.common.http.HttpMessage;
 import com.jitlogic.zorka.common.tracedata.DTraceContext;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
-import com.jitlogic.zorka.core.spy.output.LTraceHttpOutput;
+import com.jitlogic.zorka.core.spy.output.HttpTraceTransport;
+import com.jitlogic.zorka.core.spy.output.LTraceOutput;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -49,9 +50,9 @@ public class AsyncSpanOutputUnitTest extends AsyncSpanTestBase {
                 return HttpMessage.RESP(200, "OK");
             }
         };
-        tracer.output(new LTraceHttpOutput(config, ZorkaUtil.map(
+        tracer.output(new LTraceOutput(config, ZorkaUtil.map(
                 "http.qlen", "0", "http.retries", "1", "http.retry.time", "1", "http.retry.exp", "1",
-                "http.timeout", "1000"), symbols, capturing));
+                "http.timeout", "1000"), symbols, new HttpTraceTransport(capturing)));
     }
 
     private List<HttpMessage> trcPosts() {

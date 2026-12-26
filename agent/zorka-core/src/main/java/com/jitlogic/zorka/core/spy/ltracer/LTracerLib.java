@@ -27,7 +27,8 @@ import com.jitlogic.zorka.common.util.ZorkaAsyncThread;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixTraceOutput;
 import com.jitlogic.zorka.core.spy.*;
-import com.jitlogic.zorka.core.spy.output.LTraceHttpOutput;
+import com.jitlogic.zorka.core.spy.output.HttpTraceTransport;
+import com.jitlogic.zorka.core.spy.output.LTraceOutput;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -54,7 +55,8 @@ public class LTracerLib extends TracerLib {
 
     @Override
     public ZorkaAsyncThread<SymbolicRecord> toCbor(Map<String, String> config) {
-        return new LTraceHttpOutput(this.config, config, symbolRegistry, HttpClient.fromMap(config, stats));
+        return new LTraceOutput(this.config, config, symbolRegistry,
+                new HttpTraceTransport(HttpClient.fromMap(config, stats)));
     }
 
     /**

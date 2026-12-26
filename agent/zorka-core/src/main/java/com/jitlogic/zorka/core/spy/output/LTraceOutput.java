@@ -18,10 +18,8 @@ package com.jitlogic.zorka.core.spy.output;
 
 import com.jitlogic.zorka.common.cbor.CborDataWriter;
 import com.jitlogic.zorka.common.cbor.TraceDataWriter;
-import com.jitlogic.zorka.common.http.HttpHandler;
 import com.jitlogic.zorka.common.tracedata.*;
 import com.jitlogic.zorka.common.util.*;
-import com.jitlogic.zorka.common.cbor.CborResendException;
 
 import java.util.*;
 
@@ -33,10 +31,10 @@ import java.util.*;
  * and zico stores it from the chunk around it. The mark stays, and zico shows the Span only in the Call Trees of the
  * Spans around it, when
  * <ul>
- * <li>an attempt to send its chunk ended without a clear answer (a read timeout, a proxy's 502 or 504, or a connection
- * cut, even when the HTTP client then sent the request again by itself and that was refused): zico may have stored it,
- * and would not recognise it in another chunk, so it is not risked to store it twice;</li>
- * <li>zico answered 202 but dropped the chunk (malformed or too large);</li>
+ * <li>an attempt to send its chunk ended without a clear answer (the chunk is not known to be stored, and
+ * {@link TraceTransport.Answer#surelyNotStored()} is false): zico may have stored it, and would not recognise it in
+ * another chunk, so it is not risked to store it twice;</li>
+ * <li>zico took the chunk but dropped it (malformed or too large);</li>
  * <li>the output was replaced (agent reload) while the chunk was in its queue or being sent, and the new output sent the
  * Span around it first.</li>
  * </ul>
@@ -49,7 +47,7 @@ import java.util.*;
  *
  * @author rafal.lewczuk@jitlogic.com
  */
-public class LTraceHttpOutput extends ZicoHttpOutput {
+public class LTraceOutput extends ZicoOutput {
 
     private static final int C_SHIFT = 0;
     private static final int M_SHIFT = 21;
@@ -67,8 +65,8 @@ public class LTraceHttpOutput extends ZicoHttpOutput {
     private CborDataWriter adw = new CborDataWriter(ABUFSZ, ABUFSZ, false), tdw = new CborDataWriter(TBUFSZ, TBUFSZ, false);
     private TraceDataWriter atdw = new TraceDataWriter(adw), ttdw = new TraceDataWriter(tdw);
 
-    public LTraceHttpOutput(ZorkaConfig config, Map<String,String> conf, SymbolRegistry registry, HttpHandler httpClient) {
-        super(config, conf, registry, httpClient);
+    public LTraceOutput(ZorkaConfig config, Map<String,String> conf, SymbolRegistry registry, TraceTransport transport) {
+        super(config, conf, registry, transport);
     }
 
     private static long cms2key(int classId, int methodId, int signatureId) {
@@ -235,7 +233,6 @@ public class LTraceHttpOutput extends ZicoHttpOutput {
         long rt = retryTime;
         sessionExpired = false;
         for (int i = 0; i < retries+1; i++) {
-            boolean sendingTrace = false;
             try {
                 adw.reset();
                 tdw.reset();
@@ -246,13 +243,18 @@ public class LTraceHttpOutput extends ZicoHttpOutput {
                     processTraceRecord(tr);
                 }
 
+                boolean stored = true;
+
                 if (adw.position() > 0) {
                     byte[] data = ZorkaUtil.clipArray(adw.getBuf(), adw.position()); // TODO get rid of this allocation
-                    send(data, data.length, submitAgentUrl, 0, 0, isClean);
-                    isClean = false;
+                    stored = send(TraceTransport.AGD, data, data.length, 0, 0, isClean).result()
+                            == TraceTransport.Result.STORED;
+                    if (stored) {
+                        isClean = false;
+                    }
                 }
 
-                if (tdw.position() > 0) {
+                if (stored && tdw.position() > 0) {
                     long traceId1 = 0, traceId2 = 0;
                     if (sr instanceof TraceRecord) {
                         TraceMarker tm = ((TraceRecord)sr).getMarker();
@@ -265,18 +267,19 @@ public class LTraceHttpOutput extends ZicoHttpOutput {
                         }
                     }
                     byte[] data = ZorkaUtil.clipArray(tdw.getBuf(), tdw.position()); // TODO get rid of this allocation
-                    sendingTrace = true;
-                    send(data, data.length, submitTraceUrl, traceId1, traceId2, false);
+                    TraceTransport.Answer answer =
+                            send(TraceTransport.TRC, data, data.length, traceId1, traceId2, false);
+                    stored = answer.result() == TraceTransport.Result.STORED;
+                    maybeStored |= !stored && !answer.surelyNotStored();
                 }
 
-                return true;
-
-            } catch (CborResendException e) {
-                maybeStored |= sendingTrace && !e.isRefused();
-                log.info("Session expired. Reauthenticating ...");
+                if (stored) {
+                    return true;
+                }
                 resetState();
+
             } catch (Exception e) {
-                maybeStored |= sendingTrace && !(e instanceof RefusedException);
+                // a failure of the encoding, so nothing of the trace was sent; the transport logs its own failures
                 log.error("Error sending trace record: " + e + ". Resetting connection.", e);
                 resetState();
             }

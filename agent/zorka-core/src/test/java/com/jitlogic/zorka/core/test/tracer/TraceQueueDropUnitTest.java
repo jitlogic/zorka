@@ -21,7 +21,8 @@ import com.jitlogic.zorka.common.ZorkaSubmitter;
 import com.jitlogic.zorka.common.http.HttpHandler;
 import com.jitlogic.zorka.common.http.HttpMessage;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
-import com.jitlogic.zorka.core.spy.output.LTraceHttpOutput;
+import com.jitlogic.zorka.core.spy.output.HttpTraceTransport;
+import com.jitlogic.zorka.core.spy.output.LTraceOutput;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
 import com.jitlogic.zorka.common.tracedata.SymbolicMethod;
@@ -104,7 +105,8 @@ public class TraceQueueDropUnitTest extends ZorkaFixture {
             }
         };
         LTraceHandler h = new LTraceHandler(
-                new LTraceHttpOutput(new ZorkaConfig(new Properties()), conf, symbols, unused), symbols, null);
+                new LTraceOutput(new ZorkaConfig(new Properties()), conf, symbols, new HttpTraceTransport(unused)),
+                symbols, null);
         long submitted = AgentDiagnostics.get(AgentDiagnostics.TRACES_SUBMITTED);
         long dropped = AgentDiagnostics.get(AgentDiagnostics.TRACES_DROPPED);
 

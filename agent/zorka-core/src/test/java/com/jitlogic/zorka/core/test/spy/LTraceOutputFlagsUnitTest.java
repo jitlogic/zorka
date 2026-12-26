@@ -13,7 +13,8 @@ import com.jitlogic.zorka.common.tracedata.TraceMarker;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
 import com.jitlogic.zorka.core.spy.ltracer.LTraceHandler;
-import com.jitlogic.zorka.core.spy.output.LTraceHttpOutput;
+import com.jitlogic.zorka.core.spy.output.HttpTraceTransport;
+import com.jitlogic.zorka.core.spy.output.LTraceOutput;
 import org.junit.Test;
 
 import java.util.ArrayList;
@@ -26,7 +27,7 @@ import java.util.Properties;
 import static org.junit.Assert.assertEquals;
 
 /** The TRACE_END flags of the chunk sent to zico, of a Span and of the nested Spans too short to be sent on their own. */
-public class LTraceHttpOutputFlagsUnitTest {
+public class LTraceOutputFlagsUnitTest {
 
     private static final long MS = 1000000L;
 
@@ -68,7 +69,8 @@ public class LTraceHttpOutputFlagsUnitTest {
         Map<String, String> conf = new HashMap<String, String>();
         conf.put("http.qlen", "0");     // submit() sends on the caller's thread
         conf.put("http.retries", "0");
-        final LTraceHttpOutput http = new LTraceHttpOutput(new ZorkaConfig(new Properties()), conf, symbols, zico);
+        final LTraceOutput http = new LTraceOutput(new ZorkaConfig(new Properties()), conf, symbols,
+                new HttpTraceTransport(zico));
         return new ZorkaSubmitter<SymbolicRecord>() {
             @Override
             public boolean submit(SymbolicRecord record) {

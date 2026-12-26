@@ -23,7 +23,7 @@ import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
 import com.jitlogic.zorka.common.tracedata.TraceGroup;
 import com.jitlogic.zorka.common.tracedata.TraceMarker;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
-import com.jitlogic.zorka.core.spy.output.ZicoHttpOutput;
+import com.jitlogic.zorka.core.spy.output.ZicoOutput;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -164,7 +164,7 @@ public final class TraceGroupRules {
         long next = nextWarning.get();
         if ((next == 0 || now - next >= 0) && nextWarning.compareAndSet(next, now + WARN_INTERVAL_NANOS)) {
             log.warn("Trace output queue full: {} trace record(s) dropped since last warning; raise tracer.net.http.qlen"
-                    + " (default {}; tracer.net.qlen for the Zabbix trace output)", droppedSinceWarning.getAndSet(0), ZicoHttpOutput.DEFAULT_QLEN);
+                    + " (default {}; tracer.net.qlen for the Zabbix trace output)", droppedSinceWarning.getAndSet(0), ZicoOutput.DEFAULT_QLEN);
         }
     }
 

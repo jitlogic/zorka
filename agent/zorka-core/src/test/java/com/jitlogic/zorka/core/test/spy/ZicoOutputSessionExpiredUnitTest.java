@@ -1,6 +1,5 @@
 package com.jitlogic.zorka.core.test.spy;
 
-import com.jitlogic.zorka.common.cbor.CborResendException;
 import com.jitlogic.zorka.common.http.HttpHandler;
 import com.jitlogic.zorka.common.http.HttpMessage;
 import com.jitlogic.zorka.common.tracedata.DTraceContext;
@@ -9,9 +8,10 @@ import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
 import com.jitlogic.zorka.common.tracedata.TraceMarker;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
-import com.jitlogic.zorka.core.spy.output.LTraceHttpOutput;
+import com.jitlogic.zorka.core.spy.output.HttpTraceTransport;
+import com.jitlogic.zorka.core.spy.output.LTraceOutput;
 import com.jitlogic.zorka.core.spy.output.STraceHttpOutput;
-import com.jitlogic.zorka.core.spy.output.ZicoHttpOutput;
+import com.jitlogic.zorka.core.spy.output.TraceTransport;
 import com.jitlogic.zorka.core.spy.stracer.STraceBufChunk;
 import com.jitlogic.zorka.core.test.metrics.MetricLogCapture;
 import org.junit.Test;
@@ -29,27 +29,13 @@ import static org.junit.Assert.assertTrue;
 
 /**
  * zico answers 401 when it does not know the session (it was restarted, or the session expired): for the first 401 of a
- * record the output throws {@link CborResendException} (not a generic runtime exception), and the trace outputs log it at
- * info level, without a stack trace, and send the record again. A later 401 of the same record is no expired session and
- * is logged as an error, and so is the first one when no retry is configured ({@code tracer.net.http.retries = 0}: the
- * record is not sent again). zico never sends 412, which is handled as the first 401 is, every time.
+ * record the HTTP transport answers that the session is unknown (not that the block failed), logs it at info level,
+ * without a stack trace, and the trace outputs send the record again. A later 401 of the same record is no expired
+ * session and is logged as an error, and so is the first one when no retry is configured
+ * ({@code tracer.net.http.retries = 0}: the record is not sent again). zico never sends 412, which is handled as the
+ * first 401 is, every time.
  */
-public class ZicoHttpOutputSessionExpiredUnitTest {
-
-    /** Exposes {@code send}, which is protected. */
-    private static class Probe extends ZicoHttpOutput {
-        Probe(HttpHandler zico) {
-            super(new ZorkaConfig(new Properties()), new HashMap<String, String>(), new SymbolRegistry(), zico);
-        }
-
-        void post() {
-            send(new byte[] { 1 }, 1, submitTraceUrl, 0L, 0L, false);
-        }
-
-        @Override
-        protected void process(List<SymbolicRecord> obj) {
-        }
-    }
+public class ZicoOutputSessionExpiredUnitTest {
 
     /** Answers every request with the status; the request counts as sent {@code sends} times, as HttpClient counts. */
     private static HttpHandler replying(final int status, final int sends) {
@@ -64,63 +50,59 @@ public class ZicoHttpOutputSessionExpiredUnitTest {
         };
     }
 
-    /** Thrown by {@link Probe#post()} for the given reply, or null when the reply does not throw. */
-    private static RuntimeException thrownBy(int status, int sends) {
-        return thrownBy(new Probe(replying(status, sends)));
+    /** What the HTTP transport answers for the given reply to a trace block. */
+    private static TraceTransport.Answer answerTo(int status, int sends, boolean sessionMayExpire) {
+        return new HttpTraceTransport(replying(status, sends)).send(TraceTransport.TRC, "0123456789abcdef", 0L, 0L,
+                false, new byte[] { 1 }, 1, sessionMayExpire);
     }
 
-    private static RuntimeException thrownBy(Probe probe) {
-        try {
-            probe.post();
-            return null;
-        } catch (RuntimeException e) {
-            return e;
+    private static void assertSessionUnknown(TraceTransport.Answer answer, boolean surelyNotStored) {
+        assertEquals(TraceTransport.Result.SESSION_UNKNOWN, answer.result());
+        assertEquals("surely not stored", surelyNotStored, answer.surelyNotStored());
+    }
+
+    private static void assertFailedWithItsLine(int status, boolean sessionMayExpire) {
+        try (MetricLogCapture log = new MetricLogCapture()) {
+            TraceTransport.Answer answer = answerTo(status, 1, sessionMayExpire);
+            assertEquals(TraceTransport.Result.FAILED, answer.result());
+            assertFalse(answer.sessionExpired());
+            assertEquals("status in the line", 1, log.lines(ZorkaLogLevel.ERROR, "Server error: " + status).size());
+            assertEquals("info lines", 0, log.lines(ZorkaLogLevel.INFO, "Session expired").size());
         }
     }
 
     @Test
-    public void status412ThrowsCborResendExceptionThatIsRefusedWhenSentOnce() {
-        RuntimeException e = thrownBy(412, 1);
-        assertTrue("CborResendException expected, got " + e, e instanceof CborResendException);
-        assertTrue(((CborResendException) e).isRefused());
+    public void status412IsAnUnknownSessionThatIsRefusedWhenSentOnce() {
+        TraceTransport.Answer answer = answerTo(412, 1, true);
+        assertSessionUnknown(answer, true);
+        assertFalse("a 412 does not use up the one expired session", answer.sessionExpired());
     }
 
     @Test
     public void status412AfterAResendByTheHttpClientIsNotRefused() {
-        RuntimeException e = thrownBy(412, 2);
-        assertTrue("CborResendException expected, got " + e, e instanceof CborResendException);
-        assertFalse(((CborResendException) e).isRefused());
+        assertSessionUnknown(answerTo(412, 2, true), false);
     }
 
     @Test
-    public void first401ThrowsCborResendExceptionThatIsRefusedWhenSentOnce() {
-        RuntimeException e = thrownBy(401, 1);
-        assertTrue("CborResendException expected, got " + e, e instanceof CborResendException);
-        assertTrue(((CborResendException) e).isRefused());
+    public void first401IsAnUnknownSessionThatIsRefusedWhenSentOnce() {
+        TraceTransport.Answer answer = answerTo(401, 1, true);
+        assertSessionUnknown(answer, true);
+        assertTrue(answer.sessionExpired());
     }
 
     @Test
     public void first401AfterAResendByTheHttpClientIsNotRefused() {
-        RuntimeException e = thrownBy(401, 2);
-        assertTrue("CborResendException expected, got " + e, e instanceof CborResendException);
-        assertFalse(((CborResendException) e).isRefused());
+        assertSessionUnknown(answerTo(401, 2, true), false);
     }
 
     @Test
-    public void second401DoesNotThrowCborResendException() {
-        Probe probe = new Probe(replying(401, 1));
-        thrownBy(probe);
-        RuntimeException e = thrownBy(probe);
-        assertTrue("some exception expected", e != null);
-        assertFalse(e instanceof CborResendException);
-        assertTrue("status in the message: " + e.getMessage(), e.getMessage().contains("401"));
+    public void second401IsAFailure() {
+        assertFailedWithItsLine(401, false);
     }
 
     @Test
-    public void otherClientErrorDoesNotThrowCborResendException() {
-        RuntimeException e = thrownBy(400, 1);
-        assertTrue("some exception expected", e != null);
-        assertFalse(e instanceof CborResendException);
+    public void otherClientErrorIsAFailure() {
+        assertFailedWithItsLine(400, true);
     }
 
     private static TraceRecord trace(SymbolRegistry reg) {
@@ -210,8 +192,8 @@ public class ZicoHttpOutputSessionExpiredUnitTest {
     @Test
     public void ltraceOutputLogsA401WithoutRetriesAsAnError() throws Exception {
         SymbolRegistry reg = new SymbolRegistry();
-        LTraceHttpOutput output = new LTraceHttpOutput(new ZorkaConfig(new Properties()), conf(0), reg,
-                replying(401, 1));
+        LTraceOutput output = new LTraceOutput(new ZorkaConfig(new Properties()), conf(0), reg,
+                new HttpTraceTransport(replying(401, 1)));
         try (MetricLogCapture log = new MetricLogCapture()) {
             output.submit(trace(reg));
             assertLoggedAsErrorOnly(log);
@@ -221,7 +203,7 @@ public class ZicoHttpOutputSessionExpiredUnitTest {
     @Test
     public void straceOutputLogsA401WithoutRetriesAsAnError() throws Exception {
         STraceHttpOutput output = new STraceHttpOutput(new ZorkaConfig(new Properties()), conf(0), new SymbolRegistry(),
-                replying(401, 1));
+                new HttpTraceTransport(replying(401, 1)));
         try (MetricLogCapture log = new MetricLogCapture()) {
             output.submit(new STraceBufChunk(0));
             assertLoggedAsErrorOnly(log);
@@ -232,8 +214,8 @@ public class ZicoHttpOutputSessionExpiredUnitTest {
     public void ltraceOutputLogsExpiredSessionAtInfoLevelAndResendsTheRecord() throws Exception {
         List<HttpMessage> traces = new ArrayList<HttpMessage>();
         SymbolRegistry reg = new SymbolRegistry();
-        LTraceHttpOutput output = new LTraceHttpOutput(new ZorkaConfig(new Properties()), conf(), reg,
-                sessionExpiresOnce(412, traces));
+        LTraceOutput output = new LTraceOutput(new ZorkaConfig(new Properties()), conf(), reg,
+                new HttpTraceTransport(sessionExpiresOnce(412, traces)));
         try (MetricLogCapture log = new MetricLogCapture()) {
             output.submit(trace(reg));
             assertLoggedAsExpiredOnlyAndResent(log, traces);
@@ -244,7 +226,7 @@ public class ZicoHttpOutputSessionExpiredUnitTest {
     public void straceOutputLogsExpiredSessionAtInfoLevelAndResendsTheRecord() throws Exception {
         List<HttpMessage> traces = new ArrayList<HttpMessage>();
         STraceHttpOutput output = new STraceHttpOutput(new ZorkaConfig(new Properties()), conf(), new SymbolRegistry(),
-                sessionExpiresOnce(412, traces));
+                new HttpTraceTransport(sessionExpiresOnce(412, traces)));
         try (MetricLogCapture log = new MetricLogCapture()) {
             output.submit(new STraceBufChunk(0));
             assertLoggedAsExpiredOnlyAndResent(log, traces);
@@ -255,8 +237,8 @@ public class ZicoHttpOutputSessionExpiredUnitTest {
     public void ltraceOutputLogsUnknownSessionAtInfoLevelAndResendsTheRecord() throws Exception {
         List<HttpMessage> traces = new ArrayList<HttpMessage>();
         SymbolRegistry reg = new SymbolRegistry();
-        LTraceHttpOutput output = new LTraceHttpOutput(new ZorkaConfig(new Properties()), conf(), reg,
-                sessionExpiresOnce(401, traces));
+        LTraceOutput output = new LTraceOutput(new ZorkaConfig(new Properties()), conf(), reg,
+                new HttpTraceTransport(sessionExpiresOnce(401, traces)));
         try (MetricLogCapture log = new MetricLogCapture()) {
             output.submit(trace(reg));
             assertLoggedAsExpiredOnlyAndResent(log, traces);
@@ -267,7 +249,7 @@ public class ZicoHttpOutputSessionExpiredUnitTest {
     public void straceOutputLogsUnknownSessionAtInfoLevelAndResendsTheRecord() throws Exception {
         List<HttpMessage> traces = new ArrayList<HttpMessage>();
         STraceHttpOutput output = new STraceHttpOutput(new ZorkaConfig(new Properties()), conf(), new SymbolRegistry(),
-                sessionExpiresOnce(401, traces));
+                new HttpTraceTransport(sessionExpiresOnce(401, traces)));
         try (MetricLogCapture log = new MetricLogCapture()) {
             output.submit(new STraceBufChunk(0));
             assertLoggedAsExpiredOnlyAndResent(log, traces);
@@ -277,8 +259,8 @@ public class ZicoHttpOutputSessionExpiredUnitTest {
     @Test
     public void ltraceOutputLogsALater401OfTheSameRecordAsAnError() throws Exception {
         SymbolRegistry reg = new SymbolRegistry();
-        LTraceHttpOutput output = new LTraceHttpOutput(new ZorkaConfig(new Properties()), conf(2), reg,
-                replying(401, 1));
+        LTraceOutput output = new LTraceOutput(new ZorkaConfig(new Properties()), conf(2), reg,
+                new HttpTraceTransport(replying(401, 1)));
         try (MetricLogCapture log = new MetricLogCapture()) {
             output.submit(trace(reg));
             assertFirstLoggedAsExpiredAndLaterAsErrors(log);
@@ -288,7 +270,7 @@ public class ZicoHttpOutputSessionExpiredUnitTest {
     @Test
     public void straceOutputLogsALater401OfTheSameRecordAsAnError() throws Exception {
         STraceHttpOutput output = new STraceHttpOutput(new ZorkaConfig(new Properties()), conf(2), new SymbolRegistry(),
-                replying(401, 1));
+                new HttpTraceTransport(replying(401, 1)));
         try (MetricLogCapture log = new MetricLogCapture()) {
             output.submit(new STraceBufChunk(0));
             assertFirstLoggedAsExpiredAndLaterAsErrors(log);
@@ -299,8 +281,8 @@ public class ZicoHttpOutputSessionExpiredUnitTest {
     public void ltraceOutputTreatsTheFirst401OfEachRecordAsAnExpiredSession() throws Exception {
         List<HttpMessage> traces = new ArrayList<HttpMessage>();
         SymbolRegistry reg = new SymbolRegistry();
-        LTraceHttpOutput output = new LTraceHttpOutput(new ZorkaConfig(new Properties()), conf(), reg,
-                sessionExpiresBeforeEachRecord(traces));
+        LTraceOutput output = new LTraceOutput(new ZorkaConfig(new Properties()), conf(), reg,
+                new HttpTraceTransport(sessionExpiresBeforeEachRecord(traces)));
         try (MetricLogCapture log = new MetricLogCapture()) {
             output.submit(trace(reg));
             output.submit(trace(reg));
@@ -312,7 +294,7 @@ public class ZicoHttpOutputSessionExpiredUnitTest {
     public void straceOutputTreatsTheFirst401OfEachRecordAsAnExpiredSession() throws Exception {
         List<HttpMessage> traces = new ArrayList<HttpMessage>();
         STraceHttpOutput output = new STraceHttpOutput(new ZorkaConfig(new Properties()), conf(), new SymbolRegistry(),
-                sessionExpiresBeforeEachRecord(traces));
+                new HttpTraceTransport(sessionExpiresBeforeEachRecord(traces)));
         try (MetricLogCapture log = new MetricLogCapture()) {
             output.submit(new STraceBufChunk(0));
             output.submit(new STraceBufChunk(0));

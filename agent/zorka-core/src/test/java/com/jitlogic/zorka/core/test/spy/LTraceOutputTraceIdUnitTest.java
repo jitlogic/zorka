@@ -7,7 +7,8 @@ import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
 import com.jitlogic.zorka.common.tracedata.TraceMarker;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
-import com.jitlogic.zorka.core.spy.output.LTraceHttpOutput;
+import com.jitlogic.zorka.core.spy.output.HttpTraceTransport;
+import com.jitlogic.zorka.core.spy.output.LTraceOutput;
 import com.jitlogic.zorka.core.test.dyn.GlueFixtures;
 import org.junit.Test;
 
@@ -26,7 +27,7 @@ import static org.junit.Assert.assertTrue;
  * A trace sent to zico: the {@code X-Zorka-Trace-ID} header, by the trace id of the Span's context, and an attribute
  * value that cannot be printed.
  */
-public class LTraceHttpOutputTraceIdUnitTest {
+public class LTraceOutputTraceIdUnitTest {
 
     /** Sends the trace and returns the one request that carried it. */
     private static HttpMessage send(SymbolRegistry reg, TraceRecord tr) {
@@ -41,7 +42,8 @@ public class LTraceHttpOutputTraceIdUnitTest {
         Map<String, String> conf = new HashMap<String, String>();
         conf.put("http.qlen", "0");     // submit() sends on the caller's thread
         conf.put("http.retries", "0");
-        LTraceHttpOutput output = new LTraceHttpOutput(new ZorkaConfig(new Properties()), conf, reg, zico);
+        LTraceOutput output = new LTraceOutput(new ZorkaConfig(new Properties()), conf, reg,
+                new HttpTraceTransport(zico));
         output.submit(tr);
 
         List<HttpMessage> traces = new ArrayList<HttpMessage>();
