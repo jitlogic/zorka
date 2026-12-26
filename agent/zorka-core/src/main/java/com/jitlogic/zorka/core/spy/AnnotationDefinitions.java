@@ -68,7 +68,7 @@ final class AnnotationDefinitions implements AutoCloseable {
      * {@link #transformed} with them when it has registered their contexts.
      */
     Map<String, List<SpyDefinition>> definitions(ClassLoader classLoader, String className, byte[] classBytes) {
-        if (closed || !mentionsPackage(classBytes)) {
+        if (closed || !contains(classBytes, descBytes)) {
             return Collections.emptyMap();
         }
 
@@ -104,16 +104,17 @@ final class AnnotationDefinitions implements AutoCloseable {
         }
     }
 
-    private boolean mentionsPackage(byte[] classBytes) {
-        byte first = descBytes[0];
-        int last = classBytes.length - descBytes.length;
+    /** @return true when the text occurs somewhere in the bytes */
+    static boolean contains(byte[] bytes, byte[] text) {
+        byte first = text[0];
+        int last = bytes.length - text.length;
         for (int i = 0; i <= last; i++) {
-            if (classBytes[i] == first) {
+            if (bytes[i] == first) {
                 int n = 1;
-                while (n < descBytes.length && classBytes[i + n] == descBytes[n]) {
+                while (n < text.length && bytes[i + n] == text[n]) {
                     n++;
                 }
-                if (n == descBytes.length) {
+                if (n == text.length) {
                     return true;
                 }
             }

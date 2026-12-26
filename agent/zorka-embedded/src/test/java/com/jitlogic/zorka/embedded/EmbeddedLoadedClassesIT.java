@@ -15,13 +15,21 @@
  */
 package com.jitlogic.zorka.embedded;
 
+import com.example.embedded.AnnotatedApp;
 import com.example.embedded.LoadedClassesApp;
+import com.example.other.Library;
+import com.jitlogic.zorka.annotations.Counter;
 import org.junit.Test;
+import org.objectweb.asm.AnnotationVisitor;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -71,16 +79,24 @@ public class EmbeddedLoadedClassesIT {
                 .property("zorka.log.com.jitlogic.zorka.embedded.LoadedClasses", "DEBUG")
                 .appArgs(String.valueOf(count), String.valueOf(sleepMs));
         for (int i = 0; i < count; i++) {
-            fork.appClass(LoadedClassesApp.GENERATED + i, classFile(LoadedClassesApp.GENERATED + i, true));
+            fork.appClass(LoadedClassesApp.GENERATED + i, classFile(LoadedClassesApp.GENERATED + i, true, false));
         }
         return fork;
     }
 
-    /** @param valid false: the method has no return, which the JVM finds out when it verifies the class */
-    private static byte[] classFile(String name, boolean valid) {
+    /**
+     * @param valid   false: the method has no return, which the JVM finds out when it verifies the class
+     * @param counted true: the method has the annotation {@code @Counter}
+     */
+    private static byte[] classFile(String name, boolean valid, boolean counted) {
         ClassWriter cw = new ClassWriter(0);
         cw.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, name.replace('.', '/'), null, "java/lang/Object", null);
         MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "call", "()V", null, null);
+        if (counted) {
+            AnnotationVisitor av = mv.visitAnnotation(Type.getDescriptor(Counter.class), false);
+            av.visit("value", LoadedClassesApp.METRIC);
+            av.visitEnd();
+        }
         mv.visitCode();
         mv.visitInsn(valid ? Opcodes.RETURN : Opcodes.NOP);
         mv.visitMaxs(0, 0);
@@ -160,7 +176,12 @@ public class EmbeddedLoadedClassesIT {
     /** One block takes more than 500 ms on any host. */
     @Test
     public void cutOff() throws Exception {
-        EmbeddedFork.Run run = fork("cut-off", 600, 3).run();
+        EmbeddedFork fork = fork("cut-off", 600, 3);
+        for (int i = 0; i < 600; i++) {
+            fork.appClass(LoadedClassesApp.GENERATED + i, classFile(LoadedClassesApp.GENERATED + i, true, true));
+        }
+
+        EmbeddedFork.Run run = fork.run();
 
         assertStartedWithProbes(run);
         List<Note> notes = notes(run, "retransformed");
@@ -176,11 +197,41 @@ public class EmbeddedLoadedClassesIT {
         assertEquals("missing\n" + run.diag, new ArrayList<String>(), missing(600, types));
         assertEquals("twice\n" + run.diag, new HashSet<String>(types).size(), types.size());
         assertEquals(run.diag, notes.size() - starter.size(), Integer.parseInt(pass(run).group(4)));
+        run.assertValue("counted", "600"); // one call of each class, those of the background too
+    }
+
+    /** Counters have the calls after the start: 2, then 3 after the second and 4 after the third retransformation. */
+    @Test
+    public void annotations() throws Exception {
+        EmbeddedFork fork = new EmbeddedFork("loaded-classes-annotations", AnnotatedApp.class)
+                .property("zorka.log.com.jitlogic.zorka.core.spy.SpyClassTransformer", "INFO");
+        String library = Library.class.getName().replace('.', '/') + ".class";
+        Path lib = fork.dir().resolve("lib");
+        Files.createDirectories(lib.resolve(library).getParent());
+        try (InputStream in = Library.class.getClassLoader().getResourceAsStream(library)) {
+            Files.copy(in, lib.resolve(library));
+        }
+
+        EmbeddedFork.Run run = fork.appJar(lib.toString()).run();
+
+        run.assertValue("reason", "null");
+        run.assertValue("retransformed after the start", "1,1,null");
+        run.assertValue("counted after the start", "2,2,null");
+        run.assertValue("retransformed after the second", "2,2,null");
+        run.assertValue("counted after the second", "5,5,null");
+        run.assertValue("asked the agent", "true");
+        run.assertValue("retransformed after the third", "3,3,null");
+        run.assertValue("counted after the third", "9,9,null");
+        for (String type : new String[] {AnnotatedApp.class.getName(), AnnotatedApp.class.getName() + "$Own"}) {
+            assertEquals("contexts of " + type + "\n" + run.diag, 1, run.zorkaLines().stream()
+                    .filter(l -> l.contains("NEW: SpyContext") && l.endsWith("code=" + type + ".call()")).count());
+        }
+        assertEquals(run.diag, 0, run.zorkaLines().stream().filter(l -> l.contains(" ERROR ")).count());
     }
 
     @Test
     public void refused() throws Exception {
-        EmbeddedFork.Run run = fork("refused", 20, 0).appArgs(BROKEN).appClass(BROKEN, classFile(BROKEN, false)).run();
+        EmbeddedFork.Run run = fork("refused", 20, 0).appArgs(BROKEN).appClass(BROKEN, classFile(BROKEN, false, false)).run();
 
         assertStartedWithProbes(run);
         List<Note> notes = notes(run, "retransformed at return");

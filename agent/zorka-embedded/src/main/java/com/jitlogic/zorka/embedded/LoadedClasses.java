@@ -17,6 +17,7 @@ package com.jitlogic.zorka.embedded;
 
 import com.jitlogic.zorka.core.AgentInstance;
 import com.jitlogic.zorka.core.spy.ClassRetransformer;
+import com.jitlogic.zorka.core.spy.OriginalClassFiles;
 import com.jitlogic.zorka.core.spy.RealSpyRetransformer;
 import com.jitlogic.zorka.core.spy.SpyDefinition;
 import com.jitlogic.zorka.core.spy.SpyMatcherSet;
@@ -104,7 +105,8 @@ final class LoadedClasses implements Consumer<AgentInstance> {
                 // In this order: a class loaded later sees the definitions while it loads.
                 definitions = deferred.takeDefinitions();
                 Set<SpyMatcherSet> matchers = matchers(definitions, agent.getClassTransformer().getSdefs());
-                Pass pass = select(instrumentation.getAllLoadedClasses(), matchers, mainClassName(stackOfMain.get()));
+                Pass pass = select(instrumentation.getAllLoadedClasses(), matchers, mainClassName(stackOfMain.get()),
+                        agent.getClassTransformer().getOriginalClassFiles());
                 long selected = nanos.getAsLong();
                 pass.run(() -> nanos.getAsLong() - replayed >= BUDGET_NANOS);
                 log.debug("pass: replay={} select={} retransform={} probes={} own={} blocks={} left={} refused={}",
@@ -168,7 +170,8 @@ final class LoadedClasses implements Consumer<AgentInstance> {
         return null;
     }
 
-    private Pass select(Class<?>[] loaded, Set<SpyMatcherSet> matchers, String mainClass) {
+    private Pass select(Class<?>[] loaded, Set<SpyMatcherSet> matchers, String mainClass,
+                        OriginalClassFiles originalClassFiles) {
         Set<String> locations = new HashSet<String>();
         for (Class<?> c : loaded) {
             if (c.getName().equals(mainClass)) {
@@ -207,7 +210,7 @@ final class LoadedClasses implements Consumer<AgentInstance> {
         List<Class<?>> classes = new ArrayList<Class<?>>(probed);
         classes.addAll(main);
         classes.addAll(others);
-        return new Pass(classes, own, probed.size());
+        return new Pass(classes, own, probed.size(), originalClassFiles);
     }
 
     private static boolean matches(Class<?> clazz, Set<SpyMatcherSet> matchers) {
@@ -236,15 +239,17 @@ final class LoadedClasses implements Consumer<AgentInstance> {
         /** The application's own classes among them. */
         private final Set<Class<?>> own;
         private final int probes;
+        private final OriginalClassFiles originalClassFiles;
         /** Index of the first class not done yet. */
         private int next;
         /** Blocks done and classes refused by the last {@link #run}. */
         private int blocks, refused;
 
-        Pass(List<Class<?>> classes, Set<Class<?>> own, int probes) {
+        Pass(List<Class<?>> classes, Set<Class<?>> own, int probes, OriginalClassFiles originalClassFiles) {
             this.classes = classes;
             this.own = own;
             this.probes = probes;
+            this.originalClassFiles = originalClassFiles;
         }
 
         int left() {
@@ -257,6 +262,11 @@ final class LoadedClasses implements Consumer<AgentInstance> {
             refused = 0;
             while (left() > 0) {
                 List<Class<?>> block = classes.subList(next, Math.min(next + BLOCK, classes.size()));
+                for (Class<?> c : block) {
+                    if (own.contains(c)) {
+                        originalClassFiles.remember(c); // the first retransformation needs it already
+                    }
+                }
                 refused += retransformer.retransform(block, BLOCK, 0, Level.DEBUG);
                 next += block.size();
                 blocks++;

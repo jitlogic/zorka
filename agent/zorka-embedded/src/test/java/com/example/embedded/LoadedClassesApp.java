@@ -40,6 +40,9 @@ public final class LoadedClassesApp {
     /** Start of the names of the generated classes. */
     public static final String GENERATED = "com.example.generated.C";
 
+    /** Name of the metric for the calls of the generated classes that are annotated. */
+    public static final String METRIC = "app.generated";
+
     /** {@code <thread> <class>} for each class in each call of the JVM. */
     private static final List<String> NOTES = Collections.synchronizedList(new ArrayList<String>());
 
@@ -99,6 +102,11 @@ public final class LoadedClassesApp {
             Thread.sleep(100);
         }
         App.say("retransformed", String.join(",", NOTES.toArray(new String[0])));
+        AgentView.awaitRetransformer(AgentView.embedded()); // a class is noted before it changes
+        for (String name : names.subList(0, count)) {
+            Class.forName(name).getMethod("call").invoke(null);
+        }
+        App.say("counted", AgentView.counter(AgentView.embedded(), METRIC));
     }
 
     private static boolean allNoted(List<String> names) {

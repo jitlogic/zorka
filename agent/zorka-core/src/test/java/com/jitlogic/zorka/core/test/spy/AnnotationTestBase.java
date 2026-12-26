@@ -49,6 +49,11 @@ public abstract class AnnotationTestBase extends ZorkaFixture {
         return transform(spyTransformer, loader, className, classFile);
     }
 
+    /** A retransformation of a loaded class, for which the JVM offers these bytes. */
+    protected byte[] retransform(Class<?> clazz, byte[] offered) throws Exception {
+        return spyTransformer.transform(clazz.getClassLoader(), clazz.getName().replace('.', '/'), clazz, null, offered);
+    }
+
     protected static byte[] transform(SpyClassTransformer transformer, ClassLoader loader, String className,
                                       byte[] classFile) throws Exception {
         return transformer.transform(loader, className.replace('.', '/'), null, null, classFile);

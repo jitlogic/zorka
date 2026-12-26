@@ -38,6 +38,7 @@ import org.slf4j.impl.ZorkaTrapper;
 import org.slf4j.impl.ZorkaTrapperLogger;
 import org.slf4j.spi.LocationAwareLogger;
 
+import java.io.InputStream;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.security.CodeSource;
@@ -49,6 +50,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Properties;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -71,8 +73,11 @@ public class LoadedClassesUnitTest extends ZorkaFixture {
         }
     }
 
-    /** Defines empty classes, each with a code source object of its own. */
-    private static final class Loader extends ClassLoader {
+    /**
+     * Defines empty classes, each with a code source object of its own. Has no class files, but notes
+     * which were asked for.
+     */
+    private final class Loader extends ClassLoader {
         Class<?> define(String name, String location, int access) {
             ClassWriter cw = new ClassWriter(0);
             cw.visit(Opcodes.V1_8, access, name.replace('.', '/'), null, "java/lang/Object", null);
@@ -85,7 +90,16 @@ public class LoadedClassesUnitTest extends ZorkaFixture {
                 throw new IllegalArgumentException(e);
             }
         }
+
+        @Override
+        public InputStream getResourceAsStream(String name) {
+            read.add(jvm.retransformCalls.size() + " " + name);
+            return null;
+        }
     }
+
+    /** The class files asked for, each with the number of the calls of {@code retransformClasses} until then. */
+    private final List<String> read = new CopyOnWriteArrayList<String>();
 
     private final FakeInstrumentation jvm = new FakeInstrumentation();
     private final Loader loader = new Loader();
@@ -455,6 +469,49 @@ public class LoadedClassesUnitTest extends ZorkaFixture {
         settle();
         assertEquals(Arrays.asList(classes.subList(0, 250), classes.subList(250, 260),
                 Collections.<Class<?>>singletonList(named)), jvm.retransformCalls);
+    }
+
+    /** @return what {@link #read} has when the files of these classes are asked for after so many calls */
+    private static List<String> filesOf(List<Class<?>> classes, int calls) {
+        List<String> ret = new ArrayList<String>();
+        for (Class<?> c : classes) {
+            ret.add(calls + " " + c.getName().replace('.', '/') + ".class");
+        }
+        return ret;
+    }
+
+    @Test
+    public void theFilesOfOwnClassesAreReadBeforeTheirBlock() throws Exception {
+        loaded("lib.Probed", LIB);
+        List<Class<?>> own = loadedApplication(260);
+        agent.getSpyLib().add(definition("a", "lib.Probed", "app.C7"));
+
+        run(frame("app.Main", "main"));
+
+        settle();
+        // the first block: lib.Probed, app.C7 and 248 more
+        List<Class<?>> order = new ArrayList<Class<?>>(own);
+        order.add(0, order.remove(7));
+        List<String> expected = filesOf(order.subList(0, 249), 0);
+        expected.addAll(filesOf(order.subList(249, 260), 1));
+        assertEquals(expected, read);
+    }
+
+    @Test
+    public void theFilesOfClassesLeftToTheBackgroundAreReadThere() throws Exception {
+        List<Class<?>> own = loadedApplication(600);
+        clock = new long[] {0, 500};
+        CountDownLatch gate = holdBackground();
+
+        run(frame("app.Main", "main"));
+
+        List<String> expected = filesOf(own.subList(0, 250), 0);
+        assertEquals(expected, read);
+        gate.countDown();
+        settle();
+        expected.addAll(filesOf(own.subList(250, 500), 1));
+        expected.addAll(filesOf(own.subList(500, 600), 2));
+        assertEquals(expected, read);
     }
 
     @Test

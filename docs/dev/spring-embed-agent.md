@@ -981,7 +981,8 @@ which waits for the start. Below it may be the `main` of `JarLauncher`. Every lo
 loader and a code source; with DevTools there may be two. Own classes are those of a class loader whose code source has the same
 location, compared as text.
 
-- Without such a thread, frame or class (a start from another thread) there are no own classes; classes with a Probe are still done.
+- Without such a thread, frame or class (the thread `main` has ended or is no longer in a `main` method) there are no own classes;
+  classes with a Probe are still done.
 - In a test run the main class is that of the test tool, in a war that of the server: their classes are the "own" ones, and those
   of the application are not. Accepted: classes loaded after the start are not concerned.
 
@@ -1007,14 +1008,20 @@ classes for up to one second (run) and Method Calls hardly anybody needs.
 tracer matches: see above. A hard limit on the number of classes: the clock says the same and loses nothing.
 
 **Annotated methods need the original class file.** Run: `@Trace` on a method of the main class had no effect, although the class
-was retransformed. The JVM does not keep `CLASS`-retention annotations of a class that no agent changed while it was loaded; the
-class file it offers for retransformation lacks them. With the bytes read from the application's class loader
-(`getResourceAsStream`) the annotation worked (both lines). So:
+was retransformed. The JVM does not keep `CLASS`-retention annotations of a class that no agent changed while it was loaded: in the
+class file it offers for retransformation the constant pool still has their names, but the attributes `RuntimeInvisible…` are gone.
+With the bytes read from the application's class loader (`getResourceAsStream`) the annotation worked (both lines). So:
 
-- for own classes from before the start, `SpyClassTransformer` gives the annotation handlers the original file instead of the
-  JVM's bytes. The file is read before the block is retransformed, never inside the transformer;
-- this holds for every later retransformation of these classes too. They are remembered weakly. Not proven: a second
-  retransformation (test in `AGENT-CORE`).
+- `LoadedClasses` reads the files of own classes, those with a Probe too, before their block is retransformed, in the foreground as
+  in the background; never inside the transformer. The first retransformation needs the file already: the handler's answer for a
+  class, also an empty one, is kept. The reading counts for the clock;
+- `OriginalClassFiles` keeps the bytes for later retransformations, whoever starts them, and only of files with an attribute
+  `RuntimeInvisible…`; for all others the JVM's bytes have everything. The class is the weak key, so nothing holds its class loader;
+- `SpyClassTransformer` gives the kept file to the annotation handlers only. The class is woven from the JVM's bytes;
+- a file that the class loader does not give is named at `DEBUG`; the annotations of that class have no effect.
+
+Run in a forked JVM on JDK 17, 21 and 25 (`EmbeddedLoadedClassesIT`): annotated methods of the main class and of another own class
+count each call once after the pass, after a second retransformation that the Agent did not start and after a third that it did.
 
 **Lost for good**: calls before the event, methods that are on a stack at that moment until they are called again (`main()`
 itself), classes that the JVM refuses, and annotations in *libraries* loaded before the start.

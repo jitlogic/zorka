@@ -62,6 +62,9 @@ public class SpyClassTransformer implements ClassFileTransformer {
     /** Handlers of annotated classes, in registration order. Copy-on-write, as {@link #sdefs}. */
     private volatile List<AnnotationDefinitions> annotationDefs = Collections.emptyList();
 
+    /** Empty in the Standalone Agent. */
+    private final OriginalClassFiles originalClassFiles = new OriginalClassFiles();
+
 
     /**
      * SpyContext counter.
@@ -183,6 +186,12 @@ public class SpyClassTransformer implements ClassFileTransformer {
      */
     public SpyClassResolver getResolver() {
         return resolver;
+    }
+
+
+    /** Class files that the annotation handlers read instead of the bytes that the JVM offers. */
+    public OriginalClassFiles getOriginalClassFiles() {
+        return originalClassFiles;
     }
 
 
@@ -471,7 +480,9 @@ public class SpyClassTransformer implements ClassFileTransformer {
             spyLookups.logCall(st2 - st1);
 
             if (!handlers.isEmpty()) {
-                annotated = annotationDefinitions(handlers, classLoader, clazzName, cbf);
+                // the handlers only: the definitions are applied to cbf, by method name and descriptor
+                byte[] original = classBeingRedefined != null ? originalClassFiles.get(classBeingRedefined) : null;
+                annotated = annotationDefinitions(handlers, classLoader, clazzName, original != null ? original : cbf);
             }
 
             long lt1 = System.nanoTime();
