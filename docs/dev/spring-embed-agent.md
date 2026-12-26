@@ -52,7 +52,7 @@ properties to the Launcher; the Launcher starts the Runtime; the context is crea
 | embedded | new `agent/zorka-embedded`, package `com.jitlogic.zorka.embedded` | the Runtime: a shaded jar like `zorka-agent`'s, without `Premain-Class` |
 
 What `AgentMain` does besides finding its home directory moves into an installer in `zorka-core`. Both entries build a
-configuration and call it. The shade settings (relocation of ASM and slf4j, artifact list) move to `agent/pom.xml`, so that both
+configuration and call it. The shade settings (relocation of ASM and slf4j, artifact list) are in `agent/pom.xml`, so that both
 jars are shaded alike. What else the two parts would have in common is in [One copy of everything](#one-copy-of-everything).
 
 **Reason.** The Standalone jar keeps its content apart from the moved classes, and nothing of the embedded part can change its
@@ -125,8 +125,8 @@ What both Agents do, and where the single copy lives:
 | Sending traces: queue, session, retries and their settings, encoding | `ZicoOutput`, `LTraceOutput`, `zorka-core` | – | `BridgeTraceTransport` | see "Trace encoding" below |
 | HTTP to zico | `HttpTraceTransport`, `zorka-core` | – | – | both Agents can send to an external zico; the Streaming Tracer's output uses it too |
 | Agent threads | `AgentThreadFactory`, `zorka-common` | constructs directly | constructs on `ZORKA-starter` or `ZORKA-threads` | § 3, Removal and leaks |
-| Build: shade settings, removal of an old jar, check of the entry count and of the instrumentation classes, Failsafe settings | `pluginManagement` of `agent/pom.xml` | manifest | – | both jars are made and checked alike |
-| Tests of the packaged jar: scan, content, slf4j isolation, forked JVM | test classes of `zorka-agent`, given to `zorka-embedded` as its test jar | premain smoke test | start with the test launcher | they take the jar from the property `agent.jar` |
+| Build: shade settings, removal of an old jar, check of the entry count and of the instrumentation classes, Failsafe settings | `pluginManagement` of `agent/pom.xml`: executions without goals, so they run only in a module that names them and adds the goals | manifest | – | both jars are made and checked alike |
+| Tests of the packaged jar: scan, content, slf4j isolation, forked JVM | test classes of `zorka-agent`, given to `zorka-embedded` as its test jar | premain smoke test | start with the test launcher; until there is one, slf4j isolation puts the jar on the bootstrap path with `-Xbootclasspath/a` and starts nothing | they take the jar from the property `agent.jar` |
 
 The application's side has the same rule among its own artifacts and towards the Runtime:
 
@@ -152,7 +152,7 @@ What still exists twice, on purpose:
   (§ 6), and the relocated `zorka-common` of Embedded zico (below).
 
 **Check.** The content test of `zorka-embedded` compares the Runtime with `zorka.jar`: outside `com/jitlogic/zorka/agent/`,
-`com/jitlogic/zorka/embedded/` and `META-INF/` both have the same entries. This shows that both jars carry the same common code
+`com/jitlogic/zorka/embedded/` and `META-INF/` both have the same entries with the same CRC. This shows that both jars carry the same common code
 and that nothing else was added to one of them. A copy under another name is a matter for the Review.
 
 **Rejected.** An additional common module for the shared start code: `zorka-core` is already in both jars and has all it needs. An
@@ -1175,7 +1175,7 @@ Run on JDK 25 with Boot 4.2.1, time to the first response, third of three rounds
 
 | Part | Now | Budget |
 |---|---|---|
-| Runtime, before the `.ztx` filter | 2.47 MB (`zorka.jar`) | 2.6 MB |
+| Runtime, before the `.ztx` filter | 2.48 MB (2026-12-26; `zorka.jar` the same) | 2.6 MB |
 | Launcher at the root and as a library | 0.006 MB each (prototype) | 2 × 0.03 MB |
 | Starter with Spring Adapter | – | 0.25 MB |
 | **Sum** | | **2.91 MB**, below the limit of 3 MB |

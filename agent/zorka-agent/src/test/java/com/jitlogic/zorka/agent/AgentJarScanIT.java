@@ -28,17 +28,9 @@ import static org.junit.Assert.*;
 /** The packaged (relocated) agent jar has no method reference of the wrong kind. */
 public class AgentJarScanIT {
 
-    static File agentJar() {
-        String path = System.getProperty("agent.jar");
-        assertNotNull("system property agent.jar is not set", path);
-        File jar = new File(path);
-        assertTrue("agent jar not found: " + jar, jar.isFile());
-        return jar;
-    }
-
     @Test
     public void testNoMethodrefOfWrongKind() throws Exception {
-        File jar = agentJar();
+        File jar = AgentFork.agentJar();
         try (JarFile jf = new JarFile(jar)) {
             assertNotNull("not the agent jar: " + jar, jf.getEntry("com/jitlogic/zorka/api/ModuleCatalog.class"));
         }

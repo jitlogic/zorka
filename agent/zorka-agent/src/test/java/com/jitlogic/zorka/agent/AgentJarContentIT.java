@@ -19,6 +19,7 @@ package com.jitlogic.zorka.agent;
 import org.junit.Test;
 
 import java.io.BufferedReader;
+import java.io.DataInputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -28,7 +29,6 @@ import java.util.Enumeration;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.jar.Attributes;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 
@@ -36,7 +36,8 @@ import static org.junit.Assert.*;
 
 /**
  * The shaded agent jar holds exactly the relocated packages of the baseline ({@code relocated-packages.txt}, taken
- * from the agent jar of the earlier relocation tool), nothing outside {@code com/jitlogic/zorka/}, and no unrelocated slf4j binding.
+ * from the agent jar of the earlier relocation tool), nothing outside {@code com/jitlogic/zorka/}, no unrelocated slf4j
+ * binding, and no class file newer than Java 8.
  */
 public class AgentJarContentIT {
 
@@ -44,13 +45,11 @@ public class AgentJarContentIT {
 
     private static final String DEPS = ZORKA + "deps/";
 
-    private static final String[] MANIFEST_ENTRIES = {
-            "Main-Class", "Premain-Class", "Boot-Class-Path", "Can-Redefine-Classes", "Can-Retransform-Classes",
-            "Can-Set-Native-Method-Prefix"};
+    private static final int JAVA_8 = 52;
 
     private static List<String> entries() throws Exception {
         List<String> rslt = new ArrayList<String>();
-        try (JarFile jf = new JarFile(AgentJarScanIT.agentJar())) {
+        try (JarFile jf = new JarFile(AgentFork.agentJar())) {
             for (Enumeration<JarEntry> e = jf.entries(); e.hasMoreElements(); ) {
                 rslt.add(e.nextElement().getName());
             }
@@ -133,7 +132,7 @@ public class AgentJarContentIT {
     @Test
     public void testRelocatedServiceFileNamesZorkaProvider() throws Exception {
         String name = "META-INF/services/com.jitlogic.zorka.deps.slf4j.spi.SLF4JServiceProvider";
-        try (JarFile jf = new JarFile(AgentJarScanIT.agentJar())) {
+        try (JarFile jf = new JarFile(AgentFork.agentJar())) {
             JarEntry e = jf.getJarEntry(name);
             assertNotNull(name + " is missing", e);
             try (InputStream is = jf.getInputStream(e)) {
@@ -151,14 +150,21 @@ public class AgentJarContentIT {
     }
 
     @Test
-    public void testManifestEntries() throws Exception {
-        try (JarFile jf = new JarFile(AgentJarScanIT.agentJar())) {
-            Attributes attrs = jf.getManifest().getMainAttributes();
-            for (String name : MANIFEST_ENTRIES) {
-                assertNotNull("manifest entry " + name + " is missing", attrs.getValue(name));
+    public void testNoClassNewerThanJava8() throws Exception {
+        List<String> newer = new ArrayList<String>();
+        try (JarFile jf = new JarFile(AgentFork.agentJar())) {
+            for (String c : classes(entries())) {
+                try (DataInputStream in = new DataInputStream(jf.getInputStream(jf.getEntry(c)))) {
+                    in.readInt(); // magic
+                    in.readUnsignedShort(); // minor version
+                    int major = in.readUnsignedShort();
+                    if (major > JAVA_8) {
+                        newer.add(c + " " + major);
+                    }
+                }
             }
-            assertEquals("com.jitlogic.zorka.agent.AgentMain", attrs.getValue("Premain-Class"));
-            assertEquals("zorka.jar", attrs.getValue("Boot-Class-Path"));
         }
+
+        assertEquals("class files above version " + JAVA_8 + " (Java 8)", Collections.<String>emptyList(), newer);
     }
 }

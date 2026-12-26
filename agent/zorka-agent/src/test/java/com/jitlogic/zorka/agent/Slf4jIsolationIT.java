@@ -19,11 +19,15 @@ package com.jitlogic.zorka.agent;
 import org.junit.Test;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -52,10 +56,41 @@ public class Slf4jIsolationIT {
         isolated("provider-property", PROVIDER_PROPERTY);
     }
 
+    /** The directory of one run, below the target directory. */
+    protected Path newHome(String name) throws IOException {
+        return AgentFork.newHome("slf4j-isolation", name, "zabbix = no\n");
+    }
+
+    /** Starts the JVM with the jar under test; {@code args}: JVM options, class path, main class and its arguments. */
+    protected AgentFork.Result start(Path home, List<String> args) throws Exception {
+        return AgentFork.run(home, args);
+    }
+
+    /** The main class of the forked JVM: {@link Slf4jIsolationApp}, or one that calls it with the same arguments. */
+    protected Class<?> mainClass() {
+        return Slf4jIsolationApp.class;
+    }
+
+    /** Fails if the agent's slf4j is not there: the run would otherwise pass without it. */
+    protected void assertAgentSlf4j(Path home, AgentFork.Result r) throws IOException {
+        assertTrue("agent did not start\n" + r.diag, r.output.contains("ZORKA agent starting at"));
+    }
+
+    /** What the agent's logger factory wrote in the run, empty if nothing. */
+    protected String agentLog(Path home, AgentFork.Result r) throws IOException {
+        Path log = home.resolve("log").resolve("zorka.log");
+        return Files.isRegularFile(log) ? new String(Files.readAllBytes(log), StandardCharsets.UTF_8) : "";
+    }
+
     private void isolated(String name, String... jvmOptions) throws Exception {
         String marker = "ISOLATION-MARKER-" + UUID.randomUUID();
-        Path home = AgentFork.newHome("slf4j-isolation", name, "zabbix = no\n");
-        File config = new File(Slf4jIsolationIT.class.getResource("/slf4j-isolation-logback.xml").toURI());
+        Path home = newHome(name);
+        // a file of its own: run from the test jar, the resource is not a file
+        Path config = home.resolve("slf4j-isolation-logback.xml");
+        try (InputStream is = Slf4jIsolationIT.class.getResourceAsStream("/slf4j-isolation-logback.xml")) {
+            assertNotNull("slf4j-isolation-logback.xml is not on the test classpath", is);
+            Files.copy(is, config);
+        }
 
         List<String> args = new ArrayList<String>();
         for (String o : jvmOptions) {
@@ -64,9 +99,9 @@ public class Slf4jIsolationIT {
         args.add("-Dlogback.configurationFile=" + config);
         args.add("-cp");
         args.add(appClasspath());
-        args.add(Slf4jIsolationApp.class.getName());
+        args.add(mainClass().getName());
         args.add(marker);
-        AgentFork.Result r = AgentFork.run(home, args);
+        AgentFork.Result r = start(home, args);
         String diag = r.diag;
 
         assertTrue("JVM did not exit within 120 s\n" + diag, r.finished);
@@ -75,21 +110,18 @@ public class Slf4jIsolationIT {
                 r.output.contains("APP-LOGGER-FACTORY ch.qos.logback.classic.LoggerContext"));
         assertTrue("marked line is not in the application's Logback output\n" + diag,
                 r.output.contains("APPLOG com.example.isolation.App " + marker));
-        Path agentLog = home.resolve("log").resolve("zorka.log");
-        String agentLogText = Files.isRegularFile(agentLog)
-                ? new String(Files.readAllBytes(agentLog), StandardCharsets.UTF_8) : "";
-        assertFalse("the application's line leaked into the agent log\n" + diag, agentLogText.contains(marker));
-        assertTrue("agent did not start\n" + diag, r.output.contains("ZORKA agent starting at"));
+        assertFalse("the application's line leaked into the agent log\n" + diag, agentLog(home, r).contains(marker));
+        assertAgentSlf4j(home, r);
         assertFalse("agent logger in the application's Logback output\n" + diag,
                 AGENT_LOGGER_IN_LOGBACK.matcher(r.output).find());
         assertFalse("slf4j status line in output\n" + diag, SLF4J_STATUS.matcher(r.output).find());
     }
 
     /** The application's classes and its own slf4j and Logback; no Zorka, so only the agent jar brings that. */
-    private static String appClasspath() throws Exception {
-        File appClasses = new File(Slf4jIsolationApp.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-        List<String> cp = new ArrayList<String>();
-        cp.add(appClasses.getPath());
+    private String appClasspath() throws Exception {
+        Set<String> cp = new LinkedHashSet<String>();
+        cp.add(codeSource(mainClass()));
+        cp.add(codeSource(Slf4jIsolationApp.class));
         for (String prop : new String[] {"slf4j.api.jar", "logback.classic.jar", "logback.core.jar"}) {
             String path = System.getProperty(prop);
             assertNotNull("system property " + prop + " is not set", path);
@@ -97,5 +129,9 @@ public class Slf4jIsolationIT {
             cp.add(path);
         }
         return String.join(File.pathSeparator, cp);
+    }
+
+    private static String codeSource(Class<?> type) throws Exception {
+        return new File(type.getProtectionDomain().getCodeSource().getLocation().toURI()).getPath();
     }
 }

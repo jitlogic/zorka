@@ -30,15 +30,21 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
-/** Forks the test JDK with the packaged agent jar as {@code -javaagent}; shared by the agent integration tests. */
-final class AgentFork {
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * Forks the test JDK; shared by the integration tests of the packaged jars of the Agent, also those of other modules
+ * (test jar).
+ */
+public final class AgentFork {
 
     /** Exit status and merged stdout/stderr of a fork, with the command and the agent log tail for messages. */
-    static final class Result {
-        final boolean finished;
-        final int exitCode;
-        final String output;
-        final String diag;
+    public static final class Result {
+        public final boolean finished;
+        public final int exitCode;
+        public final String output;
+        public final String diag;
 
         Result(boolean finished, int exitCode, String output, String diag) {
             this.finished = finished;
@@ -51,30 +57,55 @@ final class AgentFork {
     private AgentFork() {
     }
 
+    /** The packaged jar of the module that runs the test: the system property {@code agent.jar}. */
+    public static File agentJar() {
+        String path = System.getProperty("agent.jar");
+        assertNotNull("system property agent.jar is not set", path);
+        File jar = new File(path);
+        assertTrue("agent jar not found: " + jar, jar.isFile());
+        return jar;
+    }
+
+    /** Creates an empty directory {@code <group>/<name>} below the target directory of {@link #agentJar()}. */
+    public static Path newDir(String group, String name) throws IOException {
+        Path dir = agentJar().getParentFile().toPath().resolve(group).resolve(name);
+        if (Files.exists(dir)) {
+            try (Stream<Path> files = Files.walk(dir)) {
+                files.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
+            }
+        }
+        return Files.createDirectories(dir);
+    }
+
     /**
      * Creates a clean agent home {@code target/<group>/<name>} with the agent jar as {@code zorka.jar} and the given
      * {@code zorka.properties}.
      */
-    static Path newHome(String group, String name, String properties) throws IOException {
-        File jar = AgentJarScanIT.agentJar();
-        Path home = jar.getParentFile().toPath().resolve(group).resolve(name);
-        if (Files.exists(home)) {
-            try (Stream<Path> files = Files.walk(home)) {
-                files.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
-            }
-        }
+    public static Path newHome(String group, String name, String properties) throws IOException {
+        Path home = newDir(group, name);
         Files.createDirectories(home.resolve("log"));
-        Files.copy(jar.toPath(), home.resolve("zorka.jar"), StandardCopyOption.REPLACE_EXISTING);
+        Files.copy(agentJar().toPath(), home.resolve("zorka.jar"), StandardCopyOption.REPLACE_EXISTING);
         Files.write(home.resolve("zorka.properties"), properties.getBytes(StandardCharsets.UTF_8));
         return home;
     }
 
     /** Runs {@code java -javaagent:<home>/zorka.jar=<home> <args>} and waits up to 120 s. */
-    static Result run(Path home, List<String> args) throws Exception {
+    public static Result run(Path home, List<String> args) throws Exception {
+        List<String> jvmArgs = new ArrayList<String>();
+        jvmArgs.add("-javaagent:" + home.resolve("zorka.jar") + "=" + home);
+        jvmArgs.addAll(args);
+        return fork(jvmArgs, home.resolve("log").resolve("zorka.log"));
+    }
+
+    /**
+     * Runs {@code java <jvmArgs>} and waits up to 120 s.
+     *
+     * @param log the agent's log file, whose last lines go into the diagnostics if the run wrote it
+     */
+    public static Result fork(List<String> jvmArgs, Path log) throws Exception {
         List<String> cmd = new ArrayList<String>();
         cmd.add(System.getProperty("java.home") + File.separator + "bin" + File.separator + "java");
-        cmd.add("-javaagent:" + home.resolve("zorka.jar") + "=" + home);
-        cmd.addAll(args);
+        cmd.addAll(jvmArgs);
         Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         Thread reader = new Thread(() -> {
@@ -100,7 +131,7 @@ final class AgentFork {
         synchronized (out) {
             output = new String(out.toByteArray(), StandardCharsets.UTF_8);
         }
-        String diag = "command: " + cmd + "\noutput:\n" + output + logTail(home.resolve("log").resolve("zorka.log"));
+        String diag = "command: " + cmd + "\noutput:\n" + output + logTail(log);
         return new Result(finished, p.exitValue(), output, diag);
     }
 

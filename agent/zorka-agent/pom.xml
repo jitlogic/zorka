@@ -60,44 +60,46 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
                 <version>${jar.plugin.version}</version>
-                <configuration>
-                    <archive>
-                        <manifestEntries>
-                            <Main-Class>com.jitlogic.zorka.util.ZorkaUtilMain</Main-Class>
-                            <Premain-Class>com.jitlogic.zorka.agent.AgentMain</Premain-Class>
-                            <Boot-Class-Path>zorka.jar</Boot-Class-Path>
-                            <Can-Redefine-Classes>true</Can-Redefine-Classes>
-                            <Can-Retransform-Classes>true</Can-Retransform-Classes>
-                            <Can-Set-Native-Method-Prefix>true</Can-Set-Native-Method-Prefix>
-                        </manifestEntries>
-                    </archive>
-                </configuration>
+                <executions>
+                    <!-- only the main jar: the test jar must not get Premain-Class and Boot-Class-Path -->
+                    <execution>
+                        <id>default-jar</id>
+                        <configuration>
+                            <archive>
+                                <manifestEntries>
+                                    <Main-Class>com.jitlogic.zorka.util.ZorkaUtilMain</Main-Class>
+                                    <Premain-Class>com.jitlogic.zorka.agent.AgentMain</Premain-Class>
+                                    <Boot-Class-Path>zorka.jar</Boot-Class-Path>
+                                    <Can-Redefine-Classes>true</Can-Redefine-Classes>
+                                    <Can-Retransform-Classes>true</Can-Retransform-Classes>
+                                    <Can-Set-Native-Method-Prefix>true</Can-Set-Native-Method-Prefix>
+                                </manifestEntries>
+                            </archive>
+                        </configuration>
+                    </execution>
+                    <!-- the jar tests, for the modules of the other jars of the Agent -->
+                    <execution>
+                        <id>test-jar</id>
+                        <goals>
+                            <goal>test-jar</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
-            <!-- Copy of the zorka-instrument jar: check-instrument-classes compares the agent jar with it. -->
+            <!--
+                The settings of the jar are in agent/pom.xml. Dependency, shade and antrun stay declared in this order:
+                within one phase Maven follows the order here, and the checks of antrun must see the shaded jar.
+            -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-dependency-plugin</artifactId>
-                <version>${dependency.plugin.version}</version>
                 <executions>
                     <execution>
                         <id>copy-instrument-jar</id>
-                        <phase>prepare-package</phase>
                         <goals>
                             <goal>copy</goal>
                         </goals>
-                        <configuration>
-                            <artifactItems>
-                                <artifactItem>
-                                    <groupId>com.jitlogic.zorka</groupId>
-                                    <artifactId>zorka-instrument</artifactId>
-                                    <version>${project.version}</version>
-                                    <destFileName>zorka-instrument.jar</destFileName>
-                                </artifactItem>
-                            </artifactItems>
-                            <outputDirectory>${project.build.directory}</outputDirectory>
-                        </configuration>
                     </execution>
-                    <!-- jar paths of slf4j and Logback for Slf4jIsolationIT: ${groupId:artifactId:jar} -->
                     <execution>
                         <id>dependency-properties</id>
                         <goals>
@@ -109,174 +111,45 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>
-                <version>${shade.plugin.version}</version>
                 <executions>
                     <execution>
-                        <phase>package</phase>
+                        <id>shade-agent-jar</id>
                         <goals>
                             <goal>shade</goal>
                         </goals>
-                        <configuration>
-                            <createDependencyReducedPom>false</createDependencyReducedPom>
-                            <artifactSet>
-                                <includes>
-                                    <include>org.ow2.asm:asm</include>
-                                    <include>org.slf4j:slf4j-api</include>
-                                    <include>com.jitlogic.zorka:zorka-slf4j</include>
-                                    <include>com.jitlogic.zorka:zorka-common</include>
-                                    <include>com.jitlogic.zorka:zorka-api</include>
-                                    <include>com.jitlogic.zorka:zorka-core</include>
-                                    <include>com.jitlogic.zorka:zorka-instrument</include>
-                                </includes>
-                            </artifactSet>
-                            <relocations>
-                                <relocation>
-                                    <pattern>org.objectweb.asm</pattern>
-                                    <shadedPattern>com.jitlogic.zorka.deps.asm</shadedPattern>
-                                </relocation>
-                                <relocation>
-                                    <pattern>com.jitlogic.contrib</pattern>
-                                    <shadedPattern>com.jitlogic.zorka.deps</shadedPattern>
-                                </relocation>
-                                <relocation>
-                                    <pattern>org.slf4j</pattern>
-                                    <shadedPattern>com.jitlogic.zorka.deps.slf4j</shadedPattern>
-                                </relocation>
-                                <!--
-                                    slf4j 2 reads this system property in LoggerFactory to pick a provider and loads
-                                    the class with LoggerFactory.class.getClassLoader(), which is null for the agent
-                                    (Boot-Class-Path). Renaming the literal makes the agent ignore an application's
-                                    -Dslf4j.provider. Matches only the whole string, so no class or path name changes.
-                                -->
-                                <relocation>
-                                    <pattern>^slf4j\.provider$</pattern>
-                                    <shadedPattern>com.jitlogic.zorka.deps.slf4j.provider</shadedPattern>
-                                    <rawString>true</rawString>
-                                </relocation>
-                            </relocations>
-                            <transformers>
-                                <!-- relocates META-INF/services names and contents of the bundled slf4j provider -->
-                                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
-                            </transformers>
-                            <filters>
-                                <!-- the baseline has no asm.signature: nothing in com.jitlogic.zorka uses it -->
-                                <filter>
-                                    <artifact>org.ow2.asm:asm</artifact>
-                                    <excludes>
-                                        <exclude>org/objectweb/asm/signature/**</exclude>
-                                    </excludes>
-                                </filter>
-                                <filter>
-                                    <artifact>*:*</artifact>
-                                    <excludes>
-                                        <exclude>module-info.class</exclude>
-                                        <exclude>META-INF/versions/**</exclude>
-                                        <exclude>META-INF/*.SF</exclude>
-                                        <exclude>META-INF/*.DSA</exclude>
-                                        <exclude>META-INF/*.RSA</exclude>
-                                    </excludes>
-                                </filter>
-                            </filters>
-                        </configuration>
                     </execution>
                 </executions>
             </plugin>
-            <!--
-                Guards against shade's silent failures (must stay declared after shade, so that
-                check-agent-jar runs after it in the package phase):
-                - a jar that jar:jar did not rebuild would be shaded a second time (shade replaces the main
-                  artifact in place): remove it before jar:jar runs;
-                - a jar with too few entries means bundled dependencies were lost: fail the build.
-                The integration tests (AgentJarScanIT, AgentPremainSmokeIT) run on this jar after the package phase.
-            -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-antrun-plugin</artifactId>
-                <version>${antrun.plugin.version}</version>
                 <executions>
                     <execution>
                         <id>delete-agent-jar</id>
-                        <phase>prepare-package</phase>
                         <goals>
                             <goal>run</goal>
                         </goals>
-                        <configuration>
-                            <target>
-                                <delete file="${project.build.directory}/${project.build.finalName}.jar"/>
-                                <delete file="${project.build.directory}/original-${project.build.finalName}.jar"/>
-                            </target>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>check-agent-jar</id>
-                        <phase>package</phase>
-                        <goals>
-                            <goal>run</goal>
-                        </goals>
-                        <configuration>
-                            <target>
-                                <!-- About 80 % of the real count: 696 entries (3.0.0). -->
-                                <fail message="${project.build.directory}/${project.build.finalName}.jar has fewer than 550 entries: shade did not bundle the dependencies">
-                                    <condition>
-                                        <resourcecount when="lt" count="550">
-                                            <zipfileset src="${project.build.directory}/${project.build.finalName}.jar"/>
-                                        </resourcecount>
-                                    </condition>
-                                </fail>
-                            </target>
-                        </configuration>
                     </execution>
                     <execution>
                         <id>check-instrument-classes</id>
-                        <phase>package</phase>
                         <goals>
                             <goal>run</goal>
                         </goals>
-                        <configuration>
-                            <target>
-                                <!-- every class of zorka-instrument (all built-in Modules) must be in the agent jar -->
-                                <resourcecount property="zorka.instrument.agentjar.count">
-                                    <zipfileset src="${project.build.directory}/${project.build.finalName}.jar"
-                                                includes="com/jitlogic/zorka/instrument/**/*.class"/>
-                                </resourcecount>
-                                <resourcecount property="zorka.instrument.modjar.count">
-                                    <zipfileset src="${project.build.directory}/zorka-instrument.jar"
-                                                includes="com/jitlogic/zorka/instrument/**/*.class"/>
-                                </resourcecount>
-                                <fail message="${project.build.directory}/${project.build.finalName}.jar has ${zorka.instrument.agentjar.count} zorka-instrument classes, zorka-instrument.jar has ${zorka.instrument.modjar.count}: built-in Module classes are missing (is zorka-instrument in the shade artifactSet?)">
-                                    <condition>
-                                        <or>
-                                            <equals arg1="${zorka.instrument.agentjar.count}" arg2="0"/>
-                                            <not>
-                                                <equals arg1="${zorka.instrument.agentjar.count}" arg2="${zorka.instrument.modjar.count}"/>
-                                            </not>
-                                        </or>
-                                    </condition>
-                                </fail>
-                            </target>
-                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>check-agent-jar</id>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
                     </execution>
                 </executions>
             </plugin>
-            <!-- Integration tests load the packaged jar (package phase comes before integration-test). -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-failsafe-plugin</artifactId>
-                <configuration>
-                    <!-- Logback is only for the forked application, never for the test JVM itself -->
-                    <classpathDependencyExcludes>
-                        <exclude>ch.qos.logback:logback-classic</exclude>
-                        <exclude>ch.qos.logback:logback-core</exclude>
-                    </classpathDependencyExcludes>
-                    <systemPropertyVariables>
-                        <agent.jar>${project.build.directory}/${project.build.finalName}.jar</agent.jar>
-                        <slf4j.api.jar>${org.slf4j:slf4j-api:jar}</slf4j.api.jar>
-                        <logback.classic.jar>${ch.qos.logback:logback-classic:jar}</logback.classic.jar>
-                        <logback.core.jar>${ch.qos.logback:logback-core:jar}</logback.core.jar>
-                    </systemPropertyVariables>
-                </configuration>
                 <executions>
                     <execution>
+                        <id>agent-jar-tests</id>
                         <goals>
                             <goal>integration-test</goal>
                             <goal>verify</goal>
