@@ -570,13 +570,23 @@ Exceptions, complete:
 | `zorka.adapter.*` | keys of the Spring Adapter; never handed to the Agent |
 | `zorka.include` | refused, see below |
 | `zorka.home.dir`, `zorka.agent.jar` | settings of a Standalone Agent, ignored with one message |
+| `zorka.tracer.type=streaming`, in any case | refused, because zico does not support the Streaming Tracer yet: dropped with one message and counted in `ConfigErrors`, so the Local Tracer runs. `local` and other values pass |
 
-**Reason.** The rule needs no knowledge of the other 230 keys, so keys of new Modules and Extensions work at once. The list is
-short, and a unit test keeps it complete: it scans the sources for keys with the prefix, like the existing test that looks for
-plain threads.
+The exceptions hold for both written forms: `ZORKA_INCLUDE` or `ZORKA_TRACER_TYPE` do the same, and the message shows the name as
+written.
 
-**Check.** An inventory of all keys read in `zorka-core`, `zorka-instrument` and the shared modules (258 with the dynamic
-families) was run through the rule: each can be reached, and no two keys share an environment variable name.
+**Two names for one key** (`zorka.hostname` and, by the rule, `zorka.zorka.hostname`): the shorter one wins, and a property wins
+over an environment variable. The winner is chosen before its value is checked, so a refused value of a property is not replaced by
+that of the variable.
+
+The mapping is `KeyMapping` of the Runtime. It logs nothing: it keeps its messages, and for each Agent key the name the user wrote.
+
+**Reason.** The rule needs no knowledge of the other keys, so keys of new Modules and Extensions work at once. The list is
+short, and a unit test (`KeySourcesUnitTest`) keeps it complete: it scans the sources for keys with the prefix, like the existing
+test that looks for plain threads.
+
+**Check.** The same test runs every known key (`known-keys.txt`, see "Environment variables") through the rule: each can be
+reached, and no two keys share an environment variable name.
 
 **Rejected.** Doubling the prefix (`zorka.zorka.hostname`): correct and unreadable. A list of all keys: it would refuse those of
 Extensions.
@@ -624,26 +634,37 @@ metadata.
 
 ### Defaults
 
-The configuration is built in three layers: the bundled `zorka.properties`, unchanged; `embedded.properties` of the Runtime; the
-mapped keys. The second layer:
+`EmbeddedConfig` builds the configuration from the bundled `zorka.properties`, unchanged, and four layers over it, each winning
+over those before:
+
+1. `embedded.properties` of the Runtime: the fixed values that differ from the bundled file or from the code;
+2. the computed values, which depend on the host or on other settings: `tracer.net`, `tracer.tuner`, `zorka.log.console`,
+   `zorka.hostname`;
+3. the `defaults` of the start request: `agent.attrs.local.service`;
+4. the mapped keys.
+
+`tracer` is in none of the first three: it is decided at the start. Together:
 
 | Agent key | Standalone | Embedded | Why |
 |---|---|---|---|
 | `zabbix` | yes | **no** | opens port 10055 |
 | `zorka.log.file` | yes (code) | **no** | writes below the home directory |
-| `zorka.log.console` | no (code) | **yes** | the only output left |
+| `zorka.log.console` | no (code) | **yes**; no when `zorka.log.syslog` is on, or `zorka.log.file` is on and `zorka.log.dir` is set | the only output left. The logger setup has room for one output, and the console comes last: it would leave the log file empty. An explicit `zorka.log.console` wins |
 | `log` | `INFO` | **`WARN`** | about 1000 lines at `INFO` during a start (run). One line from `zorka` reports the start in any case (§ 5) |
 | `tracer` | no | **set at the start** from the expected outputs (§ 5) | on when somebody receives traces |
 | `tracer.net` | yes (code), to `127.0.0.1:8640` | **no**; yes when `tracer.net.http.url` is set | an external zico counts only when configured. An explicit `zorka.tracer.net=true` gives the Agent's default address |
 | `tracer.min.trace.time` | 1000 ms (code) | **0** | with 1000 ms a developer sees none of the ordinary requests |
 | `tracer.tuner` | yes (code) | **no**; yes when `tracer.tuner.dir` is set | writes below the home directory (`ZTX-TOOLS`). An explicit `true` without a directory excludes in memory only |
-| `zorka.hostname` | `${$USER}.${$HOSTNAME}` | **`HOSTNAME`** from the environment, else the host part of the JVM's runtime name | there is often no `USER` in a container; no lookup of its own |
+| `zorka.hostname` | `${$USER}.${$HOSTNAME}` | **`HOSTNAME`** from the environment, else the host part of the JVM's runtime name, else `zorka` | there is often no `USER` in a container; no lookup of its own |
 | `agent.attrs.local.service` | – | **`spring.application.name`**, when it is set | the attribute that zico shows and filters as Service |
 
 Everything else stays as bundled or coded. Notable among these: `prometheus`, `prometheus.push`, `influxdb`, `opentsdb`,
 `graphite`, `zabbix.active`, `tracer.zabbix`, `tracer.output.zipkin`, `zorka.http`, `zorka.log.syslog` are off;
 `zorka.diagnostics` is on (an MBean, no port); `http.trace.exclude` keeps the coded default (`/favicon.ico,/actuator/prometheus`),
 not the longer list of the distribution's template.
+
+For the computed values a setting is **on** when it is `true` or `yes` in any case, and a blank `tracer.net.http.url`,
+`tracer.tuner.dir` or `zorka.log.dir` counts as not set. An unreadable value counts as off here, so the console stays.
 
 **With `zorka=true` alone** this leads to:
 
@@ -693,9 +714,20 @@ configuration reads no `include`, drops a `zorka.home.dir` of a layer, and `relo
 ### Environment variables
 
 Spring finds `ZORKA_TRACER_NET_HTTP_URL` by itself when some other source has `zorka.tracer.net.http.url`. For variables that
-stand alone the Starter passes all `ZORKA_*` names on, and `KeyMapping` compares them with the environment form of each known key:
-upper case, dots as underscores. A second look covers the open maps with lower-case names (`ZORKA_LOG_…`, `ZORKA_AGENT_ATTRS_…`,
-`ZORKA_METRICS_FILTER_…`, `<group>.instrument`). A name that fits neither is ignored without a message.
+stand alone the Starter passes all `ZORKA_*` names on, and `KeyMapping` looks each of them up, in this order:
+
+1. the exceptions of the key mapping (`ZORKA_ENABLED` and `ZORKA_ADAPTER_…` are left out without a message);
+2. the environment form of each **known key**: the property name in upper case, dots as underscores. The keys are listed in the
+   resource `known-keys.txt` of the Runtime, one Agent key per line, which is read only when there is a variable. So
+   `ZORKA_LOG_FILE` is the switch of the log file, never a level for the package `file`;
+3. the open maps with lower-case names: `ZORKA_LOG_…`, `ZORKA_AGENT_ATTRS_…`, `ZORKA_METRICS_FILTER_INCLUDE_…`,
+   `ZORKA_METRICS_FILTER_EXCLUDE_…` and `ZORKA_<GROUP>_INSTRUMENT`. What follows `ZORKA_` becomes the key, in lower case with
+   dots;
+4. any other name is ignored without a message.
+
+`KeySourcesUnitTest` fails when a getter of the Agent reads a key that is missing in `known-keys.txt`. It finds keys written as
+a literal or a constant; keys that are read below a prefix, or from a map, are entered by hand. Variables for keys of Extensions,
+and for numbered keys above those in the file, work only when another Spring source names the key.
 
 Kubernetes adds variables for every service: `ZORKA_PORT`, `ZORKA_SERVICE_HOST`, `ZORKA_PORT_8640_TCP_ADDR` for one called
 `zorka`, `ZORKA_HTTP_PORT=tcp://…` for `zorka-http`. The first fit no key; the second would be `zorka.http.port`, and for a
@@ -745,8 +777,10 @@ start; later ones go only to the last one.
 Agent, every text stays as it was. The words "in zorka.properties" are written only with a home directory. Classes without a
 configuration get the name from their creator: `MetricStore` (for `StoredMetric` and `StateGaugeSet`), `MetricCollector`,
 `ZabbixTraceOutput`. The static `TraceGroupRules` asks the `LTracer` it submits to, which gets the names from `AgentInstance`. The
-hints that Modules pass to `obsolete` and their other prose keep the Agent keys. Log levels are checked while mapping: an
-invalid one is dropped with a message, because the logger setup throws on it today. No configuration mistake stops the
+hints that Modules pass to `obsolete` and their other prose keep the Agent keys. Log levels (`log`, `log.*`, `zorka.log.level`)
+are checked while mapping, because the logger setup throws on an invalid one today: it takes `TRACE`, `DEBUG`, `INFO`, `WARN` and
+`ERROR` in any case (`ZorkaLogLevel.loggerLevelName`), **not `FATAL`**. A valid one is handed on in upper case; an invalid one is
+dropped with a message and counted in `ConfigErrors`. No configuration mistake stops the
 application; the worst case is an Agent that does not start, with its reason.
 
 **Changes in** `AgentConfig` and `ZorkaConfig` (layers, no home directory, literal values, names), `AgentInstance.getTracerMatcherSet`
@@ -987,7 +1021,9 @@ All lines go to `System.out` in the format of `ConsoleTrapper`: `2026-12-25 15:0
 few lines of code for the format, as it runs without the Runtime; the Starter uses them too (§ 2, One copy of everything). The
 direct prints of `AgentMain` stay; `JdkModuleOpener` prints to a sink, which the embedded entry connects to the log at `DEBUG`.
 
-Each message appears once per JVM. "WARN" and "ERROR" ones are not affected by `zorka.log`.
+Each message appears once per JVM. "WARN" and "ERROR" ones are not affected by `zorka.log`. The messages about settings are
+those of `KeyMapping`: finished lines without time and level, those of properties first, then those of environment variables,
+each in the order of the names.
 
 | Case | Level | Text |
 |---|---|---|
@@ -1006,7 +1042,10 @@ Each message appears once per JVM. "WARN" and "ERROR" ones are not affected by `
 | expected output never came | WARN | `Micrometer Tracing is present but not active, and nothing else receives traces. Zorka stops tracing.` |
 | Agent form of a placeholder | WARN | `zorka.hostname uses ${$HOSTNAME}, which only the standalone agent understands. Write ${HOSTNAME}. The setting is ignored.` |
 | unresolvable placeholder | WARN | `zorka.hostname refers to ${NAME}, which is not defined. The setting is ignored.` |
-| Standalone settings | WARN | `zorka.home.dir is a setting of the standalone agent and is ignored.` |
+| Standalone settings, also for `zorka.agent.jar` | WARN | `zorka.home.dir is a setting of the standalone agent and is ignored.` |
+| `zorka.include` | WARN | `zorka.include is not supported here. Use spring.config.import.` |
+| invalid log level | WARN | `zorka.log.com.example has no valid log level: LOUD. Use TRACE, DEBUG, INFO, WARN or ERROR. The setting is ignored.` (an empty value shows as `(empty)`) |
+| Streaming Tracer | WARN | `zorka.tracer.type=streaming is not supported here, because zico does not support it yet. The setting is ignored.` |
 
 Run: the application starts normally with an unwritable temporary directory as far as Zorka is concerned (Tomcat then fails on its
 own), and with a `java.instrument` module missing (`--limit-modules`, JDK 17, 21, 25: the JVM skips the Launcher silently). With

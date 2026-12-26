@@ -120,6 +120,15 @@ public class EmbeddedJarContentIT extends AgentJarContentIT {
     }
 
     @Test
+    public void testHoldsTheResourcesOfTheEmbeddedConfiguration() throws Exception {
+        try (JarFile jf = new JarFile(AgentFork.agentJar())) {
+            for (String name : new String[] {EmbeddedConfig.EMBEDDED_PROPERTIES, KeyMapping.KNOWN_KEYS}) {
+                assertNotNull(name, jf.getEntry(name.substring(1)));
+            }
+        }
+    }
+
+    @Test
     public void testSizeWithinLimit() {
         long size = AgentFork.agentJar().length();
 

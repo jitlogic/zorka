@@ -17,6 +17,8 @@
 
 package org.slf4j.impl;
 
+import java.util.Locale;
+
 /**
  */
 public enum ZorkaLogLevel {
@@ -34,6 +36,20 @@ public enum ZorkaLogLevel {
     private ZorkaLogLevel(int priority, int severity) {
         this.priority = priority;
         this.severity = severity;
+    }
+
+    /**
+     * @return the name that {@link ZorkaLoggerFactory#configure} takes for this text, whatever its case and the white
+     *         space around it; null when it takes none. {@code FATAL} is no level of a logger.
+     */
+    public static String loggerLevelName(String text) {
+        String name = text.trim().toUpperCase(Locale.ROOT);
+        for (ZorkaLogLevel level : values()) {
+            if (level != FATAL && level.name().equals(name)) {
+                return name;
+            }
+        }
+        return null;
     }
 
     public int getPriority() {

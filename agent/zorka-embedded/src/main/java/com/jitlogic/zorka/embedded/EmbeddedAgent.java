@@ -23,6 +23,31 @@ import java.util.Map;
  */
 public final class EmbeddedAgent {
 
+    /*
+     * The keys of the start request (Agent design § 5, "The two entries"). The caller is loaded by another class
+     * loader and has only the JDK types of the request, so these are compile-time constants.
+     */
+
+    /** {@code Map<String, String>}: {@code zorka.*} names as written, values resolved by Spring. */
+    public static final String PROPERTIES = "properties";
+    /** {@code Map<String, String>}: {@code ZORKA_*} variables without a property of that name. */
+    public static final String ENVIRONMENT = "environment";
+    /** {@code Map<String, String>}: values the caller knows, by Agent key. */
+    public static final String DEFAULTS = "defaults";
+    /** {@code Set<String>}: URI patterns of the Spring Adapter's own pages. */
+    public static final String OWN_PATHS = "ownPaths";
+    /** {@code Set<String>}: outputs that the application's side expects to register. */
+    public static final String EXPECTED = "expected";
+    /** {@code String}: name of the application, for messages. */
+    public static final String APPLICATION = "application";
+    /** {@code Integer}: protocol version of the caller. */
+    public static final String PROTOCOL = "protocol";
+    /** {@code JarFile}: the open Runtime. */
+    public static final String RESOURCES = "resources";
+
+    /** Prefix of the keys of the Spring Adapter: they never reach the Agent. */
+    public static final String ADAPTER_PREFIX = "zorka.adapter.";
+
     private EmbeddedAgent() {
     }
 
