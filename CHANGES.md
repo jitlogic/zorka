@@ -432,6 +432,8 @@ Zorka 3.0.0 (unreleased)
   threads and agent threads take no lock on the application's side, and a virtual thread that finds the queue full
   drops the record at once instead of waiting up to 1 ms (platform threads still wait); the queue
   of `SpyLib.asyncCollector` takes no lock either;
+* fixed: Modules listed in `modules` lost their Probes on classes loaded before the agent (JDK classes, classes of an
+  earlier `-javaagent`), as the agent registered its class transformer only after it had started the Modules;
 
 Zorka 2.0.2 (2023-12-18)
 ------------------------

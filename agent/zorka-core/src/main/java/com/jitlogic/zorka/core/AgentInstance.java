@@ -235,11 +235,20 @@ public class AgentInstance implements ZorkaService {
 
 
     /**
-     * Starts agent. Real startup sequence is performed here.
+     * Initializes the loggers and starts the rest of the agent: for callers that register no transformer.
      */
     public void start() {
-
         config.initLoggers();
+        startModules();
+    }
+
+
+    /**
+     * Starts everything after the loggers: Zabbix Keys, Extensions, Modules, diagnostics, exit flush. The caller has
+     * initialized the loggers and, if it instruments, registered the class transformer: the retransformations that
+     * the definitions of the Modules ask for have no effect before that.
+     */
+    public void startModules() {
 
         // Core keys first, so that a Module can never take a core name.
         getZabbixKeyRegistry();

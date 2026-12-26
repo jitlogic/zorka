@@ -19,6 +19,8 @@ package com.jitlogic.zorka.agent;
 
 import org.junit.Test;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.regex.Pattern;
@@ -26,13 +28,16 @@ import java.util.regex.Pattern;
 import static org.junit.Assert.*;
 
 /**
- * The packaged agent jar starts a JVM ({@code -javaagent}, {@code -version}) with no agent error or stack trace, and
- * opens the JDK packages of the HTTP client Probes (the JVM of the build is Java 9+).
+ * The packaged agent jar starts a JVM ({@code -javaagent}, {@code -version}) with no agent error or stack trace in
+ * its output and log, and opens the JDK packages of the HTTP client Probes (the JVM of the build is Java 9+).
  */
 public class AgentPremainSmokeIT {
 
     private static final Pattern TRACE = Pattern.compile(
             "(?m)^\\s+at \\S+\\(|Exception in thread|Caused by:|FATAL ERROR|^[\\w$.]+(Exception|Error)(:|$)");
+
+    /** Lines are {@code <date> <time> <level> <tag> <message>}. */
+    private static final Pattern LOG_ERROR = Pattern.compile("(?m)^\\S+ \\S+ (ERROR|FATAL) ");
 
     @Test
     public void testOnlyZabbixOff() throws Exception {
@@ -44,7 +49,20 @@ public class AgentPremainSmokeIT {
         smoke("modules-tracer", "zabbix = no\nmodules = apache/tomcat\ntracer = yes\n");
     }
 
+    @Test
+    public void testSpyOff() throws Exception {
+        start("spy-off", "zabbix = no\nspy = no\n");
+    }
+
     private void smoke(String name, String properties) throws Exception {
+        AgentFork.Result r = start(name, properties);
+
+        assertTrue("java.net opened\n" + r.diag, r.output.contains("ZORKA: opened java.base/java.net to the agent"));
+        assertTrue("jdk.internal.net.http opened\n" + r.diag,
+            r.output.contains("ZORKA: opened java.net.http/jdk.internal.net.http to the agent"));
+    }
+
+    private AgentFork.Result start(String name, String properties) throws Exception {
         Path home = AgentFork.newHome("premain-smoke", name, properties);
 
         AgentFork.Result r = AgentFork.run(home, Collections.singletonList("-version"));
@@ -57,8 +75,10 @@ public class AgentPremainSmokeIT {
             assertFalse("agent error line: " + line + "\n" + diag, line.startsWith("ERROR:"));
         }
         assertFalse("stack trace in output\n" + diag, TRACE.matcher(r.output).find());
-        assertTrue("java.net opened\n" + diag, r.output.contains("ZORKA: opened java.base/java.net to the agent"));
-        assertTrue("jdk.internal.net.http opened\n" + diag,
-            r.output.contains("ZORKA: opened java.net.http/jdk.internal.net.http to the agent"));
+        String log = new String(Files.readAllBytes(home.resolve("log").resolve("zorka.log")), StandardCharsets.UTF_8);
+        assertTrue("agent log has no start\n" + diag, log.contains("Starting ZORKA agent"));
+        assertFalse("stack trace in the agent log\n" + log, TRACE.matcher(log).find());
+        assertFalse("error in the agent log\n" + log, LOG_ERROR.matcher(log).find());
+        return r;
     }
 }

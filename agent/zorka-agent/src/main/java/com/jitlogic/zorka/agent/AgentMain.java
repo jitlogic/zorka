@@ -81,14 +81,19 @@ public class AgentMain {
         AgentInstance instance = new AgentInstance(config, new RealSpyRetransformer(instrumentation, config),
                 Collections.singletonList(BuiltinModules.catalog()));
 
-        instance.start();
+        config.initLoggers();
 
-        if (instance.getConfig().boolCfg("spy", true)) {
+        // Before the Modules start: a definition they add retransforms the matching classes that are loaded already,
+        // which does nothing until the transformer is registered.
+        if (config.boolCfg("spy", true)) {
             JdkModuleOpener.open(instrumentation, System.out, JdkModuleOpener.PACKAGES);
-            instrumentation.addTransformer(instance.getClassTransformer(), true);
             MainSubmitter.setSubmitter(instance.getSubmitter());
             MainSubmitter.setTracer(instance.getTracer());
+            // Last: no woven class runs without submitter and tracer.
+            instrumentation.addTransformer(instance.getClassTransformer(), true);
         }
+
+        instance.startModules();
 
         instance.getMBeanServerRegistry().registerZorkaControl(
                 new ZorkaControl("java", "zorka:type=ZorkaControl,name=ZorkaControl", instance));

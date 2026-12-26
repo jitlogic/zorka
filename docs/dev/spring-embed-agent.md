@@ -82,7 +82,7 @@ Every class `AgentMain` uses directly, and every new one:
 | `SpyClassLookup` | `zorka-core` | common | unchanged |
 | `BuiltinModules` | `zorka-instrument` | common | unchanged |
 | `SpyClassTransformer`, `DispatchingSubmitter`, `Tracer`, `MBeanServerRegistry` (through `AgentInstance`) | `zorka-core` | common | `zorka-core` |
-| **`AgentInstaller`** | new | common | `zorka-core`: takes `Instrumentation`, `AgentConfig`, catalogs, the `SpyRetransformer`, the start order and an optional step after the Modules; returns the `AgentInstance` |
+| **`AgentInstaller`** | new | common | `zorka-core`: takes `Instrumentation`, `AgentConfig`, catalogs, the `SpyRetransformer` and an optional step after the Modules; returns the `AgentInstance` |
 | **`ClassRetransformer`** | split from `RealSpyRetransformer` | common | `zorka-core`: which loaded classes can be changed, and retransforming a list of them in blocks |
 | `ZicoOutput` | `ZicoHttpOutput` | common | `zorka-core`, renamed: queue, session, retries and their settings for both tracers; sends through a `TraceTransport` |
 | `LTraceOutput` | `LTraceHttpOutput` | common | `zorka-core`, renamed: still the one output of the Local Tracer, with its encoder; works with either transport |
@@ -114,7 +114,7 @@ What both Agents do, and where the single copy lives:
 
 | What | Single copy | Standalone part keeps | Embedded part keeps | Why there |
 |---|---|---|---|---|
-| Start sequence: class lookup, `AgentInstance`, check of `spy`, module opener, transformer, `MainSubmitter` | `AgentInstaller`, `zorka-core` | home check, `zorka.agent.jar`, `ZorkaControl` | guard, request, step after the Modules | needs only classes of `zorka-core`; the order is an argument (§ 5) |
+| Start sequence: class lookup, `AgentInstance`, loggers, check of `spy`, module opener, `MainSubmitter`, transformer, Modules | `AgentInstaller`, `zorka-core` | home check, `zorka.agent.jar`, `ZorkaControl` | guard, request, step after the Modules | needs only classes of `zorka-core`; one order for both (§ 5) |
 | Opening JDK packages | `JdkModuleOpener`, `zorka-core` | sink: `System.out` | sink: the log at `DEBUG` | only the output differs |
 | Loading and reading the configuration | `AgentConfig` and `ZorkaConfig`: one method that puts layers of properties over the bundled ones | the layer `<home>/zorka.properties`, `include` | the layers `embedded.properties` and mapped keys | typed reading, error counting and the bundled defaults are the same |
 | Default values | the bundled `zorka.properties` and the constants of `AgentConfigProps` | – | `embedded.properties`: only values that differ (§ 4, Defaults) | a changed default reaches both |
@@ -760,10 +760,10 @@ public final class EmbeddedAgent {
 7. The Launcher checks that nothing was started before, extracts the Runtime (§ 6), appends it to the **bootstrap** search, and
    runs `EmbeddedAgent.start` on `ZORKA-starter`. The caller waits.
 8. `EmbeddedAgent` maps the configuration, sets the resource source and hands over to `AgentInstaller`:
-   1. console logging, class lookup, `JdkModuleOpener`;
-   2. `AgentInstance` with the `SpyRetransformer` passed in;
-   3. tracer and submitter set, transformer registered;
-   4. Modules started;
+   1. class lookup, `AgentInstance` with the `SpyRetransformer` passed in;
+   2. loggers initialized;
+   3. unless `spy=no`: `JdkModuleOpener`, submitter and tracer set, transformer registered;
+   4. `AgentInstance.startModules()`: Zabbix Keys, Extensions, Modules, diagnostics, exit flush;
    5. Module Triggers replayed for the loaded classes;
    6. one pass over the loaded classes.
 
@@ -789,13 +789,14 @@ Starter finds one of these, in this order, prints the message of that name from 
 
 ### Order in the installer
 
-**Choice.** The embedded entry registers the transformer before the Modules start. `AgentMain` keeps today's order;
-`AgentInstaller` takes it as an argument.
+**Choice.** `AgentInstaller` registers the transformer before the Modules start, for both Agents. There is one order and no
+setting for it.
 
 **Reason.** Modules request a retransformation for every definition they add. Requests made before the transformer is registered
-do nothing: the Standalone Agent loses them (found in the prototype; for Modules in `modules` whose classes are loaded already).
-There it matters little, because `premain` runs before the application, and its behavior must not change here (the defect is
-`009-SPRING-EMBED/STANDALONE-MODULE-DEFS`).
+do nothing, so Modules in `modules` would lose their Probes on classes that are loaded already: JDK classes, classes of an earlier
+`-javaagent`, and in the Embedded Agent much of the application. Submitter and tracer are set before the transformer is registered,
+so no woven class runs without them. `AgentMain` has had this order since `009-SPRING-EMBED/STANDALONE-MODULE-DEFS`; before, it
+started the Modules first (found in the prototype).
 
 **Requests during the pass.** `AgentInstance`, `SpyClassTransformer`, `SpyLib` and `TracerTuner` keep the `SpyRetransformer` they
 were constructed with. So the object is never exchanged; `DeferredRetransformer` changes its behavior instead:
