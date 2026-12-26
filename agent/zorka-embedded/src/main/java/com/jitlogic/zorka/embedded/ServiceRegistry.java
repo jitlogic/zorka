@@ -63,6 +63,11 @@ final class ServiceRegistry {
         offered.put(name, guarded);
     }
 
+    /** Offers a service of the Agent that has several operations. @param operations not changed any more; none throws */
+    void offer(String name, Map<String, Object> operations) {
+        offered.put(name, operations);
+    }
+
     /** See {@link Bridge#provide}. */
     Runnable provide(String name, Object service) {
         ServiceFailures failures = new ServiceFailures(name);

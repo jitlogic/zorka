@@ -15,6 +15,7 @@
  */
 package com.jitlogic.zorka.embedded;
 
+import com.jitlogic.zorka.core.bridge.SpanConsumer;
 import com.jitlogic.zorka.core.metrics.MetricRow;
 import com.jitlogic.zorka.core.metrics.MetricSubscriptions;
 
@@ -77,6 +78,87 @@ public final class Bridge {
     public static final String METRIC_COUNTER = MetricRow.COUNTER;
     /** Kind of metric. */
     public static final String METRIC_GAUGE = MetricRow.GAUGE;
+
+    /*
+     * Entries of the service spans (tracing design § 10): its operations, each may be missing, and its state.
+     */
+
+    /** {@code Function<Object[], Object[]>}: row SPAN_BEGIN_… to row SPAN_BEGUN_…, or null. */
+    public static final String SPAN_OP_BEGIN = "begin";
+    /** {@code BiFunction<Object, Object, Object>}: link and captured object to scope. */
+    public static final String SPAN_OP_ENTER = "enter";
+    /** {@code Consumer<Object>}: scope. */
+    public static final String SPAN_OP_LEAVE = "leave";
+    /** {@code Supplier<Object>}: captured object. */
+    public static final String SPAN_OP_CAPTURE = "capture";
+    /** {@code BiConsumer<Object, BiConsumer<String, String>>}: link and setter of a header. */
+    public static final String SPAN_OP_INJECT = "inject";
+    /** {@code Consumer<Object[]>}: row SPAN_END_…. */
+    public static final String SPAN_OP_END = "end";
+    /** {@code Consumer<Object>}: link. */
+    public static final String SPAN_OP_DROP = "drop";
+    /** No operation: {@link #SPAN_ACTIVE} or {@link #SPAN_IDS_ONLY}. A service without it is refused. */
+    public static final String SPAN_STATE = "state";
+    /** State: the service gets the Spans. */
+    public static final String SPAN_ACTIVE = "ACTIVE";
+    /** State: the service only gives and takes ids. */
+    public static final String SPAN_IDS_ONLY = "IDS_ONLY";
+
+    /*
+     * Operations of the service span-control.
+     */
+
+    /** {@code BiConsumer<String, String>}: trace id and parent id, which may be null. */
+    public static final String SPAN_CONTROL_IDS = "ids";
+    /** {@code Supplier<Set<String>>}: names of Probe Groups, never null. */
+    public static final String SPAN_CONTROL_GROUPS = "spanGroups";
+
+    /*
+     * Argument of begin, by position.
+     */
+
+    /** Link of the Span around the new one, or null. */
+    public static final int SPAN_BEGIN_PARENT = SpanConsumer.BEGIN_PARENT;
+    /** Captured object, or null. */
+    public static final int SPAN_BEGIN_CAPTURED = SpanConsumer.BEGIN_CAPTURED;
+    /** {@code String} or null. */
+    public static final int SPAN_BEGIN_KIND = SpanConsumer.BEGIN_KIND;
+    /** {@code Long}: microseconds since the epoch. */
+    public static final int SPAN_BEGIN_START = SpanConsumer.BEGIN_START;
+    /** {@code Function<String, String>}: reads a header, only during the call; or null. */
+    public static final int SPAN_BEGIN_HEADER = SpanConsumer.BEGIN_HEADER;
+
+    /*
+     * Result of begin, by position.
+     */
+
+    /** The application's object for the Span, or null. */
+    public static final int SPAN_BEGUN_LINK = SpanConsumer.BEGUN_LINK;
+    /** {@code String}. */
+    public static final int SPAN_BEGUN_TRACE_ID = SpanConsumer.BEGUN_TRACE_ID;
+    /** {@code String} or null. */
+    public static final int SPAN_BEGUN_PARENT_ID = SpanConsumer.BEGUN_PARENT_ID;
+    /** {@code String} or null. */
+    public static final int SPAN_BEGUN_SPAN_ID = SpanConsumer.BEGUN_SPAN_ID;
+
+    /*
+     * Argument of end, by position.
+     */
+
+    /** Link of the Span. */
+    public static final int SPAN_END_LINK = SpanConsumer.END_LINK;
+    /** {@code Long}: microseconds since the epoch. */
+    public static final int SPAN_END_TIME = SpanConsumer.END_TIME;
+    /** {@code String}: Trace Type. */
+    public static final int SPAN_END_TYPE = SpanConsumer.END_TYPE;
+    /** {@code Map<String, Object>}. */
+    public static final int SPAN_END_ATTRIBUTES = SpanConsumer.END_ATTRIBUTES;
+    /** {@code String}, or null without an error. */
+    public static final int SPAN_END_ERROR_TYPE = SpanConsumer.END_ERROR_TYPE;
+    /** {@code Throwable} or null. */
+    public static final int SPAN_END_ERROR = SpanConsumer.END_ERROR;
+    /** {@code Boolean}: whether the Span is to be exported by its own rules. */
+    public static final int SPAN_END_KEEP = SpanConsumer.END_KEEP;
 
     /** Removes nothing: what {@link #provide} returns when it did not take the service. */
     static final Runnable NOTHING = () -> { };

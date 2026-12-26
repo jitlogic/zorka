@@ -133,6 +133,18 @@ public abstract class TraceHandler {
         disabled = false;
     }
 
+    /**
+     * Only writes the flag, whatever {@link #enable} and {@link #disable} do besides: for a call into the application
+     * in the middle of the handler's own work. The caller restores what it gets.
+     *
+     * @return the value before
+     */
+    public final boolean setDisabled(boolean disabled) {
+        boolean before = this.disabled;
+        this.disabled = disabled;
+        return before;
+    }
+
     protected void tuningProbe(int mid, long tstamp, long ttime) {
 
         if (tunStats == null ||

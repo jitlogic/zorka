@@ -23,6 +23,7 @@ import com.jitlogic.zorka.core.AgentConfigProps;
 import com.jitlogic.zorka.core.AgentInstaller;
 import com.jitlogic.zorka.core.AgentInstance;
 import com.jitlogic.zorka.core.TraceOutputs;
+import com.jitlogic.zorka.core.bridge.SpanControl;
 import com.jitlogic.zorka.core.spy.RealSpyRetransformer;
 import com.jitlogic.zorka.instrument.BuiltinModules;
 import com.jitlogic.zorka.instrument.agent.MetricsModule;
@@ -127,6 +128,7 @@ final class EmbeddedStart {
 
         // Here: what needs the running Agent.
         services.offer(Bridge.METRICS, started.getMetricSubscriptions()::subscribe);
+        SpanService.addTo(services, SpanControl.NONE);
 
         return started;
     }

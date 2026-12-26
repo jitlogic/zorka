@@ -217,4 +217,28 @@ public class MainSubmitter {
     public synchronized static boolean isStreamingTracer() {
         return t != null && t.getClass() == STracer.class;
     }
+
+    /**
+     * Sets whether the calling thread counts as being inside {@link #submit}: while it does, further submissions of it
+     * are ignored. Together with {@link TraceHandler#setDisabled} it makes the thread quiet while the Agent calls the
+     * application. The caller restores what it gets.
+     *
+     * @return the value before
+     */
+    public static boolean setInSubmit(boolean active) {
+        InSubmit flag = inSubmit.get();
+        boolean before = flag.active;
+        flag.active = active;
+        return before;
+    }
+
+    /**
+     * Creates the handler at a thread's first call, so {@link #setInSubmit} comes before it.
+     *
+     * @return the calling thread's handler of the current tracer, null without a tracer
+     */
+    public static TraceHandler currentHandler() {
+        Tracer tracer = t;
+        return tracer != null ? tracer.getHandler() : null;
+    }
 }

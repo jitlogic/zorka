@@ -16,6 +16,7 @@
 package com.jitlogic.zorka.embedded;
 
 import com.example.embedded.BridgeApp;
+import com.example.embedded.SpansApp;
 import org.junit.Test;
 
 import static org.junit.Assert.*;
@@ -30,6 +31,18 @@ public class EmbeddedBridgeIT {
         run.assertValue("reason", "null");
         run.assertValue("unknown service", "null");
         run.assertValue("calls before subscribe returned", "1");
+        run.assertValue("loader collected", "true");
+        assertEquals("only the start line\n" + run.diag, 1, run.zorkaLines().size());
+    }
+
+    @Test
+    public void anApplicationOffersSpansAndIsForgottenAfterTheRemoval() throws Exception {
+        EmbeddedFork.Run run = new EmbeddedFork("bridge-spans", SpansApp.class).run();
+
+        run.assertValue("reason", "null");
+        run.assertValue("registered", "true");
+        run.assertValue("span groups", "[]");
+        run.assertValue("registered after the removal", "false");
         run.assertValue("loader collected", "true");
         assertEquals("only the start line\n" + run.diag, 1, run.zorkaLines().size());
     }

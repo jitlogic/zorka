@@ -91,11 +91,13 @@ Every class `AgentMain` uses directly, and every new one:
 | **`AgentResources`** | new | common | `zorka-common`: opens the Agent's own resources, by default through the class; `setSource` sets another source |
 | **`AgentThreadFactory`** | new | common | `zorka-common`, next to `AgentThread`: the one place that constructs an `AgentThread` (§ 3, Removal and leaks) |
 | **`SpanConsumer`** (slot), **`MetricSubscriptions`**, **`TraceTransport`** | new | common | `zorka-core`: the seams of § 3 with Agent types |
+| **`SpanControl`** | new | common | `zorka-core`, package `core.bridge` like `SpanConsumer`: the tracer's side of `span-control` and of the removal of `spans`; `NONE` until `TRACING` implements it |
 | **`MetricRowSource`**, **`MetricRow`** | new | common | `zorka-core`: where `MetricSubscriptions` gets the rows from, one view per subscriber; positions and values in a row. `AgentInstance.getMetricStore` sets the source, `NONE` until `METRICS` fills it |
 | **`ServiceFailures`** | new | common | `zorka-core`, package `core.bridge`: counts and logs the failures of one registration or service (§ 3, Failures) |
 | **`EmbeddedAgent`** | new | embedded | `zorka-embedded`: entry point |
 | **`Bridge`** | new | embedded | `zorka-embedded`: `provide` and `find`, and the constants of both sides; holds only the `ServiceRegistry` |
 | **`ServiceRegistry`**, **`Acceptor`** | new | embedded | `zorka-embedded`, not public: the Agent's services and the registrations of the application's. One `Acceptor` for each kind of service of the application translates its JDK types to the seam |
+| **`SpanService`** | new | embedded | `zorka-embedded`, not public: the `Acceptor` of `spans` and the operations of `span-control`, both for one `SpanControl` |
 | **`EmbeddedConfig`**, **`KeyMapping`** | new | embedded | `zorka-embedded`: defaults and mapping of § 4; the defaults file `embedded.properties` lies next to them |
 | **`LoadedClasses`** | new | embedded | `zorka-embedded`: the pass over loaded classes (§ 5): which are the application's own, their order, the clock. Retransforms through `ClassRetransformer` |
 | **`DeferredRetransformer`** | new | embedded | `zorka-embedded`: the `SpyRetransformer` of the Embedded Agent; collects requests until the pass is done, then passes them and all later ones to `RealSpyRetransformer` (§ 5) |
@@ -334,10 +336,10 @@ Examples:
   `volatile` field of `zorka-core`. The tracer reads that field once per place; without a consumer the cost is this read and a
   null check.
 - Handles are opaque: the Agent only stores the Adapter's link, scope and captured object.
-- **The thread is quiet during the call**: the Agent sets the tracer's `disabled` flag of the thread *and* the re-entry flag of
-  `MainSubmitter`, and restores both. Both are needed: a tracer Probe (`traceReturn`, `LTraceHandler.pop`) sets neither, and a Spy
-  Probe inside the call would otherwise switch the tracer on again when it returns. The same helper wraps the calls from
-  `TraceGroupRules.asyncEnded` and those from `AsyncTable` when an entry expires.
+- **The thread is quiet during the call**: `SpanConsumer` sets the tracer's `disabled` flag of the thread *and* the re-entry flag of
+  `MainSubmitter`, and restores both to what they were. Both are needed: a tracer Probe (`traceReturn`, `LTraceHandler.pop`) sets
+  neither, and a Spy Probe inside the call would otherwise switch the tracer on again when it returns. This holds for every caller,
+  also for `TraceGroupRules.asyncEnded` and for `AsyncTable` when an entry expires; they pass no handler, and the thread's own is taken.
 
 E1 measured the shape (two rows, boxed values, four operations, both `try` blocks, one begin and end):
 
@@ -449,7 +451,8 @@ external zico does not hold up the embedded one. What they have in common is sep
   that is running on another thread: such a call may still arrive just afterwards, and the Adapter answers it with "nothing".
 - The Adapter runs it when its context closes **and** when the context fails to start (`ApplicationFailedEvent`).
 - On removal of `spans` the Agent also drops the Adapter's handles and captured objects in `AsyncTable` and in hand-offs that
-  nobody has resumed. Those on thread stacks go with their frames. Afterwards nothing of the Agent refers to the application's
+  nobody has resumed. Those on thread stacks go with their frames: a frame leaves its scope through the consumer that opened it, also
+  after the removal. Afterwards nothing of the Agent refers to the application's
   loader. Run (E1): the loader is collected after removal, on JDK 21 and 25.
 - **Order at shutdown for `traces`**: Embedded zico removes its service first and closes its Store afterwards. A call that is still
   running may get an exception from the closed Store. The transport looks, before a call and after one that threw, whether the
@@ -476,14 +479,16 @@ external zico does not hold up the embedded one. What they have in common is sep
 ### Failures
 
 - Every call, in both directions, catches `Throwable`: the Agent around the Adapter, a wrapper of `ServiceRegistry` around the
-  Agent's services. The other side gets null or nothing.
+  Agent's services (of `SpanService` for `span-control`). The other side gets null or nothing.
 - The first failure of a service is one message with the stack trace at `WARN`: `The service <name> failed: <exception>. Further
   failures are only counted (BridgeErrors).` All are counted in a new counter `BridgeErrors` of the diagnostics MBean. A service of
   the Agent has one first message for the life of the JVM; each registration and each subscription has its own, so a new one gets a
   new first message. After the removal a failure is neither logged nor counted (`ServiceFailures.close`). The exception is not kept. A failing consumer stays registered: a wrong request must not
   switch off tracing for the next. For `traces` the `BridgeTraceTransport` does this. The answer `false` of `traces` and failures
   after the removal are no failures in this sense.
-- `provide` without a name or a service, and a service that its `Acceptor` cannot use, are failures too: it is not registered.
+- `provide` without a name or a service, and a service that its `Acceptor` cannot use, are failures too: it is not registered. For
+  `spans` that is one that is no `Map` or has no valid `state`. An operation of a wrong type counts as missing and as one failure, a
+  result of `begin` that is no such row as a failure of the call.
 - An `Error` used to end the thread of a `ZorkaAsyncThread` (run: the output was dead for the rest of the JVM). The `Throwable`
   is caught for each item in `processItem`, so the rest of the batch is processed, and around `runCycle()` in `run()`, which
   covers `flush`; not inside `runCycle`, as `TracerTuner` overrides it. Each failure is one line with the name of the output

@@ -152,11 +152,16 @@ final class BridgeFixture extends ExternalResource {
     }
 
     /** @return an {@code AppSide} in a class loader of its own, which finds nothing but the JDK and the test classes */
-    @SuppressWarnings("unchecked")
     static BiFunction<String, Object, Object> newAppSide() throws Exception {
-        URL classes = AppSide.class.getProtectionDomain().getCodeSource().getLocation();
+        return newAppSide(AppSide.class);
+    }
+
+    /** As {@link #newAppSide()}, for a class like {@code AppSide}. */
+    @SuppressWarnings("unchecked")
+    static BiFunction<String, Object, Object> newAppSide(Class<?> side) throws Exception {
+        URL classes = side.getProtectionDomain().getCodeSource().getLocation();
         ClassLoader loader = new URLClassLoader(new URL[] {classes}, null);
-        return (BiFunction<String, Object, Object>) loader.loadClass(AppSide.class.getName())
+        return (BiFunction<String, Object, Object>) loader.loadClass(side.getName())
                 .getConstructor(Class.class).newInstance(Bridge.class);
     }
 

@@ -56,6 +56,31 @@ public class BridgeConstantsUnitTest {
                 new String[] {Bridge.METRIC_CALL, Bridge.METRIC_COUNTER, Bridge.METRIC_GAUGE});
     }
 
+    /** The names of the tracing design § 10, for good. */
+    @Test
+    public void theNamesOfTheSpanOperationsAndStatesDoNotChange() {
+        assertArrayEquals(new String[] {"begin", "enter", "leave", "capture", "inject", "end", "drop"}, new String[] {
+                Bridge.SPAN_OP_BEGIN, Bridge.SPAN_OP_ENTER, Bridge.SPAN_OP_LEAVE, Bridge.SPAN_OP_CAPTURE,
+                Bridge.SPAN_OP_INJECT, Bridge.SPAN_OP_END, Bridge.SPAN_OP_DROP});
+        assertArrayEquals(new String[] {"state", "ACTIVE", "IDS_ONLY"},
+                new String[] {Bridge.SPAN_STATE, Bridge.SPAN_ACTIVE, Bridge.SPAN_IDS_ONLY});
+        assertArrayEquals(new String[] {"ids", "spanGroups"},
+                new String[] {Bridge.SPAN_CONTROL_IDS, Bridge.SPAN_CONTROL_GROUPS});
+    }
+
+    @Test
+    public void theLayoutOfTheSpanRowsDoesNotChange() {
+        assertArrayEquals(new int[] {0, 1, 2, 3, 4}, new int[] {
+                Bridge.SPAN_BEGIN_PARENT, Bridge.SPAN_BEGIN_CAPTURED, Bridge.SPAN_BEGIN_KIND, Bridge.SPAN_BEGIN_START,
+                Bridge.SPAN_BEGIN_HEADER});
+        assertArrayEquals(new int[] {0, 1, 2, 3}, new int[] {
+                Bridge.SPAN_BEGUN_LINK, Bridge.SPAN_BEGUN_TRACE_ID, Bridge.SPAN_BEGUN_PARENT_ID,
+                Bridge.SPAN_BEGUN_SPAN_ID});
+        assertArrayEquals(new int[] {0, 1, 2, 3, 4, 5, 6}, new int[] {
+                Bridge.SPAN_END_LINK, Bridge.SPAN_END_TIME, Bridge.SPAN_END_TYPE, Bridge.SPAN_END_ATTRIBUTES,
+                Bridge.SPAN_END_ERROR_TYPE, Bridge.SPAN_END_ERROR, Bridge.SPAN_END_KEEP});
+    }
+
     private static void read(Class<?> type, List<String> constants, List<String> others) throws IOException {
         try (InputStream in = type.getResourceAsStream(type.getSimpleName() + ".class")) {
             new ClassReader(in).accept(new ClassVisitor(Opcodes.ASM9) {
