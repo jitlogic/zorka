@@ -119,6 +119,8 @@ public class ReflectionCache {
         /** Whether the class is a J2EE {@code Stats}; null until asked. A benign race: every thread finds the same. */
         private volatile Boolean j2eeStats;
         private final ConcurrentHashMap<String, Entry> fields = new ConcurrentHashMap<String, Entry>();
+        /** Entries of {@link #fields} under "." keys; apart, as a miss of a field name may be cached under such a key. */
+        private final ConcurrentHashMap<String, Entry> fieldKeys = new ConcurrentHashMap<String, Entry>();
         private final ConcurrentHashMap<String, Entry> instanceFields = new ConcurrentHashMap<String, Entry>();
         private final ConcurrentHashMap<String, ByArity> methods = new ConcurrentHashMap<String, ByArity>();
     }
@@ -230,6 +232,20 @@ public class ReflectionCache {
         ConcurrentHashMap<String, Entry> known = members.get(clazz).fields;
         Entry e = known.get(name);
         return e != null ? e : publish(known, name, findField(clazz, name, false));
+    }
+
+    /**
+     * {@link #field} by the key of an {@link ObjectInspector} attribute starting with "." (one or two dots, then the
+     * field name): the same entry, so a failure is reported once for the key and the name together.
+     */
+    Entry fieldByKey(Class<?> clazz, String key) {
+        ConcurrentHashMap<String, Entry> known = members.get(clazz).fieldKeys;
+        Entry e = known.get(key);
+        if (e == null) {
+            e = field(clazz, key.substring(key.startsWith("..") ? 2 : 1));
+            known.putIfAbsent(key, e);
+        }
+        return e;
     }
 
     /**

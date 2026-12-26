@@ -142,7 +142,7 @@ public final class ObjectInspector {
 
         if (key instanceof String && key.toString().startsWith(".")) {
             // Explicit field accesses for attributes starting with '.'
-            return fetchFieldVal(cache, obj, key.toString().substring(1), false);
+            return fetchFieldVal(cache, obj, (String) key, false);
         }
 
         if (obj instanceof Throwable && STACK_TRACE_KEY.equals(key)) {
@@ -396,13 +396,12 @@ public final class ObjectInspector {
      * Fetches attribute value by accessing field directly.
      *
      * @param obj      source object
-     * @param name     field name
+     * @param name     field name, or a key starting with "."
      * @param reported whether a warning about this read has been given, so that a failed lookup adds none
      * @return obtained value
      */
     private static Object fetchFieldVal(ReflectionCache cache, Object obj, String name, boolean reported) {
         try {
-            name = name.startsWith(".") ? name.substring(1) : name;
             ReflectionCache.Entry e = fieldEntry(cache, obj.getClass(), name, reported);
             if (!e.usable() && obj instanceof Class) {
                 e = fieldEntry(cache, (Class<?>) obj, name, reported);
@@ -426,6 +425,9 @@ public final class ObjectInspector {
 
     private static ReflectionCache.Entry fieldEntry(ReflectionCache cache, Class<?> clazz, String name,
                                                     boolean reported) {
+        if (name.startsWith(".")) {
+            return cache.fieldByKey(clazz, name);   // a key, never of a property read: nothing reported yet
+        }
         return reported ? cache.fieldOfReportedProperty(clazz, name) : cache.field(clazz, name);
     }
 

@@ -1021,4 +1021,99 @@ public class ObjectInspectorUnitTest extends CommonFixture {
         assertNull(ObjectInspector.getAttr(map, "nosuch"));
     }
 
+
+    public static class DotParent {
+        private String inherited = "from the parent";
+    }
+
+
+    public static class DotChild extends DotParent {
+        private static String shared = "static";
+        private String own = "own";
+    }
+
+
+    @Test
+    public void testDotKeyAnswersAsBefore() {
+        List<String> warnings = new ArrayList<String>();
+        ReflectionCache cache = new ReflectionCache(warnings::add);
+        DotChild obj = new DotChild();
+
+        for (int i = 0; i < 2; i++) {   // the first read and a hit
+            assertEquals("own", ObjectInspector.getAttr(cache, obj, ".own"));
+            assertEquals("own", ObjectInspector.getAttr(cache, obj, "..own"));
+            assertEquals("from the parent", ObjectInspector.getAttr(cache, obj, ".inherited"));
+            assertEquals("static", ObjectInspector.getAttr(cache, obj, ".shared"));
+            assertEquals("static", ObjectInspector.getAttr(cache, DotChild.class, ".shared"));
+            assertNull(ObjectInspector.getAttr(cache, obj, ".absent"));
+            assertNull(ObjectInspector.getAttr(cache, DotChild.class, ".absent"));
+            assertNull(ObjectInspector.getAttr(cache, obj, "."));
+        }
+
+        obj.own = "changed";
+        assertEquals("changed", ObjectInspector.getAttr(cache, obj, ".own"));
+        assertEquals(warnings.toString(), 0, warnings.size());
+    }
+
+
+    @Test
+    public void testDotKeyIsNotMistakenForAFieldName() {
+        ReflectionCache cache = new ReflectionCache(msg -> fail(msg));
+
+        // no field is named ".own": this caches a miss under that very string
+        assertNull(cache.field(DotChild.class, ".own").field());
+
+        assertEquals("own", ObjectInspector.getAttr(cache, new DotChild(), ".own"));
+    }
+
+
+    @Test
+    public void testDotKeyIsLookedUpOncePerClass() {
+        final List<String> lookups = new ArrayList<String>();
+        ReflectionCache cache = new ReflectionCache(msg -> fail(msg)) {
+            @Override
+            public Entry field(Class<?> clazz, String name) {
+                lookups.add(name);
+                return super.field(clazz, name);
+            }
+        };
+        DotChild obj = new DotChild();
+
+        assertEquals("own", ObjectInspector.getAttr(cache, obj, ".own"));
+        assertEquals(Collections.singletonList("own"), lookups);
+
+        lookups.clear();
+        for (int i = 0; i < 1000; i++) {
+            assertEquals("own", ObjectInspector.getAttr(cache, obj, ".own"));
+        }
+        assertEquals(Collections.<String>emptyList(), lookups);
+    }
+
+
+    @Test
+    public void testDotKeyHitsAllocateNothing() {
+        java.lang.management.ThreadMXBean bean = java.lang.management.ManagementFactory.getThreadMXBean();
+        Assume.assumeTrue(bean instanceof com.sun.management.ThreadMXBean);
+        com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) bean;
+        Assume.assumeTrue(threads.isThreadAllocatedMemorySupported() && threads.isThreadAllocatedMemoryEnabled());
+        long id = Thread.currentThread().getId();
+
+        ReflectionCache cache = new ReflectionCache(msg -> fail(msg));
+        DotChild obj = new DotChild();
+        // own, inherited, absent, and a static field of a Class receiver
+        Object[] receivers = { obj, obj, obj, DotChild.class };
+        String[] keys = { ".own", ".inherited", ".absent", ".shared" };
+
+        final int hits = 10000;
+        Object sink = null;
+        for (int i = 0; i < 2 * hits; i++) sink = ObjectInspector.getAttr(cache, receivers[i % 4], keys[i % 4]);
+        for (int kind = 0; kind < keys.length; kind++) {
+            long before = threads.getThreadAllocatedBytes(id);
+            for (int i = 0; i < hits; i++) sink = ObjectInspector.getAttr(cache, receivers[kind], keys[kind]);
+            long allocated = threads.getThreadAllocatedBytes(id) - before;
+            assertTrue(keys[kind] + ": " + allocated + " bytes for " + hits + " hits", allocated < 8L * hits);
+        }
+        assertEquals("static", sink);
+    }
+
 }
