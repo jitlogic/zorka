@@ -435,6 +435,7 @@ Zorka 3.0.0 (unreleased)
 * an output of the agent (traces, metrics, log) goes on after an `Error` thrown for one record, or elsewhere in its
   cycle (its thread ended, and it sent nothing more until the JVM's restart); the record is lost, and an output of
   traces to zico starts a new session with zico;
+* fixed: with every log output off the agent kept all its log messages in memory until the JVM ended; it drops them now;
 * fixed: Modules listed in `modules` lost their Probes on classes loaded before the agent (JDK classes, classes of an
   earlier `-javaagent`), as the agent registered its class transformer only after it had started the Modules;
 

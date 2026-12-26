@@ -220,7 +220,13 @@ public class AgentConfigLayersUnitTest {
     /** Runs initLoggers() and takes its trapper away again; returns what was logged without a log file. */
     private static List<String> initLoggers(AgentConfig config) {
         MemoryTrapper trapper = new MemoryTrapper();
-        ZorkaTrapper old = ZorkaLoggerFactory.getInstance().swapTrapper(trapper);
+        // Not a MemoryTrapper itself: initLoggers() replaces that one when no log output is on.
+        return initLoggers(config, trapper, trapper::trap);
+    }
+
+    /** The same with {@code before} as the trapper that initLoggers() finds; what {@code trapper} holds is returned. */
+    private static List<String> initLoggers(AgentConfig config, MemoryTrapper trapper, ZorkaTrapper before) {
+        ZorkaTrapper old = ZorkaLoggerFactory.getInstance().swapTrapper(before);
         trapper.drain();
         List<MemoryTrapper.TrapperMessage> logged;
         try {
@@ -274,8 +280,10 @@ public class AgentConfigLayersUnitTest {
         PrintStream stdout = System.out;
         ByteArrayOutputStream console = new ByteArrayOutputStream();
         System.setOut(new PrintStream(console, true));
+        // A MemoryTrapper as at the Agent start: the console gets what it holds.
+        MemoryTrapper held = new MemoryTrapper();
         try {
-            initLoggers(config);
+            initLoggers(config, held, held);
         } finally {
             System.setOut(stdout);
         }

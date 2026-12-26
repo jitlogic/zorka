@@ -82,7 +82,8 @@ public class HomelessAgentUnitTest {
     @Before
     public void setUp() throws Exception {
         trapper = new MemoryTrapper();
-        oldTrapper = ZorkaLoggerFactory.getInstance().swapTrapper(trapper);
+        // Not a MemoryTrapper itself: initLoggers() replaces that one when no log output is on.
+        oldTrapper = ZorkaLoggerFactory.getInstance().swapTrapper(trapper::trap);
         trapper.drain();
         zorkaMBeansBefore = zorkaMBeans();
         configErrorsBefore = AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS);
@@ -103,7 +104,7 @@ public class HomelessAgentUnitTest {
                 }
             }
             ZorkaTrapper installed = ZorkaLoggerFactory.getInstance().swapTrapper(oldTrapper);
-            if (installed != trapper && installed instanceof ZorkaService) {
+            if (installed instanceof ZorkaService) {
                 ((ZorkaService) installed).shutdown();
             }
         }

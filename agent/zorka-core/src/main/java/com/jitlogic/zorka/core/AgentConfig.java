@@ -22,6 +22,7 @@ import com.jitlogic.zorka.common.util.*;
 import com.jitlogic.zorka.core.integ.SyslogLib;
 import com.jitlogic.zorka.core.integ.SyslogTrapper;
 import org.slf4j.impl.ConsoleTrapper;
+import org.slf4j.impl.MemoryTrapper;
 import org.slf4j.impl.ZorkaLogLevel;
 import org.slf4j.impl.ZorkaLoggerFactory;
 import org.slf4j.impl.ZorkaTrapper;
@@ -124,6 +125,12 @@ public class AgentConfig extends ZorkaConfig {
 
         if (boolCfg(ZORKA_LOG_CONSOLE_PROP, ZORKA_LOG_CONSOLE_DVAL) || needsConsole) {
             initConsoleTrapper();
+        }
+
+        // No output took over from the trapper that holds the start messages: it would hold every message for good.
+        // Before configure(), which throws on an invalid log level.
+        if (ZorkaLoggerFactory.getInstance().getTrapper() instanceof MemoryTrapper) {
+            ZorkaLoggerFactory.getInstance().swapTrapper((level, tag, msg, e, args) -> { });
         }
 
         // Finish main logger configuration

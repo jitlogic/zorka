@@ -66,7 +66,8 @@ public class LegacyConfigUnitTest extends ZorkaFixture {
     @Before
     public void setUp() {
         trapper = new MemoryTrapper();
-        oldTrapper = ZorkaLoggerFactory.getInstance().swapTrapper(trapper);
+        // Not a MemoryTrapper itself: initLoggers() replaces that one when no log output is on.
+        oldTrapper = ZorkaLoggerFactory.getInstance().swapTrapper(trapper::trap);
         trapper.drain();
         configErrors0 = AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS);
     }

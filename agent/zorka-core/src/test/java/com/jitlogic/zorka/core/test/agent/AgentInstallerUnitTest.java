@@ -65,7 +65,8 @@ public class AgentInstallerUnitTest extends ZorkaFixture {
 
     @Before
     public void clearStatics() {
-        oldTrapper = ZorkaLoggerFactory.getInstance().swapTrapper(trapper);
+        // Not a MemoryTrapper itself: initLoggers() replaces that one when no log output is on.
+        oldTrapper = ZorkaLoggerFactory.getInstance().swapTrapper(trapper::trap);
         trapper.drain(); // takes over what the replaced one held
         oldLookup = SpyClassLookup.INSTANCE;
         MainSubmitter.setSubmitter(null);
