@@ -21,13 +21,17 @@ import java.util.stream.Stream;
 import static org.junit.Assert.*;
 
 /**
- * Every thread of the agent is an {@code AgentThread}: the sources of {@code agent/ * /src/main/java} and
- * {@code shared/ * /src/main/java} hold no {@code new Thread(} and no {@code Executors.new...} without a
- * {@link DaemonThreadFactory}.
+ * Every thread of the agent is an {@code AgentThread} from {@code AgentThreadFactory}: the sources of
+ * {@code agent/ * /src/main/java} and {@code shared/ * /src/main/java} hold no {@code new Thread(}, no
+ * {@code new AgentThread(} outside the factory and no {@code Executors.new...} without a {@link DaemonThreadFactory}.
  */
 public class AgentThreadSourcesUnitTest {
 
     private static final Pattern NEW_THREAD = Pattern.compile("\\bnew\\s+Thread\\s*\\(");
+    private static final Pattern NEW_AGENT_THREAD = Pattern.compile("\\bnew\\s+AgentThread\\s*\\(");
+    /** The one file that constructs an {@code AgentThread}. */
+    private static final String FACTORY =
+        "shared/zorka-common/src/main/java/com/jitlogic/zorka/common/util/AgentThreadFactory.java";
     private static final Pattern EXECUTORS_NEW = Pattern.compile("\\bExecutors\\s*\\.\\s*new\\w+\\s*\\(");
 
     /** Violations of the rule in the given sources (path to source text), as {@code path:line: text}. */
@@ -37,7 +41,11 @@ public class AgentThreadSourcesUnitTest {
             String src = withoutComments(e.getValue());
             Matcher m = NEW_THREAD.matcher(src);
             while (m.find()) {
-                ret.add(e.getKey() + ":" + lineOf(src, m.start()) + ": new Thread( - use AgentThread");
+                ret.add(e.getKey() + ":" + lineOf(src, m.start()) + ": new Thread( - use AgentThreadFactory");
+            }
+            m = NEW_AGENT_THREAD.matcher(src);
+            while (!FACTORY.equals(e.getKey()) && m.find()) {
+                ret.add(e.getKey() + ":" + lineOf(src, m.start()) + ": new AgentThread( - use AgentThreadFactory");
             }
             m = EXECUTORS_NEW.matcher(src);
             while (m.find()) {
@@ -88,12 +96,20 @@ public class AgentThreadSourcesUnitTest {
     @Test
     public void executorsWithoutAgentFactoryAreViolations() {
         assertEquals(1, violations(src("A.java", "class A { Object e = Executors.newFixedThreadPool(4); }")).size());
-        assertEquals(1, violations(src("A.java", "class A { Object e = Executors.newSingleThreadExecutor(r -> new AgentThread(r)); }")).size());
+        assertEquals(1, violations(src("A.java", "class A { Object e = Executors.newSingleThreadExecutor(r -> AgentThreadFactory.newThread(r)); }")).size());
+    }
+
+    @Test
+    public void agentThreadsConstructedOutsideTheFactoryAreViolations() {
+        assertEquals(1, violations(src("A.java", "class A { Thread t = new AgentThread(r); }")).size());
+        assertEquals(1, violations(src("A.java", "class A { Thread t = new AgentThread (\n r, \"n\"); }")).size());
+        assertEquals(1, violations(src("x/AgentThreadFactory.java", "class A { Thread t = new AgentThread(r); }")).size());
+        assertTrue(violations(src(FACTORY, "class AgentThreadFactory { Thread t = new AgentThread(r); }")).isEmpty());
     }
 
     @Test
     public void agentThreadsAndAgentFactoriesAndCommentsAreFine() {
-        assertTrue(violations(src("A.java", "class A { Thread t = new AgentThread(r); }")).isEmpty());
+        assertTrue(violations(src("A.java", "class A { Thread t = AgentThreadFactory.newThread(r); }")).isEmpty());
         assertTrue(violations(src("A.java", "class A { Object e = Executors.newFixedThreadPool(4,\n new DaemonThreadFactory(\"x\")); }")).isEmpty());
         assertTrue(violations(src("A.java", "class A {\n // new Thread(r)\n /* Executors.newCachedThreadPool() */\n /**\n * a plain new Thread(r) is a bug\n */\n}")).isEmpty());
     }
@@ -101,7 +117,7 @@ public class AgentThreadSourcesUnitTest {
     @Test
     public void violationNamesPathAndLine() {
         List<String> v = violations(src("x/B.java", "class B {\n\n void f() { new Thread(r); }\n}"));
-        assertEquals(Collections.singletonList("x/B.java:3: new Thread( - use AgentThread"), v);
+        assertEquals(Collections.singletonList("x/B.java:3: new Thread( - use AgentThreadFactory"), v);
     }
 
     @Test
@@ -120,10 +136,12 @@ public class AgentThreadSourcesUnitTest {
         }
         assertTrue("sources found: " + sources.size(), sources.size() > 100);
         assertTrue(sources.containsKey("agent/zorka-core/src/main/java/com/jitlogic/zorka/core/util/DaemonThreadFactory.java"));
+        assertTrue(sources.containsKey(FACTORY));
 
         List<String> v = violations(sources);
 
-        assertTrue("Threads must be AgentThreads (and Executors need a DaemonThreadFactory):\n" + String.join("\n", v),
+        assertTrue("Threads must come from AgentThreadFactory (and Executors need a DaemonThreadFactory):\n"
+                + String.join("\n", v),
             v.isEmpty());
     }
 

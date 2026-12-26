@@ -22,7 +22,7 @@ import com.jitlogic.zorka.common.http.HttpService;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.stats.MethodCallStatistics;
 import com.jitlogic.zorka.common.stats.ValGetter;
-import com.jitlogic.zorka.common.util.AgentThread;
+import com.jitlogic.zorka.common.util.AgentThreadFactory;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.core.integ.zabbix.*;
 import com.jitlogic.zorka.core.mbeans.AttrGetter;
@@ -706,7 +706,7 @@ public class AgentInstance implements ZorkaService {
         }
         Tracer t = getTracer();
         try {
-            Thread hook = new AgentThread(() -> t.drain(EXIT_FLUSH_MS), "zorka-exit-flush");
+            Thread hook = AgentThreadFactory.newThread(() -> t.drain(EXIT_FLUSH_MS), "zorka-exit-flush");
             addShutdownHook(hook);
             exitHook = hook;
         } catch (IllegalStateException e) {

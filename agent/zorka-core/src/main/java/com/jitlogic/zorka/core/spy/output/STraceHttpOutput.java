@@ -49,45 +49,52 @@ public class STraceHttpOutput extends ZicoOutput {
     @Override
     protected void process(List<SymbolicRecord> obj) {
         for (SymbolicRecord sr : obj) {
-            long rt = retryTime;
-            sessionExpired = false;
-            for (int i = 0; i < retries+1; i++) {
-                STraceBufChunk chunk = (STraceBufChunk) sr;
-                try {
-                    boolean stored = true;
-                    synchronized (scanner) {
-                        CborInput input = new ChunkedCborInput(chunk);
-                        new TraceDataReader(new CborDataReader(input), new TraceDataScanner(visitor, null)).run();
-                        if (writer.position() > 0) {
-                            stored = send(TraceTransport.AGD, writer.getBuf(), writer.position(), 0L, 0L, isClean)
-                                    .result() == TraceTransport.Result.STORED;
-                            if (stored) {
-                                writer.reset();
-                                isClean = false;
+            try {
+                long rt = retryTime;
+                sessionExpired = false;
+                for (int i = 0; i < retries+1; i++) {
+                    STraceBufChunk chunk = (STraceBufChunk) sr;
+                    try {
+                        boolean stored = true;
+                        synchronized (scanner) {
+                            CborInput input = new ChunkedCborInput(chunk);
+                            new TraceDataReader(new CborDataReader(input), new TraceDataScanner(visitor, null)).run();
+                            if (writer.position() > 0) {
+                                stored = send(TraceTransport.AGD, writer.getBuf(), writer.position(), 0L, 0L, isClean)
+                                        .result() == TraceTransport.Result.STORED;
+                                if (stored) {
+                                    writer.reset();
+                                    isClean = false;
+                                }
                             }
                         }
+
+                        if (stored && send(TraceTransport.TRC, chunk.getBuffer(), chunk.getPosition(),
+                                chunk.getTraceId2(), chunk.getTraceId1(), false).result() == TraceTransport.Result.STORED) {
+                            break;
+                        }
+                        resetState();
+                    } catch (Exception e) {
+                        log.error("Error sending trace record: " + e + ". Resetting connection.", e);
+                        resetState();
                     }
 
-                    if (stored && send(TraceTransport.TRC, chunk.getBuffer(), chunk.getPosition(),
-                            chunk.getTraceId2(), chunk.getTraceId1(), false).result() == TraceTransport.Result.STORED) {
-                        break;
+                    try {
+                        log.debug("Will retry (wait=" + rt + ")");
+                        Thread.sleep(rt);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        log.debug("Interrupted while waiting to retry; dropping trace record.");
+                        return;
                     }
-                    resetState();
-                } catch (Exception e) {
-                    log.error("Error sending trace record: " + e + ". Resetting connection.", e);
-                    resetState();
-                }
 
-                try {
-                    log.debug("Will retry (wait=" + rt + ")");
-                    Thread.sleep(rt);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    log.debug("Interrupted while waiting to retry; dropping trace record.");
-                    return;
+                    rt *= retryTimeExp;
                 }
-
-                rt *= retryTimeExp;
+            } catch (Error e) {
+                // The output goes on (see ZorkaAsyncThread), but the Symbols and methods marked as sent may be in the
+                // bytes dropped here: start a new session.
+                resetState();
+                throw e;
             }
         }
     }

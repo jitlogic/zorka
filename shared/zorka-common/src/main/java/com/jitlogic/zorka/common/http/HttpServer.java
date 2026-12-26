@@ -1,6 +1,6 @@
 package com.jitlogic.zorka.common.http;
 
-import com.jitlogic.zorka.common.util.AgentThread;
+import com.jitlogic.zorka.common.util.AgentThreadFactory;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -84,7 +84,7 @@ public class HttpServer implements Runnable {
             try {
                 // Plain, TLS or not: TLS is put on top of each accepted socket, see execute().
                 socket = new ServerSocket(listenPort, 0, InetAddress.getByName(listenAddr));
-                thread = new AgentThread(this);
+                thread = AgentThreadFactory.newThread(this);
                 thread.setName("ZORKA-" + name + "-http");
                 thread.setDaemon(true);
                 running = true;

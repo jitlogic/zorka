@@ -16,7 +16,7 @@
 
 package com.jitlogic.zorka.core.perfmon;
 
-import com.jitlogic.zorka.common.util.AgentThread;
+import com.jitlogic.zorka.common.util.AgentThreadFactory;
 import com.jitlogic.zorka.common.stats.MethodCallStatistic;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -145,7 +145,7 @@ public class HiccupMeter implements Runnable {
 
     public synchronized void start() {
         if (!running) {
-            thread = new AgentThread(this);
+            thread = AgentThreadFactory.newThread(this);
             thread.setDaemon(true);
             thread.setName("ZORKA-hiccup-meter");
             running = true;

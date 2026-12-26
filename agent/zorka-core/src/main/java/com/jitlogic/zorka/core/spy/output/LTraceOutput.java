@@ -216,8 +216,15 @@ public class LTraceOutput extends ZicoOutput {
     @Override
     protected void process(List<SymbolicRecord> obj) {
         for (SymbolicRecord sr : obj) {
-            if (!sendRecord(sr)) {
-                markUnsent(sr);
+            try {
+                if (!sendRecord(sr)) {
+                    markUnsent(sr);
+                }
+            } catch (Error e) {
+                // The output goes on (see ZorkaAsyncThread), but the Symbols and methods marked as sent may be in the
+                // bytes dropped here: start a new session. The record may be stored, so it is not marked as unsent.
+                resetState();
+                throw e;
             }
         }
     }

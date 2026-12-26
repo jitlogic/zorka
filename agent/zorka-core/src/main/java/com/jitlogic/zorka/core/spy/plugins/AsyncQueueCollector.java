@@ -15,7 +15,7 @@
  */
 package com.jitlogic.zorka.core.spy.plugins;
 
-import com.jitlogic.zorka.common.util.AgentThread;
+import com.jitlogic.zorka.common.util.AgentThreadFactory;
 import com.jitlogic.zorka.common.util.BoundedQueue;
 import com.jitlogic.zorka.common.util.ThrowableUtil;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
@@ -163,7 +163,7 @@ public class AsyncQueueCollector implements SpyProcessor, Runnable {
      */
     public synchronized void start() {
         if (thread == null) {
-            thread = new AgentThread(this);
+            thread = AgentThreadFactory.newThread(this);
             thread.setName("ZORKA-collect-queue-processor");
             thread.setDaemon(true);
 

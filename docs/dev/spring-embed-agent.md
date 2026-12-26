@@ -433,14 +433,19 @@ external zico does not hold up the embedded one. What they share today has to be
 - **Agent threads** must not inherit an application's context class loader or, before JDK 24, its access control context. The
   Launcher creates one thread in `agentmain`/`premain`, before any class of the application is on a stack. The Agent starts on it
   (`ZORKA-starter`), and there the factory constructs directly. For all other threads, also an application's thread on which a
-  Module Trigger fires, a second thread constructs (`ZORKA-threads`, the first one `ZORKA-starter` creates). It does nothing else
-  and takes no lock of the Agent, so a request never waits for the end of the start; otherwise a thread that holds the lock of the
-  Module Registry and the start, which needs that lock, could wait for each other (read, not run; test in `AGENT-CORE`). **Every**
-  `new AgentThread` therefore goes through `AgentThreadFactory`, which in the Standalone Agent constructs directly as today. Users
-  now: `DaemonThreadFactory` (all pools and schedulers), `ZorkaAsyncThread`, `AsyncQueueCollector`, `HiccupMeter`, `HttpServer`,
-  `TcpService`, `ZabbixActiveAgent`, `WriteTimeout` and the exit hook of `AgentInstance`. `AgentThreadSourcesUnitTest`, which
-  refuses a plain `new Thread` today, refuses `new AgentThread` outside the factory too. The prototype showed that the start on this
-  thread removes the leaks; threads created later are not proven (heap check after a restart, test in `AGENT-CORE`).
+  Module Trigger fires, a second thread constructs (`ZORKA-threads`, the first one `ZORKA-starter` creates). It only runs the
+  constructor, logs nothing and takes no lock of the Agent, so a request never waits for the end of the start; otherwise a
+  thread that holds the lock of the Module Registry and the start, which needs that lock, could wait for each other
+  (`AgentThreadFactoryLockUnitTest`). **Every** `new AgentThread` therefore goes through `AgentThreadFactory`, which in the
+  Standalone Agent constructs directly, as before; `useConstructingThread()`, called on `ZORKA-starter`, switches to
+  `ZORKA-threads`, and `constructDirectly()` ends it. A caller never waits forever: a failure of the constructor is thrown to it,
+  and a request that `ZORKA-threads` has not taken when it ends is constructed by the caller. An interrupt does not end the wait;
+  the flag is kept. A virtual caller does not park, as on JDK 25 it may miss the wake-up (JDK-8369227), here possibly while it
+  holds the lock of the Module Registry: it waits with `Thread.yield()`. Users: `DaemonThreadFactory` (all pools and
+  schedulers), `ZorkaAsyncThread`, `AsyncQueueCollector`, `HiccupMeter`, `HttpServer`, `TcpService`, `ZabbixActiveAgent`,
+  `WriteTimeout` and the exit hook of `AgentInstance`. `AgentThreadSourcesUnitTest` refuses a plain `new Thread` and a
+  `new AgentThread` outside the factory. The prototype showed that the start on this thread removes the leaks; threads created
+  later are not proven (heap check after a restart, test in `AGENT-CORE`).
 - `StateGaugeSet` holds queued objects strongly until the next collector cycle. That is at most `metrics.interval` and stays.
 
 ### Failures
@@ -451,8 +456,12 @@ external zico does not hold up the embedded one. What they share today has to be
   the diagnostics MBean. A new registration gets a new first message. A failing consumer stays registered: a wrong request must not
   switch off tracing for the next. For `traces` the `BridgeTraceTransport` does this. The answer `false` of `traces` and failures
   after the removal are no failures in this sense.
-- `ZorkaAsyncThread.runCycle` lets an `Error` end its thread today (run: the output is dead for the rest of the JVM). It catches
-  `Throwable`, logs and goes on. This also serves the Standalone Agent, where the same loss exists.
+- An `Error` used to end the thread of a `ZorkaAsyncThread` (run: the output was dead for the rest of the JVM). The `Throwable`
+  is caught for each item in `processItem`, so the rest of the batch is processed, and around `runCycle()` in `run()`, which
+  covers `flush`; not inside `runCycle`, as `TracerTuner` overrides it. Each failure is one line with the name of the output
+  (the Agent's own log counts it in `TrapsDropped`). The outputs to zico also start a new session, as Symbols that they have
+  marked as sent may be in the bytes that are lost. `HttpClient` closes its connection for an `Error` too, or the next record
+  would get the reply of the one before it. This also serves the Standalone Agent, where the same loss existed.
 
 ### Version check
 
@@ -1161,9 +1170,9 @@ Embedded zico has its own limit. The library prints the added size; a test in `P
 | `AgentConfig` | set of expected outputs | tracer and metrics are decided before a bean exists | empty |
 | `ZicoHttpOutput`, `LTraceHttpOutput`, `STraceHttpOutput` | the first two renamed `ZicoOutput` and `LTraceOutput`, as they no longer always use HTTP; sending, its answers and its log lines go to `TraceTransport` and `HttpTraceTransport`, whose answer replaces `CborResendException`; ids shared when told to | the same bytes and rules in memory, without a copy | same bytes, ids, requests, retries, "unsent" marks and messages (only the class names in the log lines follow) |
 | `TraceMarker` | "unsent" per output, set under the marker's lock; ids for encoders | two outputs to zico | one output to zico: "unsent" as today, the ids are never set |
-| `ZorkaAsyncThread` | survives an `Error` | an `Error` of a consumer ends the output today | **improves**: the output survives there too |
+| `ZorkaAsyncThread` | survives an `Error`, from an item, `flush` or the cycle (§ 3, Failures); `LTraceOutput` and `STraceHttpOutput` then start a new session | an `Error` of a consumer must not end the output | **improves**: the output survives there too |
 | `ZorkaAsyncThread` | takes an item only when one is there and data can be taken; `drain` asks for the latter too | records that wait for a consumer must not hold up the exit | always yes: same |
-| `DaemonThreadFactory` and all direct users of `new AgentThread` (§ 3, Removal and leaks) | through `AgentThreadFactory` | leaks of application loaders | constructs directly, as today |
+| `DaemonThreadFactory` and all other places that construct an `AgentThread` (§ 3, Removal and leaks) | through `AgentThreadFactory` | leaks of application loaders | constructs directly, as today |
 | `MetricStore`, `MetricCollector`, `MetricsModule`, `InitModule` | subscriptions, metrics without a native output | `spring-embed-metrics.md` § 8 | no subscriber: same |
 | `TracerModule` | expected outputs, trace points only, in-memory output | on only with an output | reads the same keys as today |
 | `HttpModule`, `ZtxMatcherSet` | further fixed exclusions from the embedded entry | own pages and classes of Embedded zico, whatever the application configures | none are added |

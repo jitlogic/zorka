@@ -185,7 +185,7 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
                 try {
                     open();
                     if (qlen > 0) {
-                        thread = new AgentThread(this);
+                        thread = AgentThreadFactory.newThread(this);
                         thread.setName(name);
                         thread.setDaemon(true);
                         running.set(true);
@@ -216,7 +216,12 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
     public void run() {
         init();
         while (running.get()) {
-            runCycle();
+            try {
+                runCycle();
+            } catch (Throwable e) {
+                // Here and not in runCycle(), which subclasses override.
+                cycleFailed("Error in processing cycle [" + name + "]", e);
+            }
 
             try {
                 pause();
@@ -337,31 +342,42 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
 
 
     /**
-     * Processes items taken from the submit queue. A {@link RuntimeException} thrown from here loses only the item
-     * it was called for: the thread logs it and goes on with the next item.
+     * Processes items taken from the submit queue. A {@link RuntimeException} or an {@link Error} thrown from here
+     * loses only the item it was called for: the thread logs it and goes on with the next item.
      *
      * @param obj items to process
      */
     protected abstract void process(List<T> obj);
 
     /**
-     * Processes one item, guarding it against a {@link RuntimeException} from {@link #process}. The failure is logged
-     * once with the output name. When this output is the agent's own log, a line would be submitted back to this
-     * same queue and fail again: the lost item is counted in {@code TRAPS_DROPPED} instead.
+     * Processes one item, guarding the thread and the items behind it against anything {@link #process} throws.
      *
      * @param item item to process
      */
     private void processItem(T item) {
         try {
             process(Collections.singletonList(item));
-        } catch (RuntimeException e) {
+        } catch (Throwable e) {
+            cycleFailed("Error processing item [" + name + "]", e);
+        }
+    }
+
+    /**
+     * Logs a failure of the processing thread once, with the output name, and never throws: the thread goes on. When
+     * this output is the agent's own log, a line would be submitted back to this same queue and fail again: the
+     * failure is counted in {@code TRAPS_DROPPED} instead.
+     */
+    private void cycleFailed(String message, Throwable e) {
+        try {
             if (ZorkaLoggerFactory.getInstance().getTrapper() == this) {
                 AgentDiagnostics.inc(AgentDiagnostics.TRAPS_DROPPED);
             } else if (log.isDebugEnabled()) {
-                log.warn("Error processing item [" + name + "]", e);
+                log.warn(message, e);
             } else {
-                log.warn("Error processing item [" + name + "]: " + ThrowableUtil.text(e));
+                log.warn(message + ": " + ThrowableUtil.text(e));
             }
+        } catch (Throwable ignored) {
+            // Logging can fail too, e.g. after an OutOfMemoryError; there is nowhere left to say so.
         }
     }
 

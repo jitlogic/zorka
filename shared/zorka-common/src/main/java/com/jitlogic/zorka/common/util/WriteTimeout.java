@@ -107,7 +107,7 @@ public final class WriteTimeout {
 
         private static ScheduledThreadPoolExecutor create() {
             ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(1, task -> {
-                AgentThread thread = new AgentThread(task, "ZORKA-write-timeout");
+                AgentThread thread = AgentThreadFactory.newThread(task, "ZORKA-write-timeout");
                 thread.setDaemon(true);
                 thread.setPriority(Thread.NORM_PRIORITY);
                 return thread;

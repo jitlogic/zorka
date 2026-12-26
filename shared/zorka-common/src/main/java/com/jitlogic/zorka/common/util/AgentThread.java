@@ -19,7 +19,8 @@ package com.jitlogic.zorka.common.util;
 /**
  * A thread owned by the agent: output senders, HTTP services, schedulers and their pools. The tracer ignores calls
  * made on it (see {@code MainSubmitter}), so the agent's own traffic is never traced. Every thread created by agent
- * code is one; a plain {@code new Thread} in agent code is a bug (a unit test scans the sources).
+ * code is one, constructed by {@link AgentThreadFactory}; a plain {@code new Thread} or {@code new AgentThread}
+ * in agent code is a bug (a unit test scans the sources).
  */
 public class AgentThread extends Thread {
 

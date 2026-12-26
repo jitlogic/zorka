@@ -17,7 +17,7 @@
 
 package com.jitlogic.zorka.core.integ;
 
-import com.jitlogic.zorka.common.util.AgentThread;
+import com.jitlogic.zorka.common.util.AgentThreadFactory;
 import com.jitlogic.zorka.common.ZorkaService;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.util.TlsContextBuilder;
@@ -174,7 +174,7 @@ public class TcpService implements Runnable, ZorkaService {
                 // Plain, TLS or not: TLS is put on top of each accepted socket, see execute().
                 socket = new ServerSocket(listenPort, 0, listenAddr);
                 running = true;
-                thread = new AgentThread(this);
+                thread = AgentThreadFactory.newThread(this);
                 thread.setName("ZORKA-" + prefix + "-main");
                 thread.setDaemon(true);
                 thread.start();

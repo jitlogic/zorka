@@ -19,7 +19,7 @@
 package com.jitlogic.zorka.core.integ.zabbix;
 
 
-import com.jitlogic.zorka.common.util.AgentThread;
+import com.jitlogic.zorka.common.util.AgentThreadFactory;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
@@ -358,7 +358,7 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 
 		if (!running) {
 			running = true;
-			thread = new AgentThread(this);
+			thread = AgentThreadFactory.newThread(this);
 			thread.setName("ZORKA-" + prefix + "-main");
 			thread.setDaemon(true);
 			thread.start();

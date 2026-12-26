@@ -108,6 +108,9 @@ public class HttpClient implements HttpHandler, Closeable {
      * the request, as a server that stops reading blocks the write: the connection is closed then, and the request is
      * not sent again either. A failed connect ends the call at once.
      * <p/>
+     * An {@code Error} is passed on as it is, without another attempt. The connection is closed then too: it may hold
+     * half a request, or a response that the next call would take for its own.
+     * <p/>
      * {@link HttpMessage#getSends()} of the request tells how many attempts wrote it, or began to.
      *
      * @throws HttpException if the server cannot be connected to, or if the call ends without a complete response
@@ -139,15 +142,24 @@ public class HttpClient implements HttpHandler, Closeable {
                 return msg;
             } catch (Exception e1) {
                 e = e1;
-                // TCP first: closing a TLS socket writes to it, which blocks while the server does not read.
-                ZorkaUtil.close(tcp);
-                close();
+                abort();
                 // In both cases the server has, or may have, handled the request.
                 if (input != null && input.started || isTimeout(e1)) break;
+            } catch (Error error) {
+                abort();
+                throw error;
             }
         }
 
         throw new HttpException("Error executing HTTP call", e);
+    }
+
+
+    /** Closes the connection of a failed call. */
+    private void abort() {
+        // TCP first: closing a TLS socket writes to it, which blocks while the server does not read.
+        ZorkaUtil.close(tcp);
+        close();
     }
 
 

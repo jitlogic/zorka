@@ -17,7 +17,10 @@ import static org.junit.Assert.assertTrue;
 /** {@link ZorkaAsyncThread#drain} waits for what was queued before it, and for no longer than it is told. */
 public class ZorkaAsyncThreadDrainUnitTest {
 
-    /** Takes {@code millis} for each item; {@code bad} throws, {@code block} waits until the test ends. */
+    /**
+     * Takes {@code millis} for each item; {@code bad} throws an exception, {@code error} an {@code Error},
+     * {@code block} waits until the test ends.
+     */
     private static class Out extends ZorkaAsyncThread<String> {
         final List<String> processed = new CopyOnWriteArrayList<String>();
         final CountDownLatch entered = new CountDownLatch(1);
@@ -43,6 +46,9 @@ public class ZorkaAsyncThreadDrainUnitTest {
             }
             if (items.contains("bad")) {
                 throw new IllegalStateException("bad item");
+            }
+            if (items.contains("error")) {
+                throw new NoClassDefFoundError("bad item");
             }
             processed.addAll(items);
         }
@@ -195,6 +201,20 @@ public class ZorkaAsyncThreadDrainUnitTest {
         assertTrue(drain(5000) < 3000);
 
         assertEquals(Arrays.asList("a", "b"), out.processed);
+    }
+
+    @Test(timeout = 10000)
+    public void afterAnErrorInABatchTheOtherItemsAreDone() {
+        out = new Out(0, 4, 0);
+        for (String item : new String[]{"a", "error", "b", "c"}) {
+            assertTrue(out.submit(item));
+        }
+        out.start();
+
+        assertTrue(drain(5000) < 3000);
+
+        assertEquals(Arrays.asList("a", "b", "c"), out.processed);
+        assertEquals(3, out.flushed);
     }
 
     /** A steady stream of items does not hold it: it ends with those that were there. */
