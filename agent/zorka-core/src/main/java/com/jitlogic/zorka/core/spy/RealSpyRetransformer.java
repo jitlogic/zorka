@@ -20,6 +20,7 @@ import com.jitlogic.zorka.core.util.DaemonThreadFactory;
 import com.jitlogic.zorka.core.AgentConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.event.Level;
 
 import java.lang.instrument.Instrumentation;
 import java.util.ArrayList;
@@ -37,15 +38,21 @@ public class RealSpyRetransformer implements SpyRetransformer {
 
     private Instrumentation instrumentation;
 
+    private final ClassRetransformer classRetransformer;
+
     private boolean matchMethods;
 
     private final Executor executor = Executors.newSingleThreadExecutor(new DaemonThreadFactory("ZORKA-retransform"));
+
+    /** Wait after each retransformed class. */
+    private static final long WAIT_MS = 100;
 
     /** How long a transformed class may take to be listed as loaded, that is for its define to end. */
     private static final long DEFINE_WAIT_NANOS = TimeUnit.SECONDS.toNanos(10);
 
     public RealSpyRetransformer(Instrumentation instrumentation, AgentConfig config) {
         this.instrumentation = instrumentation;
+        this.classRetransformer = new ClassRetransformer(instrumentation, log);
         matchMethods = config.boolCfg("zorka.retransform.match.methods", false);
         log.info("Enabling spy retransformer. Full online reconfiguration should be possible.");
     }
@@ -70,22 +77,7 @@ public class RealSpyRetransformer implements SpyRetransformer {
             }
         }
         
-        final List<Class<?>> classes = new ArrayList<Class<?>>();
-
-        for (Class<?> clazz : instrumentation.getAllLoadedClasses()) {
-
-            if (clazz.isInterface() || clazz.isAnnotation()) {
-                continue;
-            }
-
-            boolean oldMatch = oldSet != null && oldSet.classMatch(clazz, matchMethods);
-            boolean newMatch = newSet.classMatch(clazz, matchMethods);
-            if (isSdef ? (oldMatch || newMatch) : (oldMatch != newMatch)) {
-                if (instrumentation.isModifiableClass(clazz)) {
-                    classes.add(clazz);
-                }
-            }
-        }
+        List<Class<?>> classes = classRetransformer.select(oldSet, newSet, isSdef, matchMethods);
 
         if (classes.size() > 0) {
             retransform(classes);
@@ -97,30 +89,11 @@ public class RealSpyRetransformer implements SpyRetransformer {
         return false;
     }
 
-    private void retransform(final List<Class<?>> classes) {
-        Runnable r = new Runnable() {
-            @Override
-            public void run() {
-                Class[] cc = new Class[1];
-
-                for (Class c : classes) {
-                    if (log.isTraceEnabled()) {
-                        log.trace("Retransforming class: " + c.getName());
-                    }
-                    cc[0] = c;
-                    try {
-                        instrumentation.retransformClasses(cc);
-                        Thread.sleep(100);
-                    } catch (Throwable e) {
-                        log.error("Error when trying to retransform class:" + c.getName(), e);
-                    }
-                }
-
-                log.info("Finished retransforming classes.");
-            }
-        };
-
-        executor.execute(r);
+    private void retransform(List<Class<?>> classes) {
+        executor.execute(() -> {
+            classRetransformer.retransform(classes, 1, WAIT_MS, Level.ERROR);
+            log.info("Finished retransforming classes.");
+        });
     }
 
     @Override
@@ -155,7 +128,7 @@ public class RealSpyRetransformer implements SpyRetransformer {
                 for (Class<?> clazz : instrumentation.getAllLoadedClasses()) {
                     if (names.contains(clazz.getName())) {
                         loaded.add(clazz.getName());
-                        if (!clazz.isInterface() && instrumentation.isModifiableClass(clazz) && filter.test(clazz)) {
+                        if (classRetransformer.canRetransform(clazz) && filter.test(clazz)) {
                             classes.add(clazz);
                         }
                     }

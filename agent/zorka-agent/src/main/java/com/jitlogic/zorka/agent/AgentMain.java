@@ -19,11 +19,10 @@ package com.jitlogic.zorka.agent;
 
 import com.jitlogic.zorka.common.util.ZorkaUtil;
 import com.jitlogic.zorka.core.AgentConfig;
+import com.jitlogic.zorka.core.AgentInstaller;
 import com.jitlogic.zorka.core.AgentInstance;
 import com.jitlogic.zorka.core.ZorkaControl;
-import com.jitlogic.zorka.core.spy.MainSubmitter;
 import com.jitlogic.zorka.core.spy.RealSpyRetransformer;
-import com.jitlogic.zorka.core.spy.SpyClassLookup;
 import com.jitlogic.zorka.instrument.BuiltinModules;
 
 import java.io.File;
@@ -72,28 +71,9 @@ public class AgentMain {
 
         AgentConfig config = new AgentConfig(ZorkaUtil.path(home));
 
-        if (config.boolCfg("spy.reflection.enabled", false)) {
-            SpyClassLookup.INSTANCE = new SpyClassLookup();
-        } else {
-            SpyClassLookup.INSTANCE = new SpyClassLookup(instrumentation);
-        }
-
-        AgentInstance instance = new AgentInstance(config, new RealSpyRetransformer(instrumentation, config),
-                Collections.singletonList(BuiltinModules.catalog()));
-
-        config.initLoggers();
-
-        // Before the Modules start: a definition they add retransforms the matching classes that are loaded already,
-        // which does nothing until the transformer is registered.
-        if (config.boolCfg("spy", true)) {
-            JdkModuleOpener.open(instrumentation, System.out, JdkModuleOpener.PACKAGES);
-            MainSubmitter.setSubmitter(instance.getSubmitter());
-            MainSubmitter.setTracer(instance.getTracer());
-            // Last: no woven class runs without submitter and tracer.
-            instrumentation.addTransformer(instance.getClassTransformer(), true);
-        }
-
-        instance.startModules();
+        AgentInstance instance = AgentInstaller.install(instrumentation, config,
+                Collections.singletonList(BuiltinModules.catalog()), new RealSpyRetransformer(instrumentation, config),
+                System.out::println, null);
 
         instance.getMBeanServerRegistry().registerZorkaControl(
                 new ZorkaControl("java", "zorka:type=ZorkaControl,name=ZorkaControl", instance));

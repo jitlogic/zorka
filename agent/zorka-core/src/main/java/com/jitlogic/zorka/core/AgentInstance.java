@@ -830,9 +830,7 @@ public class AgentInstance implements ZorkaService {
         if (config.boolCfg(MODULES_AUTO_PROP, MODULES_AUTO_DVAL)) {
             Class[] allLoadedClasses = getRetransformer().getAllLoadedClasses();
             log.info("Probing for Module Triggers ({} classes to be probed).", allLoadedClasses.length);
-            for (Class c : allLoadedClasses) {
-                moduleManager.probe(c.getName());
-            }
+            moduleManager.replayTriggers(allLoadedClasses);
         }
 
         PatternMatcherSet newSet = getTracer().getMatcherSet().getPatternMatcherSet();

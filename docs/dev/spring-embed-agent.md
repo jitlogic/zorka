@@ -82,13 +82,13 @@ Every class `AgentMain` uses directly, and every new one:
 | `SpyClassLookup` | `zorka-core` | common | unchanged |
 | `BuiltinModules` | `zorka-instrument` | common | unchanged |
 | `SpyClassTransformer`, `DispatchingSubmitter`, `Tracer`, `MBeanServerRegistry` (through `AgentInstance`) | `zorka-core` | common | `zorka-core` |
-| **`AgentInstaller`** | new | common | `zorka-core`: takes `Instrumentation`, `AgentConfig`, catalogs, the `SpyRetransformer` and an optional step after the Modules; returns the `AgentInstance` |
-| **`ClassRetransformer`** | split from `RealSpyRetransformer` | common | `zorka-core`: which loaded classes can be changed, and retransforming a list of them in blocks |
+| **`AgentInstaller`** | new | common | `zorka-core`: takes `Instrumentation`, `AgentConfig`, catalogs, the `SpyRetransformer`, the sink of `JdkModuleOpener` and an optional step after the Modules; returns the `AgentInstance` |
+| **`ClassRetransformer`** | split from `RealSpyRetransformer` | common | `zorka-core`: which loaded classes can be changed, and retransforming a list of them in blocks; logs with the logger of its user |
 | `ZicoOutput` | `ZicoHttpOutput` | common | `zorka-core`, renamed: queue, session, retries and their settings for both tracers; sends through a `TraceTransport` |
 | `LTraceOutput` | `LTraceHttpOutput` | common | `zorka-core`, renamed: still the one output of the Local Tracer, with its encoder; works with either transport |
 | `STraceHttpOutput` | `zorka-core` | common | stays, below `ZicoOutput`; its resend loop reads the answers of the transport |
 | **`HttpTraceTransport`** | split from `ZicoHttpOutput` | common | `zorka-core`: the HTTP request, its answers and the log lines about them |
-| **`AgentResources`** | new | common | `zorka-common`: opens the Agent's own resources, by default through the class as today |
+| **`AgentResources`** | new | common | `zorka-common`: opens the Agent's own resources, by default through the class; `setSource` sets another source |
 | **`AgentThreadFactory`** | new | common | `zorka-common`, next to `AgentThread`: the one place that constructs an `AgentThread` (§ 3, Removal and leaks) |
 | **`SpanConsumer`** (slot), **`MetricSubscriptions`**, **`TraceTransport`** | new | common | `zorka-core`: the seams of § 3 with Agent types |
 | **`EmbeddedAgent`** | new | embedded | `zorka-embedded`: entry point |
@@ -120,8 +120,8 @@ What both Agents do, and where the single copy lives:
 | Default values | the bundled `zorka.properties` and the constants of `AgentConfigProps` | – | `embedded.properties`: only values that differ (§ 4, Defaults) | a changed default reaches both |
 | Names of the keys on the closed list | `AgentConfigProps`, where a constant exists | – | `KeyMapping` refers to the constants; other names are literals there, kept complete by the unit test | Modules cannot use `AgentConfigProps`, so some names exist only where they are read |
 | Log outputs and check of log levels | `AgentConfig.initLoggers`, `ConsoleTrapper`, `FileTrapper`; `ZorkaLogLevel` knows the valid names | – | `KeyMapping` asks `ZorkaLogLevel` and has no list of its own | the embedded defaults select the output, no code does |
-| Selecting loaded classes and retransforming them | `ClassRetransformer`, `zorka-core` | – | `LoadedClasses`: own classes and the clock | `RealSpyRetransformer` and the pass use it with other block sizes, waits and log levels: one class, 100 ms and `ERROR` for today's requests; 250 classes, no wait and `DEBUG` for the pass |
-| Replay of Module Triggers | method of `ModuleManager` | – | – | `AgentInstance.reload()` and `LoadedClasses` call it |
+| Selecting loaded classes and retransforming them | `ClassRetransformer`, `zorka-core` | – | `LoadedClasses`: own classes (it asks only `canRetransform`) and the clock | `RealSpyRetransformer` and the pass use it with other block sizes, waits and log levels: one class, 100 ms and `ERROR` for today's requests; 250 classes, no wait and `DEBUG` for the pass |
+| Replay of Module Triggers | `ModuleManager.replayTriggers` | – | – | `AgentInstance.reload()` and `LoadedClasses` call it |
 | Sending traces: queue, session, retries and their settings, encoding | `ZicoOutput`, `LTraceOutput`, `zorka-core` | – | `BridgeTraceTransport` | see "Trace encoding" below |
 | HTTP to zico | `HttpTraceTransport`, `zorka-core` | – | – | both Agents can send to an external zico; the Streaming Tracer's output uses it too |
 | Agent threads | `AgentThreadFactory`, `zorka-common` | constructs directly | constructs on `ZORKA-starter` or `ZORKA-threads` | § 3, Removal and leaks |
@@ -211,9 +211,10 @@ Embedded zico, or one beside today's hierarchy: it would repeat the queue, sessi
 
   **Rejected.** Another `HttpHandler` instead of a new interface: ids and session would be written into headers and parsed again,
   and it cannot say that it takes no data now.
-- **Resources**: `ZorkaConfig` and `ZtxMatcherSet` open files of the Agent's jar with `Class.getResourceAsStream`. For a class of
-  the bootstrap loader this looks only on the system class path. They use `AgentResources` instead, which in the Embedded Agent
-  reads from the `JarFile` the Launcher holds open. This is what keeps the Runtime off the application's class path (§ 6, run).
+- **Resources**: `ZorkaConfig` and `ZtxMatcherSet` opened files of the Agent's jar with `Class.getResourceAsStream`. For a class
+  of the bootstrap loader this looks only on the system class path. They now call `AgentResources.open`, whose default does the
+  same; the Embedded Agent sets a source (`setSource`) that reads from the `JarFile` the Launcher holds open. This is what keeps
+  the Runtime off the application's class path (§ 6, run).
 
 ### Classes with the same name
 
@@ -795,8 +796,8 @@ setting for it.
 **Reason.** Modules request a retransformation for every definition they add. Requests made before the transformer is registered
 do nothing, so Modules in `modules` would lose their Probes on classes that are loaded already: JDK classes, classes of an earlier
 `-javaagent`, and in the Embedded Agent much of the application. Submitter and tracer are set before the transformer is registered,
-so no woven class runs without them. `AgentMain` has had this order since `009-SPRING-EMBED/STANDALONE-MODULE-DEFS`; before, it
-started the Modules first (found in the prototype).
+so no woven class runs without them. The Standalone Agent has had this order since `009-SPRING-EMBED/STANDALONE-MODULE-DEFS`;
+before, it started the Modules first (found in the prototype).
 
 **Requests during the pass.** `AgentInstance`, `SpyClassTransformer`, `SpyLib` and `TracerTuner` keep the `SpyRetransformer` they
 were constructed with. So the object is never exchanged; `DeferredRetransformer` changes its behavior instead:
@@ -1151,7 +1152,7 @@ Embedded zico has its own limit. The library prints the added size; a test in `P
 | `AgentMain`, `JdkModuleOpener` | rest goes to `AgentInstaller`; sink for prints | second entry | same order, same prints |
 | `AgentConfig`, `ZorkaConfig` | layers, no home directory, log file in `zorka.log.dir` (embedded only), literal values, names in messages; legacy parts out | configuration from Spring | has one layer and a home directory: same results |
 | `ZorkaConfig`, `ZtxMatcherSet` | resources through `AgentResources` | Runtime off the class path | default source is the class, as today |
-| `ModuleManager` | replay of Triggers as a method of its own | exists only inside `reload()` | `reload()` calls it |
+| `ModuleManager` | replay of Triggers as a method of its own, `replayTriggers` | existed only inside `reload()` | `reload()` calls it |
 | `RealSpyRetransformer` | selecting and retransforming move to `ClassRetransformer`; blocks for the rest of the pass | one class per 100 ms is too slow; the pass needs the same code | requests as today: blocks of one class, 100 ms |
 | `SpyClassTransformer` | original class files for early classes | annotations are missing in the JVM's bytes | no early classes, no change |
 | `LTraceHandler`, `LTracer`, `TraceGroupRules`, `AsyncTable`, `HandOff` and the processors of tracing § 11 | read the `SpanConsumer` slot; quiet thread | tracing payloads | one volatile read per Span and place. Hot path: `AGENT-CORE` shows the cost |

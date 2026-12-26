@@ -122,7 +122,7 @@ public class ZorkaConfig {
         InputStream is = null;
 
         try {
-            is = ZorkaConfig.class.getResourceAsStream(path);
+            is = AgentResources.open(path);
             props.load(is);
             is.close();
         } catch (IOException e) {

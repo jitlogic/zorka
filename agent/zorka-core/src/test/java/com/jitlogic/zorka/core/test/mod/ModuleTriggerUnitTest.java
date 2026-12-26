@@ -160,4 +160,21 @@ public class ModuleTriggerUnitTest extends ZorkaFixture {
         assertNull(registry().get("cyc1"));
         assertNull(registry().get("cyc2"));
     }
+
+    @Test
+    public void replayCreatesTheModulesTriggeredByLoadedClasses() throws Exception {
+        agentInstance.getModuleManager().replayTriggers(new Class<?>[] {String.class, getClass()});
+        assertEquals(Collections.emptyList(), registry().ids());
+
+        agentInstance.getModuleManager().replayTriggers(new Class<?>[] {String.class, Class.forName(TPROBE1)});
+        assertEquals(Collections.singletonList("trig"), registry().ids());
+    }
+
+    @Test
+    public void replayWithModulesAutoOffCreatesNothing() throws Exception {
+        configProperties.setProperty("modules.auto", "no");
+        rebuild();
+        agentInstance.getModuleManager().replayTriggers(new Class<?>[] {Class.forName(TPROBE1)});
+        assertEquals(Collections.emptyList(), registry().ids());
+    }
 }

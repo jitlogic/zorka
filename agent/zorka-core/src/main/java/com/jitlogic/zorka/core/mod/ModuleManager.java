@@ -129,4 +129,13 @@ public class ModuleManager {
             r.probe(className);
         }
     }
+
+    /**
+     * Fires the Module Triggers of classes that are loaded already, as if each was being loaded now.
+     */
+    public void replayTriggers(Class<?>[] loaded) {
+        for (Class<?> c : loaded) {
+            probe(c.getName());
+        }
+    }
 }

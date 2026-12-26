@@ -18,6 +18,7 @@ package com.jitlogic.zorka.core.spy.tuner;
 
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
 import com.jitlogic.zorka.common.tracedata.SymbolicMethod;
+import com.jitlogic.zorka.common.util.AgentResources;
 import com.jitlogic.zorka.core.spy.PatternMatcherSet;
 import com.jitlogic.zorka.core.spy.SpyMatcher;
 import com.jitlogic.zorka.core.spy.SpyMatcherSet;
@@ -176,7 +177,7 @@ public class ZtxMatcherSet implements SpyMatcherSet {
     }
 
     private synchronized void scanZtxClasspath() {
-        InputStream is = getClass().getResourceAsStream("/com/jitlogic/zorka/ztx/pkgs.lst");
+        InputStream is = AgentResources.open("/com/jitlogic/zorka/ztx/pkgs.lst");
 
         if (is != null) {
             try {
@@ -208,7 +209,7 @@ public class ZtxMatcherSet implements SpyMatcherSet {
                 is = new FileInputStream(path.substring(5));
                 reader.read(is);
             } else if (path.startsWith("classpath:")) {
-                is = getClass().getResourceAsStream(path.substring(10));
+                is = AgentResources.open(path.substring(10));
                 if (is != null) {
                     reader.read(is);
                 } else {

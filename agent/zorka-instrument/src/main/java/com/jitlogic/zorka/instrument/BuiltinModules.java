@@ -85,7 +85,7 @@ import com.jitlogic.zorka.instrument.spring.startup.SpringStartupModule;
 import com.jitlogic.zorka.instrument.spring.task.TaskModule;
 
 /**
- * Catalog of the Modules built into the agent. {@code AgentMain} passes it to {@code AgentInstance}.
+ * Catalog of the Modules built into the agent. {@code AgentMain} passes it to {@code AgentInstaller}.
  *
  * <p>An entry is one line, sorted by id: {@code ModuleCatalog.entry("<id>", "<Module class FQN>",
  * ctx -> new X(ctx), "<trigger>"...)}. The factory is a lambda (not {@code X::new}) so that {@code X} loads only

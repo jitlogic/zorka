@@ -15,7 +15,7 @@
  * along with this software. If not, see <http://www.gnu.org/licenses/>.
  */
 
-package com.jitlogic.zorka.agent;
+package com.jitlogic.zorka.core;
 
 import org.junit.Test;
 
@@ -63,7 +63,7 @@ public class JdkModuleOpenerUnitTest {
 
     @Test
     public void opensBothPackagesToTheAgentsModuleWithOneLineEach() throws Exception {
-        JdkModuleOpener.open(inst(null), new PrintStream(out, true), JdkModuleOpener.PACKAGES);
+        JdkModuleOpener.open(inst(null), new PrintStream(out, true)::println, JdkModuleOpener.PACKAGES);
 
         assertEquals(2, calls.size());
         Object agent = module(JdkModuleOpener.class);
@@ -81,7 +81,7 @@ public class JdkModuleOpenerUnitTest {
 
     @Test
     public void anAbsentModuleGivesNoCallAndNoLine() {
-        JdkModuleOpener.open(inst(null), new PrintStream(out, true), new String[][]{{"no.such.module", "x.y"}});
+        JdkModuleOpener.open(inst(null), new PrintStream(out, true)::println, new String[][]{{"no.such.module", "x.y"}});
 
         assertTrue(calls.isEmpty());
         assertEquals(0, lines().length);
@@ -89,7 +89,7 @@ public class JdkModuleOpenerUnitTest {
 
     @Test
     public void aFailureGivesOneLinePerPackageAndNoException() {
-        JdkModuleOpener.open(inst(new IllegalArgumentException("not modifiable")), new PrintStream(out, true),
+        JdkModuleOpener.open(inst(new IllegalArgumentException("not modifiable")), new PrintStream(out, true)::println,
             new String[][]{{"java.base", "java.net"}});
 
         assertEquals(1, calls.size());
