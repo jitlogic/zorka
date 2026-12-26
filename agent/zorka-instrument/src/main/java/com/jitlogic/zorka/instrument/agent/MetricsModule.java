@@ -24,6 +24,7 @@ import com.jitlogic.zorka.api.TaskHandle;
 import com.jitlogic.zorka.common.http.HttpService;
 import com.jitlogic.zorka.common.http.HttpTextOutput;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
+import com.jitlogic.zorka.core.AgentConfig;
 import com.jitlogic.zorka.core.AgentInstance;
 import com.jitlogic.zorka.core.ZorkaLib;
 import com.jitlogic.zorka.core.integ.HttpTextEndpoint;
@@ -51,12 +52,15 @@ import java.util.Set;
  * Metrics (Module {@code metrics}): declared metrics (the JVM's among them, see {@link JvmMetrics}) and the Zorka
  * statistics scanned from JMX, pushed to InfluxDB, OpenTSDB, Graphite or a Prometheus push gateway, or published for
  * Prometheus at {@code /metrics} of the agent's HTTP service. Runs when {@code metrics} is on (default: when any of
- * those outputs is on); then the agent's collector of declared metrics exports them (as OTel-named samples) to the
- * same outputs.
+ * those outputs is on, or when the application of an Embedded Agent expects metrics); then the agent's collector of
+ * declared metrics exports them (as OTel-named samples) to the same outputs. For an application that expects metrics,
+ * without such an output, it only declares the JVM metrics.
  */
 public class MetricsModule extends AgentModule {
 
     private final List<TaskHandle> tasks = new ArrayList<TaskHandle>();
+
+    private final List<String> outputNames = new ArrayList<String>();
 
     public MetricsModule(ModuleContext ctx) {
         super(ctx);
@@ -64,15 +68,37 @@ public class MetricsModule extends AgentModule {
         ctx.require(JvmModule.class);
 
         ModuleConfig cfg = ctx.config();
-        boolean anyOutput = cfg.bool("influxdb", false) || cfg.bool("opentsdb", false) || cfg.bool("graphite", false)
-            || cfg.bool("prometheus", false) || cfg.bool("prometheus.push", false);
-        if (cfg.bool("metrics", anyOutput)) {
-            metrics(cfg, AgentModules.agent(ctx));
+        if (cfg.bool("metrics", wanted(ctx))) {
+            ctx.log().info("Enabling metrics collection.");
+            AgentInstance agent = AgentModules.agent(ctx);
+            jvmMetrics(agent);
+            // The second half: "metrics = yes" exports in the Standalone Agent, also without a native output.
+            if (nativeOutput(cfg) || !agent.getConfig().expects(AgentConfig.EXPECTED_METRICS)) {
+                export(cfg, agent);
+            }
         }
     }
 
-    private void metrics(ModuleConfig cfg, AgentInstance agent) {
-        ctx.log().info("Enabling metrics collection.");
+    /** @return whether somebody takes the metrics: a native output or the application of an Embedded Agent */
+    static boolean wanted(ModuleContext ctx) {
+        return nativeOutput(ctx.config())
+            || AgentModules.agent(ctx).getConfig().expects(AgentConfig.EXPECTED_METRICS);
+    }
+
+    /** @return whether an output of this Module is on */
+    private static boolean nativeOutput(ModuleConfig cfg) {
+        return cfg.bool("influxdb", false) || cfg.bool("opentsdb", false) || cfg.bool("graphite", false)
+            || cfg.bool("prometheus", false) || cfg.bool("prometheus.push", false);
+    }
+
+    /** The JVM metrics: declared on the metrics API, refreshed once per collector cycle. */
+    private void jvmMetrics(AgentInstance agent) {
+        final MBeanServerRegistry mbsRegistry = agent.getMBeanServerRegistry();
+        JvmMetrics.onPlatform(ctx.metrics(), () -> mbsRegistry.lookup("java"));
+    }
+
+    /** What only the native outputs need: the collector's export, the filters, the scanner and the outputs. */
+    private void export(ModuleConfig cfg, AgentInstance agent) {
         ZorkaLib zorka = agent.getZorkaLib();
         PerfMonLib perfmon = agent.getPerfMonLib();
         Map<String, String> attrs = ctx.agentAttrs();
@@ -89,10 +115,6 @@ public class MetricsModule extends AgentModule {
         final MetricCollector collector = agent.getMetricCollector();
         collector.exportTo(agent.getTracer());
         ctx.onStop(() -> collector.exportTo(null));
-
-        // JVM metrics: declared on the metrics API, refreshed once per collector cycle
-        final MBeanServerRegistry mbsRegistry = agent.getMBeanServerRegistry();
-        JvmMetrics.onPlatform(ctx.metrics(), () -> mbsRegistry.lookup("java"));
 
         // Basic metrics collection for all ZorkaStats
         TraceOutputJmxScanner zorkaStats = perfmon.scanner("ZORKA_STATS",
@@ -111,6 +133,7 @@ public class MetricsModule extends AgentModule {
         if (cfg.bool("influxdb", false)) {
             Map<String, String> c = withDefaults(cfg, "influxdb", "url", "http://localhost:8086", "db", "zorka");
             ctx.log().info("Enabling InfluxDB: sending data to " + c.get("url"));
+            String name = "InfluxDB " + AgentModules.shown(c.get("url"));
             Map<String, String> params = new HashMap<String, String>();
             params.put("db", c.get("db"));
             params.put("precision", "ms");
@@ -123,11 +146,13 @@ public class MetricsModule extends AgentModule {
             }
             HttpTextOutput http = perfmon.httpTextOutput("INFLUXDB-PUSH-HTTP", c, params, null);
             AgentModules.output(ctx, perfmon.influxPushOutput(c, attrs, attrFilter, sampleFilter, http), http);
+            outputNames.add(name);
         }
 
         if (cfg.bool("opentsdb", false)) {
             Map<String, String> c = withDefaults(cfg, "opentsdb", "url", "http://localhost:4242", "report", "none");
             ctx.log().info("Enabling OpenTSDB: sending data to " + c.get("url"));
+            String name = "OpenTSDB " + AgentModules.shown(c.get("url"));
             c.put("url", endpoint(c.get("url"), "api/put"));
             Map<String, String> params = new HashMap<String, String>();
             String report = c.get("report");
@@ -139,6 +164,7 @@ public class MetricsModule extends AgentModule {
             }
             HttpTextOutput http = perfmon.httpTextOutput("OPENTSDB-PUSH-HTTP", c, params, null);
             AgentModules.output(ctx, perfmon.tsdbPushOutput(c, attrs, attrFilter, sampleFilter, http), http);
+            outputNames.add(name);
         }
 
         if (cfg.bool("graphite", false)) {
@@ -146,6 +172,7 @@ public class MetricsModule extends AgentModule {
             ctx.log().info("Enabling Graphite (TCP): sending data to:" + c.get("addr"));
             TcpTextOutput tcp = perfmon.tcpTextOutput("GRAPHITE-PUSH-TCP", c);
             AgentModules.output(ctx, perfmon.graphitePushOutput(c, attrs, attrFilter, sampleFilter, tcp), tcp);
+            outputNames.add("Graphite " + AgentModules.shown(c.get("addr")));
         }
 
         if (cfg.bool("prometheus.push", false)) {
@@ -153,6 +180,7 @@ public class MetricsModule extends AgentModule {
             ctx.log().info("Enabling Prometheus Push Gateway: sending data to:" + c.get("url"));
             HttpTextOutput http = perfmon.httpTextOutput("PROMETHEUS-PUSH-HTTP", c, null, null);
             AgentModules.output(ctx, perfmon.prometheusPushOutput(c, attrs, attrFilter, sampleFilter, http), http);
+            outputNames.add("Prometheus push gateway " + AgentModules.shown(c.get("url")));
         }
 
         if (cfg.bool("prometheus", false)) {
@@ -165,6 +193,7 @@ public class MetricsModule extends AgentModule {
                 ctx.onStop(() -> httpService.removeEndpoint("/metrics"));
                 AgentModules.output(ctx, perfmon.prometheusPushOutput(cfg.map("prometheus"), attrs, attrFilter,
                     sampleFilter, endpoint));
+                outputNames.add("Prometheus");
             }
         }
     }
@@ -238,6 +267,11 @@ public class MetricsModule extends AgentModule {
 
     private static String endpoint(String url, String path) {
         return url + (url.endsWith("/") ? "" : "/") + path;
+    }
+
+    /** @return short names of the native outputs that this Module has created, in their order, without credentials */
+    public List<String> outputNames() {
+        return Collections.unmodifiableList(outputNames);
     }
 
     List<TaskHandle> tasks() {

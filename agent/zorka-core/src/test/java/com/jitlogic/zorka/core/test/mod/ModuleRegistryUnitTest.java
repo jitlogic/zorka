@@ -33,6 +33,7 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 
 import static org.junit.Assert.*;
@@ -136,6 +137,14 @@ public class ModuleRegistryUnitTest extends ZorkaFixture {
             assertTrue(e.getMessage(), e.getMessage().contains("cyc2"));
         }
         assertEquals(errors + 2, configErrors());
+    }
+
+    @Test
+    public void failedIdsAreNeitherThoseOfCreatedNorOfMissingModules() {
+        ModuleRegistry r = start("cyc2,c");
+        assertEquals(new HashSet<String>(Arrays.asList("cyc1", "cyc2")), r.failedIds());
+        assertNull(r.get("b"));
+        assertEquals(Collections.emptySet(), start("c").failedIds());
     }
 
     @Test

@@ -164,10 +164,13 @@ Embedded zico, or one beside today's hierarchy: it would repeat the queue, sessi
 
 ### Seams
 
-- **Tracer outputs**: `Tracer.addOutput` stays. When the tracer is on is decided in § 5.
+- **Tracer outputs**: `Tracer.addOutput` stays. When the tracer is on is decided in § 5. `TraceOutputs` in `zorka-core` has the one
+  copy of the conditions under which external zico, Zabbix and Zipkin are on; `TracerModule` creates its outputs by them.
 - **Metric consumers**: the Module `metrics` runs when a native output **or** an expected subscriber exists; `InitModule` uses the
-  same condition. The export to collectors stays tied to native outputs (`spring-embed-metrics.md` § 8). The subscriber is one of
-  the expected outputs, a set that only the Embedded Agent fills (§ 5), so nothing changes for the Standalone Agent.
+  same condition (`MetricsModule.wanted`). For a subscriber alone the Module only declares the JVM metrics: the collector's export,
+  the `zorka_stats` scanner, the filters and the outputs stay tied to native outputs (`spring-embed-metrics.md` § 8). The subscriber
+  is one of the expected outputs, a set that only the Embedded Agent fills (§ 5), so nothing changes for the Standalone Agent: there
+  `metrics = yes` exports and scans also without a native output.
 - **Trace encoding**: the seam is in the existing base class. `ZicoOutput` hands each block to a `TraceTransport` instead of
   calling the HTTP client; everything else stays where it is, so both tracers and both transports share one copy. "The in-memory
   output" below is an `LTraceOutput` with the `BridgeTraceTransport`; it uses the same encoder, so the bytes stay identical (run in
@@ -663,7 +666,8 @@ over those before:
 3. the `defaults` of the start request: `agent.attrs.local.service`;
 4. the mapped keys.
 
-`tracer` is in none of the first three: it is decided at the start. Together:
+`tracer` is in none of the first three: `EmbeddedConfig` decides it as its last step, over all layers, as "off" also wins over a
+written `true` (§ 5). Together:
 
 | Agent key | Standalone | Embedded | Why |
 |---|---|---|---|
@@ -674,7 +678,7 @@ over those before:
 | `tracer` | no | **set at the start** from the expected outputs (§ 5) | on when somebody receives traces |
 | `tracer.net` | yes (code), to `127.0.0.1:8640` | **no**; yes when `tracer.net.http.url` is set | an external zico counts only when configured. An explicit `zorka.tracer.net=true` gives the Agent's default address |
 | `tracer.min.trace.time` | 1000 ms (code) | **0** | with 1000 ms a developer sees none of the ordinary requests |
-| `tracer.tuner` | yes (code) | **no**; yes when `tracer.tuner.dir` is set | writes below the home directory (`ZTX-TOOLS`). An explicit `true` without a directory excludes in memory only |
+| `tracer.tuner` | yes (code) | **no**; yes when `tracer.tuner.dir` is set | writes below the home directory (`ZTX-TOOLS`). An explicit `true` without a directory excludes in memory only. With the tracer off it is **no**, unless `zorka.tracer.tuner` was written |
 | `zorka.hostname` | `${$USER}.${$HOSTNAME}` | **`HOSTNAME`** from the environment, else the host part of the JVM's runtime name, else `zorka` | there is often no `USER` in a container; no lookup of its own |
 | `agent.attrs.local.service` | – | **`spring.application.name`**, when it is set | the attribute that zico shows and filters as Service |
 
@@ -809,8 +813,9 @@ A key with a boolean or a whole number as its default in `embedded.properties` i
 a Module would fall back to the default in its code, which is the one of the Standalone Agent: `zorka.zabbix=maybe` would open
 port 10055. A boolean is what `ZorkaConfig.boolValue` reads (`boolCfg` uses it), a number what `longCfg` reads. An unreadable
 value is dropped with a message and counted once, so the computed or embedded default holds; a variable for the same key does
-not replace it (two names for one key, above). Every other key falls back to the default in the code when it is read. An
-unreadable `zorka.tracer` is decided by the expected outputs (§ 5).
+not replace it (two names for one key, above). Every other key falls back to the default in the code when it is read.
+`zorka.tracer` has no such default and is checked as a boolean all the same: an unreadable value counts as not set, so the
+expected outputs decide (§ 5).
 
 No configuration mistake stops the application; the worst case is an Agent that does not start, with its reason.
 
@@ -1060,10 +1065,18 @@ known then:
 - **Zipkin** (`tracer.output.zipkin`) is off while a service `spans` is registered, with the state `ACTIVE` or `IDS_ONLY`, so in
   all three trace modes, with one warning (`spring-embed-tracing.md`, point 15). The registration comes only after the start, so
   at the start the output is expected as the table says.
-- `metrics` starts the Module `metrics` and the JVM metrics without a native output. `zorka.metrics=false` wins.
-- The expected outputs are no Agent keys. `EmbeddedAgent` puts the set of the request into a field of `AgentConfig`, empty in the
-  Standalone Agent, and `InitModule`, `MetricsModule` and `TracerModule` ask it. So a user can neither set nor hide one, and the
-  user's key `metrics` (`zorka.metrics`) keeps its own meaning.
+- An external zico counts with `tracer.net.protocol` = `cbor`, Zipkin with `tracer.output.zipkin.format` = `json`: other values give
+  no output. `metrics` and `tracer.distributed` are no outputs of traces.
+- `EmbeddedConfig` writes the decision as `tracer` into the finished configuration, before the `AgentInstance` exists: Async Spans
+  and the flush at exit read the key before, or without, any Module. An unreadable `zorka.tracer` is dropped and counts as not set.
+- `metrics` starts the Module `metrics` and the JVM metrics without a native output. `zorka.metrics=false` wins; the metrics of
+  other Modules are counted all the same.
+- The expected outputs are no Agent keys. `EmbeddedConfig` puts the set of the request into a field of `AgentConfig`, empty in the
+  Standalone Agent, and `InitModule`, `MetricsModule` and the decision above ask it. So a user can neither set nor hide one, and the
+  user's key `metrics` (`zorka.metrics`) keeps its own meaning. Unknown names are ignored.
+- Two more such fields: `ownPaths` of the request, which `HttpModule` adds to the excludes of its one matcher, so that Span,
+  `http.server.request.duration` and `http.server.active_requests` are left out together; and the fixed exclusion
+  `100:com.jitlogic.zico.**` of the tracer, which wins over a `tracer.include` with the default priority.
 
 **An expected output that never comes** (a tracing library that turns out to be a no-op, a failing bean): at
 `ApplicationReadyEvent` the Adapter calls `ready` with the services it has registered. `spans` in state `IDS_ONLY` is not an
@@ -1110,7 +1123,7 @@ each in the order of the names.
 
 | Case | Level | Printed by | Text |
 |---|---|---|---|
-| started | INFO, always shown | Runtime | `Zorka 3.0.0 started in 430 ms. Traces to: zico http://zico:8640. Metrics to: Micrometer.` (or `none`; the parts about outputs come with `OUTPUTS`) |
+| started | INFO, always shown | Runtime | `Zorka 3.0.0 started in 430 ms. Traces to: zico http://zico:8640. Metrics to: Micrometer.` (or `none`), see below |
 | agent not in this JVM | WARN | Starter | `zorka is switched on, but the agent is not in this JVM. Build the jar with the Zorka plugin and start it with "java -jar", or add -javaagent:<path>/zorka-spring-agent-3.0.0.jar. The application runs without Zorka.` |
 | exploded jar | WARN | Starter | `zorka is switched on, but the agent is not in this JVM. Add -javaagent:BOOT-INF/lib/zorka-spring-launcher-3.0.0.jar to the java command. The application runs without Zorka.` |
 | no instrumentation module | WARN | Starter | `zorka is switched on, but this Java runtime has no module java.instrument. Add it to the runtime image (jlink --add-modules java.instrument). The application runs without Zorka.` |
@@ -1122,15 +1135,29 @@ each in the order of the names.
 | other settings later | WARN | Launcher | `Zorka is already running in this JVM. These settings differ and are ignored: zorka.log, zorka.tracer. Changes need a restart of the JVM.` |
 | `zorka` and `zorka.enabled` differ in one source | WARN | Starter | `zorka=true and zorka.enabled=false contradict each other in <source>. zorka.enabled wins.` |
 | `zorka.tracer=true` without an output | WARN | Runtime | `zorka.tracer is true, but nothing receives traces. Add Micrometer Tracing, zorka-spring-zico or zorka.tracer.net.http.url.` |
+| invalid pattern in `ownPaths` | WARN | Runtime | `The path pattern ~/zico/( of the application's own pages is not valid and is ignored.` (not counted in `ConfigErrors`: it is not the user's) |
 | expected output never came | WARN | Runtime, at `ready` | `Micrometer Tracing is present but not active, and nothing else receives traces. Zorka stops tracing.` |
 | Agent form of a placeholder | WARN | Starter | `zorka.hostname uses ${$HOSTNAME}, which only the standalone agent understands. Write ${HOSTNAME}. The setting is ignored.` |
 | unresolvable placeholder | WARN | Starter | `zorka.hostname refers to ${NAME}, which is not defined. The setting is ignored.` |
 | Standalone settings, also for `zorka.agent.jar` | WARN | Runtime | `zorka.home.dir is a setting of the standalone agent and is ignored.` |
 | `zorka.include` | WARN | Runtime | `zorka.include is not supported here. Use spring.config.import.` |
 | invalid log level | WARN | Runtime | `zorka.log.com.example has no valid log level: LOUD. Use TRACE, DEBUG, INFO, WARN or ERROR. The setting is ignored.` (an empty value shows as `(empty)`) |
-| unreadable boolean, for a key with an embedded default | WARN | Runtime | `zorka.zabbix has no valid value: maybe. Use true or false. The setting is ignored.` (an empty value shows as `(empty)`) |
+| unreadable boolean, for `zorka.tracer` or a key with an embedded default | WARN | Runtime | `zorka.zabbix has no valid value: maybe. Use true or false. The setting is ignored.` (an empty value shows as `(empty)`) |
 | unreadable number, for a key with an embedded default | WARN | Runtime | `zorka.tracer.min.trace.time has no valid value: abc. Use a whole number. The setting is ignored.` (an empty value shows as `(empty)`) |
 | Streaming Tracer | WARN | Runtime | `zorka.tracer.type=streaming is not supported here, because zico does not support it yet. The setting is ignored.` |
+
+The start line names, in this order: for traces the outputs that `TracerModule` has created (`zico <url>`,
+`Zabbix <address>`, `Zipkin <url>`), then, while the tracer is on, `Micrometer Tracing` (`spans`), `Embedded zico` (`traces`) and
+`tuner <directory>`; for metrics the outputs that `MetricsModule` has created (`InfluxDB <url>`, `OpenTSDB <url>`,
+`Graphite <address>`, `Prometheus push gateway <url>`, `Prometheus`), then `Micrometer` (`metrics`), also with `zorka.metrics=false`.
+An output of the Agent's own is named only when it was created. The expected ones (`Micrometer Tracing`, `Embedded zico`,
+`Micrometer`) and the tuner are named without asking whether the two Modules exist: a Module Trigger may create `tracer` later
+(`zorka.modules` without `init`), and Probes count without `metrics`, also when it has failed (a refused InfluxDB URL). They are left
+out in one case, when the Module `tracer` has failed (a refused zico URL): most Modules with Probes, and `metrics`, require it and
+fail too, so the line says `none` after the `ERROR` lines, although a few that do not require it, such as `logging`, still count
+then. The line shows the moment of the start: it does not name an output that a Module Trigger creates later, nor see a later failure.
+URLs appear as the HTTP client reads them (scheme, host, port, path), without query and fragment, and without a path that has an `@`.
+The client refuses a URL with user info, so such an output does not run and is not named.
 
 Run: the application starts normally with an unwritable temporary directory as far as Zorka is concerned (Tomcat then fails on its
 own), and with a `java.instrument` module missing (`--limit-modules`, JDK 17, 21, 25: the JVM skips the Launcher silently). With
@@ -1322,7 +1349,7 @@ Embedded zico has its own limit. The library prints the added size; a test in `P
 | `SpyClassTransformer` | original class files for early classes | annotations are missing in the JVM's bytes | no early classes, no change |
 | `LTraceHandler`, `LTracer`, `TraceGroupRules`, `AsyncTable`, `HandOff` and the processors of tracing § 11 | read the `SpanConsumer` slot; quiet thread | tracing payloads | one volatile read per Span and place. Hot path: `AGENT-CORE` shows the cost |
 | `LTracer`, `TraceHandler`, `LTraceHandler` | stop flag; empties the handler | expected output that never comes | never set |
-| `AgentConfig` | set of expected outputs | tracer and metrics are decided before a bean exists | empty |
+| `AgentConfig` | set of expected outputs, own paths, fixed exclusions of the tracer (`setEmbedded`, once); no properties | tracer and metrics are decided before a bean exists | empty |
 | `ZicoHttpOutput`, `LTraceHttpOutput`, `STraceHttpOutput` | the first two renamed `ZicoOutput` and `LTraceOutput`, as they no longer always use HTTP; sending, its answers and its log lines go to `TraceTransport` and `HttpTraceTransport`, whose answer replaces `CborResendException`; ids shared when told to | the same bytes and rules in memory, without a copy | same bytes, ids, requests, retries, "unsent" marks and messages (only the class names in the log lines follow) |
 | `TraceMarker` | "unsent" per output (`EXTERNAL`, `EMBEDDED`), set under the marker's lock; ids for encoders, in one object that is null until used | two outputs to zico | one output to zico: "unsent" as today, the ids are never set |
 | `ZorkaAsyncThread` | survives an `Error`, from an item, `flush` or the cycle (§ 3, Failures); `LTraceOutput` and `STraceHttpOutput` then start a new session | an `Error` of a consumer must not end the output | **improves**: the output survives there too |
@@ -1330,8 +1357,8 @@ Embedded zico has its own limit. The library prints the added size; a test in `P
 | `DaemonThreadFactory` and all other places that construct an `AgentThread` (§ 3, Removal and leaks) | through `AgentThreadFactory` | leaks of application loaders | constructs directly, as today |
 | `MetricCollector`, `TaskScheduler`, `AgentInstance` | the collector calls `MetricSubscriptions` after `rollInterval` and before the export, and schedules one single run for them (`TaskScheduler.scheduleOnce`) when the last metric goes; `AgentInstance` builds them with the store | a subscriber gets changes after each cycle, and the last removals, which no cycle would see | nobody can subscribe: a cycle reads one empty list more, nothing more is scheduled |
 | `StoredMetric`, `CallCell`, `CounterCell`, `MetricsModule`, `InitModule` | rows of the real series; metrics without a native output | `spring-embed-metrics.md` § 8 | no subscriber: same |
-| `TracerModule` | expected outputs, trace points only, in-memory output | on only with an output | reads the same keys as today |
-| `HttpModule`, `ZtxMatcherSet` | further fixed exclusions from the embedded entry | own pages and classes of Embedded zico, whatever the application configures | none are added |
+| `TracerModule` | conditions of its outputs in `TraceOutputs`, names of its outputs; trace points only, in-memory output | on only with an output | reads the same keys as today |
+| `HttpModule`, `TracerModule` | further fixed exclusions from the embedded entry | own pages and classes of Embedded zico, whatever the application configures | none are added |
 | `AgentDiagnostics` | counter `BridgeErrors`; `EmbeddedTracesDropped` comes with the service `traces` | failures and losses must be visible, and not counted as those of the external zico | one more attribute for each, always 0 |
 
 ### Tests

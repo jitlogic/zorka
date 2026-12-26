@@ -113,7 +113,7 @@ final class KeyMapping {
 
     private final List<String> messages = new ArrayList<String>();
 
-    /** The defaults of the Embedded Agent: see {@link #checked}. */
+    /** The defaults that tell the kind of a key: see {@link #checked}. */
     private final Properties embedded;
 
     private KeyMapping(Properties embedded) {
@@ -123,7 +123,8 @@ final class KeyMapping {
     /**
      * @param properties  {@code zorka.*} names as written
      * @param environment {@code ZORKA_*} variables; a property wins over a variable for the same key
-     * @param embedded    the defaults of the Embedded Agent ({@code embedded.properties})
+     * @param embedded    the defaults of the Embedded Agent that tell which keys are booleans or whole numbers:
+     *                    {@code embedded.properties}, and what {@link EmbeddedConfig} adds for {@code tracer}
      */
     static KeyMapping of(Map<String, String> properties, Map<String, String> environment, Properties embedded) {
         KeyMapping mapping = new KeyMapping(embedded);
@@ -256,8 +257,9 @@ final class KeyMapping {
     /**
      * A log level must be one that the logger setup takes. A key whose embedded default reads as a boolean or as a whole
      * number must hold the same: a Module falls back to the default in its code, which is the Standalone Agent's, so an
-     * unreadable value must not replace the embedded one. The embedded default alone tells the kind of the key: one that
-     * is read with {@code kiloCfg} ({@code 4m}), or a text that looks like a boolean, needs a rule of its own here.
+     * unreadable value must not replace the embedded one. The embedded default alone tells the kind of the key. For
+     * {@code tracer}, which has none, {@link EmbeddedConfig} passes one for this check only. A key that is read with
+     * {@code kiloCfg} ({@code 4m}), or a text that looks like a boolean, needs a rule of its own here.
      *
      * @return the value to hand on; null when the setting is dropped, counted and noted
      */

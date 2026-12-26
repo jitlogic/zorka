@@ -31,8 +31,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
 
 import  static org.junit.Assert.*;
 
@@ -195,4 +199,40 @@ public class AgentConfigUnitTest extends ZorkaFixture {
         Files.write(f.toPath(), text.getBytes(StandardCharsets.UTF_8));
     }
 
+    @Test
+    public void theEmbeddedSettingsAreEmptyInTheStandaloneAgentWhateverIsConfigured() {
+        Properties props = new Properties();
+        for (String key : new String[]{"expected", "ownPaths", "own.paths", "tracerExclusions", "metrics", "spans", "traces"}) {
+            props.setProperty(key, "metrics,spans,traces");
+        }
+        AgentConfig config = new AgentConfig(props);
+
+        for (String output : new String[]{"metrics", "spans", "traces"}) {
+            assertFalse(output, config.expects(output));
+        }
+        assertEquals(Collections.emptyList(), config.getOwnPaths());
+        assertEquals(Collections.emptyList(), config.getTracerExclusions());
+    }
+
+    @Test
+    public void theEmbeddedSettingsAreSetOnceAndStayOverAReload() {
+        AgentConfig config = new AgentConfig(new Properties());
+        Set<String> expected = new HashSet<String>(Arrays.asList("spans", "unknown"));
+        config.setEmbedded(expected, Arrays.asList("/zico"), Arrays.asList("100:a.**"));
+
+        expected.add("traces");
+        config.reload();
+
+        assertTrue(config.expects(AgentConfig.EXPECTED_SPANS));
+        assertFalse("a copy", config.expects(AgentConfig.EXPECTED_TRACES));
+        assertFalse(config.expects(AgentConfig.EXPECTED_METRICS));
+        assertEquals(Arrays.asList("/zico"), config.getOwnPaths());
+        assertEquals(Arrays.asList("100:a.**"), config.getTracerExclusions());
+        try {
+            config.setEmbedded(expected, Collections.<String>emptyList(), Collections.<String>emptyList());
+        } catch (IllegalStateException e) {
+            return;
+        }
+        fail("set a second time");
+    }
 }

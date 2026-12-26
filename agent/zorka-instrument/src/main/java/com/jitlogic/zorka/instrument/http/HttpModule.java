@@ -344,8 +344,10 @@ public class HttpModule extends AgentModule {
         headers = cfg.bool("http.headers", false) && !headerIncludes.isEmpty();
         headerMaxLen = cfg.intValue("http.headers.maxlen", 256);
 
-        uriQualifier = spy.stringMatcher("URI", cfg.list("http.trace.include"),
+        List<String> uriExcludes = new ArrayList<String>(
             cfg.list("http.trace.exclude", "/favicon.ico", "/actuator/prometheus"));
+        uriExcludes.addAll(TracerModule.ownPaths(ctx));
+        uriQualifier = spy.stringMatcher("URI", cfg.list("http.trace.include"), uriExcludes);
 
         errorCodes = Collections.unmodifiableSet(cfg.set("http.error.codes"));
         agentAttrPairs = agentAttrPairs(ctx.agentAttrs());
@@ -502,7 +504,10 @@ public class HttpModule extends AgentModule {
         return errorCodes;
     }
 
-    /** @return filter on {@code URI} by {@code http.trace.include} / {@code http.trace.exclude} */
+    /**
+     * @return filter on {@code URI} by {@code http.trace.include} / {@code http.trace.exclude}; it also drops the own
+     *         pages of an Embedded Agent's application
+     */
     public SpyProcessor uriQualifier() {
         return uriQualifier;
     }

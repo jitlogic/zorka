@@ -20,10 +20,13 @@ package com.jitlogic.zorka.instrument.agent;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.common.ZorkaService;
 import com.jitlogic.zorka.common.ZorkaSubmitter;
+import com.jitlogic.zorka.common.http.HttpProtocol;
 import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
 import com.jitlogic.zorka.core.AgentInstance;
 import com.jitlogic.zorka.core.mod.ModuleContextImpl;
 import com.jitlogic.zorka.core.spy.Tracer;
+
+import java.util.regex.Matcher;
 
 /** Glue the agent Modules share: core access and tracer outputs with their stop hooks. */
 final class AgentModules {
@@ -34,6 +37,21 @@ final class AgentModules {
     /** @return the agent instance behind a Module's context (agent Modules run on core's context only) */
     static AgentInstance agent(ModuleContext ctx) {
         return ((ModuleContextImpl) ctx).agentInstance();
+    }
+
+    /**
+     * @return the URL as a message may show it: scheme, host and port as the HTTP client takes them, and the path unless
+     *         it has an {@code @}, as it may then be the rest of a password. The client refuses any other text with a
+     *         scheme, so what does not match is an address of host and port, shown without user info.
+     */
+    static String shown(String address) {
+        Matcher m = HttpProtocol.RE_URL.matcher(address);
+        if (!m.matches()) {
+            return address.substring(address.lastIndexOf('@') + 1);
+        }
+        String port = m.group(HttpProtocol.REG_URL_PORT), path = m.group(HttpProtocol.REG_URL_PATH);
+        return m.group(HttpProtocol.REG_URL_PROTO) + "://" + m.group(HttpProtocol.REG_URL_ADDR)
+            + (port != null ? port : "") + (path != null && path.indexOf('@') < 0 ? path.split("#", 2)[0] : "");
     }
 
     /**

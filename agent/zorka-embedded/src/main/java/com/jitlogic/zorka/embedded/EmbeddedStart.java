@@ -19,10 +19,14 @@ import com.jitlogic.zorka.common.util.AgentResources;
 import com.jitlogic.zorka.common.util.AgentThreadFactory;
 import com.jitlogic.zorka.common.util.ThrowableUtil;
 import com.jitlogic.zorka.core.AgentConfig;
+import com.jitlogic.zorka.core.AgentConfigProps;
 import com.jitlogic.zorka.core.AgentInstaller;
 import com.jitlogic.zorka.core.AgentInstance;
+import com.jitlogic.zorka.core.TraceOutputs;
 import com.jitlogic.zorka.core.spy.RealSpyRetransformer;
 import com.jitlogic.zorka.instrument.BuiltinModules;
+import com.jitlogic.zorka.instrument.agent.MetricsModule;
+import com.jitlogic.zorka.instrument.agent.TracerModule;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.impl.ZorkaLogLevel;
@@ -32,7 +36,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.lang.instrument.Instrumentation;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -141,6 +147,57 @@ final class EmbeddedStart {
     }
 
     private static String startLine(AgentInstance started, long millis) {
-        return "Zorka " + started.getConfig().stringCfg("zorka.version", "unknown") + " started in " + millis + " ms.";
+        return "Zorka " + started.getConfig().stringCfg("zorka.version", "unknown") + " started in " + millis + " ms."
+                + " Traces to: " + joined(traceOutputs(started)) + ". Metrics to: " + joined(metricOutputs(started)) + ".";
+    }
+
+    private static String joined(List<String> names) {
+        return names.isEmpty() ? "none" : String.join(", ", names);
+    }
+
+    /**
+     * @return the outputs that {@link TracerModule} has created, then, while the tracer is on, those that need no output
+     *         of it. A Module that does not exist yet has created none, but a Module Trigger may create it later, so the
+     *         others are named; not after its failure.
+     */
+    private static List<String> traceOutputs(AgentInstance started) {
+        TracerModule module = started.getModuleManager().registry().get(TracerModule.class);
+        List<String> names = module != null ? new ArrayList<String>(module.outputNames()) : new ArrayList<String>();
+        AgentConfig config = started.getConfig();
+        if (config.boolCfg(AgentConfigProps.TRACER_PROP, AgentConfigProps.TRACER_DEFV) && !tracerFailed(started)) {
+            if (config.expects(AgentConfig.EXPECTED_SPANS)) {
+                names.add("Micrometer Tracing");
+            }
+            if (config.expects(AgentConfig.EXPECTED_TRACES)) {
+                names.add("Embedded zico");
+            }
+            if (TraceOutputs.tuner(config)) {
+                names.add("tuner " + config.stringCfg(AgentConfigProps.TRACER_TUNER_DIR_PROP, null));
+            }
+        }
+        return names;
+    }
+
+    /**
+     * @return the native outputs that {@link MetricsModule} has created, then Micrometer when metrics are expected. It
+     *         does not need that Module, which may be missing, have failed or be off ({@code metrics}): the Modules with
+     *         Probes count without it. Not after a failure of {@code tracer}, see {@link #tracerFailed}.
+     */
+    private static List<String> metricOutputs(AgentInstance started) {
+        MetricsModule module = started.getModuleManager().registry().get(MetricsModule.class);
+        List<String> names = module != null ? new ArrayList<String>(module.outputNames()) : new ArrayList<String>();
+        if (started.getConfig().expects(AgentConfig.EXPECTED_METRICS) && !tracerFailed(started)) {
+            names.add("Micrometer");
+        }
+        return names;
+    }
+
+    /**
+     * Most Modules with Probes, and {@code metrics} with the JVM metrics, require {@code tracer}: after its failure they
+     * fail too. So the start line then names no expected output, although a few Modules that do not require it, such as
+     * {@code logging}, still count.
+     */
+    private static boolean tracerFailed(AgentInstance started) {
+        return started.getModuleManager().registry().failedIds().contains("tracer");
     }
 }

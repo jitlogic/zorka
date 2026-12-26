@@ -32,6 +32,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +42,7 @@ import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 /**
  * A fresh agent with given Module Catalogs, for tests of Modules. Uses no JUnit or other test-framework class: it
@@ -69,6 +71,9 @@ public final class InstrumentFixture implements AutoCloseable {
         private String modules = "";
         private final List<String> unset = new ArrayList<String>();
         private final Map<String, ModuleCatalog> extensions = new LinkedHashMap<String, ModuleCatalog>();
+        private final Set<String> expected = new HashSet<String>();
+        private final List<String> ownPaths = new ArrayList<String>();
+        private final List<String> tracerExclusions = new ArrayList<String>();
 
         private Builder() {
         }
@@ -103,6 +108,24 @@ public final class InstrumentFixture implements AutoCloseable {
         /** Gives the agent a real retransformer on this; without, one that does nothing. */
         public Builder instrumentation(Instrumentation instrumentation) {
             this.instrumentation = instrumentation;
+            return this;
+        }
+
+        /** Outputs that the application's side of an Embedded Agent expects ({@code metrics}, {@code spans}, {@code traces}). */
+        public Builder expected(String... outputs) {
+            expected.addAll(Arrays.asList(outputs));
+            return this;
+        }
+
+        /** Patterns of the application's own pages, as an Embedded Agent gets them. */
+        public Builder ownPaths(String... patterns) {
+            ownPaths.addAll(Arrays.asList(patterns));
+            return this;
+        }
+
+        /** Fixed exclusions of the tracer, as an Embedded Agent sets them. */
+        public Builder tracerExclusions(String... matchers) {
+            tracerExclusions.addAll(Arrays.asList(matchers));
             return this;
         }
 
@@ -161,7 +184,13 @@ public final class InstrumentFixture implements AutoCloseable {
                     props.remove(k);
                 }
             }
-            return new InstrumentFixture(home, props, cs, extensions, instrumentation);
+            return new InstrumentFixture(home, props, this::setEmbedded, cs, extensions, instrumentation);
+        }
+
+        private void setEmbedded(AgentConfig config) {
+            if (!expected.isEmpty() || !ownPaths.isEmpty() || !tracerExclusions.isEmpty()) {
+                config.setEmbedded(expected, ownPaths, tracerExclusions);
+            }
         }
     }
 
@@ -194,7 +223,7 @@ public final class InstrumentFixture implements AutoCloseable {
     private Map<String, Object> traceAttrs = Collections.emptyMap();
     private String traceType;
 
-    private InstrumentFixture(File home, Properties props, List<ModuleCatalog> catalogs,
+    private InstrumentFixture(File home, Properties props, Consumer<AgentConfig> setup, List<ModuleCatalog> catalogs,
                               Map<String, ModuleCatalog> extensions, Instrumentation instrumentation) {
         this.home = home;
         SpyClassLookup.INSTANCE = new SpyClassLookup();
@@ -202,6 +231,7 @@ public final class InstrumentFixture implements AutoCloseable {
         this.spyErrorsBefore = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);
         this.zorkaMBeansBefore = platformZorkaMBeans();
         AgentConfig config = new AgentConfig(props);
+        setup.accept(config);
         this.agent = new AgentInstance(config, instrumentation != null
             ? new RealSpyRetransformer(instrumentation, config) : new TestSpyRetransformer(), catalogs);
         try {

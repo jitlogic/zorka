@@ -19,33 +19,43 @@ import com.jitlogic.zorka.common.util.ConfigLayer;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
 import com.jitlogic.zorka.core.AgentConfig;
 import com.jitlogic.zorka.core.AgentConfigProps;
+import com.jitlogic.zorka.core.TraceOutputs;
 
 import java.lang.management.ManagementFactory;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 /**
  * The configuration of the Embedded Agent, made from its start request (Agent design § 4). Over the bundled
  * {@code zorka.properties}, in this order: {@code embedded.properties}, the defaults that depend on the host and on
- * other settings, the {@code defaults} of the request and the mapped settings.
+ * other settings, the {@code defaults} of the request and the mapped settings. Last it decides whether the tracer runs.
  */
 final class EmbeddedConfig {
 
     static final String EMBEDDED_PROPERTIES = "/com/jitlogic/zorka/embedded/embedded.properties";
 
+    /** The classes of Embedded zico, with the priority of the Agent's own: an include of the user does not win. */
+    private static final List<String> TRACER_EXCLUSIONS = Collections.singletonList("100:com.jitlogic.zico.**");
+
     private final KeyMapping mapping;
 
     private final AgentConfig config;
 
+    private final List<String> messages = new ArrayList<String>();
+
     private EmbeddedConfig(Map<String, Object> request, Map<String, String> sysenv, Supplier<String> runtimeName) {
         Properties embedded = ZorkaConfig.defaultProperties(EMBEDDED_PROPERTIES);
         mapping = KeyMapping.of(strings(request, EmbeddedAgent.PROPERTIES),
-                strings(request, EmbeddedAgent.ENVIRONMENT), embedded);
+                strings(request, EmbeddedAgent.ENVIRONMENT), checkedLike(embedded));
         Map<String, String> defaults = strings(request, EmbeddedAgent.DEFAULTS);
 
         Map<String, String> computed = dependentDefaults();
@@ -59,11 +69,35 @@ final class EmbeddedConfig {
                 ConfigLayer.literal(computed),
                 ConfigLayer.literal(defaults),
                 ConfigLayer.literal(mapping.keys())), mapping::nameOf);
+        messages.addAll(mapping.messages());
+        config.setEmbedded(names(request, EmbeddedAgent.EXPECTED),
+                validPatterns(names(request, EmbeddedAgent.OWN_PATHS)), TRACER_EXCLUSIONS);
+        decideTracer();
     }
 
     /**
-     * @param request the start request ({@code properties}, {@code environment} and {@code defaults} are read; see
-     *                {@link EmbeddedAgent})
+     * Turns the tracer on when somebody receives traces and the user has not switched it off. Written over the finished
+     * configuration, as "off" also wins over a {@code true} of the user. Every reader of {@code tracer} follows.
+     */
+    private void decideTracer() {
+        Boolean written = ZorkaConfig.boolValue(mapping.keys().get(AgentConfigProps.TRACER_PROP));
+        boolean received = config.expects(AgentConfig.EXPECTED_SPANS) || config.expects(AgentConfig.EXPECTED_TRACES)
+                || !TraceOutputs.configured(config).isEmpty();
+        boolean on = received && !Boolean.FALSE.equals(written);
+        config.setCfg(AgentConfigProps.TRACER_PROP, on ? "yes" : "no");
+        if (!on && !mapping.keys().containsKey(AgentConfigProps.TRACER_TUNER_PROP)) {
+            // the tuner starts its thread without asking for the tracer
+            config.setCfg(AgentConfigProps.TRACER_TUNER_PROP, "no");
+        }
+        if (!received && Boolean.TRUE.equals(written)) {
+            messages.add(config.nameOf(AgentConfigProps.TRACER_PROP) + " is true, but nothing receives traces. "
+                    + "Add Micrometer Tracing, zorka-spring-zico or zorka.tracer.net.http.url.");
+        }
+    }
+
+    /**
+     * @param request the start request ({@code properties}, {@code environment}, {@code defaults}, {@code expected} and
+     *                {@code ownPaths} are read; see {@link EmbeddedAgent})
      */
     static EmbeddedConfig from(Map<String, Object> request) {
         return from(request, System.getenv(), () -> ManagementFactory.getRuntimeMXBean().getName());
@@ -79,13 +113,46 @@ final class EmbeddedConfig {
 
     /** @return finished messages about the settings, without time and level */
     List<String> messages() {
-        return mapping.messages();
+        return messages;
+    }
+
+    /**
+     * @return the embedded defaults by which the settings are checked, with {@code tracer} as a boolean: it has no
+     *         default, as {@link #decideTracer} sets it, and an unreadable value of it counts as not set
+     */
+    private static Properties checkedLike(Properties embedded) {
+        Properties defaults = new Properties();
+        defaults.putAll(embedded);
+        defaults.setProperty(AgentConfigProps.TRACER_PROP, "no");
+        return defaults;
     }
 
     @SuppressWarnings("unchecked")
     private static Map<String, String> strings(Map<String, Object> request, String key) {
         Map<String, String> map = (Map<String, String>) request.get(key);
         return map != null ? map : Collections.<String, String>emptyMap();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Set<String> names(Map<String, Object> request, String key) {
+        Set<String> names = (Set<String>) request.get(key);
+        return names != null ? names : Collections.<String>emptySet();
+    }
+
+    /** Leaves out what does not compile: it would stop the Module {@code http} with all its Probes. */
+    private List<String> validPatterns(Set<String> patterns) {
+        List<String> valid = new ArrayList<String>();
+        for (String pattern : patterns) {
+            try {
+                if (pattern.startsWith("~")) {
+                    Pattern.compile(pattern.substring(1));
+                }
+                valid.add(pattern);
+            } catch (PatternSyntaxException e) {
+                messages.add("The path pattern " + pattern + " of the application's own pages is not valid and is ignored.");
+            }
+        }
+        return valid;
     }
 
     /** The defaults that depend on other settings. */

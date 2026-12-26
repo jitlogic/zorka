@@ -48,10 +48,20 @@ public class AgentConfig extends ZorkaConfig {
     public final static String DEFAULT_CONF_PATH = "/com/jitlogic/zorka/core/zorka.properties";
 
 
+    /** Names of the outputs that the application's side of the Embedded Agent may expect; equal to its service names. */
+    public static final String EXPECTED_METRICS = "metrics";
+    public static final String EXPECTED_SPANS = "spans";
+    public static final String EXPECTED_TRACES = "traces";
+
     private String agentHome;
 
     /** Built from layers: there is no home directory and nothing to read again. */
     private boolean layered;
+
+    /** What {@link #setEmbedded} has set; null until then. No property reads or changes them. */
+    private Set<String> expected;
+    private List<String> ownPaths;
+    private List<String> tracerExclusions;
 
     public AgentConfig(String home) {
         this.agentHome = home;
@@ -76,6 +86,39 @@ public class AgentConfig extends ZorkaConfig {
         layered = true;
         loadLayers(null, null, DEFAULT_CONF_PATH, layers);
         setBaseProps();
+    }
+
+    /**
+     * Sets what only the Embedded Agent knows, once, before the {@link AgentInstance} is created. It stays for the life of
+     * this object, also over {@link #reload()}.
+     *
+     * @param expected         outputs that the application is going to register, by name
+     * @param ownPaths         URI patterns of pages that no Probe reports, in the form of {@code http.trace.exclude}
+     * @param tracerExclusions classes that the tracer never traces, in the form of {@code tracer.exclude}
+     * @throws IllegalStateException when called again
+     */
+    public void setEmbedded(Set<String> expected, List<String> ownPaths, List<String> tracerExclusions) {
+        if (this.expected != null) {
+            throw new IllegalStateException("The settings of the Embedded Agent are set already");
+        }
+        this.expected = Collections.unmodifiableSet(new HashSet<>(expected));
+        this.ownPaths = Collections.unmodifiableList(new ArrayList<>(ownPaths));
+        this.tracerExclusions = Collections.unmodifiableList(new ArrayList<>(tracerExclusions));
+    }
+
+    /** @return whether the application is going to register this output; never in the Standalone Agent */
+    public boolean expects(String output) {
+        return expected != null && expected.contains(output);
+    }
+
+    /** @return URI patterns of the application's own pages; empty in the Standalone Agent */
+    public List<String> getOwnPaths() {
+        return ownPaths != null ? ownPaths : Collections.<String>emptyList();
+    }
+
+    /** @return classes that the tracer never traces, besides the usual ones; empty in the Standalone Agent */
+    public List<String> getTracerExclusions() {
+        return tracerExclusions != null ? tracerExclusions : Collections.<String>emptyList();
     }
 
     /**

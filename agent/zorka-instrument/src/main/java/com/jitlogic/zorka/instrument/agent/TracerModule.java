@@ -26,13 +26,16 @@ import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
 import com.jitlogic.zorka.common.util.ZorkaAsyncThread;
 import com.jitlogic.zorka.core.AgentInstance;
+import com.jitlogic.zorka.core.TraceOutputs;
 import com.jitlogic.zorka.core.spy.TracerLib;
 import com.jitlogic.zorka.core.spy.ltracer.LTracerLib;
 import com.jitlogic.zorka.core.spy.ltracer.TraceHandler;
 import com.jitlogic.zorka.core.spy.tuner.ZtxMatcherSet;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 
@@ -55,6 +58,7 @@ public class TracerModule extends AgentModule {
     private final boolean dtraceEnabled;
     private final int dtraceInputFlags;
     private final long minTraceTime;
+    private final List<String> outputNames = new ArrayList<String>();
 
     public TracerModule(ModuleContext ctx) {
         super(ctx);
@@ -80,24 +84,28 @@ public class TracerModule extends AgentModule {
             }
 
             tracer.exclude(ZtxMatcherSet.INITIAL_EXCLUSIONS.toArray(new String[0]));
+            tracer.exclude(agent.getConfig().getTracerExclusions().toArray(new String[0]));
+            // With "spans" as the only expected output the tracer is the full one too, until TRACING adds the case that
+            // instruments trace points only.
             tracer.include(agent.getSpyLib().byClass("**").forTrace().priority(1000));
 
-            if (cfg.bool("tracer.net", true) && "cbor".equalsIgnoreCase(cfg.string("tracer.net.protocol", "cbor"))) {
+            if (TraceOutputs.zico(agent.getConfig())) {
                 ctx.log().info("Configuring CBOR output for tracer ...");
-                Map<String, String> netCfg = new HashMap<String, String>();
-                netCfg.put("http.url", "http://127.0.0.1:8640");
-                netCfg.put("http.retries", "10");
-                netCfg.put("http.retry.time", "125");
-                netCfg.put("http.retry.exp", "2");
-                netCfg.put("http.timeout", "60000");
-                netCfg.put("qlen", "64");
-                netCfg.putAll(cfg.map("tracer.net"));
-                ZorkaAsyncThread<SymbolicRecord> output = tracer.toCbor(netCfg);
+                Map<String, String> net = new HashMap<String, String>();
+                net.put("http.url", "http://127.0.0.1:8640");
+                net.put("http.retries", "10");
+                net.put("http.retry.time", "125");
+                net.put("http.retry.exp", "2");
+                net.put("http.timeout", "60000");
+                net.put("qlen", "64");
+                net.putAll(cfg.map("tracer.net"));
+                ZorkaAsyncThread<SymbolicRecord> output = tracer.toCbor(net);
                 output.start();
                 AgentModules.output(ctx, output, output);
+                outputNames.add("zico " + AgentModules.shown(net.get("http.url")));
             }
 
-            if (cfg.bool("tracer.zabbix", false)) {
+            if (TraceOutputs.zabbix(agent.getConfig())) {
                 zabbixOutput(ctx, cfg, agent, tracer);
             }
 
@@ -134,26 +142,29 @@ public class TracerModule extends AgentModule {
             tracer.setTraceSpyMethods(false);
         }
 
-        if (cfg.bool("tracer.output.zipkin", false) && "json".equals(cfg.string("tracer.output.zipkin.format", "json"))) {
+        if (TraceOutputs.zipkin(agent.getConfig())) {
             Map<String, String> headers = Collections.singletonMap("Content-Type", "application/json");
-            HttpTextOutput http = agent.getPerfMonLib().httpTextOutput("ZIPKIN-HTTP",
-                cfg.map("tracer.output.zipkin"), null, headers);
+            Map<String, String> c = cfg.map("tracer.output.zipkin");
+            HttpTextOutput http = agent.getPerfMonLib().httpTextOutput("ZIPKIN-HTTP", c, null, headers);
             ZorkaSubmitter<SymbolicRecord> zipkin = tracer.toDtraceOutput(
                 tracer.zipkinJsonFormatter(TracerLib.OPENTRACING_TAGS), http);
             AgentModules.output(ctx, zipkin, http);
+            outputNames.add("Zipkin " + AgentModules.shown(c.get("url")));
         }
     }
 
-    private static void zabbixOutput(ModuleContext ctx, ModuleConfig cfg, AgentInstance agent, TracerLib tracer) {
+    private void zabbixOutput(ModuleContext ctx, ModuleConfig cfg, AgentInstance agent, TracerLib tracer) {
         if (!(tracer instanceof LTracerLib)) {
             ctx.log().warn("tracer.zabbix needs the local tracer (tracer.type = local): Zabbix trace output skipped.");
             return;
         }
         int interval = cfg.intValue("tracer.zabbix.send.interval", 15);
+        String addr = cfg.string("tracer.zabbix.addr", "127.0.0.1");
+        int port = cfg.intValue("tracer.zabbix.port", 10050);
         try {
             ZorkaAsyncThread<SymbolicRecord> output = ((LTracerLib) tracer).toZabbix(
-                cfg.string("tracer.zabbix.addr", "127.0.0.1"),
-                cfg.intValue("tracer.zabbix.port", 10050),
+                addr,
+                port,
                 cfg.string("tracer.net.host", agent.getZorkaLib().getHostname()),
                 cfg.intValue("tracer.net.qlen", 64),
                 cfg.intValue("tracer.zabbix.batch.size", 100),
@@ -163,10 +174,24 @@ public class TracerModule extends AgentModule {
                 cfg.intValue("tracer.net.timeout", 60000),
                 interval);
             AgentModules.output(ctx, output, output);
+            outputNames.add("Zabbix " + AgentModules.shown(addr) + ":" + port);
             ctx.log().debug("Setting tracer.zabbix.send.interval to " + interval);
         } catch (Exception e) {
             ctx.log().error("Cannot create Zabbix trace output: " + e);
         }
+    }
+
+    /**
+     * @return URI patterns of the application's own pages, in the form of {@code http.trace.exclude}, for instrumentation
+     *         packages that may not reach the configuration of the agent themselves; empty in the Standalone Agent
+     */
+    public static List<String> ownPaths(ModuleContext ctx) {
+        return AgentModules.agent(ctx).getConfig().getOwnPaths();
+    }
+
+    /** @return short names of the outputs of traces that this Module has created, in their order, without credentials */
+    public List<String> outputNames() {
+        return Collections.unmodifiableList(outputNames);
     }
 
     /** @return true when the tracer is on ({@code tracer}, default no) */

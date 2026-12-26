@@ -366,6 +366,16 @@ public class ModuleRegistry {
         }
     }
 
+    /** @return ids of Modules whose creation failed; they stay failed until the next registry (a copy) */
+    public Set<String> failedIds() {
+        lock.lock();
+        try {
+            return new HashSet<String>(failed);
+        } finally {
+            lock.unlock();
+        }
+    }
+
     /** @return slots of created Modules, in creation order (a copy) */
     public List<ModuleSlot> slots() {
         lock.lock();

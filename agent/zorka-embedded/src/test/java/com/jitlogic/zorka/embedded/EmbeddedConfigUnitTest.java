@@ -440,9 +440,9 @@ public class EmbeddedConfigUnitTest {
     public void keysWithoutAnEmbeddedDefaultAreNotCheckedWhileMapping() {
         long errors = configErrors();
 
-        EmbeddedConfig embedded = from(request(map("zorka.tracer", "maybe", "zorka.log.syslog", "maybe"), NONE, NONE));
+        EmbeddedConfig embedded = from(request(map("zorka.spy", "maybe", "zorka.log.syslog", "maybe"), NONE, NONE));
 
-        assertEquals("maybe", embedded.config().get("tracer"));
+        assertEquals("maybe", embedded.config().get("spy"));
         assertEquals("maybe", embedded.config().get("zorka.log.syslog"));
         assertEquals(Collections.emptyList(), embedded.messages());
         assertEquals(errors, configErrors());

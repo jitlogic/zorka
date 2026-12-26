@@ -30,7 +30,8 @@ public class EmbeddedStartIT {
 
     private static final String TIME = "\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d ";
 
-    private static final Pattern START_LINE = Pattern.compile(TIME + "INFO zorka Zorka \\d\\S* started in \\d+ ms\\.");
+    private static final Pattern START_LINE = Pattern.compile(TIME + "INFO zorka Zorka \\d\\S* started in \\d+ ms\\."
+            + " Traces to: none\\. Metrics to: none\\.");
 
     @Test
     public void withoutAStartTheLauncherChangesNothing() throws Exception {
