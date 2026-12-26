@@ -76,6 +76,7 @@ public class EmbeddedFailureIT {
 
     private static void assertFailed(EmbeddedFork.Run run, String reason) {
         run.assertValue("agent", "false");
+        run.assertValue("service", "null");
         assertReported(run, reason, "EmbeddedStart");
     }
 

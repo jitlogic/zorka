@@ -67,4 +67,9 @@ public class TaskScheduler {
     public ScheduledFuture<?> schedule(Runnable runnable, long interval, long delay) {
         return executor.scheduleAtFixedRate(runnable, delay, interval, TimeUnit.MILLISECONDS);
     }
+
+    /** Runs a task once on the scheduler's thread, as soon as that is free. */
+    public void scheduleOnce(Runnable runnable) {
+        executor.execute(runnable);
+    }
 }

@@ -34,8 +34,9 @@ import java.util.function.IntSupplier;
 /**
  * The collector of declared metrics, one per agent. Scheduled on the agent's task scheduler when the first metric is
  * stored (every {@code metrics.interval} after {@code metrics.delay}) and cancelled when the last one is removed.
- * Each cycle runs the {@code onCollect} observers, rolls the interval values, and then, only when an export sink is
- * set (Module {@code metrics} on), submits one {@link PerfRecord} labelled {@link #LABEL} of {@link OtelSample}s to it.
+ * Each cycle runs the {@code onCollect} observers, rolls the interval values, gives the subscribers their changes, and
+ * then, only when an export sink is set (Module {@code metrics} on), submits one {@link PerfRecord} labelled
+ * {@link #LABEL} of {@link OtelSample}s to it.
  */
 public final class MetricCollector implements Runnable, Labeled, MetricListener {
 
@@ -57,6 +58,7 @@ public final class MetricCollector implements Runnable, Labeled, MetricListener 
     private final IntSupplier interval;
     private final IntSupplier delay;
     private final String intervalName;
+    private final MetricSubscriptions subscriptions;
 
     private volatile ZorkaSubmitter<SymbolicRecord> sink;
 
@@ -79,11 +81,20 @@ public final class MetricCollector implements Runnable, Labeled, MetricListener 
      */
     public MetricCollector(MetricStore store, int labelId, IntSupplier interval, IntSupplier delay,
                            String intervalName) {
+        this(store, labelId, interval, delay, intervalName, new MetricSubscriptions(MetricRowSource.NONE));
+    }
+
+    /**
+     * @param subscriptions published in each cycle, and once more after the last metric is removed
+     */
+    public MetricCollector(MetricStore store, int labelId, IntSupplier interval, IntSupplier delay,
+                           String intervalName, MetricSubscriptions subscriptions) {
         this.store = store;
         this.labelId = labelId;
         this.interval = interval;
         this.delay = delay;
         this.intervalName = intervalName;
+        this.subscriptions = subscriptions;
     }
 
     /** Sets where each cycle submits its record; null: none (cycles still run observers and roll intervals). */
@@ -126,12 +137,31 @@ public final class MetricCollector implements Runnable, Labeled, MetricListener 
         }
     }
 
-    /** Called by the store under its lock: never calls the store. */
+    /** Called by the store under its lock: never calls the store, nor a subscriber. */
     @Override
     public synchronized void metricRemoved(StoredMetric<?> metric) {
-        if (--metrics == 0 && task != null) {
+        if (--metrics != 0) {
+            return;
+        }
+        if (task != null) {
             task.cancel(false);
             task = null;
+        }
+        if (!subscriptions.isEmpty()) {
+            publishOnce();
+        }
+    }
+
+    /**
+     * Lets the subscribers know of the last removals, which no cycle does any more. As in {@link #schedule()} a failure
+     * never leaves the listener.
+     */
+    private void publishOnce() {
+        try {
+            TaskScheduler.instance().scheduleOnce(subscriptions::publish);
+        } catch (Throwable e) {
+            log.error("Cannot schedule the last run of the metric collector: " + e, e);
+            AgentDiagnostics.inc(AgentDiagnostics.PMON_ERRORS);
         }
     }
 
@@ -140,6 +170,7 @@ public final class MetricCollector implements Runnable, Labeled, MetricListener 
         try {
             store.runObservers();
             store.rollInterval();
+            subscriptions.publish();
             ZorkaSubmitter<SymbolicRecord> out = sink;
             if (out != null) {
                 List<PerfSample> samples = samples();

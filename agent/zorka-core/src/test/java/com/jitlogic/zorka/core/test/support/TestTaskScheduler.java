@@ -34,6 +34,7 @@ public class TestTaskScheduler extends TaskScheduler {
 
     private List<Runnable> scheduled = new ArrayList<Runnable>();
     private List<Long> intervals = new ArrayList<Long>();
+    private List<Runnable> single = new ArrayList<Runnable>();
 
     /** Like the real scheduler: a period of zero or less is refused. */
     public ScheduledFuture<?> schedule(Runnable runnable, long interval, long delay) {
@@ -43,6 +44,22 @@ public class TestTaskScheduler extends TaskScheduler {
         scheduled.add(runnable);
         intervals.add(interval);
         return new TestFuture(runnable);
+    }
+
+    /** Keeps the task until {@link #runSingle()}; {@link #getScheduled()} and {@link #runCycle} do not see it. */
+    @Override
+    public void scheduleOnce(Runnable runnable) {
+        single.add(runnable);
+    }
+
+    /** Takes the tasks scheduled for a single run and runs them. @return their number */
+    public int runSingle() {
+        List<Runnable> tasks = single;
+        single = new ArrayList<Runnable>();
+        for (Runnable r : tasks) {
+            r.run();
+        }
+        return tasks.size();
     }
 
     /** Scheduled tasks, in scheduling order (cancelled ones removed). */

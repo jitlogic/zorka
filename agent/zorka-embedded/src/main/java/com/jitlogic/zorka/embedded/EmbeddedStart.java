@@ -64,8 +64,10 @@ final class EmbeddedStart {
     static String run(Instrumentation instrumentation, Map<String, Object> request, long begin) {
         AtomicReference<AgentInstance> created = new AtomicReference<AgentInstance>();
         try {
-            AgentInstance started = install(instrumentation, request, created::set);
+            ServiceRegistry services = new ServiceRegistry();
+            AgentInstance started = install(instrumentation, request, services, created::set);
             Messages.print(ZorkaLogLevel.INFO, startLine(started, (System.nanoTime() - begin) / 1000000L), null);
+            Bridge.open(services);
             agent = started;
             return null;
         } catch (Throwable e) {
@@ -92,8 +94,9 @@ final class EmbeddedStart {
         return reason;
     }
 
+    /** @param services gets what the Agent offers and takes; the caller publishes it when the start has succeeded */
     private static AgentInstance install(Instrumentation instrumentation, Map<String, Object> request,
-                                         Consumer<AgentInstance> created) {
+                                         ServiceRegistry services, Consumer<AgentInstance> created) {
         AgentResources.setSource(resources((JarFile) request.get(EmbeddedAgent.RESOURCES)));
         // before anything constructs a thread
         AgentThreadFactory.useConstructingThread();
@@ -106,7 +109,7 @@ final class EmbeddedStart {
         // Until the installer sets the outputs the log is collected, at INFO, and then printed whatever the level is.
         ZorkaLoggerFactory.getInstance().configure(config.getProperties());
 
-        // Here: what the installer needs already, made from the configuration (registry of the Bridge, trace transport).
+        // Here: what the installer needs already, made from the configuration (trace transport).
 
         // not a static field: a failure of slf4j is then a failed start like any other
         Logger log = LoggerFactory.getLogger(EmbeddedStart.class);
@@ -117,6 +120,7 @@ final class EmbeddedStart {
                 new LoadedClasses(instrumentation, real, deferred, System::nanoTime), created);
 
         // Here: what needs the running Agent.
+        services.offer(Bridge.METRICS, started.getMetricSubscriptions()::subscribe);
 
         return started;
     }

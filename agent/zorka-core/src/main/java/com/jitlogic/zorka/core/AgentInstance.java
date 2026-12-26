@@ -28,7 +28,9 @@ import com.jitlogic.zorka.core.integ.zabbix.*;
 import com.jitlogic.zorka.core.mbeans.AttrGetter;
 import com.jitlogic.zorka.core.metrics.FamilyKeys;
 import com.jitlogic.zorka.core.metrics.MetricCollector;
+import com.jitlogic.zorka.core.metrics.MetricRowSource;
 import com.jitlogic.zorka.core.metrics.MetricStore;
+import com.jitlogic.zorka.core.metrics.MetricSubscriptions;
 import com.jitlogic.zorka.common.tracedata.MetricsRegistry;
 import com.jitlogic.zorka.core.perfmon.PerfMonLib;
 import com.jitlogic.zorka.core.spy.*;
@@ -143,6 +145,8 @@ public class AgentInstance implements ZorkaService {
     private MetricStore metricStore;
 
     private MetricCollector metricCollector;
+
+    private MetricSubscriptions metricSubscriptions;
 
     private UtilLib utilLib;
 
@@ -611,10 +615,11 @@ public class AgentInstance implements ZorkaService {
         if (metricStore == null) {
             metricStore = new MetricStore(() -> config.intCfg(METRICS_SERIES_MAX_PROP, METRICS_SERIES_MAX_DEFV),
                     config.nameOf(METRICS_SERIES_MAX_PROP));
+            metricSubscriptions = new MetricSubscriptions(MetricRowSource.NONE);
             metricCollector = new MetricCollector(metricStore, getSymbolRegistry().symbolId(MetricCollector.LABEL),
                     () -> config.intCfg(METRICS_INTERVAL_PROP, METRICS_INTERVAL_DEFV),
                     () -> config.intCfg(METRICS_DELAY_PROP, METRICS_DELAY_DEFV),
-                    config.nameOf(METRICS_INTERVAL_PROP));
+                    config.nameOf(METRICS_INTERVAL_PROP), metricSubscriptions);
             metricStore.addListener(metricCollector);
             // The final registry field, not getZabbixKeyRegistry(): listeners run under the store lock.
             metricStore.addListener(new FamilyKeys(zabbixKeyRegistry));
@@ -632,6 +637,17 @@ public class AgentInstance implements ZorkaService {
     public synchronized MetricCollector getMetricCollector() {
         getMetricStore();
         return metricCollector;
+    }
+
+
+    /**
+     * Returns the subscribers of the declared metrics: only the Embedded Agent lets anyone subscribe.
+     *
+     * @return the metric subscriptions
+     */
+    public synchronized MetricSubscriptions getMetricSubscriptions() {
+        getMetricStore();
+        return metricSubscriptions;
     }
 
 

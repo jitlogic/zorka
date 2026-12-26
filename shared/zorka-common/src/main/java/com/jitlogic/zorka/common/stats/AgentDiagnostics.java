@@ -86,6 +86,8 @@ public class AgentDiagnostics {
     public static final int METRIC_OVERFLOWS = 47;
     /** Objects not tracked by a state gauge set because it already held {@code metrics.series.max} live objects. */
     public static final int STATE_DROPPED    = 48;
+    /** Failures of the services that the Embedded Agent and its application offer to each other; always 0 in the Standalone Agent. */
+    public static final int BRIDGE_ERRORS    = 49;
 
 
     private static final String[] counterNames = {
@@ -138,6 +140,7 @@ public class AgentDiagnostics {
             "ResumeMisses",         // 46
             "MetricOverflows",      // 47
             "StateDropped",         // 48
+            "BridgeErrors",         // 49
     };
 
 

@@ -91,8 +91,11 @@ Every class `AgentMain` uses directly, and every new one:
 | **`AgentResources`** | new | common | `zorka-common`: opens the Agent's own resources, by default through the class; `setSource` sets another source |
 | **`AgentThreadFactory`** | new | common | `zorka-common`, next to `AgentThread`: the one place that constructs an `AgentThread` (§ 3, Removal and leaks) |
 | **`SpanConsumer`** (slot), **`MetricSubscriptions`**, **`TraceTransport`** | new | common | `zorka-core`: the seams of § 3 with Agent types |
+| **`MetricRowSource`**, **`MetricRow`** | new | common | `zorka-core`: where `MetricSubscriptions` gets the rows from, one view per subscriber; positions and values in a row. `AgentInstance.getMetricStore` sets the source, `NONE` until `METRICS` fills it |
+| **`ServiceFailures`** | new | common | `zorka-core`, package `core.bridge`: counts and logs the failures of one registration or service (§ 3, Failures) |
 | **`EmbeddedAgent`** | new | embedded | `zorka-embedded`: entry point |
-| **`Bridge`** | new | embedded | `zorka-embedded`: named services, translates JDK types to the seams |
+| **`Bridge`** | new | embedded | `zorka-embedded`: `provide` and `find`, and the constants of both sides; holds only the `ServiceRegistry` |
+| **`ServiceRegistry`**, **`Acceptor`** | new | embedded | `zorka-embedded`, not public: the Agent's services and the registrations of the application's. One `Acceptor` for each kind of service of the application translates its JDK types to the seam |
 | **`EmbeddedConfig`**, **`KeyMapping`** | new | embedded | `zorka-embedded`: defaults and mapping of § 4; the defaults file `embedded.properties` lies next to them |
 | **`LoadedClasses`** | new | embedded | `zorka-embedded`: the pass over loaded classes (§ 5): which are the application's own, their order, the clock. Retransforms through `ClassRetransformer` |
 | **`DeferredRetransformer`** | new | embedded | `zorka-embedded`: the `SpyRetransformer` of the Embedded Agent; collects requests until the pass is done, then passes them and all later ones to `RealSpyRetransformer` (§ 5) |
@@ -255,7 +258,7 @@ public final class Bridge {
     /** Raised when an existing contract changes; compared by the Starter before it registers anything. */
     public static final int PROTOCOL = 1;
 
-    /** Offers a service of the caller under a name. The Runnable removes it; further calls of it do nothing. */
+    /** Offers a service of the caller under a name. The Runnable, never null, removes it; further calls of it do nothing. */
     public static Runnable provide(String name, Object service);
 
     /** @return a service of the Agent, or null when this Runtime has none of that name */
@@ -265,6 +268,11 @@ public final class Bridge {
 
 The Spring Adapter gets the class once, with `Class.forName(name, true, null)`, after the Launcher has reported a start. It calls
 the two methods through method handles and never links to the class.
+
+`EmbeddedAgent` makes the registry of the services before it calls the installer and hands it to `Bridge` only when the start has
+succeeded, after the start line. Neither method ever throws. Without a running Agent, so also after a failed start, `find` returns
+null and `provide` a `Runnable` that does nothing. The same `Runnable` comes back for a service that is refused (Failures) and for a
+name that this Runtime does not take, with one line at `DEBUG`; nothing of the caller is kept then.
 
 **Reason.**
 - The class lives in the bootstrap loader, so there is exactly one, whichever loader the application uses: Boot's
@@ -347,9 +355,14 @@ every new value would change a signature.
 Function<Consumer<List<Object[]>>, Runnable>     // service "metrics": subscribe(rows) -> end
 ```
 
-- `subscribe` calls the consumer once with the current state, on the caller's thread and before it returns, then after a collector
-  cycle with changes. One call at a time per subscriber. Neither call is made while a lock of the metric store is held. Suppliers
-  inside rows are read by any thread.
+- `subscribe` calls the consumer once with the current state, on the caller's thread and before it returns, also when there is no
+  metric yet. Then it calls it on the thread of the scheduler after a collector cycle with changes: after `rollInterval`, before the
+  export. No call is made while a lock of the metric store is held. Suppliers inside rows are read by any thread.
+- One call at a time per subscriber, by a lock per subscriber: a cycle waits for a first call that is still running. The order of the
+  locks is subscriber, then store.
+- When the last metric is removed, the collector ends its cycles. With a subscriber it schedules one single run more, which only
+  hands over the last removals: no observer, no roll, no export.
+- The rows of a call that threw are not sent again.
 - The row layout is that of `spring-embed-metrics.md` § 7.
 
 **Bulk** (traces for Embedded zico), on the output's own thread:
@@ -381,6 +394,10 @@ Beans exist only after the Agent has started, and contexts come and go.
 | `metrics` | nothing to keep: the first call brings the current state | all of them, each with its own state |
 | `spans` | Spans have no handle and stay outside the exporter for good; the next Span has one | the oldest is active, the others wait. When it is removed, the next takes over with the next Span |
 | `traces` | records wait in the output's queue, **at most 256**; more are dropped and counted (`EmbeddedTracesDropped`) | as `spans`; a change of consumer starts a new session |
+
+All registrations of one name are kept in their order, and all changes of one name happen under one lock. The one that leaves is
+always deactivated before the next becomes active. The same object provided twice is two registrations. For a name with a waiting
+message, the first registration that has to wait gives it at `WARN`, once per JVM.
 
 `traces` queues *records*, not encoded blocks. The output encodes only while a consumer is active, so nothing of the encoder's
 state (symbols already sent) can get lost, and the first consumer sees a session from its beginning. This serves the startup
@@ -425,7 +442,7 @@ external zico does not hold up the embedded one. What they have in common is sep
 
 ### Removal and leaks
 
-- The `Runnable` of `provide` and of `subscribe` clears the Agent's reference and returns at once. It does not wait for a call
+- The `Runnable` of `provide` and of `subscribe` clears the Agent's reference and its own, and returns at once. It does not wait for a call
   that is running on another thread: such a call may still arrive just afterwards, and the Adapter answers it with "nothing".
 - The Adapter runs it when its context closes **and** when the context fails to start (`ApplicationFailedEvent`).
 - On removal of `spans` the Agent also drops the Adapter's handles and captured objects in `AsyncTable` and in hand-offs that
@@ -455,12 +472,15 @@ external zico does not hold up the embedded one. What they have in common is sep
 
 ### Failures
 
-- Every call, in both directions, catches `Throwable`: the Agent around the Adapter, `Bridge` around the Agent's services. The
-  other side gets null or nothing.
-- The first failure of a service is one message with the stack trace at `WARN`; all are counted in a new counter `BridgeErrors` of
-  the diagnostics MBean. A new registration gets a new first message. A failing consumer stays registered: a wrong request must not
+- Every call, in both directions, catches `Throwable`: the Agent around the Adapter, a wrapper of `ServiceRegistry` around the
+  Agent's services. The other side gets null or nothing.
+- The first failure of a service is one message with the stack trace at `WARN`: `The service <name> failed: <exception>. Further
+  failures are only counted (BridgeErrors).` All are counted in a new counter `BridgeErrors` of the diagnostics MBean. A service of
+  the Agent has one first message for the life of the JVM; each registration and each subscription has its own, so a new one gets a
+  new first message. After the removal a failure is neither logged nor counted (`ServiceFailures.close`). The exception is not kept. A failing consumer stays registered: a wrong request must not
   switch off tracing for the next. For `traces` the `BridgeTraceTransport` does this. The answer `false` of `traces` and failures
   after the removal are no failures in this sense.
+- `provide` without a name or a service, and a service that its `Acceptor` cannot use, are failures too: it is not registered.
 - An `Error` used to end the thread of a `ZorkaAsyncThread` (run: the output was dead for the rest of the JVM). The `Throwable`
   is caught for each item in `processItem`, so the rest of the batch is processed, and around `runCycle()` in `run()`, which
   covers `flush`; not inside `runCycle`, as `TracerTuner` overrides it. Each failure is one line with the name of the output
@@ -1308,10 +1328,11 @@ Embedded zico has its own limit. The library prints the added size; a test in `P
 | `ZorkaAsyncThread` | survives an `Error`, from an item, `flush` or the cycle (§ 3, Failures); `LTraceOutput` and `STraceHttpOutput` then start a new session | an `Error` of a consumer must not end the output | **improves**: the output survives there too |
 | `ZorkaAsyncThread` | for an output that may wait (`mayWait`): takes an item only when one is there and data can be taken (`canTake`); `drain` and a submit to a full queue ask for the latter too | records that wait for a consumer must not hold up the exit | no output may wait: takes items as today, `canTake` is never asked |
 | `DaemonThreadFactory` and all other places that construct an `AgentThread` (§ 3, Removal and leaks) | through `AgentThreadFactory` | leaks of application loaders | constructs directly, as today |
-| `MetricStore`, `MetricCollector`, `MetricsModule`, `InitModule` | subscriptions, metrics without a native output | `spring-embed-metrics.md` § 8 | no subscriber: same |
+| `MetricCollector`, `TaskScheduler`, `AgentInstance` | the collector calls `MetricSubscriptions` after `rollInterval` and before the export, and schedules one single run for them (`TaskScheduler.scheduleOnce`) when the last metric goes; `AgentInstance` builds them with the store | a subscriber gets changes after each cycle, and the last removals, which no cycle would see | nobody can subscribe: a cycle reads one empty list more, nothing more is scheduled |
+| `StoredMetric`, `CallCell`, `CounterCell`, `MetricsModule`, `InitModule` | rows of the real series; metrics without a native output | `spring-embed-metrics.md` § 8 | no subscriber: same |
 | `TracerModule` | expected outputs, trace points only, in-memory output | on only with an output | reads the same keys as today |
 | `HttpModule`, `ZtxMatcherSet` | further fixed exclusions from the embedded entry | own pages and classes of Embedded zico, whatever the application configures | none are added |
-| `AgentDiagnostics` | counters `BridgeErrors`, `EmbeddedTracesDropped` | failures and losses must be visible, and not counted as those of the external zico | two more attributes, always 0 |
+| `AgentDiagnostics` | counter `BridgeErrors`; `EmbeddedTracesDropped` comes with the service `traces` | failures and losses must be visible, and not counted as those of the external zico | one more attribute for each, always 0 |
 
 ### Tests
 

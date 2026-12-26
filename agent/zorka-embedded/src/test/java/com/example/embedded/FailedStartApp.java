@@ -15,6 +15,7 @@
  */
 package com.example.embedded;
 
+import com.example.embedded.bridge.AppSide;
 import com.jitlogic.zorka.embedded.fork.TestLauncher;
 
 import java.util.Map;
@@ -42,6 +43,9 @@ public final class FailedStartApp {
 
         App.sayTransformers();
         App.say("agent", AgentView.embedded() != null);
+        AppSide side = new AppSide(null);
+        App.say("service", side.apply("find", "metrics"));
+        ((Runnable) side.apply("provide", "spans")).run();
         App.say("constructing threads", App.threads("ZORKA-threads"));
         Counted.call();
         TestLauncher.afterAddTransformer(null);
