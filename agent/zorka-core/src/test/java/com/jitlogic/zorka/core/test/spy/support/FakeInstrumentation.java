@@ -71,6 +71,8 @@ public class FakeInstrumentation implements InvocationHandler {
                 transformers.add((ClassFileTransformer) args[0]);
                 tell(method);
                 return null;
+            case "removeTransformer":
+                return transformers.remove(args[0]);
             case "redefineModule":
                 redefinedModules.add(args);
                 tell(method);

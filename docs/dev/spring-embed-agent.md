@@ -814,10 +814,21 @@ public final class ZorkaLauncher {
 
 // Runtime, bootstrap loader
 public final class EmbeddedAgent {
-    /** @return null when the Agent runs, else the reason in one line */
+    public static final String ALREADY_STARTED, STANDALONE_PRESENT;   // compile-time constants, one line each
+    /** @return null, one of the two constants, or the reason of a failure in one line, see below */
     public static String start(Instrumentation inst, Map<String, Object> request);
 }
 ```
+
+`EmbeddedAgent.start` never throws. Its answers:
+
+| Answer | Meaning | Printed by the Runtime |
+|---|---|---|
+| null | the Agent runs | the start line |
+| `ALREADY_STARTED`, `STANDALONE_PRESENT` | refused by its guard (see "Guard"); nothing was touched | nothing: the caller decides what to say |
+| any other text | the start failed and was undone | the `ERROR` message with the stack trace, also when a class of the Runtime cannot be linked; nothing only when there is no memory left to print it |
+
+Every public static field of this class is a compile-time constant, as the callers are in another class loader.
 
 | Request key | Type | Content |
 |---|---|---|
@@ -846,13 +857,25 @@ public final class EmbeddedAgent {
    and stops. Otherwise it reads the keys, finds the expected outputs, and calls `ZorkaLauncher.start` on the system loader's class.
 7. The Launcher checks that nothing was started before, extracts the Runtime (§ 6), appends it to the **bootstrap** search, and
    runs `EmbeddedAgent.start` on `ZORKA-starter`. The caller waits.
-8. `EmbeddedAgent` maps the configuration, sets the resource source and hands over to `AgentInstaller`:
-   1. class lookup, `AgentInstance` with the `SpyRetransformer` passed in;
-   2. loggers initialized;
-   3. unless `spy=no`: `JdkModuleOpener`, submitter and tracer set, transformer registered;
-   4. `AgentInstance.startModules()`: Zabbix Keys, Extensions, Modules, diagnostics, exit flush;
-   5. Module Triggers replayed for the loaded classes;
-   6. one pass over the loaded classes.
+8. `EmbeddedAgent` checks its own guard (see "Guard"), with JDK types only, and hands over to `EmbeddedStart`, which
+   - sets the resource source over the `JarFile` of the request, which stays open;
+   - lets a thread of its own construct the Agent's threads (`AgentThreadFactory.useConstructingThread()`, § 3);
+   - maps the configuration (`EmbeddedConfig`) and prints its messages;
+   - sets the levels of the loggers. Until the log outputs exist, messages are collected and printed later whatever `zorka.log`
+     says, so the levels must be known before anything is logged;
+   - calls `AgentInstaller.install`:
+     1. class lookup, `AgentInstance` with the `SpyRetransformer` passed in;
+     2. loggers initialized;
+     3. unless `spy=no`: `JdkModuleOpener`, submitter and tracer set, transformer registered;
+     4. `AgentInstance.startModules()`: Zabbix Keys, Extensions, Modules, diagnostics, exit flush;
+     5. Module Triggers replayed for the loaded classes;
+     6. one pass over the loaded classes.
+
+   Any `Throwable` in step 8 is a failed start: `AgentInstaller.undo` removes the transformer, shuts the `AgentInstance` down
+   (Modules, outputs, exit hook) and takes submitter and tracer away; then threads are constructed directly again. Classes woven
+   meanwhile keep their code, which does nothing and logs nothing. MBeans, opened JDK packages and idle daemon threads stay.
+   When `EmbeddedStart` itself cannot be linked, or its handling of the failure fails, `EmbeddedAgent` prints the message with
+   JDK types only. The reason is always the first exception; a later one is suppressed in it.
 
    Steps 1 to 4 are code of `AgentInstaller`; steps 5 and 6 are `LoadedClasses`, passed in as the step after the Modules.
    `AgentMain` passes none. It passes a `RealSpyRetransformer` as today, `EmbeddedAgent` a `DeferredRetransformer`.
@@ -959,6 +982,10 @@ because then there may be no Launcher (step 6).
 | a start failed | not tried again in this JVM |
 | `java -jar` and `-javaagent` together | the Launcher keeps the first handle and ignores the second call |
 
+`EmbeddedAgent.start` has a guard of its own, so that no other caller can damage a running Agent. It first looks for the Standalone
+Agent as step 6 does (`STANDALONE_PRESENT`), then sets a flag that is never reset, not by a failed start either
+(`ALREADY_STARTED`, also while the first start is still running).
+
 **Rejected.** The Spring Adapter together with a Standalone Agent: it would need the Bridge in the Standalone jar and a protocol
 between arbitrary versions, for a setup that has a home directory with its own outputs.
 
@@ -1028,37 +1055,38 @@ Weaving again when a bean registers: a second pass over all loaded classes, now 
 
 ### Messages
 
-All lines go to `System.out` in the format of `ConsoleTrapper`: `2026-12-25 15:00:00 WARN zorka <text>`. The Launcher has its own
-few lines of code for the format, as it runs without the Runtime; the Starter uses them too (§ 2, One copy of everything). The
-direct prints of `AgentMain` stay; `JdkModuleOpener` prints to a sink, which the embedded entry connects to the log at `DEBUG`.
+All lines go to `System.out` in the format of `ConsoleTrapper`: `2026-12-25 15:00:00 WARN zorka <text>`. The Runtime prints them with a
+`ConsoleTrapper` of its own, not through a logger. The Launcher has its own few lines of code for the format, as it runs without the
+Runtime; the Starter uses them too (§ 2, One copy of everything). The direct prints of `AgentMain` stay; `JdkModuleOpener` prints to
+a sink, which the embedded entry connects to the log at `DEBUG`.
 
 Each message appears once per JVM. "WARN" and "ERROR" ones are not affected by `zorka.log`. The messages about settings are
 those of `KeyMapping`: finished lines without time and level, those of properties first, then those of environment variables,
 each in the order of the names.
 
-| Case | Level | Text |
-|---|---|---|
-| started | INFO, always shown | `Zorka 3.0.0 started in 430 ms. Traces to: zico http://zico:8640. Metrics to: Micrometer.` (or `none`) |
-| agent not in this JVM | WARN | `zorka is switched on, but the agent is not in this JVM. Build the jar with the Zorka plugin and start it with "java -jar", or add -javaagent:<path>/zorka-spring-agent-3.0.0.jar. The application runs without Zorka.` |
-| exploded jar | WARN | `zorka is switched on, but the agent is not in this JVM. Add -javaagent:BOOT-INF/lib/zorka-spring-launcher-3.0.0.jar to the java command. The application runs without Zorka.` |
-| no instrumentation module | WARN | `zorka is switched on, but this Java runtime has no module java.instrument. Add it to the runtime image (jlink --add-modules java.instrument). The application runs without Zorka.` |
-| directory not writable | WARN | `Zorka cannot write its runtime to /tmp (AccessDeniedException). Set zorka.adapter.runtime.dir to a writable directory. The application runs without Zorka.` |
-| Runtime missing or damaged | ERROR | `The Zorka runtime in this application is missing or damaged. Build the application again with the Zorka plugin. The application runs without Zorka.` |
-| start failed | ERROR | `Zorka did not start: <exception>. The application runs without Zorka.` and the stack trace |
-| Standalone Agent present | INFO, always shown | `A Zorka agent is already attached with -javaagent. It keeps its own configuration; the embedded agent and its Spring integration stay off.` |
-| versions differ | WARN | `The Zorka starter (3.1.0) and the packaged runtime (3.0.0) do not fit together. Metrics and traces do not reach Spring. Use one version for plugin and starter.` |
-| other settings later | WARN | `Zorka is already running in this JVM. These settings differ and are ignored: zorka.log, zorka.tracer. Changes need a restart of the JVM.` |
-| `zorka` and `zorka.enabled` differ in one source | WARN | `zorka=true and zorka.enabled=false contradict each other in <source>. zorka.enabled wins.` |
-| `zorka.tracer=true` without an output | WARN | `zorka.tracer is true, but nothing receives traces. Add Micrometer Tracing, zorka-spring-zico or zorka.tracer.net.http.url.` |
-| expected output never came | WARN | `Micrometer Tracing is present but not active, and nothing else receives traces. Zorka stops tracing.` |
-| Agent form of a placeholder | WARN | `zorka.hostname uses ${$HOSTNAME}, which only the standalone agent understands. Write ${HOSTNAME}. The setting is ignored.` |
-| unresolvable placeholder | WARN | `zorka.hostname refers to ${NAME}, which is not defined. The setting is ignored.` |
-| Standalone settings, also for `zorka.agent.jar` | WARN | `zorka.home.dir is a setting of the standalone agent and is ignored.` |
-| `zorka.include` | WARN | `zorka.include is not supported here. Use spring.config.import.` |
-| invalid log level | WARN | `zorka.log.com.example has no valid log level: LOUD. Use TRACE, DEBUG, INFO, WARN or ERROR. The setting is ignored.` (an empty value shows as `(empty)`) |
-| unreadable boolean, for a key with an embedded default | WARN | `zorka.zabbix has no valid value: maybe. Use true or false. The setting is ignored.` (an empty value shows as `(empty)`) |
-| unreadable number, for a key with an embedded default | WARN | `zorka.tracer.min.trace.time has no valid value: abc. Use a whole number. The setting is ignored.` (an empty value shows as `(empty)`) |
-| Streaming Tracer | WARN | `zorka.tracer.type=streaming is not supported here, because zico does not support it yet. The setting is ignored.` |
+| Case | Level | Printed by | Text |
+|---|---|---|---|
+| started | INFO, always shown | Runtime | `Zorka 3.0.0 started in 430 ms. Traces to: zico http://zico:8640. Metrics to: Micrometer.` (or `none`; the parts about outputs come with `OUTPUTS`) |
+| agent not in this JVM | WARN | Starter | `zorka is switched on, but the agent is not in this JVM. Build the jar with the Zorka plugin and start it with "java -jar", or add -javaagent:<path>/zorka-spring-agent-3.0.0.jar. The application runs without Zorka.` |
+| exploded jar | WARN | Starter | `zorka is switched on, but the agent is not in this JVM. Add -javaagent:BOOT-INF/lib/zorka-spring-launcher-3.0.0.jar to the java command. The application runs without Zorka.` |
+| no instrumentation module | WARN | Starter | `zorka is switched on, but this Java runtime has no module java.instrument. Add it to the runtime image (jlink --add-modules java.instrument). The application runs without Zorka.` |
+| directory not writable | WARN | Launcher | `Zorka cannot write its runtime to /tmp (AccessDeniedException). Set zorka.adapter.runtime.dir to a writable directory. The application runs without Zorka.` |
+| Runtime missing or damaged | ERROR | Launcher, also when `EmbeddedAgent` cannot be loaded or called | `The Zorka runtime in this application is missing or damaged. Build the application again with the Zorka plugin. The application runs without Zorka.` |
+| start failed | ERROR | Runtime | `Zorka did not start: <exception>. The application runs without Zorka.` and the stack trace |
+| Standalone Agent present | INFO, always shown | Starter | `A Zorka agent is already attached with -javaagent. It keeps its own configuration; the embedded agent and its Spring integration stay off.` |
+| versions differ | WARN | Starter | `The Zorka starter (3.1.0) and the packaged runtime (3.0.0) do not fit together. Metrics and traces do not reach Spring. Use one version for plugin and starter.` |
+| other settings later | WARN | Launcher | `Zorka is already running in this JVM. These settings differ and are ignored: zorka.log, zorka.tracer. Changes need a restart of the JVM.` |
+| `zorka` and `zorka.enabled` differ in one source | WARN | Starter | `zorka=true and zorka.enabled=false contradict each other in <source>. zorka.enabled wins.` |
+| `zorka.tracer=true` without an output | WARN | Runtime | `zorka.tracer is true, but nothing receives traces. Add Micrometer Tracing, zorka-spring-zico or zorka.tracer.net.http.url.` |
+| expected output never came | WARN | Runtime, at `ready` | `Micrometer Tracing is present but not active, and nothing else receives traces. Zorka stops tracing.` |
+| Agent form of a placeholder | WARN | Starter | `zorka.hostname uses ${$HOSTNAME}, which only the standalone agent understands. Write ${HOSTNAME}. The setting is ignored.` |
+| unresolvable placeholder | WARN | Starter | `zorka.hostname refers to ${NAME}, which is not defined. The setting is ignored.` |
+| Standalone settings, also for `zorka.agent.jar` | WARN | Runtime | `zorka.home.dir is a setting of the standalone agent and is ignored.` |
+| `zorka.include` | WARN | Runtime | `zorka.include is not supported here. Use spring.config.import.` |
+| invalid log level | WARN | Runtime | `zorka.log.com.example has no valid log level: LOUD. Use TRACE, DEBUG, INFO, WARN or ERROR. The setting is ignored.` (an empty value shows as `(empty)`) |
+| unreadable boolean, for a key with an embedded default | WARN | Runtime | `zorka.zabbix has no valid value: maybe. Use true or false. The setting is ignored.` (an empty value shows as `(empty)`) |
+| unreadable number, for a key with an embedded default | WARN | Runtime | `zorka.tracer.min.trace.time has no valid value: abc. Use a whole number. The setting is ignored.` (an empty value shows as `(empty)`) |
+| Streaming Tracer | WARN | Runtime | `zorka.tracer.type=streaming is not supported here, because zico does not support it yet. The setting is ignored.` |
 
 Run: the application starts normally with an unwritable temporary directory as far as Zorka is concerned (Tomcat then fails on its
 own), and with a `java.instrument` module missing (`--limit-modules`, JDK 17, 21, 25: the JVM skips the Launcher silently). With

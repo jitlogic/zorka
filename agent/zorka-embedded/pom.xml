@@ -35,6 +35,13 @@
             <version>${junit.version}</version>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <!-- annotated classes of the forked applications; the Module knows the annotations by name only -->
+            <groupId>com.jitlogic.zorka</groupId>
+            <artifactId>zorka-annotations</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
         <!-- The application of the slf4j isolation test, in the forked JVM only: see classpathDependencyExcludes. -->
         <dependency>
             <groupId>ch.qos.logback</groupId>

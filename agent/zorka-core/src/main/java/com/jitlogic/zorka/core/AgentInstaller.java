@@ -21,6 +21,8 @@ import com.jitlogic.zorka.api.ModuleCatalog;
 import com.jitlogic.zorka.core.spy.MainSubmitter;
 import com.jitlogic.zorka.core.spy.SpyClassLookup;
 import com.jitlogic.zorka.core.spy.SpyRetransformer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.lang.instrument.Instrumentation;
 import java.util.List;
@@ -31,11 +33,13 @@ import java.util.function.Consumer;
  */
 public final class AgentInstaller {
 
+    private static final Logger log = LoggerFactory.getLogger(AgentInstaller.class);
+
     private AgentInstaller() {
     }
 
     /**
-     * Starts the agent. An exception reaches the caller; nothing is undone.
+     * Starts the agent. An exception reaches the caller; nothing is undone, see {@link #undo}.
      *
      * @param catalogs     built-in Module Catalogs, in order
      * @param sink         gets the lines about opened JDK packages
@@ -45,6 +49,18 @@ public final class AgentInstaller {
     public static AgentInstance install(Instrumentation instrumentation, AgentConfig config,
                                         List<ModuleCatalog> catalogs, SpyRetransformer retransformer,
                                         Consumer<String> sink, Consumer<AgentInstance> afterModules) {
+        return install(instrumentation, config, catalogs, retransformer, sink, afterModules, null);
+    }
+
+    /**
+     * As the other form, for a caller that calls {@link #undo} after an exception.
+     *
+     * @param created gets the agent as soon as it exists, before anything of it is active; may be null
+     */
+    public static AgentInstance install(Instrumentation instrumentation, AgentConfig config,
+                                        List<ModuleCatalog> catalogs, SpyRetransformer retransformer,
+                                        Consumer<String> sink, Consumer<AgentInstance> afterModules,
+                                        Consumer<AgentInstance> created) {
 
         if (config.boolCfg("spy.reflection.enabled", false)) {
             SpyClassLookup.INSTANCE = new SpyClassLookup();
@@ -53,6 +69,10 @@ public final class AgentInstaller {
         }
 
         AgentInstance instance = new AgentInstance(config, retransformer, catalogs);
+
+        if (created != null) {
+            created.accept(instance);
+        }
 
         config.initLoggers();
 
@@ -73,5 +93,31 @@ public final class AgentInstaller {
         }
 
         return instance;
+    }
+
+    /**
+     * Leaves nothing of an agent active whose {@link #install} threw, however far it came. Classes woven meanwhile keep
+     * their code, which does nothing afterwards. Never throws; a step that fails does not keep the next ones from running.
+     *
+     * @param instance the agent that {@code install} gave to {@code created}
+     */
+    public static void undo(Instrumentation instrumentation, AgentInstance instance) {
+        // First: no further class is woven. Creates the transformer and its tracer when they do not exist yet, and
+        // shutdown() needs the tracer.
+        undoStep(() -> instrumentation.removeTransformer(instance.getClassTransformer()));
+        undoStep(instance::shutdown);
+        // Last: AgentInstance sets the tracer here when it creates it.
+        undoStep(() -> {
+            MainSubmitter.setSubmitter(null);
+            MainSubmitter.setTracer(null);
+        });
+    }
+
+    private static void undoStep(Runnable step) {
+        try {
+            step.run();
+        } catch (Throwable e) {
+            log.debug("Error undoing the start of the agent", e);
+        }
     }
 }

@@ -164,8 +164,8 @@ public class MainSubmitter {
                 log.debug("Error executing traceReturn", e);
                 AgentDiagnostics.inc(AgentDiagnostics.TRACER_ERRORS);
             }
-        } else if (log.isWarnEnabled()) {
-            log.warn("Submitter is null !");
+        } else if (log.isTraceEnabled()) {
+            log.trace("Submitter is null !");
         }
     }
 
@@ -195,8 +195,8 @@ public class MainSubmitter {
                 log.debug("Error executing traceError", e);
                 AgentDiagnostics.inc(AgentDiagnostics.TRACER_ERRORS);
             }
-        } else if (log.isWarnEnabled()) {
-            log.warn("Submitter is null !");
+        } else if (log.isTraceEnabled()) {
+            log.trace("Submitter is null !");
         }
     }
 

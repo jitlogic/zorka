@@ -103,10 +103,16 @@ public final class AgentFork {
      * @param log the agent's log file, whose last lines go into the diagnostics if the run wrote it
      */
     public static Result fork(List<String> jvmArgs, Path log) throws Exception {
+        return fork(jvmArgs, log, null);
+    }
+
+    /** As {@link #fork(List, Path)}, with a working directory; null for that of the calling JVM. */
+    public static Result fork(List<String> jvmArgs, Path log, Path dir) throws Exception {
         List<String> cmd = new ArrayList<String>();
         cmd.add(System.getProperty("java.home") + File.separator + "bin" + File.separator + "java");
         cmd.addAll(jvmArgs);
-        Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
+        Process p = new ProcessBuilder(cmd).directory(dir != null ? dir.toFile() : null)
+                .redirectErrorStream(true).start();
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         Thread reader = new Thread(() -> {
             try (InputStream is = p.getInputStream()) {

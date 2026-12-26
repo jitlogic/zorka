@@ -19,13 +19,16 @@ package com.jitlogic.zorka.core.test.agent;
 import com.jitlogic.zorka.api.AgentModule;
 import com.jitlogic.zorka.api.ModuleCatalog;
 import com.jitlogic.zorka.api.ModuleContext;
+import com.jitlogic.zorka.api.SpyProcessor;
 import com.jitlogic.zorka.core.AgentConfig;
 import com.jitlogic.zorka.core.AgentInstaller;
 import com.jitlogic.zorka.core.AgentInstance;
 import com.jitlogic.zorka.core.spy.MainSubmitter;
 import com.jitlogic.zorka.core.spy.SpyClassLookup;
 import com.jitlogic.zorka.core.test.spy.support.FakeInstrumentation;
+import com.jitlogic.zorka.core.test.spy.support.TestClass1;
 import com.jitlogic.zorka.core.test.spy.support.TestSpyRetransformer;
+import com.jitlogic.zorka.core.test.support.CoreTestUtil;
 import com.jitlogic.zorka.core.test.support.ZorkaFixture;
 import org.junit.After;
 import org.junit.Before;
@@ -52,6 +55,21 @@ public class AgentInstallerUnitTest extends ZorkaFixture {
         public RecordingModule(ModuleContext ctx, Runnable created) {
             super(ctx);
             created.run();
+        }
+    }
+
+    /** Has a Probe on a method of {@link TestClass1}. */
+    public static class ProbeModule extends AgentModule {
+        public ProbeModule(ModuleContext ctx, Consumer<String> event) {
+            super(ctx);
+            SpyProcessor probe = rec -> {
+                event.accept("Probe");
+                return rec;
+            };
+            ctx.spy().add(ctx.spy().instrument("undo")
+                .include(ctx.spy().byMethod(TestClass1.class.getName(), "trivialMethod"))
+                .onEnter(probe));
+            ctx.onStop(() -> event.accept("stopped"));
         }
     }
 
@@ -167,5 +185,69 @@ public class AgentInstallerUnitTest extends ZorkaFixture {
         install("yes", null);
 
         assertSame(getClass(), SpyClassLookup.INSTANCE.findLoadedClass(null, getClass().getName()));
+    }
+
+    /** The failed start: the instance is known to the caller although install() returns none. */
+    private void failedInstall(ModuleCatalog catalog, Consumer<AgentInstance> afterModules) {
+        Properties props = new Properties();
+        props.putAll(configProperties);
+        props.setProperty("modules", "probe");
+        props.setProperty("tracer", "yes"); // registers the exit hook
+        try {
+            AgentInstaller.install(jvm.instrumentation, new AgentConfig(props), Collections.singletonList(catalog),
+                new TestSpyRetransformer(), sink::add, afterModules, created -> agent = created);
+            fail("the exception did not reach the caller");
+        } catch (IllegalStateException e) {
+            assertEquals("boom", e.getMessage());
+        }
+    }
+
+    @Test
+    public void afterTheUndoNothingIsActiveAndWovenMethodsAreSilent() throws Exception {
+        List<String> seen = new ArrayList<String>();
+        Object[] woven = new Object[1];
+        ModuleCatalog catalog = ModuleCatalog.of(ModuleCatalog.entry("probe", ProbeModule.class.getName(),
+            ctx -> new ProbeModule(ctx, seen::add)));
+        failedInstall(catalog, instance -> {
+            instance.getTracerLib().include(instance.getSpyLib().byMethod(TestClass1.class.getName(),
+                "~trivialMethod|errorMethod"));
+            try {
+                woven[0] = CoreTestUtil.instantiate(instance.getClassTransformer(), TestClass1.class.getName());
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
+            throw new IllegalStateException("boom");
+        });
+        CoreTestUtil.invoke(woven[0], "trivialMethod");
+        assertEquals("the method is not woven", Collections.singletonList("Probe"), seen);
+        assertNotNull("no exit hook to remove", CoreTestUtil.getField(agent, "exitHook"));
+        seen.clear();
+
+        AgentInstaller.undo(jvm.instrumentation, agent);
+
+        assertEquals(Collections.singletonList("stopped"), seen);
+        assertEquals(Collections.emptyList(), jvm.transformers);
+        assertFalse("submitter", mainSubmitterHas("submitter"));
+        assertFalse("tracer", mainSubmitterHas("t"));
+        assertNull("exit hook", CoreTestUtil.getField(agent, "exitHook"));
+
+        trapper.drain();
+        CoreTestUtil.invoke(woven[0], "trivialMethod");
+        assertTrue(CoreTestUtil.invoke(woven[0], "errorMethod") instanceof NullPointerException);
+        assertEquals("[]", trapper.getAll().toString());
+        assertEquals("the Probe still runs", Collections.singletonList("stopped"), seen);
+        agent = null; // shut down already
+    }
+
+    @Test
+    public void anAgentThatFailedBeforeItHadATracerIsUndoneToo() {
+        agent = new AgentInstance(new AgentConfig(configProperties), new TestSpyRetransformer());
+
+        AgentInstaller.undo(jvm.instrumentation, agent);
+
+        assertEquals(Collections.emptyList(), jvm.transformers);
+        assertFalse("submitter", mainSubmitterHas("submitter"));
+        assertFalse("tracer", mainSubmitterHas("t"));
+        agent = null;
     }
 }

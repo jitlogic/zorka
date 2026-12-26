@@ -1,0 +1,70 @@
+/*
+ * Copyright 2026 Rafal Lewczuk <rafal.lewczuk@jitlogic.com>
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.example.embedded;
+
+import com.jitlogic.zorka.core.AgentInstance;
+import com.jitlogic.zorka.core.metrics.CounterCell;
+import com.jitlogic.zorka.core.metrics.Series;
+import com.jitlogic.zorka.core.metrics.StoredCounter;
+import com.jitlogic.zorka.core.spy.MainSubmitter;
+import com.jitlogic.zorka.embedded.fork.TestLauncher;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+
+/**
+ * What the Agent of this JVM holds. Links to classes of the Runtime, so it may be loaded only after the start. Compiled
+ * against the classes before shading: nothing with a type of slf4j in its signature can be called.
+ */
+final class AgentView {
+
+    private AgentView() {
+    }
+
+    /** @return the {@code AgentInstance} of the Embedded Agent, null when it does not run */
+    static Object embedded() throws Exception {
+        Method agent = TestLauncher.embeddedAgent().getDeclaredMethod("agent");
+        agent.setAccessible(true);
+        return agent.invoke(null);
+    }
+
+    /** @return the {@code AgentInstance} behind the Probes of this JVM: that of a Standalone Agent, which hands it out nowhere */
+    static Object standalone() throws Exception {
+        Object submitter = field(MainSubmitter.class, null, "submitter");
+        Object transformer = field(submitter.getClass(), submitter, "transformer");
+        Object manager = field(transformer.getClass(), transformer, "moduleManager");
+        return field(manager.getClass(), manager, "instance");
+    }
+
+    private static Object field(Class<?> type, Object object, String name) throws Exception {
+        Field field = type.getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(object);
+    }
+
+    /** @return value of a declared counter without labels, null when the metric is not declared */
+    static Long counter(Object agent, String metric) {
+        StoredCounter counter = (StoredCounter) ((AgentInstance) agent).getMetricStore().find(metric);
+        if (counter == null) {
+            return null;
+        }
+        long sum = 0;
+        for (Series<CounterCell> series : counter.series()) {
+            sum += series.cell().value();
+        }
+        return sum;
+    }
+}

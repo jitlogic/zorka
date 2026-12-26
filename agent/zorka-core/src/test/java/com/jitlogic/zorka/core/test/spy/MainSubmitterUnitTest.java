@@ -27,6 +27,9 @@ import com.jitlogic.zorka.core.spy.ltracer.TraceHandler;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.slf4j.impl.MemoryTrapper;
+import org.slf4j.impl.ZorkaLoggerFactory;
+import org.slf4j.impl.ZorkaTrapper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -214,5 +217,24 @@ public class MainSubmitterUnitTest {
         submit(1);
 
         assertFalse(tracer.getHandler().off);
+    }
+
+    /** A failed start of the Embedded Agent leaves woven methods without a tracer: they must not fill the log. */
+    @Test
+    public void testWithoutTracerTheTracerProbesLogNothing() {
+        MemoryTrapper log = new MemoryTrapper();
+        ZorkaTrapper old = ZorkaLoggerFactory.getInstance().swapTrapper(log);
+        try {
+            log.drain(); // takes over what the replaced one held
+            MainSubmitter.setTracer(null);
+
+            MainSubmitter.traceEnter(1);
+            MainSubmitter.traceReturn();
+            MainSubmitter.traceError(new IllegalStateException("boom"));
+
+            assertEquals("[]", log.getAll().toString());
+        } finally {
+            ZorkaLoggerFactory.getInstance().swapTrapper(old);
+        }
     }
 }
