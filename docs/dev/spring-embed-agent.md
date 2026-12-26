@@ -664,7 +664,8 @@ Everything else stays as bundled or coded. Notable among these: `prometheus`, `p
 not the longer list of the distribution's template.
 
 For the computed values a setting is **on** when it is `true` or `yes` in any case, and a blank `tracer.net.http.url`,
-`tracer.tuner.dir` or `zorka.log.dir` counts as not set. An unreadable value counts as off here, so the console stays.
+`tracer.tuner.dir` or `zorka.log.dir` counts as not set. An unreadable `zorka.log.file` is dropped while mapping (below), so
+the embedded `no` holds; an unreadable `zorka.log.syslog` counts as off here. The console stays with both.
 
 **With `zorka=true` alone** this leads to:
 
@@ -782,8 +783,16 @@ configuration get the name from their creator: `MetricStore` (for `StoredMetric`
 hints that Modules pass to `obsolete` and their other prose keep the Agent keys. Log levels (`log`, `log.*`, `zorka.log.level`)
 are checked while mapping, because the logger setup throws on an invalid one today: it takes `TRACE`, `DEBUG`, `INFO`, `WARN` and
 `ERROR` in any case (`ZorkaLogLevel.loggerLevelName`), **not `FATAL`**. A valid one is handed on in upper case; an invalid one is
-dropped with a message and counted in `ConfigErrors`. No configuration mistake stops the
-application; the worst case is an Agent that does not start, with its reason.
+dropped with a message and counted in `ConfigErrors`.
+
+A key with a boolean or a whole number as its default in `embedded.properties` is checked while mapping too. Without the check
+a Module would fall back to the default in its code, which is the one of the Standalone Agent: `zorka.zabbix=maybe` would open
+port 10055. A boolean is what `ZorkaConfig.boolValue` reads (`boolCfg` uses it), a number what `longCfg` reads. An unreadable
+value is dropped with a message and counted once, so the computed or embedded default holds; a variable for the same key does
+not replace it (two names for one key, above). Every other key falls back to the default in the code when it is read. An
+unreadable `zorka.tracer` is decided by the expected outputs (§ 5).
+
+No configuration mistake stops the application; the worst case is an Agent that does not start, with its reason.
 
 **Changes in** `AgentConfig` and `ZorkaConfig` (layers, no home directory, literal values, names), `AgentInstance.getTracerMatcherSet`
 and `ZtxMatcherSet` (no directory), `SpyClassTransformer` (dump directory), `ExtensionManager` (no default directory),
@@ -1047,6 +1056,8 @@ each in the order of the names.
 | Standalone settings, also for `zorka.agent.jar` | WARN | `zorka.home.dir is a setting of the standalone agent and is ignored.` |
 | `zorka.include` | WARN | `zorka.include is not supported here. Use spring.config.import.` |
 | invalid log level | WARN | `zorka.log.com.example has no valid log level: LOUD. Use TRACE, DEBUG, INFO, WARN or ERROR. The setting is ignored.` (an empty value shows as `(empty)`) |
+| unreadable boolean, for a key with an embedded default | WARN | `zorka.zabbix has no valid value: maybe. Use true or false. The setting is ignored.` (an empty value shows as `(empty)`) |
+| unreadable number, for a key with an embedded default | WARN | `zorka.tracer.min.trace.time has no valid value: abc. Use a whole number. The setting is ignored.` (an empty value shows as `(empty)`) |
 | Streaming Tracer | WARN | `zorka.tracer.type=streaming is not supported here, because zico does not support it yet. The setting is ignored.` |
 
 Run: the application starts normally with an unwritable temporary directory as far as Zorka is concerned (Tomcat then fails on its

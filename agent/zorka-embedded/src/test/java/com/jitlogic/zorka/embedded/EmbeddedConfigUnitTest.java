@@ -36,9 +36,11 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import static org.junit.Assert.*;
@@ -322,5 +324,127 @@ public class EmbeddedConfigUnitTest {
         for (String key : embedded.stringPropertyNames()) {
             assertNotEquals(key, bundled.getProperty(key), embedded.getProperty(key));
         }
+    }
+
+    private static long configErrors() {
+        return AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS);
+    }
+
+    /** A key with a boolean or a number as embedded default. */
+    private static final class Checked {
+        final String property, variable, key;
+        /** The default in the code of the Module that reads the key: it is the Standalone Agent's. */
+        final Object coded;
+        final Object embedded;
+
+        Checked(String property, String variable, String key, Object coded, Object embedded) {
+            this.property = property;
+            this.variable = variable;
+            this.key = key;
+            this.coded = coded;
+            this.embedded = embedded;
+        }
+
+        /** @return the value as the Module that reads the key sees it */
+        Object read(AgentConfig config) {
+            return coded instanceof Long ? config.longCfg(key, (Long) coded) : config.boolCfg(key, (Boolean) coded);
+        }
+
+        String expected() {
+            return coded instanceof Long ? "Use a whole number." : "Use true or false.";
+        }
+    }
+
+    private static final Checked[] CHECKED = {
+            new Checked("zorka.zabbix", "ZORKA_ZABBIX", "zabbix", true, false),
+            new Checked("zorka.log.file", "ZORKA_LOG_FILE", "zorka.log.file", true, false),
+            new Checked("zorka.log.console", "ZORKA_LOG_CONSOLE", "zorka.log.console", false, true),
+            new Checked("zorka.tracer.net", "ZORKA_TRACER_NET", "tracer.net", true, false),
+            new Checked("zorka.tracer.min.trace.time", "ZORKA_TRACER_MIN_TRACE_TIME", "tracer.min.trace.time",
+                    1000L, 0L),
+            new Checked("zorka.tracer.tuner", "ZORKA_TRACER_TUNER", "tracer.tuner", true, false),
+    };
+
+    @Test
+    public void everyEmbeddedDefaultHasItsCheck() {
+        Set<String> keys = new HashSet<String>();
+        keys.add("log");    // a log level: see KeyMappingUnitTest
+        for (Checked c : CHECKED) {
+            keys.add(c.key);
+        }
+
+        assertEquals("a new embedded default needs a row in CHECKED",
+                ZorkaConfig.defaultProperties(EmbeddedConfig.EMBEDDED_PROPERTIES).stringPropertyNames(), keys);
+    }
+
+    @Test
+    public void anUnreadableValueKeepsTheEmbeddedDefault() {
+        for (Checked c : CHECKED) {
+            for (String value : Arrays.asList("maybe", "", "  ")) {
+                for (String name : Arrays.asList(c.property, c.variable)) {
+                    String at = name + "=" + value;
+                    long errors = configErrors();
+
+                    EmbeddedConfig embedded = from(name.equals(c.property)
+                            ? request(map(name, value), NONE, NONE) : request(NONE, map(name, value), NONE));
+
+                    assertEquals(at, c.embedded, c.read(embedded.config()));
+                    assertEquals(at, c.embedded, c.read(embedded.config()));
+                    assertEquals(Collections.singletonList(name + " has no valid value: "
+                            + (value.trim().isEmpty() ? "(empty)" : value) + ". " + c.expected()
+                            + " The setting is ignored."), embedded.messages());
+                    assertEquals(at, errors + 1, configErrors());
+                }
+            }
+        }
+    }
+
+    @Test
+    public void readableValuesAreTaken() {
+        for (Checked c : CHECKED) {
+            boolean number = c.coded instanceof Long;
+            for (String value : number ? Arrays.asList(" 250 ", "-1") : Arrays.asList("true", "YES", " no ", "False")) {
+                String at = c.property + "=" + value;
+                long errors = configErrors();
+
+                EmbeddedConfig embedded = from(request(map(c.property, value), NONE, NONE));
+
+                Object expected = number ? (Object) Long.valueOf(value.trim())
+                        : (Object) ZorkaConfig.boolValue(value);
+                assertEquals(at, expected, c.read(embedded.config()));
+                assertEquals(at, value, embedded.config().get(c.key));
+                assertEquals(at, Collections.emptyList(), embedded.messages());
+                assertEquals(at, errors, configErrors());
+            }
+        }
+    }
+
+    @Test
+    public void anUnreadableValueKeepsTheComputedDefault() {
+        assertTrue(config("zorka.tracer.net", "maybe", "zorka.tracer.net.http.url", "http://zico:8640")
+                .boolCfg("tracer.net", false));
+        assertTrue(config("zorka.tracer.tuner", "maybe", "zorka.tracer.tuner.dir", "/var/tuner")
+                .boolCfg("tracer.tuner", false));
+        assertFalse(console("zorka.log.console", "maybe", "zorka.log.syslog", "true"));
+    }
+
+    @Test
+    public void anUnreadablePropertyIsNotReplacedByTheVariable() {
+        EmbeddedConfig embedded = from(request(map("zorka.zabbix", "maybe"), map("ZORKA_ZABBIX", "yes"), NONE));
+
+        assertFalse(embedded.config().boolCfg("zabbix", true));
+        assertEquals(1, embedded.messages().size());
+    }
+
+    @Test
+    public void keysWithoutAnEmbeddedDefaultAreNotCheckedWhileMapping() {
+        long errors = configErrors();
+
+        EmbeddedConfig embedded = from(request(map("zorka.tracer", "maybe", "zorka.log.syslog", "maybe"), NONE, NONE));
+
+        assertEquals("maybe", embedded.config().get("tracer"));
+        assertEquals("maybe", embedded.config().get("zorka.log.syslog"));
+        assertEquals(Collections.emptyList(), embedded.messages());
+        assertEquals(errors, configErrors());
     }
 }

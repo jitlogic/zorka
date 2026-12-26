@@ -346,19 +346,34 @@ public class ZorkaConfig {
     }
 
 
+    /**
+     * The one place that knows the words of a boolean setting.
+     *
+     * @return true for {@code true} and {@code yes}, false for {@code false} and {@code no}, in any case and with spaces
+     *         around; null for any other text and for null
+     */
+    public static Boolean boolValue(String value) {
+        if (value == null) {
+            return null;
+        }
+        String s = value.trim();
+        if (s.equalsIgnoreCase("true") || s.equalsIgnoreCase("yes")) {
+            return Boolean.TRUE;
+        }
+        return s.equalsIgnoreCase("false") || s.equalsIgnoreCase("no") ? Boolean.FALSE : null;
+    }
+
+
     public Boolean boolCfg(String key, Boolean defval) {
         String s = get(key);
 
         if (s != null) {
-            s = s.trim();
+            Boolean value = boolValue(s);
 
-            if (s.equalsIgnoreCase("true") || s.equalsIgnoreCase(("yes"))) {
-                return true;
-            } else if (s.equalsIgnoreCase("false") || s.equalsIgnoreCase("no")) {
-                return false;
-            } else {
-                markError("Invalid value for '" + nameOf(key) + "' -> '" + s + "'. Setting default value of '" + defval, null);
+            if (value != null) {
+                return value;
             }
+            markError("Invalid value for '" + nameOf(key) + "' -> '" + s.trim() + "'. Setting default value of '" + defval, null);
         }
 
         return defval;

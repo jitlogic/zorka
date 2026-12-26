@@ -24,6 +24,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Properties;
 
 import static org.junit.Assert.*;
 
@@ -32,16 +33,19 @@ public class KeyMappingUnitTest {
 
     private static final Map<String, String> NONE = Collections.emptyMap();
 
+    /** No embedded default, so no value is checked against one: EmbeddedConfigUnitTest does that. */
+    private static final Properties NO_DEFAULTS = new Properties();
+
     private static Map<String, String> map(String... kv) {
         return ZorkaUtil.map((Object[]) kv);
     }
 
     private static KeyMapping properties(String... kv) {
-        return KeyMapping.of(map(kv), NONE);
+        return KeyMapping.of(map(kv), NONE, NO_DEFAULTS);
     }
 
     private static KeyMapping variables(String... kv) {
-        return KeyMapping.of(NONE, map(kv));
+        return KeyMapping.of(NONE, map(kv), NO_DEFAULTS);
     }
 
     /** The examples of Agent design § 4 but 16: property, value, Agent key. */
@@ -238,7 +242,7 @@ public class KeyMappingUnitTest {
     @Test
     public void variablesOfSettingsOfOtherPlacesGiveOneMessageEachAfterThoseOfProperties() {
         KeyMapping mapping = KeyMapping.of(map("zorka.include", "x"),
-                map("ZORKA_INCLUDE", "x", "ZORKA_HOME_DIR", "y", "ZORKA_AGENT_JAR", "z"));
+                map("ZORKA_INCLUDE", "x", "ZORKA_HOME_DIR", "y", "ZORKA_AGENT_JAR", "z"), NO_DEFAULTS);
 
         assertEquals(Collections.emptyMap(), mapping.keys());
         assertEquals(Arrays.asList(
@@ -251,7 +255,7 @@ public class KeyMappingUnitTest {
     @Test
     public void aPropertyWinsOverAVariable() {
         KeyMapping mapping = KeyMapping.of(map("zorka.zorka.hostname", "property", "zorka.tracer", "yes"),
-                map("ZORKA_HOSTNAME", "variable", "ZORKA_TRACER", "no", "ZORKA_LOG_FILE", "true"));
+                map("ZORKA_HOSTNAME", "variable", "ZORKA_TRACER", "no", "ZORKA_LOG_FILE", "true"), NO_DEFAULTS);
 
         assertEquals(map("zorka.hostname", "property", "tracer", "yes", "zorka.log.file", "true"), mapping.keys());
         assertEquals("zorka.zorka.hostname", mapping.nameOf("zorka.hostname"));
@@ -330,7 +334,7 @@ public class KeyMappingUnitTest {
 
     @Test
     public void aDroppedPropertyIsNotReplacedByTheVariable() {
-        KeyMapping mapping = KeyMapping.of(map("zorka.log", "LOUD"), map("ZORKA_LOG", "DEBUG"));
+        KeyMapping mapping = KeyMapping.of(map("zorka.log", "LOUD"), map("ZORKA_LOG", "DEBUG"), NO_DEFAULTS);
 
         assertEquals(Collections.emptyMap(), mapping.keys());
         assertEquals(1, mapping.messages().size());

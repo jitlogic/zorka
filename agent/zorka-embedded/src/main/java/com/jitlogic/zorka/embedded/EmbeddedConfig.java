@@ -26,6 +26,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.function.Supplier;
 
 /**
@@ -42,8 +43,9 @@ final class EmbeddedConfig {
     private final AgentConfig config;
 
     private EmbeddedConfig(Map<String, Object> request, Map<String, String> sysenv, Supplier<String> runtimeName) {
+        Properties embedded = ZorkaConfig.defaultProperties(EMBEDDED_PROPERTIES);
         mapping = KeyMapping.of(strings(request, EmbeddedAgent.PROPERTIES),
-                strings(request, EmbeddedAgent.ENVIRONMENT));
+                strings(request, EmbeddedAgent.ENVIRONMENT), embedded);
         Map<String, String> defaults = strings(request, EmbeddedAgent.DEFAULTS);
 
         Map<String, String> computed = dependentDefaults();
@@ -53,7 +55,7 @@ final class EmbeddedConfig {
         }
 
         config = new AgentConfig(Arrays.asList(
-                ConfigLayer.of(ZorkaConfig.defaultProperties(EMBEDDED_PROPERTIES)),
+                ConfigLayer.of(embedded),
                 ConfigLayer.literal(computed),
                 ConfigLayer.literal(defaults),
                 ConfigLayer.literal(mapping.keys())), mapping::nameOf);
@@ -111,8 +113,7 @@ final class EmbeddedConfig {
 
     /** @return whether a setting of the user turns the key on, as {@code ZorkaConfig.boolCfg} reads it */
     private boolean isOn(String key) {
-        String value = mapping.keys().get(key);
-        return value != null && (value.trim().equalsIgnoreCase("true") || value.trim().equalsIgnoreCase("yes"));
+        return Boolean.TRUE.equals(ZorkaConfig.boolValue(mapping.keys().get(key)));
     }
 
     private static String hostname(Map<String, String> sysenv, Supplier<String> runtimeName) {

@@ -17,6 +17,7 @@ package com.jitlogic.zorka.embedded;
 
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.util.AgentResources;
+import com.jitlogic.zorka.common.util.ZorkaConfig;
 import com.jitlogic.zorka.core.AgentConfigProps;
 import org.slf4j.impl.ZorkaLogLevel;
 
@@ -34,6 +35,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Properties;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
@@ -111,15 +113,20 @@ final class KeyMapping {
 
     private final List<String> messages = new ArrayList<String>();
 
-    private KeyMapping() {
+    /** The defaults of the Embedded Agent: see {@link #checked}. */
+    private final Properties embedded;
+
+    private KeyMapping(Properties embedded) {
+        this.embedded = embedded;
     }
 
     /**
      * @param properties  {@code zorka.*} names as written
      * @param environment {@code ZORKA_*} variables; a property wins over a variable for the same key
+     * @param embedded    the defaults of the Embedded Agent ({@code embedded.properties})
      */
-    static KeyMapping of(Map<String, String> properties, Map<String, String> environment) {
-        KeyMapping mapping = new KeyMapping();
+    static KeyMapping of(Map<String, String> properties, Map<String, String> environment, Properties embedded) {
+        KeyMapping mapping = new KeyMapping(embedded);
         mapping.add(properties, KeyMapping::agentKey, REFUSED);
         if (!environment.isEmpty()) {
             Map<String, String> known = knownVariables();
@@ -246,13 +253,20 @@ final class KeyMapping {
         messages.addAll(notes.values());
     }
 
-    /** @return the value to hand on; null when the setting is dropped, counted and noted */
-    private static String checked(String key, String name, String value, Map<String, String> notes) {
+    /**
+     * A log level must be one that the logger setup takes. A key whose embedded default reads as a boolean or as a whole
+     * number must hold the same: a Module falls back to the default in its code, which is the Standalone Agent's, so an
+     * unreadable value must not replace the embedded one. The embedded default alone tells the kind of the key: one that
+     * is read with {@code kiloCfg} ({@code 4m}), or a text that looks like a boolean, needs a rule of its own here.
+     *
+     * @return the value to hand on; null when the setting is dropped, counted and noted
+     */
+    private String checked(String key, String name, String value, Map<String, String> notes) {
         if ("log".equals(key) || key.startsWith("log.") || AgentConfigProps.ZORKA_LOG_LEVEL_PROP.equals(key)) {
             // the logger setup throws on anything else
             String level = ZorkaLogLevel.loggerLevelName(value);
             if (level == null) {
-                drop(notes, name, name + " has no valid log level: " + (value.trim().isEmpty() ? "(empty)" : value)
+                drop(notes, name, name + " has no valid log level: " + shown(value)
                         + ". Use TRACE, DEBUG, INFO, WARN or ERROR.");
             }
             return level;
@@ -263,7 +277,33 @@ final class KeyMapping {
                     + " is not supported here, because zico does not support it yet.");
             return null;
         }
+        String fallback = embedded.getProperty(key);
+        if (fallback != null) {
+            if (ZorkaConfig.boolValue(fallback) != null && ZorkaConfig.boolValue(value) == null) {
+                drop(notes, name, name + " has no valid value: " + shown(value) + ". Use true or false.");
+                return null;
+            }
+            if (isWholeNumber(fallback) && !isWholeNumber(value)) {
+                drop(notes, name, name + " has no valid value: " + shown(value) + ". Use a whole number.");
+                return null;
+            }
+        }
         return value;
+    }
+
+    /** @return whether {@code ZorkaConfig.longCfg} reads the value */
+    private static boolean isWholeNumber(String value) {
+        try {
+            Long.parseLong(value.trim());
+            return true;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
+    /** @return the value as a message shows it */
+    private static String shown(String value) {
+        return value.trim().isEmpty() ? "(empty)" : value;
     }
 
     private static void drop(Map<String, String> notes, String name, String why) {

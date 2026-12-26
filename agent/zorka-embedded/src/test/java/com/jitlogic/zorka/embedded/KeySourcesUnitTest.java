@@ -35,6 +35,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -411,7 +412,7 @@ public class KeySourcesUnitTest {
         }
         assertEquals("two keys with one variable name", keys.size(), variables.size());
 
-        KeyMapping mapping = KeyMapping.of(Collections.<String, String>emptyMap(), variables);
+        KeyMapping mapping = KeyMapping.of(Collections.<String, String>emptyMap(), variables, new Properties());
 
         assertEquals(new TreeSet<String>(keys), new TreeSet<String>(mapping.keys().keySet()));
         for (String name : KeyMapping.CLOSED_LIST) {

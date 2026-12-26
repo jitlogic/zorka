@@ -22,6 +22,7 @@ import org.junit.Test;
 import java.util.Properties;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 /**
  * Substitution of ${...} references in configuration values: a '$' or a backslash in the
@@ -176,5 +177,22 @@ public class ZorkaConfigUnitTest {
     @Test
     public void testParseIntLeadingZerosFitGetsValue() {
         assertEquals(5, ZorkaConfig.parseInt("00000000005", 7, "test.key"));
+    }
+
+    @Test
+    public void testBoolValueOfTheWordsForTrueAndFalse() {
+        for (String on : new String[]{"true", "yes", "TRUE", "Yes", " yes ", "\ttrue\n"}) {
+            assertEquals(on, Boolean.TRUE, ZorkaConfig.boolValue(on));
+        }
+        for (String off : new String[]{"false", "no", "False", "NO", " no ", "\tfalse\n"}) {
+            assertEquals(off, Boolean.FALSE, ZorkaConfig.boolValue(off));
+        }
+    }
+
+    @Test
+    public void testBoolValueOfAnythingElseIsNull() {
+        for (String text : new String[]{"maybe", "on", "off", "1", "0", "", "  ", null}) {
+            assertNull(text, ZorkaConfig.boolValue(text));
+        }
     }
 }
