@@ -17,6 +17,8 @@ package com.jitlogic.zorka.embedded;
 
 import com.example.embedded.App;
 import com.jitlogic.zorka.agent.AgentFork;
+import com.jitlogic.zorka.agent.ExtensionJar;
+import com.jitlogic.zorka.api.ModuleCatalog;
 import com.jitlogic.zorka.embedded.fork.AppMain;
 import com.jitlogic.zorka.embedded.fork.TestLauncher;
 
@@ -162,6 +164,13 @@ final class EmbeddedFork {
     EmbeddedFork appClass(String name, byte[] classFile) {
         appClasses.put(name, classFile);
         return this;
+    }
+
+    /** Adds a fixture Extension, the classes of the catalog's package, in a directory of its own. */
+    EmbeddedFork extension(String id, Class<? extends ModuleCatalog> catalog) throws Exception {
+        Path jar = dir.resolve("ext").resolve(id + ".jar");
+        ExtensionJar.write(jar, id, catalog);
+        return property("zorka.extensions", id).property("zorka.ext.dir", jar.getParent().toString());
     }
 
     /** Starts a copy of the Runtime in which this class is missing. */

@@ -15,6 +15,7 @@
  */
 package com.example.embedded;
 
+import com.jitlogic.zorka.common.util.AgentThread;
 import com.jitlogic.zorka.core.AgentInstance;
 import com.jitlogic.zorka.core.metrics.CallCell;
 import com.jitlogic.zorka.core.metrics.CounterCell;
@@ -26,6 +27,8 @@ import com.jitlogic.zorka.embedded.fork.TestLauncher;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * What the Agent of this JVM holds. Links to classes of the Runtime, so it may be loaded only after the start. Compiled
@@ -81,5 +84,21 @@ final class AgentView {
             sum += series.cell().count();
         }
         return sum;
+    }
+
+    /** @return the live threads of the Agent */
+    static List<Thread> agentThreads() {
+        return Thread.getAllStackTraces().keySet().stream()
+                .filter(t -> t instanceof AgentThread).collect(Collectors.toList());
+    }
+
+    /** @return true when the context class loader of the thread is this loader or a child of it */
+    static boolean holds(Thread thread, ClassLoader loader) {
+        for (ClassLoader l = thread.getContextClassLoader(); l != null; l = l.getParent()) {
+            if (l == loader) {
+                return true;
+            }
+        }
+        return false;
     }
 }

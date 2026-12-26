@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.TreeSet;
 import java.util.concurrent.Callable;
@@ -69,6 +70,25 @@ public final class App {
             Counted.call();
         }
         return AgentView.counter(agent, Counted.METRIC);
+    }
+
+    /**
+     * Prints the names of the Agent's threads, and those that hold the application's class loader or a child of it. Only
+     * after the start.
+     */
+    static void sayAgentThreads(ClassLoader application) {
+        List<String> names = new ArrayList<String>();
+        List<String> holding = new ArrayList<String>();
+        for (Thread t : AgentView.agentThreads()) {
+            names.add(t.getName());
+            if (AgentView.holds(t, application)) {
+                holding.add(t.getName() + " with " + t.getContextClassLoader());
+            }
+        }
+        Collections.sort(names);
+        Collections.sort(holding);
+        say("agent threads", names);
+        say("agent threads with the loader of the application", holding);
     }
 
     /** Prints the answer of a start that is expected to be refused, between two lines: nothing else may be there. */

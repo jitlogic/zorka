@@ -24,6 +24,7 @@ import org.slf4j.LoggerFactory;
 import javax.management.*;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -94,9 +95,10 @@ public class MBeanServerRegistry {
     private Map<String, ClassLoader> classLoaders = new ConcurrentHashMap<String, ClassLoader>();
 
     /**
-     * Deferred registrations queue
+     * Deferred registrations queue (guarded by itself, as is the change of {@link #conns} that ends the deferring).
+     * Nothing foreign is called under its lock: a Module may defer while it holds the lock of the Module Registry.
      */
-    private List<DeferredRegistration> deferredRegistrations = new ArrayList<DeferredRegistration>();
+    private final List<DeferredRegistration> deferredRegistrations = new ArrayList<DeferredRegistration>();
 
     private ZorkaControl zorkaControl;
 
@@ -130,16 +132,33 @@ public class MBeanServerRegistry {
      * @param classLoader class loader associated with mbean server connection (or null)
      */
     public void register(String mbsName, MBeanServerConnection mbsConn, ClassLoader classLoader) {
-        synchronized (this) {
-            if (!conns.containsKey(mbsName)) {
-                conns.put(mbsName, mbsConn);
+        List<DeferredRegistration> deferred = new ArrayList<DeferredRegistration>();
+        boolean known;
+        synchronized (deferredRegistrations) {
+            known = conns.containsKey(mbsName);
+            if (!known) {
                 if (classLoader != null) {
                     classLoaders.put(mbsName, classLoader);
                 }
-                registerDeferred(mbsName);
-            } else {
-                log.error("MBean server '{}' is already registered.", mbsName);
+                conns.put(mbsName, mbsConn);
+                for (Iterator<DeferredRegistration> i = deferredRegistrations.iterator(); i.hasNext(); ) {
+                    DeferredRegistration dr = i.next();
+                    if (mbsName.equals(dr.name)) {
+                        deferred.add(dr);
+                        i.remove();
+                    }
+                }
             }
+        }
+        if (known) {
+            log.error("MBean server '{}' is already registered.", mbsName);
+            return;
+        }
+        for (DeferredRegistration dr : deferred) {
+            getOrRegister(mbsName, dr.bean, dr.attr, dr.obj, dr.desc);
+        }
+        if (zorkaControl != null && mbsName.equals(zorkaControl.getMbsName())) {
+            registerZorkaControlDeferred();
         }
     }
 
@@ -218,14 +237,18 @@ public class MBeanServerRegistry {
     }
 
     private <T> T defer(DeferredRegistration reg) {
-        for (DeferredRegistration dr : deferredRegistrations) {
-            if (reg.equals(dr)) {
-                return (T) dr.obj;
+        synchronized (deferredRegistrations) {
+            if (!conns.containsKey(reg.name)) {
+                for (DeferredRegistration dr : deferredRegistrations) {
+                    if (reg.equals(dr)) {
+                        return (T) dr.obj;
+                    }
+                }
+                deferredRegistrations.add(reg);
+                return (T) reg.obj;
             }
         }
-
-        deferredRegistrations.add(reg);
-        return (T) reg.obj;
+        return (T) getOrRegister(reg.name, reg.bean, reg.attr, reg.obj, reg.desc); // the server came meanwhile
     }
 
 
@@ -266,6 +289,8 @@ public class MBeanServerRegistry {
         MBeanServer mbs = (MBeanServer) conn;
         try {
             mbs.registerMBean(mbean, new ObjectName(bean));
+        } catch (InstanceAlreadyExistsException e) {
+            return registerAttr(conn, bean, attr, obj); // another thread registered the bean meanwhile
         } catch (Exception e) {
             log.error("Error registering object '{}'.'{}'", bean, attr, e);
         }
@@ -290,29 +315,5 @@ public class MBeanServerRegistry {
                 log.error("Cannot register ZorkaControl MBean", e);
             }
         }
-    }
-
-    /**
-     * Registers all deferred attributes in an mbean server
-     *
-     * @param name mbean server name
-     */
-    private void registerDeferred(String name) {
-        if (deferredRegistrations.size() > 0 && conns.containsKey(name)) {
-            List<DeferredRegistration> dregs = deferredRegistrations;
-            deferredRegistrations = new ArrayList<DeferredRegistration>(dregs.size() + 2);
-            for (DeferredRegistration dr : dregs) {
-                if (name.equals(dr.name)) {
-                    getOrRegister(name, dr.bean, dr.attr, dr.obj, dr.desc);
-                } else {
-                    deferredRegistrations.add(dr);
-                }
-            }
-        }
-
-        if (zorkaControl != null && name.equals(zorkaControl.getMbsName())) {
-            registerZorkaControlDeferred();
-        }
-
     }
 }

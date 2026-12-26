@@ -35,6 +35,7 @@ public final class StartApp {
         App.sayTransformers();
         App.say("agent", AgentView.embedded() != null);
         App.sayCounted(AgentView.embedded(), 3);
+        App.sayAgentThreads(StartApp.class.getClassLoader());
         if (sockets) {
             TreeSet<String> opened = new TreeSet<String>();
             for (int i = 0; i < 10; i++) {

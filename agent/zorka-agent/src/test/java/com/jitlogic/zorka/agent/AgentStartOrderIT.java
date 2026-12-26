@@ -17,23 +17,16 @@
 package com.jitlogic.zorka.agent;
 
 import com.jitlogic.zorka.agent.early.EarlyCatalog;
-import com.jitlogic.zorka.agent.early.EarlyProbeModule;
 import org.junit.Test;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.jar.Attributes;
-import java.util.jar.JarEntry;
-import java.util.jar.JarOutputStream;
-import java.util.jar.Manifest;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -102,7 +95,7 @@ public class AgentStartOrderIT {
 
     private static Start start(String name, String properties, int seconds) throws Exception {
         Path home = AgentFork.newHome("start-order", name, properties);
-        writeExtension(home.resolve("ext").resolve("early.jar"));
+        ExtensionJar.write(home.resolve("ext").resolve("early.jar"), "early", EarlyCatalog.class);
         Path logDir = home.resolve("log");
 
         AgentFork.Result r = AgentFork.run(home, Arrays.asList("-cp", testClasses().getPath(),
@@ -115,30 +108,5 @@ public class AgentStartOrderIT {
 
     private static File testClasses() throws Exception {
         return new File(EarlyProbeApp.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-    }
-
-    /** Writes the classes of the package {@code early} as an Extension jar. */
-    private static void writeExtension(Path jar) throws Exception {
-        Manifest mf = new Manifest();
-        Attributes attrs = mf.getMainAttributes();
-        attrs.put(Attributes.Name.MANIFEST_VERSION, "1.0");
-        attrs.putValue("Zorka-Extension-Id", "early");
-        attrs.putValue("Zorka-Extension-Version", "1.0");
-        attrs.putValue("Zorka-Extension-Catalog", EarlyCatalog.class.getName());
-        attrs.putValue("Zorka-Api-Version", "1.0");
-
-        String path = EarlyProbeModule.class.getPackage().getName().replace('.', '/');
-        List<Path> classes = new ArrayList<Path>();
-        try (Stream<Path> files = Files.list(testClasses().toPath().resolve(path))) {
-            files.sorted().forEach(classes::add);
-        }
-        Files.createDirectories(jar.getParent());
-        try (OutputStream os = Files.newOutputStream(jar); JarOutputStream jos = new JarOutputStream(os, mf)) {
-            for (Path c : classes) {
-                jos.putNextEntry(new JarEntry(path + "/" + c.getFileName()));
-                jos.write(Files.readAllBytes(c));
-                jos.closeEntry();
-            }
-        }
     }
 }
