@@ -310,8 +310,9 @@ public final class StateGaugeSet implements GaugeSet {
     /** Logs the set's one drop warning (collector thread). */
     private void warnDropped(String why) {
         if (dropWarned.compareAndSet(false, true)) {
-            log.warn("Gauge set {} of {}: {} (metrics.series.max = {}): further objects are not tracked (counted in "
-                    + "StateDropped).", family != null ? family : instanceLabel, ownerName, why, seriesMax);
+            log.warn("Gauge set {} of {}: {} ({} = {}): further objects are not tracked (counted in "
+                    + "StateDropped).", family != null ? family : instanceLabel, ownerName, why,
+                    store.seriesMaxName(), seriesMax);
         }
     }
 

@@ -24,6 +24,7 @@ import com.jitlogic.zorka.api.TaskHandle;
 import com.jitlogic.zorka.api.ZabbixKey;
 import com.jitlogic.zorka.common.util.FileTrapper;
 import com.jitlogic.zorka.common.util.ZorkaUtil;
+import com.jitlogic.zorka.core.AgentConfig;
 import com.jitlogic.zorka.core.AgentInstance;
 import com.jitlogic.zorka.core.ZorkaLib;
 import com.jitlogic.zorka.core.perfmon.HiccupMeter;
@@ -31,6 +32,7 @@ import com.jitlogic.zorka.core.perfmon.PerfMonLib;
 import com.jitlogic.zorka.core.perfmon.ThreadMonitor;
 import com.jitlogic.zorka.core.perfmon.ThreadMonitorDumper;
 
+import java.io.File;
 import java.lang.management.ManagementFactory;
 
 /**
@@ -74,13 +76,8 @@ public class JvmModule extends AgentModule {
     private void threadMonitor(ModuleConfig cfg, AgentInstance agent, PerfMonLib perfmon) {
         ctx.log().info("Enabling thread monitoring.");
 
-        if (cfg.bool("jvm.thread.dumper", false)) {
-            ctx.log().info("Enabling thread contention dumper.");
-            FileTrapper trapper = zorkaLib.rollingFileTrapper("threads", "INFO",
-                cfg.string("jvm.thread.dumper.log.path", ZorkaUtil.path("${zorka.log.dir}", "thread-dumps.log")),
-                cfg.intValue("jvm.thread.dumper.log.num", 4),
-                cfg.kilo("jvm.thread.dumper.log.size", 4 * 1024 * 1024),
-                false);
+        FileTrapper trapper = cfg.bool("jvm.thread.dumper", false) ? dumperLog(cfg, agent.getConfig()) : null;
+        if (trapper != null) {
             ThreadMonitorDumper dumper = perfmon.threadDumper(trapper,
                 cfg.intValue("jvm.thread.dumper.thr.max", 4),
                 cfg.intValue("jvm.thread.dumper.thread.cpu.min", 30),
@@ -93,6 +90,24 @@ public class JvmModule extends AgentModule {
         monitor = perfmon.threadMonitor();
         long interval = cfg.longValue("jvm.thread.monitor.interval", 10000);
         monitorTask = ctx.schedule(monitor, interval, interval);
+    }
+
+    /** @return the trapper of the thread dumps; null when there is no directory to write them to */
+    private FileTrapper dumperLog(ModuleConfig cfg, AgentConfig config) {
+        String key = "jvm.thread.dumper.log.path";
+        String path = cfg.string(key, ZorkaUtil.path("${zorka.log.dir}", "thread-dumps.log"));
+        // A literal path is not formatted: it must arrive at the file trapper as written.
+        boolean literal = config.isLiteral(key);
+        if (!literal && config.needsMissingLogDir(config.formatCfg(path))) {
+            config.missingDir("jvm.thread.dumper", key, "zorka.log.dir");
+            return null;
+        }
+        ctx.log().info("Enabling thread contention dumper.");
+        int num = cfg.intValue("jvm.thread.dumper.log.num", 4);
+        long size = cfg.kilo("jvm.thread.dumper.log.size", 4 * 1024 * 1024);
+        return literal
+            ? zorkaLib.rollingFileTrapper("threads", "INFO", new File(path), num, size, false)
+            : zorkaLib.rollingFileTrapper("threads", "INFO", path, num, size, false);
     }
 
     /** Registers the platform MBean server as {@code java}, unless an MBean server is registered under that name. */

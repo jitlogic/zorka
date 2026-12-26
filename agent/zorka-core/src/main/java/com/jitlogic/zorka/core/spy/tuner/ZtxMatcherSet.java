@@ -78,6 +78,10 @@ public class ZtxMatcherSet implements SpyMatcherSet {
             "jdk.internal.misc.CarrierThread"
     ));
 
+    /**
+     * @param ztxDir directory with {@code .ztx} files, or null: none is scanned
+     * @param ztxLog file of the added exclusions, or null: they are kept in memory only
+     */
     public ZtxMatcherSet(File ztxDir, File ztxLog, SymbolRegistry registry, boolean initExcl, boolean scanZtx) {
         this.registry = registry;
         this.ztxDir = ztxDir;
@@ -100,7 +104,8 @@ public class ZtxMatcherSet implements SpyMatcherSet {
 
         log.info("Tracer exclusion packages found: " + ztxs.keySet());
 
-        if (!ztxDir.getPath().equals(ztxLog.getParent()) && ztxLog.isFile()) {
+        // A log inside the directory has been loaded by the scan of the directory.
+        if (ztxLog != null && ztxLog.isFile() && (ztxDir == null || !ztxDir.getPath().equals(ztxLog.getParent()))) {
             loadZtx(ztxLog);
         }
     }
@@ -144,7 +149,7 @@ public class ZtxMatcherSet implements SpyMatcherSet {
 
 
     private synchronized void scanZtxDir() {
-        String[] lst = ztxDir.list();
+        String[] lst = ztxDir != null ? ztxDir.list() : null;
         if (lst != null) {
             for (String fname : lst) {
                 File f = new File(ztxDir, fname);
@@ -255,6 +260,10 @@ public class ZtxMatcherSet implements SpyMatcherSet {
     public synchronized void add(String className, String methodName, String methodSignature) {
         if (!methods.contains(className, methodName, methodSignature)) {
             methods.add(className, methodName, methodSignature);
+
+            if (ztxLog == null) {
+                return;
+            }
 
             OutputStream os = null;
 

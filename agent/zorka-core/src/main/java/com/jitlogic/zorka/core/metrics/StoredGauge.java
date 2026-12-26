@@ -21,8 +21,8 @@ import com.jitlogic.zorka.core.ext.Extension;
 /** A gauge. */
 public final class StoredGauge extends StoredMetric<GaugeCell> implements GaugeMetric {
 
-    StoredGauge(MetricDefinition definition, Extension owner, int seriesMax) {
-        super(definition, owner, seriesMax);
+    StoredGauge(MetricDefinition definition, Extension owner, int seriesMax, String seriesMaxName) {
+        super(definition, owner, seriesMax, seriesMaxName);
     }
 
     @Override

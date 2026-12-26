@@ -27,12 +27,18 @@ public class HttpService implements ZorkaService, HttpHandler {
 
 
     public HttpService(String prefix, Map<String,String> config, Executor executor, MethodCallStatistics stats) {
+        this(prefix, config, executor, stats, prefix + ".tls");
+    }
+
+    /** @param tlsName the name of the {@code tls} setting to show in the message about an unreadable value */
+    public HttpService(String prefix, Map<String,String> config, Executor executor, MethodCallStatistics stats,
+                       String tlsName) {
         listenAddr = parseStr(config.get("addr"), HttpProtocol.RE_IPV4_ADDR, "0.0.0.0",
                 prefix + ".addr listen address should be in IPv4 form.");
         listenPort = parseInt(config.get("port"), 8641,
                 prefix + ".port should be number.");
         tlsEnabled = parseBool(config.get("tls"), false,
-                prefix + ".tls should be set to either 'yes' or 'no'");
+                tlsName + " should be set to either 'yes' or 'no'");
 
         SSLContext sslContext = tlsEnabled ? TlsContextBuilder.fromMap("", config) : null;
 

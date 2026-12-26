@@ -51,6 +51,7 @@ public final class MetricStore {
     }
 
     private final IntSupplier seriesMax;
+    private final String seriesMaxName;
     /** Metrics by name, in declaration order (guarded by this). */
     private final Map<String, StoredMetric<?>> metrics = new LinkedHashMap<String, StoredMetric<?>>();
     /** Zabbix family to the name of the metric that holds it (guarded by this). */
@@ -75,7 +76,15 @@ public final class MetricStore {
      * @param seriesMax {@code metrics.series.max}; read when a metric is created
      */
     public MetricStore(IntSupplier seriesMax) {
+        this(seriesMax, "metrics.series.max");
+    }
+
+    /**
+     * @param seriesMaxName the name of the setting {@code metrics.series.max} to show in messages
+     */
+    public MetricStore(IntSupplier seriesMax, String seriesMaxName) {
         this.seriesMax = seriesMax;
+        this.seriesMaxName = seriesMaxName;
     }
 
     /**
@@ -130,11 +139,11 @@ public final class MetricStore {
     private StoredMetric<?> create(MetricDefinition def, Extension owner, int max) {
         switch (def.kind()) {
             case CALL:
-                return new StoredCall(def, owner, max);
+                return new StoredCall(def, owner, max, seriesMaxName);
             case COUNTER:
-                return new StoredCounter(def, owner, max);
+                return new StoredCounter(def, owner, max, seriesMaxName);
             default:
-                return new StoredGauge(def, owner, max);
+                return new StoredGauge(def, owner, max, seriesMaxName);
         }
     }
 
@@ -157,6 +166,11 @@ public final class MetricStore {
     /** @return {@code metrics.series.max}, read now */
     public int seriesMax() {
         return seriesMax.getAsInt();
+    }
+
+    /** @return the name of the setting {@code metrics.series.max} to show in messages */
+    String seriesMaxName() {
+        return seriesMaxName;
     }
 
     /** @return the holder of a family (a metric name or a gauge family's holder), or null */

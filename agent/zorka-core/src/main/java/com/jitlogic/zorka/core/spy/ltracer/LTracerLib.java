@@ -75,7 +75,7 @@ public class LTracerLib extends TracerLib {
                                                    long packetSize, int retries, long retryTime, long retryTimeExp, 
                                                    int timeout, int interval) throws IOException {
         ZabbixTraceOutput output = new ZabbixTraceOutput(symbolRegistry, metricsRegistry, addr, port, hostname, qlen, packetSize,
-        		retries, retryTime, retryTimeExp, timeout, interval);
+        		retries, retryTime, retryTimeExp, timeout, interval, this.config.nameOf("tracer.net.qlen"));
         output.start();
         return output;
     }

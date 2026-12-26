@@ -34,6 +34,9 @@ public class AgentConfigProps {
     public static final String SPY_PROP = "spy";
     public static final boolean SPY_DEFV = true;
 
+    /** Directory of {@code spy.dump}, read without a home directory only; with one the dump goes to {@code dump} in it. */
+    public static final String SPY_DUMP_DIR_PROP = "spy.dump.dir";
+
     /** Enables or disables syslog subsystem. */
     public static final String SYSLOG_PROP = "syslog";
     public static final boolean SYSLOG_DEFV = true;

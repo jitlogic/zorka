@@ -56,6 +56,7 @@ public final class MetricCollector implements Runnable, Labeled, MetricListener 
     private final int labelId;
     private final IntSupplier interval;
     private final IntSupplier delay;
+    private final String intervalName;
 
     private volatile ZorkaSubmitter<SymbolicRecord> sink;
 
@@ -70,10 +71,19 @@ public final class MetricCollector implements Runnable, Labeled, MetricListener 
      * @param delay    {@code metrics.delay} (ms), read when the collector is scheduled
      */
     public MetricCollector(MetricStore store, int labelId, IntSupplier interval, IntSupplier delay) {
+        this(store, labelId, interval, delay, "metrics.interval");
+    }
+
+    /**
+     * @param intervalName the name of the setting {@code metrics.interval} to show in messages
+     */
+    public MetricCollector(MetricStore store, int labelId, IntSupplier interval, IntSupplier delay,
+                           String intervalName) {
         this.store = store;
         this.labelId = labelId;
         this.interval = interval;
         this.delay = delay;
+        this.intervalName = intervalName;
     }
 
     /** Sets where each cycle submits its record; null: none (cycles still run observers and roll intervals). */
@@ -104,7 +114,7 @@ public final class MetricCollector implements Runnable, Labeled, MetricListener 
         try {
             long period = interval.getAsInt();
             if (period <= 0) {
-                log.error("Invalid metrics.interval = " + period + ", using " + DEFAULT_INTERVAL_MS + " ms.");
+                log.error("Invalid " + intervalName + " = " + period + ", using " + DEFAULT_INTERVAL_MS + " ms.");
                 AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
                 period = DEFAULT_INTERVAL_MS;
             }

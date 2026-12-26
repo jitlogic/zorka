@@ -3,13 +3,16 @@ package com.jitlogic.zorka.common.test.http;
 import com.jitlogic.zorka.common.http.HttpHandler;
 import com.jitlogic.zorka.common.http.HttpMessage;
 import com.jitlogic.zorka.common.http.HttpService;
+import com.jitlogic.zorka.common.util.ZorkaConfigException;
 import org.junit.Test;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
+import java.util.Collections;
 import java.util.HashMap;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.fail;
 
 /** Endpoints of {@link HttpService}, through {@code handle()}: no server is started. */
 public class HttpServiceEndpointUnitTest {
@@ -70,5 +73,15 @@ public class HttpServiceEndpointUnitTest {
         svc.removeEndpoint("/metrics");
         svc.removeEndpoint("/metrics");
         assertEquals(404, svc.handle(HttpMessage.GET("/metrics")).getStatus());
+    }
+
+    @Test
+    public void unreadableTlsSettingIsNamedAsPrefixDotTls() {
+        try {
+            new HttpService("http", Collections.singletonMap("tls", "maybe"), null, null);
+            fail("no exception");
+        } catch (ZorkaConfigException e) {
+            assertEquals("http.tls should be set to either 'yes' or 'no' (val=null)", e.getMessage());
+        }
     }
 }

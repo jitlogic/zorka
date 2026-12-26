@@ -96,7 +96,7 @@ public class ModuleManager {
         for (String listed : config.listCfg(MODULES_PROP)) {
             String id = r.resolve(listed);
             if (r.entry(id) == null) {
-                log.error("Unknown module in '" + MODULES_PROP + "': " + id);
+                log.error("Unknown module in '" + config.nameOf(MODULES_PROP) + "': " + id);
                 AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
                 continue;
             }

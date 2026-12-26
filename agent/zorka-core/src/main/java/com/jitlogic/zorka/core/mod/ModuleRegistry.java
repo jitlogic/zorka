@@ -189,7 +189,8 @@ public class ModuleRegistry {
             }
             id = resolve(id);
             if (prefix.isEmpty() || !entries.containsKey(id)) {
-                log.error("Invalid module trigger rule '" + key + " = " + id + "': unknown module or empty prefix.");
+                log.error("Invalid module trigger rule '" + config.nameOf(key) + " = " + id
+                        + "': unknown module or empty prefix.");
                 AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
                 continue;
             }

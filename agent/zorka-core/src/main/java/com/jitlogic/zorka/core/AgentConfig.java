@@ -30,6 +30,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.util.*;
+import java.util.function.UnaryOperator;
 
 import static com.jitlogic.zorka.core.AgentConfigProps.*;
 
@@ -41,6 +42,9 @@ public class AgentConfig extends ZorkaConfig {
 
 
     private String agentHome;
+
+    /** Built from layers: there is no home directory and nothing to read again. */
+    private boolean layered;
 
     public AgentConfig(String home) {
         this.agentHome = home;
@@ -55,12 +59,29 @@ public class AgentConfig extends ZorkaConfig {
     }
 
     /**
+     * A configuration without a home directory: the bundled {@code zorka.properties}, then the layers in this order.
+     * {@code include} is not read and {@code zorka.home.dir} is dropped.
+     *
+     * @param names Agent key to the name to show in messages; also asked for keys that are not set; never returns null
+     */
+    public AgentConfig(List<ConfigLayer> layers, UnaryOperator<String> names) {
+        setNames(names);
+        layered = true;
+        loadLayers(null, null, DEFAULT_CONF_PATH, layers);
+        setBaseProps();
+    }
+
+    /**
      * Reloads configuration from the agent home. A configuration built from {@link Properties} (no agent home)
-     * keeps its properties object and only reloads includes and base properties.
+     * keeps its properties object and only reloads includes and base properties. A configuration built from layers
+     * stays as it is: its settings are read once for the life of the JVM.
      */
     public void reload() {
+        if (layered) {
+            return;
+        }
         if (agentHome != null) {
-            loadProperties(agentHome, "zorka.properties", DEFAULT_CONF_PATH);
+            loadLayers(agentHome, "zorka.properties", DEFAULT_CONF_PATH, Collections.<ConfigLayer>emptyList());
         }
         loadIncludes();
         setBaseProps();
@@ -73,8 +94,13 @@ public class AgentConfig extends ZorkaConfig {
     }
 
     private void setBaseProps() {
-        if (!properties.containsKey(ZORKA_LOG_DIR_PROP)) {
-            properties.put(ZORKA_LOG_DIR_PROP, ZorkaUtil.path(homeDir, ZORKA_LOG_DIR_DVAL));
+        if (homeDir != null) {
+            if (!properties.containsKey(ZORKA_LOG_DIR_PROP)) {
+                properties.put(ZORKA_LOG_DIR_PROP, ZorkaUtil.path(homeDir, ZORKA_LOG_DIR_DVAL));
+            }
+        } else if (getLogDir() == null) {
+            // Empty counts as not set: a path that refers to it must not become a path below /.
+            properties.remove(ZORKA_LOG_DIR_PROP);
         }
     }
 
@@ -85,15 +111,18 @@ public class AgentConfig extends ZorkaConfig {
 
         FileTrapper.ENABLE_FSYNC = boolCfg(ZORKA_LOG_FSYNC_PROP, ZORKA_LOG_FSYNC_DVAL);
 
+        // The log directory cannot be written to: without another output nobody would see the messages.
+        boolean needsConsole = false;
+
         if (boolCfg(ZORKA_LOG_FILE_PROP, ZORKA_LOG_FILE_DVAL)) {
-            initFileTrapper();
+            needsConsole = !initFileTrapper();
         }
 
-        if (boolCfg(ZORKA_LOG_SYSLOG_PROP, ZORKA_LOG_SYSLOG_DVAL)) {
-            initSyslogTrapper();
+        if (boolCfg(ZORKA_LOG_SYSLOG_PROP, ZORKA_LOG_SYSLOG_DVAL) && initSyslogTrapper()) {
+            needsConsole = false;
         }
 
-        if (boolCfg(ZORKA_LOG_CONSOLE_PROP, ZORKA_LOG_CONSOLE_DVAL)) {
+        if (boolCfg(ZORKA_LOG_CONSOLE_PROP, ZORKA_LOG_CONSOLE_DVAL) || needsConsole) {
             initConsoleTrapper();
         }
 
@@ -116,8 +145,10 @@ public class AgentConfig extends ZorkaConfig {
 
     /**
      * Creates and configures syslogt trapper according to configuration properties
+     *
+     * @return false when it could not be created
      */
-    private void initSyslogTrapper() {
+    private boolean initSyslogTrapper() {
         try {
             String server = stringCfg(ZORKA_LOG_SYSLOG_ADDR_PROP, ZORKA_LOG_SYSLOG_ADDR_DVAL);
             String hostname = stringCfg(ZORKA_HOSTNAME_PROP, ZORKA_HOSTNAME_DVAL);
@@ -131,10 +162,12 @@ public class AgentConfig extends ZorkaConfig {
             if (oldTrapper instanceof ZorkaService) {
                 ((ZorkaService)oldTrapper).shutdown();
             }
+            return true;
         } catch (Exception e) {
             log.error("Error parsing logger arguments", e);
             log.info("Syslog trapper will be disabled.");
             AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
+            return false;
         }
 
     }
@@ -142,9 +175,15 @@ public class AgentConfig extends ZorkaConfig {
 
     /**
      * Creates and configures file trapper according to configuration properties
+     *
+     * @return false when the log directory, given without a home directory, cannot be written to
      */
-    private void initFileTrapper() {
+    private boolean initFileTrapper() {
         String logDir = getLogDir();
+        if (logDir == null) {
+            missingDir(ZORKA_LOG_FILE_PROP, ZORKA_LOG_DIR_PROP);
+            return true;
+        }
         boolean logExceptions = boolCfg("zorka.log.exceptions", true);
         String logFileName = stringCfg(ZORKA_LOG_FILE_NAME_PROP, ZORKA_LOG_FILE_NAME_DVAL);
         ZorkaLogLevel logThreshold = ZorkaLogLevel.DEBUG;
@@ -162,8 +201,13 @@ public class AgentConfig extends ZorkaConfig {
         }
 
 
-        FileTrapper trapper = FileTrapper.rolling(logThreshold,
-                new File(logDir, logFileName).getPath(), maxLogs, maxSize, logExceptions);
+        File logFile = new File(logDir, logFileName);
+        if (!makeLogParentDirs(logFile)) {
+            markError("Cannot write to the log directory '" + logFile.getParent() + "' ("
+                    + nameOf(ZORKA_LOG_DIR_PROP) + "): there is no log file.", null);
+            return false;
+        }
+        FileTrapper trapper = FileTrapper.rolling(logThreshold, logFile.getPath(), maxLogs, maxSize, logExceptions);
         trapper.disableTrapCounter();
         trapper.start();
 
@@ -171,6 +215,7 @@ public class AgentConfig extends ZorkaConfig {
         if (oldTrapper instanceof ZorkaService) {
             ((ZorkaService)oldTrapper).shutdown();
         }
+        return true;
     }
 
     @Override

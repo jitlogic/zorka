@@ -24,6 +24,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeSet;
 
+import static com.jitlogic.zorka.core.AgentConfigProps.MODULES_AUTO_PROP;
+import static com.jitlogic.zorka.core.AgentConfigProps.MODULES_PROP;
+
 /**
  * Configuration of removed features: the BeanShell scripts and the separate {@code zorka.https} server. Each case
  * gets one warning and is otherwise ignored; none counts as a configuration error, so a reload with an old
@@ -35,7 +38,7 @@ import java.util.TreeSet;
  * <li>rule {@code auto.<prefix>} whose value is a script ({@code .bsh}): the rule is not used;</li>
  * <li>key {@code zorka.scripts.dir};</li>
  * <li>{@code .bsh} files under {@code zorka.scripts.dir} (if set) or {@code <zorka.home.dir>/scripts}: not
- * loaded;</li>
+ * loaded; without a home directory they are not looked for;</li>
  * <li>keys {@code zorka.https} and {@code zorka.https.*} (use {@code zorka.http.tls}): one warning for all of them,
  * naming the keys and not their values, which may be passwords.</li>
  * </ul>
@@ -66,28 +69,29 @@ public final class LegacyConfig {
     /** Logs one warning for each case of configuration of a removed feature in {@code config}. */
     public static void warn(AgentConfig config) {
         if (config.get(SCRIPTS_KEY) != null) {
-            log.warn("Configuration key '" + SCRIPTS_KEY + "' is ignored: BeanShell scripts are no longer "
-                + "supported, use 'modules'.");
+            log.warn("Configuration key '" + config.nameOf(SCRIPTS_KEY) + "' is ignored: BeanShell scripts are no "
+                + "longer supported, use '" + config.nameOf(MODULES_PROP) + "'.");
         }
         if (config.get(SCRIPTS_AUTO_KEY) != null) {
-            log.warn("Configuration key '" + SCRIPTS_AUTO_KEY + "' is ignored, use 'modules.auto'.");
+            log.warn("Configuration key '" + config.nameOf(SCRIPTS_AUTO_KEY) + "' is ignored, use '"
+                + config.nameOf(MODULES_AUTO_PROP) + "'.");
         }
         for (String key : new TreeSet<String>(config.getProperties().stringPropertyNames())) {
             if (key.startsWith(AUTO_PREFIX) && isLegacyRule(config.get(key))) {
-                log.warn("Rule '" + key + " = " + config.get(key).trim() + "' is ignored: BeanShell scripts are no "
-                    + "longer supported, name a module id.");
+                log.warn("Rule '" + config.nameOf(key) + " = " + config.get(key).trim() + "' is ignored: BeanShell "
+                    + "scripts are no longer supported, name a module id.");
             }
         }
 
         String dir = config.get(SCRIPTS_DIR_KEY);
         if (dir != null) {
-            log.warn("Configuration key '" + SCRIPTS_DIR_KEY + "' is ignored: BeanShell scripts are no longer "
-                + "supported.");
+            log.warn("Configuration key '" + config.nameOf(SCRIPTS_DIR_KEY) + "' is ignored: BeanShell scripts are "
+                + "no longer supported.");
         }
-        File scripts = dir != null && !dir.trim().isEmpty()
-            ? new File(dir.trim())
-            : config.getHomeDir() != null ? new File(ZorkaUtil.path(config.getHomeDir(), SCRIPTS_DIR_DEFAULT)) : null;
-        if (scripts != null) {
+        if (config.getHomeDir() != null) {
+            File scripts = dir != null && !dir.trim().isEmpty()
+                ? new File(dir.trim())
+                : new File(ZorkaUtil.path(config.getHomeDir(), SCRIPTS_DIR_DEFAULT));
             int n = countScripts(scripts);
             if (n > 0) {
                 log.warn("Directory " + scripts.getPath() + " has " + n + " BeanShell script(s) (*" + SCRIPT_SUFFIX
@@ -102,13 +106,14 @@ public final class LegacyConfig {
         List<String> keys = new ArrayList<String>();
         for (String key : new TreeSet<String>(config.getProperties().stringPropertyNames())) {
             if (key.equals(HTTPS_KEY) || key.startsWith(HTTPS_KEY + ".")) {
-                keys.add("'" + key + "'");
+                keys.add("'" + config.nameOf(key) + "'");
             }
         }
         if (!keys.isEmpty()) {
             log.warn("Configuration of the removed HTTPS server is ignored (" + ZorkaUtil.join(", ", keys)
-                + "): for TLS on the built-in HTTP server set 'zorka.http = yes' and 'zorka.http.tls = yes' with "
-                + "'zorka.http.keystore' and 'zorka.http.keystore.pass'.");
+                + "): for TLS on the built-in HTTP server set '" + config.nameOf("zorka.http") + " = yes' and '"
+                + config.nameOf("zorka.http.tls") + " = yes' with '" + config.nameOf("zorka.http.keystore")
+                + "' and '" + config.nameOf("zorka.http.keystore.pass") + "'.");
         }
     }
 

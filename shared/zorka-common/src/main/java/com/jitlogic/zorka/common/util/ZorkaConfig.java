@@ -20,10 +20,13 @@ package com.jitlogic.zorka.common.util;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -54,6 +57,19 @@ public class ZorkaConfig {
 	private Map<String,String> sysenv = System.getenv();
 	private Properties sysprops = System.getProperties();
 
+    /** A reference to {@code zorka.log.dir}, in any form that formatting leaves when it finds no value. */
+    private static final Pattern LOG_DIR_REF =
+            Pattern.compile("\\$\\{([^}]*\\|)?&?zorka\\.log\\.dir([|~][^}]*)?\\}");
+
+    /** Keys whose value came from a literal layer. */
+    private Set<String> literalKeys = Collections.emptySet();
+
+    /** Agent key to the name shown in messages; null when no names were given. */
+    private UnaryOperator<String> names;
+
+    /** What {@link #missingDir} has reported. */
+    private final Set<String> reportedMissingDirs = ConcurrentHashMap.newKeySet();
+
 
     public ZorkaConfig() {
         this(new Properties());
@@ -74,8 +90,16 @@ public class ZorkaConfig {
             return get(key.substring(1));
         }
         String val = properties.getProperty(key);
-        return val != null ? ObjectInspector.substitute(
-            ObjectInspector.reCfgSubstPattern, val, this) : null;
+        if (val == null || literalKeys.contains(key)) {
+            return val;
+        }
+        return ObjectInspector.substitute(ObjectInspector.reCfgSubstPattern, val, this);
+    }
+
+
+    /** @return true when the value of the key came from a literal layer: it is never substituted */
+    public boolean isLiteral(String key) {
+        return literalKeys.contains(key);
     }
 
 
@@ -100,12 +124,48 @@ public class ZorkaConfig {
     }
 
     /**
-     * Returns path to log directory.
+     * Returns path to log directory: {@code <home>/log}, without a home directory {@code zorka.log.dir}.
      *
-     * @return directory where agent will write its logs.
+     * @return directory where agent will write its logs; null when there is neither
      */
     public String getLogDir() {
-        return ZorkaUtil.path(homeDir, "log");
+        if (homeDir != null) {
+            return ZorkaUtil.path(homeDir, "log");
+        }
+        String dir = stringCfg("zorka.log.dir", "");
+        return dir.isEmpty() ? null : dir;
+    }
+
+
+    /**
+     * Whether a path needs the log directory and there is none: {@link #formatCfg} has left the reference in it, and
+     * a directory of that name would be written to.
+     *
+     * @param formatted the path, already formatted
+     */
+    public boolean needsMissingLogDir(String formatted) {
+        return getLogDir() == null && LOG_DIR_REF.matcher(formatted).find();
+    }
+
+
+    /**
+     * Makes the missing directories of a log file when there is no home directory: nobody else has prepared them,
+     * and the file trappers do not make them. With a home directory nothing is made or checked.
+     *
+     * @return false when there is no home directory and no directory that can be written to. The file trapper of
+     *         {@code zorka.log} must not be installed then: it would drop every message, its own error included.
+     *         Other file trappers log that error to the agent log when they open the file.
+     */
+    public boolean makeLogParentDirs(File logFile) {
+        if (homeDir != null) {
+            return true;
+        }
+        File dir = logFile.getAbsoluteFile().getParentFile();
+        if (dir == null) {
+            return true;
+        }
+        dir.mkdirs();
+        return dir.isDirectory() && dir.canWrite();
     }
 
 
@@ -241,7 +301,7 @@ public class ZorkaConfig {
                 return defval;
             }
         } catch (NumberFormatException e) {
-            markError("Cannot parse key '" + key + "' -> '" + s + "'. Returning default value of " + defval + ".", e);
+            markError("Cannot parse key '" + nameOf(key) + "' -> '" + s + "'. Returning default value of " + defval + ".", e);
             return defval;
         }
     }
@@ -264,7 +324,7 @@ public class ZorkaConfig {
                 return defval;
             }
         } catch (NumberFormatException e) {
-            markError("Cannot parse key '" + key + "' -> '" + s + "'. Returning default value of " + defval + ".", e);
+            markError("Cannot parse key '" + nameOf(key) + "' -> '" + s + "'. Returning default value of " + defval + ".", e);
             return defval;
         }
     }
@@ -280,7 +340,7 @@ public class ZorkaConfig {
                 return defval;
             }
         } catch (NumberFormatException e) {
-            markError("Cannot parse key '" + key + "' -> '" + s + "'. Returning default value of " + defval + ".", e);
+            markError("Cannot parse key '" + nameOf(key) + "' -> '" + s + "'. Returning default value of " + defval + ".", e);
             return defval;
         }
     }
@@ -297,7 +357,7 @@ public class ZorkaConfig {
             } else if (s.equalsIgnoreCase("false") || s.equalsIgnoreCase("no")) {
                 return false;
             } else {
-                markError("Invalid value for '" + key + "' -> '" + s + "'. Setting default value of '" + defval, null);
+                markError("Invalid value for '" + nameOf(key) + "' -> '" + s + "'. Setting default value of '" + defval, null);
             }
         }
 
@@ -363,18 +423,86 @@ public class ZorkaConfig {
     }
 
     /**
-     * Sets agent home directory and load zorka.properties file from it.
+     * Loads the configuration: the bundled defaults, with a home directory {@code <home>/<fname>} over them and
+     * {@code zorka.home.dir}, then the layers in their order. Without a home directory there is no
+     * {@code zorka.home.dir}, whatever a layer says.
      *
-     * @param home home directory for zorka agent
+     * @param home    home directory of the agent, or null
+     * @param fname   name of the configuration file in the home directory
+     * @param defPath resource with the bundled defaults
      */
-    protected void loadProperties(String home, String fname, String defPath) {
+    protected void loadLayers(String home, String fname, String defPath, List<ConfigLayer> layers) {
         homeDir = home;
-        properties = defaultProperties(defPath);
-        String propPath = ZorkaUtil.path(homeDir, fname);
-        loadCfg(properties, propPath, true);
+        Properties props = defaultProperties(defPath);
+        if (home != null) {
+            // Into the same object: a file that breaks off half-way keeps what was read before.
+            loadCfg(props, ZorkaUtil.path(home, fname), true);
+            props.put("zorka.home.dir", home);
+        }
+        Set<String> literal = new HashSet<String>();
+        for (ConfigLayer layer : layers) {
+            layer.putInto(props, literal);
+        }
+        if (home == null) {
+            props.remove("zorka.home.dir");
+        }
+        properties = props;
+        literalKeys = literal;
+    }
 
-        properties.put("zorka.home.dir", homeDir);
 
+    /** @return {@code <home>/<name>}, or null without a home directory */
+    public File homeFile(String name) {
+        return homeDir != null ? new File(homeDir, name) : null;
+    }
+
+
+    /** @return the name of the key to show in messages: the key itself when no names were given */
+    public String nameOf(String key) {
+        return nameOf(key, key);
+    }
+
+
+    /** @return the name given for the key, or {@code unnamed} when no names were given */
+    public String nameOf(String key, String unnamed) {
+        return names != null ? names.apply(key) : unnamed;
+    }
+
+
+    /**
+     * Says that a setting has no effect for want of a directory: one message for each key, counted as a
+     * configuration error.
+     *
+     * @param key     the setting that has no effect
+     * @param dirKeys the settings of which one would give the directory
+     */
+    public void missingDir(String key, String... dirKeys) {
+        missingDirFor(nameOf(key), dirKeys);
+    }
+
+
+    /**
+     * {@link #missingDir} for what no configuration key names.
+     *
+     * @param subject what has no effect, as the message shows it
+     * @return the message
+     */
+    public String missingDirFor(String subject, String... dirKeys) {
+        StringBuilder sb = new StringBuilder(subject).append(" has no effect: there is no home directory. Set ");
+        for (int i = 0; i < dirKeys.length; i++) {
+            sb.append(i > 0 ? " or " : "").append(nameOf(dirKeys[i]));
+        }
+        String msg = sb.append('.').toString();
+        if (reportedMissingDirs.add(subject)) {
+            markError(msg, null);
+        }
+        return msg;
+    }
+
+
+    /** Sets the names that messages show for Agent keys; subclasses call it before anything is read. */
+    protected void setNames(UnaryOperator<String> names) {
+        this.names = names;
     }
 
 }

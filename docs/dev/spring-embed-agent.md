@@ -116,7 +116,7 @@ What both Agents do, and where the single copy lives:
 |---|---|---|---|---|
 | Start sequence: class lookup, `AgentInstance`, loggers, check of `spy`, module opener, `MainSubmitter`, transformer, Modules | `AgentInstaller`, `zorka-core` | home check, `zorka.agent.jar`, `ZorkaControl` | guard, request, step after the Modules | needs only classes of `zorka-core`; one order for both (§ 5) |
 | Opening JDK packages | `JdkModuleOpener`, `zorka-core` | sink: `System.out` | sink: the log at `DEBUG` | only the output differs |
-| Loading and reading the configuration | `AgentConfig` and `ZorkaConfig`: one method that puts layers of properties over the bundled ones | the layer `<home>/zorka.properties`, `include` | the layers `embedded.properties` and mapped keys | typed reading, error counting and the bundled defaults are the same |
+| Loading and reading the configuration | `AgentConfig` and `ZorkaConfig`: one method, `ZorkaConfig.loadLayers`, puts layers of properties (`ConfigLayer`) over the bundled ones | the layer `<home>/zorka.properties`, `include` | the layers `embedded.properties` and mapped keys | typed reading, error counting and the bundled defaults are the same |
 | Default values | the bundled `zorka.properties` and the constants of `AgentConfigProps` | – | `embedded.properties`: only values that differ (§ 4, Defaults) | a changed default reaches both |
 | Names of the keys on the closed list | `AgentConfigProps`, where a constant exists | – | `KeyMapping` refers to the constants; other names are literals there, kept complete by the unit test | Modules cannot use `AgentConfigProps`, so some names exist only where they are read |
 | Log outputs and check of log levels | `AgentConfig.initLoggers`, `ConsoleTrapper`, `FileTrapper`; `ZorkaLogLevel` knows the valid names | – | `KeyMapping` asks `ZorkaLogLevel` and has no list of its own | the embedded defaults select the output, no code does |
@@ -682,6 +682,14 @@ substitutes in them. The Agent's own forms stay for its bundled defaults.
 - A placeholder that Spring cannot resolve drops that key with a message; the start goes on.
 - Text that must contain `${` is written `\${…}` (run on both lines).
 
+In the Agent a layer is a `ConfigLayer`: `of(Properties)` for values with the Agent's forms, `literal(Map)` for values that are
+taken as they are. `new AgentConfig(layers, names)` puts them over the bundled `zorka.properties` in their order; the last layer
+that has a key also says whether it is literal (`ZorkaConfig.isLiteral`). `ZorkaConfig.get` returns a literal value without
+substituting, so every typed getter and `mapCfg` does too, and a `${&key}` in a bundled value gets the literal text. `setCfg`
+does not change whether a key is literal. The one place that formats a configured value a second time is the thread dumper: a
+literal `jvm.thread.dumper.log.path` goes to `ZorkaLib.rollingFileTrapper` as a `File`, which is not formatted. Such a
+configuration reads no `include`, drops a `zorka.home.dir` of a layer, and `reload()` leaves it as it is.
+
 ### Environment variables
 
 Spring finds `ZORKA_TRACER_NET_HTTP_URL` by itself when some other source has `zorka.tracer.net.http.url`. For variables that
@@ -706,27 +714,43 @@ another source.
 | Reader or writer | Standalone | Embedded |
 |---|---|---|
 | `zorka.properties` | `<home>` | not read |
-| log file (`FileTrapper`) | `<home>/log` | off; with `zorka.log.file=true` in `zorka.log.dir`, which must be set, else a message and no file |
+| log file (`FileTrapper`) | `<home>/log`; `zorka.log.dir` does not move it | off; with `zorka.log.file=true` in `zorka.log.dir`, which must be set, else a message and no file |
 | `jvm.thread.dumper` | `${zorka.log.dir}/thread-dumps.log` | off by default as today; needs `jvm.thread.dumper.log.path` or `zorka.log.dir` |
 | tuner (`ZtxMatcherSet`, `TracerTuner`) | `<home>/tuner` | nothing read or written without `zorka.tracer.tuner.dir` |
 | `spy.dump` | `<home>/dump` | needs `zorka.spy.dump.dir` (new key), else a message and no dump |
 | Extensions | `<home>/ext` | `zorka.ext.dir` only |
 | `scripts` (obsolete) | counted for a warning | not looked at |
-| file methods of `ZorkaLib` for Extensions | relative to `<home>` or the log directory | the given path; a relative one is relative to the working directory |
+| file methods of `ZorkaLib` for Extensions | relative to `<home>` or the log directory | the given path; a relative one is relative to the working directory. A file trapper whose formatted path still refers to `zorka.log.dir`, which is not set, is refused with a `ZorkaConfigException` |
 
-Whoever needs a home directory and finds none gets one common message from `AgentConfig` that names the property to set. No code
-falls back to the working directory silently.
+Whoever needs a home directory and finds none calls `ZorkaConfig.missingDir(key, dirKeys…)`:
+
+> `<key> has no effect: there is no home directory. Set <dirKey> [or <dirKey>].`
+
+It is logged as an error, counted in `ConfigErrors`, once for each key and configuration object. A file trapper of `ZorkaLib` has
+no key and is named by its id (`missingDirFor`). Readers ask `ZorkaConfig.homeFile(name)`, which is null without a home
+directory, so no code falls back to the working directory silently; only `LegacyConfig` (`.bsh` files) and `ZorkaLib.loadCfg`
+join a name to the home directory themselves, behind a null check. An empty directory key counts as not set. A path may refer
+to the log directory through another key, so `ZorkaConfig.needsMissingLogDir` looks at the formatted one. Without a home
+directory nobody has prepared the directory of a log file, so `zorka.log` and the file trappers of `ZorkaLib` create it
+(`ZorkaConfig.makeLogParentDirs`); the tuner and the dump create theirs anyway. When the directory of `zorka.log` cannot be
+created or written to, that is a counted error and there is no `FileTrapper`, which would drop every message without a word; if
+neither syslog nor the console is on, the messages go to the console.
 
 ### Errors
 
-`KeyMapping` remembers for each Agent key the name the user wrote. Messages about unreadable values (`ZorkaConfig.parseInt`,
-`intCfg`, `kiloCfg`, …) use that name. Log levels are checked while mapping: an invalid one is dropped with a message, because the
-logger setup throws on it today. No configuration mistake stops the application; the worst case is an Agent that does not start,
-with its reason.
+`KeyMapping` remembers for each Agent key the name the user wrote and hands that function to `AgentConfig`. Messages of
+`zorka-common` and `zorka-core` that name a configuration key ask `ZorkaConfig.nameOf`; without names, as in the Standalone
+Agent, every text stays as it was. The words "in zorka.properties" are written only with a home directory. Classes without a
+configuration get the name from their creator: `MetricStore` (for `StoredMetric` and `StateGaugeSet`), `MetricCollector`,
+`ZabbixTraceOutput`. The static `TraceGroupRules` asks the `LTracer` it submits to, which gets the names from `AgentInstance`. The
+hints that Modules pass to `obsolete` and their other prose keep the Agent keys. Log levels are checked while mapping: an
+invalid one is dropped with a message, because the logger setup throws on it today. No configuration mistake stops the
+application; the worst case is an Agent that does not start, with its reason.
 
-**Changes in** `AgentConfig` (layers, no home directory, literal values, names as written), `ZorkaConfig` (names in messages),
-`AgentInstance.getTracerMatcherSet` and `ZtxMatcherSet` (no directory), `SpyClassTransformer` (dump directory), `ExtensionManager`
-(no default directory). For the Standalone Agent each keeps its result, because it has a home directory.
+**Changes in** `AgentConfig` and `ZorkaConfig` (layers, no home directory, literal values, names), `AgentInstance.getTracerMatcherSet`
+and `ZtxMatcherSet` (no directory), `SpyClassTransformer` (dump directory), `ExtensionManager` (no default directory),
+`LegacyConfig`, `ZorkaLib` and Module `jvm` (no home directory). For the Standalone Agent each keeps its result, because it has a
+home directory and gives no names.
 
 ## 5. Start
 

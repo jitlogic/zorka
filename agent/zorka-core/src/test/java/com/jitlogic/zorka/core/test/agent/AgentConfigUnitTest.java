@@ -21,9 +21,14 @@ import com.jitlogic.zorka.core.AgentConfig;
 import com.jitlogic.zorka.core.test.support.ZorkaFixture;
 
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
+import java.io.File;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -32,6 +37,9 @@ import java.util.Map;
 import  static org.junit.Assert.*;
 
 public class AgentConfigUnitTest extends ZorkaFixture {
+
+    @Rule
+    public TemporaryFolder tmp = new TemporaryFolder();
 
     @Before
     public void setTestProps() {
@@ -157,5 +165,34 @@ public class AgentConfigUnitTest extends ZorkaFixture {
         assertEquals("baz", config.stringCfg("another.prop", null));
     }
 
+    @Test
+    public void testHomeDirectoryConfigurationOverBundledDefaults() throws Exception {
+        File home = tmp.newFolder("home");
+        File included = tmp.newFile("included.properties");
+        write(included, "test.included = yes\nzorka.req.queue = 66\n");
+        write(new File(home, "zorka.properties"), "zorka.req.threads = 9\nzorka.req.queue = 65\n"
+                + "zorka.home.dir = elsewhere\ninclude = " + included.getPath() + "\n");
+
+        AgentConfig config = new AgentConfig(home.getPath());
+
+        assertEquals(home.getPath(), config.getHomeDir());
+        assertEquals(home.getPath(), config.get("zorka.home.dir"));
+        assertEquals("9", config.get("zorka.req.threads"));
+        assertEquals("66", config.get("zorka.req.queue"));
+        assertEquals("10000", config.get("zorka.req.timeout"));
+        assertEquals("yes", config.get("test.included"));
+        assertEquals(new File(home, "log").getPath(), config.get("zorka.log.dir"));
+        assertEquals(new File(home, "tuner"), config.homeFile("tuner"));
+
+        write(new File(home, "zorka.properties"), "zorka.req.threads = 10\n");
+        config.reload();
+
+        assertEquals("10", config.get("zorka.req.threads"));
+        assertNull(config.get("test.included"));
+    }
+
+    private static void write(File f, String text) throws Exception {
+        Files.write(f.toPath(), text.getBytes(StandardCharsets.UTF_8));
+    }
 
 }

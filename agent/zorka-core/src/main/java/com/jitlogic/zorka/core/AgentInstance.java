@@ -317,13 +317,19 @@ public class AgentInstance implements ZorkaService {
     public synchronized ZtxMatcherSet getTracerMatcherSet() {
         if (tracerMatcherSet == null) {
 
+            // Null without a home directory: then exclusions live in memory only.
             File ztxDir = config.hasCfg(TRACER_TUNER_DIR_PROP)
                     ? new File(config.stringCfg(TRACER_TUNER_DIR_PROP, null))
-                    : new File(config.getHomeDir(), TRACER_TUNER_DIR_DEFV);
+                    : config.homeFile(TRACER_TUNER_DIR_DEFV);
 
-            File ztxLog = config.hasCfg(TRACER_TUNER_XLOG_PROP)
-                    ? new File(config.stringCfg(TRACER_TUNER_XLOG_PROP, null))
-                    : new File(ztxDir, TRACER_TUNER_XLOG_DEFV);
+            File ztxLog = null;
+            if (ztxDir != null) {
+                ztxLog = config.hasCfg(TRACER_TUNER_XLOG_PROP)
+                        ? new File(config.stringCfg(TRACER_TUNER_XLOG_PROP, null))
+                        : new File(ztxDir, TRACER_TUNER_XLOG_DEFV);
+            } else if (config.hasCfg(TRACER_TUNER_XLOG_PROP)) {
+                config.missingDir(TRACER_TUNER_XLOG_PROP, TRACER_TUNER_DIR_PROP);
+            }
 
             tracerMatcherSet = new ZtxMatcherSet(ztxDir, ztxLog, getSymbolRegistry(),
                     false, config.boolCfg(TRACER_TUNER_ZTX_SCAN_PROP, TRACER_TUNER_ZTX_SCAN_DEFV));
@@ -435,6 +441,7 @@ public class AgentInstance implements ZorkaService {
                 LTracer ltracer = new LTracer(getTracerMatcherSet(), getSymbolRegistry(), getTracerTuner(),
                         new AsyncTable(asyncMax, asyncTimeout * 1000000L, System::nanoTime));
                 ltracer.setAsyncEnabled(config.boolCfg(TRACER_PROP, TRACER_DEFV));
+                ltracer.setQueueNames(config.nameOf("tracer.net.http.qlen"), config.nameOf("tracer.net.qlen"));
                 tracer = ltracer;
                 MainSubmitter.setTracer(tracer);
             }
@@ -602,10 +609,12 @@ public class AgentInstance implements ZorkaService {
     public synchronized MetricStore getMetricStore() {
 
         if (metricStore == null) {
-            metricStore = new MetricStore(() -> config.intCfg(METRICS_SERIES_MAX_PROP, METRICS_SERIES_MAX_DEFV));
+            metricStore = new MetricStore(() -> config.intCfg(METRICS_SERIES_MAX_PROP, METRICS_SERIES_MAX_DEFV),
+                    config.nameOf(METRICS_SERIES_MAX_PROP));
             metricCollector = new MetricCollector(metricStore, getSymbolRegistry().symbolId(MetricCollector.LABEL),
                     () -> config.intCfg(METRICS_INTERVAL_PROP, METRICS_INTERVAL_DEFV),
-                    () -> config.intCfg(METRICS_DELAY_PROP, METRICS_DELAY_DEFV));
+                    () -> config.intCfg(METRICS_DELAY_PROP, METRICS_DELAY_DEFV),
+                    config.nameOf(METRICS_INTERVAL_PROP));
             metricStore.addListener(metricCollector);
             // The final registry field, not getZabbixKeyRegistry(): listeners run under the store lock.
             metricStore.addListener(new FamilyKeys(zabbixKeyRegistry));
@@ -688,7 +697,7 @@ public class AgentInstance implements ZorkaService {
         if (httpService == null && config.boolCfg("zorka.http", false)) {
             httpService = new HttpService("http",
                     config.mapCfg("zorka.http", "tls", "no"),
-                    getHttpExecutor(), stats);
+                    getHttpExecutor(), stats, config.nameOf("zorka.http.tls", "http.tls"));
             httpService.start();
         }
         return httpService;

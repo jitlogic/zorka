@@ -53,7 +53,7 @@ public abstract class ZicoOutput extends ZorkaAsyncThread<SymbolicRecord> {
     protected Random rand = new Random();
 
     public ZicoOutput(ZorkaConfig config, Map<String,String> conf, SymbolRegistry registry, TraceTransport transport) {
-        super("ZORKA-CBOR-OUTPUT", queueLength(conf), 1, transport.mayWait());
+        super("ZORKA-CBOR-OUTPUT", queueLength(config, conf), 1, transport.mayWait());
 
         this.config = config;
 
@@ -80,7 +80,8 @@ public abstract class ZicoOutput extends ZorkaAsyncThread<SymbolicRecord> {
      * Reads the queue length from {@code http.qlen} of the output configuration ({@code tracer.net.http.qlen} in the agent
      * configuration) and logs the effective value. An invalid value falls back to the default, with a warning.
      */
-    static int queueLength(Map<String,String> conf) {
+    static int queueLength(ZorkaConfig config, Map<String,String> conf) {
+        String key = config.nameOf("tracer.net.http.qlen");
         String val = conf.get("http.qlen");
         int qlen = DEFAULT_QLEN;
         if (val != null) {
@@ -89,13 +90,13 @@ public abstract class ZicoOutput extends ZorkaAsyncThread<SymbolicRecord> {
                 if (v.matches("\\d+")) {
                     qlen = Integer.parseInt(v);
                 } else {
-                    LOG.warn("Invalid tracer.net.http.qlen = '{}': using the default {}", val, DEFAULT_QLEN);
+                    LOG.warn("Invalid {} = '{}': using the default {}", key, val, DEFAULT_QLEN);
                 }
             } catch (NumberFormatException e) {
-                LOG.warn("Invalid tracer.net.http.qlen = '{}': using the default {}", val, DEFAULT_QLEN);
+                LOG.warn("Invalid {} = '{}': using the default {}", key, val, DEFAULT_QLEN);
             }
         }
-        LOG.info("Trace output queue length (tracer.net.http.qlen): {}", qlen);
+        LOG.info("Trace output queue length ({}): {}", key, qlen);
         return qlen;
     }
 

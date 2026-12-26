@@ -62,6 +62,13 @@ public class LTracer extends Tracer {
     private volatile boolean asyncEnabled = true;
 
 
+    /** Settings of the queue lengths as messages show them when nobody gave names: {HTTP output, Zabbix output}. */
+    static final String[] QUEUE_KEYS = {"tracer.net.http.qlen", "tracer.net.qlen"};
+
+    /** The same as the user wrote them; replaced as a whole, never changed. */
+    private volatile String[] queueNames = QUEUE_KEYS;
+
+
     /** Ids of the attributes the tracer itself sets. */
     private final int componentAttr, spanKindAttr, threadIdAttr, linksAttr, linksDroppedAttr;
 
@@ -108,6 +115,18 @@ public class LTracer extends Tracer {
 
     public void setAsyncEnabled(boolean asyncEnabled) {
         this.asyncEnabled = asyncEnabled;
+    }
+
+
+    /** Sets the names of {@code tracer.net.http.qlen} and {@code tracer.net.qlen} to show in messages. */
+    public void setQueueNames(String http, String zabbix) {
+        this.queueNames = new String[] { http, zabbix };
+    }
+
+
+    /** @return the names of the queue length settings: {HTTP output, Zabbix output} */
+    String[] getQueueNames() {
+        return queueNames;
     }
 
 

@@ -154,17 +154,20 @@ public final class TraceGroupRules {
             AgentDiagnostics.inc(AgentDiagnostics.TRACES_SUBMITTED);
         } else {
             AgentDiagnostics.inc(AgentDiagnostics.TRACES_DROPPED);
-            warnQueueFull();
+            warnQueueFull(output);
         }
     }
 
-    private static void warnQueueFull() {
+    private static void warnQueueFull(ZorkaSubmitter<SymbolicRecord> output) {
         droppedSinceWarning.incrementAndGet();
         long now = System.nanoTime();
         long next = nextWarning.get();
         if ((next == 0 || now - next >= 0) && nextWarning.compareAndSet(next, now + WARN_INTERVAL_NANOS)) {
-            log.warn("Trace output queue full: {} trace record(s) dropped since last warning; raise tracer.net.http.qlen"
-                    + " (default {}; tracer.net.qlen for the Zabbix trace output)", droppedSinceWarning.getAndSet(0), ZicoOutput.DEFAULT_QLEN);
+            // In the agent the output is always the tracer.
+            String[] names = output instanceof LTracer ? ((LTracer) output).getQueueNames() : LTracer.QUEUE_KEYS;
+            log.warn("Trace output queue full: {} trace record(s) dropped since last warning; raise {}"
+                    + " (default {}; {} for the Zabbix trace output)", droppedSinceWarning.getAndSet(0), names[0],
+                    ZicoOutput.DEFAULT_QLEN, names[1]);
         }
     }
 

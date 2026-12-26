@@ -18,6 +18,7 @@
 package com.jitlogic.zorka.core;
 
 import com.jitlogic.zorka.api.ZabbixKey;
+import java.io.File;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -641,12 +642,37 @@ public class ZorkaLib implements ZorkaService {
         FileTrapper trapper = fileTrappers.get(id);
 
         if (trapper == null) {
-            trapper = FileTrapper.rolling(ZorkaLogLevel.valueOf(logLevel), formatCfg(path), count, maxSize, logExceptions);
+            trapper = rollingFileTrapper(id, logLevel, new File(formatLogPath(id, path)), count, maxSize, logExceptions);
+        }
+
+        return trapper;
+    }
+
+
+    /** {@link #rollingFileTrapper(String, String, String, int, long, boolean)} with a path that is taken as it is. */
+    public FileTrapper rollingFileTrapper(String id, String logLevel, File path, int count, long maxSize,
+                                          boolean logExceptions) {
+        FileTrapper trapper = fileTrappers.get(id);
+
+        if (trapper == null) {
+            config.makeLogParentDirs(path);
+            trapper = FileTrapper.rolling(ZorkaLogLevel.valueOf(logLevel), path.getPath(), count, maxSize,
+                    logExceptions);
             trapper.start();
             fileTrappers.put(id, trapper);
         }
 
         return trapper;
+    }
+
+
+    /** Formats the path of a log file; refuses one that refers to the log directory when there is none. */
+    private String formatLogPath(String id, String path) {
+        String formatted = formatCfg(path);
+        if (config.needsMissingLogDir(formatted)) {
+            throw new ZorkaConfigException(config.missingDirFor("File trapper '" + id + "'", "zorka.log.dir"), path);
+        }
+        return formatted;
     }
 
 
@@ -663,7 +689,9 @@ public class ZorkaLib implements ZorkaService {
         FileTrapper trapper = fileTrappers.get(id);
 
         if (trapper == null) {
-            trapper = FileTrapper.daily(logLevel, formatCfg(path), logExceptions);
+            String formatted = formatLogPath(id, path);
+            config.makeLogParentDirs(new File(formatted));
+            trapper = FileTrapper.daily(logLevel, formatted, logExceptions);
             trapper.start();
             fileTrappers.put(id, trapper);
         }
@@ -799,7 +827,7 @@ public class ZorkaLib implements ZorkaService {
 
 
     public Properties loadCfg(String fname) {
-        String path = ZorkaUtil.path(config.getHomeDir(), fname);
+        String path = cfgPath(fname);
         Properties props = config.loadCfg(config.getProperties(), path, false);
         if (props != null) {
             log.info("Loaded property file: {}", path);
@@ -811,7 +839,7 @@ public class ZorkaLib implements ZorkaService {
 
 
     public Properties loadCfg(Properties properties, String fname, boolean verbose) {
-        String path = ZorkaUtil.path(config.getHomeDir(), fname);
+        String path = cfgPath(fname);
         Properties props = config.loadCfg(properties, path, verbose);
         if (props != null) {
             log.info("Loaded property file: {}", path);
@@ -819,6 +847,12 @@ public class ZorkaLib implements ZorkaService {
             log.info("Property file not found: {}", path);
         }
         return props;
+    }
+
+
+    /** @return the file in the home directory; without one, the path as given */
+    private String cfgPath(String fname) {
+        return config.getHomeDir() != null ? ZorkaUtil.path(config.getHomeDir(), fname) : fname;
     }
 
 

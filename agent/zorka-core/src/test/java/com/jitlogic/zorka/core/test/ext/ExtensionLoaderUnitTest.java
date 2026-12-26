@@ -403,4 +403,44 @@ public class ExtensionLoaderUnitTest {
         assertEquals(1, logs(ZorkaLogLevel.ERROR, "alias 'other/old' -> 'nsext/a' is not in 'nsext/'").size());
         assertEquals(1, logs(ZorkaLogLevel.ERROR, "alias 'nsext/o2' -> 'other/b' is not in 'nsext/'").size());
     }
+
+    @Test
+    public void withoutAnyDirectoryListedExtensionsAreRefusedWithOneMessage() throws Exception {
+        props.remove("zorka.home.dir");
+        for (String dirValue : new String[]{null, ""}) {
+            if (dirValue == null) {
+                props.remove("zorka.ext.dir");
+            } else {
+                props.setProperty("zorka.ext.dir", dirValue);
+            }
+            trapper.drain();
+            long errors = configErrors();
+
+            ExtensionManager m = start("a, b");
+            m.reload();
+
+            assertNull(m.extDir());
+            for (String id : new String[]{"a", "b"}) {
+                Extension ext = m.extension(id);
+                assertEquals(ExtensionStatus.REFUSED, ext.status());
+                assertEquals("no Extension directory: set zorka.ext.dir", ext.reason());
+                assertEquals(0, ext.configErrors());
+            }
+            assertEquals(Collections.singletonList(
+                    "extensions has no effect: there is no home directory. Set zorka.ext.dir."),
+                    logs(ZorkaLogLevel.ERROR, ""));
+            assertEquals(errors + 1, configErrors());
+        }
+    }
+
+    @Test
+    public void withoutHomeDirectoryTheExtensionDirectoryIsUsed() throws Exception {
+        props.remove("zorka.home.dir");
+        okJar("okext.jar", "okext");
+
+        ExtensionManager m = start("okext");
+
+        assertEquals(dir, m.extDir());
+        assertEquals(ExtensionStatus.LOADED, m.extension("okext").status());
+    }
 }

@@ -45,6 +45,8 @@ public abstract class StoredMetric<C> {
     private final MetricDefinition definition;
     private final Extension owner;
     private final int seriesMax;
+    /** The name of the setting {@code metrics.series.max} to show in messages. */
+    private final String seriesMaxName;
     private volatile boolean familyAccepted = true;
     /** Number of declarations holding this metric (guarded by the store). */
     int references;
@@ -55,10 +57,11 @@ public abstract class StoredMetric<C> {
     private final AtomicBoolean overflowWarned = new AtomicBoolean();
     private final AtomicBoolean labelsWarned = new AtomicBoolean();
 
-    StoredMetric(MetricDefinition definition, Extension owner, int seriesMax) {
+    StoredMetric(MetricDefinition definition, Extension owner, int seriesMax, String seriesMaxName) {
         this.definition = definition;
         this.owner = owner;
         this.seriesMax = seriesMax;
+        this.seriesMaxName = seriesMaxName;
     }
 
     public MetricDefinition definition() {
@@ -135,8 +138,8 @@ public abstract class StoredMetric<C> {
     private C overflow() {
         AgentDiagnostics.inc(AgentDiagnostics.METRIC_OVERFLOWS);
         if (overflowWarned.compareAndSet(false, true)) {
-            log.warn("Metric '{}' reached {} series (metrics.series.max): further label combinations are counted in "
-                    + "one series labelled otel.metric.overflow=true.", definition.otelName(), seriesMax);
+            log.warn("Metric '{}' reached {} series ({}): further label combinations are counted in "
+                    + "one series labelled otel.metric.overflow=true.", definition.otelName(), seriesMax, seriesMaxName);
         }
         C cell = overflowCell.get();
         if (cell == null) {

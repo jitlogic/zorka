@@ -119,8 +119,8 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 
 
 		if (null != config.stringCfg(prefix + ".host_metadata", null)) {
-		    throw new ZorkaRuntimeException("Config key " + prefix + ".host_metadata is not supported anymore. "
-                + " Use " + prefix + ".metadata instead.");
+		    throw new ZorkaRuntimeException("Config key " + config.nameOf(prefix + ".host_metadata")
+                + " is not supported anymore.  Use " + config.nameOf(prefix + ".metadata") + " instead.");
         }
 
 		setup();
@@ -225,7 +225,7 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 				problems.put(which + "the name does not resolve", e);
 			} catch (IllegalArgumentException e) {
 				String reason = e.getMessage();
-				problems.put(reason.startsWith("zabbix.server.port") ? reason : which + reason, e);
+				problems.put(reason.startsWith(config.nameOf("zabbix.server.port")) ? reason : which + reason, e);
 			}
 		}
 
@@ -242,7 +242,7 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 			}
 			boolean changed = server == null || !chosen.addr.equals(server.addr) || chosen.port != server.port;
 			if ((changed || !retry) && entries.size() > 1) {
-				log.info("Active checks go to '{}', chosen from {} = '{}'", chosen.text, key, value);
+				log.info("Active checks go to '{}', chosen from {} = '{}'", chosen.text, config.nameOf(key), value);
 			}
 			server = chosen;
 			return changed;
@@ -280,7 +280,7 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 				String again = problem.getValue() instanceof UnknownHostException
 					? "; will try again every " + activeCheckInterval + " seconds" : "";
 				log.error("Cannot use {} = '{}': {}. {}{}",
-					key, value, problem.getKey(), outcome, again, problem.getValue());
+					config.nameOf(key), value, problem.getKey(), outcome, again, problem.getValue());
 			}
 		}
 		reportedProblems = problems.keySet();
@@ -316,7 +316,7 @@ public class ZabbixActiveAgent implements Runnable, ZorkaService {
 			if (port.isEmpty()) {
 				port = "10051";
 			}
-			portName = "zabbix.server.port = '" + port + "'";
+			portName = config.nameOf("zabbix.server.port") + " = '" + port + "'";
 		}
 
 		int number;

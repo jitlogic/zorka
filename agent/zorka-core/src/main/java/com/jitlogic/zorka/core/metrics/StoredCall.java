@@ -32,8 +32,8 @@ public final class StoredCall extends StoredMetric<CallCell> implements CallMetr
     /** Private record field with which {@code callEnter} marks a record, one per metric. */
     private final String enterMark;
 
-    StoredCall(MetricDefinition definition, Extension owner, int seriesMax) {
-        super(definition, owner, seriesMax);
+    StoredCall(MetricDefinition definition, Extension owner, int seriesMax, String seriesMaxName) {
+        super(definition, owner, seriesMax, seriesMaxName);
         this.enterMark = ".METRIC_ENTER:" + definition.otelName();
     }
 

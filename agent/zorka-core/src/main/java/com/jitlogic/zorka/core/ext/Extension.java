@@ -129,8 +129,8 @@ public final class Extension {
         AgentDiagnostics.inc(AgentDiagnostics.EXT_ERRORS);
         long limit = errorLimit;
         if (limit > 0 && n >= limit && status.compareAndSet(ExtensionStatus.LOADED, ExtensionStatus.TRIPPED)) {
-            log.error("Extension " + id + " tripped after " + n + " errors (ext.error.limit = " + limit
-                    + "); last error: " + e, e);
+            log.error("Extension " + id + " tripped after " + n + " errors (" + manager.nameOf("ext.error.limit")
+                    + " = " + limit + "); last error: " + e, e);
             manager.stopTripped(this, stopped);
         }
     }

@@ -20,23 +20,31 @@ package com.jitlogic.zorka.core.test.tracer;
 import com.jitlogic.zorka.common.ZorkaSubmitter;
 import com.jitlogic.zorka.common.http.HttpHandler;
 import com.jitlogic.zorka.common.http.HttpMessage;
+import com.jitlogic.zorka.common.util.ConfigLayer;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
+import com.jitlogic.zorka.core.AgentConfig;
+import com.jitlogic.zorka.core.AgentInstance;
 import com.jitlogic.zorka.core.spy.output.HttpTraceTransport;
 import com.jitlogic.zorka.core.spy.output.LTraceOutput;
+import com.jitlogic.zorka.core.spy.output.ZicoOutput;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
 import com.jitlogic.zorka.common.tracedata.SymbolicMethod;
 import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
 import com.jitlogic.zorka.common.tracedata.TraceMarker;
 import com.jitlogic.zorka.common.util.ZorkaAsyncThread;
+import com.jitlogic.zorka.core.spy.MainSubmitter;
 import com.jitlogic.zorka.core.spy.ltracer.LTraceHandler;
+import com.jitlogic.zorka.core.spy.ltracer.LTracer;
 import com.jitlogic.zorka.core.spy.ltracer.TraceGroupRules;
 import com.jitlogic.zorka.core.test.metrics.MetricLogCapture;
+import com.jitlogic.zorka.core.test.spy.support.TestSpyRetransformer;
 import com.jitlogic.zorka.core.test.support.ZorkaFixture;
 import org.junit.Before;
 import org.junit.Test;
 import org.slf4j.impl.ZorkaLogLevel;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -139,5 +147,48 @@ public class TraceQueueDropUnitTest extends ZorkaFixture {
             assertEquals(submitted, AgentDiagnostics.get(AgentDiagnostics.TRACES_SUBMITTED));
             assertEquals(1, log.lines(ZorkaLogLevel.WARN, "tracer.net.http.qlen").size());
         }
+    }
+
+    /** One trace of the tracer, refused by its output; returns the warnings about it. */
+    private List<String> warningsOfRefusedTrace(LTracer ltracer) {
+        ltracer.addOutput(record -> false);
+        try (MetricLogCapture log = new MetricLogCapture()) {
+            oneTrace(ltracer.getLtHandler(), 100 * MS);
+            return log.lines(ZorkaLogLevel.WARN, "Trace output queue full");
+        }
+    }
+
+    private static String warning(String http, String zabbix) {
+        return "WARN Trace output queue full: 1 trace record(s) dropped since last warning; raise " + http
+                + " (default " + ZicoOutput.DEFAULT_QLEN + "; " + zabbix + " for the Zabbix trace output)";
+    }
+
+    @Test
+    public void testWarningShowsTheAgentKeysWithoutNames() {
+        assertEquals(Collections.singletonList(warning("tracer.net.http.qlen", "tracer.net.qlen")),
+                warningsOfRefusedTrace(new LTracer(null, symbols, null)));
+    }
+
+    @Test
+    public void testWarningShowsTheNamesOfTheAgentsConfiguration() {
+        Properties props = new Properties();
+        props.setProperty("tracer.tuner", "no");
+        AgentConfig named = new AgentConfig(Collections.singletonList(ConfigLayer.of(props)), key -> "my." + key);
+        try {
+            LTracer ltracer = (LTracer) new AgentInstance(named, new TestSpyRetransformer()).getTracer();
+
+            assertEquals(Collections.singletonList(warning("my.tracer.net.http.qlen", "my.tracer.net.qlen")),
+                    warningsOfRefusedTrace(ltracer));
+        } finally {
+            MainSubmitter.setTracer(agentInstance.getTracer()); // getTracer() installed its own
+        }
+    }
+
+    @Test
+    public void testWarningShowsTheNamesGivenToTheTracer() {
+        LTracer ltracer = new LTracer(null, symbols, null);
+        ltracer.setQueueNames("<http>", "<zabbix>");
+
+        assertEquals(Collections.singletonList(warning("<http>", "<zabbix>")), warningsOfRefusedTrace(ltracer));
     }
 }

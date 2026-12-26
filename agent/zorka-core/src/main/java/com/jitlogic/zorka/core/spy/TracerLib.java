@@ -41,6 +41,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static com.jitlogic.zorka.common.cbor.TraceAttributes.*;
+import static com.jitlogic.zorka.core.AgentConfigProps.TRACER_TYPE_PROP;
 
 public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
 
@@ -910,7 +911,8 @@ public abstract class TracerLib implements com.jitlogic.zorka.api.Tracer {
             return lt.isAsyncEnabled() ? lt : null;
         }
         if (asyncWarned.compareAndSet(false, true)) {
-            log.warn("Async Spans and context hand-off need the local tracer (tracer.type = local); with the streaming tracer they do nothing.");
+            log.warn("Async Spans and context hand-off need the local tracer (" + config.nameOf(TRACER_TYPE_PROP)
+                    + " = local); with the streaming tracer they do nothing.");
         }
         return null;
     }

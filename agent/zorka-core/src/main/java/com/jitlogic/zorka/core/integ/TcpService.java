@@ -112,10 +112,10 @@ public class TcpService implements Runnable, ZorkaService {
             listenAddr = InetAddress.getByName(la.trim());
         } catch (UnknownHostException e) {
             if (listenAddr == null) {
-                log.error("Cannot parse {}.listen.addr in zorka.properties", prefix, e);
+                log.error("Cannot parse {}{}", config.nameOf(prefix + ".listen.addr"), inPropertiesFile(), e);
             } else {
-                log.error("Cannot resolve {}.listen.addr = '{}', keeping the previous listen address {}",
-                        prefix, la, listenAddr, e);
+                log.error("Cannot resolve {} = '{}', keeping the previous listen address {}",
+                        config.nameOf(prefix + ".listen.addr"), la, listenAddr, e);
             }
             AgentDiagnostics.inc(AgentDiagnostics.CONFIG_ERRORS);
         }
@@ -134,11 +134,11 @@ public class TcpService implements Runnable, ZorkaService {
             } catch (UnknownHostException e) {
                 InetAddress previous = serverAddrs.get(name);
                 if (previous == null) {
-                    log.error("Cannot parse {}.server.addr in zorka.properties", prefix, e);
+                    log.error("Cannot parse {}{}", config.nameOf(prefix + ".server.addr"), inPropertiesFile(), e);
                 } else {
                     resolved.put(name, previous);
-                    log.error("Cannot resolve '{}' in {}.server.addr, keeping its previous address {}",
-                            name, prefix, previous, e);
+                    log.error("Cannot resolve '{}' in {}, keeping its previous address {}",
+                            name, config.nameOf(prefix + ".server.addr"), previous, e);
                 }
             }
         }
@@ -156,6 +156,12 @@ public class TcpService implements Runnable, ZorkaService {
         }
         // assigned once: a start() during another reload sees the old factory or the new one, never none in between
         socketFactory = factory;
+    }
+
+
+    /** Says where a setting can be corrected; nothing without a home directory, where there is no such file. */
+    private String inPropertiesFile() {
+        return config.homeFile("zorka.properties") != null ? " in zorka.properties" : "";
     }
 
 

@@ -21,6 +21,7 @@ import org.slf4j.impl.ZorkaLogLevel;
 import org.slf4j.impl.ZorkaLoggerFactory;
 import com.jitlogic.zorka.core.AgentConfig;
 import com.jitlogic.zorka.core.AgentInstance;
+import com.jitlogic.zorka.core.LegacyConfig;
 import com.jitlogic.zorka.core.test.spy.support.TestSpyRetransformer;
 import com.jitlogic.zorka.core.test.support.TestModules;
 import com.jitlogic.zorka.core.test.support.ZorkaFixture;
@@ -34,6 +35,7 @@ import org.slf4j.impl.ZorkaTrapper;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Properties;
@@ -238,5 +240,48 @@ public class LegacyConfigUnitTest extends ZorkaFixture {
         assertOneWarning("'scripts'");
         // A restart starts counting anew; an old configuration is no error ("OK" to zorka.reload).
         assertEquals(0, AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS));
+    }
+
+    @Test
+    public void textsWithoutNames() throws Exception {
+        File scripts = tmp.newFolder("scripts");
+        assertTrue(new File(scripts, "init.bsh").createNewFile());
+        Properties props = new Properties();
+        props.setProperty("zorka.home.dir", tmp.getRoot().getPath());
+        props.setProperty("scripts", "init.bsh");
+        props.setProperty("scripts.auto", "yes");
+        props.setProperty("auto.com.example", "other.bsh");
+        props.setProperty("zorka.scripts.dir", scripts.getPath());
+        props.setProperty("zorka.https", "yes");
+        props.setProperty("zorka.https.port", "8643");
+
+        LegacyConfig.warn(new AgentConfig(props));
+
+        assertEquals(Arrays.asList(
+                "Configuration key 'scripts' is ignored: BeanShell scripts are no longer supported, use 'modules'.",
+                "Configuration key 'scripts.auto' is ignored, use 'modules.auto'.",
+                "Rule 'auto.com.example = other.bsh' is ignored: BeanShell scripts are no longer supported, name a "
+                        + "module id.",
+                "Configuration key 'zorka.scripts.dir' is ignored: BeanShell scripts are no longer supported.",
+                "Directory " + scripts.getPath() + " has 1 BeanShell script(s) (*.bsh): they are not loaded, "
+                        + "BeanShell scripts are no longer supported.",
+                "Configuration of the removed HTTPS server is ignored ('zorka.https', 'zorka.https.port'): for TLS "
+                        + "on the built-in HTTP server set 'zorka.http = yes' and 'zorka.http.tls = yes' with "
+                        + "'zorka.http.keystore' and 'zorka.http.keystore.pass'."),
+                warnings(""));
+    }
+
+    @Test
+    public void scriptFilesAreNotLookedAtWithoutAHomeDirectory() throws Exception {
+        File dir = tmp.newFolder("myscripts");
+        assertTrue(new File(dir, "a.bsh").createNewFile());
+        Properties props = new Properties();
+        props.setProperty("zorka.scripts.dir", dir.getPath());
+
+        LegacyConfig.warn(new AgentConfig(props));
+
+        assertEquals(Collections.singletonList(
+                "Configuration key 'zorka.scripts.dir' is ignored: BeanShell scripts are no longer supported."),
+                warnings(""));
     }
 }

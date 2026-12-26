@@ -57,7 +57,7 @@ public class AgentConfigView implements ModuleConfig {
                 return;
             }
         }
-        log.warn("Configuration key '" + key + "' is obsolete and ignored: " + hint);
+        log.warn("Configuration key '" + config.nameOf(key) + "' is obsolete and ignored: " + hint);
     }
 
     @Override

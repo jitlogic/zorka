@@ -22,6 +22,7 @@ import com.jitlogic.zorka.common.stats.MethodCallStatistic;
 import com.jitlogic.zorka.common.stats.MethodCallStatistics;
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
+import com.jitlogic.zorka.core.AgentConfigProps;
 import com.jitlogic.zorka.core.mod.ModuleManager;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
@@ -143,6 +144,9 @@ public class SpyClassTransformer implements ClassFileTransformer {
 
         List<String> df = config.listCfg("spy.dump");
         if (df.size() > 0) {
+            dumpDir = dumpDir(config);
+        }
+        if (dumpDir != null) {
             dumpEnabled = true;
             log.info("Enabling bytecode dump for: " + df);
             for (String d : df) {
@@ -151,12 +155,26 @@ public class SpyClassTransformer implements ClassFileTransformer {
                         .replace("**", ".+")
                         .replace("*", "[^\\.]*")));
             }
-            dumpDir = new File(config.getHomeDir(), "dump");
         }
 
         if (!computeFrames) {
             log.info("Disabling COMPUTE_FRAMES. Remeber to add -XX:-UseSplitVerifier JVM option in JDK7 or -noverify in JDK8.");
         }
+    }
+
+
+    /** @return where {@code spy.dump} writes; null when there is neither a home directory nor {@code spy.dump.dir} */
+    private static File dumpDir(ZorkaConfig config) {
+        File dir = config.homeFile("dump");
+        if (dir == null) {
+            String path = config.stringCfg(AgentConfigProps.SPY_DUMP_DIR_PROP, "");
+            if (path.isEmpty()) {
+                config.missingDir("spy.dump", AgentConfigProps.SPY_DUMP_DIR_PROP);
+            } else {
+                dir = new File(path);
+            }
+        }
+        return dir;
     }
 
 

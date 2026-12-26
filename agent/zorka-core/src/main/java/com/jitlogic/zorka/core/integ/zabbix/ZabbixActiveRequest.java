@@ -73,6 +73,8 @@ public class ZabbixActiveRequest {
 
 	int port;
 
+	private final ZorkaConfig config;
+
 	/**
 	 * Standard constructor
 	 *
@@ -80,6 +82,7 @@ public class ZabbixActiveRequest {
 	 */
 	public ZabbixActiveRequest(Socket socket, ZorkaConfig config) {
 		this.socket = socket;
+		this.config = config;
 		this.tStart = System.nanoTime();
 		this.port = config.intCfg("zabbix.listen.port", 10055);
 
@@ -147,7 +150,8 @@ public class ZabbixActiveRequest {
 			try {
 				String reply = getReq();
 				if (reply == null) {
-					log.error("Active check response is incomplete or longer than zabbix.active.message.size");
+					log.error("Active check response is incomplete or longer than "
+							+ config.nameOf("zabbix.active.message.size"));
 				} else {
 					response = new JSONReader().read(reply, ActiveCheckResponse.class);
 				}

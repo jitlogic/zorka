@@ -1,6 +1,11 @@
 package com.jitlogic.zorka.core.test.spy;
 
+import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.SymbolRegistry;
+import com.jitlogic.zorka.common.util.ConfigLayer;
+import com.jitlogic.zorka.core.AgentConfig;
+import com.jitlogic.zorka.core.AgentInstance;
+import com.jitlogic.zorka.core.test.spy.support.TestSpyRetransformer;
 import com.jitlogic.zorka.core.spy.tuner.ZtxMatcherSet;
 import com.jitlogic.zorka.core.test.support.CoreTestUtil;
 import com.jitlogic.zorka.util.ZorkaUtilMain;
@@ -368,5 +373,62 @@ public class ZtxFileProcessingUnitTest {
         assertNotNull(idata.get("test.otherapp"));
         assertEquals(2, idata.size());
 
+    }
+
+    @Test
+    public void withoutDirectoriesExclusionsStayInMemoryAndEmbeddedFilesAreRead() {
+        ZtxMatcherSet zms = new ZtxMatcherSet(null, null, registry, true, true);
+
+        assertTrue(zms.classMatch("org.springframework.aop.TrueClassFilter"));
+        assertFalse("embedded file was not read", zms.methodMatch("org.springframework.aop.TrueClassFilter", null,
+                null, null, 1, "matches", "(Ljava/lang/Class;)Z", null));
+
+        zms.add("test.myapp.SomeClass1", "someMethod", "()V");
+
+        assertFalse(zms.methodMatch("test.myapp.SomeClass1", null, null, null, 1, "someMethod", "()V", null));
+    }
+
+    private static AgentInstance homelessAgent(String... kv) {
+        Properties props = new Properties();
+        for (int i = 0; i + 1 < kv.length; i += 2) {
+            props.setProperty(kv[i], kv[i + 1]);
+        }
+        return new AgentInstance(new AgentConfig(Collections.singletonList(ConfigLayer.of(props)), key -> key),
+                new TestSpyRetransformer());
+    }
+
+    @Test
+    public void agentWithoutHomeDirectoryGivesTheTunerNoFiles() throws Exception {
+        long errors = AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS);
+
+        ZtxMatcherSet zms = homelessAgent().getTracerMatcherSet();
+
+        assertNull(CoreTestUtil.<File>getField(zms, "ztxDir"));
+        assertNull(CoreTestUtil.<File>getField(zms, "ztxLog"));
+        assertEquals(errors, AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS));
+    }
+
+    @Test
+    public void tunerLogWithoutTunerDirectoryHasNoEffect() throws Exception {
+        File log = new File(tmpDir, "xlog.ztx");
+        long errors = AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS);
+
+        ZtxMatcherSet zms = homelessAgent("tracer.tuner.xlog", log.getPath()).getTracerMatcherSet();
+        zms.add("test.myapp.SomeClass1", "someMethod", "()V");
+
+        assertNull(CoreTestUtil.<File>getField(zms, "ztxLog"));
+        assertFalse(log.exists());
+        assertEquals(errors + 1, AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS));
+    }
+
+    @Test
+    public void tunerDirectoryOfAnAgentWithoutHomeDirectoryIsUsed() throws Exception {
+        File dir = new File(tmpDir, "tuned");
+
+        ZtxMatcherSet zms = homelessAgent("tracer.tuner.dir", dir.getPath()).getTracerMatcherSet();
+        zms.add("test.myapp.SomeClass1", "someMethod", "()V");
+
+        assertEquals(Collections.singletonList("test.myapp|SomeClass1|someMethod|()V"),
+                readLines(new File(dir, "_log.ztx")));
     }
 }

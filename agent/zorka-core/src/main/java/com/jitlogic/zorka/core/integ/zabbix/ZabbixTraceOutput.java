@@ -96,13 +96,27 @@ public class ZabbixTraceOutput extends ZorkaAsyncThread<SymbolicRecord> implemen
 			SymbolRegistry symbolRegistry, MetricsRegistry metricsRegistry, String addr, int port, String hostname, 
 			int qlen, long packetSize, int retries, long retryTime, long retryTimeExp, 
 			int timeout, int interval) throws IOException {
+		this(symbolRegistry, metricsRegistry, addr, port, hostname, qlen, packetSize, retries, retryTime, retryTimeExp,
+			timeout, interval, "tracer.net.qlen");
+	}
+
+
+	/**
+	 * Creates trace output object as the other constructor does.
+	 *
+	 * @param qlenName     the name of the setting {@code tracer.net.qlen} to show in messages
+	 */
+	public ZabbixTraceOutput(
+			SymbolRegistry symbolRegistry, MetricsRegistry metricsRegistry, String addr, int port, String hostname,
+			int qlen, long packetSize, int retries, long retryTime, long retryTimeExp,
+			int timeout, int interval, String qlenName) throws IOException {
 
 		super("zabbix-output", qlen, 1, interval);
 
 		// submit() always queues; without a queue (qlen < 1) every finished trace would throw NPE on the caller's thread.
 		if (qlen < 1) {
 			throw new IllegalArgumentException(
-				"tracer.net.qlen must be at least 1 for the Zabbix trace output, got " + qlen);
+				qlenName + " must be at least 1 for the Zabbix trace output, got " + qlen);
 		}
 
 		log.debug("Configured tracer output: host={}, addr={}, port={}, qlen={}, packetSize={}, interval={}",

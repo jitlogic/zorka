@@ -21,8 +21,8 @@ import com.jitlogic.zorka.core.ext.Extension;
 /** A counter. */
 public final class StoredCounter extends StoredMetric<CounterCell> implements CounterMetric {
 
-    StoredCounter(MetricDefinition definition, Extension owner, int seriesMax) {
-        super(definition, owner, seriesMax);
+    StoredCounter(MetricDefinition definition, Extension owner, int seriesMax, String seriesMaxName) {
+        super(definition, owner, seriesMax, seriesMaxName);
     }
 
     @Override

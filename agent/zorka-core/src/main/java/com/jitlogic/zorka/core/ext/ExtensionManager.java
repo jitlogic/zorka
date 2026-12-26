@@ -106,7 +106,7 @@ public class ExtensionManager {
                 ext.setStatus(ExtensionStatus.LOADED, null);
             } else if (!listed.contains(ext.id())) {
                 ext.reset();
-                ext.setStatus(ExtensionStatus.DISABLED, "not in " + EXTENSIONS_PROP);
+                ext.setStatus(ExtensionStatus.DISABLED, "not in " + nameOf(EXTENSIONS_PROP));
             }
         }
     }
@@ -116,7 +116,7 @@ public class ExtensionManager {
         for (String id : config.listCfg(EXTENSIONS_PROP)) {
             Extension ext = known.get(id);
             if (ext != null && ext.isAttached()) {
-                log.warn("Extension {} is attached: its listing in '{}' is ignored.", id, EXTENSIONS_PROP);
+                log.warn("Extension {} is attached: its listing in '{}' is ignored.", id, nameOf(EXTENSIONS_PROP));
             } else if (!listed.contains(id)) {
                 listed.add(id);
             }
@@ -134,6 +134,11 @@ public class ExtensionManager {
             ext.setErrorLimit(errorLimit());
             load(ext, scan);
         }
+    }
+
+    /** @return the name of the key to show in messages */
+    String nameOf(String key) {
+        return config.nameOf(key);
     }
 
     private long errorLimit() {
@@ -163,10 +168,12 @@ public class ExtensionManager {
         }
     }
 
-    /** @return the directory scanned for Extension jars */
+    /** @return the directory scanned for Extension jars; null without a home directory and {@code zorka.ext.dir} */
     public File extDir() {
         String dir = config.stringCfg(EXT_DIR_PROP, null);
-        return dir != null ? new File(dir) : new File(config.getHomeDir(), EXT_DIR_DVAL);
+        File inHome = config.homeFile(EXT_DIR_DVAL);
+        // Without a home directory an empty value counts as not set: an empty path would be the working directory.
+        return dir != null && (inHome != null || !dir.isEmpty()) ? new File(dir) : inHome;
     }
 
     /** Jars found in the Extension directory. */
@@ -175,9 +182,14 @@ public class ExtensionManager {
         final Map<File, String> unreadable = new LinkedHashMap<File, String>();
     }
 
+    /** @return the jars of the listed Extensions; null when there is no directory to look in */
     private Scan scan() {
-        Scan scan = new Scan();
         File dir = extDir();
+        if (dir == null) {
+            config.missingDir(EXTENSIONS_PROP, EXT_DIR_PROP);
+            return null;
+        }
+        Scan scan = new Scan();
         File[] jars = dir.listFiles((d, n) -> n.endsWith(".jar"));
         if (jars == null) {
             log.warn("Extension directory {} cannot be read.", dir);
@@ -198,7 +210,7 @@ public class ExtensionManager {
                 continue;
             }
             if (!listed.contains(mf.id())) {
-                log.info("Extension {} ({}) is not listed in '{}': ignored.", mf.id(), jar, EXTENSIONS_PROP);
+                log.info("Extension {} ({}) is not listed in '{}': ignored.", mf.id(), jar, nameOf(EXTENSIONS_PROP));
                 continue;
             }
             List<ExtensionManifest> lst = scan.byId.get(mf.id());
@@ -221,6 +233,12 @@ public class ExtensionManager {
             } else {
                 disable(ext, ext.loadFailure(), null);
             }
+            return;
+        }
+
+        if (scan == null) {
+            // Without the line and the count of refuse(): one message has said it for all of them.
+            ext.setStatus(ExtensionStatus.REFUSED, "no Extension directory: set " + nameOf(EXT_DIR_PROP));
             return;
         }
 
@@ -308,7 +326,7 @@ public class ExtensionManager {
         String key = EXT_POLICY_PREFIX + id + EXT_POLICY_SUFFIX;
         String policy = config.stringCfg(key, EXT_POLICY_STRICT).trim();
         if (!EXT_POLICY_STRICT.equals(policy) && !EXT_POLICY_WARN.equals(policy)) {
-            log.warn("Invalid '{}' value '{}': using {}.", key, policy, EXT_POLICY_STRICT);
+            log.warn("Invalid '{}' value '{}': using {}.", nameOf(key), policy, EXT_POLICY_STRICT);
             policy = EXT_POLICY_STRICT;
         }
 

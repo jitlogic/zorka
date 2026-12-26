@@ -15,15 +15,19 @@
  */
 package com.jitlogic.zorka.core.test.agent;
 
+import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.util.ObjectInspector;
+import com.jitlogic.zorka.common.util.ZorkaConfigException;
 import com.jitlogic.zorka.core.UtilLib;
 import com.jitlogic.zorka.core.util.ObjectDumper;
 import com.jitlogic.zorka.core.test.support.TableJmx;
 import com.jitlogic.zorka.core.test.support.ZorkaFixture;
 
 import org.junit.Test;
+import org.slf4j.impl.ZorkaLogLevel;
 
 import javax.management.openmbean.InvalidKeyException;
+import java.io.File;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.util.Arrays;
@@ -31,6 +35,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 
 import static org.junit.Assert.*;
 
@@ -174,5 +179,93 @@ public class ZorkaLibUnitTest extends ZorkaFixture {
     public void testDecryptAsciiPasswordEncryptedEarlier() {
         assertEquals("foobar", new UtilLib().pwddec(
                 "ENC:c0bab1f0a7f2575ad93ceb6280a7f5f9740571e543243dadc6b12c0abcb2c0c3"));
+    }
+
+    /** Takes the home directory away, as for a configuration built from layers. */
+    private void dropHomeDirectory() {
+        ObjectInspector.setField(config, "homeDir", null);
+        config.getProperties().remove("zorka.log.dir");
+    }
+
+    @Test
+    public void fileTrappersWithoutHomeDirectoryNeedTheLogDirectoryTheyRefer() {
+        dropHomeDirectory();
+        long errors = AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS);
+        String path = "${zorka.log.dir}/x.log";
+        try {
+            zorka.rollingFileTrapper("x", "INFO", path, 2, 1024, false);
+            fail("rolling trapper created");
+        } catch (ZorkaConfigException e) {
+            assertEquals("File trapper 'x' has no effect: there is no home directory. Set zorka.log.dir. (val="
+                    + path + ")", e.getMessage());
+        }
+        try {
+            zorka.dailyFileTrapper("y", ZorkaLogLevel.INFO, path, false);
+            fail("daily trapper created");
+        } catch (ZorkaConfigException e) {
+            assertTrue(e.getMessage(), e.getMessage().startsWith("File trapper 'y' has no effect"));
+        }
+        assertEquals(errors + 2, AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS));
+        assertFalse(new File("${zorka.log.dir}").exists());
+    }
+
+    @Test
+    public void fileTrappersFindTheMissingLogDirectoryBehindOtherKeysAndForms() {
+        dropHomeDirectory();
+        config.getProperties().setProperty("my.log", "${zorka.log.dir}/b.log");
+        String[] paths = {"${my.log}", "${&my.log}", "${&zorka.log.dir}/x.log", "${my.dir|zorka.log.dir}/x.log"};
+        for (String path : paths) {
+            try {
+                zorka.rollingFileTrapper("r" + path, "INFO", path, 2, 1024, false);
+                fail("rolling trapper created: " + path);
+            } catch (ZorkaConfigException e) {
+                assertTrue(e.getMessage(), e.getMessage().contains("Set zorka.log.dir."));
+            }
+            try {
+                zorka.dailyFileTrapper("d" + path, ZorkaLogLevel.INFO, path, false);
+                fail("daily trapper created: " + path);
+            } catch (ZorkaConfigException e) {
+                assertTrue(e.getMessage(), e.getMessage().contains("Set zorka.log.dir."));
+            }
+        }
+    }
+
+    @Test
+    public void aDefaultInThePathReplacesTheMissingLogDirectory() {
+        dropHomeDirectory();
+        try {
+            zorka.rollingFileTrapper("a", "INFO", "${zorka.log.dir:" + tmpDir + "/dflt}/a.log", 2, 1024, false);
+
+            assertTrue(new File(tmpDir, "dflt/a.log").isFile());
+        } finally {
+            zorka.shutdown();
+        }
+    }
+
+    @Test
+    public void fileTrappersWithoutHomeDirectoryWriteToTheGivenPath() {
+        dropHomeDirectory();
+        config.getProperties().setProperty("zorka.log.dir", tmpDir + "/logs");
+        try {
+            zorka.rollingFileTrapper("a", "INFO", "${zorka.log.dir}/a.log", 2, 1024, false);
+            zorka.dailyFileTrapper("b", ZorkaLogLevel.INFO, tmpDir + "/daily/b.log", false);
+            zorka.rollingFileTrapper("c", "INFO", new File(tmpDir, "made/${zorka.log.dir}.log"), 2, 1024, false);
+
+            assertTrue(new File(tmpDir, "logs/a.log").isFile());
+            assertEquals(1, new File(tmpDir, "daily").list().length);
+            assertTrue("a File is taken as it is", new File(tmpDir, "made/${zorka.log.dir}.log").isFile());
+        } finally {
+            zorka.shutdown();
+        }
+    }
+
+    @Test
+    public void testLoadCfgWithoutHomeDirectoryTakesThePathAsGiven() throws Exception {
+        String path = new File(getClass().getResource("/conf/test.properties").toURI()).getPath();
+        dropHomeDirectory();
+
+        assertNotNull(zorka.loadCfg(path));
+        assertEquals("oja", config.getProperties().getProperty("test.prop"));
+        assertNotNull(zorka.loadCfg(new Properties(), path, true));
     }
 }
