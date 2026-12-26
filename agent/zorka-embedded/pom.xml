@@ -42,6 +42,21 @@
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
+        <!-- ZorkaFixture and FakeInstrumentation of the unit tests -->
+        <dependency>
+            <groupId>com.jitlogic.zorka</groupId>
+            <artifactId>zorka-core</artifactId>
+            <version>${project.version}</version>
+            <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.jitlogic.zorka</groupId>
+            <artifactId>zorka-common</artifactId>
+            <version>${project.version}</version>
+            <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
         <!-- The application of the slf4j isolation test, in the forked JVM only: see classpathDependencyExcludes. -->
         <dependency>
             <groupId>ch.qos.logback</groupId>

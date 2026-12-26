@@ -31,7 +31,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.jar.Attributes;
 import java.util.jar.JarFile;
@@ -111,6 +113,7 @@ final class EmbeddedFork {
     private final List<String> jvmArgs = new ArrayList<String>();
     private final List<String> appArgs = new ArrayList<String>();
     private final List<String> appJars = new ArrayList<String>();
+    private final Map<String, byte[]> appClasses = new LinkedHashMap<String, byte[]>();
     private Path standaloneHome;
 
     /**
@@ -152,6 +155,12 @@ final class EmbeddedFork {
     /** A further jar for the application's class loader. */
     EmbeddedFork appJar(String path) {
         appJars.add(path);
+        return this;
+    }
+
+    /** A further class in the application's directory. */
+    EmbeddedFork appClass(String name, byte[] classFile) {
+        appClasses.put(name, classFile);
         return this;
     }
 
@@ -255,6 +264,11 @@ final class EmbeddedFork {
             Path copy = app.resolve(classes.relativize(file));
             Files.createDirectories(copy.getParent());
             Files.copy(file, copy);
+        }
+        for (Map.Entry<String, byte[]> added : appClasses.entrySet()) {
+            Path file = app.resolve(added.getKey().replace('.', '/') + ".class");
+            Files.createDirectories(file.getParent());
+            Files.write(file, added.getValue());
         }
         return app;
     }

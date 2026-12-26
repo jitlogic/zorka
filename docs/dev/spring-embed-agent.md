@@ -919,8 +919,16 @@ were constructed with. So the object is never exchanged; `DeferredRetransformer`
 - at the end, also when the pass fails, is cut off by the clock or does not run (`spy=no`), it hands what it holds to
   `RealSpyRetransformer`, after the rest of the pass, and from then on passes every call through. The waiting time of
   `retransformWhenLoaded` begins only then;
+- it hands each request over as a task for the background thread (`ZORKA-retransform`) and scans nothing itself. A scan matches
+  classes on the calling thread, may load classes and so wait for the lock of the Module Registry, whose holder may be making a
+  request at that moment. It also keeps the scans out of the time of the start;
 - collecting, dropping and handing over happen under one lock of its own, under which neither the transformer's lock nor that of the
-  Module Registry is taken. So no request falls between the two states or overtakes another.
+  Module Registry is taken. So no request falls between the two states, and collected requests keep their order. A request made
+  after the opening may be carried out before a collected one. That does no harm: every retransformation weaves the definitions of
+  its moment;
+- when the pass fails, the dropped requests are given back and carried out first: nothing else would weave their classes. The
+  failure is one message at `ERROR`, and the start goes on;
+- when the start fails before the step, it stays collecting. Nothing refers to it after `AgentInstaller.undo`.
 
 **Rejected.** Exchanging the retransformer after the pass: four classes hold it, and one that is forgotten collects requests forever.
 
@@ -930,14 +938,27 @@ At the event about 1100 to 1250 classes of Spring, the application and its libra
 
 **Choice.** Synchronously, once, before the Starter returns:
 
-1. Replay the Module Triggers for all loaded class names, so that the Modules exist and their definitions are known.
+1. Replay the Module Triggers for all loaded class names, so that the Modules exist and their definitions are known. The clock
+   starts after it.
 2. Select the classes that match a Spy definition, and **the application's own classes**: those with the code source of the main
-   class (`BOOT-INF/classes`, `target/classes`). Interfaces and classes the JVM cannot change are left out.
+   class (`BOOT-INF/classes`, `target/classes`). Interfaces and classes the JVM cannot change are left out. The definitions are the
+   current ones and those of the requests just dropped: classes of a removed or replaced definition may be woven already and match
+   no current one.
 3. Retransform them in blocks of 250, in this order: classes that match a Spy definition, the main class, the other own classes.
    So what the clock may cut off is own classes without a Probe. Within a group the order of the JVM is kept. A block that fails is
    halved until the bad class is alone; that class is left out with a message at `DEBUG`.
 4. After each block look at the clock: when the pass has used **500 ms**, the rest goes to `RealSpyRetransformer` in the same
-   blocks, in the background.
+   blocks, in the background. So the first block is always done before the start returns. The 500 ms cover selecting and
+   retransforming, not the replay.
+
+**The main class** is found without a setting: the class of the topmost frame called `main` on the stack of the live thread `main`,
+which waits for the start. Below it may be the `main` of `JarLauncher`. Every loaded class of that name counts that has a class
+loader and a code source; with DevTools there may be two. Own classes are those of a class loader whose code source has the same
+location, compared as text.
+
+- Without such a thread, frame or class (a start from another thread) there are no own classes; classes with a Probe are still done.
+- In a test run the main class is that of the test tool, in a war that of the server: their classes are the "own" ones, and those
+  of the application are not. Accepted: classes loaded after the start are not concerned.
 
 | Measured (E5; select + retransform) | 200 own classes | 1000 own classes |
 |---|---|---|
@@ -945,6 +966,9 @@ At the event about 1100 to 1250 classes of Spring, the application and its libra
 | 4.2.1, JDK 25 | 177 to 263 ms | 423 ms |
 
 These runs used one block. Blocks add about one pause each, measured in the prototype at 16 ms for a single class.
+
+`LoadedClasses` writes these times at `DEBUG` (`zorka.log.com.jitlogic.zorka.embedded.LoadedClasses`), with the number of
+classes, blocks, classes left for the background and refused classes.
 
 **Budget.** 500 ms for the pass, enough for 200 own classes with a margin. The goal for the whole start, extraction included, is 1
 s with 200 own classes. Runs of the prototype took 414 to 1044 ms, with its checks and its `INFO` log on a shared host. The whole

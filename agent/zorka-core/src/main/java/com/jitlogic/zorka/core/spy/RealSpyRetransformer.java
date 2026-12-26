@@ -147,6 +147,17 @@ public class RealSpyRetransformer implements SpyRetransformer {
         });
     }
 
+    /** Runs the task on the thread of the retransforms, after those asked for before. What it throws is logged. */
+    public void runInBackground(Runnable task) {
+        executor.execute(() -> {
+            try {
+                task.run();
+            } catch (Throwable e) {
+                log.error("Error in a background task of the retransformer.", e);
+            }
+        });
+    }
+
     @Override
     public boolean isEnabled() {
         return instrumentation != null && instrumentation.isRetransformClassesSupported();

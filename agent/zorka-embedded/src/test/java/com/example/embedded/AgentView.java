@@ -16,8 +16,10 @@
 package com.example.embedded;
 
 import com.jitlogic.zorka.core.AgentInstance;
+import com.jitlogic.zorka.core.metrics.CallCell;
 import com.jitlogic.zorka.core.metrics.CounterCell;
 import com.jitlogic.zorka.core.metrics.Series;
+import com.jitlogic.zorka.core.metrics.StoredCall;
 import com.jitlogic.zorka.core.metrics.StoredCounter;
 import com.jitlogic.zorka.core.spy.MainSubmitter;
 import com.jitlogic.zorka.embedded.fork.TestLauncher;
@@ -64,6 +66,19 @@ final class AgentView {
         long sum = 0;
         for (Series<CounterCell> series : counter.series()) {
             sum += series.cell().value();
+        }
+        return sum;
+    }
+
+    /** @return number of calls of a declared call metric, null when the metric is not declared */
+    static Long calls(Object agent, String metric) {
+        StoredCall call = (StoredCall) ((AgentInstance) agent).getMetricStore().find(metric);
+        if (call == null) {
+            return null;
+        }
+        long sum = 0;
+        for (Series<CallCell> series : call.series()) {
+            sum += series.cell().count();
         }
         return sum;
     }

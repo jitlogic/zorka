@@ -110,9 +110,11 @@ final class EmbeddedStart {
 
         // not a static field: a failure of slf4j is then a failed start like any other
         Logger log = LoggerFactory.getLogger(EmbeddedStart.class);
+        RealSpyRetransformer real = new RealSpyRetransformer(instrumentation, config);
+        DeferredRetransformer deferred = new DeferredRetransformer(real);
         AgentInstance started = AgentInstaller.install(instrumentation, config,
-                Collections.singletonList(BuiltinModules.catalog()), new RealSpyRetransformer(instrumentation, config),
-                log::debug, null, created);
+                Collections.singletonList(BuiltinModules.catalog()), deferred, log::debug,
+                new LoadedClasses(instrumentation, real, deferred, System::nanoTime), created);
 
         // Here: what needs the running Agent.
 

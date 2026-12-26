@@ -32,6 +32,8 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.*;
@@ -81,6 +83,24 @@ public class RealSpyRetransformerUnitTest extends ZorkaFixture {
         retransformer.retransformWhenLoaded(ownName(), c -> true);
 
         assertEquals(getClass().getName(), jvm.retransformed.poll(10, TimeUnit.SECONDS));
+        assertEquals(Collections.singletonList(failure), errors());
+    }
+
+    @Test
+    public void anErrorOfABackgroundTaskIsLoggedAndTheNextTaskStillRuns() throws Exception {
+        RealSpyRetransformer retransformer = new RealSpyRetransformer(jvm.instrumentation, config);
+        Error failure = new NoClassDefFoundError("thrown by the task");
+        BlockingQueue<String> threads = new LinkedBlockingQueue<String>();
+
+        retransformer.runInBackground(() -> {
+            threads.add(Thread.currentThread().getName());
+            throw failure;
+        });
+        retransformer.runInBackground(() -> threads.add(Thread.currentThread().getName()));
+
+        String first = threads.poll(10, TimeUnit.SECONDS);
+        assertTrue(first, first != null && first.startsWith("ZORKA-retransform"));
+        assertEquals("the same thread", first, threads.poll(10, TimeUnit.SECONDS));
         assertEquals(Collections.singletonList(failure), errors());
     }
 }
