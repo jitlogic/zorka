@@ -14,6 +14,10 @@
     <name>zico-collector</name>
     <description>Spring-free collector core: sessions, indexer, span model, TraceStore, extraction.</description>
 
+    <properties>
+        <maven.compiler.release>17</maven.compiler.release>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>com.jitlogic.zorka</groupId>
@@ -54,6 +58,14 @@
 
     <build>
         <plugins>
+            <!-- Main classes are on 17; the tests use zico-testkit, which is on java.version. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <testRelease>${java.version}</testRelease>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-enforcer-plugin</artifactId>

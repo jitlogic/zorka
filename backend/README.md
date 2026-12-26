@@ -2,7 +2,7 @@ Trace collection and presentation for Zorka.
 
 **zico** receives traces from the Zorka agent, keeps them in memory, Elasticsearch or JSON files, and shows
 them in a server-rendered web console. It is a Java 21 Spring Boot application, built from Spring-free modules
-that can be reused (for example to test the agent).
+that can be reused (for example to test the agent). zico itself needs Java 21; `zico-collector` runs on Java 17.
 
 ## Build and test
 

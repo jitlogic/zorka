@@ -137,7 +137,8 @@
                     <artifactId>maven-compiler-plugin</artifactId>
                     <version>3.16.0</version>
                     <configuration>
-                        <release>${java.version}</release>
+                        <!-- A module changes its level with the property maven.compiler.release. -->
+                        <release>${maven.compiler.release}</release>
                         <parameters>true</parameters>
                     </configuration>
                 </plugin>

@@ -27,7 +27,10 @@ public interface TraceStore extends AutoCloseable {
 
     void add(Span span);
 
-    /** Adds the Spans in iteration order. */
+    /**
+     * Adds the Spans in iteration order. What is stored after an exception depends on the Store: see the
+     * implementation for what a caller may expect then.
+     */
     default void addAll(Collection<Span> spans) {
         for (Span s : spans) {
             add(s);

@@ -48,30 +48,57 @@ public final class MemoryStore implements TraceStore {
 
     @Override
     public void add(Span span) {
-        Objects.requireNonNull(span, "span");
+        addAll(List.of(span));
+    }
+
+    /**
+     * Adds the Spans in iteration order, with the same result as {@link #add} for each, but as one write:
+     * {@link #status()} changes once, after the last Span.
+     *
+     * <p>After an {@link Exception} the Store is as before the call. After an {@link Error} there is no such promise:
+     * an {@link OutOfMemoryError} between two Spans may leave a part of them stored.
+     */
+    @Override
+    public void addAll(Collection<Span> batch) {
+        // whatever can throw an Exception happens here, before the Store is touched
+        List<Span> added = List.copyOf(batch);
+        if (added.isEmpty()) {
+            return;
+        }
+        long[] sizes = new long[added.size()];
+        for (int i = 0; i < sizes.length; i++) {
+            Objects.requireNonNull(added.get(i).traceId(), "traceId");
+            sizes[i] = added.get(i).sizeEstimate();
+        }
         writer.lock();
         try {
-            long size = span.sizeEstimate();
-            long seq = nextSeq++;
-            if (size > maxSizeBytes) {
-                return; // can never fit: dropped at once, nothing older is evicted for it
+            long count = usage.spans();
+            long bytes = usage.bytes();
+            try {
+                for (int i = 0; i < sizes.length; i++) {
+                    long seq = nextSeq++;
+                    if (sizes[i] > maxSizeBytes) {
+                        continue; // can never fit: dropped at once, nothing older is evicted for it
+                    }
+                    Span span = added.get(i);
+                    spans.put(seq, span);
+                    byTrace.computeIfAbsent(span.traceId(), k -> new ConcurrentSkipListMap<>()).put(seq, span);
+                    count++;
+                    bytes += sizes[i];
+                    while (bytes > maxSizeBytes) {
+                        Map.Entry<Long, Span> oldest = spans.pollFirstEntry();
+                        Span old = oldest.getValue();
+                        byTrace.computeIfPresent(old.traceId(), (k, trace) -> {
+                            trace.remove(oldest.getKey());
+                            return trace.isEmpty() ? null : trace;
+                        });
+                        count--;
+                        bytes -= old.sizeEstimate();
+                    }
+                }
+            } finally {
+                usage = new Usage(count, bytes); // published after eviction: readers never see bytes > max
             }
-            spans.put(seq, span);
-            byTrace.computeIfAbsent(span.traceId(), k -> new ConcurrentSkipListMap<>()).put(seq, span);
-            Usage u = usage;
-            long count = u.spans() + 1;
-            long bytes = u.bytes() + size;
-            while (bytes > maxSizeBytes) {
-                Map.Entry<Long, Span> oldest = spans.pollFirstEntry();
-                Span old = oldest.getValue();
-                byTrace.computeIfPresent(old.traceId(), (k, trace) -> {
-                    trace.remove(oldest.getKey());
-                    return trace.isEmpty() ? null : trace;
-                });
-                count--;
-                bytes -= old.sizeEstimate();
-            }
-            usage = new Usage(count, bytes); // published after eviction: readers never see bytes > max
         } finally {
             writer.unlock();
         }
