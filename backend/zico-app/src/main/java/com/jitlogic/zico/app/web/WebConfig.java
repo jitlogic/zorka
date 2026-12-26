@@ -2,7 +2,6 @@ package com.jitlogic.zico.app.web;
 
 import com.jitlogic.zico.collector.TraceStore;
 import com.jitlogic.zico.console.Console;
-import com.jitlogic.zico.console.SpanViews;
 import com.jitlogic.zico.console.UiSettings;
 import java.time.Clock;
 import org.springframework.boot.context.properties.bind.Binder;
@@ -28,12 +27,6 @@ public class WebConfig implements WebMvcConfigurer {
     @Bean
     Console console(TraceStore store, Clock clock, UiSettings ui) {
         return new Console(store, clock, ui, "/", "/zico/js/htmx.min.js");
-    }
-
-    /** For the JSON API, until it moves into the console. */
-    @Bean
-    SpanViews spanViews(UiSettings ui, TraceStore store) {
-        return new SpanViews(ui, store);
     }
 
     @Override

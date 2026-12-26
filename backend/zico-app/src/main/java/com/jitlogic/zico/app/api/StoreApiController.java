@@ -2,11 +2,11 @@ package com.jitlogic.zico.app.api;
 
 import com.jitlogic.zico.app.web.UserTimer;
 import com.jitlogic.zico.collector.TraceStore;
-import com.jitlogic.zico.console.SpanQueryParams;
-import com.jitlogic.zico.console.UiSettings;
-import java.util.LinkedHashMap;
-import java.util.List;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.util.Map;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -19,44 +19,30 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping(path = "/api", produces = "application/json")
 class StoreApiController {
 
-    static final int DEFAULT_VALUES_LIMIT = 100;
-    static final int MAX_VALUES_LIMIT = 10_000;
-
+    private final ApiRequests requests;
     private final TraceStore store;
-    private final UiSettings ui;
     private final UserTimer timer;
 
-    StoreApiController(TraceStore store, UiSettings ui, UserTimer timer) {
+    StoreApiController(ApiRequests requests, TraceStore store, UserTimer timer) {
+        this.requests = requests;
         this.store = store;
-        this.ui = ui;
         this.timer = timer;
     }
 
     @GetMapping("/attrs")
-    List<String> attrs() {
-        return timer.record("api", "attrs", () -> List.copyOf(store.attrNames()));
+    void attrs(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        requests.answer("attrs", "api/attrs", Map.of(), request, response);
     }
 
-    /** Distinct values of one attribute, sorted, the first {@code limit} (1-10000, default 100). */
     @GetMapping("/attrs/{key}/values")
-    List<String> attrValues(@PathVariable String key, @RequestParam(required = false) String limit) {
-        return timer.record("api", "attr-values", () -> {
-            int n = limit == null || limit.isEmpty()
-                    ? DEFAULT_VALUES_LIMIT
-                    : SpanQueryParams.intParam("limit", limit, 1, MAX_VALUES_LIMIT);
-            return store.attrValues(key, n);
-        });
+    void attrValues(@PathVariable String key, @RequestParam MultiValueMap<String, String> query,
+            HttpServletRequest request, HttpServletResponse response) throws IOException {
+        requests.answer("attr-values", "api/attrs/" + key + "/values", query, request, response);
     }
 
     @GetMapping("/config/ui")
-    Map<String, Object> config() {
-        return timer.record("api", "config", () -> {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("pageSize", ui.pageSize());
-            m.put("filterDefs", ui.filterDefs());
-            m.put("traceTypes", ui.traceTypes());
-            return m;
-        });
+    void config(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        requests.answer("config", "api/config/ui", Map.of(), request, response);
     }
 
     /** Starts a new storage segment; 409 when the Store has none. Needs {@code ADMIN} (security chain). */

@@ -1,0 +1,4 @@
+/api/attrs/component/values?limit=
+200
+application/json
+["amqp","app","async","breaker","db","graphql","http","integration","jms","job","kafka","mail","messaging","rpc","spring","startup","websocket"]

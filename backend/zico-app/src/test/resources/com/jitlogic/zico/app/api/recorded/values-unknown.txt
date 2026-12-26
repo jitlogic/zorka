@@ -1,0 +1,4 @@
+/api/attrs/no.such.attribute/values
+200
+application/json
+[]

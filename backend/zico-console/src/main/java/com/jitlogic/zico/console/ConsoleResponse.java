@@ -9,7 +9,11 @@ public interface ConsoleResponse {
 
     int status();
 
-    /** What was done, as a label for a timer: {@code ui-page}, ..., {@code static}, or {@code none}. */
+    /**
+     * What was done, as a label for a timer: {@code ui-page}, ..., {@code static}; in the JSON API {@code search},
+     * {@code trace}, {@code span}, {@code tree}, {@code stats}, {@code attrs}, {@code attr-values} or {@code config};
+     * or {@code none}.
+     */
     String action();
 
     /** The headers to set, {@code Content-Type} among them. */

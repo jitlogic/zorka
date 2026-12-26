@@ -1,5 +1,6 @@
 package com.jitlogic.zico.app.ui;
 
+import com.jitlogic.zico.app.web.ConsoleHttp;
 import com.jitlogic.zico.app.web.UserTimer;
 import com.jitlogic.zico.console.Console;
 import com.jitlogic.zico.console.ConsoleRequest;
@@ -28,8 +29,7 @@ class DetailController {
     void detail(@PathVariable String traceId, @PathVariable String spanId,
             @RequestParam MultiValueMap<String, String> query, HttpServletRequest request,
             HttpServletResponse response) throws IOException {
-        ConsoleRequest wanted =
-                ConsoleController.wanted(request, "ui/detail/" + traceId + "/" + spanId, query, null);
-        ConsoleController.send(timer.recordAnswer("ui", "ui-span", () -> console.handle(wanted)), request, response);
+        ConsoleRequest wanted = ConsoleHttp.wanted(request, "ui/detail/" + traceId + "/" + spanId, query, null);
+        ConsoleHttp.send(timer.recordAnswer("ui", "ui-span", () -> console.handle(wanted)), request, response);
     }
 }

@@ -1,0 +1,4 @@
+/api/spans?limit=1001
+400
+application/problem+json
+{"detail":"limit: must be an integer 1-1000, got '1001'","status":400,"title":"Bad Request"}

@@ -1,0 +1,4 @@
+/api/spans?min=x
+400
+application/problem+json
+{"detail":"min: invalid duration 'x'","status":400,"title":"Bad Request"}

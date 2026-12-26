@@ -1,0 +1,4 @@
+/api/traces/x%20y
+400
+application/problem+json
+{"detail":"traceId: invalid trace ID 'x y'","status":400,"title":"Bad Request"}

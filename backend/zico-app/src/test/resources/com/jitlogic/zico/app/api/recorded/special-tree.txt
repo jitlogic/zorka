@@ -1,0 +1,4 @@
+/api/traces/5bec5bec5bec5bec5bec5bec5bec5bec/spans/000000005bec0001/tree
+200
+application/json
+{"method":"com.example.special.Odd.\"quoted\" back\\slash line\nbreak tab\t \u0001    äöüß 😀 </script>()","durationNs":12345678,"offsetNs":0,"error":true,"attrs":{"component":"http","url.path":"\"quoted\" back\\slash line\nbreak tab\t \u0001    äöüß 😀 </script>","key \"quoted\" back\\slash line\nbreak tab\t \u0001    äöüß 😀 </script>":"\"quoted\" back\\slash line\nbreak tab\t \u0001    äöüß 😀 </script>"},"exception":{"class":"java.lang.IllegalStateException","message":"\"quoted\" back\\slash line\nbreak tab\t \u0001    äöüß 😀 </script>","stack":["com.example.special.Odd.\"quoted\" back\\slash line\nbreak tab\t \u0001    äöüß 😀 </script> (Odd.java:7)"],"cause":null},"children":[]}

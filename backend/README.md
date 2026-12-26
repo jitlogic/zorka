@@ -7,7 +7,7 @@ reused (for example to test the agent):
 | Module | Content |
 |---|---|
 | `zico-app` | the application `zico.jar`: controllers, security, agent endpoint, Store selection, command line |
-| `zico-console` | the web console: templates and static files behind one class, `Console`, that takes requests and gives responses. Java 17; must not depend on Spring, the servlet API or (outside its tests) a JSON library, which the build enforces |
+| `zico-console` | the web console and the reading JSON API: templates and static files behind one class, `Console`, that takes requests and gives responses. Java 17; must not depend on Spring, the servlet API or (outside its tests) a JSON library, which the build enforces |
 | `zico-collector` | traces from the agent protocol into Spans, the Store interface and the memory Store. Java 17; no Spring |
 | `zico-store-files`, `zico-store-elastic` | the other Stores |
 | `zico-testkit` | builds and replays agent traffic for tests |
@@ -479,6 +479,9 @@ Path IDs use the formats of `trace` and `span`.
 Errors are `application/problem+json` (RFC 9457) with `status` and `detail`: 400 for an invalid parameter
 (`{"status":400,"detail":"min: invalid duration 'x'",…}`), 404 for an unknown Trace or Span, 409 as above; 401
 without valid credentials, 403 without the needed role.
+
+The answers have no depth limit, so a deep Call Tree is served whole; JSON readers often have a nesting limit of their
+own.
 
 Every request is timed in `zico_user_seconds{channel="api",action=…}` (`search`, `trace`, `span`, `tree`,
 `stats`, `attrs`, `attr-values`, `config`, `rotate`) on `/actuator/prometheus`.

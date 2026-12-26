@@ -20,26 +20,26 @@ import java.util.TreeMap;
  * {@code TRACE@(<time>)}. The matching Trace Type is the first in {@code zico.ui.trace-types} whose
  * {@code component} equals the Span's attribute {@code component}.
  */
-public class SpanViews {
+class SpanViews {
 
     /** UTC, milliseconds: {@code TRACE@(...)} and the JSON {@code ts}. */
-    public static final DateTimeFormatter TIME =
+    static final DateTimeFormatter TIME =
             DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSSX").withZone(ZoneOffset.UTC);
 
-    public static final String DEFAULT_ICON = "default";
+    static final String DEFAULT_ICON = "default";
 
     private static final double LOG_MAX = Math.log10(5001);
 
     private final UiSettings ui;
     private final TraceStore store;
 
-    public SpanViews(UiSettings ui, TraceStore store) {
+    SpanViews(UiSettings ui, TraceStore store) {
         this.ui = ui;
         this.store = store;
     }
 
     /** One Span; {@code traceSpans} is 0. */
-    public SpanView of(Span s) {
+    SpanView of(Span s) {
         Map<String, String> attrs = s.attrs();
         String component = attrs.get("component");
         TraceType type = component != null ? traceType(component) : null;
@@ -74,7 +74,7 @@ public class SpanViews {
      * Spans in the given order; a Root Span of a Trace with more than one stored Span gets that count in
      * {@code traceSpans}. Calls {@link TraceStore#spanCounts} once when the list has a Root Span.
      */
-    public List<SpanView> list(List<Span> spans) {
+    List<SpanView> list(List<Span> spans) {
         Set<String> rootTraces = new LinkedHashSet<>();
         for (Span s : spans) {
             if (s.isRoot()) {

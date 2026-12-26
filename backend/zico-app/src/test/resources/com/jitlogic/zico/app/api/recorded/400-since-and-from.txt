@@ -1,0 +1,4 @@
+/api/spans?since=1h&from=2026-12-17T11:00:00Z
+400
+application/problem+json
+{"detail":"since: cannot be combined with from or to","status":400,"title":"Bad Request"}

@@ -3,6 +3,7 @@ package com.jitlogic.zico.console;
 import com.jitlogic.zico.collector.AgentSessions;
 import com.jitlogic.zico.collector.IngestResult;
 import com.jitlogic.zico.collector.RawDumpReplay;
+import com.jitlogic.zico.collector.TraceStore;
 import com.jitlogic.zico.testkit.Call;
 import com.jitlogic.zico.testkit.Fixtures;
 import com.jitlogic.zico.testkit.Submission;
@@ -123,6 +124,11 @@ public final class DemoData {
                 .attr("local.service", "backend"));
         d.add(FRONTEND, span("com.example.web.HealthCheck", "ping", "http", t + 4000, 1)
                 .traceId(PLAIN_TRACE).attr("local.service", "frontend"));
+    }
+
+    /** A stored Span as the console shows it with the default settings, for tests of {@code zico-app}. */
+    public static SpanView view(TraceStore store, String traceId, long spanId) {
+        return new SpanViews(new UiSettings(null, null, null), store).of(store.get(traceId, spanId).orElseThrow());
     }
 
     private static final long MS = 1_000_000L;

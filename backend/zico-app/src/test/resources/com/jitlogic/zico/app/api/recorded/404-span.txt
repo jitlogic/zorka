@@ -1,0 +1,4 @@
+/api/traces/e440e440e440e440e440e440e440e440/spans/abc
+404
+application/problem+json
+{"detail":"span 0000000000000abc of trace e440e440e440e440e440e440e440e440 not found","status":404,"title":"Not Found"}

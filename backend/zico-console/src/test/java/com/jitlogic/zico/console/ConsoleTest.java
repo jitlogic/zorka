@@ -121,7 +121,7 @@ class ConsoleTest {
     @ValueSource(strings = {"nope", "/", "ui", "ui/", "ui/spans/", "/ui/spans", "ui/detail", "ui/detail/a",
         "ui/detail/a/", "ui/detail//b", "ui/detail/a/b/c", "ui/detail/a/b/", "css", "css/", "css/other.css", "zico.css",
         "js/", "js/csrf.js", "js/htmx.min.js.map", "js/../x", "js/../js/zico.js", "css/../css/zico.css",
-        "api/spans", "tpl/layout.jte", "static/css/zico.css"})
+        "api", "tpl/layout.jte", "static/css/zico.css"})
     void anUnknownPathIsNotFoundWhateverTheMethod(String path) {
         for (String method : List.of("GET", "HEAD", "POST")) {
             ConsoleResponse response = handle(method, path, "", null);

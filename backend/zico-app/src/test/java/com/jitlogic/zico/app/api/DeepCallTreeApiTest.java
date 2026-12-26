@@ -12,9 +12,11 @@ import com.jitlogic.zico.collector.IngestResult;
 import com.jitlogic.zico.collector.RawDumpReplay;
 import com.jitlogic.zico.collector.Span;
 import com.jitlogic.zico.testkit.Call;
+import com.jitlogic.zico.testkit.Submission;
 import com.jitlogic.zico.testkit.TraceBuilder;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.FutureTask;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -32,7 +34,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * A Call Tree much deeper than Jackson's default write nesting limit (500 JSON levels, two per Call Tree level)
+ * A Call Tree of 10,000 levels, far beyond the nesting limits and the stack of code that calls itself once per level,
  * served through {@code /api/traces/{t}/spans/{s}/tree}, in its own memory Store.
  */
 @SpringBootTest(properties = "zico.store.memory.max-size=65MB")
@@ -40,13 +42,13 @@ import tools.jackson.databind.json.JsonMapper;
 @Import(DeepCallTreeApiTest.LoadDeepTrace.class)
 class DeepCallTreeApiTest {
 
-    /** Call Tree levels: 500 levels are 1000 JSON nesting levels, the limit set in {@code application.yml}. */
-    static final int LEVELS = 500;
+    /** Call Tree levels, two JSON nesting levels each. */
+    static final int LEVELS = 10_000;
     static final String TRACE = "dee9dee9dee9dee9dee9dee9dee9dee9";
     static final long SPAN = 0xdee90001L;
     static final String SESSION = "dee9dee9";
 
-    /** Reads what the API writes, without the reader's own default nesting limit. */
+    /** Reads what the API writes, with a nesting limit of the reader's own above it. */
     static final JsonMapper JSON = JsonMapper.builder(JsonFactory.builder()
             .streamReadConstraints(StreamReadConstraints.builder().maxNestingDepth(100_000).build())
             .build()).build();
@@ -59,7 +61,16 @@ class DeepCallTreeApiTest {
     @TestConfiguration(proxyBeanMethods = false)
     static class LoadDeepTrace {
         @Bean
-        String deepTraceLoaded(AgentSessions sessions) {
+        String deepTraceLoaded(AgentSessions sessions) throws Exception {
+            // the test kit calls itself once per level when it encodes, so that gets a thread with a large stack
+            FutureTask<Submission> encoded = new FutureTask<>(() -> new TraceBuilder(1).encode(deepTrace()));
+            new Thread(null, encoded, "deep-trace", 256L << 20).start();
+            List<IngestResult> results = RawDumpReplay.into(sessions, encoded.get().entries(SESSION, true));
+            assertThat(results.get(results.size() - 1)).isEqualTo(IngestResult.accepted(1));
+            return "loaded";
+        }
+
+        private static Call deepTrace() {
             Call leaf = Call.of("com.example.deep.Recursive", "level" + (LEVELS - 1), "()V").at(1_000, 1_000);
             Call c = leaf;
             for (int i = LEVELS - 2; i >= 1; i--) {
@@ -72,10 +83,7 @@ class DeepCallTreeApiTest {
                     .traceId(TRACE).spanId(SPAN)
                     .attr("component", "job")
                     .child(c);
-            List<IngestResult> results = RawDumpReplay.into(sessions,
-                    new TraceBuilder(1).encode(root).entries(SESSION, true));
-            assertThat(results.get(results.size() - 1)).isEqualTo(IngestResult.accepted(1));
-            return "loaded";
+            return root;
         }
     }
 
@@ -83,7 +91,7 @@ class DeepCallTreeApiTest {
     MockMvc mvc;
 
     @Test
-    void callTreeDeeperThanTheDefaultJsonNestingLimitIsServedWhole() throws Exception {
+    void aCallTreeOfTenThousandLevelsIsServedWhole() throws Exception {
         MockHttpServletResponse r = mvc.perform(get("/api/traces/" + TRACE + "/spans/" + Span.hex(SPAN) + "/tree")
                 .with(httpBasic(ALICE, ALICE_PASSWORD))).andReturn().getResponse();
 

@@ -1,0 +1,4 @@
+/api/traces/00000000000000000000000000000abc
+404
+application/problem+json
+{"detail":"trace 00000000000000000000000000000abc not found","status":404,"title":"Not Found"}

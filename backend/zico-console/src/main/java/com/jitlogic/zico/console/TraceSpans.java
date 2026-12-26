@@ -14,12 +14,12 @@ import java.util.TreeSet;
  * @param page     the Trace's Spans ({@link SpanPage#more()} when it was cut)
  * @param services distinct non-empty {@code local.service} values, sorted
  */
-public record TraceSpans(SpanPage page, List<String> services) {
+record TraceSpans(SpanPage page, List<String> services) {
 
     /** At most this many Spans of one Trace are assembled into its span tree. */
-    public static final int MAX_SPANS = 1024;
+    static final int MAX_SPANS = 1024;
 
-    public static TraceSpans of(TraceStore store, String traceId) {
+    static TraceSpans of(TraceStore store, String traceId) {
         SpanPage page = store.search(SpanQuery.builder().traceId(traceId).limit(MAX_SPANS).build());
         TreeSet<String> services = new TreeSet<>();
         for (Span s : page.spans()) {

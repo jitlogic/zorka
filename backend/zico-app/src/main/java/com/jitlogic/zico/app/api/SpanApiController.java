@@ -1,23 +1,8 @@
 package com.jitlogic.zico.app.api;
 
-import com.jitlogic.zico.app.web.UserTimer;
-import com.jitlogic.zico.collector.Span;
-import com.jitlogic.zico.collector.SpanPage;
-import com.jitlogic.zico.collector.SpanQuery;
-import com.jitlogic.zico.collector.TraceStore;
-import com.jitlogic.zico.collector.extract.CallTrees;
-import com.jitlogic.zico.collector.extract.MethodStats;
-import com.jitlogic.zico.collector.extract.SpanNode;
-import com.jitlogic.zico.collector.extract.SpanTrees;
-import com.jitlogic.zico.console.SpanQueryParams;
-import com.jitlogic.zico.console.SpanView;
-import com.jitlogic.zico.console.SpanViews;
-import com.jitlogic.zico.console.TraceSpans;
-import com.jitlogic.zico.console.UiSettings;
-import java.time.Clock;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.util.Map;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,95 +16,43 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping(path = "/api", produces = "application/json")
 class SpanApiController {
 
-    private final TraceStore store;
-    private final SpanViews views;
-    private final UiSettings ui;
-    private final UserTimer timer;
-    private final Clock clock;
+    private final ApiRequests requests;
 
-    SpanApiController(TraceStore store, SpanViews views, UiSettings ui, UserTimer timer, Clock clock) {
-        this.store = store;
-        this.views = views;
-        this.ui = ui;
-        this.timer = timer;
-        this.clock = clock;
+    SpanApiController(ApiRequests requests) {
+        this.requests = requests;
     }
 
-    /** Matching Spans, newest first; the query string of {@link SpanQueryParams}. */
     @GetMapping("/spans")
-    Map<String, Object> search(@RequestParam MultiValueMap<String, String> params) {
-        return timer.record("api", "search", () -> {
-            SpanQuery q = SpanQueryParams.parse(params).toQuery(clock, ui.pageSize());
-            SpanPage page = store.search(q);
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("spans", views.list(page.spans()).stream().map(ApiJson::span).toList());
-            m.put("offset", q.offset());
-            m.put("limit", q.limit());
-            m.put("more", page.more());
-            return m;
-        });
+    void search(@RequestParam MultiValueMap<String, String> query, HttpServletRequest request,
+            HttpServletResponse response) throws IOException {
+        requests.answer("search", "api/spans", query, request, response);
     }
 
-    /** The span tree of a Trace; Spans whose parent is missing are extra roots. */
     @GetMapping("/traces/{traceId}")
-    Map<String, Object> trace(@PathVariable String traceId) {
-        return timer.record("api", "trace", () -> {
-            String id = SpanQueryParams.traceIdParam("traceId", traceId);
-            TraceSpans trace = TraceSpans.of(store, id);
-            SpanPage page = trace.page();
-            if (page.spans().isEmpty()) {
-                throw new NotFoundException("trace " + id + " not found");
-            }
-            List<Map<String, Object>> roots = new ArrayList<>();
-            for (SpanNode n : SpanTrees.of(page.spans())) {
-                roots.add(node(n));
-            }
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("traceId", id);
-            m.put("spanCount", page.spans().size());
-            m.put("services", trace.services());
-            m.put("truncated", page.more());
-            m.put("roots", roots);
-            return m;
-        });
+    void trace(@PathVariable String traceId, HttpServletRequest request, HttpServletResponse response)
+            throws IOException {
+        requests.answer("trace", "api/traces/" + traceId, Map.of(), request, response);
     }
 
-    private Map<String, Object> node(SpanNode n) {
-        Map<String, Object> m = ApiJson.span(views.of(n.span()));
-        List<Map<String, Object>> children = new ArrayList<>(n.children().size());
-        for (SpanNode c : n.children()) {
-            children.add(node(c));
-        }
-        m.put("children", children);
-        return m;
-    }
-
-    /** One Span with its exception. */
     @GetMapping("/traces/{traceId}/spans/{spanId}")
-    Map<String, Object> span(@PathVariable String traceId, @PathVariable String spanId) {
-        return timer.record("api", "span", () -> {
-            SpanView v = views.of(find(traceId, spanId));
-            return ApiJson.spanWithException(v);
-        });
+    void span(@PathVariable String traceId, @PathVariable String spanId, HttpServletRequest request,
+            HttpServletResponse response) throws IOException {
+        requests.answer("span", spanPath(traceId, spanId), Map.of(), request, response);
     }
 
-    /** The Call Tree of one Span. */
     @GetMapping("/traces/{traceId}/spans/{spanId}/tree")
-    Map<String, Object> tree(@PathVariable String traceId, @PathVariable String spanId) {
-        return timer.record("api", "tree", () -> ApiJson.call(CallTrees.of(find(traceId, spanId))));
+    void tree(@PathVariable String traceId, @PathVariable String spanId, HttpServletRequest request,
+            HttpServletResponse response) throws IOException {
+        requests.answer("tree", spanPath(traceId, spanId) + "/tree", Map.of(), request, response);
     }
 
-    /** Method Stats of one Span, by total time descending. */
     @GetMapping("/traces/{traceId}/spans/{spanId}/stats")
-    List<Map<String, Object>> stats(@PathVariable String traceId, @PathVariable String spanId) {
-        return timer.record("api", "stats", () ->
-                MethodStats.of(CallTrees.of(find(traceId, spanId))).stream().map(ApiJson::stats).toList());
+    void stats(@PathVariable String traceId, @PathVariable String spanId, HttpServletRequest request,
+            HttpServletResponse response) throws IOException {
+        requests.answer("stats", spanPath(traceId, spanId) + "/stats", Map.of(), request, response);
     }
 
-    private Span find(String traceId, String spanId) {
-        String t = SpanQueryParams.traceIdParam("traceId", traceId);
-        long s = SpanQueryParams.spanIdParam("spanId", spanId);
-        return store.get(t, s).orElseThrow(
-                () -> new NotFoundException("span " + Span.hex(s) + " of trace " + t + " not found"));
+    private static String spanPath(String traceId, String spanId) {
+        return "api/traces/" + traceId + "/spans/" + spanId;
     }
 }

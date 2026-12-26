@@ -14,7 +14,6 @@ import com.jitlogic.zico.console.ExceptionView;
 import com.jitlogic.zico.console.DemoData;
 import com.jitlogic.zico.console.SpanQueryParams;
 import com.jitlogic.zico.console.SpanView;
-import com.jitlogic.zico.console.SpanViews;
 import java.net.URI;
 import java.util.List;
 import org.jsoup.Jsoup;
@@ -55,9 +54,6 @@ class DetailControllerTest {
     @Autowired
     TraceStore store;
 
-    @Autowired
-    SpanViews views;
-
     private MockHttpServletResponse call(String uri) throws Exception {
         return mvc.perform(get(URI.create(uri)).with(user(ALICE).roles("USER"))).andReturn().getResponse();
     }
@@ -74,7 +70,7 @@ class DetailControllerTest {
     }
 
     private SpanView view(String trace, long span) {
-        return views.of(store.get(trace, span).orElseThrow());
+        return DemoData.view(store, trace, span);
     }
 
     private static Element only(Document doc, String css) {

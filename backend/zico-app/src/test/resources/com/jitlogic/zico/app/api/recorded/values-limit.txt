@@ -1,0 +1,4 @@
+/api/attrs/component/values?limit=3
+200
+application/json
+["amqp","app","async"]

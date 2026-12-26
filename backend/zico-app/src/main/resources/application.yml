@@ -1,13 +1,6 @@
 spring:
   application:
     name: zico
-  # Each Call Tree level of /api/.../tree is 2 JSON levels; Jackson's default (500) stops at ~250 Call levels.
-  # 1000 serves Call Trees up to 500 levels and stays well below the depth that overflows a 1 MB thread stack.
-  jackson:
-    factory:
-      constraints:
-        write:
-          max-nesting-depth: 1000
 
 server:
   port: 8640

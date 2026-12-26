@@ -1,0 +1,4 @@
+/api/traces/e440e440e440e440e440e440e440e440/spans/000000000e440001
+200
+application/json
+{"traceId":"e440e440e440e440e440e440e440e440","spanId":"000000000e440001","parentId":null,"ts":"2026-12-17T11:00:01.000Z","tsMillis":1797505201000,"durationNs":1500000000,"duration":"1.50 s","icon":"http","component":"http","service":"backend","description":"/billing/charge","calls":2,"recs":2,"errors":2,"error":true,"klass":"com.example.billing.PaymentService","method":"charge","attrs":{"component":"http","local.service":"backend","url.path":"/billing/charge"},"traceSpans":0,"exception":{"class":"java.io.IOException","message":"connection reset","stack":["com.example.billing.Gateway.post (Gateway.java:42)"],"cause":{"class":"java.net.SocketException","message":"broken pipe","stack":["java.net.Socket.write (Socket.java:1201)"],"cause":null}}}

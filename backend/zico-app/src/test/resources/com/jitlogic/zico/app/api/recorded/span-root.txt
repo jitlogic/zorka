@@ -1,0 +1,4 @@
+/api/traces/d15d15d15d15d15dd15d15d15d15d15d/spans/000000000d150001
+200
+application/json
+{"traceId":"d15d15d15d15d15dd15d15d15d15d15d","spanId":"000000000d150001","parentId":null,"ts":"2026-12-17T11:00:00.000Z","tsMillis":1797505200000,"durationNs":420000000,"duration":"420 ms","icon":"http","component":"http","service":"frontend","description":"/shop/checkout","calls":1,"recs":1,"errors":0,"error":false,"klass":"com.example.web.ShopController","method":"checkout","attrs":{"component":"http","local.service":"frontend","url.path":"/shop/checkout"},"traceSpans":0,"exception":null}

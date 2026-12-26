@@ -1,0 +1,4 @@
+/api/attrs/component/values?limit=0
+400
+application/problem+json
+{"detail":"limit: must be an integer 1-10000, got '0'","status":400,"title":"Bad Request"}
