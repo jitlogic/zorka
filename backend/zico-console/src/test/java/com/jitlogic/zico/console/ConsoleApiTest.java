@@ -95,7 +95,7 @@ class ConsoleApiTest {
 
             assertThat(response.status()).as(method).isEqualTo(200);
             assertThat(response.action()).as(method).isEqualTo(action);
-            assertThat(response.headers()).as(method).containsExactly(Map.entry("Content-Type", JSON_TYPE));
+            assertThat(response.headers()).as(method).isEqualTo(ConsoleTest.pageHeaders(JSON_TYPE));
         }
         assertThat(body(get(resolved, query))).contains(piece);
     }
@@ -110,8 +110,8 @@ class ConsoleApiTest {
 
             assertThat(response.status()).as(method).isEqualTo(405);
             assertThat(response.action()).as(method).isEqualTo("none");
-            assertThat(response.headers()).as(method).containsOnly(Map.entry("Content-Type", TEXT),
-                    Map.entry("Allow", "GET, HEAD"));
+            assertThat(response.headers()).as(method)
+                    .isEqualTo(ConsoleTest.pageHeaders(TEXT, "Allow", "GET, HEAD"));
         }
     }
 
@@ -125,7 +125,7 @@ class ConsoleApiTest {
 
             assertThat(response.status()).as(method).isEqualTo(404);
             assertThat(response.action()).as(method).isEqualTo("none");
-            assertThat(response.headers()).as(method).containsExactly(Map.entry("Content-Type", TEXT));
+            assertThat(response.headers()).as(method).isEqualTo(ConsoleTest.pageHeaders(TEXT));
             assertThat(body(response)).as(method).isEqualTo("Not found");
         }
     }
@@ -148,7 +148,7 @@ class ConsoleApiTest {
 
             assertThat(response.status()).isEqualTo(400);
             assertThat(response.action()).isEqualTo(action);
-            assertThat(response.headers()).containsExactly(Map.entry("Content-Type", PROBLEM_TYPE));
+            assertThat(response.headers()).isEqualTo(ConsoleTest.pageHeaders(PROBLEM_TYPE));
             assertThat(body(response)).isEqualTo(
                     "{\"detail\":\"" + detail + "\",\"status\":400,\"title\":\"Bad Request\"}");
         }
@@ -166,7 +166,7 @@ class ConsoleApiTest {
 
             assertThat(response.status()).isEqualTo(404);
             assertThat(response.action()).isEqualTo(action);
-            assertThat(response.headers()).containsExactly(Map.entry("Content-Type", PROBLEM_TYPE));
+            assertThat(response.headers()).isEqualTo(ConsoleTest.pageHeaders(PROBLEM_TYPE));
             assertThat(body(response)).isEqualTo(
                     "{\"detail\":\"" + detail + "\",\"status\":404,\"title\":\"Not Found\"}");
         }

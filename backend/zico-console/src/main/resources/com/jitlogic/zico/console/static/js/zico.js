@@ -1,11 +1,22 @@
 /*
- * Client-side behaviour of the console: local times, keyboard, the row cursor, the theme toggle, Esc to close
- * the detail pane, the filter forms, and the Call tree (collapse, find, detail rows) and copy buttons of the
- * detail pane. It relies on DOM events and a MutationObserver only, never on htmx event
- * names, so it keeps working however htmx swaps the page.
+ * Client-side behaviour of the console: local times, bar widths and indents, keyboard, the row cursor, the theme
+ * toggle, Esc to close the detail pane, the filter forms, and the Call tree (collapse, find, detail rows) and copy
+ * buttons of the detail pane. All of that relies on DOM events and a MutationObserver only, so it keeps working
+ * however htmx swaps the page. The one exception is what happens to a request that got no content of the console
+ * (a login page, an error of the server, no answer): that part listens to htmx:before:request, htmx:before:response and
+ * htmx:error.
  */
 (function () {
     'use strict';
+
+    /** The elements below root that match the selector, and root itself if it does. */
+    function within(root, selector) {
+        var list = Array.prototype.slice.call(root.querySelectorAll(selector));
+        if (root.matches(selector)) {
+            list.push(root);
+        }
+        return list;
+    }
 
     // --- local times: <time datetime="<ISO UTC>" data-fmt="time|datetime">
 
@@ -47,11 +58,7 @@
     }
 
     function formatTimes(root) {
-        var list = root.querySelectorAll ? Array.prototype.slice.call(root.querySelectorAll('time[data-fmt]')) : [];
-        if (root.matches && root.matches('time[data-fmt]')) {
-            list.push(root);
-        }
-        list.forEach(function (el) {
+        within(root, 'time[data-fmt]').forEach(function (el) {
             var date = new Date(el.getAttribute('datetime'));
             if (isNaN(date.getTime())) {
                 return;
@@ -61,6 +68,20 @@
                 el.textContent = text;
             }
             el.title = fullTime(date);
+        });
+    }
+
+    // --- sizes: a Content Security Policy may forbid style attributes, but not properties set by a script
+
+    /** data-w is a width in percent, data-pad an indent in pixels. */
+    function applySizes(root) {
+        within(root, '[data-w], [data-pad]').forEach(function (el) {
+            if (el.hasAttribute('data-w')) {
+                el.style.width = el.getAttribute('data-w') + '%';
+            }
+            if (el.hasAttribute('data-pad')) {
+                el.style.paddingLeft = el.getAttribute('data-pad') + 'px';
+            }
         });
     }
 
@@ -106,11 +127,7 @@
     }
 
     function syncForms(root) {
-        var forms = root.querySelectorAll ? Array.prototype.slice.call(root.querySelectorAll('form[action="/"]')) : [];
-        if (root.matches && root.matches('form[action="/"]')) {
-            forms.push(root);
-        }
-        forms.forEach(syncForm);
+        within(root, 'form[data-query]').forEach(syncForm);
     }
 
     // --- row cursor and detail pane
@@ -174,6 +191,7 @@
 
     /** Empties the detail pane and pushes the list URL (no selection). */
     function closeDetail() {
+        paneRequest = null;
         var detail = document.getElementById('detail');
         var main = document.querySelector('main[data-list-url]');
         if (!detail || !detail.firstChild) {
@@ -269,11 +287,7 @@
     }
 
     function initTrees(root) {
-        var tables = root.querySelectorAll ? Array.prototype.slice.call(root.querySelectorAll('table[data-tree]')) : [];
-        if (root.matches && root.matches('table[data-tree]')) {
-            tables.push(root);
-        }
-        tables.forEach(function (table) {
+        within(root, 'table[data-tree]').forEach(function (table) {
             found = {rows: [], at: -1};
             var bar = treeToolbar(table);
             initTree(table, bar.select ? parseFloat(bar.select.value) : 5);
@@ -475,6 +489,151 @@
         }
     }
 
+    // --- requests of htmx that get no content of the console. A login page, met when the session has expired, reloads
+    // the whole page, so that the browser shows it; everything else shows an error in the place of the content. A part
+    // of the page may meet the login page each time (the detail pane loads by itself after a reload), so a reload is
+    // marked with its time, and a login page met shortly after one shows an error too.
+
+    var RELOAD_KEY = 'zico.reload';
+    var RELOAD_PAUSE_MS = 10000;
+    var ASK_TIMEOUT_MS = 10000;
+
+    /** A reload was started: whatever the old page still gets does not count. */
+    var leaving = false;
+
+    /** The last request for the detail pane, htmx's ctx; null when the pane was closed since. */
+    var paneRequest = null;
+
+    function onRequest(e) {
+        var ctx = e.detail.ctx;
+        if (ctx.target && ctx.target.id === 'detail') {
+            paneRequest = ctx;
+        }
+    }
+
+    /** False when the last reload was less than 10 s ago, or when that cannot be known or marked. */
+    function markReload() {
+        try {
+            var now = Date.now();
+            var last = Number(sessionStorage.getItem(RELOAD_KEY));
+            if (now >= last && now - last < RELOAD_PAUSE_MS) {
+                return false;
+            }
+            sessionStorage.setItem(RELOAD_KEY, String(now));
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function onLoginPage(ctx) {
+        if (markReload()) {
+            leaving = true;
+            location.reload();
+            return;
+        }
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('data-reload', '');
+        button.textContent = 'Reload the page';
+        showError(ctx, 'Your session has ended. ', button);
+    }
+
+    function errorRow(nodes) {
+        var row = document.createElement('tr');
+        row.className = 'notice';
+        var cell = document.createElement('td');
+        cell.colSpan = 5;
+        cell.className = 'err';
+        cell.append.apply(cell, nodes);
+        row.appendChild(cell);
+        return row;
+    }
+
+    /**
+     * Shows text, and a button if given, where the content would have gone: in the detail pane, in place of the row
+     * "Loading more…", or, when the whole console was asked for, in place of the list's rows, so that the filters
+     * stay usable. Requests for the pane may overtake each other: only the last one may write there.
+     */
+    function showError(ctx, text, button) {
+        var target = ctx.target;
+        if (!target || !target.isConnected || (target.id === 'detail' && ctx !== paneRequest)) {
+            return;
+        }
+        var nodes = button ? [text, button] : [text];
+        if (target.id === 'detail') {
+            var pane = document.createElement('div');
+            pane.className = 'detail';
+            var line = document.createElement('div');
+            line.className = 'err detail-err';
+            line.append.apply(line, nodes);
+            pane.appendChild(line);
+            target.replaceChildren(pane);
+        } else if (target.matches('tr.more')) {
+            target.replaceWith(errorRow(nodes));
+        } else {
+            var list = document.querySelector('main .list tbody');
+            if (list) {
+                list.replaceChildren(errorRow(nodes));
+            }
+        }
+    }
+
+    /** Cancelling the event ends the request: nothing is swapped and no URL is pushed. */
+    function onResponse(e) {
+        if (leaving) {
+            e.preventDefault();
+            return;
+        }
+        var ctx = e.detail.ctx;
+        var response = ctx.response.raw;
+        if (response.headers.has('HX-Redirect') || response.headers.has('HX-Refresh')) {
+            return; // htmx follows it
+        }
+        var ours = response.headers.has('X-Zico');
+        if (response.redirected || (response.ok && !ours)) {
+            e.preventDefault();
+            onLoginPage(ctx);
+        } else if (response.status >= 500 || (response.status >= 400 && !ours)) {
+            e.preventDefault();
+            showError(ctx, 'The server answered ' + response.status + '.');
+        }
+    }
+
+    /**
+     * No answer, or one that broke off. htmx does not follow a redirect to another origin, where a login page may be,
+     * and reports it like a server that is gone; so the same URL is asked once more, only for whether it redirects.
+     */
+    function onRequestError(e) {
+        var ctx = e.detail.ctx;
+        if (leaving || !ctx || !ctx.request) {
+            return; // without a ctx it is no error of a request
+        }
+        if (ctx.response) {
+            if (ctx.text === undefined) {
+                showError(ctx, 'No answer from the server.');
+            }
+            return;
+        }
+        fetch(ctx.request.action, {
+            method: 'HEAD', headers: ctx.request.headers, redirect: 'manual', credentials: 'same-origin',
+            signal: AbortSignal.timeout(ASK_TIMEOUT_MS)
+        }).then(function (response) {
+            return response.type === 'opaqueredirect';
+        }, function () {
+            return false;
+        }).then(function (redirected) {
+            if (leaving) {
+                return;
+            }
+            if (redirected) {
+                onLoginPage(ctx);
+            } else {
+                showError(ctx, 'No answer from the server.');
+            }
+        });
+    }
+
     // --- events
 
     function isTyping(el) {
@@ -533,6 +692,9 @@
         if (target.closest('[data-close-detail]')) {
             closeDetail();
         }
+        if (target.closest('[data-reload]')) {
+            location.reload();
+        }
         if (target.closest('#theme-toggle')) {
             toggleTheme();
         }
@@ -545,13 +707,13 @@
     }
 
     function onFormEvent(e) {
-        if (e.target.form && e.target.form.matches && e.target.form.matches('form[action="/"]')) {
+        if (e.target.form && e.target.form.matches && e.target.form.matches('form[data-query]')) {
             syncForm(e.target.form);
         }
     }
 
     function onSubmit(e) {
-        if (e.target.matches && e.target.matches('form[action="/"]')) {
+        if (e.target.matches && e.target.matches('form[data-query]')) {
             submitForm(e.target);
         }
     }
@@ -561,6 +723,7 @@
             Array.prototype.forEach.call(record.addedNodes, function (node) {
                 if (node.nodeType === 1) {
                     formatTimes(node);
+                    applySizes(node);
                     syncForms(node);
                     initTrees(node);
                 }
@@ -583,8 +746,12 @@
         document.addEventListener('change', onTreeChange);
         document.addEventListener('keydown', onTreeKey);
         document.addEventListener('submit', onSubmit, true);
+        document.addEventListener('htmx:before:request', onRequest);
+        document.addEventListener('htmx:before:response', onResponse);
+        document.addEventListener('htmx:error', onRequestError);
         new MutationObserver(onMutation).observe(document.body, {childList: true, subtree: true});
         formatTimes(document.body);
+        applySizes(document.body);
         syncForms(document.body);
         initTrees(document.body);
         updateCount();

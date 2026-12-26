@@ -400,6 +400,12 @@ footer {
 .c-ic { width: 30px; }
 .c-svc { width: 13%; }
 
+/* columns of the Call tree and the Method stats */
+.w48 { width: 48px; }
+.w60 { width: 60px; }
+.w64 { width: 64px; }
+.w72 { width: 72px; }
+
 td.c-time {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 11.5px;
@@ -429,6 +435,7 @@ td.dur {
 
 .dur .bar i {
     display: block;
+    width: 0; /* js/zico.js sets it from data-w */
     height: 100%;
     background: var(--bar);
 }

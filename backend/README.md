@@ -7,7 +7,7 @@ reused (for example to test the agent):
 | Module | Content |
 |---|---|
 | `zico-app` | the application `zico.jar`: controllers, security, agent endpoint, Store selection, command line |
-| `zico-console` | the web console and the reading JSON API: templates and static files behind one class, `Console`, that takes requests and gives responses. Java 17; must not depend on Spring, the servlet API or (outside its tests) a JSON library, which the build enforces |
+| `zico-console` | the web console and the reading JSON API: templates and static files behind one class, `Console`, that takes requests and gives responses. Its links work at any mount path, and its pages have no inline script or style, so they work under a strict Content Security Policy. Java 17; must not depend on Spring, the servlet API or (outside its tests) a JSON library, which the build enforces |
 | `zico-collector` | traces from the agent protocol into Spans, the Store interface and the memory Store. Java 17; no Spring |
 | `zico-store-files`, `zico-store-elastic` | the other Stores |
 | `zico-testkit` | builds and replays agent traffic for tests |

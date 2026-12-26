@@ -6,6 +6,7 @@ import com.jitlogic.zico.app.ExternalUrls;
 import com.jitlogic.zico.app.security.SecurityProbeController;
 import com.jitlogic.zico.app.security.TestUsers;
 import com.jitlogic.zico.app.security.sso.SsoBrowser.Hop;
+import com.jitlogic.zico.console.InlineCode;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import no.nav.security.mock.oauth2.MockOAuth2Server;
 import no.nav.security.mock.oauth2.token.DefaultOAuth2TokenCallback;
+import org.jsoup.Jsoup;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -235,6 +237,21 @@ class SsoModeOidcTest {
         assertThat(hops).hasSize(2);
         assertThat(page.status()).isEqualTo(200);
         assertThat(page.body()).contains("Sign-in failed").contains("href=\"/\"");
+    }
+
+    // --- a strict policy, and the mark of the console
+
+    @Test
+    void ssoPagesHaveNothingInlineAndNoMarkOfTheConsole() throws Exception {
+        SsoBrowser anonymous = new SsoBrowser(origin());
+        Hop signedInWithoutARole = signIn(new SsoBrowser(origin()), "/", "dan", NO_RULE_USER);
+
+        for (Hop page : List.of(anonymous.open("/signed-out").get(0), anonymous.open("/signed-out?error").get(0),
+                anonymous.open("/no-access").get(0), signedInWithoutARole)) {
+            assertThat(InlineCode.in(Jsoup.parse(page.body()))).as(page.uri().toString()).isEmpty();
+            // the mark of the console's answers, by which js/zico.js knows them from a login page
+            assertThat(page.response().headers().firstValue("X-Zico")).as(page.uri().toString()).isEmpty();
+        }
     }
 
     // --- everything from the jar

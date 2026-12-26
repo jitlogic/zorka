@@ -19,14 +19,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jitlogic.zico.console.InlineCode;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.jsoup.Jsoup;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -231,17 +234,46 @@ class LocalModeSecurityTest {
     }
 
     @Test
-    void csrfMetasComeBeforeThePageHeadContentWithTheHtmxHook() throws Exception {
+    void csrfMetasAndTheirScriptComeBeforeHtmxAndThePageHeadContent() throws Exception {
         String page = mvc.perform(get("/probe/page").with(user(TestUsers.ALICE).roles("USER")))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
         int csrf = page.indexOf("<meta name=\"_csrf\"");
-        int hook = page.indexOf("htmx:config:request");
+        int header = page.indexOf("<meta name=\"_csrf_header\"");
+        int hook = page.indexOf("<script src=\"/js/csrf.js\"></script>");
+        int htmx = page.indexOf("<script src=\"/zico/js/htmx.min.js\" defer></script>");
         int head = page.indexOf(SecurityProbeController.PAGE_HEAD);
         assertThat(csrf).as("_csrf meta in %s", page).isGreaterThan(page.indexOf("<head>"));
-        assertThat(hook).as("htmx hook in %s", page).isGreaterThan(csrf);
+        assertThat(header).as("_csrf_header meta in %s", page).isGreaterThan(csrf);
+        assertThat(hook).as("htmx hook in %s", page).isGreaterThan(header);
+        assertThat(htmx).as("htmx in %s", page).isGreaterThan(hook);
         assertThat(head).as("page head content in %s", page).isGreaterThan(hook).isLessThan(page.indexOf("</head>"));
+    }
+
+    @Test
+    void theHtmxHookIsOpenBeforeALogin() throws Exception {
+        mvc.perform(get("/js/csrf.js"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("text/javascript"))
+                .andExpect(content().string(containsString("htmx:config:request")));
+    }
+
+    @Test
+    void theLoginPageHasNoInlineStyleOrScript() throws Exception {
+        for (String uri : List.of("/login", "/login?error", "/login?logout")) {
+            String page = mvc.perform(get(uri)).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+
+            assertThat(InlineCode.in(Jsoup.parse(page))).as(uri).isEmpty();
+        }
+    }
+
+    /** By this js/zico.js tells a login page, which htmx got instead of a fragment, from an answer of the console. */
+    @Test
+    void theLoginPageDoesNotCarryTheMarkOfTheConsole() throws Exception {
+        mvc.perform(get("/login")).andExpect(status().isOk()).andExpect(header().doesNotExist("X-Zico"));
+        mvc.perform(get("/").header("HX-Request", "true")).andExpect(header().doesNotExist("X-Zico"));
     }
 
     // --- UI chain

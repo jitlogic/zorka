@@ -16,12 +16,12 @@ public interface ConsoleResponse {
      */
     String action();
 
-    /** The headers to set, {@code Content-Type} among them. */
+    /** The headers to set, {@code Content-Type} among them unless the status is 304. */
     Map<String, String> headers();
 
     /**
-     * Writes the body; the adapter does not call it for {@code HEAD}. A page is rendered only now, on the caller's
-     * thread. {@code out} is flushed and stays open.
+     * Writes the body, nothing for a 304; the adapter does not call it for {@code HEAD}. A page is rendered only now, on
+     * the caller's thread. {@code out} is flushed and stays open.
      */
     void writeTo(OutputStream out) throws IOException;
 }

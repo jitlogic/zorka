@@ -167,6 +167,23 @@ class ConsolePageTest {
         assertThat(doc.selectFirst("tr td.err").text()).startsWith("Invalid filter — min: ");
     }
 
+    /** Beside its mark the console brings headers of its own; here Spring Security writes them, as on every other page. */
+    @Test
+    void answersCarryTheMarkOfTheConsoleAndTheHeadersOfSpringSecurity() throws Exception {
+        for (String uri : List.of("/", "/?min=abc", "/ui/spans", "/ui/spans?min=abc", "/ui/detail/xyz/1",
+                "/ui/detail/" + DemoData.DIST_TRACE + "/" + Span.hex(DemoData.DIST_ROOT_SPAN))) {
+            MockHttpServletResponse r = asAlice(uri);
+
+            assertThat(r.getHeaders("Cache-Control")).as(uri)
+                    .containsExactly("no-cache, no-store, max-age=0, must-revalidate");
+            assertThat(r.getHeaders("X-Content-Type-Options")).as(uri).containsExactly("nosniff");
+            assertThat(r.getHeaders("X-Frame-Options")).as(uri).containsExactly("DENY");
+            assertThat(r.getHeader("Content-Security-Policy")).as(uri).isNull();
+            assertThat(r.getHeader("ETag")).as(uri).isNull();
+            assertThat(r.getHeaders("X-Zico")).as(uri).containsExactly("1");
+        }
+    }
+
     // --- paging
 
     @Test

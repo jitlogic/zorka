@@ -68,82 +68,85 @@ public record FilterBar(Link errors, List<Link> presets, boolean customOpen, Men
     private static final String OWN = "own";
 
     /**
+     * @param urls   makes the links
      * @param params the current filters (the {@code offset}/{@code limit} are ignored)
      * @param defs   the configured filter menus
      * @param values the values to offer in each menu, as {@code TraceStore.attrValues} returns them
      */
-    public static FilterBar of(SpanQueryParams params, List<FilterDef> defs, Map<FilterDef, List<String>> values) {
+    public static FilterBar of(ConsoleUrls urls, SpanQueryParams params, List<FilterDef> defs,
+            Map<FilterDef, List<String>> values) {
         SpanQueryParams p = params.withoutOffset().withoutLimit();
         Link errors = new Link("Errors only",
-                ConsoleUrls.listUrl(p.withErrorsOnly(!p.errorsOnly())), p.errorsOnly());
+                urls.listUrl(p.withErrorsOnly(!p.errorsOnly())), p.errorsOnly());
         List<Link> presets = new ArrayList<>();
         for (Preset preset : PRESETS) {
-            presets.add(new Link(preset.label(), ConsoleUrls.listUrl(p.withSince(preset.since())),
+            presets.add(new Link(preset.label(), urls.listUrl(p.withSince(preset.since())),
                     preset.since().equals(p.since())));
         }
-        List<Chip> chips = chips(p);
-        return new FilterBar(errors, presets, p.from() != null || p.to() != null, minMenu(p),
-                attrMenus(p, defs, values), chips, chips.size() >= 2 ? ConsoleUrls.listUrl(SpanQueryParams.EMPTY) : null,
+        List<Chip> chips = chips(urls, p);
+        return new FilterBar(errors, presets, p.from() != null || p.to() != null, minMenu(urls, p),
+                attrMenus(urls, p, defs, values), chips, chips.size() >= 2 ? urls.listUrl(SpanQueryParams.EMPTY) : null,
                 form(p.withText(OWN), Set.of("q")), form(p.withFrom(Instant.EPOCH).withTo(Instant.EPOCH),
                 Set.of("from", "to")), p.text() != null ? p.text() : "");
     }
 
-    private static Menu minMenu(SpanQueryParams p) {
+    private static Menu minMenu(ConsoleUrls urls, SpanQueryParams p) {
         List<Link> items = new ArrayList<>();
-        items.add(new Link("any", ConsoleUrls.listUrl(p.withoutMinDuration()), p.minDuration() == null));
+        items.add(new Link("any", urls.listUrl(p.withoutMinDuration()), p.minDuration() == null));
         for (Duration d : MIN_DURATIONS) {
-            items.add(new Link(Durations.text(d), ConsoleUrls.listUrl(p.withMinDuration(d)), d.equals(p.minDuration())));
+            items.add(new Link(Durations.text(d), urls.listUrl(p.withMinDuration(d)), d.equals(p.minDuration())));
         }
         String active = p.minDuration() != null ? Durations.text(p.minDuration()) : null;
         return new Menu(null, active != null ? "min: " + active : "min", items);
     }
 
-    private static List<Menu> attrMenus(SpanQueryParams p, List<FilterDef> defs, Map<FilterDef, List<String>> values) {
+    private static List<Menu> attrMenus(ConsoleUrls urls, SpanQueryParams p, List<FilterDef> defs,
+            Map<FilterDef, List<String>> values) {
         List<Menu> menus = new ArrayList<>();
         for (FilterDef def : defs) {
             String current = p.attrs().get(def.attr());
             List<Link> items = new ArrayList<>();
-            items.add(new Link("all", ConsoleUrls.listUrl(p.withoutAttr(def.attr())), current == null));
+            items.add(new Link("all", urls.listUrl(p.withoutAttr(def.attr())), current == null));
             List<String> offered = new ArrayList<>(values.getOrDefault(def, List.of()));
             if (current != null && !offered.contains(current)) {
                 offered.add(0, current);
             }
             for (String v : offered) {
-                items.add(new Link(v, ConsoleUrls.listUrl(p.withAttr(def.attr(), v)), v.equals(current)));
+                items.add(new Link(v, urls.listUrl(p.withAttr(def.attr(), v)), v.equals(current)));
             }
             menus.add(new Menu(def.attr(), current != null ? def.description() + ": " + current : def.description(), items));
         }
         return menus;
     }
 
-    private static List<Chip> chips(SpanQueryParams p) {
+    private static List<Chip> chips(ConsoleUrls urls, SpanQueryParams p) {
         List<Chip> chips = new ArrayList<>();
         if (p.traceId() != null) {
-            chips.add(new Chip("trace: " + p.traceId(), ConsoleUrls.listUrl(p.withoutTraceId())));
+            chips.add(new Chip("trace: " + p.traceId(), urls.listUrl(p.withoutTraceId())));
         }
         if (p.spanId() != null) {
             chips.add(new Chip("span: " + Span.hex(p.spanId()),
-                    ConsoleUrls.listUrl(p.withoutSpanId())));
+                    urls.listUrl(p.withoutSpanId())));
         }
         if (p.rootsOnly()) {
-            chips.add(new Chip("roots only", ConsoleUrls.listUrl(p.withoutRootsOnly())));
+            chips.add(new Chip("roots only", urls.listUrl(p.withoutRootsOnly())));
         }
         if (p.errorsOnly()) {
-            chips.add(new Chip("errors only", ConsoleUrls.listUrl(p.withoutErrorsOnly())));
+            chips.add(new Chip("errors only", urls.listUrl(p.withoutErrorsOnly())));
         }
         if (p.minDuration() != null) {
-            chips.add(new Chip("≥ " + Durations.text(p.minDuration()), ConsoleUrls.listUrl(p.withoutMinDuration())));
+            chips.add(new Chip("≥ " + Durations.text(p.minDuration()), urls.listUrl(p.withoutMinDuration())));
         }
         if (p.since() != null) {
-            chips.add(new Chip("last " + sinceText(p.since()), ConsoleUrls.listUrl(p.withoutSince())));
+            chips.add(new Chip("last " + sinceText(p.since()), urls.listUrl(p.withoutSince())));
         }
         if (p.from() != null || p.to() != null) {
-            chips.add(new Chip(range(p.from(), p.to()), ConsoleUrls.listUrl(p.withoutFrom().withoutTo())));
+            chips.add(new Chip(range(p.from(), p.to()), urls.listUrl(p.withoutFrom().withoutTo())));
         }
         if (p.text() != null) {
-            chips.add(new Chip("search: \"" + p.text() + "\"", ConsoleUrls.listUrl(p.withoutText())));
+            chips.add(new Chip("search: \"" + p.text() + "\"", urls.listUrl(p.withoutText())));
         }
-        p.attrs().forEach((k, v) -> chips.add(new Chip(k + ": " + v, ConsoleUrls.listUrl(p.withoutAttr(k)))));
+        p.attrs().forEach((k, v) -> chips.add(new Chip(k + ": " + v, urls.listUrl(p.withoutAttr(k)))));
         return chips;
     }
 

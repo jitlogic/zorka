@@ -19,8 +19,11 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.ZoneOffset;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -36,6 +39,8 @@ class ConsoleTest {
     private static final String HTMX = "/zico/js/htmx.min.js";
     private static final String TREE = "ui/detail/" + DemoData.TREE_TRACE + "/" + Span.hex(DemoData.TREE_SPAN);
     private static final String HTML = "text/html;charset=UTF-8";
+    private static final String TEXT = "text/plain;charset=UTF-8";
+    private static final List<String> FILES = List.of("css/zico.css", "js/zico.js", "js/theme.js", "js/htmx.min.js");
 
     private static final TraceStore STORE = new MemoryStore(new MemoryStoreConfig(64L << 20));
 
@@ -64,6 +69,26 @@ class ConsoleTest {
             throw new UncheckedIOException(e);
         }
         return out.toString(StandardCharsets.UTF_8);
+    }
+
+    private ConsoleResponse getIfNoneMatch(String method, String path, String ifNoneMatch) {
+        return console.handle(new ConsoleRequest(method, path, Map.of(), ifNoneMatch, null));
+    }
+
+    /** The headers of everything but a static file, with {@code more} names and values. */
+    static Map<String, String> pageHeaders(String type, String... more) {
+        Map<String, String> headers = new HashMap<>(Map.of(
+                "Content-Type", type,
+                "Cache-Control", "no-store",
+                "X-Content-Type-Options", "nosniff",
+                "X-Frame-Options", "DENY",
+                "Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; "
+                        + "form-action 'self'; frame-ancestors 'none'",
+                "X-Zico", "1"));
+        for (int i = 0; i < more.length; i += 2) {
+            headers.put(more[i], more[i + 1]);
+        }
+        return headers;
     }
 
     private String page(ConsoleRequest.Page page) {
@@ -98,7 +123,10 @@ class ConsoleTest {
 
             assertThat(response.status()).as(method).isEqualTo(200);
             assertThat(response.action()).as(method).isEqualTo(action);
-            assertThat(response.headers()).as(method).containsExactly(Map.entry("Content-Type", type));
+            assertThat(response.headers()).as(method).containsEntry("Content-Type", type).containsEntry("X-Zico", "1");
+            if (!action.equals("static")) {
+                assertThat(response.headers()).as(method).isEqualTo(pageHeaders(type));
+            }
         }
         assertThat(body(get(resolved, query))).contains(piece);
     }
@@ -111,8 +139,7 @@ class ConsoleTest {
 
             assertThat(response.status()).as(method).isEqualTo(405);
             assertThat(response.action()).as(method).isEqualTo("none");
-            assertThat(response.headers()).as(method).containsOnly(
-                    Map.entry("Content-Type", "text/plain;charset=UTF-8"), Map.entry("Allow", "GET, HEAD"));
+            assertThat(response.headers()).as(method).isEqualTo(pageHeaders(TEXT, "Allow", "GET, HEAD"));
             assertThat(body(response)).as(method).isEqualTo("Method not allowed");
         }
     }
@@ -128,15 +155,14 @@ class ConsoleTest {
 
             assertThat(response.status()).as(method).isEqualTo(404);
             assertThat(response.action()).as(method).isEqualTo("none");
-            assertThat(response.headers()).as(method)
-                    .containsExactly(Map.entry("Content-Type", "text/plain;charset=UTF-8"));
+            assertThat(response.headers()).as(method).isEqualTo(pageHeaders(TEXT));
             assertThat(body(response)).as(method).isEqualTo("Not found");
         }
     }
 
     @Test
     void theStaticFilesAreTheBytesOfTheirResources() throws IOException {
-        for (String file : List.of("css/zico.css", "js/zico.js", "js/theme.js", "js/htmx.min.js")) {
+        for (String file : FILES) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             get(file, "").writeTo(out);
 
@@ -145,6 +171,71 @@ class ConsoleTest {
             }
         }
     }
+
+    // --- headers of the static files
+
+    @Test
+    void aStaticFileIsCheckedAgainWithAStrongTagOfItsOwn() {
+        Set<String> tags = new HashSet<>();
+        for (String file : FILES) {
+            Map<String, String> headers = get(file, "").headers();
+            String tag = headers.get("ETag");
+
+            assertThat(tag).as(file).matches("\"[^\"]+\"").isEqualTo(get(file, "").headers().get("ETag"));
+            assertThat(headers).as(file).isEqualTo(Map.of("Content-Type", headers.get("Content-Type"),
+                    "Cache-Control", "no-cache", "ETag", tag, "X-Content-Type-Options", "nosniff", "X-Zico", "1"));
+            assertThat(tags.add(tag)).as(file).isTrue();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"TAG", "W/TAG", "*", "\"other\", TAG", "\"other\",W/TAG , \"third\""})
+    void aFileTheBrowserHasIsNotSentAgain(String ifNoneMatch) {
+        for (String file : FILES) {
+            for (String method : List.of("GET", "HEAD")) {
+                String tag = get(file, "").headers().get("ETag");
+
+                ConsoleResponse response = getIfNoneMatch(method, file, ifNoneMatch.replace("TAG", tag));
+
+                assertThat(response.status()).as(file).isEqualTo(304);
+                assertThat(response.action()).as(file).isEqualTo("static");
+                assertThat(response.headers()).as(file).isEqualTo(Map.of("Cache-Control", "no-cache", "ETag", tag,
+                        "X-Content-Type-Options", "nosniff", "X-Zico", "1"));
+                assertThat(body(response)).as(file).isEmpty();
+            }
+        }
+    }
+
+    @Test
+    void anotherTagGetsTheFile() {
+        String tagOfAnotherFile = get("js/zico.js", "").headers().get("ETag");
+
+        for (String ifNoneMatch : List.of("\"other\"", "", tagOfAnotherFile, "W/\"other\", \"third\"")) {
+            ConsoleResponse response = getIfNoneMatch("GET", "css/zico.css", ifNoneMatch);
+
+            assertThat(response.status()).as(ifNoneMatch).isEqualTo(200);
+            assertThat(body(response)).as(ifNoneMatch).contains("#console {");
+        }
+    }
+
+    @Test
+    void ifNoneMatchDoesNotCountForPagesUnknownPathsAndOtherMethods() {
+        assertThat(getIfNoneMatch("GET", "", "*").status()).isEqualTo(200);
+        assertThat(getIfNoneMatch("GET", "ui/spans", "*").status()).isEqualTo(200);
+        assertThat(getIfNoneMatch("GET", "nope", "*").status()).isEqualTo(404);
+        assertThat(getIfNoneMatch("POST", "css/zico.css", "*").status()).isEqualTo(405);
+    }
+
+    /** For pages that are not made by {@link Console#handle}. */
+    @Test
+    void thePageHeadersAreOfferedWithoutAContentType() {
+        Map<String, String> expected = pageHeaders(HTML);
+        expected.remove("Content-Type");
+
+        assertThat(Console.PAGE_HEADERS).isEqualTo(expected);
+    }
+
+    // --- the body
 
     @ParameterizedTest
     @ValueSource(strings = {"", "css/zico.css", "nope"})
@@ -210,7 +301,7 @@ class ConsoleTest {
 
         assertThat(response.status()).isEqualTo(400);
         assertThat(response.action()).isEqualTo("ui-page");
-        assertThat(response.headers()).containsExactly(Map.entry("Content-Type", HTML));
+        assertThat(response.headers()).isEqualTo(pageHeaders(HTML));
         String html = body(response);
         assertThat(html).contains("<!DOCTYPE html>", "Invalid filter — min: ", "clear filters");
         assertThat(rows(html)).isZero();
@@ -223,6 +314,7 @@ class ConsoleTest {
 
         assertThat(response.status()).isEqualTo(400);
         assertThat(response.action()).isEqualTo("ui-rows");
+        assertThat(response.headers()).isEqualTo(pageHeaders(HTML));
         assertThat(body(response).strip()).startsWith("<tr class=\"notice\">").contains("Invalid filter — " + problem);
     }
 
@@ -237,6 +329,7 @@ class ConsoleTest {
 
         assertThat(response.status()).isEqualTo(400);
         assertThat(response.action()).isEqualTo(action);
+        assertThat(response.headers()).isEqualTo(pageHeaders(HTML));
         assertThat(body(response)).contains("<div class=\"err detail-err\">" + problem);
     }
 
@@ -341,6 +434,14 @@ class ConsoleTest {
         assertThat(page(null)).contains("<script src=\"" + HTMX + "\" defer></script>",
                 "<link rel=\"stylesheet\" href=\"/css/zico.css\">", "<script src=\"/js/theme.js\"></script>",
                 "<script src=\"/js/zico.js\" defer></script>");
+    }
+
+    /** htmx starts as soon as it is there, and the detail pane loads by itself: its answer needs the script's listeners. */
+    @Test
+    void theScriptOfTheConsoleRunsBeforeHtmx() {
+        String html = page(null);
+
+        assertThat(html.indexOf("js/zico.js")).isPositive().isLessThan(html.indexOf(HTMX));
     }
 
     @Test

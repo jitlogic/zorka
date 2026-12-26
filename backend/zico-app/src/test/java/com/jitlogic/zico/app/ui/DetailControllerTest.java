@@ -42,6 +42,7 @@ class DetailControllerTest {
     static final String DIST_ROOT = Span.hex(DemoData.DIST_ROOT_SPAN);
     static final String ERROR = Span.hex(DemoData.ERROR_SPAN);
     static final String TREE = Span.hex(DemoData.TREE_SPAN);
+    static final ConsoleUrls URLS = new ConsoleUrls("/");
 
     @DynamicPropertySource
     static void users(DynamicPropertyRegistry registry) {
@@ -109,11 +110,11 @@ class DetailControllerTest {
 
         for (Element a : doc.select("a.tab")) {
             String tab = a.attr("hx-get").replaceAll(".*tab=", "");
-            String select = ConsoleUrls.selectUrl(params, DemoData.DIST_TRACE, DIST_ROOT, tab);
+            String select = URLS.selectUrl(params, DemoData.DIST_TRACE, DIST_ROOT, tab);
             assertThat(a.attr("hx-push-url")).as(tab).isEqualTo(select);
             assertThat(a.attr("href")).as(tab).isEqualTo(select);
             assertThat(a.attr("hx-get")).as(tab)
-                    .isEqualTo(ConsoleUrls.detailUrl(params, DemoData.DIST_TRACE, DIST_ROOT, tab));
+                    .isEqualTo(URLS.detailUrl(params, DemoData.DIST_TRACE, DIST_ROOT, tab));
             assertThat(a.attr("hx-target")).isEqualTo("#detail");
         }
         assertThat(doc.select("a.tab").eachAttr("hx-push-url")).containsExactly(
@@ -239,7 +240,7 @@ class DetailControllerTest {
         assertThat(rows.stream().map(r -> r.attr("data-d")).toList()).startsWith("0", "1", "2", "3", "4", "5", "6", "7");
         for (Element r : rows) {
             int d = Integer.parseInt(r.attr("data-d"));
-            assertThat(r.selectFirst("td.mcell").attr("style")).isEqualTo("padding-left:" + (6 + 14 * d) + "px");
+            assertThat(r.selectFirst("td.mcell").attr("data-pad")).isEqualTo(String.valueOf(6 + 14 * d));
             assertThat(Double.parseDouble(r.attr("data-p"))).isBetween(0.0, 100.0);
         }
         assertThat(Double.parseDouble(rows.get(0).attr("data-p"))).isEqualTo(100.0);
@@ -410,8 +411,7 @@ class DetailControllerTest {
                 .isEqualTo("trace " + DemoData.DIST_TRACE + " · 2 services · 4 spans");
         List<Element> rows = doc.select(".trace-rows > .trow");
         assertThat(rows).hasSize(4);
-        assertThat(rows.stream().map(r -> r.attr("style")).toList()).containsExactly("padding-left:0px",
-                "padding-left:16px", "padding-left:32px", "padding-left:16px");
+        assertThat(rows.stream().map(r -> r.attr("data-pad")).toList()).containsExactly("0", "16", "32", "16");
         assertThat(rows.stream().map(r -> r.selectFirst(".tdesc").text()).toList()).containsExactly(
                 view(DemoData.DIST_TRACE, DemoData.DIST_ROOT_SPAN).description(),
                 view(DemoData.DIST_TRACE, DemoData.DIST_CHILD_SPAN).description(),
@@ -429,9 +429,9 @@ class DetailControllerTest {
             String span = new String[] {DIST_ROOT, child, Span.hex(DemoData.DIST_DB_SPAN),
                 Span.hex(DemoData.DIST_CHILD2_SPAN)}[i];
             assertThat(a.tagName()).isEqualTo("a");
-            assertThat(a.attr("href")).isEqualTo(ConsoleUrls.selectUrl(params, DemoData.DIST_TRACE, span, "trace"));
+            assertThat(a.attr("href")).isEqualTo(URLS.selectUrl(params, DemoData.DIST_TRACE, span, "trace"));
             assertThat(a.attr("hx-push-url")).isEqualTo(a.attr("href"));
-            assertThat(a.attr("hx-get")).isEqualTo(ConsoleUrls.detailUrl(params, DemoData.DIST_TRACE, span, "trace"));
+            assertThat(a.attr("hx-get")).isEqualTo(URLS.detailUrl(params, DemoData.DIST_TRACE, span, "trace"));
             assertThat(a.attr("hx-target")).isEqualTo("#detail");
         }
         assertThat(doc.select("tr[data-sel]")).isEmpty();

@@ -36,12 +36,14 @@ final class TracePages {
     private final SpanViews views;
     private final UiSettings ui;
     private final Clock clock;
+    private final ConsoleUrls urls;
 
-    TracePages(TraceStore store, SpanViews views, UiSettings ui, Clock clock) {
+    TracePages(TraceStore store, SpanViews views, UiSettings ui, Clock clock, ConsoleUrls urls) {
         this.store = store;
         this.views = views;
         this.ui = ui;
         this.clock = clock;
+        this.urls = urls;
     }
 
     /** The rows after {@code offset}; the htmx target of the list's last row. */
@@ -68,8 +70,8 @@ final class TracePages {
             rows = invalid(e);
         }
         String detailUrl = sel.traceId() != null
-                ? ConsoleUrls.detailUrl(params, sel.traceId(), Span.hex(sel.spanId()), sel.tab()) : null;
-        return new Page(header(around), filterBar(params), ConsoleUrls.listUrl(params), rows, detailUrl);
+                ? urls.detailUrl(params, sel.traceId(), Span.hex(sel.spanId()), sel.tab()) : null;
+        return new Page(header(around), filterBar(params), urls.listUrl(params), rows, detailUrl);
     }
 
     /**
@@ -89,7 +91,7 @@ final class TracePages {
         for (SpanView v : views.list(found.spans())) {
             rows.add(row(params, sel, v));
         }
-        String more = found.more() ? ConsoleUrls.rowsUrl(params, offset + ui.pageSize(), at) : null;
+        String more = found.more() ? urls.rowsUrl(params, offset + ui.pageSize(), at) : null;
         boolean none = rows.isEmpty() && offset == 0;
         return new Rows(rows, more, none ? "No spans match these filters" : null, false);
     }
@@ -114,12 +116,12 @@ final class TracePages {
         return new Rows(List.of(), null, "Invalid filter — " + e.getMessage(), true);
     }
 
-    private static Row row(SpanQueryParams params, Selection sel, SpanView v) {
+    private Row row(SpanQueryParams params, Selection sel, SpanView v) {
         String t = v.traceId();
         String s = v.spanId();
-        return new Row(v, t + "." + s, sel.matches(t, s), ConsoleUrls.detailUrl(params, t, s, null),
-                ConsoleUrls.selectUrl(params, t, s, null), ConsoleUrls.detailUrl(params, t, s, "trace"),
-                ConsoleUrls.selectUrl(params, t, s, "trace"), SpanViews.TIME.format(v.time()),
+        return new Row(v, t + "." + s, sel.matches(t, s), urls.detailUrl(params, t, s, null),
+                urls.selectUrl(params, t, s, null), urls.detailUrl(params, t, s, "trace"),
+                urls.selectUrl(params, t, s, "trace"), SpanViews.TIME.format(v.time()),
                 CLOCK.format(v.time()));
     }
 
@@ -134,7 +136,7 @@ final class TracePages {
         for (FilterDef def : ui.filterDefs()) {
             values.put(def, store.attrValues(def.attr(), MENU_VALUES));
         }
-        return FilterBar.of(params, ui.filterDefs(), values);
+        return FilterBar.of(urls, params, ui.filterDefs(), values);
     }
 
     /**

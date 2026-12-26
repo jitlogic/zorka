@@ -41,7 +41,7 @@ class NoExternalUrlsTest {
     }
 
     /** Assets the console page links, which the crawl must reach through the page's own links. */
-    static final List<String> CONSOLE_ASSETS = List.of("/css/zico.css", "/js/theme.js", "/js/zico.js");
+    static final List<String> CONSOLE_ASSETS = List.of("/css/zico.css", "/js/theme.js", "/js/zico.js", "/js/csrf.js");
 
     /** Pages fetched before signing in. */
     static final Set<String> PUBLIC_PAGES = Set.of("/login");

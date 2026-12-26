@@ -14,11 +14,16 @@ import java.io.OutputStreamWriter;
 import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -40,6 +45,28 @@ import java.util.regex.Pattern;
  */
 public final class Console {
 
+    /** On every answer of the console; a page that htmx got without it is a login page to {@code js/zico.js}. */
+    private static final Map.Entry<String, String> MARK = Map.entry("X-Zico", "1");
+    private static final Map.Entry<String, String> NO_SNIFF = Map.entry("X-Content-Type-Options", "nosniff");
+
+    /**
+     * The headers of every answer that is no static file. An application that makes a page of its own beside
+     * {@link #handle} sets them too, and the {@code Content-Type}, which is not among them.
+     */
+    public static final Map<String, String> PAGE_HEADERS = Map.ofEntries(
+            Map.entry("Cache-Control", "no-store"),
+            NO_SNIFF,
+            Map.entry("X-Frame-Options", "DENY"),
+            Map.entry("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; "
+                    + "form-action 'self'; frame-ancestors 'none'"),
+            MARK);
+
+    /** The headers of a static file, beside its {@code ETag}: the browser keeps it, but asks each time. */
+    private static final Map<String, String> FILE_HEADERS =
+            Map.ofEntries(Map.entry("Cache-Control", "no-cache"), NO_SNIFF, MARK);
+
+    private static final String STATIC = "static";
+
     private static final String PACKAGE = "com.jitlogic.zico.console.tpl";
     private static final TemplateEngine TEMPLATES =
             TemplateEngine.createPrecompiled(null, ContentType.Html, Console.class.getClassLoader(), PACKAGE);
@@ -55,21 +82,27 @@ public final class Console {
     private static final Map<String, String> FILES = Map.of(
             "css/zico.css", CSS, "js/zico.js", SCRIPT, "js/theme.js", SCRIPT, "js/htmx.min.js", SCRIPT);
 
+    /** The {@code ETag}s of the static files by path, each made when the file is first asked for. */
+    private static final Map<String, String> TAGS = new ConcurrentHashMap<>();
+
     private static final Pattern DETAIL = Pattern.compile("ui/detail/([^/]+)/([^/]+)");
 
     private final TracePages pages;
     private final DetailPane details;
     private final JsonApi api;
+    private final ConsoleUrls urls;
     private final String htmxUrl;
 
     /**
-     * @param linkRoot where the console is mounted; not used yet: links start with {@code /}
-     * @param htmxUrl  where the pages load htmx from
+     * @param linkRoot what every link starts with: {@code /}, or {@code ./} for a console that is not told where
+     *                 it is mounted
+     * @param htmxUrl  where the pages load htmx from, as it is; the link root is not added
      */
     public Console(TraceStore store, Clock clock, UiSettings ui, String linkRoot, String htmxUrl) {
+        this.urls = new ConsoleUrls(linkRoot);
         SpanViews views = new SpanViews(ui, store);
-        this.pages = new TracePages(store, views, ui, clock);
-        this.details = new DetailPane(store, views);
+        this.pages = new TracePages(store, views, ui, clock, urls);
+        this.details = new DetailPane(store, views, urls);
         this.api = new JsonApi(store, views, ui, clock);
         this.htmxUrl = htmxUrl;
     }
@@ -81,10 +114,18 @@ public final class Console {
     /**
      * Searches the Store and builds the view or the JSON value; rendering and writing are left to
      * {@link ConsoleResponse#writeTo}. Never null: 404 for an unknown path, 405 for another method than {@code GET} and
-     * {@code HEAD} (below {@code api/} also for an unknown path), 400 for wrong parameters, in the JSON API 404 for an
-     * unknown Trace or Span. There an unreadable Call Tree is thrown.
+     * {@code HEAD} (below {@code api/} also for an unknown path), 304 for a static file that the browser has, 400 for
+     * wrong parameters, in the JSON API 404 for an unknown Trace or Span. There an unreadable Call Tree is thrown.
      */
     public ConsoleResponse handle(ConsoleRequest request) {
+        ConsoleResponse answer = answer(request);
+        Map<String, String> headers =
+                new HashMap<>(answer.action().equals(STATIC) ? FILE_HEADERS : PAGE_HEADERS);
+        headers.putAll(answer.headers());
+        return new Answer(answer.status(), answer.action(), Collections.unmodifiableMap(headers), answer::writeTo);
+    }
+
+    private ConsoleResponse answer(ConsoleRequest request) {
         String path = request.path();
         boolean reading = request.method().equals("GET") || request.method().equals("HEAD");
         if (path.startsWith("api/")) {
@@ -100,7 +141,7 @@ public final class Console {
             return notAllowed();
         }
         if (fileType != null) {
-            return file(path, fileType);
+            return file(path, fileType, request.ifNoneMatch());
         }
         if (pane) {
             return pane(detail.group(1), detail.group(2), request.query());
@@ -120,6 +161,7 @@ public final class Console {
         model.put("title", title);
         model.put("content", content);
         model.put("headHtml", headHtml);
+        model.put("urls", urls);
         model.put("htmxUrl", htmxUrl);
         StringOutput out = new StringOutput();
         TEMPLATES.render("layout.jte", model, out);
@@ -131,6 +173,7 @@ public final class Console {
         Map<String, Object> model = new HashMap<>();
         model.put("page", page);
         model.put("headHtml", around.headHtml());
+        model.put("urls", urls);
         model.put("htmxUrl", htmxUrl);
         model.put("notice", around.notice());
         // the only error among the rows' notices is a wrong parameter
@@ -139,7 +182,7 @@ public final class Console {
 
     private ConsoleResponse rows(Map<String, List<String>> query) {
         ConsoleView.Rows rows = pages.rows(query);
-        return html(rows.noticeError() ? 400 : 200, "ui-rows", "console/rows.jte", Map.of("rows", rows));
+        return html(rows.noticeError() ? 400 : 200, "ui-rows", "console/rows.jte", Map.of("urls", urls, "rows", rows));
     }
 
     private ConsoleResponse pane(String traceId, String spanId, Map<String, List<String>> query) {
@@ -173,9 +216,13 @@ public final class Console {
         });
     }
 
-    private static ConsoleResponse file(String path, String type) {
-        return new Answer(200, "static", Map.of("Content-Type", type), out -> {
-            try (InputStream in = Objects.requireNonNull(Console.class.getResourceAsStream("static/" + path), path)) {
+    private static ConsoleResponse file(String path, String type, String ifNoneMatch) {
+        String tag = TAGS.computeIfAbsent(path, Console::tag);
+        if (matches(ifNoneMatch, tag)) {
+            return new Answer(304, STATIC, Map.of("ETag", tag), out -> { });
+        }
+        return new Answer(200, STATIC, Map.of("Content-Type", type, "ETag", tag), out -> {
+            try (InputStream in = open(path)) {
                 in.transferTo(out);
             }
             out.flush();
@@ -188,6 +235,35 @@ public final class Console {
 
     private static ConsoleResponse notAllowed() {
         return text(405, "Method not allowed", Map.of("Content-Type", TEXT, "Allow", "GET, HEAD"));
+    }
+
+    private static InputStream open(String path) {
+        return Objects.requireNonNull(Console.class.getResourceAsStream("static/" + path), path);
+    }
+
+    private static String tag(String path) {
+        try (InputStream in = open(path)) {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(in.readAllBytes());
+            return '"' + HexFormat.of().formatHex(hash) + '"';
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** {@code ifNoneMatch} is {@code *} or a list of tags; a weak one counts too, as proxies that compress make them. */
+    private static boolean matches(String ifNoneMatch, String tag) {
+        if (ifNoneMatch == null) {
+            return false;
+        }
+        for (String given : ifNoneMatch.split(",")) {
+            String one = given.strip();
+            if (one.equals("*") || one.equals(tag) || one.equals("W/" + tag)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static ConsoleResponse text(int status, String text, Map<String, String> headers) {

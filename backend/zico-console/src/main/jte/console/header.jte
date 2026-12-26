@@ -1,10 +1,12 @@
+@import com.jitlogic.zico.console.ConsoleUrls
 @import com.jitlogic.zico.console.ConsoleView.Header
 @import com.jitlogic.zico.console.FilterBar
+@param ConsoleUrls urls
 @param Header header
 @param FilterBar filters
 <header>
     <span class="brand">ZICO</span>
-    <form role="search" class="search" action="/" method="get" hx-get="/" hx-target="#console" hx-select="#console" hx-swap="outerHTML" hx-push-url="true">
+    <form role="search" class="search" data-query action="${urls.root()}" method="get" hx-get="${urls.root()}" hx-target="#console" hx-select="#console" hx-swap="outerHTML" hx-push-url="true">
         @for(var f : filters.search().before())<input type="hidden" name="${f.name()}" value="${f.value()}">@endfor
         <label for="search" class="sr">Search</label>
         <input id="search" type="search" name="q" value="${filters.text()}" placeholder="Search" autocomplete="off">
@@ -19,7 +21,7 @@
         <summary>@template.icon(name = "user") ${header.user().name()}</summary>
         <div class="menu-body">
             <div class="mu">${header.user().role()}</div>
-            <form action="/logout" method="post">
+            <form action="${urls.at("logout")}" method="post">
                 @if(header.user().csrfToken() != null)<input type="hidden" name="${header.user().csrfName()}" value="${header.user().csrfToken()}">@endif
                 <button type="submit">Sign out</button>
             </form>

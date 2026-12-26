@@ -7,9 +7,14 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** What the controllers in front of the console copy between a servlet request and response and the console's. */
 public final class ConsoleHttp {
+
+    /** Headers of the console that Spring Security writes here with values of its own, as on all of zico-app. */
+    private static final Set<String> LEFT_OUT = Set.of(
+            "Cache-Control", "X-Content-Type-Options", "X-Frame-Options", "Content-Security-Policy");
 
     private ConsoleHttp() {
     }
@@ -23,7 +28,11 @@ public final class ConsoleHttp {
     public static void send(ConsoleResponse answer, HttpServletRequest request, HttpServletResponse response)
             throws IOException {
         response.setStatus(answer.status());
-        answer.headers().forEach(response::setHeader);
+        answer.headers().forEach((name, value) -> {
+            if (!LEFT_OUT.contains(name)) {
+                response.setHeader(name, value);
+            }
+        });
         if (!"HEAD".equals(request.getMethod())) {
             answer.writeTo(response.getOutputStream());
         }

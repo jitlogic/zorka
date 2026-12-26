@@ -1,4 +1,6 @@
+@import com.jitlogic.zico.console.ConsoleUrls
 @import com.jitlogic.zico.console.FilterBar
+@param ConsoleUrls urls
 @param FilterBar filters
 <div id="filter-bar" class="filter-bar">
     @template.console.navLink(href = filters.errors().href(), id = "errors-toggle", cls = "toggle", pressed = filters.errors().active() ? "true" : "false", content = @`<span class="dot"></span>Errors only`)
@@ -7,7 +9,7 @@
         @for(var p : filters.presets())@template.console.navLink(href = p.href(), cls = p.active() ? "preset on" : "preset", content = @`${p.label()}`)@endfor
         <details class="menu custom${filters.customOpen() ? " on" : ""}">
             <summary>custom…</summary>
-            <form class="menu-body" data-custom-range action="/" method="get" hx-get="/" hx-target="#console" hx-select="#console" hx-swap="outerHTML" hx-push-url="true">
+            <form class="menu-body" data-custom-range data-query action="${urls.root()}" method="get" hx-get="${urls.root()}" hx-target="#console" hx-select="#console" hx-swap="outerHTML" hx-push-url="true">
                 @for(var f : filters.custom().before())<input type="hidden" name="${f.name()}" value="${f.value()}">@endfor
                 <label>From <input type="datetime-local" data-range="from"></label>
                 <label>To <input type="datetime-local" data-range="to"></label>

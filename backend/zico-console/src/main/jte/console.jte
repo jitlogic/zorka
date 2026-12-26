@@ -1,14 +1,16 @@
+@import com.jitlogic.zico.console.ConsoleUrls
 @import com.jitlogic.zico.console.ConsoleView.Page
+@param ConsoleUrls urls
 @param Page page
 @param String headHtml
 @param String htmxUrl
 @param String notice
-@template.layout(title = "Traces", headHtml = headHtml, htmxUrl = htmxUrl, head = @`<script src="/js/theme.js"></script>
-    <script src="/js/zico.js" defer></script>`, content = @`
+@template.layout(title = "Traces", headHtml = headHtml, urls = urls, htmxUrl = htmxUrl, head = @`<script src="${urls.at("js/theme.js")}"></script>
+    <script src="${urls.at("js/zico.js")}" defer></script>`, content = @`
 <div id="console" hx-history-elt>
-    @template.console.header(header = page.header(), filters = page.filters())
+    @template.console.header(urls = urls, header = page.header(), filters = page.filters())
     @if(notice != null)<div class="mu">${notice}</div>@endif
-    @template.console.filterBar(filters = page.filters())
+    @template.console.filterBar(urls = urls, filters = page.filters())
     <main data-list-url="${page.listUrl()}">
         <div class="list">
             <table class="t">
@@ -16,7 +18,7 @@
                     <tr><th class="c-time">Time</th><th class="c-dur">Duration</th><th class="c-ic"></th><th class="c-svc">Service</th><th>Description</th></tr>
                 </thead>
                 <tbody>
-                    @template.console.rows(rows = page.rows())
+                    @template.console.rows(urls = urls, rows = page.rows())
                 </tbody>
             </table>
         </div>

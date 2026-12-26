@@ -46,10 +46,12 @@ final class DetailPane {
 
     private final TraceStore store;
     private final SpanViews views;
+    private final ConsoleUrls urls;
 
-    DetailPane(TraceStore store, SpanViews views) {
+    DetailPane(TraceStore store, SpanViews views, ConsoleUrls urls) {
         this.store = store;
         this.views = views;
+        this.urls = urls;
     }
 
     /** The pane of one Span; with {@link Pane#error} for a malformed request. */
@@ -84,8 +86,8 @@ final class DetailPane {
         for (int i = 0; i < ConsoleUrls.TABS.size(); i++) {
             String key = ConsoleUrls.TABS.get(i);
             tabs.add(new Tab(key, TAB_LABELS.get(i), key.equals(tab),
-                    ConsoleUrls.selectUrl(params, v.traceId(), v.spanId(), key),
-                    ConsoleUrls.detailUrl(params, v.traceId(), v.spanId(), key)));
+                    urls.selectUrl(params, v.traceId(), v.spanId(), key),
+                    urls.detailUrl(params, v.traceId(), v.spanId(), key)));
         }
         SpanBody spanBody = null;
         TreeBody treeBody = null;
@@ -111,13 +113,13 @@ final class DetailPane {
 
     // --- Span tab
 
-    private static SpanBody spanBody(SpanQueryParams params, SpanView v) {
+    private SpanBody spanBody(SpanQueryParams params, SpanView v) {
         List<Attr> attrs = new ArrayList<>();
         v.attrs().forEach((k, value) -> {
             if (value.equals(params.attrs().get(k))) {
-                attrs.add(new Attr(k, value, null, ConsoleUrls.listUrl(params.withoutAttr(k))));
+                attrs.add(new Attr(k, value, null, urls.listUrl(params.withoutAttr(k))));
             } else {
-                attrs.add(new Attr(k, value, ConsoleUrls.listUrl(params.withAttr(k, value)), null));
+                attrs.add(new Attr(k, value, urls.listUrl(params.withAttr(k, value)), null));
             }
         });
         List<Ident> ids = new ArrayList<>();
@@ -131,7 +133,7 @@ final class DetailPane {
 
     // --- Call tree tab
 
-    private static TreeBody tree(SpanView v, MethodCall root) {
+    private TreeBody tree(SpanView v, MethodCall root) {
         CallTreeRows rows = CallTreeRows.of(root, CallTreeRows.MAX_ROWS);
         List<TreeRow> out = new ArrayList<>(rows.rows().size());
         for (CallTreeRows.Row r : rows.rows()) {
@@ -140,12 +142,12 @@ final class DetailPane {
             out.add(new TreeRow(r, 6 + 14 * r.depth(), String.format(Locale.ROOT, "%.3f", r.pct()), attrs,
                     r.exception() != null ? ExceptionView.of(r.exception()) : null));
         }
-        return new TreeBody(out, rows.more(), "/api/traces/" + v.traceId() + "/spans/" + v.spanId() + "/tree");
+        return new TreeBody(out, rows.more(), urls.at("api/traces/" + v.traceId() + "/spans/" + v.spanId() + "/tree"));
     }
 
     // --- Stats tab
 
-    private static StatsBody stats(SpanQueryParams params, SpanView v, String sort, MethodCall root) {
+    private StatsBody stats(SpanQueryParams params, SpanView v, String sort, MethodCall root) {
         Comparator<MethodStats> order = switch (sort) {
             case "calls" -> Comparator.comparingInt(MethodStats::calls).reversed();
             case "avg" -> Comparator.comparingLong(MethodStats::avgNs).reversed();
@@ -159,7 +161,7 @@ final class DetailPane {
             rows.add(new StatRow(m.method(), m.calls(), m.errors(), Durations.format(m.totalNs()),
                     Durations.format(m.avgNs()), Durations.format(m.maxNs())));
         }
-        String base = ConsoleUrls.detailUrl(params, v.traceId(), v.spanId(), "stats") + "&sort=";
+        String base = urls.detailUrl(params, v.traceId(), v.spanId(), "stats") + "&sort=";
         List<Column> columns = new ArrayList<>();
         for (String key : SORTS) {
             columns.add(new Column(key, switch (key) {
@@ -190,8 +192,8 @@ final class DetailPane {
             SpanView v = views.of(t.node().span());
             boolean self = v.spanId().equals(current.spanId());
             rows.add(new TraceRow(16 * t.depth(), v.duration(), v.service(), v.description(), v.error(), self,
-                    self ? null : ConsoleUrls.selectUrl(params, v.traceId(), v.spanId(), "trace"),
-                    self ? null : ConsoleUrls.detailUrl(params, v.traceId(), v.spanId(), "trace")));
+                    self ? null : urls.selectUrl(params, v.traceId(), v.spanId(), "trace"),
+                    self ? null : urls.detailUrl(params, v.traceId(), v.spanId(), "trace")));
             List<SpanNode> kids = t.node().children();
             for (int i = kids.size() - 1; i >= 0; i--) {
                 todo.push(new Todo(kids.get(i), t.depth() + 1));

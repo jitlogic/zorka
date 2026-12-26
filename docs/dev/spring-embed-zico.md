@@ -315,9 +315,12 @@ the Starter, the filters and the application's own chain would have to agree on 
 
 ### Links
 
-**Choice.** Every link in templates, view records and scripts is `linkRoot + "ui/…"`. `zico-app` passes `/`, Embedded zico `./`.
+**Choice.** Every link in templates and view records starts with `linkRoot`: the list is the link root itself, with filters or
+a selection `linkRoot + "?…"`, fragments are `linkRoot + "ui/…"`, and CSS, scripts, `logout` and the path of the JSON API are
+`linkRoot` and their path. `ConsoleUrls`, an object with the link root, makes them all. `zico-app` passes `/`, Embedded zico `./`.
 The URL of htmx is a parameter of its own, as it differs in `zico-app`: `/zico/js/htmx.min.js` there, `./js/htmx.min.js` in
-Embedded zico. In `js/zico.js` the selector `form[action="/"]` becomes `form[data-query]`.
+Embedded zico. In `js/zico.js` the selector `form[action="/"]` becomes `form[data-query]`; the two forms of the
+filters carry that attribute, the sign-out form does not.
 
 **Reason.** Every full page is at the mount root, and htmx resolves the URLs of a fragment against the page. So `./` needs to
 know neither context path, servlet path nor `X-Forwarded-Prefix`. Run (E3, Chrome): behind a proxy that mounts the console
@@ -329,7 +332,8 @@ one changes the tests named in § 2.
 **Rejected.** `./` in `zico-app` too: `/no-access` is shown at whatever URL was refused, which may be deeper, so relative links
 would break there. A base path computed for each request: wrong behind a proxy that sends no header.
 
-**Changes in** `ConsoleUrls`, `DetailController`, `layout`, `console`, `header`, `filterBar`, `rows`, `js/zico.js`.
+**Changes in** `Console`, `ConsoleUrls`, `TracePages`, `DetailPane`, `FilterBar`, `layout`, `console`, `header`, `filterBar`,
+`rows`, `js/zico.js`.
 
 ## 5. Coexistence with the application
 
@@ -510,19 +514,39 @@ need settings that only the application knows. These examples are on the guide p
 With a login page, htmx can receive the page instead of a fragment after the session has expired. `js/zico.js` therefore reloads
 the whole page, but **only when the request met a login page**:
 
-| What the request got | Login page? |
+| What the request got (first match wins) | Login page? |
 |---|---|
+| an answer with `HX-Redirect` or `HX-Refresh`: `zico-app` answers an expired session with 401 and `HX-Redirect` | no; htmx follows the header, and the script does nothing |
 | an answer that was redirected, or a 2xx without the header `X-Zico` | yes |
 | no answer at all: htmx does not follow a redirect to another origin (`mode: 'same-origin'`), as OAuth2 and SAML logins send it | the script asks the same URL once more, with `HEAD`, the same headers and `redirect: 'manual'`; **if the answer is a redirect, yes**, else no |
-| every other answer, such as a 404 or 500 | no |
+| 5xx, or 4xx without `X-Zico` | no |
+| an answer that broke off in its body | no, without the second question: it had an answer |
+| every other answer: 2xx and 4xx of the console | no; htmx swaps it in, such as the 400 for a wrong filter with its message |
 
-Where it is no login page, an error is shown in the place of the content, and the page never reloads.
+Where it is no login page, an error is shown in the place of the content, and the page never reloads. Nothing is swapped and
+no URL is pushed then:
+
+| Target of the request | Place of the error |
+|---|---|
+| `#detail` | its content |
+| the row "Loading more…" | that row; it does not load again |
+| `#console` (a filter, the search, back and forward) | the rows of the list; header and filters stay usable |
+
+The texts are `The server answered <status>.`, `No answer from the server.` (also when the second question has none within
+10 seconds) and, for a login page that does not reload, `Your session has ended.` with "Reload the page".
 
 - The header is on every response of the `Console`, in `zico-app` too, and on the answers that the adapter of Embedded zico
   makes itself: 401, 500, the guide page and the redirect of `/zico`.
-- **There is one mark for the page, not one for each request**: the time of the last reload, in `sessionStorage`, which survives
-  the reload. A login page met less than 10 seconds after that reload shows an error with "Reload the page"; a later one reloads
-  and sets the mark anew. Nothing but its age ends the mark.
+- **There is one mark for the page, not one for each request**: the time of the last reload, in `sessionStorage`, which
+  survives the reload (`zico.reload`). A login page met less than 10 seconds after that reload shows an error with "Reload the
+  page"; a later one reloads and sets the mark anew. Nothing but its age ends the mark. If the storage cannot be used, the
+  script never reloads by itself.
+- Requests for `#detail` may overtake each other, as each row and tab sends its own. The script keeps the last one
+  (`htmx:before:request`; closing the pane forgets it), and only its error is shown there: the error of an older one would
+  replace the Span that is shown by now. So the rule listens to three events of htmx: this one, `htmx:before:response` and
+  `htmx:error`.
+- Once a reload has started, further answers to the old page do nothing.
+- `js/zico.js` stands before htmx in the page: the detail pane loads as soon as htmx runs, and its answer needs the listeners.
 - So parts that are always redirected cause one reload, and then each shows its error, in any order and with new URLs (run, E12:
   detail and next rows, both to `/login` and to another origin). A session that expires later leads to the login page each time
   (run, E12). Only a page that needs more than 10 seconds to meet the login page again would go on reloading.
@@ -607,17 +631,22 @@ set by the console:
 The guide page (§ 9) is made by the adapter of Embedded zico, not by `Console.handle`. The adapter sets the headers of the
 column "Pages" and `Content-Type: text/html;charset=UTF-8` on it, so it is protected like every other page.
 
+`X-Zico: 1` is on all of them, on 304, 400, 404 and 405 too. `Console.PAGE_HEADERS` is the first column with it. A request
+with the `ETag` of a static file in `If-None-Match` gets 304 without a body.
+
 `zico-app` keeps the headers it has today; its adapter leaves these four out and adds only `X-Zico`.
 
 A policy of the application applies in addition, so the pages must work without inline script and style:
 
 - bar widths and indents become `data-w` and `data-pad`, which `js/zico.js` applies as properties; column widths become CSS
   classes;
-- the inline script of `csrfMeta` becomes `js/csrf.js`, in `zico-app` only;
+- the inline script of `csrfMeta` becomes `js/csrf.js`, in `zico-app` only, after the two meta elements and before htmx;
 - `<meta name="htmx-config" content='{"includeIndicatorCSS":false}'>`, or htmx adds a style of its own.
 
 **Reason.** Run (E8, Chrome): with `default-src 'self'` the console works without a single violation. The stricter parts of the
-table were not in that run; the browser test of `ZICO` covers them.
+table were not in that run; run since with the console itself (`LINKS`): no violation either, and the browser test of `ZICO`
+keeps covering them. One report is expected: htmx sends back and forward without `mode: 'same-origin'`, so when such a request
+is redirected to a login page at another origin, the browser reports `connect-src`; the page reloads as it should.
 
 **Rejected.** A nonce for each page: it does not help against the policy of the application.
 

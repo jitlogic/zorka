@@ -20,7 +20,7 @@ class FilterBarTest {
     }
 
     private static FilterBar bar(String query) {
-        return FilterBar.of(parse(query), List.of(COMPONENT, SERVICE),
+        return FilterBar.of(new ConsoleUrls("/"), parse(query), List.of(COMPONENT, SERVICE),
                 Map.of(COMPONENT, List.of("db", "http"), SERVICE, List.of("backend", "frontend")));
     }
 

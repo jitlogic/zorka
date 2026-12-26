@@ -9,7 +9,7 @@ import java.util.Map;
  * @param method      the request method, in upper case
  * @param path        below the mount, decoded, {@code ""} for the start page
  * @param query       the query parameters, decoded
- * @param ifNoneMatch the header of that name, or null; not used yet
+ * @param ifNoneMatch the header of that name, or null; only static files use it
  * @param page        what the application adds to a full page; null counts as a {@link Page} without any part
  */
 public record ConsoleRequest(String method, String path, Map<String, List<String>> query, String ifNoneMatch,
