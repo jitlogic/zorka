@@ -388,25 +388,30 @@ trace, which ends before most beans exist. While no consumer is active, `submit`
 ms for a place in the queue. After removal the queue fills again up to the same limit, so that a restarted context sees its own
 start.
 
-**Waiting records hold up nothing.** The output's thread waits until a record is there **and** the transport can take data, and only
-then takes the record from the queue; a new record, a registration and a removal wake it to look again. Asking before it waits for a
-record would not do: after a removal the thread is usually waiting already, and would take the next context's first record without a
-consumer. While the transport cannot take data, `drain` returns at once, also when the consumer leaves during the wait. Otherwise
-one waiting record would cost the full 2 s at the JVM's exit, because `ZorkaAsyncThread.drain` waits until everything queued is
-processed.
+**Waiting records hold up nothing.** The output's thread waits until a record is there **and** the transport can take data
+(`TraceTransport.canTake`), and only then takes the record from the queue; a new record, a registration and a removal wake it to
+look again (`onChange` gives the transport the call for the last two). Asking before it waits for a record would not do: after a
+removal the thread is usually waiting already, and would take the next context's first record without a consumer. It parks without
+a lock, because records are submitted by the application's threads, also virtual ones (`BoundedQueue`). While the transport cannot
+take data, `drain` returns at once, also when the consumer leaves during the wait. Otherwise one waiting record would cost the full
+2 s at the JVM's exit, because `ZorkaAsyncThread.drain` waits until everything queued is processed. A consumer may still leave
+between the look and the call: then the answer of the transport is "gone" (§ 2, Seams). Only a transport that says `mayWait` is
+asked at all; that over HTTP does not, and its output takes records as before.
 
 **Rejected.** Dropping early blocks: every later trace is unreadable (run). Keeping encoded blocks: the same data, larger, and the
 bound would have to include all symbols ever sent. Refusing a second consumer: a second context would have to poll for its turn.
 
 **Two trace outputs at once** (external and Embedded zico) each have their own queue, thread, encoder and session, so a slow
-external zico does not hold up the embedded one. What they share today has to be separated or fixed beforehand:
+external zico does not hold up the embedded one. What they have in common is separated or agreed on:
 
-- `TraceMarker` holds one "unsent" flag; it becomes one bit per output, so that a Span lost by one output is not treated as lost
-  by the other. The outputs' threads and the submitting thread may set it at the same time, so it is set under the marker's lock,
-  like the ids below.
+- `TraceMarker` holds one "unsent" bit per output, so that a Span lost by one output is not treated as lost by the other. The bit
+  belongs to the receiver (`EXTERNAL`, `EMBEDDED`; `LTraceOutput.setOutput`), not to the instance, so the old and the new output of
+  a reload share one. The outputs' threads and the submitting thread may set it at the same time, so it is set under the marker's
+  lock, like the ids below.
 - **Ids.** A Span without a distributed context gets its ids while it is encoded, so each output would draw its own. When
-  `TracerModule` creates both outputs to zico, it tells them to share: the first encoder that needs the ids of a Span stores them,
-  under the marker's lock, in fields of its `TraceMarker` that only encoders read; the other takes them from there. No
+  `TracerModule` creates both outputs to zico, it tells them to share (`LTraceOutput.setSharedIds`): the first encoder that needs an
+  id of a Span draws its trace id and span id together and stores them, under the marker's lock, in one object of its `TraceMarker`
+  that only encoders read; the other takes them from there, and so does a second attempt. No
   `DTraceContext` is made for it, because `DTraceOutput` sends to Zipkin every Span that has one. With one output to zico, always the
   case in the Standalone Agent, nothing is stored and the encoder draws ids as today. **Rejected**: giving the ids in
   `LTracer.submit` as a context whenever there are two outputs of any kind: a Standalone Agent with zico and Zipkin would then send
@@ -1169,9 +1174,9 @@ Embedded zico has its own limit. The library prints the added size; a test in `P
 | `LTracer`, `TraceHandler`, `LTraceHandler` | stop flag; empties the handler | expected output that never comes | never set |
 | `AgentConfig` | set of expected outputs | tracer and metrics are decided before a bean exists | empty |
 | `ZicoHttpOutput`, `LTraceHttpOutput`, `STraceHttpOutput` | the first two renamed `ZicoOutput` and `LTraceOutput`, as they no longer always use HTTP; sending, its answers and its log lines go to `TraceTransport` and `HttpTraceTransport`, whose answer replaces `CborResendException`; ids shared when told to | the same bytes and rules in memory, without a copy | same bytes, ids, requests, retries, "unsent" marks and messages (only the class names in the log lines follow) |
-| `TraceMarker` | "unsent" per output, set under the marker's lock; ids for encoders | two outputs to zico | one output to zico: "unsent" as today, the ids are never set |
+| `TraceMarker` | "unsent" per output (`EXTERNAL`, `EMBEDDED`), set under the marker's lock; ids for encoders, in one object that is null until used | two outputs to zico | one output to zico: "unsent" as today, the ids are never set |
 | `ZorkaAsyncThread` | survives an `Error`, from an item, `flush` or the cycle (§ 3, Failures); `LTraceOutput` and `STraceHttpOutput` then start a new session | an `Error` of a consumer must not end the output | **improves**: the output survives there too |
-| `ZorkaAsyncThread` | takes an item only when one is there and data can be taken; `drain` asks for the latter too | records that wait for a consumer must not hold up the exit | always yes: same |
+| `ZorkaAsyncThread` | for an output that may wait (`mayWait`): takes an item only when one is there and data can be taken (`canTake`); `drain` and a submit to a full queue ask for the latter too | records that wait for a consumer must not hold up the exit | no output may wait: takes items as today, `canTake` is never asked |
 | `DaemonThreadFactory` and all other places that construct an `AgentThread` (§ 3, Removal and leaks) | through `AgentThreadFactory` | leaks of application loaders | constructs directly, as today |
 | `MetricStore`, `MetricCollector`, `MetricsModule`, `InitModule` | subscriptions, metrics without a native output | `spring-embed-metrics.md` § 8 | no subscriber: same |
 | `TracerModule` | expected outputs, trace points only, in-memory output | on only with an output | reads the same keys as today |

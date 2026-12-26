@@ -265,7 +265,7 @@ public class ZicoOutputRepliesUnitTest {
         TraceRecord tr = record(reg);
         journal.clear();
         output.submit(tr);
-        return String.join(" ", journal) + (tr.getMarker().isUnsent() ? " unsent" : "");
+        return String.join(" ", journal) + (tr.getMarker().isUnsent(TraceMarker.EXTERNAL) ? " unsent" : "");
     }
 
     /** The journal of a record whose every attempt goes the same way. */

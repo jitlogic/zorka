@@ -53,7 +53,7 @@ public abstract class ZicoOutput extends ZorkaAsyncThread<SymbolicRecord> {
     protected Random rand = new Random();
 
     public ZicoOutput(ZorkaConfig config, Map<String,String> conf, SymbolRegistry registry, TraceTransport transport) {
-        super("ZORKA-CBOR-OUTPUT", queueLength(conf), 1);
+        super("ZORKA-CBOR-OUTPUT", queueLength(conf), 1, transport.mayWait());
 
         this.config = config;
 
@@ -65,6 +65,15 @@ public abstract class ZicoOutput extends ZorkaAsyncThread<SymbolicRecord> {
         this.transport = transport;
 
         this.sessionID = String.format("%016x", rand.nextLong());
+
+        // last: from now on any thread may call it
+        transport.onChange(this::wakeUp);
+    }
+
+    /** The records wait in the queue while the transport takes no data. */
+    @Override
+    protected boolean canTake() {
+        return transport.canTake();
     }
 
     /**

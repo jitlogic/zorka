@@ -5,6 +5,7 @@ import com.jitlogic.zorka.common.tracedata.SymbolicRecord;
 import com.jitlogic.zorka.common.util.AgentThread;
 import com.jitlogic.zorka.common.util.ZorkaConfig;
 import com.jitlogic.zorka.core.integ.zabbix.ZabbixActiveAgent;
+import com.jitlogic.zorka.core.spy.output.HttpTraceTransport;
 import com.jitlogic.zorka.core.spy.output.ZicoOutput;
 import com.jitlogic.zorka.core.test.support.ZorkaFixture;
 import com.jitlogic.zorka.core.util.DaemonThreadFactory;
@@ -112,7 +113,8 @@ public class AgentThreadsUnitTest extends ZorkaFixture {
 
     private static final class Zico extends ZicoOutput {
         Zico() {
-            super(new ZorkaConfig(new Properties()), new HashMap<String, String>(), new SymbolRegistry(), null);
+            super(new ZorkaConfig(new Properties()), new HashMap<String, String>(), new SymbolRegistry(),
+                    new HttpTraceTransport(request -> null));
         }
 
         @Override

@@ -38,8 +38,9 @@ import java.util.*;
  * <li>the output was replaced (agent reload) while the chunk was in its queue or being sent, and the new output sent the
  * Span around it first.</li>
  * </ul>
- * With one output the Span around a lost one is never ahead of it: it ends, and so is queued, later, and one thread
- * sends the queue in order.
+ * Within one output the Span around a lost one is never ahead of it: it ends, and so is queued, later, and one thread
+ * sends the queue in order. Outputs to different zicos do not disturb each other: each marks and reads what it lost
+ * itself ({@link #setOutput}). The old and the new output of a reload send to the same zico and share one mark.
  * <p/>
  * One order across an agent reload can still store the Span around twice: the new output sends it with the mark on the
  * nested Span, zico stores it but the reply is lost; then the old output gives up on the nested Span's chunk; the new
@@ -65,8 +66,35 @@ public class LTraceOutput extends ZicoOutput {
     private CborDataWriter adw = new CborDataWriter(ABUFSZ, ABUFSZ, false), tdw = new CborDataWriter(TBUFSZ, TBUFSZ, false);
     private TraceDataWriter atdw = new TraceDataWriter(adw), ttdw = new TraceDataWriter(tdw);
 
+    /** Whose "unsent" mark this output sets and reads. */
+    private int output = TraceMarker.EXTERNAL;
+
+    /** See {@link #setSharedIds}. */
+    private boolean sharedIds;
+
     public LTraceOutput(ZorkaConfig config, Map<String,String> conf, SymbolRegistry registry, TraceTransport transport) {
         super(config, conf, registry, transport);
+    }
+
+    /**
+     * Called before {@code start()}.
+     *
+     * @param output {@link TraceMarker#EXTERNAL} (the default) or {@link TraceMarker#EMBEDDED}: the zico this output
+     *               sends to, for its "unsent" marks
+     */
+    public void setOutput(int output) {
+        this.output = output;
+    }
+
+    /**
+     * Called before {@code start()}. With two outputs to zico both are told to share.
+     *
+     * @param sharedIds true: a Span without a distributed context gets the ids that its marker keeps for all outputs
+     *                  ({@link TraceMarker#ids}), the same in each attempt; false (the default): this output draws
+     *                  new ones in each attempt and stores nothing
+     */
+    public void setSharedIds(boolean sharedIds) {
+        this.sharedIds = sharedIds;
     }
 
     private static long cms2key(int classId, int methodId, int signatureId) {
@@ -116,7 +144,7 @@ public class LTraceOutput extends ZicoOutput {
         if (tr.hasFlag(TraceRecord.TRACE_BEGIN)) {
             DTraceContext ds = tm.getDstate();
             ttdw.traceBegin(tm.getClock(), ref(tm.getTraceId()),
-                ds != null ? ds.getSpanId() : rand.nextLong(),
+                ds != null ? ds.getSpanId() : sharedIds ? tm.ids(rand).spanId : rand.nextLong(),
                 ds != null ? ds.getParentId() : 0L);
         }
 
@@ -167,7 +195,7 @@ public class LTraceOutput extends ZicoOutput {
      * {@code TraceGroupRules.submit}, and loses {@code SENT_MARK} when this output lost the Span's own chunk. The
      * marker's flags are not changed: other outputs and a resend read them again.
      */
-    private static int wireFlags(TraceRecord tr) {
+    private int wireFlags(TraceRecord tr) {
         TraceMarker tm = tr.getMarker();
         if (tm == null) {
             return 0;
@@ -176,7 +204,7 @@ public class LTraceOutput extends ZicoOutput {
         if (!tr.hasFlag(TraceRecord.TRACE_BEGIN)) {
             return flags & ~SPAN_MARKS;
         }
-        if (tm.isUnsent()) {
+        if (tm.isUnsent(output)) {
             flags &= ~TraceMarker.SENT_MARK;
         }
         return tr.hasUnexpectedException() ? flags | TraceMarker.ERROR_MARK : flags;
@@ -203,11 +231,11 @@ public class LTraceOutput extends ZicoOutput {
     }
 
 
-    private static void markUnsent(SymbolicRecord record) {
+    private void markUnsent(SymbolicRecord record) {
         if (record instanceof TraceRecord) {
             TraceMarker tm = ((TraceRecord) record).getMarker();
             if (tm != null) {
-                tm.markUnsent();
+                tm.markUnsent(output);
             }
         }
     }
@@ -268,6 +296,10 @@ public class LTraceOutput extends ZicoOutput {
                         if (tm.getDstate() != null) {
                             traceId1 = tm.getDstate().getTraceId1();
                             traceId2 = tm.getDstate().getTraceId2();
+                        } else if (sharedIds) {
+                            TraceMarker.Ids ids = tm.ids(rand);
+                            traceId1 = ids.traceId1;
+                            traceId2 = ids.traceId2;
                         } else {
                             traceId1 = rand.nextLong();
                             traceId2 = rand.nextLong();

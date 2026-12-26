@@ -31,6 +31,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.LockSupport;
 
 /**
  * Implements asunchronous processing thread with submit queue.
@@ -69,6 +70,9 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
     
     /** Sleeping interval in milliseconds */
     private long interval = 0l ;
+
+    /** See {@link #canTake}. False for every thread that is not told otherwise: it never asks. */
+    private final boolean mayWait;
 
     /** Guards {@link #drains} and wakes up the thread between two cycles. */
     private final Object pauseLock = new Object();
@@ -153,6 +157,18 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
      * @param plen
      */
     public ZorkaAsyncThread(String name, int qlen, int plen) {
+        this(name, qlen, plen, false);
+    }
+
+    /**
+     * Constructor for a thread that cannot always process items.
+     *
+     * @param name thread name
+     * @param plen
+     * @param mayWait true: items stay in the queue while {@link #canTake} is false; false: it is never asked
+     */
+    protected ZorkaAsyncThread(String name, int qlen, int plen, boolean mayWait) {
+        this.mayWait = mayWait;
         this.name = "ZORKA-" + name;
         this.plen = plen;
         this.qlen = qlen;
@@ -253,13 +269,14 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
     }
 
     /**
-     * Takes the next item from the submit queue (waiting for it), together with up to {@code plen - 1} more already
-     * queued, and processes them. Items are handed to {@link #process} one at a time (see {@link #processItem}).
+     * Takes the next item from the submit queue (waiting for it, and until {@link #canTake}), together with up to
+     * {@code plen - 1} more already queued, and processes them. Items are handed to {@link #process} one at a time (see
+     * {@link #processItem}).
      */
     public void runCycle() {
         try {
             log.trace("runCycle: waiting for input items");
-            T obj = submitQueue.take();
+            T obj = mayWait ? takeWhenAllowed() : submitQueue.take();
             if (obj != null) {
                 log.trace("runCycle: got item, looking for more");
                 List<T> lst = new ArrayList<T>(plen);
@@ -291,11 +308,46 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
     }
 
     /**
+     * Whether items can be processed now. While not, they stay in the queue. Asked only when the constructor was told
+     * so, by any thread. Takes no lock, does not wait and logs nothing: the thread asks between its look at the queue
+     * and its park, and anything that parks there may use up a {@link #wakeUp}.
+     */
+    protected boolean canTake() {
+        return true;
+    }
+
+    /** Lets the thread ask {@link #canTake} again: called, from any thread, after its answer may have changed. */
+    protected final void wakeUp() {
+        LockSupport.unpark(thread);
+    }
+
+    private boolean mustWait() {
+        return mayWait && !canTake();
+    }
+
+    /**
+     * Waits until an item is there and may be processed, and only then takes it: also a thread that waits on an empty
+     * queue when {@link #canTake} becomes false leaves the next item in the queue.
+     */
+    private T takeWhenAllowed() throws InterruptedException {
+        while (submitQueue.peek() == null || !canTake()) {
+            if (Thread.interrupted()) {
+                throw new InterruptedException();
+            }
+            // Nothing may come between the look and the park: it could use up the permit of a wakeUp()
+            LockSupport.park(this);
+        }
+        // Returns at once, as nobody else takes items; not poll(), which drain() would not count
+        return submitQueue.take();
+    }
+
+    /**
      * Submits object to a queue.
      *
      * @param obj object to be submitted
      * @return true when the object was queued (or processed directly); false when the queue was full (on a platform
-     * thread: stayed full for 1 ms) or the submit failed: the object is lost and the caller counts it
+     * thread: stayed full for 1 ms, unless items have to wait) or the submit failed: the object is lost and the caller
+     * counts it
      */
     public boolean submit(T obj) {
 
@@ -318,15 +370,24 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
 
     /**
      * Puts an object into the submit queue. With the queue full, a platform thread waits up to 1 ms for room. A virtual
-     * thread never waits: on JDK 25 it may miss the wake-up of a later wait of its own (JDK-8369227).
+     * thread never waits: on JDK 25 it may miss the wake-up of a later wait of its own (JDK-8369227). Nor does any
+     * thread while items have to wait ({@link #canTake}), as no room is made then. Wakes up a thread that may wait.
      *
      * @return false when there was no room
      */
     protected final boolean enqueue(T obj) {
+        boolean queued = offer(obj);
+        if (queued && mayWait) {
+            wakeUp();
+        }
+        return queued;
+    }
+
+    private boolean offer(T obj) {
         if (submitQueue.offer(obj)) {
             return true;
         }
-        if (VirtualThreads.isCurrent()) {
+        if (VirtualThreads.isCurrent() || mustWait()) {
             return false;
         }
         try {
@@ -417,12 +478,12 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
 
     /**
      * Waits until every item queued before this call is processed and flushed. Returns at once when there is no
-     * running thread to do it.
+     * running thread to do it, or when items have to wait ({@link #canTake}), also when that begins during the call.
      */
     @Override
     public void drain(long timeoutMs) {
         Thread t = thread;
-        if (counts == null || t == null) {
+        if (counts == null || t == null || mustWait()) {
             return;
         }
         long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
@@ -431,7 +492,7 @@ public abstract class ZorkaAsyncThread<T> implements Runnable, ZorkaService, Zor
         pauseBetweenCycles(false);
         try {
             while (running.get() && t.isAlive() && counts.pending.get() > 0 && counts.processed.get() < target
-                    && System.nanoTime() - end < 0) {
+                    && !mustWait() && System.nanoTime() - end < 0) {
                 Thread.sleep(10);
             }
         } catch (InterruptedException e) {

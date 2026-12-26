@@ -184,7 +184,7 @@ public class TraceOutputErrorUnitTest {
 
         assertNewSessionAfterAnError(ltrace("First", "key"), bad, ltrace("Bad", BAD_KEY));
 
-        assertFalse("the failed Span may be stored", bad.getMarker().isUnsent());
+        assertFalse("the failed Span may be stored", bad.getMarker().isUnsent(TraceMarker.EXTERNAL));
     }
 
     @Test(timeout = 20000)

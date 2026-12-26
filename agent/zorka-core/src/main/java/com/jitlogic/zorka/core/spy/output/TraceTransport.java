@@ -43,6 +43,32 @@ public interface TraceTransport {
     Answer send(int kind, String sessionId, long traceId1, long traceId2, boolean reset,
                 byte[] body, int length, boolean sessionMayExpire);
 
+    /**
+     * Whether this transport cannot always take data. Constant for its life. When true, the records wait in the queue of
+     * the output while {@link #canTake} is false; when false, the output never asks it.
+     */
+    default boolean mayWait() {
+        return false;
+    }
+
+    /**
+     * Whether it can take data now. Called by any thread, also by the application's: cheap, never throws, takes no lock,
+     * does not wait and logs nothing (the output's thread asks right before it parks and could lose a wake-up). The
+     * answer may change before the following {@link #send}, which then has to say so.
+     */
+    default boolean canTake() {
+        return true;
+    }
+
+    /**
+     * Called once by each output, while it is created.
+     *
+     * @param wake to be run whenever the answer of {@link #canTake} may have changed, after the change is visible to other
+     *             threads; by any thread, and also before the output is started
+     */
+    default void onChange(Runnable wake) {
+    }
+
     enum Result {
         STORED,
         /** A new session has to be started and the record sent again. */

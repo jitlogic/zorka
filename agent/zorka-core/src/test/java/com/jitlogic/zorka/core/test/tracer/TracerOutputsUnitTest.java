@@ -194,6 +194,37 @@ public class TracerOutputsUnitTest {
         tracer.shutdown();
     }
 
+    /** The records of an output that cannot send now take no time from the others, and none at the end. */
+    @Test(timeout = 20000)
+    public void drainDoesNotWaitForAnOutputThatCannotSendNow() {
+        Tracer tracer = new LTracer(null, null, null);
+        SlowOutput<SymbolicRecord> slow = new SlowOutput<SymbolicRecord>(200);
+        ZorkaAsyncThread<SymbolicRecord> waiting = new ZorkaAsyncThread<SymbolicRecord>("drain-wait-test", 16, 1, true) {
+            @Override
+            protected boolean canTake() {
+                return false;
+            }
+
+            @Override
+            protected void process(List<SymbolicRecord> items) {
+            }
+        };
+        slow.start();
+        waiting.start();
+        tracer.addOutput(slow);
+        tracer.addOutput(waiting);
+        for (int i = 0; i < 3; i++) {
+            tracer.submit(new TraceRecord(null));
+        }
+
+        long ms = drainMillis(tracer, 10000);
+
+        assertEquals("the slow one has sent everything", 3, slow.sent.get());
+        assertEquals("the other still waits", 3, waiting.getSubmitQueue().size());
+        assertTrue(ms + " ms", ms < 5000);
+        tracer.shutdown();
+    }
+
     /** The Zipkin output only formats; what it formatted waits in its sender. */
     @Test(timeout = 20000)
     public void drainWaitsForTheSenderOfTheZipkinOutput() {
