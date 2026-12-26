@@ -4,6 +4,7 @@ import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.tracedata.DTraceContext;
 import com.jitlogic.zorka.common.tracedata.TraceRecord;
 import com.jitlogic.zorka.core.spy.TracerLib;
+import com.jitlogic.zorka.core.spy.ltracer.AsyncTable;
 import com.jitlogic.zorka.core.spy.ltracer.LTraceHandler;
 import com.jitlogic.zorka.core.spy.ltracer.LTracer;
 import com.jitlogic.zorka.instrument.test.support.InstrumentFixture;
@@ -11,9 +12,9 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -30,17 +31,13 @@ public class SpringRabbitConfirmUnitTest extends RabbitTestBase {
     static final String CONFIRMS = "messaging.rabbitmq.confirms";
     static final String RETURNS = "messaging.rabbitmq.returns";
     static final String SCENARIOS = "com.example.rabbitapp.RabbitConfirmScenarios";
+    private static final long MS = 1000000L;
 
-    private final Map<String, String> extraProps = new LinkedHashMap<String, String>();
     private boolean tracer = true;
 
     @Override
     protected InstrumentFixture.Builder fixture() {
-        InstrumentFixture.Builder b = super.fixture().tracer(tracer);
-        for (Map.Entry<String, String> e : extraProps.entrySet()) {
-            b = b.prop(e.getKey(), e.getValue());
-        }
-        return b;
+        return super.fixture().tracer(tracer);
     }
 
     @Before
@@ -198,16 +195,22 @@ public class SpringRabbitConfirmUnitTest extends RabbitTestBase {
 
     @Test
     public void aPendingConfirmNeverConfirmedExpiresWithoutSpanOrCount() throws Exception {
-        extraProps.put("tracer.async.timeout", "1");
-        restart();
+        // the test's own clock: on the real one a short timeout also expires the second confirm during its begin
+        AtomicLong clock = new AtomicLong();
+        AsyncTable table = new AsyncTable(10, 1000 * MS, clock::get);
+        ((LTracer) f.agent().getTracer()).setAsyncTable(table);
         long expired = AgentDiagnostics.get(AgentDiagnostics.ASYNC_EXPIRED);
         Map<String, Object> a = confirm("routingKey", "a", "outcome", "none");
         assertEquals(1, a.get("pending"));
-        Thread.sleep(20);
+        clock.addAndGet(1001 * MS);
         confirm("routingKey", "b", "outcome", "none");
 
         assertEquals("the next pending confirm swept the first", expired + 1,
             AgentDiagnostics.get(AgentDiagnostics.ASYNC_EXPIRED));
+        assertEquals("the second is still open", 1, table.size());
+        // reading it here keeps the first confirm reachable: a collected one leaves the table without expiring
+        Object channel = a.get("channel");
+        assertEquals(1, ((List<?>) channel.getClass().getMethod("pendingSeqs").invoke(channel)).size());
         assertTrue(spans("settle").isEmpty());
         assertTrue(series(CONFIRMS).isEmpty());
         assertEquals(2, spans("send").size());

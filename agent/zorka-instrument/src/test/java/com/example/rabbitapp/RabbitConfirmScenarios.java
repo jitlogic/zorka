@@ -43,7 +43,8 @@ public final class RabbitConfirmScenarios {
      *
      * @return {@code published}, {@code wire} (headers of the last publish), {@code callbacks} (confirm callback calls), {@code acks}, {@code nacks} and
      *     {@code returned} (from the futures and the correlation data), {@code returns} (returns the template got),
-     *     {@code thrown} (class name of what the publish threw), {@code pending} (confirms still pending)
+     *     {@code thrown} (class name of what the publish threw), {@code pending} (confirms still pending),
+     *     {@code channel} (the {@code PublisherCallbackChannelImpl}, which holds them)
      */
     public static Map<String, Object> confirm(Map<String, Object> opts) throws Exception {
         AMQConnection c = RabbitScenarios.connection();
@@ -136,6 +137,7 @@ public final class RabbitConfirmScenarios {
         r.put("returned", returned);
         r.put("returns", t.returns.size());
         r.put("pending", pcc.pendingSeqs().size());
+        r.put("channel", pcc);
         return r;
     }
 }
