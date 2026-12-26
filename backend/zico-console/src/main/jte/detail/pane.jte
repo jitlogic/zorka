@@ -14,7 +14,7 @@
         <div class="mu meta"><time datetime="${pane.head().iso()}" data-fmt="datetime">${pane.head().timeText()}</time> · duration <b>${pane.head().duration()}</b> · calls ${pane.head().calls()} · recorded ${pane.head().recs()} · errors ${pane.head().errors()}</div>
     </div>
     <div class="tabs" role="tablist">
-        @for(var t : pane.tabs())<a class="tab" role="tab" aria-selected="${t.selected() ? "true" : "false"}" href="${t.href()}" hx-get="${t.detail()}" hx-target="#detail" hx-push-url="${t.href()}">${t.label()}</a>@endfor
+        @for(var t : pane.tabs())<a class="tab" role="tab" aria-selected="${t.selected() ? "true" : "false"}" href="${t.href()}" hx-get="${t.detail()}" hx-target="#detail" hx-sync="#detail:replace" hx-push-url="${t.href()}">${t.label()}</a>@endfor
     </div>
     <div class="detail-body" role="tabpanel">
         @if(pane.bodyError() != null)<div class="err">${pane.bodyError()}</div>

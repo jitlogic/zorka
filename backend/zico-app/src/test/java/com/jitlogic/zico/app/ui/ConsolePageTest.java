@@ -21,6 +21,7 @@ import java.util.Set;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
+import org.jsoup.select.Elements;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -89,6 +90,16 @@ class ConsolePageTest {
         Element tr = doc.selectFirst("tr[data-sel=" + sel + "]");
         assertThat(tr).as("row %s", sel).isNotNull();
         return tr;
+    }
+
+    /**
+     * Holds the elements that request the detail pane, and only them, to abort an older request for it, so that its late
+     * answer does not replace the newer one.
+     */
+    static void assertDetailRequestsReplaceEachOther(Document doc) {
+        Elements sync = doc.select("[hx-sync]");
+        assertThat(sync).containsExactlyElementsOf(doc.select("[hx-target=#detail]"));
+        assertThat(sync.eachAttr("hx-sync")).containsOnly("#detail:replace");
     }
 
     // --- shell
@@ -499,6 +510,18 @@ class ConsolePageTest {
             assertThat(t.text()).matches("\\d\\d:\\d\\d:\\d\\d\\.\\d{3}");
         }
         assertThat(times.get(0).attr("datetime")).isEqualTo("2026-12-17T11:00:04.000Z");
+    }
+
+    @Test
+    void everyRequestOfARowForTheDetailPaneReplacesTheOlderOne() throws Exception {
+        Document first = page("/");
+        Document next = rows("/ui/spans?offset=" + PAGE_SIZE);
+
+        for (Document doc : List.of(first, next)) {
+            assertDetailRequestsReplaceEachOther(doc);
+            assertThat(doc.select("tr[data-sel][hx-sync]")).isNotEmpty();
+        }
+        assertThat(first.select("a.trace-link[hx-sync]")).hasSize(1);
     }
 
     // --- metrics

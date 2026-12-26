@@ -445,6 +445,18 @@ class DetailControllerTest {
         assertThat(doc.select(".trace-rows .trow")).hasSize(1);
     }
 
+    @Test
+    void everyRequestOfATabForTheDetailPaneReplacesTheOlderOne() throws Exception {
+        for (String tab : List.of("span", "tree", "stats", "trace")) {
+            Document doc = pane(url(DemoData.DIST_TRACE, DIST_ROOT, "tab=" + tab));
+
+            ConsolePageTest.assertDetailRequestsReplaceEachOther(doc);
+            assertThat(doc.select("a.tab[hx-sync]")).as(tab).hasSize(4);
+            assertThat(doc.select("table.stats thead a[hx-sync]")).as(tab).hasSize(tab.equals("stats") ? 4 : 0);
+            assertThat(doc.select("a.trow[hx-sync]")).as(tab).hasSize(tab.equals("trace") ? 3 : 0);
+        }
+    }
+
     // --- not found, malformed
 
     @Test
