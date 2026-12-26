@@ -254,6 +254,22 @@ public class ModuleContextUnitTest extends ZorkaFixture {
     }
 
     @Test
+    public void agentAttrsHoldNothingOfZorkaAgentKeys() {
+        configProperties.setProperty("agent.attrs.local.service", "shop");
+        configProperties.setProperty("zorka.agent.region", "x");
+        agentInstance.getModuleManager().start();
+        Map<String, String> attrs = context("c").agentAttrs();
+        String[] pidHost = ManagementFactory.getRuntimeMXBean().getName().split("@");
+        Map<String, String> expected = new HashMap<String, String>();
+        expected.put("env", "test");
+        expected.put("dc.name", "dc1");
+        expected.put("local.service", "shop");
+        expected.put("process.pid", pidHost[0]);
+        expected.put("host.name", pidHost[1]);
+        assertEquals(expected, attrs);
+    }
+
+    @Test
     public void contextGivesAgentLibrariesAndInstance() {
         ModuleContextImpl ctx = context("c");
         assertEquals("c", ctx.moduleId());

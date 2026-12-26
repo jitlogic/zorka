@@ -319,10 +319,6 @@ public class ZorkaConfig {
         properties.setProperty(key, ""+val);
     }
 
-    public void writeCfg(String key, Object val) {
-        properties.setProperty(key, ""+val);
-    }
-
     public static int parseInt(String val, Integer defVal, String msg) {
         if (val != null && val.matches("\\d+")) {
             try {

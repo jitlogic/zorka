@@ -105,7 +105,6 @@ public class ZorkaFixture extends CommonFixture {
 
         // Configure and spawn agent instance ...
 
-        AgentConfig.persistent = false;
 
 
         taskScheduler = TestTaskScheduler.instance();

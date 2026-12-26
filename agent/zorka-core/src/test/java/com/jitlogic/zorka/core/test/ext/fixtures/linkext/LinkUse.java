@@ -4,6 +4,6 @@ package com.jitlogic.zorka.core.test.ext.fixtures.linkext;
 public class LinkUse {
 
     public static Object touch() {
-        return com.jitlogic.zorka.core.AgentConfig.persistent;
+        return com.jitlogic.zorka.core.spy.SpyClassLookup.INSTANCE;
     }
 }

@@ -197,7 +197,6 @@ public final class InstrumentFixture implements AutoCloseable {
     private InstrumentFixture(File home, Properties props, List<ModuleCatalog> catalogs,
                               Map<String, ModuleCatalog> extensions, Instrumentation instrumentation) {
         this.home = home;
-        AgentConfig.persistent = false;
         SpyClassLookup.INSTANCE = new SpyClassLookup();
         this.configErrorsBefore = AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS);
         this.spyErrorsBefore = AgentDiagnostics.get(AgentDiagnostics.SPY_ERRORS);

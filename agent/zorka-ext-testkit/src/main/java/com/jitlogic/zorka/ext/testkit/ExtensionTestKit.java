@@ -171,7 +171,6 @@ public final class ExtensionTestKit implements AutoCloseable {
                 props.setProperty(k, config.getProperty(k));
             }
 
-            AgentConfig.persistent = false;
             SpyClassLookup.INSTANCE = new SpyClassLookup();
             agent = new AgentInstance(new AgentConfig(props), new NoRetransformer(), Collections.<ModuleCatalog>emptyList());
             if (catalog != null) {

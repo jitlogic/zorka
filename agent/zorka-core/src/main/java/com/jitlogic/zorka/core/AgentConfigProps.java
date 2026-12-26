@@ -148,9 +148,6 @@ public class AgentConfigProps {
     public static final String TRACER_TYPE_LOCAL = "local";
     public static final String TRACER_TYPE_STREAMING = "streaming";
 
-    /** Prefix for all zorka agent prefixes. */
-    public static final String ZORKA_AGENT_PROP = "zorka.agent";
-
     /** Diagnostic data mbean object name. */
     public static final String ZORKA_DIAGNOSTICS_MBEAN = "zorka.diagnostics.mbean";
 

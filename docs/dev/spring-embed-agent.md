@@ -233,11 +233,11 @@ its own Extension Module against `zorka-api` needs that jar with scope `provided
 
 | Removed | Check that nothing else uses it |
 |---|---|
-| `AgentConfig.writeCfg`, `ZorkaConfig.writeCfg` | no caller in `agent`, `shared`, `backend` (searched). Not part of `zorka-api` |
-| `AgentConfig.persistent`, `setPersistent` | read only by `writeCfg`. Written by three test helpers (`InstrumentFixture`, `ZorkaFixture`, `ExtensionTestKit`), which drop the line; the fixture `LinkUse` of the Policy Check test reads it only as an example of a forbidden link and gets another member of `zorka-core` |
-| `AgentConfig.agentAttrs`, `getAgentAttrs`, `AgentConfigProps.ZORKA_AGENT_PROP` (the open map `zorka.agent.*`) | the getter has no caller. The attributes on traces come from `agent.attrs.*` (`ModuleRegistry.buildAgentAttrs`) |
+| `AgentConfig.writeCfg`, `ZorkaConfig.writeCfg` | removed. There was no caller in `agent`, `shared`, `backend` (searched). Not part of `zorka-api` |
+| `AgentConfig.persistent`, `setPersistent` | removed. It was read only by `writeCfg`. Three test helpers (`InstrumentFixture`, `ZorkaFixture`, `ExtensionTestKit`) had written it and dropped the line. The fixture `LinkUse` of the Policy Check test read it only as an example of a forbidden link; it now reads `SpyClassLookup.INSTANCE`, a static field that is not final, since a constant such as `DEFAULT_CONF_PATH` would be copied by the compiler and no link would remain |
+| `AgentConfig.agentAttrs`, `getAgentAttrs`, `AgentConfigProps.ZORKA_AGENT_PROP` (the open map `zorka.agent.*`) | removed. The getter had no caller. The attributes on traces come from `agent.attrs.*` (`ModuleRegistry.buildAgentAttrs`) |
 
-The third row is in the way: an open map `zorka.agent.` would turn `zorka.agent.attrs.local.service` into the wrong key. The
+The third row was in the way: were the open map `zorka.agent.` still there, it would turn `zorka.agent.attrs.local.service` into the wrong key. The
 compiler proves each removal, and the unchanged suites of `zorka-e2e` prove the behavior. Keys of the bundled `zorka.properties`
 that no code reads (`zorka.log.size`, `.num`, `.trace`, `.fname`, `zorka.syslog*`, `syslog`, `spy.debug`) are not removed: that
 file stays unchanged.

@@ -29,8 +29,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
 import java.util.*;
 
 import static com.jitlogic.zorka.core.AgentConfigProps.*;
@@ -42,11 +40,7 @@ public class AgentConfig extends ZorkaConfig {
     public final static String DEFAULT_CONF_PATH = "/com/jitlogic/zorka/core/zorka.properties";
 
 
-    public static boolean persistent = true;
-
     private String agentHome;
-
-    private Map<String,String> agentAttrs = null;
 
     public AgentConfig(String home) {
         this.agentHome = home;
@@ -82,12 +76,6 @@ public class AgentConfig extends ZorkaConfig {
         if (!properties.containsKey(ZORKA_LOG_DIR_PROP)) {
             properties.put(ZORKA_LOG_DIR_PROP, ZorkaUtil.path(homeDir, ZORKA_LOG_DIR_DVAL));
         }
-
-        agentAttrs = mapCfg(ZORKA_AGENT_PROP, "host", stringCfg(ZORKA_HOSTNAME_PROP, System.getenv("HOSTNAME")));
-    }
-
-    public Map<String,String> getAgentAttrs() {
-        return Collections.unmodifiableMap(agentAttrs);
     }
 
     /**
@@ -183,32 +171,6 @@ public class AgentConfig extends ZorkaConfig {
         if (oldTrapper instanceof ZorkaService) {
             ((ZorkaService)oldTrapper).shutdown();
         }
-    }
-
-    public void writeCfg(String key, Object val) {
-        super.writeCfg(key, val);
-        if (persistent) {
-            FileOutputStream fos = null;
-            try {
-                fos = new FileOutputStream(new File(agentHome, "zorka.properties"), true);
-                String s = "\n" + key + " = " + val + "\n";
-                fos.write(s.getBytes());
-            } catch (IOException e) {
-                log.error("I/O error when updating zorka.properties file.");
-            } finally {
-                if (fos != null) {
-                    try {
-                        fos.close();
-                    } catch (IOException e) {
-                        log.error("Error closing zorka.properties.", e);
-                    }
-                }
-            }
-        }
-    }
-
-    public static void setPersistent(boolean persistent) {
-        AgentConfig.persistent = persistent;
     }
 
     @Override
