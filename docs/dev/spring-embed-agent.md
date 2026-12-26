@@ -126,7 +126,7 @@ What both Agents do, and where the single copy lives:
 | HTTP to zico | `HttpTraceTransport`, `zorka-core` | – | – | both Agents can send to an external zico; the Streaming Tracer's output uses it too |
 | Agent threads | `AgentThreadFactory`, `zorka-common` | constructs directly | constructs on `ZORKA-starter` or `ZORKA-threads` | § 3, Removal and leaks |
 | Build: shade settings, removal of an old jar, check of the entry count and of the instrumentation classes, Failsafe settings | `pluginManagement` of `agent/pom.xml`: executions without goals, so they run only in a module that names them and adds the goals | manifest | – | both jars are made and checked alike |
-| Tests of the packaged jar: scan, content, slf4j isolation, forked JVM | test classes of `zorka-agent`, given to `zorka-embedded` as its test jar | premain smoke test | start with the test launcher; until there is one, slf4j isolation puts the jar on the bootstrap path with `-Xbootclasspath/a` and starts nothing | they take the jar from the property `agent.jar` |
+| Tests of the packaged jar: scan, content, slf4j isolation, forked JVM | test classes of `zorka-agent`, given to `zorka-embedded` as its test jar | premain smoke test | start with the test launcher | they take the jar from the property `agent.jar` |
 
 The application's side has the same rule among its own artifacts and towards the Runtime:
 

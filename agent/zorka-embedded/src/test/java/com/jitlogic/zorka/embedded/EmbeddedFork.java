@@ -60,11 +60,14 @@ final class EmbeddedFork {
         final List<String> files;
         /** Command and output, for messages of failures. */
         final String diag;
+        /** The fork as it ended. */
+        final AgentFork.Result result;
 
-        private Run(List<String> lines, List<String> files, String diag) {
+        private Run(List<String> lines, List<String> files, AgentFork.Result result) {
             this.lines = lines;
             this.files = files;
-            this.diag = diag;
+            this.diag = result.diag;
+            this.result = result;
         }
 
         /** @return the lines that the application did not print */
@@ -118,6 +121,11 @@ final class EmbeddedFork {
         this.dir = AgentFork.newDir("embedded-fork", name);
         this.main = main;
         settings.setProperty(TestLauncher.RUNTIME, AgentFork.agentJar().getPath());
+    }
+
+    /** The directory of the run. */
+    Path dir() {
+        return dir;
     }
 
     /** A {@code zorka.*} property of the start request. */
@@ -208,7 +216,7 @@ final class EmbeddedFork {
                 found.filter(p -> !p.equals(d)).forEach(p -> files.add(dir.relativize(p).toString()));
             }
         }
-        return new Run(lines, files, r.diag);
+        return new Run(lines, files, r);
     }
 
     /** The launcher, and for the Agent's slf4j, which asks the system loader, the name of its provider. */

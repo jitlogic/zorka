@@ -25,9 +25,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -61,14 +60,22 @@ public class Slf4jIsolationIT {
         return AgentFork.newHome("slf4j-isolation", name, "zabbix = no\n");
     }
 
-    /** Starts the JVM with the jar under test; {@code args}: JVM options, class path, main class and its arguments. */
-    protected AgentFork.Result start(Path home, List<String> args) throws Exception {
+    /**
+     * Starts the JVM with the jar under test. It runs {@link Slf4jIsolationApp}, or a class that calls it with the same
+     * argument.
+     *
+     * @param jvmOptions those of the case and the Logback configuration
+     * @param classpath  the application's classes and its own slf4j and Logback
+     * @param marker     the argument of the application
+     */
+    protected AgentFork.Result start(Path home, List<String> jvmOptions, List<String> classpath, String marker)
+            throws Exception {
+        List<String> args = new ArrayList<String>(jvmOptions);
+        args.add("-cp");
+        args.add(String.join(File.pathSeparator, classpath));
+        args.add(Slf4jIsolationApp.class.getName());
+        args.add(marker);
         return AgentFork.run(home, args);
-    }
-
-    /** The main class of the forked JVM: {@link Slf4jIsolationApp}, or one that calls it with the same arguments. */
-    protected Class<?> mainClass() {
-        return Slf4jIsolationApp.class;
     }
 
     /** Fails if the agent's slf4j is not there: the run would otherwise pass without it. */
@@ -92,16 +99,9 @@ public class Slf4jIsolationIT {
             Files.copy(is, config);
         }
 
-        List<String> args = new ArrayList<String>();
-        for (String o : jvmOptions) {
-            args.add(o);
-        }
-        args.add("-Dlogback.configurationFile=" + config);
-        args.add("-cp");
-        args.add(appClasspath());
-        args.add(mainClass().getName());
-        args.add(marker);
-        AgentFork.Result r = start(home, args);
+        List<String> options = new ArrayList<String>(Arrays.asList(jvmOptions));
+        options.add("-Dlogback.configurationFile=" + config);
+        AgentFork.Result r = start(home, options, appClasspath(), marker);
         String diag = r.diag;
 
         assertTrue("JVM did not exit within 120 s\n" + diag, r.finished);
@@ -118,9 +118,8 @@ public class Slf4jIsolationIT {
     }
 
     /** The application's classes and its own slf4j and Logback; no Zorka, so only the agent jar brings that. */
-    private String appClasspath() throws Exception {
-        Set<String> cp = new LinkedHashSet<String>();
-        cp.add(codeSource(mainClass()));
+    private List<String> appClasspath() throws Exception {
+        List<String> cp = new ArrayList<String>();
         cp.add(codeSource(Slf4jIsolationApp.class));
         for (String prop : new String[] {"slf4j.api.jar", "logback.classic.jar", "logback.core.jar"}) {
             String path = System.getProperty(prop);
@@ -128,7 +127,7 @@ public class Slf4jIsolationIT {
             assertTrue(prop + " not found: " + path, new File(path).isFile());
             cp.add(path);
         }
-        return String.join(File.pathSeparator, cp);
+        return cp;
     }
 
     private static String codeSource(Class<?> type) throws Exception {
