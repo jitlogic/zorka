@@ -1,5 +1,6 @@
 package com.jitlogic.zico.app;
 
+import com.jitlogic.zico.console.DemoData;
 import org.springframework.boot.SpringApplication;
 
 /**

@@ -58,7 +58,7 @@ class ExternalUrlsTest {
     void assetLinksCollectsSameOriginTargetsOfScriptLinkAndImg() {
         String html = """
                 <link rel="stylesheet" href="/css/zico.css">
-                <script src='/webjars/htmx.org/dist/htmx.min.js' defer></script>
+                <script src='/zico/js/htmx.min.js' defer></script>
                 <img alt="x" src="img/logo.svg">
                 <a href="/not-an-asset">x</a>
                 <script src="https://cdn.example.com/x.js"></script>
@@ -66,7 +66,7 @@ class ExternalUrlsTest {
                 """;
 
         assertThat(ExternalUrls.assetLinks(html))
-                .containsExactly("/css/zico.css", "/webjars/htmx.org/dist/htmx.min.js", "img/logo.svg");
+                .containsExactly("/css/zico.css", "/zico/js/htmx.min.js", "img/logo.svg");
     }
 
     @Test

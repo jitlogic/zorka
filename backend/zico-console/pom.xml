@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.jitlogic.zorka</groupId>
+        <artifactId>zorka-backend-parent</artifactId>
+        <version>3.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>zico-console</artifactId>
+    <name>zico-console</name>
+    <description>The web console without Spring or the servlet API: requests in, responses out.</description>
+
+    <properties>
+        <maven.compiler.release>17</maven.compiler.release>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.jitlogic.zorka</groupId>
+            <artifactId>zico-collector</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>gg.jte</groupId>
+            <artifactId>jte-runtime</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.jitlogic.zorka</groupId>
+            <artifactId>zico-testkit</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <!-- RawDumpReplay for DemoData -->
+            <groupId>com.jitlogic.zorka</groupId>
+            <artifactId>zico-collector</artifactId>
+            <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- Main classes are on 17; the tests use zico-testkit, which is on java.version. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <testRelease>${java.version}</testRelease>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>gg.jte</groupId>
+                <artifactId>jte-maven-plugin</artifactId>
+                <version>${jte.version}</version>
+                <configuration>
+                    <sourceDirectory>${project.basedir}/src/main/jte</sourceDirectory>
+                    <contentType>Html</contentType>
+                    <!-- not jte's default package: zico-app has templates of its own there -->
+                    <packageName>com.jitlogic.zico.console.tpl</packageName>
+                </configuration>
+                <executions>
+                    <execution>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>generate</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- htmx.min.js and its licence, copied from the webjar: it is no dependency of the module. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>${dependency.plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>unpack-htmx</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>unpack</goal>
+                        </goals>
+                        <configuration>
+                            <!-- else the plugin's marker files skip the copy when only target/classes is gone -->
+                            <overWriteReleases>true</overWriteReleases>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>org.webjars.npm</groupId>
+                                    <artifactId>htmx.org</artifactId>
+                                    <version>${htmx.version}</version>
+                                    <includes>**/dist/htmx.min.js</includes>
+                                    <outputDirectory>${project.build.outputDirectory}/com/jitlogic/zico/console/static/js</outputDirectory>
+                                    <fileMappers>
+                                        <org.codehaus.plexus.components.io.filemappers.FlattenFileMapper/>
+                                    </fileMappers>
+                                </artifactItem>
+                                <artifactItem>
+                                    <groupId>org.webjars.npm</groupId>
+                                    <artifactId>htmx.org</artifactId>
+                                    <version>${htmx.version}</version>
+                                    <includes>**/LICENSE</includes>
+                                    <outputDirectory>${project.build.outputDirectory}/META-INF/licenses/htmx.org</outputDirectory>
+                                    <fileMappers>
+                                        <org.codehaus.plexus.components.io.filemappers.FlattenFileMapper/>
+                                    </fileMappers>
+                                </artifactItem>
+                            </artifactItems>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <!-- Beside ban-spring: the console runs beside any servlet API and any JSON library, or none. -->
+                    <execution>
+                        <id>ban-web-json</id>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <bannedDependencies>
+                                    <excludes>
+                                        <exclude>jakarta.servlet*</exclude>
+                                        <exclude>javax.servlet*</exclude>
+                                        <!-- zico-testkit brings Jackson for tests -->
+                                        <exclude>com.fasterxml.jackson*:*:*:*:compile</exclude>
+                                        <exclude>com.fasterxml.jackson*:*:*:*:provided</exclude>
+                                        <exclude>com.fasterxml.jackson*:*:*:*:runtime</exclude>
+                                        <exclude>tools.jackson*:*:*:*:compile</exclude>
+                                        <exclude>tools.jackson*:*:*:*:provided</exclude>
+                                        <exclude>tools.jackson*:*:*:*:runtime</exclude>
+                                        <exclude>com.google.code.gson*:*:*:*:compile</exclude>
+                                        <exclude>com.google.code.gson*:*:*:*:provided</exclude>
+                                        <exclude>com.google.code.gson*:*:*:*:runtime</exclude>
+                                    </excludes>
+                                    <searchTransitive>true</searchTransitive>
+                                    <message>zico-console: servlet APIs are banned, and JSON libraries outside tests.</message>
+                                </bannedDependencies>
+                            </rules>
+                            <fail>true</fail>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- zico-app uses DemoData in its tests. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>test-jar</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -9,6 +9,7 @@ import java.util.Set;
 import com.jitlogic.zico.app.security.TestUsers;
 import com.jitlogic.zico.app.security.UiSession;
 import com.jitlogic.zico.collector.Span;
+import com.jitlogic.zico.console.DemoData;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Import;

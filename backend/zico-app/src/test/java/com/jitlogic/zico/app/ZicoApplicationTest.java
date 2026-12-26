@@ -52,8 +52,8 @@ class ZicoApplicationTest {
     }
 
     @Test
-    void htmxIsServedFromTheWebjarWithoutVersionInThePath() throws Exception {
-        HttpResponse<String> response = get("/webjars/htmx.org/dist/htmx.min.js");
+    void htmxIsServedFromTheJar() throws Exception {
+        HttpResponse<String> response = get("/zico/js/htmx.min.js");
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).isNotEmpty();
@@ -71,6 +71,6 @@ class ZicoApplicationTest {
                 .contains("<html lang=\"en\">")
                 .contains("<title>Traces · zico</title>")
                 .contains("<link rel=\"stylesheet\" href=\"/css/zico.css\">")
-                .contains("<script src=\"/webjars/htmx.org/dist/htmx.min.js\" defer>");
+                .contains("<script src=\"/zico/js/htmx.min.js\" defer>");
     }
 }

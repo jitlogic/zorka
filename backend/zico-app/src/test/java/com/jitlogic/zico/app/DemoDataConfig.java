@@ -1,6 +1,7 @@
 package com.jitlogic.zico.app;
 
 import com.jitlogic.zico.collector.AgentSessions;
+import com.jitlogic.zico.console.DemoData;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 

@@ -1,9 +1,9 @@
 package com.jitlogic.zico.app.api;
 
-import com.jitlogic.zico.app.web.SpanQueryParams;
-import com.jitlogic.zico.app.web.UiProperties;
 import com.jitlogic.zico.app.web.UserTimer;
 import com.jitlogic.zico.collector.TraceStore;
+import com.jitlogic.zico.console.SpanQueryParams;
+import com.jitlogic.zico.console.UiSettings;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,10 +23,10 @@ class StoreApiController {
     static final int MAX_VALUES_LIMIT = 10_000;
 
     private final TraceStore store;
-    private final UiProperties ui;
+    private final UiSettings ui;
     private final UserTimer timer;
 
-    StoreApiController(TraceStore store, UiProperties ui, UserTimer timer) {
+    StoreApiController(TraceStore store, UiSettings ui, UserTimer timer) {
         this.store = store;
         this.ui = ui;
         this.timer = timer;

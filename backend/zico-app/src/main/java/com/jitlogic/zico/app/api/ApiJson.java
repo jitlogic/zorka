@@ -1,10 +1,10 @@
 package com.jitlogic.zico.app.api;
 
-import com.jitlogic.zico.app.web.SpanView;
-import com.jitlogic.zico.app.web.SpanViews;
 import com.jitlogic.zico.collector.ExceptionInfo;
 import com.jitlogic.zico.collector.extract.MethodCall;
 import com.jitlogic.zico.collector.extract.MethodStats;
+import com.jitlogic.zico.console.SpanView;
+import com.jitlogic.zico.console.SpanViews;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;

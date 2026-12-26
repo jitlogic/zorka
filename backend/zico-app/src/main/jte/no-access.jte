@@ -1,7 +1,6 @@
 @import org.springframework.security.web.csrf.CsrfToken
 @param String name
 @param CsrfToken csrf
-@template.layout(title = "No access", content = @`
 <main class="login">
     <h1>No access</h1>
     @if(name != null)
@@ -16,4 +15,3 @@
         <p><a href="/">Sign in</a></p>
     @endif
 </main>
-`)

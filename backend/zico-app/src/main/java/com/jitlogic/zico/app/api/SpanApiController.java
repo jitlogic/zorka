@@ -1,10 +1,5 @@
 package com.jitlogic.zico.app.api;
 
-import com.jitlogic.zico.app.web.SpanQueryParams;
-import com.jitlogic.zico.app.web.SpanView;
-import com.jitlogic.zico.app.web.SpanViews;
-import com.jitlogic.zico.app.web.TraceSpans;
-import com.jitlogic.zico.app.web.UiProperties;
 import com.jitlogic.zico.app.web.UserTimer;
 import com.jitlogic.zico.collector.Span;
 import com.jitlogic.zico.collector.SpanPage;
@@ -14,6 +9,11 @@ import com.jitlogic.zico.collector.extract.CallTrees;
 import com.jitlogic.zico.collector.extract.MethodStats;
 import com.jitlogic.zico.collector.extract.SpanNode;
 import com.jitlogic.zico.collector.extract.SpanTrees;
+import com.jitlogic.zico.console.SpanQueryParams;
+import com.jitlogic.zico.console.SpanView;
+import com.jitlogic.zico.console.SpanViews;
+import com.jitlogic.zico.console.TraceSpans;
+import com.jitlogic.zico.console.UiSettings;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -33,11 +33,11 @@ class SpanApiController {
 
     private final TraceStore store;
     private final SpanViews views;
-    private final UiProperties ui;
+    private final UiSettings ui;
     private final UserTimer timer;
     private final Clock clock;
 
-    SpanApiController(TraceStore store, SpanViews views, UiProperties ui, UserTimer timer, Clock clock) {
+    SpanApiController(TraceStore store, SpanViews views, UiSettings ui, UserTimer timer, Clock clock) {
         this.store = store;
         this.views = views;
         this.ui = ui;

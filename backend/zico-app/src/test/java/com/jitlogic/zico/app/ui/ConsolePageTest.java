@@ -5,13 +5,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
-import com.jitlogic.zico.app.DemoData;
 import com.jitlogic.zico.app.DemoDataConfig;
 import com.jitlogic.zico.app.security.TestUsers;
-import com.jitlogic.zico.app.web.QueryStrings;
-import com.jitlogic.zico.app.web.SpanQueryParams;
 import com.jitlogic.zico.collector.AgentSessions;
 import com.jitlogic.zico.collector.Span;
+import com.jitlogic.zico.console.DemoData;
+import com.jitlogic.zico.console.QueryStrings;
+import com.jitlogic.zico.console.SpanQueryParams;
 import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;

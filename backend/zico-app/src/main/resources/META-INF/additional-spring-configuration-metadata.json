@@ -1,0 +1,50 @@
+{
+  "groups": [
+    {
+      "name": "zico.ui",
+      "type": "com.jitlogic.zico.console.UiSettings",
+      "description": "Settings of the console, also served by /api/config/ui."
+    }
+  ],
+  "properties": [
+    {
+      "name": "zico.ui.page-size",
+      "type": "java.lang.Integer",
+      "sourceType": "com.jitlogic.zico.console.UiSettings",
+      "description": "Spans per page of the Trace list and default limit of /api/spans (1-1000).",
+      "defaultValue": 50
+    },
+    {
+      "name": "zico.ui.filter-defs",
+      "type": "java.util.List<com.jitlogic.zico.console.UiSettings$FilterDef>",
+      "sourceType": "com.jitlogic.zico.console.UiSettings",
+      "description": "Console filter menus, one per attribute, in this order; a configured list replaces the default (component, local.service).",
+      "defaultValue": [
+        {"attr": "component", "description": "Component"},
+        {"attr": "local.service", "description": "Service"}
+      ]
+    },
+    {
+      "name": "zico.ui.trace-types",
+      "type": "java.util.Map<java.lang.String,com.jitlogic.zico.console.UiSettings$TraceType>",
+      "sourceType": "com.jitlogic.zico.console.UiSettings",
+      "description": "Trace Types by name: a Span whose attribute component equals component is described by the first attribute of render that it has and shown with icon. Entries merge with the 14 built-in ones (http, db, messaging, rpc, graphql, websocket, job, async, integration, mail, startup, spring, breaker, app) field by field; a configured render replaces the whole list. The built-in lists other than that of app end in app.operation.",
+      "defaultValue": {
+        "http": {"component": "http", "render": ["url.path", "url.full", "app.operation"], "icon": "http"},
+        "db": {"component": "db", "render": ["db.query.text", "db.operation.name", "code.function.name", "app.operation"], "icon": "db"},
+        "messaging": {"component": "messaging", "render": ["messaging.destination.name", "messaging.operation.name", "app.operation"], "icon": "messaging"},
+        "rpc": {"component": "rpc", "render": ["rpc.method", "rpc.service", "app.operation"], "icon": "rpc"},
+        "graphql": {"component": "graphql", "render": ["graphql.operation.name", "graphql.operation.type", "app.operation"], "icon": "graphql"},
+        "websocket": {"component": "websocket", "render": ["url.path", "messaging.destination.name", "app.operation"], "icon": "websocket"},
+        "job": {"component": "job", "render": ["job.step.name", "job.name", "app.operation"], "icon": "job"},
+        "async": {"component": "async", "render": ["code.function.name", "app.operation"], "icon": "async"},
+        "integration": {"component": "integration", "render": ["integration.endpoint", "integration.route", "app.operation"], "icon": "integration"},
+        "mail": {"component": "mail", "render": ["mail.operation", "app.operation"], "icon": "mail"},
+        "startup": {"component": "startup", "render": ["service.name", "app.operation"], "icon": "startup"},
+        "spring": {"component": "spring", "render": ["code.function.name", "app.operation"], "icon": "spring"},
+        "breaker": {"component": "breaker", "render": ["breaker.name", "app.operation"], "icon": "breaker"},
+        "app": {"component": "app", "render": ["app.operation", "code.function.name"], "icon": "app"}
+      }
+    }
+  ]
+}

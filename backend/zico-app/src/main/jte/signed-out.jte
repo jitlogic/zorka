@@ -1,5 +1,4 @@
 @param boolean error = false
-@template.layout(title = error ? "Sign-in failed" : "Signed out", content = @`
 <main class="login">
     @if(error)
         <h1>Sign-in failed</h1>
@@ -10,4 +9,3 @@
     @endif
     <p><a href="/">Sign in again</a></p>
 </main>
-`)

@@ -9,10 +9,10 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-import com.jitlogic.zico.app.DemoData;
 import com.jitlogic.zico.app.security.TestUsers;
 import com.jitlogic.zico.collector.AgentSessions;
 import com.jitlogic.zico.collector.Span;
+import com.jitlogic.zico.console.DemoData;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;

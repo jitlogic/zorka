@@ -20,6 +20,7 @@
         <module>zico-store-elastic</module>
         <module>zico-store-files</module>
         <module>zico-testkit</module>
+        <module>zico-console</module>
         <module>zico-app</module>
     </modules>
 
@@ -36,6 +37,7 @@
         <jol.version>0.17</jol.version>
         <mock-oauth2-server.version>8.1.0</mock-oauth2-server.version>
         <jsoup.version>1.23.2</jsoup.version>
+        <dependency.plugin.version>3.8.1</dependency.plugin.version>
     </properties>
 
     <dependencyManagement>
@@ -75,13 +77,13 @@
             </dependency>
             <dependency>
                 <groupId>gg.jte</groupId>
-                <artifactId>jte-spring-boot-starter-4</artifactId>
+                <artifactId>jte-runtime</artifactId>
                 <version>${jte.version}</version>
             </dependency>
             <dependency>
-                <groupId>org.webjars.npm</groupId>
-                <artifactId>htmx.org</artifactId>
-                <version>${htmx.version}</version>
+                <groupId>gg.jte</groupId>
+                <artifactId>jte-spring-boot-starter-4</artifactId>
+                <version>${jte.version}</version>
             </dependency>
             <dependency>
                 <groupId>no.nav.security</groupId>
@@ -96,6 +98,17 @@
             <dependency>
                 <groupId>com.jitlogic.zorka</groupId>
                 <artifactId>zico-collector</artifactId>
+                <version>${project.version}</version>
+                <type>test-jar</type>
+            </dependency>
+            <dependency>
+                <groupId>com.jitlogic.zorka</groupId>
+                <artifactId>zico-console</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.jitlogic.zorka</groupId>
+                <artifactId>zico-console</artifactId>
                 <version>${project.version}</version>
                 <type>test-jar</type>
             </dependency>

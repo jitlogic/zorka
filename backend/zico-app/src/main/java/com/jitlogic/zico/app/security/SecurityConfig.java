@@ -33,7 +33,7 @@ public class SecurityConfig {
     /** UI paths open to everyone, besides {@link UiLogin#publicPaths()}. */
     static final String[] UI_PUBLIC = {
         "/actuator/health", "/actuator/health/**", "/actuator/prometheus", "/error",
-        "/webjars/**", "/css/**", "/js/**", "/favicon.ico"
+        "/zico/js/htmx.min.js", "/css/**", "/js/**", "/favicon.ico"
     };
 
     @Bean

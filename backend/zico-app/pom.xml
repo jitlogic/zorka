@@ -21,6 +21,10 @@
         </dependency>
         <dependency>
             <groupId>com.jitlogic.zorka</groupId>
+            <artifactId>zico-console</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.jitlogic.zorka</groupId>
             <artifactId>zico-store-elastic</artifactId>
         </dependency>
         <dependency>
@@ -62,20 +66,18 @@
             <groupId>gg.jte</groupId>
             <artifactId>jte-spring-boot-starter-4</artifactId>
         </dependency>
-        <dependency>
-            <groupId>org.webjars.npm</groupId>
-            <artifactId>htmx.org</artifactId>
-        </dependency>
-        <dependency>
-            <!-- resolves the version-less /webjars/htmx.org/dist/htmx.min.js -->
-            <groupId>org.webjars</groupId>
-            <artifactId>webjars-locator-lite</artifactId>
-        </dependency>
 
         <dependency>
             <!-- RawDumpReplay for the shared DemoData test set -->
             <groupId>com.jitlogic.zorka</groupId>
             <artifactId>zico-collector</artifactId>
+            <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <!-- DemoData, the shared test set of the console and the JSON API -->
+            <groupId>com.jitlogic.zorka</groupId>
+            <artifactId>zico-console</artifactId>
             <type>test-jar</type>
             <scope>test</scope>
         </dependency>

@@ -1,6 +1,6 @@
 package com.jitlogic.zico.app.api;
 
-import com.jitlogic.zico.app.web.InvalidQueryParamException;
+import com.jitlogic.zico.console.InvalidQueryParamException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;

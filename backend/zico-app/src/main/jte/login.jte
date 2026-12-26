@@ -2,7 +2,6 @@
 @param CsrfToken csrf
 @param boolean error = false
 @param boolean logout = false
-@template.layout(title = "Sign in", content = @`
 <main class="login">
     <h1>Sign in to zico</h1>
     @if(error)<p class="login-message login-error" role="alert">Invalid username or password</p>@endif
@@ -16,4 +15,3 @@
         <button type="submit">Sign in</button>
     </form>
 </main>
-`)
