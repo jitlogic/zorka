@@ -17,6 +17,7 @@
 package com.jitlogic.zorka.instrument.spring.async;
 
 import com.jitlogic.zorka.api.Dyn;
+import com.jitlogic.zorka.api.DynView;
 import com.jitlogic.zorka.api.ModuleContext;
 import com.jitlogic.zorka.api.ProbeGroup;
 import com.jitlogic.zorka.api.Spy;
@@ -56,11 +57,14 @@ final class AsyncProbes {
     private final Spy spy;
     private final Tracer tracer;
     private final Dyn dyn;
+    /** {@code AsyncExecutionAspectSupport.executors}: read on every call, so through a view. */
+    private final DynView<Object> executors;
 
     AsyncProbes(ModuleContext ctx) {
         this.spy = ctx.spy();
         this.tracer = ctx.tracer();
         this.dyn = ctx.dyn();
+        this.executors = dyn.fieldView("executors");
     }
 
     void register(ProbeGroup group) {
@@ -133,9 +137,9 @@ final class AsyncProbes {
         if (method instanceof Method) {
             Method m = (Method) method;
             tracer.newAttr("code.function.name", m.getDeclaringClass().getSimpleName() + "." + m.getName());
-            Object executors = dyn.get(interceptor, ".executors");
-            if (executors instanceof Map) {
-                name = ExecutorNames.of(dyn, ((Map<?, ?>) executors).get(m));
+            Object byMethod = executors.of(interceptor);
+            if (byMethod instanceof Map) {
+                name = ExecutorNames.of(dyn, ((Map<?, ?>) byMethod).get(m));
             }
         }
         if (name == null) {
