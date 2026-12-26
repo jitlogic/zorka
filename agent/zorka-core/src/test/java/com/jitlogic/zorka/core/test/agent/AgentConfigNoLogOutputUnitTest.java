@@ -17,6 +17,7 @@ package com.jitlogic.zorka.core.test.agent;
 
 import com.jitlogic.zorka.common.ZorkaDrainable;
 import com.jitlogic.zorka.common.ZorkaService;
+import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.util.ConfigLayer;
 import com.jitlogic.zorka.core.AgentConfig;
 import org.junit.After;
@@ -42,10 +43,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Collections;
 import java.util.Properties;
+import java.util.regex.Pattern;
 
 import static org.junit.Assert.*;
 
-/** What becomes of log messages around {@code AgentConfig.initLoggers()}: with no log output on, with one, with two. */
+/**
+ * What becomes of log messages around {@code AgentConfig.initLoggers()}: with no log output on, with one, with two, and with
+ * a syslog output that cannot be set up.
+ */
 public class AgentConfigNoLogOutputUnitTest {
 
     /** Starts per test with two outputs: an output shut down too early wins the race in some of them. */
@@ -89,7 +94,7 @@ public class AgentConfigNoLogOutputUnitTest {
         for (int i = 0; i + 1 < kv.length; i += 2) {
             props.setProperty(kv[i], kv[i + 1]);
         }
-        return new AgentConfig(Collections.singletonList(ConfigLayer.of(props)), key -> key);
+        return new AgentConfig(Collections.singletonList(ConfigLayer.of(props)), key -> "my." + key);
     }
 
     /** A logger of the running test only. */
@@ -198,6 +203,100 @@ public class AgentConfigNoLogOutputUnitTest {
             server.receive(packet);
             received = new String(buf, 0, packet.getLength(), StandardCharsets.UTF_8);
         } while (!received.contains(message));
+    }
+
+    /** Starts the outputs, logs "after the start" and returns what went to the console. */
+    private String consoleOfStart(AgentConfig config) {
+        PrintStream stdout = System.out;
+        ByteArrayOutputStream console = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(console, true));
+        try {
+            config.initLoggers();
+            logger("after").error("after the start");
+        } finally {
+            System.setOut(stdout);
+        }
+        return console.toString();
+    }
+
+    private static long configErrors() {
+        return AgentDiagnostics.get(AgentDiagnostics.CONFIG_ERRORS);
+    }
+
+    private static String badSyslogAddress(String address, String reason) {
+        return "Cannot use my.zorka.log.syslog.addr = '" + address + "': " + reason + ". There is no syslog output.";
+    }
+
+    private static int count(String text, String part) {
+        return text.split(Pattern.quote(part), -1).length - 1;
+    }
+
+    private void assertReportedOnTheConsole(String address, String reason) {
+        install(held);
+        logger("before").error("before the start");
+        long errors = configErrors();
+
+        String console = consoleOfStart(config("zorka.log.syslog", "yes", "zorka.log.syslog.addr", address));
+
+        assertEquals(console, 1, count(console, badSyslogAddress(address, reason)));
+        assertTrue(console, console.contains("before the start"));
+        assertTrue(console, console.contains("after the start"));
+        assertEquals(address, errors + 1, configErrors());
+    }
+
+    @Test
+    public void syslogHostThatDoesNotResolveIsReportedOnTheConsole() {
+        assertReportedOnTheConsole("no-such-host.invalid", "the name does not resolve");
+    }
+
+    @Test
+    public void syslogPortThatCannotBeUsedIsReportedOnTheConsole() {
+        assertReportedOnTheConsole("127.0.0.1:port", "the port is not a number");
+        assertReportedOnTheConsole("127.0.0.1:", "the port is not a number");
+        assertReportedOnTheConsole("127.0.0.1:99999", "the port is out of range");
+        assertReportedOnTheConsole("127.0.0.1:0", "the port is out of range");
+    }
+
+    @Test
+    public void badSyslogAddressLeavesTheLogFileOn() throws Exception {
+        File dir = tmp.newFolder("log");
+        long errors = configErrors();
+
+        String console = consoleOfStart(config("zorka.log.file", "yes", "zorka.log.dir", dir.getPath(),
+                "zorka.log.syslog", "yes", "zorka.log.syslog.addr", "no-such-host.invalid"));
+
+        assertEquals("", console);
+        String written = logFile(dir);
+        assertTrue(written, written.contains(badSyslogAddress("no-such-host.invalid", "the name does not resolve")));
+        assertTrue(written, written.contains("after the start"));
+        assertEquals(errors + 1, configErrors());
+    }
+
+    @Test
+    public void badSyslogAddressBesideALogFileWithoutDirectoryBringsTheConsole() {
+        long errors = configErrors();
+
+        String console = consoleOfStart(config("zorka.log.file", "yes",
+                "zorka.log.syslog", "yes", "zorka.log.syslog.addr", "127.0.0.1:port"));
+
+        assertTrue(console, console.contains("my.zorka.log.file has no effect"));
+        assertTrue(console, console.contains(badSyslogAddress("127.0.0.1:port", "the port is not a number")));
+        assertEquals(errors + 2, configErrors());
+    }
+
+    @Test
+    public void usableSyslogAddressGetsTheMessagesAndLeavesTheConsoleOff() throws Exception {
+        try (DatagramSocket server = new DatagramSocket(0, InetAddress.getByName("127.0.0.1"))) {
+            server.setSoTimeout(10000);
+            long errors = configErrors();
+
+            String console = consoleOfStart(config("zorka.log.syslog", "yes",
+                    "zorka.log.syslog.addr", "127.0.0.1:" + server.getLocalPort()));
+
+            awaitPacket(server, "after the start");
+            assertEquals("", console);
+            assertEquals(errors, configErrors());
+        }
     }
 
     @Test

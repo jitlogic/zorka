@@ -25,7 +25,9 @@ import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.SocketException;
+import java.net.UnknownHostException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
@@ -70,38 +72,65 @@ public class SyslogTrapper extends ZorkaAsyncThread<String> implements ZorkaTrap
 
 
     /**
-     * Creates new syslog trapper.
+     * Resolves {@code host} or {@code host:port}; without a port it is {@link #DEFAULT_PORT}.
      *
-     * @param syslogServer    syslog server IP address
-     * @param defaultHost     default host name added to syslog messages
-     * @param defaultFacility default facility code added to syslog messages
+     * @throws IllegalArgumentException with the reason, when the port cannot be used
      */
-    public SyslogTrapper(String syslogServer, String defaultHost, int defaultFacility) {
-        this(syslogServer, defaultHost, defaultFacility, false);
+    public static InetSocketAddress resolve(String server) throws UnknownHostException {
+        String[] parts = server.split(":", -1);
+        // the port first: no name lookup for a wrong one
+        int port = parts.length > 1 ? parsePort(parts[1]) : DEFAULT_PORT;
+        return new InetSocketAddress(InetAddress.getByName(parts[0]), port);
+    }
+
+
+    private static int parsePort(String s) {
+        int port;
+        try {
+            port = Integer.parseInt(s);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("the port is not a number", e);
+        }
+        if (port < 0 || port > 0xffff) {
+            throw new IllegalArgumentException("the port is out of range");
+        }
+        return port;
     }
 
 
     /**
      * Creates new syslog trapper.
      *
-     * @param syslogServer    syslog server IP address
-     * @param defaultHost     default host name
-     * @param defaultFacility default facility code
-     * @param quiet           if true, trapper will not its own errors to zorka logger
-     *                        TODO get rid of this 'quiet' feature after refactoring
+     * @param server          syslog server address and UDP port, resolved
+     * @param defaultHost     default host name added to syslog messages
+     * @param defaultFacility default facility code added to syslog messages
      */
-    public SyslogTrapper(String syslogServer, String defaultHost, int defaultFacility, boolean quiet) {
+    public SyslogTrapper(InetSocketAddress server, String defaultHost, int defaultFacility) {
+        super("syslog-trapper");
+        this.syslogAddress = server.getAddress();
+        this.syslogPort = server.getPort();
+        this.defaultHost = defaultHost;
+        this.defaultFacility = defaultFacility;
+    }
+
+
+    /**
+     * Creates new syslog trapper. An address that cannot be used is logged, not thrown.
+     *
+     * @param syslogServer    syslog server {@code host} or {@code host:port}
+     * @param defaultHost     default host name added to syslog messages
+     * @param defaultFacility default facility code added to syslog messages
+     */
+    public SyslogTrapper(String syslogServer, String defaultHost, int defaultFacility) {
         super("syslog-trapper");
         this.defaultFacility = defaultFacility;
         try {
-            if (syslogServer.contains(":")) {
-                String[] parts = syslogServer.split(":");
-                syslogAddress = InetAddress.getByName(parts[0]);
-                syslogPort = Integer.parseInt(parts[1]);
-            } else {
-                syslogAddress = InetAddress.getByName(syslogServer);
+            String[] parts = syslogServer.split(":", -1);
+            // the host first, unlike resolve(): with a port that cannot be used the default one stays
+            syslogAddress = InetAddress.getByName(parts[0]);
+            if (parts.length > 1) {
+                syslogPort = parsePort(parts[1]);
             }
-
         } catch (Exception e) {
             if (log != null) {
                 log.error("Cannot configure syslog to {}", syslogServer, e);

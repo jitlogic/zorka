@@ -766,7 +766,9 @@ to the log directory through another key, so `ZorkaConfig.needsMissingLogDir` lo
 directory nobody has prepared the directory of a log file, so `zorka.log` and the file trappers of `ZorkaLib` create it
 (`ZorkaConfig.makeLogParentDirs`); the tuner and the dump create theirs anyway. When the directory of `zorka.log` cannot be
 created or written to, that is a counted error and there is no `FileTrapper`, which would drop every message without a word; if
-neither syslog nor the console is on, the messages go to the console. When `initLoggers()` installs no output at all, the
+neither syslog nor the console is on, the messages go to the console. The same holds for a syslog address that cannot be used (a
+name that does not resolve, a port that is no number or out of range): a counted error, no syslog output, and the console when no
+other output is on. When `initLoggers()` installs no output at all, the
 messages are dropped, those held since the start too. With several outputs on, each of them gets the messages held since the
 start; later ones go only to the last one.
 

@@ -31,6 +31,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
+import java.net.InetSocketAddress;
+import java.net.UnknownHostException;
 import java.util.*;
 import java.util.function.UnaryOperator;
 
@@ -116,18 +118,24 @@ public class AgentConfig extends ZorkaConfig {
 
         FileTrapper.ENABLE_FSYNC = boolCfg(ZORKA_LOG_FSYNC_PROP, ZORKA_LOG_FSYNC_DVAL);
 
-        // The log directory cannot be written to: without another output nobody would see the messages.
+        // An output that is on could not be set up (log directory, syslog address) and no other one took over: without
+        // the console nobody would see the messages.
         boolean needsConsole = false;
 
         // The messages held before the start, for the outputs installed after the first one.
         List<MemoryTrapper.TrapperMessage> held = new ArrayList<>();
 
+        ZorkaTrapper before = ZorkaLoggerFactory.getInstance().getTrapper();
+
         if (boolCfg(ZORKA_LOG_FILE_PROP, ZORKA_LOG_FILE_DVAL)) {
             needsConsole = !initFileTrapper(held);
         }
 
-        if (boolCfg(ZORKA_LOG_SYSLOG_PROP, ZORKA_LOG_SYSLOG_DVAL) && initSyslogTrapper(held)) {
-            needsConsole = false;
+        // Not the result of initFileTrapper(): without a log directory it installs nothing and still returns true.
+        boolean hasFile = ZorkaLoggerFactory.getInstance().getTrapper() != before;
+
+        if (boolCfg(ZORKA_LOG_SYSLOG_PROP, ZORKA_LOG_SYSLOG_DVAL)) {
+            needsConsole = !initSyslogTrapper(held) && !hasFile;
         }
 
         if (boolCfg(ZORKA_LOG_CONSOLE_PROP, ZORKA_LOG_CONSOLE_DVAL) || needsConsole) {
@@ -176,6 +184,26 @@ public class AgentConfig extends ZorkaConfig {
         }
     }
 
+    /** @return the syslog server to send to, or null after a counted error when the configured one cannot be used */
+    private InetSocketAddress syslogServer() {
+        String server = stringCfg(ZORKA_LOG_SYSLOG_ADDR_PROP, ZORKA_LOG_SYSLOG_ADDR_DVAL);
+        String reason;
+        try {
+            InetSocketAddress address = SyslogTrapper.resolve(server);
+            if (address.getPort() != 0) {
+                return address;
+            }
+            reason = "the port is out of range"; // every send to port 0 fails
+        } catch (UnknownHostException e) {
+            reason = "the name does not resolve";
+        } catch (IllegalArgumentException e) {
+            reason = e.getMessage();
+        }
+        markError("Cannot use " + nameOf(ZORKA_LOG_SYSLOG_ADDR_PROP) + " = '" + server + "': " + reason
+                + ". There is no syslog output.", null);
+        return null;
+    }
+
     /**
      * Creates and configures syslogt trapper according to configuration properties
      *
@@ -183,11 +211,14 @@ public class AgentConfig extends ZorkaConfig {
      */
     private boolean initSyslogTrapper(List<MemoryTrapper.TrapperMessage> held) {
         try {
-            String server = stringCfg(ZORKA_LOG_SYSLOG_ADDR_PROP, ZORKA_LOG_SYSLOG_ADDR_DVAL);
+            InetSocketAddress server = syslogServer();
+            if (server == null) {
+                return false;
+            }
             String hostname = stringCfg(ZORKA_HOSTNAME_PROP, ZORKA_HOSTNAME_DVAL);
             int syslogFacility = SyslogLib.getFacility(stringCfg(ZORKA_LOG_SYSLOG_FACILITY_PROP, ZORKA_LOG_SYSLOG_FACILITY_DVAL));
 
-            SyslogTrapper trapper = new SyslogTrapper(server, hostname, syslogFacility, true);
+            SyslogTrapper trapper = new SyslogTrapper(server, hostname, syslogFacility);
             trapper.disableTrapCounter();
             trapper.start();
 
