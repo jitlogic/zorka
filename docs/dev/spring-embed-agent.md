@@ -735,7 +735,8 @@ directory nobody has prepared the directory of a log file, so `zorka.log` and th
 (`ZorkaConfig.makeLogParentDirs`); the tuner and the dump create theirs anyway. When the directory of `zorka.log` cannot be
 created or written to, that is a counted error and there is no `FileTrapper`, which would drop every message without a word; if
 neither syslog nor the console is on, the messages go to the console. When `initLoggers()` installs no output at all, the
-messages are dropped, those held since the start too.
+messages are dropped, those held since the start too. With several outputs on, each of them gets the messages held since the
+start; later ones go only to the last one.
 
 ### Errors
 

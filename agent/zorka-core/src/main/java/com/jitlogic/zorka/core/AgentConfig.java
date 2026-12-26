@@ -16,6 +16,7 @@
 package com.jitlogic.zorka.core;
 
 
+import com.jitlogic.zorka.common.ZorkaDrainable;
 import com.jitlogic.zorka.common.ZorkaService;
 import com.jitlogic.zorka.common.stats.AgentDiagnostics;
 import com.jitlogic.zorka.common.util.*;
@@ -38,6 +39,9 @@ import static com.jitlogic.zorka.core.AgentConfigProps.*;
 public class AgentConfig extends ZorkaConfig {
 
     private static final Logger log = LoggerFactory.getLogger(AgentConfig.class);
+
+    /** Longest wait for a replaced log output to write what it was given. */
+    private static final long LOG_DRAIN_MS = 2000;
 
     public final static String DEFAULT_CONF_PATH = "/com/jitlogic/zorka/core/zorka.properties";
 
@@ -115,16 +119,19 @@ public class AgentConfig extends ZorkaConfig {
         // The log directory cannot be written to: without another output nobody would see the messages.
         boolean needsConsole = false;
 
+        // The messages held before the start, for the outputs installed after the first one.
+        List<MemoryTrapper.TrapperMessage> held = new ArrayList<>();
+
         if (boolCfg(ZORKA_LOG_FILE_PROP, ZORKA_LOG_FILE_DVAL)) {
-            needsConsole = !initFileTrapper();
+            needsConsole = !initFileTrapper(held);
         }
 
-        if (boolCfg(ZORKA_LOG_SYSLOG_PROP, ZORKA_LOG_SYSLOG_DVAL) && initSyslogTrapper()) {
+        if (boolCfg(ZORKA_LOG_SYSLOG_PROP, ZORKA_LOG_SYSLOG_DVAL) && initSyslogTrapper(held)) {
             needsConsole = false;
         }
 
         if (boolCfg(ZORKA_LOG_CONSOLE_PROP, ZORKA_LOG_CONSOLE_DVAL) || needsConsole) {
-            initConsoleTrapper();
+            initConsoleTrapper(held);
         }
 
         // No output took over from the trapper that holds the start messages: it would hold every message for good.
@@ -141,12 +148,31 @@ public class AgentConfig extends ZorkaConfig {
     }
 
 
-    private void initConsoleTrapper() {
-        ConsoleTrapper trapper = new ConsoleTrapper();
+    private void initConsoleTrapper(List<MemoryTrapper.TrapperMessage> held) {
+        installTrapper(new ConsoleTrapper(), held);
+    }
 
+    /**
+     * Installs a log output. Each output gets the messages held before the start: the first one from swapTrapper, a later
+     * one from {@code held}. A replaced output writes what it was given before it is shut down.
+     */
+    private static void installTrapper(ZorkaTrapper trapper, List<MemoryTrapper.TrapperMessage> held) {
+        ZorkaTrapper installed = ZorkaLoggerFactory.getInstance().getTrapper();
+        if (installed instanceof MemoryTrapper) {
+            held.addAll(((MemoryTrapper) installed).getAll());
+        }
         ZorkaTrapper oldTrapper = ZorkaLoggerFactory.getInstance().swapTrapper(trapper);
+        if (!(oldTrapper instanceof MemoryTrapper)) {
+            for (MemoryTrapper.TrapperMessage m : held) {
+                trapper.trap(m.getLogLevel(), m.getTag(), m.getMsg(), m.getE(), m.getArgs());
+            }
+        }
+        // After the swap, so nothing new is queued behind the wait; outside swapTrapper, whose lock the output's thread needs.
+        if (oldTrapper instanceof ZorkaDrainable) {
+            ((ZorkaDrainable) oldTrapper).drain(LOG_DRAIN_MS);
+        }
         if (oldTrapper instanceof ZorkaService) {
-            ((ZorkaService)oldTrapper).shutdown();
+            ((ZorkaService) oldTrapper).shutdown();
         }
     }
 
@@ -155,7 +181,7 @@ public class AgentConfig extends ZorkaConfig {
      *
      * @return false when it could not be created
      */
-    private boolean initSyslogTrapper() {
+    private boolean initSyslogTrapper(List<MemoryTrapper.TrapperMessage> held) {
         try {
             String server = stringCfg(ZORKA_LOG_SYSLOG_ADDR_PROP, ZORKA_LOG_SYSLOG_ADDR_DVAL);
             String hostname = stringCfg(ZORKA_HOSTNAME_PROP, ZORKA_HOSTNAME_DVAL);
@@ -165,10 +191,7 @@ public class AgentConfig extends ZorkaConfig {
             trapper.disableTrapCounter();
             trapper.start();
 
-            ZorkaTrapper oldTrapper = ZorkaLoggerFactory.getInstance().swapTrapper(trapper);
-            if (oldTrapper instanceof ZorkaService) {
-                ((ZorkaService)oldTrapper).shutdown();
-            }
+            installTrapper(trapper, held);
             return true;
         } catch (Exception e) {
             log.error("Error parsing logger arguments", e);
@@ -185,7 +208,7 @@ public class AgentConfig extends ZorkaConfig {
      *
      * @return false when the log directory, given without a home directory, cannot be written to
      */
-    private boolean initFileTrapper() {
+    private boolean initFileTrapper(List<MemoryTrapper.TrapperMessage> held) {
         String logDir = getLogDir();
         if (logDir == null) {
             missingDir(ZORKA_LOG_FILE_PROP, ZORKA_LOG_DIR_PROP);
@@ -218,10 +241,7 @@ public class AgentConfig extends ZorkaConfig {
         trapper.disableTrapCounter();
         trapper.start();
 
-        ZorkaTrapper oldTrapper = ZorkaLoggerFactory.getInstance().swapTrapper(trapper);
-        if (oldTrapper instanceof ZorkaService) {
-            ((ZorkaService)oldTrapper).shutdown();
-        }
+        installTrapper(trapper, held);
         return true;
     }
 

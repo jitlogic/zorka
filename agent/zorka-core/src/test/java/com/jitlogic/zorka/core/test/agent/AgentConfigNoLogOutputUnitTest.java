@@ -31,7 +31,13 @@ import org.slf4j.impl.MemoryTrapper;
 import org.slf4j.impl.ZorkaLoggerFactory;
 import org.slf4j.impl.ZorkaTrapper;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Collections;
@@ -39,8 +45,11 @@ import java.util.Properties;
 
 import static org.junit.Assert.*;
 
-/** What becomes of log messages around {@code AgentConfig.initLoggers()}, above all with no log output on. */
+/** What becomes of log messages around {@code AgentConfig.initLoggers()}: with no log output on, with one, with two. */
 public class AgentConfigNoLogOutputUnitTest {
+
+    /** Starts per test with two outputs: an output shut down too early wins the race in some of them. */
+    private static final int STARTS = 100;
 
     @Rule
     public TemporaryFolder tmp = new TemporaryFolder();
@@ -60,7 +69,12 @@ public class AgentConfigNoLogOutputUnitTest {
 
     @After
     public void tearDown() {
-        ZorkaTrapper installed = ZorkaLoggerFactory.getInstance().swapTrapper(oldTrapper);
+        install(oldTrapper);
+    }
+
+    /** Installs the trapper and shuts down the output it replaces. */
+    private static void install(ZorkaTrapper trapper) {
+        ZorkaTrapper installed = ZorkaLoggerFactory.getInstance().swapTrapper(trapper);
         if (installed instanceof ZorkaService) {
             ((ZorkaService) installed).shutdown();
         }
@@ -86,6 +100,11 @@ public class AgentConfigNoLogOutputUnitTest {
     /** The log file, once the output has written what it was given. */
     private static String logFile(File dir) throws Exception {
         ((ZorkaDrainable) ZorkaLoggerFactory.getInstance().getTrapper()).drain(10000);
+        return logFileNow(dir);
+    }
+
+    /** The log file as it is now. */
+    private static String logFileNow(File dir) throws Exception {
         return new String(Files.readAllBytes(new File(dir, "zorka.log").toPath()), StandardCharsets.UTF_8);
     }
 
@@ -123,6 +142,62 @@ public class AgentConfigNoLogOutputUnitTest {
         config("zorka.log.file", "yes", "zorka.log.dir", dir.getPath()).initLoggers();
 
         assertTrue(logFile(dir).contains("before the start"));
+    }
+
+    @Test
+    public void messageLoggedBeforeReachesTheLogFileAndTheConsole() throws Exception {
+        Logger log = logger("before");
+        PrintStream stdout = System.out;
+        for (int i = 0; i < STARTS; i++) {
+            install(held);
+            File dir = tmp.newFolder("log" + i);
+            String message = "before start " + i + ".";
+            log.error(message);
+
+            ByteArrayOutputStream console = new ByteArrayOutputStream();
+            System.setOut(new PrintStream(console, true));
+            try {
+                config("zorka.log.file", "yes", "zorka.log.dir", dir.getPath(), "zorka.log.console", "yes").initLoggers();
+            } finally {
+                System.setOut(stdout);
+            }
+
+            String written = logFileNow(dir);
+            assertTrue("log file of start " + i + ": " + written, written.contains(message));
+            assertTrue("console of start " + i + ": " + console, console.toString().contains(message));
+        }
+    }
+
+    @Test
+    public void messageLoggedBeforeReachesTheLogFileAndSyslog() throws Exception {
+        Logger log = logger("before");
+        try (DatagramSocket server = new DatagramSocket(0, InetAddress.getByName("127.0.0.1"))) {
+            server.setSoTimeout(10000);
+            for (int i = 0; i < STARTS; i++) {
+                install(held);
+                File dir = tmp.newFolder("log" + i);
+                String message = "before start " + i + ".";
+                log.error(message);
+
+                config("zorka.log.file", "yes", "zorka.log.dir", dir.getPath(), "zorka.log.syslog", "yes",
+                        "zorka.log.syslog.addr", "127.0.0.1:" + server.getLocalPort()).initLoggers();
+
+                String written = logFileNow(dir);
+                assertTrue("log file of start " + i + ": " + written, written.contains(message));
+                awaitPacket(server, message);
+            }
+        }
+    }
+
+    /** Receives packets until one contains the message; fails when none arrives in the socket's timeout. */
+    private static void awaitPacket(DatagramSocket server, String message) throws IOException {
+        byte[] buf = new byte[65536];
+        String received;
+        do {
+            DatagramPacket packet = new DatagramPacket(buf, buf.length);
+            server.receive(packet);
+            received = new String(buf, 0, packet.getLength(), StandardCharsets.UTF_8);
+        } while (!received.contains(message));
     }
 
     @Test
